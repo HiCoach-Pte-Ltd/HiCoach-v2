@@ -22,7 +22,7 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
   See `backend/CLAUDE.md`.
 - `docs/` – requirements and decision notes.
 - `SETUP.md` – how the projects were generated and what a machine needs to run them.
-- `codemagic.yaml` (to be added) – iOS and Android builds on Codemagic, run from `mobile/`.
+- `codemagic.yaml` – iOS and Android release builds on Codemagic, run from `mobile/` (setup steps are in its header).
 - `.github/workflows/` (to be added) – backend tests and deploy to Google Cloud Run.
 
 ## Rules that apply everywhere

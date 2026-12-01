@@ -24,7 +24,7 @@ what a machine needs to work on them.
 
 ## Still to do
 
-- `codemagic.yaml` at the repo root (with `working_directory: mobile`), then click
-  **Check for configuration files** in Codemagic.
+- Codemagic one-time setup (keystore, App Store Connect key, Google Play service
+  account, TestFlight group): see the header of `codemagic.yaml`.
 - Move the CI workflow Rails generated in `backend/.github/` to the repo root
   `.github/workflows/` (GitHub only reads it there), and add the Cloud Run deploy.
