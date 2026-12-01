@@ -174,7 +174,7 @@ Notifications (Decided): only at critical times.
 
 ### Smart scheduling with travel time (Stated policy)
 
-The coach's availability is split into 1-hour blocks. The coach sets a travel time, and the app leaves that gap after each booked lesson. A slot shortened by travel time is priced pro rata from the hourly rate. Busy times in the coach's Google Calendar are also blocked (Decided).
+The coach's availability is split into 1-hour blocks. The coach sets a travel time, and the app leaves that gap after each booked lesson. The default travel time is 0 minutes (Decided). A slot shortened by travel time is priced pro rata from the hourly rate. Busy times in the coach's Google Calendar are also blocked (Decided).
 
 Example with 15 minutes of travel time:
 
