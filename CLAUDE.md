@@ -21,7 +21,7 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
   (Hotwire pages for payment links and coach profile pages) and the admin panel.
   See `backend/CLAUDE.md`.
 - `docs/` – requirements and decision notes.
-- `SETUP.md` – one-time steps to generate the Flutter and Rails projects.
+- `SETUP.md` – how the projects were generated and what a machine needs to run them.
 - `codemagic.yaml` (to be added) – iOS and Android builds on Codemagic, run from `mobile/`.
 - `.github/workflows/` (to be added) – backend tests and deploy to Google Cloud Run.
 
