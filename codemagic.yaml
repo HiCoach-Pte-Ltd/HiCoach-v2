@@ -152,7 +152,7 @@ workflows:
 
       email:
         recipients:
-          - joanneandjoshuapteltd@gmail.com
+          - hicoachpteltd@gmail.com
         notify:
           success: true
           failure: true
