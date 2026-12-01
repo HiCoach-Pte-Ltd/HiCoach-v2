@@ -1,0 +1,158 @@
+# =============================================================================
+# HiCoach v2 – mobile build pipeline (Codemagic)
+# =============================================================================
+#
+# What this file does
+#   One workflow, "release-candidate", started by hand in Codemagic. It:
+#     1. checks the code (dart analyze) and runs the tests (flutter test),
+#     2. picks the next build number,
+#     3. builds a signed Android App Bundle and a signed iOS app,
+#     4. uploads them to Google Play "Internal testing" and TestFlight.
+#   Nothing goes to the public stores. Releasing to production is a separate,
+#   deliberate step done in Play Console / App Store Connect.
+#
+# Where the app lives
+#   The Flutter app is in mobile/ (this repo also holds backend/). Every script
+#   below runs inside mobile/ because of `working_directory`. Artifact paths are
+#   NOT affected by working_directory, so they start with mobile/.
+#
+# One-time setup in Codemagic (the names must match exactly)
+#   a. Android upload keystore
+#      Team settings → Code signing identities → Android keystores → upload
+#      hicoach-upload.jks with its password, alias ("upload") and key password.
+#      Reference name: hicoach_upload_key
+#   b. App Store Connect API key
+#      Team settings → Integrations → Developer Portal → add the key.
+#      Key name: hicoach_app_store_connect
+#   c. Google Play service account
+#      Team settings → Global variables and secrets → group google_play →
+#      variable GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS (secure) = the
+#      service account's JSON key.
+#   d. TestFlight group named exactly "Internal Testers" in App Store Connect.
+#
+# Cost
+#   Runs on a macOS M2 machine, which uses the plan's 500 free minutes a month.
+#   Builds start only when someone presses "Start new build".
+# =============================================================================
+
+workflows:
+  release-candidate:
+    name: Release candidate → TestFlight + Play internal testing
+    working_directory: mobile
+    instance_type: mac_mini_m2
+    max_build_duration: 60          # minutes; stops a stuck build using up the plan
+
+    # ---------------------------------------------------------------------------
+    # Accounts this workflow signs in with (set up once, see the header)
+    # ---------------------------------------------------------------------------
+    integrations:
+      app_store_connect: hicoach_app_store_connect
+
+    environment:
+      # Tool versions are pinned so every build is reproducible.
+      flutter: 3.50.1               # same version the project was created with
+      xcode: latest
+      cocoapods: default
+
+      # App identity. Must match the live store listings exactly (case-sensitive).
+      vars:
+        PACKAGE_NAME: com.app.hiCoach   # Google Play
+        BUNDLE_ID: com.app.hiCoach      # App Store
+        APP_STORE_APP_ID: 6743620828    # App Store Connect → App Information → Apple ID
+
+      # Secrets come from Codemagic, never from this repo.
+      groups:
+        - google_play                   # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+
+      # Android: Codemagic places the keystore on the build machine and exposes it
+      # as CM_KEYSTORE_PATH etc., which android/app/build.gradle.kts reads.
+      android_signing:
+        - hicoach_upload_key
+
+      # iOS: Codemagic fetches the distribution certificate and provisioning
+      # profile through the App Store Connect integration.
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.app.hiCoach
+
+    # No `triggering` section: builds start only when started by hand.
+
+    scripts:
+      # --- 1. Prepare --------------------------------------------------------
+      - name: Install Flutter packages
+        script: flutter pub get
+
+      - name: Apply iOS signing profiles to the Xcode project
+        script: xcode-project use-profiles
+
+      # --- 2. Quality gate: stop here if anything is wrong -------------------
+      - name: Check code (dart analyze)
+        script: dart analyze --fatal-infos
+
+      - name: Run tests (flutter test)
+        script: flutter test
+
+      # --- 3. Build number -----------------------------------------------------
+      # Both stores reject an upload whose build number is not higher than every
+      # earlier one. Take the higher of the two stores' latest numbers and add 1,
+      # so Android and iOS builds of the same release share one number.
+      # If either lookup fails, the build stops instead of guessing.
+      - name: Work out the next build number
+        script: |
+          set -euo pipefail
+          LATEST_IOS=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID")
+          LATEST_ANDROID=$(google-play get-latest-build-number --package-name "$PACKAGE_NAME")
+          NEXT=$(( (LATEST_IOS > LATEST_ANDROID ? LATEST_IOS : LATEST_ANDROID) + 1 ))
+          echo "Latest iOS: $LATEST_IOS, latest Android: $LATEST_ANDROID → using $NEXT"
+          echo "BUILD_NUMBER=$NEXT" >> "$CM_ENV"
+
+      # --- 4. Build ------------------------------------------------------------
+      # The version name (e.g. 2.0.0) comes from pubspec.yaml; only the build
+      # number is set here. --obfuscate makes the app harder to reverse-engineer;
+      # the symbols needed to read crash reports are kept as artifacts.
+      - name: Build Android App Bundle
+        script: |
+          flutter build appbundle --release \
+            --build-number="$BUILD_NUMBER" \
+            --obfuscate \
+            --split-debug-info=build/debug-info/android
+
+      - name: Build iOS app (IPA)
+        script: |
+          flutter build ipa --release \
+            --build-number="$BUILD_NUMBER" \
+            --obfuscate \
+            --split-debug-info=build/debug-info/ios \
+            --export-options-plist=/Users/builder/export_options.plist
+
+    # ---------------------------------------------------------------------------
+    # Files kept with each build in Codemagic (paths are from the repo root)
+    # ---------------------------------------------------------------------------
+    artifacts:
+      - mobile/build/app/outputs/bundle/release/*.aab   # Android upload file
+      - mobile/build/ios/ipa/*.ipa                      # iOS upload file
+      - mobile/build/debug-info/**                      # symbols for crash reports
+      - /tmp/xcodebuild_logs/*.log                      # iOS build logs, for debugging
+
+    # ---------------------------------------------------------------------------
+    # Where the builds go
+    # ---------------------------------------------------------------------------
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        beta_groups:
+          - Internal Testers          # must already exist in App Store Connect
+        submit_to_app_store: false    # never sends the app for App Store review
+
+      google_play:
+        credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal               # Internal testing only, not production
+        submit_as_draft: false        # testers get it straight away
+
+      email:
+        recipients:
+          - joanneandjoshuapteltd@gmail.com
+        notify:
+          success: true
+          failure: true
