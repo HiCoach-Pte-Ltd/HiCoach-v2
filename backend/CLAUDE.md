@@ -36,4 +36,5 @@ Read the root `CLAUDE.md` first; its rules apply here too.
 - Every service has tests covering the rules in `docs/requirements.md`, including the
   edge cases listed there (rain, no-shows, short-notice bookings, failed holds).
 - Keys and passwords come from environment variables / Secret Manager, never from
-  files committed to the repo.
+  files committed to the repo. Rails encrypted credentials (credentials.yml.enc and
+  master.key) are not used; production reads SECRET_KEY_BASE from Secret Manager.

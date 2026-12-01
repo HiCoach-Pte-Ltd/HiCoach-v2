@@ -1,44 +1,30 @@
-# One-time setup
+# Setup
 
-The folders, `CLAUDE.md` files and `.gitignore` are already in place. Two steps remain:
-generating the Flutter app and the Rails app. Each tool writes its own files into the
-existing `mobile/` and `backend/` folders. You can paste each section into Claude Code
-and ask it to run it.
+Both projects are generated and committed. This file records how they were made and
+what a machine needs to work on them.
 
-## 1. Flutter app (run on Windows, in the repo folder)
+## How the projects were generated
 
-Needs: Flutter SDK and Android Studio installed.
+- `mobile/`: Flutter 3.50.1, `flutter create --org com.app --project-name hi_coach
+  --platforms android,ios .`, then the Android `applicationId` changed to
+  `com.app.hiCoach` to match the live store listing (the iOS bundle ID was already
+  `com.app.hiCoach`). App version 2.0.0; the build number is set on Codemagic.
+- `backend/`: Rails 8.1.4.1, `rails new backend --database=postgresql --skip-git
+  --skip-kamal`, then: app renamed `Hicoach` (databases `hicoach_*`), time zone set to
+  Asia/Singapore, Ruby set to 3.4.13 (`.ruby-version` and `Dockerfile`; the generated
+  3.3.6 has a security flaw), and Rails encrypted credentials removed (secrets come from
+  environment variables / Google Secret Manager).
 
-```
-cd mobile
-flutter create --org com.app --project-name hi_coach --platforms android,ios .
-```
+## What a machine needs
 
-Then, still in Claude Code, ask it to:
+- Mobile (Windows): Flutter SDK (stable) and Android Studio for the Android emulator.
+  iPhone builds run on Codemagic.
+- Backend (WSL / Linux): Ruby 3.4.13, PostgreSQL, then in `backend/`:
+  `bundle install`, `bin/rails db:prepare`, `bin/rails test`.
 
-1. Set the Android `applicationId` in `android/app/build.gradle.kts` to `com.app.hiCoach`
-   (exact case; `flutter create` produces `com.app.hi_coach`).
-2. Set the iOS `PRODUCT_BUNDLE_IDENTIFIER` for the Runner target in
-   `ios/Runner.xcodeproj/project.pbxproj` to `com.app.hiCoach` (all build configurations).
-3. Run `flutter test` and `flutter analyze`, then commit.
+## Still to do
 
-If `flutter create` asks to overwrite `CLAUDE.md` or `.gitkeep` files, answer no.
-
-## 2. Rails app (run in WSL / Linux, in the repo folder)
-
-Needs: Ruby (latest stable 3.4 or newer), PostgreSQL, and Rails 8 (`gem install rails`).
-
-```
-rails new backend --database=postgresql --skip-git --skip-kamal
-```
-
-- `--skip-git`: the repo already exists; its ignores are in the root `.gitignore`.
-- `--skip-kamal`: deployment is Google Cloud Run through GitHub Actions, not Kamal.
-- If it asks to overwrite `CLAUDE.md` or `.gitkeep` files, answer no.
-
-Then ask Claude Code to set the app time zone to Singapore, run `bin/rails test`, and commit.
-
-## 3. Codemagic
-
-After step 1 is pushed, add `codemagic.yaml` at the repo root (with
-`working_directory: mobile`), then click **Check for configuration files** in Codemagic.
+- `codemagic.yaml` at the repo root (with `working_directory: mobile`), then click
+  **Check for configuration files** in Codemagic.
+- Move the CI workflow Rails generated in `backend/.github/` to the repo root
+  `.github/workflows/` (GitHub only reads it there), and add the Cloud Run deploy.
