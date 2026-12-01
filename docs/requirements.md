@@ -88,6 +88,7 @@ The features below are the ones Joshua has named for v2. Each links to its logic
 | Google Calendar sync | Reads and writes coaches' and students' Google Calendars: adds confirmed lessons, deletes cancelled ones, blocks busy times | Decided |
 | Chat with booking | Chat stays. Either side can start a booking in chat: the coach sends an interactive booking card, or the student opens the coach's booking screen | Decided |
 | Verified badge | Marks verified coaches | Decided |
+| Coach profile picture and showcase video | Each coach profile shows a profile picture and one showcase video, up to 60 seconds long, that students see when choosing a coach | Decided |
 | Coach insights | Earnings, cancellations and rain-outs, month by month | Decided |
 | Cancellation policy and penalty points | Each coach sets the student cancellation window; 24-hour rule for coach cancellations; 5 coach penalty points remove the profile from search for 1 month | Stated policy |
 | Coach no-show | If the student cancels because the coach did not show up, once the coach confirms, the authorisation is cancelled and the card is not charged | Decided |
