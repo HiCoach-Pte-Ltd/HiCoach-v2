@@ -1,0 +1,43 @@
+# HiCoach v2
+
+HiCoach is a Singapore tennis coaching marketplace: students find coaches, book lessons,
+buy lesson packages (credits) and pay; coaches manage lessons, students and payouts.
+This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-app` and
+`hicoach-mobile` repos, which are reference only and must not be copied wholesale).
+
+## Source of truth
+
+- `docs/requirements.md` is the product and technical spec. Read the relevant section
+  before building any feature.
+- If something is not covered by `docs/requirements.md`, or the spec is ambiguous or
+  contradicts itself, STOP and ask. Do not guess, and do not fill gaps with assumptions.
+- Items marked "Recommended" in the spec are not decided yet; ask before building them
+  as if they were.
+
+## Repo layout
+
+- `mobile/` – Flutter app for iOS and Android (students, parents, coaches). See `mobile/CLAUDE.md`.
+- `backend/` – Ruby on Rails app: the API the mobile app calls, the student web app
+  (Hotwire pages for payment links and coach profile pages) and the admin panel.
+  See `backend/CLAUDE.md`.
+- `docs/` – requirements and decision notes.
+- `SETUP.md` – one-time steps to generate the Flutter and Rails projects.
+- `codemagic.yaml` (to be added) – iOS and Android builds on Codemagic, run from `mobile/`.
+- `.github/workflows/` (to be added) – backend tests and deploy to Google Cloud Run.
+
+## Rules that apply everywhere
+
+- All times are Singapore time (Asia/Singapore). All money is SGD.
+- Store money as integer cents, never floats.
+- The business rules (fees, credits, holds, charges, cancellations, refunds, payouts)
+  live in the backend only (`backend/app/services/`). The mobile app and the web app
+  display results from the API; they never recalculate money or credit rules themselves.
+- Payments are Airwallex. There is no Stripe in v2.
+- Every change comes with tests. Do not mark work done until the tests pass.
+- One feature per branch. Keep changes small enough to review in one sitting.
+- Never commit secrets: keystores (.jks, .keystore), key.properties, .env files,
+  API keys, service-account JSON, Rails master keys, Apple .p8/.p12 files,
+  google-services.json or GoogleService-Info.plist. Ask the user where a secret
+  should be stored instead (Codemagic environment variables, Google Secret Manager).
+- App identity must match the live store listings exactly (case-sensitive):
+  Android applicationId `com.app.hiCoach`, iOS bundle ID `com.app.hiCoach`.

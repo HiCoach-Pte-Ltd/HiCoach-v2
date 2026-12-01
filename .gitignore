@@ -1,0 +1,42 @@
+# ---- Secrets: never commit these ----
+*.jks
+*.keystore
+key.properties
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+.env
+.env.*
+!.env.example
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+*-credentials.json
+backend/config/master.key
+backend/config/credentials/*.key
+
+# ---- OS / editors ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# ---- Rails (backend/) ----
+# Rails is generated with --skip-git, so its ignores live here.
+backend/.bundle/
+backend/log/*
+!backend/log/.keep
+backend/tmp/*
+!backend/tmp/.keep
+backend/storage/*
+!backend/storage/.keep
+backend/public/assets/
+backend/node_modules/
+backend/coverage/
+
+# ---- Flutter (mobile/) ----
+# flutter create also writes mobile/.gitignore with the full Flutter list.
+mobile/build/
+mobile/.dart_tool/

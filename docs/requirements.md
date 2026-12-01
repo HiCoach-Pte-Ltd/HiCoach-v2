@@ -1,0 +1,496 @@
+# HiCoach v2 — Product & Technical Requirements
+
+Nov 1, 2026 · @Joshua Tan Kai Le
+
+## Purpose and sources
+
+HiCoach v2 rebuilds the live app with a new UI and user experience. The mobile app stays on Flutter but is coded as a new project in a fresh repo, not built on the current hicoach-mobile code (Decided, 1 Dec 2026); parts that still fit, such as the Firebase setup, the force-update check and the Google Maps screens, can be copied over (Recommended), the backend stays on Ruby on Rails and is also coded as a new project in a fresh repo (Decided, 1 Dec 2026), hosting moves from AWS to Google Cloud, and payments move from Stripe Connect to Airwallex. Existing data must be kept, including students' recurring lessons.
+
+Nothing in this document is assumed. Every rule carries one of five labels:
+
+| Label | Meaning |
+| --- | --- |
+| Decided | Joshua decided it for v2 (1 Nov 2026) |
+| Stated policy | Joshua stated it as HiCoach policy in an earlier chat (Jan 2026); not yet re-confirmed for v2 |
+| Recommended | Claude's recommendation, which Joshua asked for; his to accept or change |
+| Current app | How the live app works today, read from the code. Reference only, not a v2 requirement |
+| Open | Not decided. Listed in Open decisions at the end |
+
+Sources:
+
+- Joshua's answers in this chat (1 Nov 2026) and his earlier HiCoach chats (Jan 2026).
+- Backend repo HiCoach-Pte-Ltd/hicoach-app (Rails, commit dda3d2d) and mobile repo HiCoach-Pte-Ltd/hicoach-mobile (Flutter, commit afd575b).
+- Golden Owl Solutions handover document (15 Dec 2025), sitemap, infrastructure diagram and database diagram. Where the database diagram and the code differ, the code's schema is used.
+
+## Tech stack
+
+Four parts of the stack are decided: Flutter for the mobile app (changed from React Native on 1 Dec 2026), Ruby on Rails for the backend, Google Cloud for hosting, and Airwallex for payments. v2 adds a web app for students who open payment links, and Google Calendar sync. The Google Cloud services below are decided too.
+
+| Layer | Current app | v2 | Label |
+| --- | --- | --- | --- |
+| Mobile app | Flutter 3.35.3 (Dart 3.9.2), app version 1.1.3, bundle ID com.app.hiCoach | Flutter | Decided |
+| Student web app | None | Web app for payment links; students need no mobile app. Built as Rails pages with Hotwire inside the Rails backend, and served on a subdomain of hicoach.app (both Decided, 1 Dec 2026; exact subdomain to be chosen) | Decided |
+| Backend | Ruby on Rails 8.0.2, Ruby 3.4.1 | Ruby on Rails | Decided |
+| Hosting | AWS Elastic Beanstalk running Docker (production), Portainer (staging) | Google Cloud Run | Decided |
+| Database | PostgreSQL on AWS RDS | Cloud SQL for PostgreSQL | Decided |
+| Background jobs, cache, chat updates | Sidekiq with Redis on AWS ElastiCache | Rails Solid Queue, Solid Cache and Solid Cable on PostgreSQL; no Redis | Decided |
+| File storage | AWS S3 | Cloud Storage | Decided |
+| Payments | Stripe Connect, Express connected accounts for coaches | Airwallex; cards, plus PayNow for package purchases | Decided |
+| Calendar | None | Google Calendar API, read and write, for coaches and students | Decided |
+| Chat | Rails Action Cable over websockets | Kept, with booking from chat | Decided |
+| Push notifications | Firebase Cloud Messaging | Keep Firebase Cloud Messaging | Decided |
+| Maps and places | Google Maps, Google Places API | Google Maps for travel distance (Decided); keep Google Maps and Places for maps and address search (Decided) | Decided |
+| Admin panel | Rails web app at admin.hicoach.app | Kept; also shows student–coach chats | Decided |
+| Login | Email and password with email OTP; Apple and Google sign-in (Devise, JWT) | Sign-up: Google or Apple only. Login: Google, Apple, or email and password for existing students and coaches | Decided |
+| Monitoring and analytics | Sentry, Firebase Analytics, AppsFlyer | Keep Sentry and Firebase Analytics (Decided). Deep links (Decided): HiCoach builds its own links that open a coach's profile and similar pages, with no AppsFlyer for now. Web app: the link opens the page directly. Android: the coach is remembered through a fresh install using Google Play's install referrer. iOS: the link opens the profile when the app is installed; after a fresh install the student lands on the home screen, which is accepted for now (Decided: the web page tells them to tap the link again after installing). Telling paid-ad installs apart from coach-link installs is not built for now. AppsFlyer is planned for later, to add both iOS fresh-install support and install attribution | Decided |
+| Deployment pipeline | GitLab CI/CD (the code now sits on GitHub) | GitHub Actions deploying to Cloud Run, since the code now sits on GitHub (Decided) | Decided |
+
+### Google Cloud setup (Decided)
+
+Run the backend on Cloud Run, the database on Cloud SQL, and drop Redis by moving jobs, cache and chat updates onto PostgreSQL. Only the database and one background worker run all the time; everything else is billed per use and scales with traffic.
+
+| Part | Service | Why | Google list price (USD) |
+| --- | --- | --- | --- |
+| API, admin panel, student web app | Cloud Run service | Scales with traffic, down to zero when idle | Free each month: 180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests. Then $0.000024 per vCPU-second and $0.40 per million requests ([Cloud Run pricing](https://cloud.google.com/run/pricing)) |
+| Background jobs: charging lessons, payouts, reminders, calendar sync | Cloud Run worker pool | Always-on worker with no public URL; generally available since 14 Apr 2026 ([Classmethod](https://dev.classmethod.jp/articles/cloud-run-worker-pools-ga/)) | Google's example: 1 vCPU and 512 MiB for a month, $11.61 with the free tier, $16.83 without |
+| Database | Cloud SQL for PostgreSQL | Managed backups; the machine can be resized later | Shared-core db-g1-small about $26 a month; dedicated about $30 per vCPU plus $5 per GiB of memory a month; SSD about $0.17 per GiB a month ([Bytebase](https://www.bytebase.com/blog/understanding-google-cloud-sql-pricing/), updated 22 Jul 2026) |
+| Job queue, cache, chat updates | Solid Queue, Solid Cache, Solid Cable on the same PostgreSQL | Removes Redis | No extra service. Memorystore for Redis starts at 1 GiB at $0.049 per GiB-hour, about $36 a month ([Memorystore pricing](https://cloud.google.com/memorystore/docs/redis/pricing)) |
+| Files | Cloud Storage | Replaces S3 | Not priced here |
+| Push notifications | Firebase Cloud Messaging | Already used by the app | Not priced here |
+| API keys and passwords | Secret Manager | Keeps keys out of the code | Not priced here |
+
+Caveats:
+
+- Cloud Run figures are Google's default list prices; Cloud SQL and Memorystore figures are for us-central1 (Iowa). Singapore (asia-southeast1) is a Tier 2 region and costs more. Confirm totals in the Google Cloud Pricing Calculator.
+- Shared-core Cloud SQL machines are not covered by Google's SLA. Move to a dedicated machine as bookings grow.
+- Solid Queue handles about 5,000 to 10,000 jobs a minute; above that, Sidekiq with Redis is the usual choice ([RubyLearning](https://rubylearning.com/blog/2026/03/19/rails-8-solid-stack-vs-redis-sidekiq-production)).
+- Dropping Sidekiq means rewriting the code that edits Sidekiq's scheduled jobs directly, for example removing a lesson's payment jobs when it is cancelled.
+
+## Roles and features
+
+v2 has four roles: student, coach, admin, and parent (Decided). Parent accounts (Decided): a parent account manages one or more children. Children do not log in; everything is done from the parent's account. More than one parent can link to the same child. The parent's credits and card cover all their children's lessons, and every notification about a child goes to the parent. When two parents are linked to a child, the parent who books a lesson pays for it, with their own card and credits (Decided).
+
+The features below are the ones Joshua has named for v2. Each links to its logic flow in the next sections.
+
+| Feature | What it does | Label |
+| --- | --- | --- |
+| Location-based matching | Matches students and coaches by proximity | Stated policy |
+| Smart scheduling | Splits coach availability into 1-hour blocks and fits the coach's travel time between lessons, prorating shortened slots | Stated policy |
+| Distance surcharges | Coach sets extra charges by travel distance (Google Maps) from the coach's location to the lesson location, for example +$30 at 5 km and +$40 at 10 km | Decided |
+| One-off lessons | Student books a lesson with a coach | Stated policy |
+| Recurring lessons | A lesson repeats until cancelled | Stated policy |
+| Lesson packages | Coach sells 10 or 20 lessons in bulk, hours set by the coach, optional discount. Coach sets credit expiry: default and recommended 52 weeks. Unused credits cannot be refunded | Stated policy / Decided |
+| Charging after the lesson | Credits are reserved at booking; the card is checked at booking and any part not covered is held 6 days before the lesson. Every lesson is charged at its end time: credits with that coach first, then the card for the rest | Decided |
+| Reschedule | Coaches and students can reschedule; the other side must accept | Decided |
+| Coach-issued credit refunds | Coach refunds a lesson as credits, even after it has ended, within 2 weeks | Decided |
+| Payment links | Coach creates a lesson or package and sends the link, for example by WhatsApp. The student responds in a web app, signing in with Google or Apple, with no mobile app needed | Decided |
+| Class title and note | Students and coaches can give a class a custom title; a private coach note, a coach note for the student, and a student note for the coach | Decided |
+| Google Calendar sync | Reads and writes coaches' and students' Google Calendars: adds confirmed lessons, deletes cancelled ones, blocks busy times | Decided |
+| Chat with booking | Chat stays. Either side can start a booking in chat: the coach sends an interactive booking card, or the student opens the coach's booking screen | Decided |
+| Verified badge | Marks verified coaches | Decided |
+| Coach insights | Earnings, cancellations and rain-outs, month by month | Decided |
+| Cancellation policy and penalty points | Each coach sets the student cancellation window; 24-hour rule for coach cancellations; 5 coach penalty points remove the profile from search for 1 month | Stated policy |
+| Coach no-show | If the student cancels because the coach did not show up, once the coach confirms, the authorisation is cancelled and the card is not charged | Decided |
+| Weather protection | Rain before or during a lesson is handled with credits; time played is rounded to the coach's chosen step (default 15 minutes). Coach or student can report rain; a student's report needs the coach's approval | Stated policy / Decided |
+| Card and PayNow payments | Students pay by card, earning card points. PayNow is offered for package purchases only | Stated policy / Decided |
+| Coach earnings and payouts | Coaches are paid on time and can track their earnings | Stated policy |
+| Disputes | No GPS or in-app check-in; HiCoach mediates disputes on evidence | Stated policy |
+
+Removed in v2: Hot Slots (Decided).
+
+Kept from the current app (Decided): reviews and ratings, favourite coaches, promo codes and promotion banners, and the web admin panel with its dispute log. The admin panel also lets HiCoach read student–coach chats, so it can prompt coaches who stop replying (Decided). The privacy policy says so, so users know HiCoach staff can read chats (Decided).
+
+## Fees and payments
+
+HiCoach charges 3.4% + $1 on every money transaction in the app, taken out of the coach's payout (Decided). Students pay the coach's listed price.
+
+Fee rules:
+
+- A money transaction is any card or PayNow payment: the money part of a lesson charge (including any distance surcharge paid in money), a package purchase, or a payment through a payment link (Decided).
+- A lesson paid fully with credits moves no money, so it carries no fee. The fee was already taken when the package was bought.
+- When credits cover only part of a lesson, the fee applies to the card part only.
+- When a coach refunds a lesson as credits, HiCoach's fee is not returned (Decided).
+- All amounts, including the $1, are in SGD, and all lesson times are Singapore time (Decided).
+
+Worked examples, at an illustrative rate of $100 an hour:
+
+| Transaction | Student pays | Fee (3.4% + $1) | Coach receives from this payment |
+| --- | --- | --- | --- |
+| One lesson, no credits, charged to card | $100.00 | $4.40 | $95.60 |
+| One lesson, 0.5 credit left: credit first, card for the rest | 0.5 credit + $50.00 | $2.70 | $47.30 |
+| One lesson with a $30 distance surcharge, charged to card | $130.00 | $5.42 | $124.58 |
+| 10-lesson package, no discount | $1,000.00 | $35.00 | $965.00 |
+| Lesson paid fully with credits | 1 credit | $0 | Nothing new; paid at package purchase |
+
+Payment provider:
+
+- v2 uses Airwallex instead of Stripe Connect (Decided).
+- Lessons not covered by credits are paid by card: checked at booking, held 6 days before the lesson, charged at its end time (Decided; see Charging and credits).
+- PayNow is offered for package purchases only (Decided). Airwallex's PayNow is a QR code generated for each payment, which the student pays themselves ([Airwallex PayNow docs](https://www.airwallex.com/docs/payments/payment-methods/apac/paynow)), so it cannot be charged automatically after a lesson.
+- The same Airwallex page leaves "Payments for Platforms" support for PayNow blank. PayNow package money is paid out to coaches through the same payout API as card money (Decided). Joshua confirmed on 1 Dec 2026 that this works through Airwallex's payout API. Airwallex's written reply of 30 Nov 2026 had said PayNow's fit with the split-and-payout flow still needed checking. Airwallex also confirmed card migration, charging imported cards after lessons, Apple Pay and Google Pay holds, and the zero-amount card check (same reply).
+- Current app: students' saved cards are stored as Stripe payment-method IDs, and coaches are Stripe Express connected accounts. Neither works with Airwallex directly: students' saved cards can move through a Stripe export (see Data migration), and coaches set up Airwallex payout accounts.
+- Payouts run weekly on Sundays, as in the current app (Decided).
+- The current app's fee is an admin setting, default 7%, calculated as a percentage only. v2 needs a percentage plus a fixed amount.
+
+## Logic flows
+
+Every lesson, one-off or recurring, follows the same path: booked, confirmed and added to calendars, taught, charged after it ends (credits first, then card), then paid out to the coach. The rules below fill in each step.
+
+&#91;embedded content: lesson path · credits checked at charge time\]
+
+Every change to a confirmed lesson updates both the coach's and the student's Google Calendar.
+
+### Booking a lesson
+
+1. Student finds a coach by location (Stated policy).
+2. Student picks one or more 1-hour slots. Times that clash with the coach's Google Calendar are blocked, and the booking page shows the student which slots don't clash with their own Google Calendar (Decided).
+3. A lesson can also be booked from chat (Decided), or created by the coach and sent as a payment link (Decided).
+4. The coach must accept or decline at least 1 hour before the lesson starts. There is no 24-hour expiry. Until the coach answers, the app keeps notifying them and shows an alarm-style pop-up that only goes away when they snooze, accept or decline (Decided).
+5. On confirmation, the lesson is added to the coach's and the student's Google Calendar (Decided).
+6. The lesson takes place. There is no GPS or in-app check-in (Stated policy).
+7. Credits are reserved at booking; the card is checked at booking and any part credits don't cover is held 6 days before the lesson. If the hold fails, the lesson is cancelled immediately. The lesson counts as completed at its end time and is charged then (Decided; see Charging and credits).
+8. The coach is paid out (see Payouts and earnings).
+
+Class title and notes (Decided): students and coaches can both give a class a custom title in place of the default, and the title shows in calendar events. Each class has three notes: the coach's private note, a coach note the student can see, and a student note the coach can see.
+
+Unanswered and short-notice bookings:
+
+- If the coach has not answered 1 hour before the lesson, the booking is cancelled automatically. Any card hold is released, reserved credits go back, and the student is shown the coach's other open slots. The coach gets no penalty point (Decided).
+- Every class card has a Reschedule button. The student picks a new slot in place of the current one, and the coach must confirm or decline it again (Decided).
+- For a lesson the coach creates, through a payment link or a booking card in chat, the student is the one who accepts. If the student has credits, accepting reserves them and no payment is taken; the credits are deducted at the lesson's end time (Decided). If the student has not accepted 1 hour before the lesson, it is cancelled automatically, the same as an unanswered booking (Decided).
+- Short-notice bookings stay on the app (Decided): a student can book any open slot, even one starting within the hour. For a booking made less than 1 hour before the lesson, the coach has until the start time to accept, and the alarm pop-up appears at once. If there is still no answer at the start time, the booking is cancelled automatically, the same way. The card is held at booking, as for any lesson less than 6 days away. Each coach can set a minimum booking notice if they don't want last-minute requests; the default is none.
+
+Notifications (Decided): only at critical times.
+
+- Things waiting on someone's answer (booking requests, coach-created lessons waiting for the student, reschedule requests, students' rain reports) follow this schedule:
+  - At once: a push notification. For the coach, the alarm-style pop-up also shows every time they open the app until they answer. Snooze hides it for 30 minutes.
+  - Then a reminder every 4 hours between 8am and 10pm Singapore time, plus reminders 24 hours and 3 hours before the lesson. The 24-hour reminder also goes by email.
+  - In the last 3 hours before the lesson: a reminder every 30 minutes, ignoring quiet hours.
+  - Rain reports, which are made close to the lesson: a reminder every 10 minutes until the coach answers or the lesson ends.
+- Lesson reminder for students: a normal notification a day before the coach's cancellation window closes, saying the lesson is coming up and to cancel in the app if they can't make it. With a 1-day window, it arrives 2 days before the lesson.
+- Daily briefing for coaches: an alarm-style screen listing tomorrow's classes, dismissed with a swipe. Sent at 8pm the evening before (Decided).
+- Channels: push, in-app and email. No WhatsApp at launch, since its business messages cost money for each message.
+
+### Smart scheduling with travel time (Stated policy)
+
+The coach's availability is split into 1-hour blocks. The coach sets a travel time, and the app leaves that gap after each booked lesson. A slot shortened by travel time is priced pro rata from the hourly rate. Busy times in the coach's Google Calendar are also blocked (Decided).
+
+Example with 15 minutes of travel time:
+
+1. A student books 1pm to 2pm. The next open slot becomes 2:15pm to 3pm.
+2. Another student books 3pm to 4pm. The 2:15pm slot shrinks to 2:15pm to 2:45pm, and the next open slot becomes 4:15pm to 5pm.
+
+Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
+
+### Distance surcharges (Decided)
+
+- The coach sets extra charges by distance, for example +$30 at 5 km and +$40 at 10 km (Decided).
+- Distance is travel distance from Google Maps, measured from the coach's location to the lesson location (Decided).
+- The surcharge is added to the lesson price, once per visit: one surcharge for each trip, however many hours the lesson runs. Each lesson in a recurring series is a separate trip (Decided).
+- Always paid by card, even when credits cover the lesson, so a student needs a saved card for these lessons even if they bought their package with PayNow (Decided). The fee applies to it.
+- The coach decides whether the surcharge is still charged when no trip happens, such as a rain cancellation or a student cancellation before the lesson. The app shows the coach's choice clearly at booking (Decided).
+- The surcharge is not returned when a lesson is refunded as credits (Decided).
+- The surcharge is not fixed at booking: it changes with the location if the location changes (Decided). Airwallex cannot charge more than was held, so when the location changes, the app recalculates the surcharge, shows it to the student, and replaces the hold with one for the new amount (Decided).
+- Courts: students usually book the court; sometimes the coach books it (Decided). Each booking records the lesson location and who booked the court (Decided).
+- Current app: locations are stored with latitude and longitude, and coach search already filters by radius.
+
+### Charging and credits (Decided)
+
+1. One credit is worth 1 hour of lessons (Decided). A 45-minute slot uses 0.75 credit; a 2-hour lesson uses 2.
+2. At booking, the student's available credits with that coach are reserved for the lesson. Available credits go down by the credits the lesson needs and never below 0 (Decided).
+3. Any part the reserved credits don't cover goes on the card. If credits cover the whole lesson, the card is not held (Decided).
+4. The card is checked at booking without holding any money, so a bad card is caught straight away. The amount is held 6 days before the lesson; a lesson booked closer than that is held at booking (Decided).
+5. If the hold fails, the lesson is cancelled immediately (Decided).
+6. The lesson counts as completed at its end time. The app decides then whether to deduct credits or charge the card: the reserved credits, then credits the student bought after booking, then the card for the rest (Decided).
+7. Reports that change the charge, such as a coach no-show or rain, must be made before the lesson's end time (Decided). After that, a disagreement goes through the contest window (see Reports and contests).
+8. A student who does not turn up is charged in full (Stated policy, re-confirmed as Decided).
+9. The card part is a money transaction, so the fee applies.
+
+Example: a student with 1 credit books two one-hour lessons. The first reserves the credit, leaving 0 available. The second goes on the card.
+
+This applies to every lesson, one-off or recurring.
+
+Hold timing (Decided): Airwallex holds on most cards last 7 days, so the hold is placed 6 days before the lesson rather than at booking, and the card check at booking holds no money. Airwallex confirmed that a zero-amount card check is supported and reserves no money; it does not guarantee a later payment is approved (reply of 30 Nov 2026).
+
+What happens to the held amount (Decided):
+
+| Situation | Card | Student gets |
+| --- | --- | --- |
+| Lesson completed | Charged for the part credits don't cover | Nothing extra |
+| Cancelled for rain or weather | Charged | 1 credit to book with that coach again |
+| Rain during the lesson | Charged in full | Credit for the time not played |
+| Coach cancels, unless for weather or at the student's request | Hold released; not charged | Nothing to pay |
+| Coach cancels at the student's request | Charged (hold not released) | See student cancellations |
+| Coach does not show up and the student cancels for that reason | Hold released; not charged | Reserved credits returned; no penalty point for the coach |
+| Student cancels, even in advance | Charged | Cancelled before the coach's window closes: the lesson back as credits (Decided) |
+
+Reserved credits that expire before the lesson are still used for it (Decided). A lesson the student cancels is charged at the moment of cancellation (Decided).
+
+Build notes from Airwallex's docs ([Place a hold on a payment method](https://www.airwallex.com/docs/payments/payment-operations/manage-payments/place-a-hold-on-a-payment-method)):
+
+- Most card schemes allow a hold of 7 days. Placing the hold 6 days before the lesson keeps the charge at the lesson's end inside that window.
+- Visa and Mastercard allow up to 30 days with a pre-authorisation, at higher scheme fees. Visa's 30 days are reserved for cruise, lodging and vehicle rental businesses.
+- Issuers may expire a hold early. A late capture can still succeed but may cost more or raise chargeback risk.
+- Airwallex can charge less than the amount held, never more. The hold must include any distance surcharge.
+- Payments made through Airwallex's own Payment Links product cannot be held. HiCoach's lesson links need their own checkout in the web app.
+
+Current app, for reference: credits are deducted at booking. Cards are authorised about 23.5 hours before the lesson and captured 30 minutes after it starts. One credit equals one hour.
+
+### Lesson packages
+
+- Coaches create packages of 10 or 20 lessons and set the hours (Stated policy). One credit is 1 hour (Decided).
+- A package discount is optional and set by the coach (Stated policy).
+- The coach sets how long credits last. The default and recommended expiry is 52 weeks (Decided).
+- Every credit's expiry runs from the date it was added to the student's account: bought in a package, or given back after an early cancellation, a rain-out or a coach refund (Decided).
+- A credit given back after a credit-paid lesson is cancelled keeps its original expiry date (Decided).
+- Unused credits cannot be refunded (Decided).
+- A package can be bought through a payment link (Decided).
+- Buying a package is a money transaction, so the fee applies (Decided).
+- When the coach receives package money: see Payouts and earnings.
+
+### Recurring lessons
+
+- A recurring lesson repeats until cancelled. There is no fixed number of weeks (Stated policy).
+- The coach accepts the series once, not each lesson (Decided).
+- The student can cancel the series at any time, with no notice period, and gets a notification (Stated policy). Lessons the series created are not charged when the series is cancelled (Decided).
+- There is no discount for recurring lessons (Stated policy).
+- Each lesson is charged at its end time, credits first (Decided).
+- If a lesson's card hold fails, that lesson is cancelled. After 3 failed holds the series is cancelled (Decided).
+- Prices: the rate is fixed at booking. Students are notified of any price rise, for one-off and recurring lessons alike. When raising a price, the coach chooses whether it also applies to all their recurring classes, to specific ones, or to none. A rise applies only to lessons not yet held (Decided).
+- Holiday periods (Decided): the student sets the dates they are away. No lessons are created in that period, lessons already created in it are cancelled, and the coach's slots for those weeks are freed.
+- Once a recurring class is accepted, its details stay fixed until someone changes them. Any change to one lesson in a series (time, location, price, title, notes or cancellation) brings up a pop-up asking whether it applies to this lesson only or to all later lessons, as Apple Calendar does for repeating events (Decided).
+- How far ahead lessons are created (Decided): 4 weeks, on a rolling basis. Students and coaches see a month ahead, enough to plan holidays, and a weekly series reserves at most 4 credits at a time.
+- Current app: lessons repeat weekly and each is created 14 days ahead. The series is cancelled after 3 failed payments.
+
+Series cancellations and holidays (Decided): a lesson already inside the coach's cancellation window keeps the normal cancellation rules, even when it is cancelled through a series cancellation or a holiday. This stops either being used to avoid a late-cancellation charge. Lessons outside the window are cancelled free.
+
+### Rescheduling (Decided)
+
+1. The coach or the student proposes a new time for an existing booking. Students use the Reschedule button on the class card (Decided).
+2. The other side must accept.
+3. There is no cutoff time. While there is no reply, the app keeps sending reminders to the side that must respond.
+4. If the lesson time arrives with no reply, the lesson goes ahead at the original time. A declined request also leaves the original lesson in place.
+5. A reschedule never counts as a late cancellation, whenever it is made: students can reschedule without any penalty (Decided). The coach must still accept.
+6. For a recurring lesson, a pop-up asks whether the change applies to this lesson only or to every lesson in the series.
+7. Once accepted, the lesson moves in both Google Calendars.
+8. Reserved credits and the card hold move with the lesson. The hold is adjusted to the new time under the hold rules.
+
+Decided: a new slot follows the same short-notice rules as a new booking, including the coach's minimum notice if set. Decided: the 1-hour auto-cancel covers new bookings only; a reschedule request with no reply leaves the confirmed lesson in place, as rule 4 says.
+
+Reminders follow the same reminder schedule as booking requests (Decided; see Booking a lesson). Current app: only the student or an admin can reschedule.
+
+### Cancellations
+
+Student cancels:
+
+- Each coach sets their own cancellation window: how many hours before the lesson a student must cancel for a full refund. The default is 24 hours (Decided).
+- A student who cancels, even in advance, is still charged, at the moment of cancellation (Decided).
+- Cancelling before the coach's window: the card is charged and the student gets the lesson back as credits with that coach (Decided).
+- Cancelling inside the window: the coach receives 100% of their rate (Stated policy), minus the fee for any money paid.
+
+Example with the default 24-hour window: a student who cancels 1 hour before the lesson is charged at that moment. The coach receives 100% of their rate, minus the fee on any card payment, and the student gets no credits back. A rain cancellation follows the weather rules instead.
+
+Coach cancels:
+
+- When a coach cancels, the student's hold is released and the card is not charged, unless the reason is weather or the student asked to cancel (Decided).
+- More than 24 hours before: no penalty (Stated policy).
+- Less than 24 hours before: the student gets a full refund and the coach gets 1 penalty point (Stated policy).
+- At 5 penalty points the coach's profile is removed from search for 1 month. Existing students can still book them (Stated policy).
+- Points reset 14 days after the coach's last point (Decided; the current app uses 30 days).
+
+Coach no-show (Decided): if the coach does not show up and the student cancels for that reason, the card hold is cancelled, the card is not charged, and any reserved credits go back to the student. The coach gets no penalty point. The coach must confirm the no-show (Decided). If the coach does not confirm, the student can contest it within the 48-hour contest window, and HiCoach decides using the chat and the dispute log (Decided).
+
+Every cancellation deletes the lesson from the coach's and the student's Google Calendar (Decided).
+
+### Weather
+
+- Cancelled for weather: the card is still charged and the coach is paid; the student gets 1 credit to book with that coach again (Stated policy, re-confirmed as Decided).
+- Either the coach or the student can report rain. A coach's report takes effect automatically; a student's report needs the coach's approval. If the coach does not reply, the student's report is accepted (Decided).
+- Rain during the lesson: the card is charged in full, and the student gets credit for the time not played (Decided).
+- Time played is rounded up to the next step each coach sets: 15, 20 or 30 minutes, or an hour. The default is 15 minutes (Decided). This replaces the earlier half-hour rule.
+- Example with the default: a 1pm to 3pm lesson stopped by rain at 1:20pm counts 30 minutes played; the student is credited 1.5 hours.
+- Rain-outs are counted month by month in coach insights (Decided).
+
+### Reports and contests
+
+- Reports that change the charge, such as a coach no-show or rain, must be made before the lesson's end time, when the charge runs (Decided).
+- A student's rain report that the coach does not answer is accepted (Decided).
+- The coach gets the same alarm-style pop-up for a student's rain report as for a booking (Decided).
+- Students can report rain only from 1.5 hours before the lesson until it ends (Decided).
+- Contest window (Decided): for 48 hours after the lesson's end time, either side can contest a report or cancellation reason they disagree with, such as a coach's rain report or a coach cancelling "at the student's request". HiCoach then mediates on the evidence.
+- A coach's earnings for a lesson are paid out only after its contest window closes (Decided).
+
+### Coach-issued credit refunds (Decided)
+
+1. The coach chooses a lesson and issues a refund, including after the lesson has ended.
+2. The refund is allowed up to 2 weeks after the lesson.
+3. The refund is always in credits, even if the lesson was paid by card.
+4. The coach's payout for that lesson is not reduced.
+5. HiCoach's fee is not returned.
+
+Partial refunds are allowed; how much is up to each coach's policy (Decided). The credits go to the student's balance with that coach (Decided). The 2-week limit is the one Joshua set on 1 Nov 2026: how long after a lesson a coach can still refund it. The 2 weeks run from the lesson's end time (Decided). Current app: coaches cannot refund; students ask support to refund unused credits.
+
+### Payment links (Decided)
+
+Purpose: make HiCoach the operating system coaches run their business on.
+
+1. The coach creates a lesson or a package from their account.
+2. The coach can send the link to the student, for example by WhatsApp.
+3. The student opens the link in a web app. No mobile app is needed.
+4. The student signs in with Google or Apple; there is no guest checkout.
+5. To confirm a lesson, the student checks the details and pays with Apple Pay, Google Pay or a card. The card is checked at booking, held 6 days before the lesson and charged at its end time, like any other booking (Decided).
+6. A confirmed lesson is added to the coach's Google Calendar.
+7. Links never expire. Once answered, the same link opens the booking details page.
+
+Sign-in (Decided): new students sign up with Google or Apple only, on both the web app and the mobile app. Existing students and coaches who already have an email-and-password login can keep logging in with it, so the login screen offers three options and the sign-up screen two. There is no guest checkout.
+
+- Students sign in with Google or Apple before paying. There is no guest checkout, so no guest profiles, one-time codes or account merging to build.
+- Credits sit on the student's account. Signing in the same way in the mobile app shows the same account and credits.
+- Both sign-in methods cost nothing per use. Sign in with Apple comes with the Apple developer account HiCoach already has for the App Store.
+- Trade-off: a student with neither a Google nor an Apple account cannot pay through a link.
+
+A link can set up a recurring series (Decided). For a lesson, the coach fills in the date, the time, whether it repeats, the lesson location (entered by the coach or left for the student), and who books the court (Decided). The coach also fills in which student it is for, a class title and notes, and for a series the start date and how often it repeats. The price comes from the coach's rate plus any travel fee, and the student sees it before accepting (Decided). Airwallex confirmed that Apple Pay and Google Pay support holds, and that the amount charged can be lower than the hold (reply of 30 Nov 2026).
+
+### Booking from chat (Decided)
+
+Either the coach or the student can start a booking in chat (Decided). The coach can send an interactive booking card showing their schedule, which the student books from. Or the student can open the coach's interactive booking screen straight from the chat.
+
+### Google Calendar sync (Decided)
+
+- Coaches: a confirmed lesson creates an event, a cancellation deletes it, and a reschedule moves it. The coach's busy times block their availability.
+- Students: the same read and write. When choosing a slot, the student sees which slots don't clash with their own schedule.
+- Apple Calendar is supported as well as Google Calendar (Decided).
+- Connecting a calendar is optional for students, and onboarding prompts them to connect one in a step or two (Decided).
+- Build note: Google requires a public app that uses Calendar scopes to complete a verification process ([Google Calendar API scopes](https://developers.google.com/workspace/calendar/api/auth)). Start it early.
+- Build note: Apple has no simple web API for iCloud Calendar; the server-side route, CalDAV, needs each user to create an app-specific password. The practical route is the iPhone app reading and writing the phone's own calendars, with the user's permission. Changes made while the app is closed then reach the Apple calendar the next time the app runs.
+
+### Coach insights (Decided)
+
+Shows each coach, month by month (Decided):
+
+- Earnings, cancellations and rain-outs.
+- Hours taught.
+- How full their schedule is, as a percentage of their available hours that were booked.
+- Students who haven't booked in 30 days (Decided): a list showing each student's last lesson date, with a button that opens the chat with that student, so the coach can message them, send a payment link or offer a package. This replaces a rebooking-rate figure, which gave the coach nothing to act on.
+- Students with unused credits, each showing their credit balance.
+
+Also shown (Decided): upcoming earnings from confirmed lessons, student no-shows, how fast the coach answers booking requests, and profile views (total and unique), which was decided in Feb 2026.
+
+### Payouts and earnings
+
+- Coaches are paid on time and can track their earnings in the app (Stated policy).
+- Payouts go through Airwallex, weekly on Sundays, as in the current app (Decided).
+
+Package money (Decided):
+
+- Each coach chooses, per package, "Paid upfront" or "Paid per lesson".
+- Paid upfront: the package money, minus the fee, goes out at the coach's next payout after purchase. This suits coaches who discount packages in return for cash upfront.
+- Paid per lesson: the coach is paid as each credit is used, the same way as a lesson paid by card.
+- Only coaches who are verified, or who have completed at least 5 packages, can choose "Paid upfront". A package counts as completed once all its credits have been used.
+- If a coach with upfront packages leaves or is removed, they repay students' unused credits under the terms: HiCoach takes the value from the coach's pending payouts and refunds the students. This is the one exception to the no-refund rule for credits.
+- A coach cannot delete their account while any student still holds package credits with them.
+
+Chargebacks:
+
+- When a student disputes a card charge with their bank, the coach pays (Decided).
+- The amount is recovered from the coach's next payouts. If those aren't enough, the coach's balance goes negative and payouts pause until it is cleared. Coaches agree to this in the terms (Decided).
+- "HICOACH" shows clearly on card statements, so students recognise the charge instead of disputing it (Decided).
+- Evidence is kept for every lesson: booking, acceptance, calendar events, chat and reports. HiCoach submits it to fight the dispute (Decided).
+- Each lesson is paid out only after its 48-hour contest window closes (Decided).
+- 3-D Secure (Decided):
+  - Run it when a student first saves a card, and whenever the bank asks for it on a later payment (Airwallex cannot guarantee it runs only once). We do not request it ourselves on later payments, so checkout stays frictionless. Package purchases run it whenever the bank asks: the student is present, and it moves fraud-chargeback risk on packages away from the coach. If the bank asks for it on a lesson hold, the student gets a push notification and an email with a link to confirm the payment; if they have not confirmed it by the end of the calendar day before the lesson (Singapore time), it is treated as a failed hold and the lesson is cancelled (Decided). If the bank asks for it at booking (on the card check, or on a hold placed at booking), the student must approve it on the spot, however far ahead the lesson is; if they don't, the booking is not made (Decided). The end-of-day cutoff applies only when the bank asks later, at the hold placed 6 days before the lesson. If a student's first card is entered while buying a package, that is when the card is saved, so the check runs then. Airwallex could not confirm an account setting that turns it off for all later payments (reply of 30 Nov 2026).
+  - It is often frictionless: the bank checks in the background, and the student only sees a challenge, such as a code or a banking-app approval, when the bank judges the payment risky. Airwallex lets HiCoach set risk-score ranges for when it runs, or force it on a payment ([Airwallex 3D Secure docs](<https://www.airwallex.com/docs/payments/integration-options/web-checkout/native-api/3d-secure-authentication/native-api-(for-api-versions-on-or-after-2024-06-14)>)).
+  - Lesson charges at the end time happen without the student present, so 3-D Secure cannot run on them. The liability shift does not carry over to these later charges: fraud chargebacks on them stay with HiCoach and the coach ([Ravelin](https://www.ravelin.com/blog/card-payment-liability-shift-for-chargebacks)).
+  - The liability shift covers fraud disputes only. Disputes such as "lesson not received" rely on the evidence and the contest window.
+
+### Disputes (Stated policy)
+
+There is no GPS or in-app check-in. HiCoach mediates disputes and decides on the evidence.
+
+## Data migration
+
+The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). Because the backend stays on Rails, most data moves as one PostgreSQL database; the payment records are the exception.
+
+What the current database holds (from the code's schema):
+
+| Data | Tables | Moves as-is? |
+| --- | --- | --- |
+| Accounts and login | users, students, coaches, roles, allowlisted\_jwts | Yes. Password hashes and Apple/Google sign-in IDs sit in the users table |
+| Coach availability | schedules, weekly\_availabilities, daily\_availabilities, specific\_date\_availabilities, lesson\_sessions | Yes |
+| Bookings | bookings, booking\_items, cancellation\_requests, cancellation\_reasons | Yes |
+| Recurring lessons | recurring\_lessons, recurring\_lesson\_items | Yes. Must carry over (Decided) |
+| Packages and credits | lesson\_packages, wallets | Yes. Credit balances and expiry dates per student per coach |
+| Payments | payment\_transactions, payment\_methods, stripe\_credentials | History moves. Stripe card IDs and coach connected accounts do not work with Airwallex |
+| Coach standing | demerits, reviews, achievements, experiences, categories | Yes |
+| Social and support | favorites, conversations, messages, notifications, disputes | Yes |
+| Marketing | promotions, promotion\_usages, promotion\_banners | Yes |
+| Files | Profile photos, package images, chat media on S3 | Copy to Google Cloud storage |
+| Settings | platform\_settings (fee, payout schedule, terms, privacy policy) | Yes; fee value changes to 3.4% + $1 |
+
+What carries over:
+
+- Decided: every coach listing; recurring lessons with their time, location and who books the court; and student–coach chat history, which the admin panel shows.
+- Also carried over (Decided), so nothing users rely on is lost: user accounts and logins, coach availability, upcoming bookings, packages and credit balances with their expiry dates, reviews, favourites, penalty points, promotions, files such as photos and chat media, and payment history for records.
+- Existing email-and-password logins keep working. The backend stays on Rails with the same login library (Devise), and the users table already stores the password hashes.
+- Who booked the court (Decided): the current database has no such field, so existing lessons are set to "student booked" automatically, and coaches can change it themselves.
+- Saved cards (Decided; migration confirmed by Airwallex on 30 Nov 2026): Stripe transfers saved cards to another processor that meets the top card-security standard (PCI DSS Level 1), as an encrypted file ([Stripe](https://docs.stripe.com/get-started/data-migrations/pan-export)). Airwallex imports such files at no charge ([Airwallex](https://airwallex.com/docs/payments__card-data-migration)). Students then don't need to add their card again, and imported cards count as already saved, so no 3-D Secure step at import (the bank may still ask later). Exceptions: cards saved through Stripe's Link wallet are not exported, and some cards may fail Airwallex's check after import; those students add their card again. Airwallex confirmed on 30 Nov 2026: Stripe prepares an encrypted export using Airwallex's PGP public key, with each card's customer and card details, whether it is for customer-initiated or merchant-initiated use, and where available the original transaction reference and the reason for the merchant-initiated charge. Airwallex processes requests in weekly batches, and migration is typically completed on the day processing begins. Stripe-hosted files generally expire after 30 days, so keep about 10 working days of validity when submitting. Cards migrated as merchant-initiated, unscheduled can be charged after lessons; ask Stripe to include the original transaction reference. After migration, the app must store the Airwallex customer and payment-consent IDs returned for each card. Individual cards can still fail, for example if expired, and 3-D Secure may be requested later where risk or regulation requires it.
+- Does not carry over: coach payout accounts (coaches set up Airwallex) and push-notification tokens (registered again when users open v2). Stripe's export leaves out payment history, which stays readable in the Stripe dashboard as long as the account is not closed.
+- Store listings (Decided): v2 keeps the same App Store and Google Play listings (bundle ID com.app.hiCoach), so it arrives as an update. Users keep the app installed, and the store ratings and reviews stay.
+
+### Cutover plan (Decided)
+
+Cutover is the moment users switch from the old system on AWS to v2 on Google Cloud. It runs in four stages.
+
+1. Weeks before:
+   - Build and test v2 against a copy of the live database on Google Cloud, through TestFlight and Google Play internal testing.
+   - Coaches set up their Airwallex payout accounts before the switch, so payouts don't stop.
+   - Rehearse the whole move once on a copy and time each step.
+   - Submit v2 to both stores early and hold its release until cutover day.
+   - Ask Stripe to export saved cards to Airwallex and complete the import. Tell only the students whose cards didn't transfer to add their card again in v2.
+2. Money switch: lessons that end before cutover are charged and paid out through Stripe; every charge after it goes through Airwallex.
+3. Cutover night, announced a week ahead, in a quiet window such as 1am to 5am Singapore time:
+   - Put the old app into maintenance mode, so no new bookings are made.
+   - Copy the database to Cloud SQL one last time, and the files from S3 to Cloud Storage.
+   - Point the app's server address at Google Cloud.
+   - Release v2 in both stores.
+   - Switch on the old app's "Update required" screen. The current Flutter app already checks a force-update version in Firebase Remote Config, so raising that value sends every old-app user to update.
+4. After:
+   - Watch errors, bookings and payments closely for the first week.
+   - Keep the AWS copy, read-only, with its backups for 30 days, then shut AWS down.
+   - Keep the Stripe account open until the dispute period on its last charges has passed.
+   - Change all passwords and keys, including any in the "\[HiCoach\] Account & Key.pdf" file in the backend repo, which was not opened.
+
+Cards that don't transfer (Decided): a recurring student whose card didn't transfer has no card when their first Airwallex hold is due, and the rules would cancel the lesson. For 2 weeks after cutover:
+
+- The lesson is not cancelled when the hold can't be placed.
+- The student gets a push notification and email at once, then daily: "Add your card to keep your lesson on \[date\]".
+- The coach sees a "card missing" flag on that lesson, so they can remind the student.
+- If the card is added at least 24 hours before the lesson starts, the hold and charge run as normal. As soon as a card is added, the add-card reminders stop and the coach's "card missing" flag is cleared (Decided).
+- If the card is still missing 24 hours before the lesson starts, the lesson is cancelled.
+- After the 2 weeks, the normal rule applies: a failed hold cancels the lesson.
+
+### Building the apps from Windows (Decided: Codemagic's individual plan)
+
+- Build the Flutter app with Codemagic, which compiles the iOS app on its own Mac machines (macOS M2) in the cloud, so no Mac is needed. The current mobile repo already has Codemagic pipelines (codemagic.yaml) that build iOS and Android and ship them to TestFlight and Google Play internal testing.
+- Cost: Codemagic's individual plan is a single-user plan with unlimited applications, 500 free macOS M2 build minutes a month (refilled monthly) and 1 build at a time (Codemagic plan page, 1 Dec 2026). HiCoach will use it (Decided). The current repo's release notes estimate about 15–20 macOS minutes for one iOS-and-Android release build. Apple's developer membership, which HiCoach already has, is needed either way.
+- Alternative: build on a Mac with Xcode, which is free. A borrowed MacBook works, but every iOS release then needs access to it.
+- While building, test on an Android phone or emulator on the Windows PC; test on the iPhone through TestFlight builds from Codemagic before release.
+- Use the same Apple developer account and bundle ID (com.app.hiCoach), so v2 ships as an update.
+- Android signing key: every Android update must be signed with the app's key, which proves it comes from the same developer. Google Play uses two keys: the app signing key, which Google holds when Play App Signing is on, and the upload key, which HiCoach holds to sign each upload. The current build reads the upload key from a key.properties file that is not in the repo. If Google does not hold the app signing key and that key is lost, the app can no longer be updated on its existing Play listing ([Google Play help](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en)).
+
+Finding the Android key, step by step:
+
+1. Sign in to Google Play Console with the account that owns HiCoach and open the app.
+2. Go to Protected with Play > Play Store protection > Manage Play app signing.
+3. Check that the page shows Google Play managing the app signing key. Checked on 30 Nov 2026: the page shows "App signing key: In use", so Play App Signing is on and a lost upload key can be replaced.
+4. A keystore file (android/app/release-key.jks, alias "upload", created 31 March 2022) is committed in the backend repo. Its password was not found in either repo or in the "\[HiCoach\] Account & Key.pdf" file, so it could not be checked against the fingerprint in Play Console. Decided: request a reset instead. Done on 1 Dec 2026 with a new keystore (hicoach-upload.jks, alias upload) created by Joshua; Play Console shows the new upload key becomes valid on 3 Dec 2026 at 12:49 AM. Until then uploads still use the old key; after that, only the new key works.
+5. If no one can find it, request a reset: create a new upload key, export its certificate as a .pem file, then on the same page, under "Upload key certificate", click "Request upload key reset" and upload the file.
+6. Keep the keystore and passwords in a password manager with a backup, and add them to Codemagic's code signing settings so cloud builds are signed correctly. At cutover, replace the upload key whatever the check shows: the old keystore file sits in a Git repository, so anyone with repo access holds it. Remove it from the repo, and change the admin panel passwords for staging and production, which sit in plain text in the handover PDF.
+
+## Open decisions
+
+1 item is still open: the new Android upload key, valid from 3 Dec 2026.
+
+| # | Item | Where |
+| --- | --- | --- |
+| 1 | Android: Play App Signing is on (confirmed). Upload key reset requested on 1 Dec 2026, valid from 3 Dec 2026 at 12:49 AM. Still to do: back up the new keystore and password in a password manager, load it into Codemagic's code signing settings, and remove the old keystore from the repo at cutover | Building the apps from Windows |
