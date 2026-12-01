@@ -1,0 +1,135 @@
+# =============================================================================
+# Backend checks (Rails app in backend/)
+# =============================================================================
+# Runs on every pull request that changes backend/ and on every push to main.
+# A pull request shows a red cross if any job fails, so broken code is caught
+# before it is merged.
+#
+# Jobs (they run in parallel):
+#   security – known security mistakes in our code and known flaws in the
+#              libraries we use (Ruby gems and JavaScript packages)
+#   lint     – consistent code style (RuboCop)
+#   test     – the Rails test suite against a real PostgreSQL database
+#
+# The same checks can be run locally with `bin/ci` in backend/.
+# =============================================================================
+
+name: Backend checks
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+
+# Least privilege: the jobs only need to read the code.
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the older, now outdated run.
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every `run:` step runs inside backend/.
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Set up Ruby (version from backend/.ruby-version) and install gems
+        uses: ruby/setup-ruby@v1
+        with:
+          working-directory: backend
+          bundler-cache: true
+
+      - name: Scan our code for security mistakes (Brakeman)
+        run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
+
+      - name: Check Ruby gems for known security flaws (bundler-audit)
+        run: bin/bundler-audit
+
+      - name: Check JavaScript packages for known security flaws (importmap audit)
+        run: bin/importmap audit
+
+  lint:
+    name: Code style
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUBOCOP_CACHE_ROOT: tmp/rubocop
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Set up Ruby (version from backend/.ruby-version) and install gems
+        uses: ruby/setup-ruby@v1
+        with:
+          working-directory: backend
+          bundler-cache: true
+
+      - name: Reuse RuboCop's cache from earlier runs (faster)
+        uses: actions/cache@v4
+        env:
+          DEPENDENCIES_HASH: ${{ hashFiles('backend/.ruby-version', 'backend/**/.rubocop.yml', 'backend/Gemfile.lock') }}
+        with:
+          path: backend/${{ env.RUBOCOP_CACHE_ROOT }}
+          key: rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-${{ github.ref_name == github.event.repository.default_branch && github.run_id || 'default' }}
+          restore-keys: |
+            rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-
+
+      - name: Check code style (RuboCop)
+        run: bin/rubocop -f github
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # A throwaway PostgreSQL database for the tests.
+    # Keep the major version the same as the production Cloud SQL database.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
+
+    steps:
+      - name: Install system libraries (PostgreSQL client, image processing)
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpq-dev libvips
+        working-directory: .
+
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Set up Ruby (version from backend/.ruby-version) and install gems
+        uses: ruby/setup-ruby@v1
+        with:
+          working-directory: backend
+          bundler-cache: true
+
+      - name: Run the test suite
+        env:
+          RAILS_ENV: test
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432
+        run: bin/rails db:test:prepare test
+
+      # Browser-based system tests (bin/rails test:system) are added once the
+      # web app has pages to test.
