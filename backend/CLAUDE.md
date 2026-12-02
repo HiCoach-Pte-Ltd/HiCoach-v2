@@ -7,9 +7,13 @@ Read the root `CLAUDE.md` first; its rules apply here too.
 - `app/controllers/api/` – JSON API used by the Flutter app.
 - `app/controllers/web/` – the student web app at hicoach.app/explore, built as Rails
   pages with Hotwire, in the style of Mindbody's explore page: browse and search
-  coaches without signing in (the search box shows the coach categories), coach
-  profile pages that deep links open, booking and paying for lessons and packages,
-  and payment links. Students sign in with Google or Apple when they book or pay.
+  coaches without signing in (the search box lists sports; coach tags filter the
+  results), coach profile pages that deep links open, booking and paying for
+  lessons and packages, and payment links. Students sign in with Google or Apple
+  when they book or pay.
+- Multiple sports: coaches can teach several sports (tennis at launch; coaches can
+  add new ones), each with its own hourly rate and packages. Credits are held per
+  coach and per sport.
 - `app/controllers/admin/` – admin panel for HiCoach staff (includes dispute log and
   chat viewing).
 - `app/services/` – all business rules: booking and acceptance, reschedules,
