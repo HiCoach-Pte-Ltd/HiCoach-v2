@@ -24,12 +24,12 @@ Sources:
 
 ## Tech stack
 
-Four parts of the stack are decided: Flutter for the mobile app (changed from React Native on 1 Dec 2026), Ruby on Rails for the backend, Google Cloud for hosting, and Airwallex for payments. v2 adds a web app for students who open payment links, and Google Calendar sync. The Google Cloud services below are decided too.
+Four parts of the stack are decided: Flutter for the mobile app (changed from React Native on 1 Dec 2026), Ruby on Rails for the backend, Google Cloud for hosting, and Airwallex for payments. v2 adds a student web app at hicoach.app/explore, where students browse coaches, book and pay, and open payment links, and Google Calendar sync. The Google Cloud services below are decided too.
 
 | Layer | Current app | v2 | Label |
 | --- | --- | --- | --- |
 | Mobile app | Flutter 3.35.3 (Dart 3.9.2), app version 1.1.3, bundle ID com.app.hiCoach | Flutter | Decided |
-| Student web app | None | Web app for payment links; students need no mobile app. Built as Rails pages with Hotwire inside the Rails backend, and served on a subdomain of hicoach.app (both Decided, 1 Dec 2026; exact subdomain to be chosen) | Decided |
+| Student web app | None | Student web app for browsing coaches, booking, paying and payment links; students need no mobile app. Built as Rails pages with Hotwire inside the Rails backend, and served at hicoach.app/explore (both Decided; address decided 2 Dec 2026) | Decided |
 | Backend | Ruby on Rails 8.0.2, Ruby 3.4.1 | Ruby on Rails | Decided |
 | Hosting | AWS Elastic Beanstalk running Docker (production), Portainer (staging) | Google Cloud Run | Decided |
 | Database | PostgreSQL on AWS RDS | Cloud SQL for PostgreSQL | Decided |
@@ -89,6 +89,7 @@ The features below are the ones Joshua has named for v2. Each links to its logic
 | Chat with booking | Chat stays. Either side can start a booking in chat: the coach sends an interactive booking card, or the student opens the coach's booking screen | Decided |
 | Verified badge | Marks verified coaches | Decided |
 | Coach profile picture and showcase video | Each coach profile shows a profile picture and one showcase video, up to 60 seconds long, that students see when choosing a coach | Decided |
+| Student web app | At hicoach.app/explore, in the style of Mindbody's explore page. It opens straight onto a selection of coaches, and anyone can browse and search without signing in. Clicking the search box shows coach categories: Balls Provided, Kid-Friendly, Trial Class, Group Lessons, Court Provided, Court Booking Required (the same six as v1; coaches tag themselves). Students can book and pay for lessons and buy packages on the web, the same as in the mobile app, signing in with Google or Apple when they book or pay. Payment links open here too. | Decided |
 | Coach insights | Earnings, cancellations and rain-outs, month by month | Decided |
 | Cancellation policy and penalty points | Each coach sets the student cancellation window; 24-hour rule for coach cancellations; 5 coach penalty points remove the profile from search for 1 month | Stated policy |
 | Coach no-show | If the student cancels because the coach did not show up, once the coach confirms, the authorisation is cancelled and the card is not charged | Decided |
