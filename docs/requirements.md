@@ -354,6 +354,8 @@ Sign-in (Decided): new students sign up with Google or Apple only, on both the w
 
 A link can set up a recurring series (Decided). For a lesson, the coach fills in the date, the time, whether it repeats, the lesson location (entered by the coach or left for the student), and who books the court (Decided). The coach also fills in which student it is for, a class title and notes, and for a series the start date and how often it repeats. The price comes from the coach's rate plus any travel fee, and the student sees it before accepting (Decided). Airwallex confirmed that Apple Pay and Google Pay support holds, and that the amount charged can be lower than the hold (reply of 30 Nov 2026).
 
+New students (Decided, 2 Dec 2026): when choosing which student a link is for, the coach searches their existing students by name, or picks "New student" if the student has no account yet. The coach does not type a name. The lesson shows "New student" until someone opens the link, signs up with Google or Apple and enters their name; from then on the class shows the name from that account. Once claimed, the link belongs to that account and no one else can claim it. For a child, the coach marks the link as being for a child; the parent opens it, signs up, adds the child's name and pays.
+
 ### Booking from chat (Decided)
 
 Either the coach or the student can start a booking in chat (Decided). The coach can send an interactive booking card showing their schedule, which the student books from. Or the student can open the coach's interactive booking screen straight from the chat.
