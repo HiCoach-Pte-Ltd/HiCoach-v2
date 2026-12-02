@@ -9,7 +9,8 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   pages with Hotwire, in the style of Mindbody's explore page: browse and search
   coaches without signing in (the search box lists sports; coach tags filter the
   results), coach profile pages that deep links open, booking and paying for
-  lessons and packages, and payment links. Students sign in with Google or Apple
+  lessons and packages, and payment links (which open straight onto the booking
+  confirmation page, one click from paying). Students sign in with Google or Apple
   when they book or pay.
 - Multiple sports: coaches can teach several sports (tennis at launch; coaches can
   add new ones), each with its own hourly rate and packages. Credits are held per
