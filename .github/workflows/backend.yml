@@ -82,7 +82,7 @@ jobs:
           bundler-cache: true
 
       - name: Reuse RuboCop's cache from earlier runs (faster)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         env:
           DEPENDENCIES_HASH: ${{ hashFiles('backend/.ruby-version', 'backend/**/.rubocop.yml', 'backend/Gemfile.lock') }}
         with:
