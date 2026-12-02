@@ -26,5 +26,4 @@ what a machine needs to work on them.
 
 - Codemagic one-time setup (keystore, App Store Connect key, Google Play service
   account, TestFlight group): see the header of `codemagic.yaml`.
-- Move the CI workflow Rails generated in `backend/.github/` to the repo root
-  `.github/workflows/` (GitHub only reads it there), and add the Cloud Run deploy.
+- Add the Cloud Run deploy to `.github/workflows/` once the Google Cloud project exists.
