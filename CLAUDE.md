@@ -20,7 +20,8 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
 - `backend/` – Ruby on Rails app: the API the mobile app calls, the student web app
   (Hotwire pages at hicoach.app/explore: browse, book, pay, payment links) and the admin panel.
   See `backend/CLAUDE.md`.
-- `docs/` – requirements and decision notes.
+- `website/` – the hicoach.app website (static, Firebase Hosting). See `website/README.md`.
+- `docs/` – `requirements.md` (product spec) and `brand.md` (colours, fonts, logo, components, copy rules).
 - `SETUP.md` – how the projects were generated and what a machine needs to run them.
 - `codemagic.yaml` – iOS and Android release builds on Codemagic, run from `mobile/` (setup steps are in its header).
 - `.github/workflows/` – automatic checks on every pull request (`backend.yml`, `mobile.yml`); the Cloud Run deploy is still to be added. `.github/dependabot.yml` opens weekly library-update pull requests.
@@ -39,5 +40,8 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
   API keys, service-account JSON, Rails master keys, Apple .p8/.p12 files,
   google-services.json or GoogleService-Info.plist. Ask the user where a secret
   should be stored instead (Codemagic environment variables, Google Secret Manager).
+- Every screen and page follows `docs/brand.md`: use its tokens (never hex in widgets or
+  views), primary buttons are Ink text on Emerald 500, and a booked hour is always a
+  "lesson" in UI copy (coach, student, lesson, package, booking).
 - App identity must match the live store listings exactly (case-sensitive):
   Android applicationId `com.app.hiCoach`, iOS bundle ID `com.app.hiCoach`.

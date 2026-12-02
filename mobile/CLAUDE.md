@@ -12,7 +12,9 @@ Read the root `CLAUDE.md` first; its rules apply here too.
 
 ## Structure
 
-- `lib/app/` – app startup, navigation/routing, theme.
+- `lib/app/` – app startup, navigation/routing, theme. Brand tokens live in
+  `lib/app/theme/` (`context.colors`, `HiCoachText`, `HiCoachShape`); the logo is
+  `HiCoachMark` / `HiCoachLockup` in `lib/core/widgets/`. Fonts are bundled in `assets/fonts/`.
 - `lib/core/` – shared building blocks: API client for the backend, sign-in
   (Google, Apple, and email/password for existing users), push notifications,
   deep links, shared widgets.

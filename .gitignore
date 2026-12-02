@@ -44,3 +44,6 @@ mobile/.dart_tool/
 # Rails encrypted credentials are not used in v2: secrets come from environment
 # variables / Google Secret Manager (production needs SECRET_KEY_BASE set there).
 backend/config/credentials.yml.enc
+
+# Python caches (website/build.py)
+__pycache__/

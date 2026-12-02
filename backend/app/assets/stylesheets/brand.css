@@ -1,0 +1,46 @@
+/* =============================================================================
+   HiCoach brand tokens for the Rails app (student web app at hicoach.app/explore
+   and the admin panel). Values come from docs/brand.md; the website uses the same
+   tokens (website/public/assets/css/site.css). Reference tokens, never hex, in views.
+   Fonts: SIL Open Font License, see app/assets/fonts/*-OFL.txt.
+   ============================================================================= */
+
+/* ---- Fonts (self-hosted, SIL Open Font License: see assets/fonts/*-OFL.txt) -- */
+@font-face { font-family: "Sora"; src: url("Sora-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Sora"; src: url("Sora-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Sora"; src: url("Sora-ExtraBold.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+@font-face { font-family: "Plus Jakarta Sans"; src: url("PlusJakartaSans-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Plus Jakarta Sans"; src: url("PlusJakartaSans-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Plus Jakarta Sans"; src: url("PlusJakartaSans-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+/* ---- Tokens ------------------------------------------------------------------ */
+:root {
+  --emerald-50: #EBFEF4;  --emerald-100: #CFFCE3; --emerald-200: #A4F6CC;
+  --emerald-300: #69ECB1; --emerald-400: #26D58C; --emerald-500: #09C07A;
+  --emerald-600: #009C63; --emerald-700: #007D53; --emerald-800: #026343;
+  --emerald-900: #035138; --emerald-950: #002E21;
+  --ink: #0B1311; --ink-2: #13201C;
+  --paper: #F6FAF8; --paper-2: #EEF3F0;
+  --line: #DDE6E1; --line-dark: #1F2F2A;
+  --grey: #5D6B65; --grey-2: #8A978F; --grey-on-dark: #A9B6AF;
+  --gold: #C6A86A; --gold-soft: #E7D9BB; --gold-tint: #FBF7EE;
+  --white: #FFFFFF;
+
+  --font-display: "Sora", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+
+  --radius-sm: 10px; --radius-md: 13px; --radius-lg: 20px; --radius-pill: 100px;
+  --shadow-card: 0 14px 30px -20px rgba(0, 0, 0, .25);
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+
+  --container: 1160px;
+  --gutter: 20px;
+}
+
+
+body { background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+a { color: var(--emerald-700); }
+:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 3px; }
