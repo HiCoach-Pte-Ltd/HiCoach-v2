@@ -24,12 +24,12 @@ Sources:
 
 ## Tech stack
 
-Four parts of the stack are decided: Flutter for the mobile app (changed from React Native on 1 Dec 2026), Ruby on Rails for the backend, Google Cloud for hosting, and Airwallex for payments. v2 adds a web app for students who open payment links, and Google Calendar sync. The Google Cloud services below are decided too.
+Four parts of the stack are decided: Flutter for the mobile app (changed from React Native on 1 Dec 2026), Ruby on Rails for the backend, Google Cloud for hosting, and Airwallex for payments. v2 adds a student web app at hicoach.app/explore, where students browse coaches, book and pay, and open payment links, and Google Calendar sync. The Google Cloud services below are decided too.
 
 | Layer | Current app | v2 | Label |
 | --- | --- | --- | --- |
 | Mobile app | Flutter 3.35.3 (Dart 3.9.2), app version 1.1.3, bundle ID com.app.hiCoach | Flutter | Decided |
-| Student web app | None | Web app for payment links; students need no mobile app. Built as Rails pages with Hotwire inside the Rails backend, and served on a subdomain of hicoach.app (both Decided, 1 Dec 2026; exact subdomain to be chosen) | Decided |
+| Student web app | None | Student web app for browsing coaches, booking, paying and payment links; students need no mobile app. Built as Rails pages with Hotwire inside the Rails backend, and served at hicoach.app/explore (both Decided; address decided 2 Dec 2026) | Decided |
 | Backend | Ruby on Rails 8.0.2, Ruby 3.4.1 | Ruby on Rails | Decided |
 | Hosting | AWS Elastic Beanstalk running Docker (production), Portainer (staging) | Google Cloud Run | Decided |
 | Database | PostgreSQL on AWS RDS | Cloud SQL for PostgreSQL | Decided |
@@ -88,6 +88,9 @@ The features below are the ones Joshua has named for v2. Each links to its logic
 | Google Calendar sync | Reads and writes coaches' and students' Google Calendars: adds confirmed lessons, deletes cancelled ones, blocks busy times | Decided |
 | Chat with booking | Chat stays. Either side can start a booking in chat: the coach sends an interactive booking card, or the student opens the coach's booking screen | Decided |
 | Verified badge | Marks verified coaches | Decided |
+| Coach profile picture and showcase video | Each coach profile shows a profile picture and one showcase video, up to 60 seconds long, that students see when choosing a coach | Decided |
+| Student web app | At hicoach.app/explore, in the style of Mindbody's explore page. It opens straight onto a selection of coaches, and anyone can browse and search without signing in. Clicking the search box shows sports: tennis at launch, and more as coaches add them. After picking a sport, students can narrow the results with v1's six coach tags: Balls Provided, Kid-Friendly, Trial Class, Group Lessons, Court Provided, Court Booking Required (coaches tag themselves). Students can book and pay for lessons and buy packages on the web, the same as in the mobile app, signing in with Google or Apple when they book or pay. Payment links open here too, straight onto the booking confirmation page with that coach, one click from paying and confirming. | Decided |
+| Multiple sports | HiCoach covers more than tennis. A coach can teach several sports, each with its own hourly rate and its own packages. Coaches can add a new sport, which then appears in search. Credits are held per coach and per sport: credits from a tennis package are used only for tennis with that coach. | Decided |
 | Coach insights | Earnings, cancellations and rain-outs, month by month | Decided |
 | Cancellation policy and penalty points | Each coach sets the student cancellation window; 24-hour rule for coach cancellations; 5 coach penalty points remove the profile from search for 1 month | Stated policy |
 | Coach no-show | If the student cancels because the coach did not show up, once the coach confirms, the authorisation is cancelled and the card is not charged | Decided |
@@ -173,7 +176,7 @@ Notifications (Decided): only at critical times.
 
 ### Smart scheduling with travel time (Stated policy)
 
-The coach's availability is split into 1-hour blocks. The coach sets a travel time, and the app leaves that gap after each booked lesson. A slot shortened by travel time is priced pro rata from the hourly rate. Busy times in the coach's Google Calendar are also blocked (Decided).
+The coach's availability is split into 1-hour blocks. The coach sets a travel time, and the app leaves that gap after each booked lesson. The default travel time is 0 minutes (Decided). A slot shortened by travel time is priced pro rata from the hourly rate. Busy times in the coach's Google Calendar are also blocked (Decided).
 
 Example with 15 minutes of travel time:
 
@@ -336,7 +339,7 @@ Purpose: make HiCoach the operating system coaches run their business on.
 
 1. The coach creates a lesson or a package from their account.
 2. The coach can send the link to the student, for example by WhatsApp.
-3. The student opens the link in a web app. No mobile app is needed.
+3. The student opens the link in a web app. No mobile app is needed. The link opens straight onto the booking confirmation page with that coach, showing the lesson or package and its price, one click away from paying and confirming the booking (Decided, 2 Dec 2026). That single click works once the student is signed in and has a way to pay: a student who isn't signed in signs in with Google or Apple first (there is no guest checkout), a student with no saved card adds one or uses Apple Pay or Google Pay, and the bank may still ask for 3-D Secure.
 4. The student signs in with Google or Apple; there is no guest checkout.
 5. To confirm a lesson, the student checks the details and pays with Apple Pay, Google Pay or a card. The card is checked at booking, held 6 days before the lesson and charged at its end time, like any other booking (Decided).
 6. A confirmed lesson is added to the coach's Google Calendar.
@@ -350,6 +353,8 @@ Sign-in (Decided): new students sign up with Google or Apple only, on both the w
 - Trade-off: a student with neither a Google nor an Apple account cannot pay through a link.
 
 A link can set up a recurring series (Decided). For a lesson, the coach fills in the date, the time, whether it repeats, the lesson location (entered by the coach or left for the student), and who books the court (Decided). The coach also fills in which student it is for, a class title and notes, and for a series the start date and how often it repeats. The price comes from the coach's rate plus any travel fee, and the student sees it before accepting (Decided). Airwallex confirmed that Apple Pay and Google Pay support holds, and that the amount charged can be lower than the hold (reply of 30 Nov 2026).
+
+New students (Decided, 2 Dec 2026): when choosing which student a link is for, the coach searches their existing students by name, or picks "New student" if the student has no account yet. The coach does not type a name. The lesson shows "New student" until someone opens the link, signs up with Google or Apple and enters their name; from then on the class shows the name from that account. Once claimed, the link belongs to that account and no one else can claim it. For a child, the coach marks the link as being for a child; the parent opens it, signs up, adds the child's name and pays.
 
 ### Booking from chat (Decided)
 

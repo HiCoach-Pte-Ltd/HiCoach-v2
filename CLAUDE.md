@@ -18,7 +18,7 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
 
 - `mobile/` – Flutter app for iOS and Android (students, parents, coaches). See `mobile/CLAUDE.md`.
 - `backend/` – Ruby on Rails app: the API the mobile app calls, the student web app
-  (Hotwire pages for payment links and coach profile pages) and the admin panel.
+  (Hotwire pages at hicoach.app/explore: browse, book, pay, payment links) and the admin panel.
   See `backend/CLAUDE.md`.
 - `docs/` – requirements and decision notes.
 - `SETUP.md` – how the projects were generated and what a machine needs to run them.
