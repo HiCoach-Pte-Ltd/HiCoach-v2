@@ -385,6 +385,8 @@ Also shown (Decided): upcoming earnings from confirmed lessons, student no-shows
 
 - Coaches are paid on time and can track their earnings in the app (Stated policy).
 - Payouts go through Airwallex, weekly on Sundays, as in the current app (Decided).
+- v2 has a wallet system, built so that Airwallex holds the money and HiCoach only shows the balances (Decided, 4 Dec 2026). HiCoach never holds users' money itself, so it should not need its own MAS licence under the Payment Services Act; Airwallex's Singapore entity holds an MAS Major Payment Institution licence covering account issuance, money transfers and e-money issuance. To do: Airwallex (Neil) confirms in writing that this setup keeps HiCoach outside the licence, and a Singapore fintech lawyer reviews it before launch.
+- Open: whether the wallet is for coaches (earnings held and withdrawn when they choose), for students (top-ups spent on lessons), or both; and whether coach withdrawals replace the weekly Sunday payouts.
 
 Package money (Decided):
 
