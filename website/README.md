@@ -9,6 +9,16 @@ Static site served by Firebase Hosting. GoDaddy holds the domain; its DNS points
 - `build.py` – writes the inner pages (about, roadmap, investors, support, privacy, terms, get, 404),
   copying the header and footer out of `index.html`. After editing either, run
   `python3 website/build.py` and commit both.
+- App screens – the home page is built around the app's screens: `public/assets/screens/<slot>.webp`,
+  listed in `screens.json` (where each came from, its alt text). The pages only name slots, so
+  replacing a screen is one command and no HTML change:
+  `python3 website/tools/screens.py add coach-requests new.png --source "iOS build 2.0"`.
+  Any height works: a tall screen scrolls inside the phone frame. Today they are cut from the
+  HiCoach Screen Specs mockup (Dec 2026). `python3 website/tools/screens.py list` shows every slot.
+- Scroll sections (`assets/js/screens-scroll.js`, `assets/css/screens.css`): the coach tour pins a
+  phone and changes its screen step by step; the student reel carries a row of phones sideways.
+  Built from Meng To's scroll-scrubbed-visual-sequence skill (github.com/mengto/skills): native
+  scroll is the only source of truth, and reduced motion shows plain content.
 - `/get` – where every "Get the app" button lands: a phone goes straight to its store, a desktop
   sees both store links.
 - `test_site.py` – checks the pages (run `python3 -m unittest website/test_site.py`); GitHub runs

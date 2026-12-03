@@ -213,6 +213,8 @@ Where the kit and this file differ, this file wins, through `website/public/asse
   focus ring Emerald 700. Panels behind app mock-ups use the Emerald 50 to 100 tints.
 - Section kickers (eyebrows) are not used on the website: the kit bans tracked capitals, and every
   heading names its subject instead.
-- The page shows HiCoach's own screens as live HTML (sample names and numbers inside the app
-  mock-ups); no stock photographs, and no sample coach card with a rating.
+- The app's screens lead the home page, as images in phone frames (`website/screens.json`;
+  replace one with `website/tools/screens.py`). Until the v2 app exists they come from the Screen
+  Specs mockup, so they still say "session", "class" and "Hot slots" in places: the real screens
+  must follow this file. No stock photographs, and no sample coach card with a rating.
 

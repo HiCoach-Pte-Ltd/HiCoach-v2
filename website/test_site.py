@@ -5,6 +5,7 @@
 - Internal links point at pages and assets that exist.
 - No hex colours in pages (tokens live in assets/css/hicoach.css), apart from the theme-color meta tag.
 - Retired headlines and claims the spec doesn't back stay off the site (docs/brand.md).
+- The app screens, website/screens.json and the pages agree (tools/screens.py check).
 """
 import os
 import re
@@ -66,6 +67,11 @@ class SiteTest(unittest.TestCase):
             text = read(name).lower()
             for phrase in banned:
                 self.assertNotIn(phrase.lower(), text, f'{name}: "{phrase}"')
+
+    def test_screens_line_up(self):
+        sys.path.insert(0, os.path.join(HERE, 'tools'))
+        import screens
+        self.assertEqual(screens.problems(), [])
 
     def test_booked_hour_is_a_lesson(self):
         for name in PAGES:

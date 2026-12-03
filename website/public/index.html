@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HiCoach: business app for sports coaches in Singapore</title>
-<meta name="description" content="Take lesson requests, sell packages, sync your calendar and get paid out every Sunday. HiCoach charges 3.4% + $1 per payment, taken from your payout.">
+<meta name="description" content="The HiCoach app for coaches: lesson requests, payment links, packages, students' credits, calendar sync and Sunday payouts. 3.4% + $1 per payment.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="HiCoach: business app for sports coaches in Singapore">
 <meta property="og:description" content="Lesson requests, packages, calendar sync and Sunday payouts in one app for coaches.">
@@ -26,105 +26,11 @@
 <!-- the palette and type: start.mjs brand (HiCoach's own colours, pairing "sora"), set to docs/brand.md in hicoach.css -->
 <link rel="stylesheet" href="/assets/css/hicoach.css">
 <link rel="stylesheet" href="/assets/kit/ui/base.css">
-<link rel="stylesheet" href="/assets/kit/ui/window/fragment.css">
-<link rel="stylesheet" href="/assets/kit/ui/calendar/fragment.css">
-<link rel="stylesheet" href="/assets/kit/ui/notify/fragment.css">
-<link rel="stylesheet" href="/assets/kit/ui/toggles/fragment.css">
-<link rel="stylesheet" href="/assets/kit/ui/stat/fragment.css">
-<link rel="stylesheet" href="/assets/kit/ui/checklist/fragment.css">
-<link rel="stylesheet" href="/assets/kit/ui/search/fragment.css">
+<link rel="stylesheet" href="/assets/css/screens.css">
+<link rel="preload" href="/assets/screens/coach-home.webp" as="image">
 <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 <script src="/assets/kit/backgrounds/backgrounds.js"></script>
-<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
-<link rel="modulepreload" href="/assets/kit/moments/moments.js">
-<link rel="modulepreload" href="/assets/kit/moments/lib.js">
-<link rel="modulepreload" href="/assets/kit/moments/iris-opens/moment.js">
 <style>
-/* ---- the hero's collage: HiCoach screens as pieces, sized in % of the collage, text in container units */
-.ly-collage { container-type: inline-size; }
-.ly-collage .ly-piece { box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 22px 48px -22px rgb(0 0 0 / .35); font: 400 max(13px, 2.3cqw)/1.4 var(--font-text); }
-.ly-collage .pc { background: white; color: var(--hc-ink); padding: 3.4cqw 3.8cqw; display: grid; align-content: start; gap: 1.8cqw; }
-.pc .top { display: flex; align-items: center; gap: 1.6cqw; color: var(--hc-grey); font-weight: 500; font-size: max(13px, 2cqw); }
-.pc .top .when { margin-left: auto; }
-.pc .appicon { width: 4.6cqw; height: 4.6cqw; min-width: 20px; min-height: 20px; border-radius: 1.2cqw; display: grid; place-items: center; color: white; background: linear-gradient(150deg, var(--emerald-400), var(--emerald-600) 55%, var(--emerald-700)); }
-.pc .appicon svg { width: 56%; height: 56%; }
-.pc h3 { margin: 0; font: 600 max(16px, 3.6cqw)/1.2 var(--font-display); letter-spacing: -0.015em; }
-.pc .sub { color: var(--hc-grey); }
-.pc .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4cqw; }
-.pc .acts span { display: grid; place-items: center; min-height: max(30px, 6cqw); border-radius: 1.6cqw; font-weight: 600; }
-.pc .acts .yes { background: var(--emerald-500); color: var(--hc-ink); }
-.pc .acts .no { background: var(--hc-paper-2); border: 1px solid var(--hc-line); }
-.pc .row { display: flex; justify-content: space-between; gap: 2cqw; padding-top: 1.4cqw; border-top: 1px solid var(--hc-line); }
-.pc .row b { font-weight: 600; }
-.pc .row.total b, .pc .big { font-family: var(--font-display); font-weight: 600; }
-.pc .big { font-size: max(22px, 6cqw); letter-spacing: -0.03em; line-height: 1; }
-.pc .lbl { color: var(--hc-grey); font-size: max(13px, 2cqw); }
-.ly-collage .pc--dark { background: var(--hc-ink-2); color: var(--hc-paper); }
-.pc--dark .lbl, .pc--dark .sub { color: var(--hc-grey-on-dark); }
-.pc--dark .row { border-color: var(--hc-line-dark); }
-.pc--dark .row em { font-style: normal; color: var(--emerald-400); font-family: var(--font-display); font-weight: 600; }
-.pc .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2cqw; }
-.pc .stats p { margin: 0; background: var(--hc-paper); border-radius: 1.4cqw; padding: 1.6cqw; display: grid; gap: .4cqw; }
-.pc .stats b { font: 600 max(16px, 3.6cqw)/1 var(--font-display); letter-spacing: -0.02em; }
-.pc .ev { display: grid; grid-template-columns: 9cqw 1fr; gap: 1.6cqw; padding: 1.2cqw 1.6cqw; border-radius: 1.2cqw; background: var(--emerald-50); border-left: .6cqw solid var(--emerald-500); }
-.pc .ev.busy { background: var(--hc-paper-2); border-left-color: var(--hc-grey); }
-.pc .ev time { font-weight: 600; }
-.pc .gcal { width: 4.6cqw; height: 4.6cqw; min-width: 20px; min-height: 20px; }
-/* a phone keeps the pieces whole: the brief keeps three rows, the notes go */
-@media (max-width: 639px) { .pc .hide-sm { display: none; } }
-
-/* ---- the app frame (sections-library.md, app-frame) */
-.app.ui { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 440px); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
-.app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
-.app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
-.app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
-.app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
-@media (max-width: 1023px) {
-  .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .app > .app__pane--list { max-height: 252px; }
-  .app > .app__pane--list::after { display: none; }
-  .app .ui-win__side { display: none; }
-  .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
-  .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
-}
-@media (max-width: 639px) {
-  .app.ui { grid-template-rows: minmax(0, 1fr); }
-  .app > .app__pane--list { display: none; }
-  .app > .app__pane + .app__pane { border-top: 0; }
-}
-.app .ui-brand { color: var(--emerald-500); }
-
-/* ---- card group: one panel height */
-#features .panel { --p-h: 336px; }
-
-/* ---- the calendar week (page CSS inside the visual): lessons and the coach's own events side by side */
-.wk-frame { margin-top: var(--s-7); padding: var(--s-6) var(--s-6) 0; overflow: hidden; }
-.wk.ui { --fx-bg: white; --fx-surface: var(--hc-paper-2); --fx-ink: var(--hc-ink); --fx-muted: var(--hc-grey); -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 64px), transparent); mask-image: linear-gradient(to bottom, black calc(100% - 64px), transparent); width: 100%; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; border-bottom: 0; border-radius: var(--u-r) var(--u-r) 0 0; }
-.wk__bar { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--u-line); font-size: 13px; color: var(--u-text-2); }
-.wk__title { font: 600 15px/1.2 var(--font-display); color: var(--u-ink); }
-.wk__key { display: inline-flex; align-items: center; gap: 6px; }
-.wk__key img { width: 14px; height: 14px; }
-.wk__dot { width: 10px; height: 10px; border-radius: 3px; background: var(--emerald-500); }
-.wk__grid { position: relative; display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); grid-template-rows: 36px; grid-auto-rows: 44px; column-gap: 4px; padding: 0 12px 0 0;
-  background: linear-gradient(var(--u-line), var(--u-line)) 0 36px / 100% 1px no-repeat, repeating-linear-gradient(to bottom, transparent 0 43px, var(--u-line) 43px 44px) 0 36px / 100% calc(100% - 36px) no-repeat; }
-.wk__day { grid-row: 1; align-self: center; font-size: 13px; color: var(--u-muted); padding-left: 8px; }
-.wk__day b { color: var(--u-ink); font-weight: 600; }
-.wk__hr { grid-column: 1; font-size: 12px; color: var(--u-muted); text-align: right; padding-right: 10px; transform: translateY(-8px); }
-.wk__ev { margin: 2px 0; padding: 6px 8px; border-radius: 6px; background: var(--emerald-50); border-left: 3px solid var(--emerald-500); font-size: 12px; line-height: 1.3; color: var(--u-text-2); overflow: hidden; display: grid; align-content: start; }
-.wk__ev b { font-size: 13px; font-weight: 600; color: var(--u-ink); }
-.wk__ev--busy { background: var(--u-fill-2); border-left-color: var(--u-muted); }
-@media (max-width: 1023px) { .wk__key:not(:first-of-type) { display: none; } }
-@media (max-width: 639px) {
-  .wk-frame { padding: var(--s-4) var(--s-4) 0; }
-  .wk__grid { grid-template-columns: 44px repeat(3, minmax(0, 1fr)); }
-  .wk__grid :is([data-wd="1"], [data-wd="2"], [data-wd="3"], [data-wd="4"]) { display: none; }
-  .wk__grid [data-wd="5"] { grid-column: 2 !important; } .wk__grid [data-wd="6"] { grid-column: 3 !important; } .wk__grid [data-wd="7"] { grid-column: 4 !important; }
-  .wk__bar .wk__key { display: none; }
-}
-
-/* ---- the calendar mock's date tiles read as dates, not buttons */
-.app .ui-cal__date { background: none; border: 0; box-shadow: none; }
-
 /* ---- the fee mock beside the questions (page CSS inside the visual) */
 .fee.ui { --fx-bg: white; --fx-ink: var(--hc-ink); --fx-muted: var(--hc-grey); max-width: 420px; padding: 20px 22px; display: grid; gap: 12px; font-size: 15px; color: var(--u-ink); }
 .fee__head { display: flex; align-items: center; gap: 10px; color: var(--hc-grey); font-size: 14px; font-weight: 500; }
@@ -135,24 +41,6 @@
 .fee__total b { font: 600 20px/1 var(--font-display); letter-spacing: -0.02em; }
 .fee__total span { font-weight: 600; }
 
-/* ---- the tablet (640 to 1023): the cards stay two-up, the questions stay a split, the collage's pieces under half the row */
-@media (min-width: 640px) and (max-width: 1023px) {
-  #features .grid > .card { grid-column: span 6; }
-  #features .panel { --p-h: calc(100svh - var(--padt) - var(--padb) - 440px); }
-  #questions .grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  #questions .grid > .span-5 { grid-column: 1 / span 5; }
-  #questions .grid > .faq { grid-column: 6 / span 7; }
-  .ly-collage .ly-piece { max-width: 49%; }
-}
-/* a phone: the week's events keep their titles only */
-@media (max-width: 639px) { .wk__ev > span { display: none; } }
-
-/* a phone: each set as two whole pieces, line to line, one above the other */
-@media (max-width: 639px) {
-  .ly-collage .ly-piece.sm-top { left: 0 !important; top: 0 !important; width: 100% !important; height: auto !important; }
-  .ly-collage .ly-piece.sm-bottom { left: 0 !important; top: auto !important; bottom: 0 !important; width: 100% !important; height: auto !important; }
-  .ly-collage .ly-piece.sm-hide { display: none; }
-}
 /* ---- the close: the name from line to line (close-word: hand-set, the face is Sora 600) */
 .close__word { font-size: calc(min(100vw - 2 * var(--gut), 1280px) / 4.4); line-height: 1; padding-top: .04em; }
 /* the hero's one button at the page's one button height */
@@ -163,10 +51,24 @@
 @media (max-width: 639px) { #features .panel { --p-h: 180px; } #features h2 .muted { display: none; } }
 /* questions: two more answers on a phone, where the section is two screens */
 @media (min-width: 640px) { .faq .faq__item--sm { display: none; } }
+
+/* questions: two more answers on a phone, where the section is two screens; a split on the tablet */
+@media (min-width: 640px) { .faq .faq__item--sm { display: none; } }
+@media (min-width: 640px) and (max-width: 1023px) {
+  #questions .grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  #questions .grid > .span-5 { grid-column: 1 / span 5; }
+  #questions .grid > .faq { grid-column: 6 / span 7; }
+}
+/* the hero: words left, the phones in the middle, the one button right */
+.hero--triptych .hero__cta .btn { min-height: var(--btn-h); height: auto; padding-block: 0; font-size: 16px; }
+.hero__grid { height: 100%; }
+@media (max-width: 639px) { .hero__grid { row-gap: var(--s-5); } }
 </style>
 </head>
 <body>
 <!-- type: software (site-kind software): a business app for sports coaches in Singapore
+     the app's screens lead the page: /assets/screens/<slot>.webp, listed in website/screens.json;
+     replace one with website/tools/screens.py (no HTML change). Scroll sections: assets/js/screens-scroll.js
      deal: hero triptych (centred re-dealt: the client asked for no centred hero), nav nav-mega, close close-word,
      footer footer-dark, rhythm dark-band, buttons pill (drawn at the brand's 13px radius, docs/brand.md), mark: the client's H mark,
      palette: HiCoach's own (start.mjs brand), pairing sora (text face set to the brand's Plus Jakarta Sans), grounds: flat brand tints
@@ -177,31 +79,25 @@
     <a class="nav__logo" href="#top" aria-label="HiCoach home"><svg class="hc-mark" viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g fill="var(--emerald-500)"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>HiCoach</a>
     <nav class="nav__links" aria-label="Main">
       <div class="nav__item">
-        <a class="nav__link" href="#lessons">Product <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="nav__link" href="#tour">Product <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <div class="nav__menu">
           <div class="wrap grid">
             <div class="menu-col span-3">
               <p class="t-label">Lessons</p>
-              <a href="#lessons">Lesson requests<span>Accept or decline in one tap</span></a>
-              <a href="#calendar">Calendar sync<span>Google and Apple, both ways</span></a>
-              <a href="#features">Insights<span>Your numbers, month by month</span></a>
+              <a href="#requests">Lesson requests<span>Accept or decline in one tap</span></a>
+              <a href="#availability">Calendar sync<span>Google and Apple, both ways</span></a>
+              <a href="#lesson-links">Payment links<span>Create a lesson, send the link</span></a>
             </div>
             <div class="menu-col span-3">
               <p class="t-label">Money</p>
-              <a href="#features">Packages<span>Lesson credits for each sport</span></a>
+              <a href="#packages">Packages<span>Lesson credits for each sport</span></a>
               <a href="#questions">Payouts<span>Every Sunday to your bank</span></a>
               <a href="#questions">Fees<span>3.4% + $1 per payment</span></a>
             </div>
-            <a class="menu-card span-3 start-10" href="#features">
-              <div class="panel"><div class="stage stage--fade-br"><div class="at-corner" style="--ax:24px;--ay:24px" data-ui-still>
-                <div class="ui ui-notify" data-ui="notify">
-                  <ul class="ui-notify__list" data-notify-list>
-                    <li class="ui-note"><span class="ui-agent ui-note__av" aria-hidden="true"></span><span class="ui-note__text"><span class="ui-note__title">Nightly brief<time>8:00 pm</time></span><span class="ui-note__body">Tomorrow: 4 lessons, first at 8:00 am</span></span></li>
-                  </ul>
-                </div>
-              </div></div></div>
-              <span class="t-card">Nightly brief</span>
-              <span class="t-small muted">Tomorrow&rsquo;s lessons at 8 pm</span>
+            <a class="menu-card span-3 start-10" href="#tour">
+              <div class="panel menu-shot"><img src="/assets/screens/coach-home.webp" alt="" loading="lazy" decoding="async"></div>
+              <span class="t-card">The coach app</span>
+              <span class="t-small muted">A walk through, screen by screen</span>
             </a>
           </div>
         </div>
@@ -243,320 +139,58 @@
         <h1 id="hero-h">Business app for coaches</h1>
         <p class="hero__lead">Students request and pay for lessons in HiCoach. You accept with one tap and are paid out every Sunday, less 3.4% + $1 a payment.</p>
       </div>
-      <div class="ly-collage span-6 start-4" role="img" aria-label="HiCoach on a coach's phone: a lesson request with Accept and Decline, the nightly brief of tomorrow's lessons, a payment and its fee, a Sunday payout, monthly insights and a synced calendar day">
-        <div class="ly-collage__set is-on">
-          <div class="ly-piece pc sm-top" style="left: 4%; top: 6%; width: 58%">
-            <div class="top"><span class="appicon"><svg viewBox="0 0 100 100"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg></span>HiCoach<span class="when">now</span></div>
-            <h3>New lesson request</h3>
-            <span class="sub">Jonathan Koh · Sat 5 Dec, 10:00 am · Tennis, 60 min</span>
-            <div class="acts"><span class="yes">Accept</span><span class="no">Decline</span></div>
-          </div>
-          <div class="ly-piece pc sm-bottom pc--dark" style="left: 40%; top: 40%; width: 56%; height: 56%">
-            <span class="lbl">Nightly brief · 8:00 pm</span>
-            <h3>Tomorrow: 4 lessons</h3>
-            <div class="row"><em>8:00</em><span>Ethan Lim · Bishan</span></div>
-            <div class="row"><em>10:00</em><span>Jonathan Koh · Kallang</span></div>
-            <div class="row"><em>4:00</em><span>Aarav Shah · Bukit Timah</span></div>
-            <div class="row hide-sm"><em>6:00</em><span>Chloe Ng · Tampines</span></div>
-          </div>
-        </div>
-        <div class="ly-collage__set" aria-hidden="true">
-          <div class="ly-piece pc sm-top" style="left: 4%; top: 6%; width: 56%">
-            <span class="lbl">Lesson with Jonathan Koh · Sat 5 Dec</span>
-            <div class="row"><span>Student pays</span><b>$100.00</b></div>
-            <div class="row"><span>HiCoach fee, 3.4% + $1</span><b>&minus;$4.40</b></div>
-            <div class="row total"><span>You receive</span><b>$95.60</b></div>
-          </div>
-          <div class="ly-piece pc sm-hide" style="left: 56%; top: 12%; width: 40%">
-            <span class="lbl">Package bought</span>
-            <h3>10 tennis lessons</h3>
-            <span class="sub">Wei Ling Tan · paid by PayNow</span>
-          </div>
-          <div class="ly-piece pc sm-bottom pc--dark" style="left: 30%; top: 58%; width: 66%; height: 38%">
-            <span class="lbl">Payout · Sunday 6 Dec</span>
-            <span class="big">$1,286.40</span>
-            <span class="sub">To your bank account · 14 lessons, 1 package</span>
-          </div>
-        </div>
-        <div class="ly-collage__set" aria-hidden="true">
-          <div class="ly-piece pc sm-top" style="left: 4%; top: 6%; width: 60%">
-            <span class="lbl">Insights · November</span>
-            <div class="stats"><p><b>64</b><span class="lbl">Hours taught</span></p><p><b>3</b><span class="lbl">Rain-outs</span></p><p><b>2</b><span class="lbl">Cancelled</span></p></div>
-            <div class="row"><span>3 students haven&rsquo;t booked in 30 days</span></div>
-          </div>
-          <div class="ly-piece pc sm-bottom" style="left: 46%; top: 44%; width: 50%; height: 52%">
-            <div class="top"><img class="gcal" src="/assets/kit/icons/google-calendar.svg" alt="" width="20" height="20">Google Calendar<span class="when">Sat 5 Dec</span></div>
-            <div class="ev"><time>10:00</time><span>Tennis · Jonathan Koh</span></div>
-            <div class="ev busy"><time>1:00</time><span>Lunch with family</span></div>
-            <div class="ev"><time>4:00</time><span>Tennis · Aarav Shah</span></div>
-          </div>
-        </div>
+      <div class="span-6 start-4 hero-phones">
+        <div class="device device--side device--left"><div class="device__screen"><img src="/assets/screens/coach-profile.webp" alt="A coach's own profile in HiCoach: rating, lessons taught, earnings and availability" width="750" height="2375" loading="lazy" decoding="async" data-screen="coach-profile"></div></div>
+        <div class="device device--front"><div class="device__screen"><img class="is-dark-top" src="/assets/screens/coach-home.webp" alt="HiCoach coach home: this month's earnings, upcoming lessons and two lesson requests" width="750" height="2292" decoding="async" data-screen="coach-home"></div></div>
+        <div class="device device--side device--right"><div class="device__screen"><img class="is-dark-top" src="/assets/screens/coach-schedule.webp" alt="The coach's schedule: this week's upcoming lessons, day by day" width="750" height="1521" loading="lazy" decoding="async" data-screen="coach-schedule"></div></div>
       </div>
       <div class="span-3 start-10 hero__cta"><a class="btn btn--primary" href="/get">Get the app</a></div>
     </div></div>
   </section>
 
-  <section class="section" id="lessons" aria-labelledby="lessons-h">
-    <div class="wrap">
-      <div class="grid grid--top">
-        <h2 id="lessons-h" class="span-5">Lesson requests and bookings in one place</h2>
-        <div class="span-6 start-7 stack-4">
-          <p class="t-lead">A request shows the student, sport, time and place. Accept it and the lesson joins your calendar; the student is charged when the lesson ends.</p>
-          <a class="link" href="#questions">Read how charging works</a>
+  <section class="section tour" id="tour" style="--h: 7; --hm: 7" aria-labelledby="tour-h">
+    <span class="tour__mark" id="requests" style="top: calc((100% - 100svh) * 0.033)"></span><span class="tour__mark" id="lesson-links" style="top: calc((100% - 100svh) * 0.2)"></span><span class="tour__mark" id="packages" style="top: calc((100% - 100svh) * 0.367)"></span><span class="tour__mark" id="students-credits" style="top: calc((100% - 100svh) * 0.533)"></span><span class="tour__mark" id="availability" style="top: calc((100% - 100svh) * 0.7)"></span><span class="tour__mark" id="messages" style="top: calc((100% - 100svh) * 0.867)"></span>
+    <div class="tour__stage">
+      <div class="wrap tour__grid">
+        <div class="tour__copy">
+          <h2 id="tour-h">The HiCoach coach app, screen by screen</h2>
+          <ol class="tour__steps">
+            <li class="is-active"><a href="#requests" aria-current="step"><b>Accept lesson requests in one tap</b><p>Every request arrives as a notification with Accept and Decline, and keeps reminding you until you answer.</p></a></li>
+            <li><a href="#lesson-links"><b>Create a lesson and send the link</b><p>Set the date, time, length and price for a student, then share the link: they confirm and pay in one tap.</p></a></li>
+            <li><a href="#packages"><b>Sell packages of lesson credits</b><p>Bundle hours for your sport, choose paid upfront or paid as each credit is used, and see what the student pays.</p></a></li>
+            <li><a href="#students-credits"><b>See every student’s credits</b><p>Who holds a package, how many hours are left, and who needs a nudge before their credits run out.</p></a></li>
+            <li><a href="#availability"><b>Set your hours, sync your calendar</b><p>Weekly hours, holiday periods, and two-way sync with Google and Apple Calendar so students only see free slots.</p></a></li>
+            <li><a href="#messages"><b>Talk to students in the app</b><p>Lesson details and the conversation stay together, not scattered across your phone.</p></a></li>
+          </ol>
+          <div class="tour__track" aria-hidden="true"><i></i></div>
         </div>
-      </div>
-      <div class="ui app fill" role="img" aria-label="The HiCoach coach app: a list of lesson requests and bookings beside December's calendar, with 21 to 27 December blocked for a family trip" data-ui-pause-host>
-        <div class="app__pane app__pane--list">
-          <div class="ui ui-panel ui-win" data-ui="window" data-open="Request" data-work="Accepting" data-done="Confirmed" data-ui-still>
-            <div class="ui-win__bar">
-              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="ui-win__crumb"><svg class="ui-brand" aria-hidden="true" viewBox="0 0 100 100"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>Lessons <i>/</i> <b>All</b></span>
-              <span class="ui-spacer"></span>
-              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Search</span><span class="ui-kbd">/</span></span>
-            </div>
-            <div class="ui-win__body">
-              <nav class="ui-win__side" aria-hidden="true">
-                <span class="ui-win__nav is-on"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M2.5 9h3l1 1.5h3l1-1.5h3"/><path d="M2.5 9 4 3.5h8L13.5 9v3.5h-11z"/></svg>All<em>14</em></span>
-                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>Requests<em>3</em></span>
-                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg>Students<em>41</em></span>
-                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg>Packages<em>6</em></span>
-                <span class="ui-win__label">Sports</span>
-                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Tennis</span>
-              </nav>
-              <div class="ui-win__main">
-                <div class="ui-win__cols" aria-hidden="true"><span>Student</span><span>Lesson</span><span>Status</span><span>Sent</span></div>
-                <ul class="ui-win__rows">
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">JK</span><span class="ui-win__who">Jonathan Koh</span><span class="ui-win__sub">Tennis, 60 min · Sat 5 Dec, 10:00</span><span class="ui-win__st is-you" data-st>Request</span><span class="ui-win__age">2m</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">DN</span><span class="ui-win__who">Divya Nair</span><span class="ui-win__sub">Tennis, 90 min · Sun 6 Dec, 9:00</span><span class="ui-win__st" data-st>Request</span><span class="ui-win__age">18m</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">ST</span><span class="ui-win__who">Sarah Tan</span><span class="ui-win__sub">For Ryan · Tennis, 60 min · Wed 9 Dec</span><span class="ui-win__st" data-st>Request</span><span class="ui-win__age">1h</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">EL</span><span class="ui-win__who">Ethan Lim</span><span class="ui-win__sub">Tennis, 60 min · Sat 5 Dec, 8:00</span><span class="ui-win__st is-done" data-st>Confirmed</span><span class="ui-win__age">1d</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">WT</span><span class="ui-win__who">Wei Ling Tan</span><span class="ui-win__sub">10-lesson package · Tennis</span><span class="ui-win__st is-done" data-st>Paid</span><span class="ui-win__age">1d</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">AS</span><span class="ui-win__who">Aarav Shah</span><span class="ui-win__sub">Tennis, 60 min · Sat 5 Dec, 4:00 pm</span><span class="ui-win__st is-done" data-st>Confirmed</span><span class="ui-win__age">2d</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">CN</span><span class="ui-win__who">Chloe Ng</span><span class="ui-win__sub">Tennis, 60 min · Sat 5 Dec, 6:00 pm</span><span class="ui-win__st is-done" data-st>Confirmed</span><span class="ui-win__age">2d</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">DO</span><span class="ui-win__who">Daniel Ong</span><span class="ui-win__sub">Every Thursday, 6:00 pm · Tennis</span><span class="ui-win__st is-done" data-st>Recurring</span><span class="ui-win__age">3d</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">JL</span><span class="ui-win__who">Jun Hao Lee</span><span class="ui-win__sub">Tennis, 60 min · Tue 8 Dec, 7:00</span><span class="ui-win__st is-done" data-st>Confirmed</span><span class="ui-win__age">4d</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">ML</span><span class="ui-win__who">Mei Lin Goh</span><span class="ui-win__sub">5-lesson package · Tennis</span><span class="ui-win__st is-done" data-st>Paid</span><span class="ui-win__age">5d</span></li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="app__pane app__pane--open" data-ui-loop>
-          <div class="ui ui-panel ui-calendar" data-ui="calendar" data-start="21" data-end="27" data-month="Dec">
-            <div class="ui-cal__head">
-              <div class="ui-cal__month">December <span>2026</span></div>
-              <span class="ui-spacer"></span>
-              <span class="ui-chip ui-chip--plain ui-chip--ink" data-cal-range>Away Dec 21 – 27</span>
-              <span class="ui-cal__nav" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M10 4 6 8l4 4"/></svg></span>
-              <span class="ui-cal__nav" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></span>
-            </div>
-            <div class="ui-cal__dow" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
-            <div class="ui-cal__days">
-              <span class="ui-cal__d is-out"><b>30</b></span><span class="ui-cal__d" data-d="1"><b>1</b></span><span class="ui-cal__d" data-d="2"><b>2</b></span><span class="ui-cal__d" data-d="3"><b>3</b></span><span class="ui-cal__d is-today" data-d="4"><b>4</b></span><span class="ui-cal__d is-mark" data-d="5"><b>5</b></span><span class="ui-cal__d" data-d="6"><b>6</b></span>
-              <span class="ui-cal__d" data-d="7"><b>7</b></span><span class="ui-cal__d" data-d="8"><b>8</b></span><span class="ui-cal__d" data-d="9"><b>9</b></span><span class="ui-cal__d" data-d="10"><b>10</b></span><span class="ui-cal__d" data-d="11"><b>11</b></span><span class="ui-cal__d" data-d="12"><b>12</b></span><span class="ui-cal__d" data-d="13"><b>13</b></span>
-              <span class="ui-cal__d" data-d="14"><b>14</b></span><span class="ui-cal__d" data-d="15"><b>15</b></span><span class="ui-cal__d" data-d="16"><b>16</b></span><span class="ui-cal__d" data-d="17"><b>17</b></span><span class="ui-cal__d" data-d="18"><b>18</b></span><span class="ui-cal__d" data-d="19"><b>19</b></span><span class="ui-cal__d" data-d="20"><b>20</b></span>
-              <span class="ui-cal__d is-start" data-d="21"><b>21</b></span><span class="ui-cal__d is-in" data-d="22"><b>22</b></span><span class="ui-cal__d is-in" data-d="23"><b>23</b></span><span class="ui-cal__d is-in" data-d="24"><b>24</b></span><span class="ui-cal__d is-in" data-d="25"><b>25</b></span><span class="ui-cal__d is-in" data-d="26"><b>26</b></span><span class="ui-cal__d is-end" data-d="27"><b>27</b></span>
-              <span class="ui-cal__d" data-d="28"><b>28</b></span><span class="ui-cal__d" data-d="29"><b>29</b></span><span class="ui-cal__d" data-d="30"><b>30</b></span><span class="ui-cal__d" data-d="31"><b>31</b></span><span class="ui-cal__d is-out"><b>1</b></span><span class="ui-cal__d is-out"><b>2</b></span><span class="ui-cal__d is-out"><b>3</b></span>
-            </div>
-            <div class="ui-cal__events">
-              <div class="ui-cal__ev" data-ev="5">
-                <span class="ui-cal__date"><b>5</b><i>Dec</i></span>
-                <span class="ui-cal__evtext"><span class="ui-cal__evtitle">Tennis with Jonathan Koh</span><span class="ui-cal__evsub">10:00 to 11:00 am · Kallang · waiting for you</span></span>
-              </div>
-              <div class="ui-cal__ev" data-ev="6">
-                <span class="ui-cal__date"><b>6</b><i>Dec</i></span>
-                <span class="ui-cal__evtext"><span class="ui-cal__evtitle">Payout to your bank</span><span class="ui-cal__evsub">This week&rsquo;s lessons, less fees</span></span>
-              </div>
-              <div class="ui-cal__ev" data-ev="21">
-                <span class="ui-cal__date"><b>21</b><i>Dec</i></span>
-                <span class="ui-cal__evtext"><span class="ui-cal__evtitle">Family trip</span><span class="ui-cal__evsub">From your Google Calendar · no lessons offered</span></span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section g2" id="features" aria-labelledby="features-h">
-    <div class="wrap">
-      <div class="group">
-        <div class="section-head">
-          <h2 id="features-h">HiCoach runs the admin around your lessons. <span class="muted">Alerts, packages, insights and setup.</span></h2>
-        </div>
-        <div class="grid">
-          <article class="card card--row card--open span-6 m-nolift">
-            <h3>Lesson request alerts</h3>
-            <p>A push notification the moment a student asks, with Accept and Decline. It keeps reminding you until you answer.</p>
-            <div class="panel"><div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:32px;--ay:calc(100% - 180px);--ay-sm:16px" data-ui-loop>
-              <div class="ui ui-notify" data-ui="notify">
-                <ul class="ui-notify__list" data-notify-list>
-                  <li class="ui-note"><span class="ui-agent ui-note__av" aria-hidden="true"></span><span class="ui-note__text"><span class="ui-note__title">New lesson request<time>now</time></span><span class="ui-note__body">Jonathan Koh · Sat 10:00 am · Tennis, 60 min</span></span><span class="ui-btn ui-btn--sm ui-note__btn">Accept</span></li>
-                  <li class="ui-note"><span class="ui-avatar ui-note__av" data-tone="5">WT</span><span class="ui-note__text"><span class="ui-note__title">Package bought<time>1h</time></span><span class="ui-note__body">Wei Ling Tan · 10 tennis lessons</span></span></li>
-                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Lesson confirmed<time>3h</time></span><span class="ui-note__body">Aarav Shah · Sat 4:00 pm, added to your calendar</span></span></li>
-                </ul>
-              </div>
-            </div></div></div>
-          </article>
-          <article class="card card--row card--open span-6 m-nolift">
-            <h3>Packages of lesson credits</h3>
-            <p>Students buy credits for your sport and book with them later. Choose paid upfront or paid as each credit is used.</p>
-            <div class="panel"><div class="stage stage--fade-b"><div class="at-right to-edge" style="--ax:32px;--ay:56px">
-              <div class="ui ui-panel ui-toggles" data-ui="toggles">
-                <div class="ui-head">
-                  <svg class="ui-icon ui-toggles__ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5h11v7h-11z"/><path d="M5 5.5V4h6v1.5"/></svg>
-                  <div class="ui-title">Tennis packages</div>
-                  <span class="ui-spacer"></span>
-                  <div class="ui-meta" data-tg-count>3 of 4 on sale</div>
-                </div>
-                <ul class="ui-toggles__list">
-                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">5 lessons, $475</span><span class="ui-tg__sub">Paid per lesson</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="5 lessons for 475 dollars"><i></i></button></li>
-                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">10 lessons, $900</span><span class="ui-tg__sub">Paid upfront</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="10 lessons for 900 dollars"><i></i></button></li>
-                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">20 lessons, $1,700</span><span class="ui-tg__sub">Paid upfront</span></span><button class="ui-switch" type="button" role="switch" aria-checked="false" aria-label="20 lessons for 1,700 dollars"><i></i></button></li>
-                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Kids, 10 lessons, $800</span><span class="ui-tg__sub">Paid per lesson</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Kids, 10 lessons for 800 dollars"><i></i></button></li>
-                </ul>
-              </div>
-            </div></div></div>
-          </article>
-        </div>
-      </div>
-      <div class="grid">
-        <article class="card card--row card--open span-6 m-nolift">
-          <h3>Insights on your lessons</h3>
-          <p>Earnings, hours taught, cancellations and rain-outs by month, and the students who haven&rsquo;t booked in 30 days.</p>
-          <div class="panel"><div class="stage stage--fade-b"><div class="at-rise fit to-edge" style="--fit-max:420px;--ax:max(24px, 50% - 210px);--ay:56px;--ay-sm:24px">
-            <div class="ui ui-panel ui-stat" data-ui="stat" data-ui-opts='{"fill":true}' data-from="52" data-to="64" data-suffix=" h">
-              <div class="ui-stat__head">
-                <div class="ui-stat__top">
-                  <span class="ui-stat__label">Hours taught</span>
-                  <span class="ui-stat__range">November<svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></span>
-                </div>
-                <div class="ui-stat__line">
-                  <span class="ui-stat__num" data-stat-num>64 h</span>
-                  <span class="ui-chip ui-chip--plain ui-stat__delta"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 9.5v-7M3 5.5l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>12 h</span>
-                  <span class="ui-stat__sub">vs. October</span>
-                </div>
-              </div>
-              <div class="ui-stat__chart">
-                <svg class="ui-stat__svg" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
-                  <path class="ui-stat__grid" d="M0 30.5H400M0 60.5H400M0 90.5H400"/>
-                  <path class="ui-stat__cover" fill-rule="evenodd" d=""/>
-                  <g class="ui-stat__bars"><rect rx="3" x="0.00" y="49.04" width="21.14" height="70.96"/><rect rx="3" x="29.14" y="40.86" width="21.14" height="79.14"/><rect rx="3" x="58.29" y="44.95" width="21.14" height="75.05"/><rect rx="3" x="87.43" y="36.76" width="21.14" height="83.24"/><rect rx="3" x="116.57" y="42.22" width="21.14" height="77.78"/><rect rx="3" x="145.71" y="34.04" width="21.14" height="85.96"/><rect rx="3" x="174.86" y="38.13" width="21.14" height="81.87"/><rect rx="3" x="204.00" y="29.94" width="21.14" height="90.06"/><rect rx="3" x="233.14" y="35.40" width="21.14" height="84.60"/><rect rx="3" x="262.29" y="25.85" width="21.14" height="94.15"/><rect rx="3" x="291.43" y="31.31" width="21.14" height="88.69"/><rect rx="3" x="320.57" y="23.12" width="21.14" height="96.88"/><rect rx="3" x="349.71" y="27.21" width="21.14" height="92.79"/><rect rx="3" x="378.86" y="16.30" width="21.14" height="103.70"/></g>
-                </svg>
-                <div class="ui-stat__axis" aria-hidden="true"><span>Nov 17</span><span>Nov 24</span><span>Nov 30</span></div>
-              </div>
-            </div>
-          </div></div></div>
-        </article>
-        <article class="card card--row card--open span-6 m-nolift">
-          <h3>Setting up HiCoach</h3>
-          <p>Add your sports and rates, set your cancellation window, connect your calendar and add the bank account for payouts.</p>
-          <div class="panel"><div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:340px;--ax:max(24px, 50% - 170px);--ay:40px;--ay-sm:24px">
-            <div class="ui ui-panel ui-checks" data-ui="checklist">
-              <div class="ui-checks__head">
-                <div class="ui-title">Set up HiCoach</div>
-                <span class="ui-spacer"></span>
-                <div class="ui-meta" data-checks-count>2 of 5</div>
-              </div>
-              <div class="ui-checks__bar"><i data-checks-bar style="--k:0.4"></i></div>
-              <ul class="ui-checks__list">
-                <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Add tennis at $100 an hour</span></li>
-                <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Set a 24-hour cancellation window</span></li>
-                <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Connect Google Calendar</span></li>
-                <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Add your payout account</span></li>
-                <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Share your profile link</span></li>
-              </ul>
-            </div>
-          </div></div></div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="section ground-inverse" id="calendar" data-moment="iris-opens" data-moment-opts='{"from": "base"}' aria-labelledby="calendar-h">
-    <div class="wrap">
-      <div class="grid grid--top">
-        <h2 id="calendar-h" class="span-5">Two-way sync with Google and Apple Calendar</h2>
-        <div class="span-6 start-7 stack-4">
-          <p class="t-lead">Every confirmed lesson goes on your calendar, and cancellations and changes follow. Anything else you put there blocks that time, so students only see slots you can teach.</p>
-        </div>
-      </div>
-      <div class="frame frame--lit wk-frame fill" data-visual>
-        <div class="ui ui-panel wk" role="img" aria-label="A week in the HiCoach coach app, 7 to 13 December: tennis lessons in green beside events from Google Calendar and Apple Calendar, which block those times for students">
-          <div class="wk__bar"><span class="wk__title">7 – 13 December</span><span class="ui-spacer"></span><span class="wk__key"><i class="wk__dot"></i>HiCoach lessons</span><span class="wk__key"><img src="/assets/kit/icons/google-calendar.svg" alt="" width="14" height="14" loading="lazy">Google Calendar</span><span class="wk__key"><img class="wk__apple" src="/assets/kit/icons/apple.svg" alt="" width="14" height="14" loading="lazy">Apple Calendar</span></div>
-          <div class="wk__grid">
-            <span class="wk__day" data-wd="1" style="grid-column:2"><b>Mon</b> 7</span>
-            <span class="wk__day" data-wd="2" style="grid-column:3"><b>Tue</b> 8</span>
-            <span class="wk__day" data-wd="3" style="grid-column:4"><b>Wed</b> 9</span>
-            <span class="wk__day" data-wd="4" style="grid-column:5"><b>Thu</b> 10</span>
-            <span class="wk__day" data-wd="5" style="grid-column:6"><b>Fri</b> 11</span>
-            <span class="wk__day" data-wd="6" style="grid-column:7"><b>Sat</b> 12</span>
-            <span class="wk__day" data-wd="7" style="grid-column:8"><b>Sun</b> 13</span>
-            <span class="wk__hr" style="grid-row:2">7am</span>
-            <span class="wk__hr" style="grid-row:3">8am</span>
-            <span class="wk__hr" style="grid-row:4">9am</span>
-            <span class="wk__hr" style="grid-row:5">10am</span>
-            <span class="wk__hr" style="grid-row:6">11am</span>
-            <span class="wk__hr" style="grid-row:7">12pm</span>
-            <span class="wk__hr" style="grid-row:8">1pm</span>
-            <span class="wk__hr" style="grid-row:9">2pm</span>
-            <span class="wk__hr" style="grid-row:10">3pm</span>
-            <span class="wk__hr" style="grid-row:11">4pm</span>
-            <span class="wk__hr" style="grid-row:12">5pm</span>
-            <span class="wk__hr" style="grid-row:13">6pm</span>
-            <span class="wk__hr" style="grid-row:14">7pm</span>
-            <span class="wk__hr" style="grid-row:15">8pm</span>
-            <span class="wk__ev" data-wd="1" style="grid-column:2;grid-row:2/3"><b>Tennis</b><span>Jun Hao Lee</span></span>
-            <span class="wk__ev wk__ev--busy" data-wd="1" style="grid-column:2;grid-row:7/9"><b>Dentist</b><span>Google Calendar</span></span>
-            <span class="wk__ev" data-wd="1" style="grid-column:2;grid-row:13/14"><b>Tennis</b><span>Chloe Ng</span></span>
-            <span class="wk__ev" data-wd="2" style="grid-column:3;grid-row:2/3"><b>Tennis</b><span>Jun Hao Lee</span></span>
-            <span class="wk__ev" data-wd="2" style="grid-column:3;grid-row:12/13"><b>Tennis</b><span>Mei Lin Goh</span></span>
-            <span class="wk__ev" data-wd="3" style="grid-column:4;grid-row:4/5"><b>Tennis</b><span>Ryan Tan</span></span>
-            <span class="wk__ev wk__ev--busy" data-wd="3" style="grid-column:4;grid-row:14/15"><b>Futsal</b><span>Google Calendar</span></span>
-            <span class="wk__ev wk__ev--busy" data-wd="4" style="grid-column:5;grid-row:5/7"><b>Course renewal</b><span>Apple Calendar</span></span>
-            <span class="wk__ev" data-wd="4" style="grid-column:5;grid-row:13/14"><b>Tennis</b><span>Daniel Ong</span></span>
-            <span class="wk__ev wk__ev--busy" data-wd="5" style="grid-column:6;grid-row:10/11"><b>School pickup</b><span>Google Calendar</span></span>
-            <span class="wk__ev" data-wd="5" style="grid-column:6;grid-row:12/13"><b>Tennis</b><span>Wei Ling Tan</span></span>
-            <span class="wk__ev" data-wd="6" style="grid-column:7;grid-row:3/4"><b>Tennis</b><span>Ethan Lim</span></span>
-            <span class="wk__ev" data-wd="6" style="grid-column:7;grid-row:5/6"><b>Tennis</b><span>Jonathan Koh</span></span>
-            <span class="wk__ev wk__ev--busy" data-wd="6" style="grid-column:7;grid-row:8/10"><b>Family lunch</b><span>Google Calendar</span></span>
-            <span class="wk__ev" data-wd="6" style="grid-column:7;grid-row:11/12"><b>Tennis</b><span>Aarav Shah</span></span>
-            <span class="wk__ev" data-wd="7" style="grid-column:8;grid-row:4/6"><b>Tennis, 90 min</b><span>Divya Nair</span></span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="students" aria-labelledby="students-h">
-    <div class="wrap">
-      <div class="grid grid--top fill">
-        <div class="span-5 stack-5">
-          <h2 id="students-h">Students book and pay on the web</h2>
-          <p class="t-lead">Students and parents search by sport at hicoach.app/explore, book your open slots and pay by card, or buy a package by card or PayNow. Parents book for their children from one account.</p>
-          <a class="link" href="/explore">Find a coach</a>
-        </div>
-        <div class="frame frame--split frame--fill span-6 start-7" data-visual>
-          <div class="stage stage--fade-b"><div class="at-rise fit to-edge" style="--fit-max:420px;--ax:max(24px, 50% - 210px);--ay:56px">
-            <div class="ui ui-panel ui-search" data-ui="search">
-              <div class="ui-search__field">
-                <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
-                <span class="ui-search__q"><span data-search-q>tennis bishan</span><i class="ui-search__caret"></i></span>
-                <kbd class="ui-search__kbd">Sport</kbd>
-              </div>
-              <div class="ui-search__group">Coaches near Bishan</div>
-              <ul class="ui-search__list" data-search-list>
-                <li class="ui-search__row is-sel"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg></span><span class="ui-search__t"><b>Tennis</b> · Kid-Friendly · Balls Provided</span><span class="ui-search__m">Sat 10:00</span></li>
-                <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg></span><span class="ui-search__t"><b>Tennis</b> · Court Provided · Balls Provided</span><span class="ui-search__m">Sun 9:00</span></li>
-                <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg></span><span class="ui-search__t"><b>Tennis</b> · Group Lessons</span><span class="ui-search__m">Tue 7:00</span></li>
-                <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg></span><span class="ui-search__t"><b>Tennis</b> · Court Booking Required</span><span class="ui-search__m">Wed 6:00 pm</span></li>
-                <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg></span><span class="ui-search__t"><b>Tennis</b> · Kid-Friendly · Group Lessons</span><span class="ui-search__m">Thu 4:00 pm</span></li>
-                <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg></span><span class="ui-search__t"><b>Tennis</b> · Balls Provided</span><span class="ui-search__m">Sat 8:00</span></li>
-              </ul>
-              <div class="ui-search__foot"><span>Book without the app</span><span>Card or PayNow</span></div>
-            </div>
+        <div class="tour__visual">
+          <div class="device"><div class="device__screen tour__screen">
+            <img class="is-active is-dark-top" src="/assets/screens/coach-requests.webp" alt="Pending lesson requests, each with Accept and Decline" width="750" height="1340" decoding="async" data-screen="coach-requests">
+            <img src="/assets/screens/coach-new-lesson.webp" alt="Creating a lesson for a student: date, start time, duration and price" width="750" height="1440" loading="lazy" decoding="async" data-screen="coach-new-lesson">
+            <img src="/assets/screens/coach-package-new.webp" alt="Creating a lesson package: hours, pricing, discount and what is included" width="750" height="2192" loading="lazy" decoding="async" data-screen="coach-package-new">
+            <img src="/assets/screens/coach-students.webp" alt="The coach's students with packages, credit hours left and low-credit alerts" width="750" height="2493" loading="lazy" decoding="async" data-screen="coach-students">
+            <img src="/assets/screens/coach-availability.webp" alt="Weekly availability with device calendar sync and holiday periods" width="750" height="2522" loading="lazy" decoding="async" data-screen="coach-availability">
+            <img src="/assets/screens/coach-chat.webp" alt="A chat between a coach and a student about their next lesson" width="750" height="1581" loading="lazy" decoding="async" data-screen="coach-chat">
           </div></div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section reel ground-inverse" id="students" style="--h: 3; --hm: 3" aria-labelledby="students-h">
+    <div class="reel__stage">
+      <div class="wrap reel__head">
+        <h2 id="students-h">Students book and pay in five screens</h2>
+        <p class="t-lead">The same flow runs on the web at hicoach.app/explore, no app needed. Students pay by card, or buy a package by card or PayNow.</p>
+      </div>
+      <div class="reel__row">
+          <div class="reel__item"><p class="reel__label"><b>01</b><span>Pick a time</span></p><div class="device"><div class="device__screen"><img src="/assets/screens/student-book.webp" alt="A student booking a lesson: lesson type, duration, date and open times" width="750" height="2367" loading="lazy" decoding="async" data-screen="student-book"></div></div></div>
+          <div class="reel__item"><p class="reel__label"><b>02</b><span>Confirm and pay</span></p><div class="device"><div class="device__screen"><img src="/assets/screens/student-confirm.webp" alt="Confirming a booking: lesson details, location and card payment" width="750" height="2196" loading="lazy" decoding="async" data-screen="student-confirm"></div></div></div>
+          <div class="reel__item"><p class="reel__label"><b>03</b><span>Paid, waiting for the coach</span></p><div class="device"><div class="device__screen"><img class="is-dark-top" src="/assets/screens/student-paid.webp" alt="Payment successful, waiting for the coach to confirm the lesson" width="750" height="2222" loading="lazy" decoding="async" data-screen="student-paid"></div></div></div>
+          <div class="reel__item"><p class="reel__label"><b>04</b><span>Every lesson in one list</span></p><div class="device"><div class="device__screen"><img class="is-dark-top" src="/assets/screens/student-bookings.webp" alt="A student's upcoming lessons with Reschedule and Cancel" width="750" height="2340" loading="lazy" decoding="async" data-screen="student-bookings"></div></div></div>
+          <div class="reel__item"><p class="reel__label"><b>05</b><span>Buy a package</span></p><div class="device"><div class="device__screen"><img src="/assets/screens/student-packages.webp" alt="A coach's packages as a student sees them, with savings and Buy Package" width="750" height="1979" loading="lazy" decoding="async" data-screen="student-packages"></div></div></div>
+          <div class="reel__end" aria-hidden="true"></div>
       </div>
     </div>
   </section>
@@ -604,8 +238,8 @@
           <a class="nav__logo" href="#top" aria-label="HiCoach home"><svg class="hc-mark" viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g fill="var(--emerald-500)"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>HiCoach</a>
           <p class="footer__lede">The business app for sports coaches in Singapore.</p>
         </div>
-        <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#lessons">Lessons</a></li><li><a href="#features">Packages</a></li><li><a href="#calendar">Calendar</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Students</h3><ul><li><a href="/explore">Find a coach</a></li><li><a href="#students">Book on the web</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#tour">Coach app</a></li><li><a href="#packages">Packages</a></li><li><a href="#availability">Calendar</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Students</h3><ul><li><a href="/explore">Find a coach</a></li><li><a href="#students">How students book</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#questions">Fees</a></li><li><a href="/support">Support</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Company</h3><ul><li><a href="/about">About</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/investors">Investors</a></li></ul></div>
       </div>
@@ -621,5 +255,6 @@
 <script type="module" src="/assets/kit/system.js"></script>
 <script type="module" src="/assets/kit/motion/motion.js"></script>
 <script type="module" src="/assets/kit/layout/layout.js"></script>
+<script type="module" src="/assets/js/screens-scroll.js"></script>
 </body>
 </html>
