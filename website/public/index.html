@@ -87,6 +87,7 @@
               <a href="#requests">Lesson requests<span>Accept or decline in one tap</span></a>
               <a href="#availability">Calendar sync<span>Google and Apple, both ways</span></a>
               <a href="#lesson-links">Payment links<span>Create a lesson, send the link</span></a>
+              <a href="#messages">Book from chat<span>Send a booking card</span></a>
             </div>
             <div class="menu-col span-3">
               <p class="t-label">Money</p>
@@ -148,31 +149,152 @@
     </div></div>
   </section>
 
-  <section class="section tour" id="tour" style="--h: 7; --hm: 7" aria-labelledby="tour-h">
-    <span class="tour__mark" id="requests" style="top: calc((100% - 100svh) * 0.033)"></span><span class="tour__mark" id="lesson-links" style="top: calc((100% - 100svh) * 0.2)"></span><span class="tour__mark" id="packages" style="top: calc((100% - 100svh) * 0.367)"></span><span class="tour__mark" id="students-credits" style="top: calc((100% - 100svh) * 0.533)"></span><span class="tour__mark" id="availability" style="top: calc((100% - 100svh) * 0.7)"></span><span class="tour__mark" id="messages" style="top: calc((100% - 100svh) * 0.867)"></span>
+  <section class="section tour" id="tour" style="--h: 5; --hm: 5" aria-labelledby="tour-h">
+    <span class="tour__mark" id="requests" style="top: calc((100% - 100svh) * 0.013)"></span><span class="tour__mark" id="packages" style="top: calc((100% - 100svh) * 0.263)"></span><span class="tour__mark" id="students-credits" style="top: calc((100% - 100svh) * 0.512)"></span><span class="tour__mark" id="availability" style="top: calc((100% - 100svh) * 0.762)"></span>
     <div class="tour__stage">
       <div class="wrap tour__grid">
         <div class="tour__copy">
-          <p class="tour__count" aria-hidden="true">01 / 06</p>
+          <p class="tour__count" aria-hidden="true">01 / 04</p>
           <h2 id="tour-h">The HiCoach coach app, screen by screen</h2>
           <ol class="tour__steps">
             <li class="is-active"><a href="#requests" aria-current="step"><b>Accept lesson requests in one tap</b><p>Every request arrives as a notification with Accept and Decline, and keeps reminding you until you answer.</p></a></li>
-            <li><a href="#lesson-links"><b>Create a lesson and send the link</b><p>Set the date, time, length and price for a student, then share the link: they confirm and pay in one tap.</p></a></li>
             <li><a href="#packages"><b>Sell packages of lesson credits</b><p>Bundle hours for your sport and choose how you’re paid: as each credit is used, or upfront once you’ve completed your first package.</p></a></li>
             <li><a href="#students-credits"><b>See every student’s credits</b><p>Who holds a package, how many hours are left, and who needs a nudge before their credits run out.</p></a></li>
             <li><a href="#availability"><b>Set your hours, sync your calendar</b><p>Weekly hours, holiday periods, and two-way sync with Google and Apple Calendar so students only see free slots.</p></a></li>
-            <li><a href="#messages"><b>Talk to students in the app</b><p>Lesson details and the conversation stay together, not scattered across your phone.</p></a></li>
           </ol>
           <div class="tour__track" aria-hidden="true"><i></i></div>
         </div>
         <div class="tour__visual">
           <div class="device"><div class="device__screen tour__screen">
-            <img class="is-active is-dark-top" src="/assets/screens/coach-requests.webp" alt="Pending lesson requests, each with Accept and Decline" width="750" height="1340" decoding="async" data-screen="coach-requests">
-            <img src="/assets/screens/coach-new-lesson.webp" alt="Creating a lesson for a student: date, start time, duration and price" width="750" height="1440" loading="lazy" decoding="async" data-screen="coach-new-lesson">
+            <img class="is-dark-top" src="/assets/screens/coach-requests.webp" alt="Pending lesson requests, each with Accept and Decline" width="750" height="1340" decoding="async" data-screen="coach-requests">
             <img src="/assets/screens/coach-package-new.webp" alt="Creating a lesson package: hours, pricing, discount and what is included" width="750" height="2192" loading="lazy" decoding="async" data-screen="coach-package-new">
             <img src="/assets/screens/coach-students.webp" alt="The coach's students with packages, credit hours left and low-credit alerts" width="750" height="2493" loading="lazy" decoding="async" data-screen="coach-students">
             <img src="/assets/screens/coach-availability.webp" alt="Weekly availability with device calendar sync and holiday periods" width="750" height="2522" loading="lazy" decoding="async" data-screen="coach-availability">
-            <img src="/assets/screens/coach-chat.webp" alt="A chat between a coach and a student about their next lesson" width="750" height="1581" loading="lazy" decoding="async" data-screen="coach-chat">
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tour tour--flip ground-surface" id="links" style="--h: 4; --hm: 4" aria-labelledby="links-h">
+    <span class="tour__mark" id="lesson-links" style="top: calc((100% - 100svh) * 0.013)"></span><span class="tour__mark" id="link-send" style="top: calc((100% - 100svh) * 0.263)"></span><span class="tour__mark" id="link-pay" style="top: calc((100% - 100svh) * 0.512)"></span><span class="tour__mark" id="link-booked" style="top: calc((100% - 100svh) * 0.762)"></span>
+    <div class="tour__stage">
+      <div class="wrap tour__grid">
+        <div class="tour__copy">
+          <p class="tour__count" aria-hidden="true">01 / 04</p>
+          <h2 id="links-h">Send a lesson as a link</h2>
+          <ol class="tour__steps">
+            <li class="is-active"><a href="#lesson-links" aria-current="step"><b>Create the lesson</b><p>Pick the student, date, time and place, and who books the court. The price comes from your rate, and the lesson can repeat every week. A package goes out the same way.</p></a></li>
+            <li><a href="#link-send"><b>Send it on WhatsApp</b><p>Share the link wherever you already talk to the student. They don’t need the app, and a new student can open it too.</p></a></li>
+            <li><a href="#link-pay"><b>One click to confirm and pay</b><p>The link opens on the lesson and its price. The student signs in with Google or Apple and pays by card, Apple Pay or Google Pay.</p></a></li>
+            <li><a href="#link-booked"><b>It’s booked</b><p>The lesson goes on your calendar, and the same link shows the booking from then on.</p></a></li>
+          </ol>
+          <div class="tour__track" aria-hidden="true"><i></i></div>
+        </div>
+        <div class="tour__visual">
+          <div class="device"><div class="device__screen tour__screen">
+            <img src="/assets/screens/coach-new-lesson.webp" alt="Creating a lesson for a student: date, start time, duration and price" width="750" height="1440" decoding="async" data-screen="coach-new-lesson">
+            <div class="drawn" role="img" aria-label="The student's messages: the coach sends the lesson as a link with its date, time and price">
+              <div class="dr-top"><span class="dr-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="dr-av">DR</span><span class="dr-who"><b>Daniel Reyes</b><small>Tennis coach</small></span></div>
+              <div class="dr-thread">
+                <p class="dr-stamp">Yesterday</p>
+                <p class="dr-msg">Good hitting today, Marcus. Your backhand is really coming along.</p>
+                <p class="dr-msg dr-msg--me">Thanks coach! Same time next week?</p>
+                <p class="dr-stamp">Today 6:12 pm</p>
+                <p class="dr-msg">Hi Marcus! I’ve put us down for Saturday morning at Bishan.</p>
+                <div class="dr-msg dr-link"><span class="dr-link__art"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg></span><span class="dr-link__body"><b>Private tennis lesson with Daniel Reyes</b><span>Sat 12 Dec · 9:00–10:00 am · S$80</span><small>hicoach.app</small></span></div>
+                <p class="dr-msg">Tap to confirm. See you on court!</p>
+              </div>
+              <div class="dr-compose"><span class="dr-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="dr-field">Message</span><span class="dr-icon dr-icon--send"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            </div>
+            <div class="drawn" role="img" aria-label="The link open in a web browser: the lesson's details and price, with one button to confirm and pay">
+              <div class="dr-url"><span class="dr-lock"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/></svg></span>hicoach.app</div>
+              <div class="dr-page">
+                <p class="dr-brand"><span class="dr-mark"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg></span>HiCoach</p>
+                <p class="dr-kicker">Daniel Reyes sent you a lesson</p>
+                <p class="dr-coach"><span class="dr-av">DR</span><span class="dr-who"><b>Daniel Reyes</b><small>Tennis coach · ★ 4.9 · 38 reviews</small></span></p>
+                <div class="dr-card">
+                  <p class="dr-title">Private tennis lesson</p>
+                  <dl class="dr-rows"><div><dt>Date</dt><dd>Sat 12 Dec</dd></div><div><dt>Time</dt><dd>9:00–10:00 am</dd></div><div><dt>Place</dt><dd>Bishan Sports Hall</dd></div><div><dt>Court</dt><dd>Daniel books it</dd></div><div class="dr-total"><dt>Price</dt><dd>S$80.00</dd></div></dl>
+                </div>
+                <p class="dr-payrow"><span class="dr-cardmark"></span>Card ending 4242<span class="dr-change">Change</span></p>
+                <span class="dr-btn">Confirm and pay S$80</span>
+                <p class="dr-note">Your card is checked now and charged when the lesson ends.</p>
+                <p class="dr-note dr-note--me">Signed in with Google as Marcus Tan</p>
+              </div>
+            </div>
+            <div class="drawn" role="img" aria-label="The link after paying: the lesson is booked">
+              <div class="dr-url"><span class="dr-lock"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/></svg></span>hicoach.app</div>
+              <div class="dr-page dr-page--done">
+                <span class="dr-tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <p class="dr-title dr-title--lg">You’re booked</p>
+                <p class="dr-sub">Sat 12 Dec, 9:00 am with Daniel Reyes</p>
+                <div class="dr-card">
+                  <dl class="dr-rows"><div><dt>Place</dt><dd>Bishan Sports Hall</dd></div><div><dt>Court</dt><dd>Daniel books it</dd></div><div><dt>Price</dt><dd>S$80.00</dd></div><div><dt>Charged</dt><dd>When the lesson ends</dd></div></dl>
+                </div>
+                <div class="dr-card dr-next"><p class="dr-title">What happens next</p><ol><li>Daniel books court 2 and sees you at 9:00 am.</li><li>Your card is charged when the lesson ends.</li><li>Message Daniel any time in HiCoach.</li></ol></div>
+                <p class="dr-note dr-note--me">Open this link again any time to see your booking.</p>
+              </div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tour ground-brand" id="chat" style="--h: 4; --hm: 4" aria-labelledby="chat-h">
+    <span class="tour__mark" id="messages" style="top: calc((100% - 100svh) * 0.013)"></span><span class="tour__mark" id="chat-card" style="top: calc((100% - 100svh) * 0.263)"></span><span class="tour__mark" id="chat-pick" style="top: calc((100% - 100svh) * 0.512)"></span><span class="tour__mark" id="chat-self" style="top: calc((100% - 100svh) * 0.762)"></span>
+    <div class="tour__stage">
+      <div class="wrap tour__grid">
+        <div class="tour__copy">
+          <p class="tour__count" aria-hidden="true">01 / 04</p>
+          <h2 id="chat-h">Book lessons right from the chat</h2>
+          <ol class="tour__steps">
+            <li class="is-active"><a href="#messages" aria-current="step"><b>Talk to students in the app</b><p>Lesson details and the conversation stay together, not scattered across your phone.</p></a></li>
+            <li><a href="#chat-card"><b>Send a booking card</b><p>Drop your open times into the chat. The student picks one and confirms, with no back and forth.</p></a></li>
+            <li><a href="#chat-pick"><b>They book in one tap</b><p>If they hold credits with you, booking reserves them. If not, their card is checked now and charged when the lesson ends.</p></a></li>
+            <li><a href="#chat-self"><b>Or they open your booking screen</b><p>Students can book from your schedule straight from the conversation, and you accept the request in one tap.</p></a></li>
+          </ol>
+          <div class="tour__track" aria-hidden="true"><i></i></div>
+        </div>
+        <div class="tour__visual">
+          <div class="device"><div class="device__screen tour__screen">
+            <img src="/assets/screens/coach-chat.webp" alt="A chat between a coach and a student about their next lesson" width="750" height="1581" decoding="async" data-screen="coach-chat">
+            <div class="drawn" role="img" aria-label="The coach's chat: the coach sends a booking card with open times">
+              <div class="dr-top"><span class="dr-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="dr-av dr-av--b">MT</span><span class="dr-who"><b>Marcus Tan</b><small>Package · 5 hours left</small></span></div>
+              <div class="dr-thread">
+                <p class="dr-stamp">Tuesday</p>
+                <p class="dr-msg dr-msg--me">Great work on the serve today. Keep the toss out in front.</p>
+                <p class="dr-msg">Will do! Can we fit in another lesson this week?</p>
+                <div class="dr-out"><div class="dr-card dr-book"><p class="dr-book__head"><span class="dr-mark"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg></span>Book a lesson with Daniel</p><p class="dr-sub">Tennis · 1 hour · S$80</p><div class="dr-days"><span class="dr-day"><small>Wed</small>9</span><span class="dr-day"><small>Thu</small>10</span><span class="dr-day is-on"><small>Sat</small>12</span></div><div class="dr-slots"><span class="dr-slot">7:00 am</span><span class="dr-slot">9:00 am</span><span class="dr-slot">5:00 pm</span><span class="dr-slot">6:00 pm</span></div></div><p class="dr-stamp dr-stamp--end">Sent</p></div>
+              </div>
+              <div class="dr-compose"><span class="dr-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="dr-field">Message</span><span class="dr-icon dr-icon--send"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            </div>
+            <div class="drawn" role="img" aria-label="The student's chat: a time picked on the booking card, one tap to book with a credit">
+              <div class="dr-top"><span class="dr-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="dr-av">DR</span><span class="dr-who"><b>Daniel Reyes</b><small>Tennis coach</small></span></div>
+              <div class="dr-thread">
+                <p class="dr-stamp">Tuesday</p>
+                <p class="dr-msg">Great work on the serve today. Keep the toss out in front.</p>
+                <p class="dr-msg dr-msg--me">Will do! Can we fit in another lesson this week?</p>
+                <div><div class="dr-card dr-book"><p class="dr-book__head"><span class="dr-mark"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg></span>Book a lesson with Daniel</p><p class="dr-sub">Tennis · 1 hour · S$80</p><div class="dr-days"><span class="dr-day"><small>Wed</small>9</span><span class="dr-day"><small>Thu</small>10</span><span class="dr-day is-on"><small>Sat</small>12</span></div><div class="dr-slots"><span class="dr-slot">7:00 am</span><span class="dr-slot is-on">9:00 am</span><span class="dr-slot">5:00 pm</span><span class="dr-slot">6:00 pm</span></div><span class="dr-btn">Book Sat 12 Dec, 9:00 am</span><p class="dr-note">Uses 1 credit · 4 left after</p></div></div>
+              </div>
+              <div class="dr-compose"><span class="dr-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="dr-field">Message</span><span class="dr-icon dr-icon--send"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            </div>
+            <div class="drawn" role="img" aria-label="The student opens the coach's booking screen from the chat">
+              <div class="dr-top"><span class="dr-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="dr-av">DR</span><span class="dr-who"><b>Daniel Reyes</b><small>Tennis coach</small></span><span class="dr-pill">Book</span></div>
+              <div class="dr-thread dr-thread--dim">
+                <p class="dr-stamp">Today</p>
+                <p class="dr-msg">See you Saturday at 9! Court 2 at Bishan.</p>
+                <p class="dr-msg dr-msg--me">Thanks! Could I book one more next week?</p>
+              </div>
+              <div class="dr-sheet">
+                <p class="dr-title">Daniel’s open times</p>
+                <p class="dr-sub">Tennis · S$80 an hour</p>
+                <div class="dr-days"><span class="dr-day"><small>Mon</small>14</span><span class="dr-day is-on"><small>Tue</small>15</span><span class="dr-day"><small>Wed</small>16</span><span class="dr-day"><small>Thu</small>17</span></div>
+                <div class="dr-slots"><span class="dr-slot">8:00 am</span><span class="dr-slot is-on">10:00 am</span><span class="dr-slot">4:00 pm</span><span class="dr-slot">7:00 pm</span></div>
+                <span class="dr-btn">Request Tue 15 Dec, 10:00 am</span>
+              </div>
+            </div>
           </div></div>
         </div>
       </div>

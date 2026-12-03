@@ -155,6 +155,7 @@ roadmap = '\n'.join([
         ('Nightly brief', 'Every evening at 8 pm, a brief of your lessons tomorrow.', 'Coming soon'),
         ('Calendar sync', 'Lessons go on your Google or Apple calendar; your own events block your availability.', 'Coming soon'),
         ('Coach insights', 'Earnings, hours taught, cancellations and rain-outs month by month, and students who haven’t booked in a while.', 'Coming soon'),
+        ('Booking from chat', 'Send a booking card in the chat; the student picks a time and books, or opens your schedule from the conversation.', 'Coming soon'),
         ('Wallet', 'Your earnings collect in your wallet; withdraw in the app and the money reaches your bank on the next Sunday.', 'Coming soon'),
         ('More sports', 'Teach more than tennis, each sport with its own rate and packages.', 'Coming soon'),
     ])),

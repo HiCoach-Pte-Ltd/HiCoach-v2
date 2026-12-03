@@ -22,10 +22,10 @@ IDLE_LIMIT = 0.25    # the longest stretch with nothing moving, as a share of th
 # what the phone shows: every screen's transform and visibility, the active step and the reel's row
 STATE = """() => {
   const sec = (s) => document.querySelector(s);
-  const shots = [...document.querySelectorAll('.tour__screen img, .reel .device__screen img')]
+  const shots = [...document.querySelectorAll('.tour__screen > *, .reel .device__screen img')]
     .map((i) => getComputedStyle(i).transform + getComputedStyle(i).visibility).join('|');
   const row = getComputedStyle(sec('.reel__row')).transform;
-  const step = sec('.tour__count').textContent;
+  const step = [...document.querySelectorAll('.tour__count')].map((c) => c.textContent).join();
   return shots + '#' + row + '#' + step;
 }"""
 
@@ -68,7 +68,7 @@ class ScrollTest(unittest.TestCase):
         # settling: the last sample must not change if we wait
         page.wait_for_timeout(400)
         settled = page.evaluate(STATE)
-        count = page.evaluate("document.querySelector('.tour__count').textContent")
+        count = page.evaluate(f"document.querySelector('{selector} .tour__count')?.textContent")
         page.close()
         return samples, settled, count, height
 
@@ -86,11 +86,16 @@ class ScrollTest(unittest.TestCase):
         self.assertEqual(samples[-1][1], settled, f'{selector} at {width}px: the picture is still catching up with the scroll')
         return count
 
-    def test_tour_desktop(self):
-        self.assertEqual(self.check(1440, 900, '.tour'), '06 / 06')
+    # the three phone tours: the coach app, payment links and booking from chat; each ends on its last step
+    TOURS = {'#tour': '04 / 04', '#links': '04 / 04', '#chat': '04 / 04'}
 
-    def test_tour_phone(self):
-        self.assertEqual(self.check(390, 844, '.tour'), '06 / 06')
+    def test_tours_desktop(self):
+        for selector, last in self.TOURS.items():
+            self.assertEqual(self.check(1440, 900, selector), last, selector)
+
+    def test_tours_phone(self):
+        for selector, last in self.TOURS.items():
+            self.assertEqual(self.check(390, 844, selector), last, selector)
 
     def test_reel_desktop(self):
         self.check(1440, 900, '.reel')
