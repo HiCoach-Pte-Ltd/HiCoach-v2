@@ -386,15 +386,15 @@ Also shown (Decided): upcoming earnings from confirmed lessons, student no-shows
 - Coaches are paid on time and can track their earnings in the app (Stated policy).
 - Payouts go through Airwallex.
 - v2 has a wallet system, built so that Airwallex holds the money and HiCoach only shows the balances (Decided, 4 Dec 2026). HiCoach never holds users' money itself, so it should not need its own MAS licence under the Payment Services Act; Airwallex's Singapore entity holds an MAS Major Payment Institution licence covering account issuance, money transfers and e-money issuance. To do: Airwallex (Neil) confirms in writing that this setup keeps HiCoach outside the licence, and a Singapore fintech lawyer reviews it before launch.
-- The wallet is for coaches only (Decided, 4 Dec 2026). A coach's earnings collect in their wallet; when the coach withdraws from the app, the money is paid out to their bank on the next Sunday. Students have no wallet. Open: the cut-off for a withdrawal to make the coming Sunday, any minimum withdrawal, and whether a withdrawal carries a fee.
+- The wallet is for coaches only (Decided, 4 Dec 2026). A coach's earnings collect in their wallet; when the coach withdraws from the app, the money is paid out to their bank on the next Sunday. A withdrawal made by Saturday 23:59 Singapore time is paid out that Sunday. There is no minimum withdrawal and no withdrawal fee: 3.4% + $1 on each payment is HiCoach's only fee. Students have no wallet.
 
 Package money (Decided):
 
 - Each coach chooses, per package, "Paid upfront" or "Paid per lesson".
-- Paid upfront: the package money, minus the fee, goes out at the coach's next payout after purchase. This suits coaches who discount packages in return for cash upfront.
+- Paid upfront: the package money, minus the fee, goes into the coach's wallet when the student buys the package. This suits coaches who discount packages in return for cash upfront.
 - Paid per lesson: the coach is paid as each credit is used, the same way as a lesson paid by card.
 - Only coaches who are verified, or who have completed at least 5 packages, can choose "Paid upfront". A package counts as completed once all its credits have been used.
-- If a coach with upfront packages leaves or is removed, they repay students' unused credits under the terms: HiCoach takes the value from the coach's pending payouts and refunds the students. This is the one exception to the no-refund rule for credits.
+- If a coach with upfront packages leaves or is removed, they repay students' unused credits under the terms: HiCoach takes the value from the coach's wallet balance and refunds the students. This is the one exception to the no-refund rule for credits.
 - A coach cannot delete their account while any student still holds package credits with them.
 
 Chargebacks:
