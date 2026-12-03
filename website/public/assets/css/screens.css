@@ -58,6 +58,7 @@
 .tour__steps li.is-active a, .tour__steps li.is-active a::before { color: var(--ink); }
 .tour__steps li.is-active a::before { color: var(--emerald-700); }
 .tour__steps li.is-active p { max-height: 120px; opacity: 1; margin-top: var(--s-2); }
+.tour__count { display: none; font: 600 13px/1 var(--font-display); color: var(--emerald-700); font-variant-numeric: tabular-nums; }
 .tour__track { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
 .tour__track i { display: block; height: 100%; background: var(--emerald-500); transform-origin: left; transform: scaleX(var(--p, 0)); }
 .tour__visual { grid-column: 7 / span 6; position: relative; height: 100%; display: grid; place-items: center; }
@@ -66,9 +67,9 @@
   background: radial-gradient(60% 55% at 50% 45%, var(--emerald-100), transparent 70%), var(--hc-paper-2);
 }
 .tour__visual .device { --dw: min(330px, calc((100svh - var(--nav) - 96px) * 9 / 19.2)); z-index: 1; }
-.tour__screen img { opacity: 0; transition: opacity .35s ease, translate .45s var(--ease); translate: 0 24px; }
-.tour__screen img.is-active { opacity: 1; translate: 0 0; }
-.tour__screen img.is-past { translate: 0 -24px; }
+.tour__screen img { opacity: 0; transition: opacity .3s ease, translate .5s var(--ease), scale .5s var(--ease); translate: 0 64px; scale: .97; }
+.tour__screen img.is-active { opacity: 1; translate: 0 0; scale: 1; }
+.tour__screen img.is-past { translate: 0 -64px; }
 .tour__mark { position: absolute; left: 0; width: 1px; height: 1px; }   /* in-page anchors, one per step */
 
 @media (max-width: 1023px) {
@@ -76,7 +77,11 @@
   .tour__grid { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); row-gap: var(--s-5); align-items: stretch; }
   .tour__copy, .tour__visual { grid-column: 1; }
   .tour__copy { gap: var(--s-4); }
+  .tour__count { display: block; order: -1; }
   .tour__steps li:not(.is-active) { display: none; }
+  .tour__steps a::before { display: none; }
+  .tour__steps a { grid-template-columns: 1fr; }
+  .tour__steps p { grid-column: 1; }
   .tour__steps li.is-active, .tour__steps li:last-child { border: 0; }
   .tour__steps a { padding: 0; }
   .tour__visual { min-height: 0; }
@@ -104,14 +109,19 @@
   .reel__head h2, .reel__head .t-lead { grid-column: 1; }
 }
 
-/* ---- reduced motion, or no script: plain content, nothing pinned ---------------- */
+/* ---- reduced motion, an embed that cannot pin, or no script: plain content, nothing pinned ---- */
+html.screens-static main > .tour, html.screens-static main > .reel { height: auto !important; min-height: 0 !important; }
+html.screens-static .tour__stage, html.screens-static .reel__stage { position: relative; height: auto; min-height: 0; }
+html.screens-static .tour__steps li p { max-height: none; opacity: 1; margin-top: var(--s-2); }
+html.screens-static .tour__steps li:not(.is-active) { display: block; }
+html.screens-static .tour__count, html.screens-static .tour__track { display: none; }
+html.screens-static .tour__visual { height: min(80vh, 760px); }
+html.screens-static .reel__row { transform: none; overflow-x: auto; padding-bottom: var(--s-5); scroll-snap-type: x mandatory; }
+html.screens-static .reel__item { scroll-snap-align: start; }
 @media (prefers-reduced-motion: reduce) {
   main > .tour, main > .reel { height: auto !important; min-height: 0 !important; }
   .tour__stage, .reel__stage { position: relative; height: auto; }
-  .tour__steps li p { max-height: none; opacity: 1; margin-top: var(--s-2); }
-  .tour__steps li:not(.is-active) { display: block; }
-  .tour__visual { height: 70vh; }
-  .reel__row { transform: none; overflow-x: auto; padding-bottom: var(--s-5); }
+  .reel__row { transform: none; overflow-x: auto; }
 }
 html:not(.screens-js) .tour__screen img:first-child { opacity: 1; translate: none; }
 
