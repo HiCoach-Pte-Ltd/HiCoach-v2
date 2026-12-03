@@ -67,9 +67,9 @@
   background: radial-gradient(60% 55% at 50% 45%, var(--emerald-100), transparent 70%), var(--hc-paper-2);
 }
 .tour__visual .device { --dw: min(330px, calc((100svh - var(--nav) - 96px) * 9 / 19.2)); z-index: 1; }
-.tour__screen img { opacity: 0; transition: opacity .3s ease, translate .5s var(--ease), scale .5s var(--ease); translate: 0 64px; scale: .97; }
-.tour__screen img.is-active { opacity: 1; translate: 0 0; scale: 1; }
-.tour__screen img.is-past { translate: 0 -64px; }
+/* the script shows the screen in view and the one sliding up over it; without it, the first screen shows */
+.tour__screen img { visibility: hidden; box-shadow: 0 -18px 32px -14px rgb(0 0 0 / .22); }
+.tour__screen img:first-child { visibility: visible; }
 .tour__mark { position: absolute; left: 0; width: 1px; height: 1px; }   /* in-page anchors, one per step */
 
 @media (max-width: 1023px) {
@@ -123,7 +123,6 @@ html.screens-static .reel__item { scroll-snap-align: start; }
   .tour__stage, .reel__stage { position: relative; height: auto; }
   .reel__row { transform: none; overflow-x: auto; }
 }
-html:not(.screens-js) .tour__screen img:first-child { opacity: 1; translate: none; }
 
 /* the nav menu's card: the top of the coach home */
 .menu-shot { overflow: hidden; }

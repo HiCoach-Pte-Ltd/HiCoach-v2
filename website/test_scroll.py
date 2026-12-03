@@ -1,0 +1,103 @@
+"""Checks the scroll-driven app screens on the home page in a real browser.
+Run: python3 -m unittest website/test_scroll.py   (needs: pip install playwright; playwright install chromium)
+
+While a section is pinned, scrolling must always move something in the phone, so the page never looks
+stuck, and the picture must follow the scroll position at once rather than catch up afterwards.
+"""
+import functools
+import http.server
+import os
+import threading
+import unittest
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:  # the static-page tests still run without a browser
+    sync_playwright = None
+
+PUBLIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'public')
+STEP = 20            # pixels scrolled between samples
+IDLE_LIMIT = 0.25    # the longest stretch with nothing moving, as a share of the window's height
+
+# what the phone shows: every screen's transform and visibility, the active step and the reel's row
+STATE = """() => {
+  const sec = (s) => document.querySelector(s);
+  const shots = [...document.querySelectorAll('.tour__screen img, .reel .device__screen img')]
+    .map((i) => getComputedStyle(i).transform + getComputedStyle(i).visibility).join('|');
+  const row = getComputedStyle(sec('.reel__row')).transform;
+  const step = sec('.tour__count').textContent;
+  return shots + '#' + row + '#' + step;
+}"""
+
+
+def frames(page, n=2):
+    page.evaluate('n => new Promise(r => { const f = k => k ? requestAnimationFrame(() => f(k - 1)) : r(); f(n); })', n)
+
+
+@unittest.skipIf(sync_playwright is None, 'playwright is not installed')
+class ScrollTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=PUBLIC)
+        handler.log_message = lambda *a: None
+        cls.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.url = f'http://127.0.0.1:{cls.server.server_address[1]}/'
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def walk(self, width, height, selector):
+        """Scroll through one pinned section; return the samples (scroll position, state, settled state)."""
+        page = self.browser.new_page(viewport={'width': width, 'height': height})
+        page.goto(self.url, wait_until='networkidle')
+        top, length = page.evaluate(f"""() => {{ const s = document.querySelector('{selector}');
+            return [s.getBoundingClientRect().top + scrollY, s.offsetHeight - innerHeight]; }}""")
+        samples = []
+        for y in range(int(top), int(top + length) + 1, STEP):
+            page.evaluate(f'scrollTo(0, {y})')
+            frames(page, 2)
+            now = page.evaluate(STATE)
+            samples.append((y, now))
+        # settling: the last sample must not change if we wait
+        page.wait_for_timeout(400)
+        settled = page.evaluate(STATE)
+        count = page.evaluate("document.querySelector('.tour__count').textContent")
+        page.close()
+        return samples, settled, count, height
+
+    def longest_idle(self, samples):
+        longest = run = 0
+        for (_, a), (_, b) in zip(samples, samples[1:]):
+            run = run + STEP if a == b else 0
+            longest = max(longest, run)
+        return longest
+
+    def check(self, width, height, selector):
+        samples, settled, count, vh = self.walk(width, height, selector)
+        idle = self.longest_idle(samples)
+        self.assertLessEqual(idle, vh * IDLE_LIMIT, f'{selector} at {width}px: {idle}px of scrolling with nothing moving')
+        self.assertEqual(samples[-1][1], settled, f'{selector} at {width}px: the picture is still catching up with the scroll')
+        return count
+
+    def test_tour_desktop(self):
+        self.assertEqual(self.check(1440, 900, '.tour'), '06 / 06')
+
+    def test_tour_phone(self):
+        self.assertEqual(self.check(390, 844, '.tour'), '06 / 06')
+
+    def test_reel_desktop(self):
+        self.check(1440, 900, '.reel')
+
+    def test_reel_phone(self):
+        self.check(390, 844, '.reel')
+
+
+if __name__ == '__main__':
+    unittest.main()

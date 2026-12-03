@@ -16,13 +16,20 @@ Static site served by Firebase Hosting. GoDaddy holds the domain; its DNS points
   Any height works: a tall screen scrolls inside the phone frame. Today they are cut from the
   HiCoach Screen Specs mockup (Dec 2026). `python3 website/tools/screens.py list` shows every slot.
 - Scroll sections (`assets/js/screens-scroll.js`, `assets/css/screens.css`): the coach tour pins a
-  phone and changes its screen step by step; the student reel carries a row of phones sideways.
+  phone; each screen pauses briefly, scrolls inside the phone, then the next slides up over it. The
+  student reel carries a row of phones sideways. The script sets each section's height from the
+  measured screens, so a short screen takes little scroll and a tall one more.
   Built from Meng To's scroll-scrubbed-visual-sequence skill (github.com/mengto/skills): native
-  scroll is the only source of truth, and reduced motion shows plain content.
+  scroll is the only source of truth, drawn straight each frame with no easing or timed transitions,
+  and reduced motion shows plain content.
 - `/get` – where every "Get the app" button lands: a phone goes straight to its store, a desktop
   sees both store links.
 - `test_site.py` – checks the pages (run `python3 -m unittest website/test_site.py`); GitHub runs
   it on every pull request (`.github/workflows/website.yml`).
+- `test_scroll.py` – opens the home page in Chromium at desktop and phone sizes and scrolls through
+  both sections: the phone must never sit still for more than a quarter of a screen of scrolling,
+  and must follow the scroll at once. Needs `pip install playwright` and
+  `playwright install chromium`; it skips itself without them. GitHub runs it too.
 - `firebase.json` – Hosting settings. `/explore` and `/explore/**` go to the Rails app on
   Cloud Run (service `hicoach-backend`, region `asia-southeast1`; create the service with that
   name, or change it here). Everything else is served from `public/`.

@@ -7,6 +7,8 @@
 #   test – website/test_site.py: the committed pages match build.py, every page
 #          has a title, description and one h1, internal links resolve, no hex
 #          colours in pages, and retired or unbacked copy stays off the site.
+#   scroll – website/test_scroll.py: in Chromium, the scroll sections on the home
+#            page keep moving while pinned and follow the scroll without lag.
 #
 # Deploying to Firebase Hosting is a separate step, still to be added.
 # =============================================================================
@@ -37,7 +39,7 @@ jobs:
   checks:
     name: Website tests
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out the code
         uses: actions/checkout@v7
@@ -49,3 +51,11 @@ jobs:
 
       - name: Run the website tests
         run: python3 -m unittest website/test_site.py -v
+
+      - name: Install Playwright and Chromium for the scroll test
+        run: |
+          pip install playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Run the scroll test
+        run: python3 -m unittest website/test_scroll.py -v
