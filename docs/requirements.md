@@ -393,7 +393,7 @@ Package money (Decided):
 - Each coach chooses, per package, "Paid upfront" or "Paid per lesson".
 - Paid upfront: the package money, minus the fee, goes into the coach's wallet when the student buys the package. This suits coaches who discount packages in return for cash upfront.
 - Paid per lesson: the fee (3.4% + $1) is taken once, on the package payment. The rest is held by Airwallex and goes into the coach's wallet as each credit is used. Each credit is worth the package price minus the fee, divided by the number of credits (Decided, 4 Dec 2026). Example: a 10-credit package for $1,000 has a fee of $35, leaving $965, so each credit used puts $96.50 in the coach's wallet and a 2-hour lesson puts in $193. Using credits carries no new fee. Open: how amounts that don't divide to the cent are rounded.
-- Only coaches who are verified, or who have completed at least 5 packages, can choose "Paid upfront". A package counts as completed once all its credits have been used.
+- Only coaches who are verified, or who have completed their first package, can choose "Paid upfront" (Decided, 4 Dec 2026; was 5 packages). A package counts as completed once all its credits have been used.
 - If a coach with upfront packages leaves or is removed, they repay students' unused credits under the terms: HiCoach takes the value from the coach's wallet balance and refunds the students. This is the one exception to the no-refund rule for credits.
 - A coach cannot delete their account while any student still holds package credits with them.
 
