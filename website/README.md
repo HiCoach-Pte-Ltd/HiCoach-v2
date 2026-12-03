@@ -15,13 +15,17 @@ Static site served by Firebase Hosting. GoDaddy holds the domain; its DNS points
   `python3 website/tools/screens.py add coach-requests new.png --source "iOS build 2.0"`.
   Any height works: a tall screen scrolls inside the phone frame. Today they are cut from the
   HiCoach Screen Specs mockup (Dec 2026). `python3 website/tools/screens.py list` shows every slot.
-- Scroll sections (`assets/js/screens-scroll.js`, `assets/css/screens.css`): the coach tour pins a
-  phone; each screen pauses briefly, scrolls inside the phone, then the next slides up over it. The
+- Scroll sections (`assets/js/screens-scroll.js`, `assets/css/screens.css`): three phone tours (the
+  coach app, payment links, booking from chat) each pin a phone; each screen pauses briefly, scrolls inside the phone, then the next slides up over it. The
   student reel carries a row of phones sideways. The script sets each section's height from the
   measured screens, so a short screen takes little scroll and a tall one more.
   Built from Meng To's scroll-scrubbed-visual-sequence skill (github.com/mengto/skills): native
   scroll is the only source of truth, drawn straight each frame with no easing or timed transitions,
   and reduced motion shows plain content.
+- Drawn screens: the payment-link and chat tours show screens the mockup has no image for (the link
+  in a message, the web confirm page, the booking card). They are HTML (`<div class="drawn">` in
+  `index.html`, styled under "drawn screens" in `screens.css`) and scale with the phone. To swap one
+  for a real screenshot, add it with `tools/screens.py add` and replace the div with its `<img>`.
 - `/get` – where every "Get the app" button lands: a phone goes straight to its store, a desktop
   sees both store links.
 - `test_site.py` – checks the pages (run `python3 -m unittest website/test_site.py`); GitHub runs

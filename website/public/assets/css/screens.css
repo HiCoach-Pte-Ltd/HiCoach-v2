@@ -18,7 +18,7 @@
   width: 30%; height: calc(var(--dw) * .085); border-radius: 99px; background: var(--hc-ink);
 }
 .device__screen {
-  position: relative; height: 100%; overflow: hidden; background: var(--hc-paper);
+  position: relative; height: 100%; overflow: hidden; background: var(--hc-paper); container-type: inline-size;
   border-radius: calc(var(--dw) * .13); isolation: isolate;
 }
 .device__screen img {
@@ -68,8 +68,20 @@
 }
 .tour__visual .device { --dw: min(330px, calc((100svh - var(--nav) - 96px) * 9 / 19.2)); z-index: 1; }
 /* the script shows the screen in view and the one sliding up over it; without it, the first screen shows */
-.tour__screen img { visibility: hidden; box-shadow: 0 -18px 32px -14px rgb(0 0 0 / .22); }
-.tour__screen img:first-child { visibility: visible; }
+.tour__screen > * { visibility: hidden; box-shadow: 0 -18px 32px -14px rgb(0 0 0 / .22); }
+.tour__screen > :first-child { visibility: visible; }
+
+/* the tour on other grounds: phone on the left (.tour--flip), and the emerald band */
+@media (min-width: 1024px) {
+  .tour--flip .tour__copy { grid-column: 8 / span 5; grid-row: 1; }
+  .tour--flip .tour__visual { grid-column: 1 / span 6; grid-row: 1; }
+}
+.ground-surface .tour__visual::before { background: radial-gradient(60% 55% at 50% 45%, var(--emerald-100), transparent 70%), var(--hc-paper); }
+.ground-brand .tour__visual::before { background: radial-gradient(60% 55% at 50% 45%, var(--emerald-300), transparent 70%), var(--emerald-400); }
+.ground-brand .tour__steps a, .ground-brand .tour__steps a::before { color: var(--muted); }
+.ground-brand .tour__steps li.is-active a, .ground-brand .tour__steps li.is-active a::before,
+.ground-brand .tour__count { color: var(--ink); }
+.ground-brand .tour__track i { background: var(--ink); }
 .tour__mark { position: absolute; left: 0; width: 1px; height: 1px; }   /* in-page anchors, one per step */
 
 @media (max-width: 1023px) {
@@ -123,6 +135,85 @@ html.screens-static .reel__item { scroll-snap-align: start; }
   .tour__stage, .reel__stage { position: relative; height: auto; }
   .reel__row { transform: none; overflow-x: auto; }
 }
+
+/* ---- drawn screens: app and web screens the mockup has no image for, drawn to the brand -------
+   A .drawn screen fills the phone like an image slot; sizes are in em of a font that follows the
+   phone's width (cqw), so it scales with the frame. Swap one for a real screenshot by replacing the
+   div with an <img> from tools/screens.py. */
+.device__screen > .drawn {
+  position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: calc(var(--dw) * .11);
+  background: var(--hc-paper); color: var(--hc-ink); font: 400 4.1cqw/1.35 var(--font-text); text-align: left; will-change: transform;
+}
+.drawn b, .drawn p { margin: 0; }
+.drawn svg { width: 100%; height: 100%; display: block; }
+.dr-top { display: flex; align-items: center; gap: .6em; padding: .7em 1em; background: var(--hc-white, white); border-bottom: 1px solid var(--hc-line); }
+.dr-icon { width: 1.2em; height: 1.2em; flex: none; color: var(--hc-ink); }
+.dr-av { flex: none; width: 2.3em; height: 2.3em; border-radius: 50%; display: grid; place-items: center; background: var(--hc-ink); color: var(--emerald-400);
+  font: 600 .8em/1 var(--font-display); }
+.dr-av--b { background: var(--emerald-100); color: var(--emerald-800); }
+.dr-who { display: grid; line-height: 1.2; min-width: 0; }
+.dr-who b { font: 600 .95em/1.2 var(--font-display); }
+.dr-who small { font-size: .75em; color: var(--hc-grey); }
+.dr-pill { margin-left: auto; padding: .45em .9em; border-radius: 99px; background: var(--emerald-500); color: var(--hc-ink); font: 600 .78em/1 var(--font-display);
+  box-shadow: 0 0 0 .35em color-mix(in oklab, var(--emerald-500) 30%, transparent); }
+.dr-thread { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: .6em; padding: .9em 1em; overflow: hidden; }
+.dr-thread--dim { opacity: .45; justify-content: flex-start; }
+.dr-stamp { align-self: center; font-size: .72em; color: var(--hc-grey); }
+.dr-stamp--end { align-self: flex-end; margin-top: .3em; }
+.dr-msg { max-width: 82%; padding: .6em .8em; border-radius: 1em 1em 1em .3em; background: white; border: 1px solid var(--hc-line); font-size: .88em; }
+.dr-msg--me { align-self: flex-end; border-radius: 1em 1em .3em 1em; background: var(--hc-ink); color: var(--hc-paper); border-color: var(--hc-ink); }
+.dr-out { align-self: flex-end; width: 88%; display: flex; flex-direction: column; }
+.dr-link { padding: 0; overflow: hidden; display: grid; }
+.dr-link__art { display: grid; place-items: center; height: 5.2em; background: var(--emerald-500); color: var(--hc-ink); }
+.dr-link__art svg { width: 3em; height: 3em; }
+.dr-link__body { display: grid; gap: .2em; padding: .6em .8em .7em; }
+.dr-link__body b { font: 600 .95em/1.25 var(--font-display); }
+.dr-link__body span { font-size: .85em; }
+.dr-link__body small { font-size: .75em; color: var(--hc-grey); }
+.dr-compose { display: flex; align-items: center; gap: .6em; padding: .6em .9em 1.4em; border-top: 1px solid var(--hc-line); background: white; }
+.dr-field { flex: 1; padding: .55em .9em; border-radius: 99px; background: var(--hc-paper-2); color: var(--hc-grey); font-size: .85em; }
+.dr-icon--send { width: 2em; height: 2em; padding: .45em; border-radius: 50%; background: var(--emerald-500); box-sizing: border-box; }
+.dr-url { display: flex; align-items: center; justify-content: center; gap: .4em; margin: .4em 1em .6em; padding: .5em; border-radius: .8em; background: var(--hc-paper-2);
+  font-size: .82em; color: var(--hc-ink); }
+.dr-lock { width: .9em; height: .9em; color: var(--hc-grey); }
+.dr-page { flex: 1; display: flex; flex-direction: column; gap: .8em; padding: .4em 1.1em 1.2em; background: var(--hc-paper); }
+.dr-page--done { align-items: center; text-align: center; padding-top: 1.6em; }
+.dr-page--done .dr-card { align-self: stretch; text-align: left; }
+.dr-brand { display: flex; align-items: center; gap: .35em; font: 600 1em/1 var(--font-display); }
+.dr-mark { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: .4em; background: var(--emerald-500); color: var(--hc-ink); flex: none; }
+.dr-mark svg { width: 78%; height: 78%; }
+.dr-kicker { font: 600 1.25em/1.2 var(--font-display); letter-spacing: -.01em; }
+.dr-card { padding: .9em; border-radius: 1em; background: white; border: 1px solid var(--hc-line); display: grid; gap: .5em; }
+.dr-title { font: 600 1.05em/1.25 var(--font-display); }
+.dr-title--lg { font-size: 1.45em; }
+.dr-sub { font-size: .82em; color: var(--hc-grey); }
+.dr-rows { margin: 0; display: grid; }
+.dr-rows div { display: flex; justify-content: space-between; gap: 1em; padding: .45em 0; border-top: 1px solid var(--hc-line); font-size: .85em; }
+.dr-rows div:first-child { border-top: 0; }
+.dr-rows dt { color: var(--hc-grey); }
+.dr-rows dd { margin: 0; font-weight: 500; text-align: right; }
+.dr-rows .dr-total dd { font: 600 1.1em/1.2 var(--font-display); }
+.dr-btn { display: block; padding: .85em 1em; border-radius: .8em; background: var(--emerald-500); color: var(--hc-ink); text-align: center; font: 600 .95em/1 var(--font-display); }
+.dr-note { font-size: .76em; color: var(--hc-grey); text-align: center; }
+.dr-note--me { margin-top: auto; }
+.dr-tick { width: 3.6em; height: 3.6em; border-radius: 50%; display: grid; place-items: center; background: var(--emerald-500); color: var(--hc-ink); }
+.dr-tick svg { width: 60%; height: 60%; }
+.dr-book { gap: .55em; }
+.dr-book__head { display: flex; align-items: center; gap: .45em; font: 600 .95em/1.2 var(--font-display); }
+.dr-days { display: flex; gap: .4em; }
+.dr-day { flex: 1; display: grid; justify-items: center; padding: .4em 0; border-radius: .6em; border: 1px solid var(--hc-line); font: 600 .9em/1.15 var(--font-display); }
+.dr-day small { font: 400 .72em/1.2 var(--font-text); color: var(--hc-grey); }
+.dr-day.is-on, .dr-slot.is-on { background: var(--emerald-500); border-color: var(--emerald-500); color: var(--hc-ink); }
+.dr-day.is-on small { color: var(--hc-ink); }
+.dr-slots { display: grid; grid-template-columns: 1fr 1fr; gap: .4em; }
+.dr-slot { padding: .5em 0; border-radius: .6em; border: 1px solid var(--hc-line); text-align: center; font-size: .82em; font-weight: 500; }
+.dr-coach { display: flex; align-items: center; gap: .6em; }
+.dr-payrow { display: flex; align-items: center; gap: .6em; padding: .75em .9em; border-radius: .8em; background: white; border: 1px solid var(--hc-line); font-size: .85em; }
+.dr-cardmark { width: 2em; height: 1.35em; border-radius: .25em; background: linear-gradient(135deg, var(--hc-ink), var(--hc-ink-2)); flex: none; }
+.dr-change { margin-left: auto; color: var(--emerald-700); font-weight: 600; }
+.dr-next ol { margin: 0; padding-left: 1.2em; display: grid; gap: .35em; font-size: .82em; }
+.dr-sheet { position: absolute; inset: auto 0 0; display: grid; gap: .65em; padding: 1.1em 1.1em 1.6em; border-radius: 1.3em 1.3em 0 0; background: white;
+  box-shadow: 0 -1em 2.5em -1em rgb(0 0 0 / .25); }
 
 /* the nav menu's card: the top of the coach home */
 .menu-shot { overflow: hidden; }

@@ -3,7 +3,7 @@
   scroll position is the only source of truth, and the picture is drawn straight from it each frame,
   with no easing and no timed transitions, so it moves exactly as far as the page does and stops when it stops.
 
-  .tour  a sticky phone. Each screen gets a share of the scroll sized to what it has to show:
+  .tour  a sticky phone (the coach tour, payment links, booking from chat). Each screen gets a share of the scroll sized to what it has to show:
          a short pause on its top, then the screen scrolls inside the phone (one pixel per pixel),
          then the next screen slides up over it. A screen no taller than the phone takes only the pause
          and the slide, so the phone is never still for long.
@@ -43,7 +43,7 @@
     const stage = section.querySelector('.tour__stage');
     const steps = [...section.querySelectorAll('.tour__steps li')];
     const marks = [...section.querySelectorAll('.tour__mark')];
-    const shots = [...section.querySelectorAll('.tour__screen img')];
+    const shots = [...section.querySelectorAll('.tour__screen > :is(img, .drawn)')];
     const count = section.querySelector('.tour__count');
     const n = shots.length;
     let plan = null;
@@ -147,7 +147,7 @@
     }
     if (still) {
       // plain content: the first screen of the tour shows, nothing moves
-      document.querySelectorAll('.tour__screen img, .reel__row, .device__screen img').forEach((el) => { el.style.transform = ''; el.style.visibility = ''; });
+      document.querySelectorAll('.tour__screen > *, .reel__row, .device__screen img').forEach((el) => { el.style.transform = ''; el.style.visibility = ''; });
       return;
     }
     if (remeasure) { parts.forEach((p) => p.measure()); remeasure = false; }
