@@ -10,7 +10,11 @@ void main() {
 
     expect(find.byType(HiCoachMark), findsOneWidget);
     expect(find.text('HiCoach'), findsOneWidget);
-    expect(find.text('Verified coaches.'), findsOneWidget);
-    expect(find.text('Seamless booking.'), findsOneWidget);
+    expect(find.text('Coach more.'), findsOneWidget);
+    expect(find.text('Chase less.'), findsOneWidget);
+    expect(
+      find.text('Run your coaching like a real business.'),
+      findsOneWidget,
+    );
   });
 }

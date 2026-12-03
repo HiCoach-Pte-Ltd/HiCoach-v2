@@ -1,19 +1,37 @@
 # HiCoach brand rules for developers
 
-Source: "HiCoach App Brand Guidelines (Developer)" (Joshua Tan Kai Le, 2 Dec 2026) and the
-HiCoach Brand Guide deck v1.0 (2026), both in the HiCoach project. The deck is the why;
-this file is the how. When code and these rules disagree, fix one so they match; never
-pick a value ad hoc in code.
+Source: "HiCoach App Brand Guidelines (Developer)" (Joshua Tan Kai Le, 2 Dec 2026, coach-first
+revision) and the HiCoach Brand Guidelines deck v2.0 (2026), both in the HiCoach project. The deck
+is the why; this file is the how. When code and these rules disagree, fix one so they match;
+never pick a value ad hoc in code.
+
+## Positioning (deck v2.0)
+
+HiCoach is a business tool for coaches. It helps them get in front of more clients, manage
+students and lessons, get paid without chasing, get a real push notification for every lesson
+request, keep their calendar in sync, get a nightly brief of the next day, and plan around their
+own data. The student marketplace is how coaches get found and paid, not the headline. Every
+screen and page serves that coach-first story; students and parents are still welcomed.
+
+- What it is: a business tool for coaches (profile, students, lessons, payments, calendar sync,
+  insights, nightly brief), with a marketplace that puts coaches in front of new clients.
+- Who it serves: independent coaches first, across sports. Students and parents book, pay and
+  follow their lessons through it.
+- Brand promise: Coach more. Chase less.
+- Personality: professional, smart, trustworthy, verified, seamless, coach-first and
+  student-friendly.
 
 ## Decisions (2 Dec 2026)
 
 - Primary buttons: **Ink text on Emerald 500** (7.92:1). Never white on Emerald 500 (2.38:1).
 - One name for a booked hour in all UI copy: **lesson**. The other terms: coach, student,
   package, booking.
-- Public copy may use the deck's claims as written ("100% verified coaches", "1 app",
-  "0 WhatsApp back-and-forth"), by Joshua's decision. The developer guidelines list the
-  evidence each needs; sample coaches (Daniel Reyes, Sara Lin) are always labelled
-  illustrative, never shown as real coaches with real ratings.
+- The developer guidelines still say "session"; Joshua's decision ("lesson") wins until the
+  guidelines doc is updated to match.
+- Public copy may use the deck's claims as written, by Joshua's decision. Where the deck and
+  `docs/requirements.md` differ, copy follows the spec (see "Copy that follows the spec" below).
+  Sample coaches (Daniel Reyes, Sara Lin) are always labelled illustrative, never shown as real
+  coaches with real ratings.
 - Values the guidelines mark "proposed" (app type scale, spacing, minimum logo size, tap
   targets, danger colour) are used as written until Joshua signs them off or changes them.
 
@@ -149,11 +167,37 @@ by colour alone.
 
 ## Voice and UI copy
 
-Premium, verified, trustworthy, modern, seamless; confident for coaches, welcoming for every
-student. Never childish, loud or generically "sporty". Plain and short ("Book a lesson").
-Specific over hype. Calm on errors ("Payment didn't go through. Try another card.").
-Sentence case; no exclamation marks in UI.
+To coaches, HiCoach sounds like a sharp business partner: practical, data-led and on their side.
+To students and parents it stays welcoming and trustworthy. Never childish, loud or generically
+"sporty", and never promise income or results the data can't back.
 
-Approved taglines: 1. Verified coaches. Seamless booking. (primary) 2. Find better coaches.
-Train smarter. 3. The smarter way to book sports coaching. 4. Where great coaches meet
-serious students. 5. Coaching, booked better.
+- Plain and short ("Book a lesson", not "Smash your goals today!").
+- Specific over hype: show the fact (sport, years coaching, rating) instead of adjectives.
+- Calm on errors: say what happened and the next step ("Payment didn't go through. Try another card.").
+- Sentence case for buttons, titles and labels; no exclamation marks in UI.
+- One name for each thing: coach, student, lesson, package, booking.
+
+Taglines (v2 set; the guidelines mark them proposed, the deck uses them):
+
+1. Coach more. Chase less. (primary, coach-facing)
+2. Run your coaching like a real business.
+3. Get found. Get booked. Get paid.
+4. Plan with real data, not guesswork.
+5. Verified coaches. Seamless booking. (student-facing)
+
+Retired as headlines (they speak to students, not coaches): "Find better coaches. Train
+smarter.", "The smarter way to book sports coaching.", "Where great coaches meet serious
+students.", "Coaching, booked better."
+
+## Copy that follows the spec
+
+The deck shows some features more broadly than `docs/requirements.md` decides them. Public copy
+says only what the spec decides, until Joshua decides the rest:
+
+| Deck says | Copy says (spec) | Open decision |
+| --- | --- | --- |
+| Calendar sync with "your calendar" | Google Calendar and Apple Calendar, both ways | Outlook at launch? (not in the spec) |
+| Nightly brief at [9:00 pm] with package endings, rain forecast and waiting requests | Brief at 8 pm listing tomorrow's lessons | Send time, and whether the brief adds those items |
+| Insights from local weather patterns and student habits | The coach's own history, month by month: earnings, hours taught, how full the schedule is, cancellations and rain-outs, students who haven't booked in 30 days, unused credits | Weather data source per coach; a "when students take time off" insight |
+| "Paid on booking" | Card checked at booking, charged after the lesson, paid out every Sunday | None: this is how payments work |
+| "First session free" on the sample card | Left out | Only if the product offers it |

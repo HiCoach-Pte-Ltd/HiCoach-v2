@@ -5,6 +5,8 @@ Static site served by Firebase Hosting. GoDaddy holds the domain; its DNS points
 - `public/` – what is served: the pages, `assets/css/site.css`, self-hosted fonts and the logo.
 - `build.py` – writes the pages in `public/` (shared header and footer in one place).
   Edit it, then run `python3 website/build.py` and commit both.
+- `test_site.py` – checks the pages (run `python3 -m unittest website/test_site.py`); GitHub runs
+  it on every pull request (`.github/workflows/website.yml`).
 - `firebase.json` – Hosting settings. `/explore` and `/explore/**` go to the Rails app on
   Cloud Run (service `hicoach-backend`, region `asia-southeast1`; create the service with that
   name, or change it here). Everything else is served from `public/`.

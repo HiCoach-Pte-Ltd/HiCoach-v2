@@ -20,7 +20,8 @@ class HiCoachApp extends StatelessWidget {
 }
 
 /// Placeholder first screen while v2 is being built: shows the brand
-/// (reversed lockup on Ink, primary tagline). Replaced by onboarding later.
+/// (reversed lockup on Ink, the primary coach-facing tagline from the brand
+/// deck v2.0). Replaced by onboarding later.
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
@@ -39,21 +40,21 @@ class WelcomeScreen extends StatelessWidget {
               const HiCoachLockup(reversed: true),
               const Spacer(),
               Text(
-                'PRIVATE SPORTS COACHING',
+                'THE BUSINESS TOOL FOR COACHES',
                 style: HiCoachText.eyebrow.copyWith(color: c.emerald400),
               ),
               const SizedBox(height: 12),
               Text(
-                'Verified coaches.',
+                'Coach more.',
                 style: HiCoachText.displayLarge.copyWith(color: c.paper),
               ),
               Text(
-                'Seamless booking.',
+                'Chase less.',
                 style: HiCoachText.displayLarge.copyWith(color: c.emerald400),
               ),
               const SizedBox(height: 16),
               Text(
-                'Find better coaches. Train smarter.',
+                'Run your coaching like a real business.',
                 style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
               ),
               const SizedBox(height: 40),
