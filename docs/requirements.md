@@ -132,7 +132,7 @@ Payment provider:
 - PayNow is offered for package purchases only (Decided). Airwallex's PayNow is a QR code generated for each payment, which the student pays themselves ([Airwallex PayNow docs](https://www.airwallex.com/docs/payments/payment-methods/apac/paynow)), so it cannot be charged automatically after a lesson.
 - The same Airwallex page leaves "Payments for Platforms" support for PayNow blank. PayNow package money is paid out to coaches through the same payout API as card money (Decided). Joshua confirmed on 1 Dec 2026 that this works through Airwallex's payout API. Airwallex's written reply of 30 Nov 2026 had said PayNow's fit with the split-and-payout flow still needed checking. Airwallex also confirmed card migration, charging imported cards after lessons, Apple Pay and Google Pay holds, and the zero-amount card check (same reply).
 - Current app: students' saved cards are stored as Stripe payment-method IDs, and coaches are Stripe Express connected accounts. Neither works with Airwallex directly: students' saved cards can move through a Stripe export (see Data migration), and coaches set up Airwallex payout accounts.
-- Payouts run weekly on Sundays, as in the current app (Decided).
+- Payouts run on Sundays: a coach withdraws from their wallet in the app and is paid out on the next Sunday (Decided, 4 Dec 2026; replaces the current app's automatic weekly payout).
 - The current app's fee is an admin setting, default 7%, calculated as a percentage only. v2 needs a percentage plus a fixed amount.
 
 ## Logic flows
@@ -384,9 +384,9 @@ Also shown (Decided): upcoming earnings from confirmed lessons, student no-shows
 ### Payouts and earnings
 
 - Coaches are paid on time and can track their earnings in the app (Stated policy).
-- Payouts go through Airwallex, weekly on Sundays, as in the current app (Decided).
+- Payouts go through Airwallex.
 - v2 has a wallet system, built so that Airwallex holds the money and HiCoach only shows the balances (Decided, 4 Dec 2026). HiCoach never holds users' money itself, so it should not need its own MAS licence under the Payment Services Act; Airwallex's Singapore entity holds an MAS Major Payment Institution licence covering account issuance, money transfers and e-money issuance. To do: Airwallex (Neil) confirms in writing that this setup keeps HiCoach outside the licence, and a Singapore fintech lawyer reviews it before launch.
-- Open: whether the wallet is for coaches (earnings held and withdrawn when they choose), for students (top-ups spent on lessons), or both; and whether coach withdrawals replace the weekly Sunday payouts.
+- The wallet is for coaches only (Decided, 4 Dec 2026). A coach's earnings collect in their wallet; when the coach withdraws from the app, the money is paid out to their bank on the next Sunday. Students have no wallet. Open: the cut-off for a withdrawal to make the coming Sunday, any minimum withdrawal, and whether a withdrawal carries a fee.
 
 Package money (Decided):
 

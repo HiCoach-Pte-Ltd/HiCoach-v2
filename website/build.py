@@ -155,7 +155,7 @@ roadmap = '\n'.join([
         ('Nightly brief', 'Every evening at 8 pm, a brief of your lessons tomorrow.', 'Coming soon'),
         ('Calendar sync', 'Lessons go on your Google or Apple calendar; your own events block your availability.', 'Coming soon'),
         ('Coach insights', 'Earnings, hours taught, cancellations and rain-outs month by month, and students who haven’t booked in a while.', 'Coming soon'),
-        ('Payouts every Sunday', 'Earnings and weekly payouts to your bank account, in one place.', 'Coming soon'),
+        ('Wallet', 'Your earnings collect in your wallet; withdraw in the app and the money reaches your bank on the next Sunday.', 'Coming soon'),
         ('More sports', 'Teach more than tennis, each sport with its own rate and packages.', 'Coming soon'),
     ])),
     block('For students and parents', rows([
@@ -237,7 +237,7 @@ terms = prose('HiCoach terms of use', f'''        <p>These terms apply to hicoac
         <h2>Payments</h2>
         <p>Payments are processed by Airwallex. Cards are checked at booking, held before the lesson and charged at the lesson’s end time. Credits from packages are used before cards.</p>
         <h2>Fees for coaches</h2>
-        <p>HiCoach charges coaches 3.4% + $1 on each payment, deducted from the payout. Payouts are made weekly, on Sundays.</p>
+        <p>HiCoach charges coaches 3.4% + $1 on each payment, deducted before the money reaches the coach’s wallet. Wallet balances are held by Airwallex. A coach withdraws from the wallet in the app, and the withdrawal is paid out on the next Sunday.</p>
         <h2>Contact</h2>
         <p><a class="link" href="mailto:{EMAIL}">{EMAIL}</a></p>''')
 page('terms.html', 'HiCoach terms of use', 'Terms of use for HiCoach.', terms)

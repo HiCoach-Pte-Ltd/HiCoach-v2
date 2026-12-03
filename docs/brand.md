@@ -199,7 +199,7 @@ says only what the spec decides, until Joshua decides the rest:
 | Calendar sync with "your calendar" | Google Calendar and Apple Calendar, both ways | Outlook at launch? (not in the spec) |
 | Nightly brief at [9:00 pm] with package endings, rain forecast and waiting requests | Brief at 8 pm listing tomorrow's lessons | Send time, and whether the brief adds those items |
 | Insights from local weather patterns and student habits | The coach's own history, month by month: earnings, hours taught, how full the schedule is, cancellations and rain-outs, students who haven't booked in 30 days, unused credits | Weather data source per coach; a "when students take time off" insight |
-| "Paid on booking" | Card checked at booking, charged after the lesson, paid out every Sunday | None: this is how payments work |
+| "Paid on booking" | Card checked at booking, charged after the lesson; the coach withdraws from their wallet and is paid out on the next Sunday | None: this is how payments work |
 | "First session free" on the sample card | Left out | Only if the product offers it |
 
 ## The website (hicoach.app)
