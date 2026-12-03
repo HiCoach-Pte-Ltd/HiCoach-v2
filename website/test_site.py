@@ -1,9 +1,9 @@
 """Checks for the hicoach.app pages. Run: python3 -m unittest website/test_site.py
 
-- The committed pages are exactly what build.py produces (nobody edited the HTML by hand).
+- The inner pages are exactly what build.py produces (index.html is the one hand-written page).
 - Every page has one h1, a title and a description.
 - Internal links point at pages and assets that exist.
-- No hex colours in pages (tokens live in site.css), apart from the theme-color meta tag.
+- No hex colours in pages (tokens live in assets/css/hicoach.css), apart from the theme-color meta tag.
 - Retired headlines and claims the spec doesn't back stay off the site (docs/brand.md).
 """
 import os
@@ -28,7 +28,7 @@ class SiteTest(unittest.TestCase):
     def test_pages_match_build_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             copy = os.path.join(tmp, 'website')
-            shutil.copytree(HERE, copy, ignore=shutil.ignore_patterns('__pycache__'))
+            shutil.copytree(HERE, copy, ignore=shutil.ignore_patterns('__pycache__', '.taste-skill'))
             subprocess.run([sys.executable, os.path.join(copy, 'build.py')], check=True, capture_output=True)
             for name in PAGES:
                 with open(os.path.join(copy, 'public', name), encoding='utf-8') as f:

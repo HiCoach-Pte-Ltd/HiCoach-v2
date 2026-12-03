@@ -1,107 +1,170 @@
 <!doctype html>
-<html lang="en-SG">
+<html lang="en-SG" data-type="software" data-radius="soft" data-buttons="pill" data-motion>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>About · HiCoach</title>
-<meta name="description" content="HiCoach is the business tool for independent coaches: more clients, less admin, paid on time.">
-<meta name="theme-color" content="#0B1311">
-<meta property="og:title" content="About · HiCoach">
-<meta property="og:description" content="HiCoach is the business tool for independent coaches: more clients, less admin, paid on time.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>About HiCoach: the business app for coaches</title>
+<meta name="description" content="Who builds HiCoach, the business app for independent sports coaches in Singapore.">
 <meta property="og:type" content="website">
+<meta property="og:title" content="About HiCoach: the business app for coaches">
+<meta property="og:description" content="Who builds HiCoach, the business app for independent sports coaches in Singapore.">
+<meta property="og:image" content="/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/assets/fonts/Sora-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#F6FAF8">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preload" href="/assets/fonts/Sora-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/site.css">
+<link rel="stylesheet" href="/assets/kit/system.css">
+<link rel="stylesheet" href="/assets/kit/ui/cards.css">
+<link rel="stylesheet" href="/assets/kit/motion/motion.css">
+<link rel="stylesheet" href="/assets/css/hicoach.css">
+<link rel="stylesheet" href="/assets/css/pages.css">
 </head>
 <body>
-<a class="skip-link" href="#main">Skip to content</a>
-<header class="site-header">
-  <div class="container bar">
-    <a class="brand" href="/" aria-label="HiCoach home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg><span>HiCoach</span></a>
-    <nav class="nav" aria-label="Main">
-      <ul class="nav-links"><li><a href="/about" aria-current="page">About</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/investors">Investors</a></li></ul>
-      <div class="nav-actions">
-        <a class="link" href="/explore">Find a coach</a>
-        <a class="btn btn-primary" href="/#get-the-app">Get the app</a>
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="/" aria-label="HiCoach home"><svg class="hc-mark" viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g fill="var(--emerald-500)"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>HiCoach</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="/#lessons">Product <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Lessons</p>
+              <a href="/#lessons">Lesson requests<span>Accept or decline in one tap</span></a>
+              <a href="/#calendar">Calendar sync<span>Google and Apple, both ways</span></a>
+              <a href="/#features">Insights<span>Your numbers, month by month</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Money</p>
+              <a href="/#features">Packages<span>Lesson credits for each sport</span></a>
+              <a href="/#questions">Payouts<span>Every Sunday to your bank</span></a>
+              <a href="/#questions">Fees<span>3.4% + $1 per payment</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="/#features">
+              <div class="panel"><div class="stage stage--fade-br"><div class="at-corner" style="--ax:24px;--ay:24px" data-ui-still>
+                <div class="ui ui-notify" data-ui="notify">
+                  <ul class="ui-notify__list" data-notify-list>
+                    <li class="ui-note"><span class="ui-agent ui-note__av" aria-hidden="true"></span><span class="ui-note__text"><span class="ui-note__title">Nightly brief<time>8:00 pm</time></span><span class="ui-note__body">Tomorrow: 4 lessons, first at 8:00 am</span></span></li>
+                  </ul>
+                </div>
+              </div></div></div>
+              <span class="t-card">Nightly brief</span>
+              <span class="t-small muted">Tomorrow&rsquo;s lessons at 8 pm</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="/#students">Students</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#questions">Fees</a></div>
+      <div class="nav__item">
+        <a class="nav__link" href="/about">Company <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Company</p>
+              <a href="/about" aria-current="page">About<span>Who builds HiCoach</span></a>
+              <a href="/roadmap">Roadmap<span>What ships next</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Help</p>
+              <a href="/support">Support<span>Bookings, payments, accounts</span></a>
+              <a href="/investors">Investors<span>Company facts and contact</span></a>
+            </div>
+          </div>
+        </div>
       </div>
     </nav>
-    <details class="menu">
-      <summary aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
-      <div class="menu-panel"><a href="/about">About</a><a href="/roadmap">Roadmap</a><a href="/investors">Investors</a><a href="/explore">Find a coach</a>
-        <a class="btn btn-primary" href="/#get-the-app">Get the app</a></div>
-    </details>
+    <div class="nav__actions">
+      <a class="nav__link" href="/explore">Find a coach</a>
+      <a class="btn btn--primary" href="/get">Get the app</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
   </div>
 </header>
-<main id="main">
-<section class="page-hero">
-  <div class="container">
-    <p class="eyebrow">About HiCoach</p>
-    <h1 class="h1">Built for coaches who want to coach more and <span class="accent">admin less.</span></h1>
-    <p class="lead">Most coaches are great at coaching and stuck doing everything else: chasing payments, juggling schedules in chats, guessing at the season ahead. HiCoach runs that side for them.</p>
-  </div>
-</section>
-<section class="section" style="padding-top:0">
-  <div class="container grid-3">
-    <article class="card"><p class="eyebrow">What it is</p><h2 class="h3">A business tool for coaches</h2><p class="muted">Profile, students, lessons, payments, calendar sync, insights and a nightly brief, with a marketplace that puts coaches in front of new clients.</p></article>
-    <article class="card"><p class="eyebrow">Who it serves</p><h2 class="h3">Independent coaches first</h2><p class="muted">Freelance coaches across sports, from solo pros to small teams. Students and parents book, pay and follow their lessons through it.</p></article>
-    <article class="card"><p class="eyebrow">Brand promise</p><h2 class="h3">Coach more. Chase less.</h2><p class="muted">More clients, less admin, paid on time, and decisions backed by your own data.</p></article>
-  </div>
-</section>
-<section class="section dark on-dark">
-  <div class="container">
-    <div class="section-head">
-      <p class="eyebrow">How we work</p>
-      <h2 class="h2">HiCoach turns a coaching side hustle into a <span class="accent">coaching business.</span></h2>
-    </div>
-    <div class="grid-3">
-      <article class="card"><h3 class="h3 accent">Professional</h3><p class="muted">Considered and premium, never cheap: a tool coaches are proud to run their business on.</p></article>
-      <article class="card"><h3 class="h3 accent">Smart</h3><p class="muted">Data-led and proactive. It tells you what’s coming before you have to ask.</p></article>
-      <article class="card"><h3 class="h3 accent">Trustworthy</h3><p class="muted">Honest about money and data. Coaches and parents always know where they stand.</p></article>
-      <article class="card"><h3 class="h3 accent">Verified</h3><p class="muted">Credibility first. Every coach is real, checked and proven.</p></article>
-      <article class="card"><h3 class="h3 accent">Seamless</h3><p class="muted">Effortless from booking to payment to payout. No chasing.</p></article>
-      <article class="card"><h3 class="h3 accent">Coach-first, student-friendly</h3><p class="muted">Built around the coach’s business, welcoming for every student.</p></article>
-    </div>
-  </div>
-</section>
-<section class="section">
-  <div class="container">
-    <div class="section-head"><p class="eyebrow">The company</p><h2 class="h2">HiCoach Pte. Ltd.</h2></div>
-    <dl class="facts" style="max-width:760px">
-      <dt>Registered in</dt><dd>Singapore</dd>
-      <dt>UEN</dt><dd>202426133D</dd>
-      <dt>Incorporated</dt><dd>30 June 2024</dd>
-      <dt>Contact</dt><dd><a href="mailto:hello@hicoach.app">hello@hicoach.app</a></dd>
-    </dl>
-  </div>
-</section>
-</main>
-<footer class="site-footer on-dark">
-  <div class="container">
-    <div class="footer-grid">
-      <div style="display:grid;gap:16px;align-content:start">
-        <a class="brand" href="/" aria-label="HiCoach home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg><span>HiCoach</span></a>
-        <p>Coach more. Chase less.</p>
+
+<main id="top" class="page-flow">
+  <section class="section page-head">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <h1 class="span-8">Built for coaches who want to coach more and admin less</h1>
+        <p class="t-lead span-7">Most coaches are great at coaching and stuck doing everything else: chasing payments, juggling schedules in chats, guessing at the season ahead. HiCoach runs that side for them.</p>
       </div>
-      <div><h2>Coaches</h2><ul>
-        <li><a href="https://apps.apple.com/app/id6743620828">App Store</a></li>
-        <li><a href="https://play.google.com/store/apps/details?id=com.app.hiCoach">Google Play</a></li>
-        <li><a href="/roadmap">What's coming</a></li></ul></div>
-      <div><h2>Students</h2><ul>
-        <li><a href="/explore">Find a coach</a></li>
-        <li><a href="/support">Bookings and payments</a></li></ul></div>
-      <div><h2>Company</h2><ul>
-        <li><a href="/about">About</a></li>
-        <li><a href="/investors">Investors</a></li>
-        <li><a href="/support">Support</a></li>
-        <li><a href="/privacy">Privacy policy</a></li>
-        <li><a href="/terms">Terms</a></li></ul></div>
     </div>
-    <div class="footer-base">
-      <p>© 2026 HiCoach Pte. Ltd. · UEN 202426133D · Singapore</p>
-      <p><a href="mailto:hello@hicoach.app" style="color:inherit">hello@hicoach.app</a></p>
+  </section>
+  <section class="section">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-4">
+          <h2>What HiCoach is</h2>
+        </div>
+        <div class="span-7 start-6">
+          <ul class="rows"><li><span class="rows__name">A business tool for coaches</span><p>Profile, students, lessons, payments, calendar sync, insights and a nightly brief, with a marketplace that puts coaches in front of new students.</p></li><li><span class="rows__name">Independent coaches first</span><p>Freelance coaches across sports, from solo pros to small teams. Students and parents book, pay and follow their lessons through it.</p></li><li><span class="rows__name">Coach more. Chase less.</span><p>More students, less admin, paid on time, and decisions backed by your own data.</p></li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="section">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-4">
+          <h2>How HiCoach works with coaches</h2>
+        </div>
+        <div class="span-7 start-6">
+          <ul class="rows"><li><span class="rows__name">Professional</span><p>A tool coaches are proud to run their business on.</p></li><li><span class="rows__name">Smart</span><p>It tells you what is coming before you have to ask.</p></li><li><span class="rows__name">Trustworthy</span><p>Clear about money and data: coaches and parents always know where they stand.</p></li><li><span class="rows__name">Verified</span><p>Every coach is real, checked and proven.</p></li><li><span class="rows__name">Coach-first, student-friendly</span><p>Built around the coach’s business, welcoming for every student.</p></li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="section">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-4">
+          <h2>HiCoach Pte. Ltd.</h2>
+        </div>
+        <div class="span-7 start-6">
+          <ul class="rows"><li><span class="rows__name">Registered in</span><span class="rows__value">Singapore</span></li><li><span class="rows__name">UEN</span><span class="rows__value">202426133D</span></li><li><span class="rows__name">Incorporated</span><span class="rows__value">30 June 2024</span></li><li><span class="rows__name">Contact</span><span class="rows__value"><a class="link" href="mailto:hello@hicoach.app">hello@hicoach.app</a></span></li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h">Coach more. Chase less.</h2><p class="t-lead">HiCoach is on the App Store and Google Play.</p></div>
+        <a class="btn btn--primary" href="/get">Get the app<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word" aria-hidden="true">HiCoach</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="/" aria-label="HiCoach home"><svg class="hc-mark" viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g fill="var(--emerald-500)"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>HiCoach</a>
+          <p class="footer__lede">The business app for sports coaches in Singapore.</p>
+        </div>
+        <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="/#lessons">Lessons</a></li><li><a href="/#features">Packages</a></li><li><a href="/#calendar">Calendar</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Students</h3><ul><li><a href="/explore">Find a coach</a></li><li><a href="/#students">Book on the web</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="/#questions">Fees</a></li><li><a href="/support">Support</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Company</h3><ul><li><a href="/about">About</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/investors">Investors</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 HiCoach Pte. Ltd.</span>
+        <div class="socials"></div>
+        <a href="mailto:hello@hicoach.app">hello@hicoach.app</a>
+      </div>
     </div>
   </div>
 </footer>
+
+<script type="module" src="/assets/kit/system.js"></script>
+<script type="module" src="/assets/kit/motion/motion.js"></script>
 </body>
 </html>

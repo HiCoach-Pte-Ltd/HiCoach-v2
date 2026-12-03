@@ -201,3 +201,18 @@ says only what the spec decides, until Joshua decides the rest:
 | Insights from local weather patterns and student habits | The coach's own history, month by month: earnings, hours taught, how full the schedule is, cancellations and rain-outs, students who haven't booked in 30 days, unused credits | Weather data source per coach; a "when students take time off" insight |
 | "Paid on booking" | Card checked at booking, charged after the lesson, paid out every Sunday | None: this is how payments work |
 | "First session free" on the sample card | Left out | Only if the product offers it |
+
+## The website (hicoach.app)
+
+The home page is built on the taste-skill kit (`website/public/assets/kit`) and its finish gate.
+Where the kit and this file differ, this file wins, through `website/public/assets/css/hicoach.css`:
+
+- Fonts: Sora (headings at 600, the brand's lightest) and Plus Jakarta Sans, self-hosted. The kit
+  would deal other faces and keep headings at 400 to 500.
+- Colours: the brand palette above, not a dealt palette; buttons Ink on Emerald 500 at radius 13;
+  focus ring Emerald 700. Panels behind app mock-ups use the Emerald 50 to 100 tints.
+- Section kickers (eyebrows) are not used on the website: the kit bans tracked capitals, and every
+  heading names its subject instead.
+- The page shows HiCoach's own screens as live HTML (sample names and numbers inside the app
+  mock-ups); no stock photographs, and no sample coach card with a rating.
+
