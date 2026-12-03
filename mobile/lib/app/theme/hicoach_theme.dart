@@ -1,0 +1,155 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'hicoach_colors.dart';
+import 'hicoach_text.dart';
+
+/// Shape and spacing tokens (docs/brand.md).
+abstract final class HiCoachShape {
+  static const double radiusSm = 10;
+  static const double radiusMd = 13;
+  static const double radiusLg = 20;
+  static const double radiusPill = 100;
+
+  /// Minimum size of anything tappable.
+  static const double tapTarget = 48;
+
+  /// Screen margin.
+  static const double margin = 20;
+}
+
+/// The app's light theme, built only from brand tokens.
+/// Primary buttons: Ink text on Emerald 500 (decided 2 Dec 2026).
+ThemeData buildHiCoachTheme() {
+  const c = HiCoachColors.brand;
+  final radiusMd = BorderRadius.circular(HiCoachShape.radiusMd);
+
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: c.emerald500,
+        brightness: Brightness.light,
+      ).copyWith(
+        primary: c.emerald500,
+        onPrimary: c.ink,
+        secondary: c.ink,
+        onSecondary: c.paper,
+        surface: c.paper,
+        onSurface: c.ink,
+        onSurfaceVariant: c.grey,
+        outline: c.line,
+        outlineVariant: c.line,
+        error: c.danger,
+        onError: Colors.white,
+      );
+
+  final textTheme = TextTheme(
+    displayLarge: HiCoachText.displayLarge,
+    headlineMedium: HiCoachText.title1,
+    titleLarge: HiCoachText.title2,
+    titleMedium: HiCoachText.bodyStrong,
+    bodyLarge: HiCoachText.bodyText,
+    bodyMedium: HiCoachText.bodyText,
+    labelLarge: HiCoachText.bodyStrong,
+    labelMedium: HiCoachText.label,
+    bodySmall: HiCoachText.caption,
+  ).apply(bodyColor: c.ink, displayColor: c.ink);
+
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: c.paper,
+    fontFamily: HiCoachText.body,
+    textTheme: textTheme,
+    extensions: const [HiCoachColors.brand],
+    appBarTheme: AppBarTheme(
+      backgroundColor: c.paper,
+      foregroundColor: c.ink,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleTextStyle: HiCoachText.title2.copyWith(color: c.ink),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(
+          Size(64, HiCoachShape.tapTarget),
+        ),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: radiusMd),
+        ),
+        textStyle: const WidgetStatePropertyAll(HiCoachText.bodyStrong),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return c.paper2;
+          if (states.contains(WidgetState.pressed)) return c.emerald600;
+          return c.emerald500;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return c.grey;
+          return c.ink;
+        }),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(
+          Size(64, HiCoachShape.tapTarget),
+        ),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: radiusMd),
+        ),
+        textStyle: const WidgetStatePropertyAll(HiCoachText.bodyStrong),
+        backgroundColor: WidgetStatePropertyAll(c.paper2),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return c.grey;
+          return c.ink;
+        }),
+        side: WidgetStatePropertyAll(BorderSide(color: c.line)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: c.emerald700,
+        minimumSize: const Size(48, HiCoachShape.tapTarget),
+        textStyle: HiCoachText.bodyStrong,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      hintStyle: HiCoachText.bodyText.copyWith(color: c.grey2),
+      labelStyle: HiCoachText.label.copyWith(color: c.grey),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: radiusMd,
+        borderSide: BorderSide(color: c.line),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radiusMd,
+        borderSide: BorderSide(color: c.line),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radiusMd,
+        borderSide: BorderSide(color: c.emerald700, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: radiusMd,
+        borderSide: BorderSide(color: c.danger),
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: Colors.white,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        side: BorderSide(color: c.line),
+      ),
+    ),
+    dividerTheme: DividerThemeData(color: c.line, thickness: 1, space: 1),
+  );
+}

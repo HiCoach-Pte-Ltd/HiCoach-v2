@@ -1,0 +1,270 @@
+"""Builds the hicoach.app inner pages into website/public.
+
+public/index.html is the home page, written by hand on the taste-skill kit (public/assets/kit,
+MIT licence). It is also the one source of the header and the footer: this script copies both
+out of it, so the nav and the footer change in one place. Run: python3 website/build.py
+(Python 3.12+, no packages). Styles: assets/kit/system.css, assets/css/hicoach.css (the brand
+layer, docs/brand.md) and assets/css/pages.css (inner pages only).
+"""
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, 'public')
+APP_STORE = 'https://apps.apple.com/app/id6743620828'
+PLAY = 'https://play.google.com/store/apps/details?id=com.app.hiCoach'
+EMAIL = 'hello@hicoach.app'
+
+with open(os.path.join(OUT, 'index.html'), encoding='utf-8') as f:
+    HOME = f.read()
+
+
+def cut(start, end):
+    return HOME[HOME.index(start):HOME.index(end) + len(end)]
+
+
+def site_links(html):
+    """The home page's links point at its own sections (#lessons); inner pages point at /#lessons."""
+    html = html.replace('class="nav__logo" href="#top"', 'class="nav__logo" href="/"')
+    return re.sub(r'href="#(?!top")', 'href="/#', html)
+
+
+HEADER = site_links(cut('<header class="nav">', '</header>'))
+FOOTER = site_links(cut('<footer class="footer closing', '</footer>')).replace(' g2m"', '"')  # inner pages: the footer as tall as it is, not two phone screens
+SCRIPTS = '''<script type="module" src="/assets/kit/system.js"></script>
+<script type="module" src="/assets/kit/motion/motion.js"></script>'''
+
+
+def page(path, title, desc, body, current=None):
+    header = HEADER
+    if current:
+        header = header.replace(f'<a href="{current}">', f'<a href="{current}" aria-current="page">', 1)
+    html = f"""<!doctype html>
+<html lang="en-SG" data-type="software" data-radius="soft" data-buttons="pill" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:image" content="/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#F6FAF8">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preload" href="/assets/fonts/Sora-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/kit/system.css">
+<link rel="stylesheet" href="/assets/kit/ui/cards.css">
+<link rel="stylesheet" href="/assets/kit/motion/motion.css">
+<link rel="stylesheet" href="/assets/css/hicoach.css">
+<link rel="stylesheet" href="/assets/css/pages.css">
+</head>
+<body>
+{header}
+
+<main id="top" class="page-flow">
+{body}
+</main>
+
+{FOOTER}
+
+{SCRIPTS}
+</body>
+</html>
+"""
+    with open(os.path.join(OUT, path), 'w', encoding='utf-8') as f:
+        f.write(html)
+
+
+def head(h1, lead=''):
+    lead_html = f'\n        <p class="t-lead span-7">{lead}</p>' if lead else ''
+    return f'''  <section class="section page-head">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <h1 class="span-8">{h1}</h1>{lead_html}
+      </div>
+    </div>
+  </section>'''
+
+
+def rows(items):
+    """A ruled list: a name, one line, a value at the right (system.css .rows)."""
+    out = []
+    for name, text, value in items:
+        line = f'<p>{text}</p>' if text else ''
+        val = f'<span class="rows__value">{value}</span>' if value else ''
+        out.append(f'<li><span class="rows__name">{name}</span>{line}{val}</li>')
+    return '<ul class="rows">' + ''.join(out) + '</ul>'
+
+
+def block(h2, content, aside=''):
+    """A section: the h2 on the left five columns, its content from the split line."""
+    aside_html = f'\n          <p class="t-lead">{aside}</p>' if aside else ''
+    return f'''  <section class="section">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-4">
+          <h2>{h2}</h2>{aside_html}
+        </div>
+        <div class="span-7 start-6">
+          {content}
+        </div>
+      </div>
+    </div>
+  </section>'''
+
+
+# ---------------------------------------------------------------- About
+about = '\n'.join([
+    head('Built for coaches who want to coach more and admin less',
+         'Most coaches are great at coaching and stuck doing everything else: chasing payments, '
+         'juggling schedules in chats, guessing at the season ahead. HiCoach runs that side for them.'),
+    block('What HiCoach is', rows([
+        ('A business tool for coaches', 'Profile, students, lessons, payments, calendar sync, insights and a '
+         'nightly brief, with a marketplace that puts coaches in front of new students.', ''),
+        ('Independent coaches first', 'Freelance coaches across sports, from solo pros to small teams. Students '
+         'and parents book, pay and follow their lessons through it.', ''),
+        ('Coach more. Chase less.', 'More students, less admin, paid on time, and decisions backed by your own data.', ''),
+    ])),
+    block('How HiCoach works with coaches', rows([
+        ('Professional', 'A tool coaches are proud to run their business on.', ''),
+        ('Smart', 'It tells you what is coming before you have to ask.', ''),
+        ('Trustworthy', 'Clear about money and data: coaches and parents always know where they stand.', ''),
+        ('Verified', 'Every coach is real, checked and proven.', ''),
+        ('Coach-first, student-friendly', 'Built around the coach’s business, welcoming for every student.', ''),
+    ])),
+    block('HiCoach Pte. Ltd.', rows([
+        ('Registered in', '', 'Singapore'),
+        ('UEN', '', '202426133D'),
+        ('Incorporated', '', '30 June 2024'),
+        ('Contact', '', f'<a class="link" href="mailto:{EMAIL}">{EMAIL}</a>'),
+    ])),
+])
+page('about.html', 'About HiCoach: the business app for coaches',
+     'Who builds HiCoach, the business app for independent sports coaches in Singapore.', about, '/about')
+
+# ---------------------------------------------------------------- Roadmap
+roadmap = '\n'.join([
+    head('HiCoach roadmap', 'The next version of HiCoach, by theme. We don’t publish dates; each theme ships when it’s ready.'),
+    block('For coaches', rows([
+        ('Instant lesson requests', 'A notification the moment a student requests a lesson, with Accept and Decline right there.', 'Coming soon'),
+        ('Nightly brief', 'Every evening at 8 pm, a brief of your lessons tomorrow.', 'Coming soon'),
+        ('Calendar sync', 'Lessons go on your Google or Apple calendar; your own events block your availability.', 'Coming soon'),
+        ('Coach insights', 'Earnings, hours taught, cancellations and rain-outs month by month, and students who haven’t booked in a while.', 'Coming soon'),
+        ('Wallet', 'Your earnings collect in your wallet; withdraw in the app and the money reaches your bank on the next Sunday.', 'Coming soon'),
+        ('More sports', 'Teach more than tennis, each sport with its own rate and packages.', 'Coming soon'),
+    ])),
+    block('For students and parents', rows([
+        ('Book on the web', 'Browse, book and pay at hicoach.app/explore, no app needed.', 'Coming soon'),
+        ('Payment links', 'A coach creates a lesson or package and shares a link; the student confirms and pays in one click.', 'Coming soon'),
+        ('Family accounts', 'Parents book and pay for their children from one account.', 'Coming soon'),
+    ])),
+])
+page('roadmap.html', 'HiCoach roadmap: what ships next',
+     'What HiCoach is building next: lesson request alerts, a nightly brief, calendar sync, insights, payment links and more.',
+     roadmap, '/roadmap')
+
+# ---------------------------------------------------------------- Investors
+investors = '\n'.join([
+    head('HiCoach investor relations',
+         'HiCoach is a business app for coaches: they get found by new students, manage students and lessons, '
+         'get paid and plan around their own data. Students and parents book and pay through it.'),
+    block('Company facts', rows([
+        ('Company', '', 'HiCoach Pte. Ltd.'),
+        ('UEN', '', '202426133D'),
+        ('Incorporated', '', '30 June 2024, Singapore'),
+        ('Business', '', 'Online marketplace for sports coaches'),
+    ]) + f'''
+          <div class="btn-row page-cta"><a class="btn btn--secondary" href="mailto:{EMAIL}?subject=Investor%20information%20request">Email investor relations</a></div>''',
+        'Tell us who you are and what you’d like to know. We reply by email and share our investor materials directly.'),
+])
+page('investors.html', 'HiCoach investor relations: company facts',
+     'Company facts and how to request investor information from HiCoach Pte. Ltd.', investors, '/investors')
+
+# ---------------------------------------------------------------- Support
+support = '\n'.join([
+    head('HiCoach support',
+         f'Email us at <a class="link" href="mailto:{EMAIL}">{EMAIL}</a>. Include the email on your HiCoach '
+         'account and, for a booking, the coach and the lesson date.'),
+    block('Common questions', rows([
+        ('Bookings and cancellations', 'Each coach sets their own cancellation window. Reschedule or cancel from the lesson in the app.', ''),
+        ('Payments and credits', 'Cards are checked at booking and charged after the lesson. Package credits are used before your card.', ''),
+        ('Account and privacy', 'Read how we handle your data in our <a class="link" href="/privacy">privacy policy</a>.', ''),
+    ])),
+])
+page('support.html', 'HiCoach support: bookings, payments and accounts',
+     'Get help with HiCoach bookings, payments and your account.', support, '/support')
+
+DRAFT = '<p class="notice"><strong>Draft for legal review.</strong> This page is not final and must be reviewed before hicoach.app goes live.</p>'
+
+
+def prose(h1, body):
+    return f'''{head(h1)}
+  <section class="section">
+    <div class="wrap">
+      <div class="prose">
+        {DRAFT}
+{body}
+      </div>
+    </div>
+  </section>'''
+
+
+privacy = prose('HiCoach privacy policy', f'''        <p>This policy explains how HiCoach Pte. Ltd. (UEN 202426133D) collects and uses personal data when you use hicoach.app and the HiCoach apps.</p>
+        <h2>What we collect</h2>
+        <ul>
+          <li>Account details: your name, email address, phone number and Google or Apple sign-in ID.</li>
+          <li>Profiles: for coaches, the profile picture, showcase video, sports, rates and availability you add; for parents, your children’s names.</li>
+          <li>Bookings: lessons, locations, notes, reviews, reports and messages.</li>
+          <li>Payments: payment records and the reference to your saved card. Card numbers are held by our payment provider, Airwallex, not by HiCoach.</li>
+          <li>Calendar: if you connect Google Calendar, the busy times and lesson events needed to keep your calendar in sync.</li>
+        </ul>
+        <h2>Messages between students and coaches</h2>
+        <p>HiCoach staff can read messages between students and coaches, for example to resolve a dispute or to prompt a coach who has stopped replying.</p>
+        <h2>How we use it</h2>
+        <p>To run bookings and payments, pay coaches, send notifications, provide support, keep the platform safe and improve it.</p>
+        <h2>Contact</h2>
+        <p>Questions or requests about your data: <a class="link" href="mailto:{EMAIL}">{EMAIL}</a>.</p>''')
+page('privacy.html', 'HiCoach privacy policy', 'How HiCoach collects and uses personal data.', privacy)
+
+terms = prose('HiCoach terms of use', f'''        <p>These terms apply to hicoach.app and the HiCoach apps, operated by HiCoach Pte. Ltd. (UEN 202426133D), Singapore.</p>
+        <h2>Bookings</h2>
+        <p>Coaches set their rates, availability and cancellation window. A booking is confirmed when the coach accepts it, or, for a lesson the coach creates, when the student confirms it.</p>
+        <h2>Payments</h2>
+        <p>Payments are processed by Airwallex. Cards are checked at booking, held before the lesson and charged at the lesson’s end time. Credits from packages are used before cards.</p>
+        <h2>Fees for coaches</h2>
+        <p>HiCoach charges coaches 3.4% + $1 on each payment, deducted before the money reaches the coach’s wallet. Wallet balances are held by Airwallex. A coach withdraws from the wallet in the app, and the withdrawal is paid out on the next Sunday.</p>
+        <h2>Contact</h2>
+        <p><a class="link" href="mailto:{EMAIL}">{EMAIL}</a></p>''')
+page('terms.html', 'HiCoach terms of use', 'Terms of use for HiCoach.', terms)
+
+# ---------------------------------------------------------------- Get the app (every "Get the app" button lands here)
+# A phone goes straight to its store; a desktop sees both store links.
+get = f'''{head('Get the HiCoach app', 'The coach app is on the App Store and Google Play. Students can also book on the web at hicoach.app/explore.')}
+  <section class="section">
+    <div class="wrap">
+      <div class="btn-row page-stores">
+        <a class="btn btn--primary" href="{APP_STORE}">Download on the App Store</a>
+        <a class="btn btn--secondary" href="{PLAY}">Get it on Google Play</a>
+      </div>
+    </div>
+  </section>
+  <script>
+    (function () {{
+      var ua = navigator.userAgent || '';
+      var to = /iPhone|iPad|iPod/.test(ua) ? '{APP_STORE}' : /Android/.test(ua) ? '{PLAY}' : null;
+      if (to) location.replace(to);
+    }})();
+  </script>'''
+page('get.html', 'Get the HiCoach app: App Store and Google Play',
+     'Download HiCoach, the business app for sports coaches, from the App Store or Google Play.', get)
+
+notfound = head('That page isn’t here',
+                'It may have moved. <a class="link" href="/">Go to the home page</a> or <a class="link" href="/explore">find a coach</a>.')
+page('404.html', 'Page not found: HiCoach', 'This page could not be found.', notfound)
+
+print('built', sorted(f for f in os.listdir(OUT) if f.endswith('.html')))

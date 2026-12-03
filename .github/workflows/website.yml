@@ -1,0 +1,61 @@
+# =============================================================================
+# Website checks (hicoach.app static site in website/)
+# =============================================================================
+# Runs on every pull request that changes website/ and on every push to main.
+#
+# Steps:
+#   test – website/test_site.py: the committed pages match build.py, every page
+#          has a title, description and one h1, internal links resolve, no hex
+#          colours in pages, and retired or unbacked copy stays off the site.
+#   scroll – website/test_scroll.py: in Chromium, the scroll sections on the home
+#            page keep moving while pinned and follow the scroll without lag.
+#
+# Deploying to Firebase Hosting is a separate step, still to be added.
+# =============================================================================
+
+name: Website checks
+
+on:
+  pull_request:
+    paths:
+      - "website/**"
+      - ".github/workflows/website.yml"
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - ".github/workflows/website.yml"
+
+# Least privilege: the job only needs to read the code.
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the older, now outdated run.
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Website tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Python (build.py needs 3.12 or newer)
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Run the website tests
+        run: python3 -m unittest website/test_site.py -v
+
+      - name: Install Playwright and Chromium for the scroll test
+        run: |
+          pip install playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Run the scroll test
+        run: python3 -m unittest website/test_scroll.py -v

@@ -1,0 +1,45 @@
+/*
+  HiCoach brand layer over the taste-skill kit (assets/kit/system.css).
+  docs/brand.md wins over the kit where they differ: Sora + Plus Jakarta Sans (self-hosted),
+  headings in Sora 600, Ink text on Emerald 500 buttons at radius 13, a 2px Emerald 700 focus ring,
+  Emerald 700 for emerald text on light grounds. Only tokens and these rules live here.
+*/
+@font-face { font-family: "Sora"; src: url("../fonts/Sora-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Sora"; src: url("../fonts/Sora-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Plus Jakarta Sans"; src: url("../fonts/PlusJakartaSans-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Plus Jakarta Sans"; src: url("../fonts/PlusJakartaSans-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Plus Jakarta Sans"; src: url("../fonts/PlusJakartaSans-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+:root {
+  /* brand palette (docs/brand.md) */
+  --emerald-50: #ebfef4; --emerald-100: #cffce3; --emerald-200: #a4f6cc; --emerald-300: #69ecb1;
+  --emerald-400: #26d58c; --emerald-500: #09c07a; --emerald-600: #009c63; --emerald-700: #007d53;
+  --emerald-800: #026343; --emerald-900: #035138; --emerald-950: #002e21;
+  --hc-ink: #0b1311; --hc-ink-2: #13201c; --hc-paper: #f6faf8; --hc-paper-2: #eef3f0;
+  --hc-line: #dde6e1; --hc-line-dark: #1f2f2a; --hc-grey: #5d6b65; --hc-grey-on-dark: #a9b6af;
+  --hc-gold: #c6a86a;
+
+  /* the kit's palette, from start.mjs brand, set to the brand's own values */
+  --p-bg: var(--hc-paper); --p-surface: var(--hc-paper-2); --p-ink: var(--hc-ink); --p-muted: var(--hc-grey);
+  --p-accent: var(--emerald-500); --p-accent-ink: var(--hc-ink); --p-action: var(--emerald-500); --p-action-ink: var(--hc-ink);
+  --p-inv-bg: var(--hc-ink); --p-inv-surface: var(--hc-ink-2); --p-inv-ink: var(--hc-paper); --p-inv-muted: var(--hc-grey-on-dark);
+  --p-inv-accent: var(--emerald-400); --p-inv-accent-ink: var(--hc-ink); --p-inv-action: var(--emerald-500); --p-inv-action-ink: var(--hc-ink);
+  --font-display: "Sora", system-ui, sans-serif;
+  --font-text: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 600;
+  --display-tracking: -0.03em;
+  --display-tracking-xl: -0.04em;
+  --ly-scale: 1;
+  /* headings: the h1 the largest (the triptych's 52px), h2 a step under it */
+  --t-h2: clamp(28px, 1.15vw + 23.5px, 40px);
+  /* the lit ground behind UI: the brand's emerald tints, flat */
+  --ground-bg: var(--emerald-100); --ground-surface: var(--emerald-50); --ground-ink: var(--hc-ink);
+  --ground-muted: var(--emerald-800); --ground-accent: var(--emerald-700);
+}
+/* buttons: radius 13 (brand radiusMd), Ink on Emerald 500, pressed Emerald 600 */
+html[data-radius] { --r-btn: 13px; }
+.btn--primary:active { background: var(--emerald-600); }
+/* the focus ring: 2px Emerald 700 (3:1 on paper; Emerald 500 is not) */
+:focus-visible { outline-color: var(--emerald-700); }
+.ground-inverse :focus-visible, .footer--dark :focus-visible { outline-color: var(--emerald-400); }

@@ -132,7 +132,7 @@ Payment provider:
 - PayNow is offered for package purchases only (Decided). Airwallex's PayNow is a QR code generated for each payment, which the student pays themselves ([Airwallex PayNow docs](https://www.airwallex.com/docs/payments/payment-methods/apac/paynow)), so it cannot be charged automatically after a lesson.
 - The same Airwallex page leaves "Payments for Platforms" support for PayNow blank. PayNow package money is paid out to coaches through the same payout API as card money (Decided). Joshua confirmed on 1 Dec 2026 that this works through Airwallex's payout API. Airwallex's written reply of 30 Nov 2026 had said PayNow's fit with the split-and-payout flow still needed checking. Airwallex also confirmed card migration, charging imported cards after lessons, Apple Pay and Google Pay holds, and the zero-amount card check (same reply).
 - Current app: students' saved cards are stored as Stripe payment-method IDs, and coaches are Stripe Express connected accounts. Neither works with Airwallex directly: students' saved cards can move through a Stripe export (see Data migration), and coaches set up Airwallex payout accounts.
-- Payouts run weekly on Sundays, as in the current app (Decided).
+- Payouts run on Sundays: a coach withdraws from their wallet in the app and is paid out on the next Sunday (Decided, 4 Dec 2026; replaces the current app's automatic weekly payout).
 - The current app's fee is an admin setting, default 7%, calculated as a percentage only. v2 needs a percentage plus a fixed amount.
 
 ## Logic flows
@@ -384,15 +384,17 @@ Also shown (Decided): upcoming earnings from confirmed lessons, student no-shows
 ### Payouts and earnings
 
 - Coaches are paid on time and can track their earnings in the app (Stated policy).
-- Payouts go through Airwallex, weekly on Sundays, as in the current app (Decided).
+- Payouts go through Airwallex.
+- v2 has a wallet system, built so that Airwallex holds the money and HiCoach only shows the balances (Decided, 4 Dec 2026). HiCoach never holds users' money itself, so it should not need its own MAS licence under the Payment Services Act; Airwallex's Singapore entity holds an MAS Major Payment Institution licence covering account issuance, money transfers and e-money issuance. To do: Airwallex (Neil) confirms in writing that this setup keeps HiCoach outside the licence, and a Singapore fintech lawyer reviews it before launch.
+- The wallet is for coaches only (Decided, 4 Dec 2026). A coach's earnings collect in their wallet; when the coach withdraws from the app, the money is paid out to their bank on the next Sunday. A withdrawal made by Saturday 23:59 Singapore time is paid out that Sunday. There is no minimum withdrawal and no withdrawal fee: 3.4% + $1 on each payment is HiCoach's only fee. Students have no wallet.
 
 Package money (Decided):
 
 - Each coach chooses, per package, "Paid upfront" or "Paid per lesson".
-- Paid upfront: the package money, minus the fee, goes out at the coach's next payout after purchase. This suits coaches who discount packages in return for cash upfront.
-- Paid per lesson: the coach is paid as each credit is used, the same way as a lesson paid by card.
-- Only coaches who are verified, or who have completed at least 5 packages, can choose "Paid upfront". A package counts as completed once all its credits have been used.
-- If a coach with upfront packages leaves or is removed, they repay students' unused credits under the terms: HiCoach takes the value from the coach's pending payouts and refunds the students. This is the one exception to the no-refund rule for credits.
+- Paid upfront: the package money, minus the fee, goes into the coach's wallet when the student buys the package. This suits coaches who discount packages in return for cash upfront.
+- Paid per lesson: the fee (3.4% + $1) is taken once, on the package payment. The rest is held by Airwallex and goes into the coach's wallet as each credit is used. Each credit is worth the package price minus the fee, divided by the number of credits (Decided, 4 Dec 2026). Example: a 10-credit package for $1,000 has a fee of $35, leaving $965, so each credit used puts $96.50 in the coach's wallet and a 2-hour lesson puts in $193. Using credits carries no new fee. Open: how amounts that don't divide to the cent are rounded.
+- Only coaches who are verified, or who have completed their first package, can choose "Paid upfront" (Decided, 4 Dec 2026; was 5 packages). A package counts as completed once all its credits have been used.
+- If a coach with upfront packages leaves or is removed, they repay students' unused credits under the terms: HiCoach takes the value from the coach's wallet balance and refunds the students. This is the one exception to the no-refund rule for credits.
 - A coach cannot delete their account while any student still holds package credits with them.
 
 Chargebacks:

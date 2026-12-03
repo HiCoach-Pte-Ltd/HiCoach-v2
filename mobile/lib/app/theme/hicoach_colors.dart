@@ -1,0 +1,97 @@
+import 'package:material_ui/material_ui.dart';
+
+/// HiCoach colour tokens (docs/brand.md). Widgets read these through
+/// `context.colors` and never use hex values directly.
+@immutable
+class HiCoachColors extends ThemeExtension<HiCoachColors> {
+  const HiCoachColors({
+    required this.emerald50,
+    required this.emerald100,
+    required this.emerald200,
+    required this.emerald300,
+    required this.emerald400,
+    required this.emerald500,
+    required this.emerald600,
+    required this.emerald700,
+    required this.emerald800,
+    required this.emerald900,
+    required this.emerald950,
+    required this.ink,
+    required this.ink2,
+    required this.paper,
+    required this.paper2,
+    required this.line,
+    required this.lineDark,
+    required this.grey,
+    required this.grey2,
+    required this.greyOnDark,
+    required this.gold,
+    required this.goldSoft,
+    required this.danger,
+  });
+
+  /// The brand palette, exactly as in docs/brand.md.
+  static const brand = HiCoachColors(
+    emerald50: Color(0xFFEBFEF4),
+    emerald100: Color(0xFFCFFCE3),
+    emerald200: Color(0xFFA4F6CC),
+    emerald300: Color(0xFF69ECB1),
+    emerald400: Color(0xFF26D58C),
+    emerald500: Color(0xFF09C07A),
+    emerald600: Color(0xFF009C63),
+    emerald700: Color(0xFF007D53),
+    emerald800: Color(0xFF026343),
+    emerald900: Color(0xFF035138),
+    emerald950: Color(0xFF002E21),
+    ink: Color(0xFF0B1311),
+    ink2: Color(0xFF13201C),
+    paper: Color(0xFFF6FAF8),
+    paper2: Color(0xFFEEF3F0),
+    line: Color(0xFFDDE6E1),
+    lineDark: Color(0xFF1F2F2A),
+    grey: Color(0xFF5D6B65),
+    grey2: Color(0xFF8A978F),
+    greyOnDark: Color(0xFFA9B6AF),
+    gold: Color(0xFFC6A86A),
+    goldSoft: Color(0xFFE7D9BB),
+    danger: Color(0xFFB5443F),
+  );
+
+  final Color emerald50, emerald100, emerald200, emerald300, emerald400;
+
+  /// Primary: logo, primary button fill (with [ink] text), verified seal.
+  final Color emerald500;
+
+  /// Pressed state of primary buttons.
+  final Color emerald600;
+
+  /// Emerald text and links on light backgrounds (never [emerald500]).
+  final Color emerald700;
+  final Color emerald800, emerald900, emerald950;
+  final Color ink, ink2, paper, paper2, line, lineDark;
+
+  /// Secondary text on light backgrounds.
+  final Color grey;
+
+  /// Placeholder and disabled text only.
+  final Color grey2;
+
+  /// Secondary text on [ink] and [ink2].
+  final Color greyOnDark;
+
+  /// Premium cues only; never text on light backgrounds.
+  final Color gold;
+  final Color goldSoft;
+  final Color danger;
+
+  @override
+  HiCoachColors copyWith() => this;
+
+  @override
+  HiCoachColors lerp(ThemeExtension<HiCoachColors>? other, double t) => this;
+}
+
+extension HiCoachColorsContext on BuildContext {
+  HiCoachColors get colors =>
+      Theme.of(this).extension<HiCoachColors>() ?? HiCoachColors.brand;
+}

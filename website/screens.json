@@ -1,0 +1,117 @@
+{
+  "note": "Screens on hicoach.app. Replace one with: python3 website/tools/screens.py add <slot> <image> --source ...",
+  "screens": {
+    "coach-home": {
+      "source": "Screen Specs mockup (Dec 2026), 05·01",
+      "alt": "HiCoach coach home: this month's earnings, upcoming lessons and two lesson requests",
+      "size": [
+        750,
+        2292
+      ]
+    },
+    "coach-profile": {
+      "source": "Screen Specs mockup (Dec 2026), 07·04",
+      "alt": "A coach's own profile in HiCoach: rating, lessons taught, earnings and availability",
+      "size": [
+        750,
+        2375
+      ]
+    },
+    "coach-schedule": {
+      "source": "Screen Specs mockup (Dec 2026), 06·01",
+      "alt": "The coach's schedule: this week's upcoming lessons, day by day",
+      "size": [
+        750,
+        1521
+      ]
+    },
+    "coach-requests": {
+      "source": "Screen Specs mockup (Dec 2026), 06·02",
+      "alt": "Pending lesson requests, each with Accept and Decline",
+      "size": [
+        750,
+        1340
+      ]
+    },
+    "coach-new-lesson": {
+      "source": "Screen Specs mockup (Dec 2026), 05·02",
+      "alt": "Creating a lesson for a student: date, start time, duration and price",
+      "size": [
+        750,
+        1440
+      ]
+    },
+    "coach-package-new": {
+      "source": "Screen Specs mockup (Dec 2026), 10·01",
+      "alt": "Creating a lesson package: hours, pricing, discount and what is included",
+      "size": [
+        750,
+        2192
+      ]
+    },
+    "coach-students": {
+      "source": "Screen Specs mockup (Dec 2026), 12·01",
+      "alt": "The coach's students with packages, credit hours left and low-credit alerts",
+      "size": [
+        750,
+        2493
+      ]
+    },
+    "coach-availability": {
+      "source": "Screen Specs mockup (Dec 2026), 18·01",
+      "alt": "Weekly availability with device calendar sync and holiday periods",
+      "size": [
+        750,
+        2522
+      ]
+    },
+    "coach-chat": {
+      "source": "Screen Specs mockup (Dec 2026), 17 (16·01, coach view)",
+      "alt": "A chat between a coach and a student about their next lesson",
+      "size": [
+        750,
+        1581
+      ]
+    },
+    "student-book": {
+      "source": "Screen Specs mockup (Dec 2026), 08·01",
+      "alt": "A student booking a lesson: lesson type, duration, date and open times",
+      "size": [
+        750,
+        2367
+      ]
+    },
+    "student-confirm": {
+      "source": "Screen Specs mockup (Dec 2026), 08·03",
+      "alt": "Confirming a booking: lesson details, location and card payment",
+      "size": [
+        750,
+        2196
+      ]
+    },
+    "student-paid": {
+      "source": "Screen Specs mockup (Dec 2026), 08·07",
+      "alt": "Payment successful, waiting for the coach to confirm the lesson",
+      "size": [
+        750,
+        2222
+      ]
+    },
+    "student-bookings": {
+      "source": "Screen Specs mockup (Dec 2026), 15·02",
+      "alt": "A student's upcoming lessons with Reschedule and Cancel",
+      "size": [
+        750,
+        2340
+      ]
+    },
+    "student-packages": {
+      "source": "Screen Specs mockup (Dec 2026), 10·03",
+      "alt": "A coach's packages as a student sees them, with savings and Buy Package",
+      "size": [
+        750,
+        1979
+      ]
+    }
+  }
+}

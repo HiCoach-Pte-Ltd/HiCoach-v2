@@ -1,0 +1,129 @@
+/*
+  App screens on hicoach.app: the phone frame and the two scroll-driven sections.
+  The screens are images in /assets/screens/<slot>.webp (website/screens.json, website/tools/screens.py).
+  Any screen height works: a tall screen scrolls inside the phone as the visitor scrolls.
+  Scroll technique: Meng To's scroll-scrubbed-visual-sequence skill (sticky stage, one normalised
+  progress value from native scroll, no autoplay, reduced motion shows plain content).
+*/
+
+/* ---- the phone frame ------------------------------------------------------------ */
+.device {
+  --dw: 300px;                       /* the phone's width; the height follows the screen ratio */
+  position: relative; width: var(--dw); aspect-ratio: 9 / 19.2; flex: none;
+  padding: calc(var(--dw) * .032); border-radius: calc(var(--dw) * .16);
+  background: var(--hc-ink); box-shadow: 0 1px 0 1px var(--hc-line-dark) inset, 0 40px 80px -40px rgb(0 0 0 / .55), 0 12px 24px -12px rgb(0 0 0 / .3);
+}
+.device::before {                    /* the camera island */
+  content: ""; position: absolute; z-index: 3; top: calc(var(--dw) * .055); left: 50%; translate: -50% 0;
+  width: 30%; height: calc(var(--dw) * .085); border-radius: 99px; background: var(--hc-ink);
+}
+.device__screen {
+  position: relative; height: 100%; overflow: hidden; background: var(--hc-paper);
+  border-radius: calc(var(--dw) * .13); isolation: isolate;
+}
+.device__screen img {
+  position: absolute; inset: 0 0 auto; width: 100%; height: auto; display: block;
+  padding-top: calc(var(--dw) * .11);  /* room under the island, like a status bar */
+  background: inherit; transform: translate3d(0, var(--scroll, 0px), 0); will-change: transform;
+}
+.device__screen img.is-dark-top { background: var(--hc-ink); }
+
+/* ---- hero: three phones, the coach home in front -------------------------------- */
+.hero-phones { position: relative; display: flex; justify-content: center; align-items: flex-start; height: 100%; min-height: 0; }
+.hero-phones .device { --dw: min(300px, 38vh); }
+.hero-phones .device--side { --dw: min(250px, 32vh); position: absolute; top: 9%; opacity: .96; }
+.hero-phones .device--left { left: 0; rotate: -4deg; }
+.hero-phones .device--right { right: 0; rotate: 4deg; }
+.hero-phones .device--front { z-index: 2; margin-top: 2%; }
+@media (max-width: 1023px) { .hero-phones .device--side { display: none; } }
+@media (max-width: 639px) {
+  .hero-phones { height: auto; justify-content: center; }
+  .hero-phones .device { --dw: min(220px, 56vw, calc((100svh - 470px) * 9 / 19.2)); }
+}
+
+/* ---- the coach tour: a sticky phone, steps on the left -------------------------- */
+.tour { position: relative; }
+.tour__stage { position: sticky; top: 0; height: 100svh; display: grid; align-items: center; padding: calc(var(--nav) + var(--s-6)) 0 var(--s-6); box-sizing: border-box; }
+.tour__grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: center; height: 100%; }
+.tour__copy { grid-column: 1 / span 5; display: grid; gap: var(--s-6); align-content: center; }
+.tour__copy h2 { margin: 0; }
+.tour__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: step; }
+.tour__steps li { border-top: 1px solid var(--line); }
+.tour__steps li:last-child { border-bottom: 1px solid var(--line); }
+.tour__steps a { display: grid; grid-template-columns: 32px 1fr; gap: 0 var(--s-3); padding: var(--s-3) 0; color: var(--muted); text-decoration: none; min-height: 44px; align-items: start; }
+.tour__steps a::before { counter-increment: step; content: counter(step, decimal-leading-zero); font: 600 13px/1.6 var(--font-display); color: var(--muted); padding-top: 2px; }
+.tour__steps b { font: 600 18px/1.4 var(--font-display); letter-spacing: -0.01em; transition: color .25s; }
+.tour__steps p { grid-column: 2; margin: 0; max-height: 0; overflow: hidden; opacity: 0; color: var(--ink); font-size: 16px; line-height: 1.5;
+  transition: max-height .35s var(--ease), opacity .25s, margin .35s var(--ease); }
+.tour__steps li.is-active a, .tour__steps li.is-active a::before { color: var(--ink); }
+.tour__steps li.is-active a::before { color: var(--emerald-700); }
+.tour__steps li.is-active p { max-height: 120px; opacity: 1; margin-top: var(--s-2); }
+.tour__count { display: none; font: 600 13px/1 var(--font-display); color: var(--emerald-700); font-variant-numeric: tabular-nums; }
+.tour__track { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.tour__track i { display: block; height: 100%; background: var(--emerald-500); transform-origin: left; transform: scaleX(var(--p, 0)); }
+.tour__visual { grid-column: 7 / span 6; position: relative; height: 100%; display: grid; place-items: center; }
+.tour__visual::before {              /* a calm emerald field behind the phone */
+  content: ""; position: absolute; inset: 4% 6%; border-radius: var(--r-lg);
+  background: radial-gradient(60% 55% at 50% 45%, var(--emerald-100), transparent 70%), var(--hc-paper-2);
+}
+.tour__visual .device { --dw: min(330px, calc((100svh - var(--nav) - 96px) * 9 / 19.2)); z-index: 1; }
+/* the script shows the screen in view and the one sliding up over it; without it, the first screen shows */
+.tour__screen img { visibility: hidden; box-shadow: 0 -18px 32px -14px rgb(0 0 0 / .22); }
+.tour__screen img:first-child { visibility: visible; }
+.tour__mark { position: absolute; left: 0; width: 1px; height: 1px; }   /* in-page anchors, one per step */
+
+@media (max-width: 1023px) {
+  .tour__stage { align-items: start; padding-top: calc(var(--nav) + var(--s-5)); }
+  .tour__grid { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); row-gap: var(--s-5); align-items: stretch; }
+  .tour__copy, .tour__visual { grid-column: 1; }
+  .tour__copy { gap: var(--s-4); }
+  .tour__count { display: block; order: -1; }
+  .tour__steps li:not(.is-active) { display: none; }
+  .tour__steps a::before { display: none; }
+  .tour__steps a { grid-template-columns: 1fr; }
+  .tour__steps p { grid-column: 1; }
+  .tour__steps li.is-active, .tour__steps li:last-child { border: 0; }
+  .tour__steps a { padding: 0; }
+  .tour__visual { min-height: 0; }
+  .tour__visual::before { inset: 0; }
+  .tour__visual .device { --dw: min(300px, calc((100svh - var(--nav) - 300px) * 9 / 19.2)); }
+}
+
+/* ---- students: phones in a row, carried sideways by the scroll ------------------ */
+.reel { position: relative; }
+.reel__stage { position: sticky; top: 0; height: 100svh; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 100%); padding: calc(var(--nav) + var(--s-7)) 0 var(--s-6); box-sizing: border-box; row-gap: var(--s-6); }
+.reel__head { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: end; }
+.reel__head h2 { grid-column: 1 / span 6; margin: 0; }
+.reel__head .t-lead { grid-column: 8 / span 5; margin: 0; }
+.reel__row { display: flex; gap: clamp(24px, 4vw, 64px); align-items: flex-start; height: 100%; min-height: 0;
+  padding-left: max(var(--gut), calc((100vw - var(--container)) / 2)); transform: translate3d(var(--x, 0px), 0, 0); will-change: transform; }
+.reel__item { display: grid; gap: var(--s-3); align-content: start; flex: none; }
+.reel__item .device { --dw: min(270px, calc((100svh - var(--nav) - 300px) * 9 / 19.2)); }
+.reel__label { display: flex; gap: var(--s-2); align-items: baseline; font-size: 15px; color: var(--muted); }
+.reel__label b { font: 600 13px/1 var(--font-display); color: var(--emerald-400); }
+.reel__label span { color: var(--ink); font-weight: 500; }
+.reel__end { flex: none; width: 1px; }
+@media (max-width: 1023px) {
+  .reel__head { grid-template-columns: 1fr; row-gap: var(--s-3); }
+  .reel__head h2, .reel__head .t-lead { grid-column: 1; }
+}
+
+/* ---- reduced motion, an embed that cannot pin, or no script: plain content, nothing pinned ---- */
+html.screens-static main > .tour, html.screens-static main > .reel { height: auto !important; min-height: 0 !important; }
+html.screens-static .tour__stage, html.screens-static .reel__stage { position: relative; height: auto; min-height: 0; }
+html.screens-static .tour__steps li p { max-height: none; opacity: 1; margin-top: var(--s-2); }
+html.screens-static .tour__steps li:not(.is-active) { display: block; }
+html.screens-static .tour__count, html.screens-static .tour__track { display: none; }
+html.screens-static .tour__visual { height: min(80vh, 760px); }
+html.screens-static .reel__row { transform: none; overflow-x: auto; padding-bottom: var(--s-5); scroll-snap-type: x mandatory; }
+html.screens-static .reel__item { scroll-snap-align: start; }
+@media (prefers-reduced-motion: reduce) {
+  main > .tour, main > .reel { height: auto !important; min-height: 0 !important; }
+  .tour__stage, .reel__stage { position: relative; height: auto; }
+  .reel__row { transform: none; overflow-x: auto; }
+}
+
+/* the nav menu's card: the top of the coach home */
+.menu-shot { overflow: hidden; }
+.menu-shot img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
