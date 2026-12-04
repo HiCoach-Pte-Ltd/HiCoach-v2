@@ -43,3 +43,6 @@ html[data-radius] { --r-btn: 13px; }
 /* the focus ring: 2px Emerald 700 (3:1 on paper; Emerald 500 is not) */
 :focus-visible { outline-color: var(--emerald-700); }
 .ground-inverse :focus-visible, .footer--dark :focus-visible { outline-color: var(--emerald-400); }
+
+/* the footer's last line: the copyright and the email on one baseline (the email link is 44px tall on touch screens) */
+.footer__legal { align-items: center; }

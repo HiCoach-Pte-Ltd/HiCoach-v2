@@ -43,15 +43,10 @@
 
 /* ---- the close: the name from line to line (close-word: hand-set, the face is Sora 600) */
 .close__word { font-size: calc(min(100vw - 2 * var(--gut), 1280px) / 4.4); line-height: 1; padding-top: .04em; }
-/* the hero's one button at the page's one button height */
-.hero--triptych .hero__cta .btn { min-height: var(--btn-h); height: auto; padding-block: 0; font-size: 16px; }
 /* students: the frame 4:3 on a phone so the section holds it */
 @media (max-width: 639px) { #students .frame--split { aspect-ratio: 4 / 3; } }
 @media (min-width: 1024px) and (max-width: 1279px) { #features .panel { --p-h: 280px; } }
 @media (max-width: 639px) { #features .panel { --p-h: 180px; } #features h2 .muted { display: none; } }
-/* questions: two more answers on a phone, where the section is two screens */
-@media (min-width: 640px) { .faq .faq__item--sm { display: none; } }
-
 /* questions: two more answers on a phone, where the section is two screens; a split on the tablet */
 @media (min-width: 640px) { .faq .faq__item--sm { display: none; } }
 @media (min-width: 640px) and (max-width: 1023px) {
@@ -63,6 +58,8 @@
 .hero--triptych .hero__cta .btn { min-height: var(--btn-h); height: auto; padding-block: 0; font-size: 16px; }
 .hero__grid { height: 100%; }
 @media (max-width: 639px) { .hero__grid { row-gap: var(--s-5); } }
+/* 1024-1279 the kit turns the triptych into a split for its collage; the phones take the collage's place */
+@media (min-width: 1024px) and (max-width: 1279px) { .hero--triptych .hero-phones { grid-column: 6 / span 7; grid-row: 1 / span 3; align-self: center; } }
 </style>
 </head>
 <body>
@@ -375,7 +372,6 @@
       </div>
       <div class="footer__legal">
         <span>&copy; 2026 HiCoach Pte. Ltd.</span>
-        <div class="socials"></div>
         <a href="mailto:hello@hicoach.app">hello@hicoach.app</a>
       </div>
     </div>

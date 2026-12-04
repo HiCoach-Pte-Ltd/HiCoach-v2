@@ -109,11 +109,16 @@
     const stage = section.querySelector('.reel__stage');
     const row = section.querySelector('.reel__row');
     const imgs = [...row.querySelectorAll('.device__screen img')];
+    const items = [...row.querySelectorAll('.reel__item')];
     let plan = null;
 
     const measure = () => {
       const vh = stage.offsetHeight;
-      const span = Math.max(0, row.scrollWidth - row.clientWidth);
+      // carry the row until the last phone sits as far from the right edge as the heading is from the left
+      // (measured from the phones themselves: the row's scrollWidth leaves out any right-hand margin)
+      const gutter = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+      const end = items.at(-1).getBoundingClientRect().right - row.getBoundingClientRect().left;
+      const span = Math.max(0, end + gutter - row.clientWidth);
       const travels = imgs.map(travel);
       // long enough for the row to cross and for every screen to scroll to its foot, plus a short rest
       const length = Math.max(span, ...travels) + vh * 0.15;

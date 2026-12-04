@@ -103,6 +103,24 @@ class ScrollTest(unittest.TestCase):
     def test_reel_phone(self):
         self.check(390, 844, '.reel')
 
+    def test_reel_ends_inside_the_margin(self):
+        """At the end of the reel the last phone stops with the same margin on the right as the heading has
+        on the left, so it is never cut off or pressed against the edge of the screen."""
+        for width, height in [(390, 844), (545, 900), (1024, 768), (1440, 900), (1920, 1080)]:
+            page = self.browser.new_page(viewport={'width': width, 'height': height})
+            page.goto(self.url, wait_until='networkidle')
+            left, right = page.evaluate("""() => {
+              const s = document.querySelector('#students');
+              scrollTo(0, s.getBoundingClientRect().top + scrollY + s.offsetHeight - innerHeight);
+              return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => {
+                const last = [...s.querySelectorAll('.reel__item')].at(-1).getBoundingClientRect();
+                r([s.querySelector('.reel__head h2').getBoundingClientRect().left,
+                   document.documentElement.clientWidth - last.right]);
+              })));
+            }""")
+            page.close()
+            self.assertAlmostEqual(right, left, delta=2, msg=f'at {width}px the last phone is {right:.0f}px from the edge, the heading {left:.0f}px')
+
 
 if __name__ == '__main__':
     unittest.main()

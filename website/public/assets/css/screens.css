@@ -32,8 +32,8 @@
 .hero-phones { position: relative; display: flex; justify-content: center; align-items: flex-start; height: 100%; min-height: 0; }
 .hero-phones .device { --dw: min(300px, 38vh); }
 .hero-phones .device--side { --dw: min(250px, 32vh); position: absolute; top: 9%; opacity: .96; }
-.hero-phones .device--left { left: 0; rotate: -4deg; }
-.hero-phones .device--right { right: 0; rotate: 4deg; }
+.hero-phones .device--left { left: 6%; rotate: -4deg; }    /* inset, so the tilted phone clears the headline column */
+.hero-phones .device--right { right: 6%; rotate: 4deg; }
 .hero-phones .device--front { z-index: 2; margin-top: 2%; }
 @media (max-width: 1023px) { .hero-phones .device--side { display: none; } }
 @media (max-width: 639px) {

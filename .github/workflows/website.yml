@@ -52,10 +52,13 @@ jobs:
       - name: Run the website tests
         run: python3 -m unittest website/test_site.py -v
 
+      # Only the browser: GitHub's Ubuntu runners already have Chrome's system libraries, and
+      # --with-deps runs apt-get, which has hung for the whole job on package-list downloads.
       - name: Install Playwright and Chromium for the scroll test
+        timeout-minutes: 4
         run: |
           pip install playwright
-          python3 -m playwright install --with-deps chromium
+          python3 -m playwright install chromium
 
       - name: Run the scroll test
         run: python3 -m unittest website/test_scroll.py -v

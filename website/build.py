@@ -80,12 +80,12 @@ def page(path, title, desc, body, current=None):
         f.write(html)
 
 
-def head(h1, lead=''):
+def head(h1, lead='', extra=''):
     lead_html = f'\n        <p class="t-lead span-7">{lead}</p>' if lead else ''
     return f'''  <section class="section page-head">
     <div class="wrap">
       <div class="grid grid--top">
-        <h1 class="span-8">{h1}</h1>{lead_html}
+        <h1 class="span-8">{h1}</h1>{lead_html}{extra}
       </div>
     </div>
   </section>'''
@@ -245,15 +245,17 @@ page('terms.html', 'HiCoach terms of use', 'Terms of use for HiCoach.', terms)
 
 # ---------------------------------------------------------------- Get the app (every "Get the app" button lands here)
 # A phone goes straight to its store; a desktop sees both store links.
-get = f'''{head('Get the HiCoach app', 'The coach app is on the App Store and Google Play. Students can also book on the web at hicoach.app/explore.')}
-  <section class="section">
-    <div class="wrap">
-      <div class="btn-row page-stores">
-        <a class="btn btn--primary" href="{APP_STORE}">Download on the App Store</a>
-        <a class="btn btn--secondary" href="{PLAY}">Get it on Google Play</a>
-      </div>
-    </div>
-  </section>
+# The stores' own badges, unaltered (Apple and Google allow no home-made versions), shown at the same height
+# with at least a quarter of their height clear around them, and the trademark notice both stores ask for.
+STORES = f'''
+        <div class="page-stores">
+          <div class="store-badges">
+            <a class="store-badge" href="{APP_STORE}"><img src="/assets/img/stores/app-store.svg" alt="Download on the App Store" width="156" height="52"></a>
+            <a class="store-badge" href="{PLAY}"><img src="/assets/img/stores/google-play.svg" alt="Get it on Google Play" width="175" height="52"></a>
+          </div>
+          <p class="store-legal t-small">Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC.</p>
+        </div>'''
+get = f'''{head('Get the HiCoach app', 'The coach app is on the App Store and Google Play. Students can also book on the web at hicoach.app/explore.', STORES)}
   <script>
     (function () {{
       var ua = navigator.userAgent || '';
