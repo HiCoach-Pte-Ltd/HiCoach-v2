@@ -50,3 +50,59 @@ Still to add before going live:
   (sample names and numbers), and has no photographs.
 
 Deploy (once a Firebase project exists): `firebase deploy --only hosting` from this folder.
+
+## Deploying
+
+The site is on Firebase Hosting in the `hicoach-app` project (`.firebaserc`). The `deploy` job in
+`.github/workflows/website.yml` runs after the tests pass:
+
+- a pull request is deployed to a preview channel, `pr-<number>`, kept for 7 days; the link is in the run's summary
+- a push to `main` goes live
+
+`/explore` is sent to the Rails backend on Cloud Run (`hicoach-backend`, asia-southeast1) by the rewrites in
+`firebase.json`. Firebase Hosting passes only one cookie, named `__session`, through to Cloud Run, and gives up
+on a request after 60 seconds.
+
+### One-time setup: let GitHub deploy without a stored key
+
+GitHub signs in to Google Cloud with Workload Identity Federation: each run gets a short-lived token that only
+this repository can use, so no service-account key exists to leak. A project owner runs this once in
+Cloud Shell (console.cloud.google.com, the terminal icon), with the `hicoach-app` project selected:
+
+```sh
+PROJECT=hicoach-app
+REPO=HiCoach-Pte-Ltd/HiCoach-v2
+SA=github-website-deploy@$PROJECT.iam.gserviceaccount.com
+NUM=$(gcloud projects describe $PROJECT --format='value(projectNumber)')
+
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com firebasehosting.googleapis.com --project=$PROJECT
+
+# the account the deploy runs as, with the roles Firebase's own GitHub setup grants
+gcloud iam service-accounts create github-website-deploy --project=$PROJECT --display-name="GitHub: website deploy"
+for role in roles/firebasehosting.admin roles/firebaseauth.admin roles/run.viewer roles/serviceusage.apiKeysViewer; do
+  gcloud projects add-iam-policy-binding $PROJECT --member="serviceAccount:$SA" --role=$role --condition=None
+done
+
+# trust GitHub's tokens, but only from this repository
+gcloud iam workload-identity-pools create github --project=$PROJECT --location=global --display-name="GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc hicoach-v2 --project=$PROJECT --location=global \
+  --workload-identity-pool=github --display-name="HiCoach-v2 repository" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+  --attribute-condition="assertion.repository == '$REPO'"
+gcloud iam service-accounts add-iam-policy-binding $SA --project=$PROJECT --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$NUM/locations/global/workloadIdentityPools/github/attribute.repository/$REPO"
+
+# the two values GitHub needs
+echo "GCP_WORKLOAD_IDENTITY_PROVIDER = projects/$NUM/locations/global/workloadIdentityPools/github/providers/hicoach-v2"
+echo "GCP_DEPLOY_SERVICE_ACCOUNT = $SA"
+```
+
+Then add the two printed values in GitHub as repository **variables** (not secrets; neither is secret):
+Settings → Secrets and variables → Actions → Variables. Until both are set, the deploy job is skipped.
+
+### The hicoach.app domain
+
+Add `hicoach.app` (and `www.hicoach.app`, redirecting to it) as custom domains of the Hosting site in the
+Firebase console. Firebase shows the DNS records to add at GoDaddy, then issues the certificate itself.
+

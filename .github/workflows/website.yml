@@ -10,7 +10,14 @@
 #   scroll – website/test_scroll.py: in Chromium, the scroll sections on the home
 #            page keep moving while pinned and follow the scroll without lag.
 #
-# Deploying to Firebase Hosting is a separate step, still to be added.
+#   deploy – after the tests pass, to Firebase Hosting in the hicoach-app project
+#            (website/.firebaserc): a pull request goes to a preview channel
+#            (pr-<number>, kept 7 days; its link is in the run's summary), and a
+#            push to main goes live on hicoach.app.
+#            It signs in to Google Cloud with Workload Identity Federation, so no
+#            key is stored anywhere. It is skipped until the repository variables
+#            GCP_WORKLOAD_IDENTITY_PROVIDER and GCP_DEPLOY_SERVICE_ACCOUNT are set
+#            (setup steps: website/README.md, "Deploying").
 # =============================================================================
 
 name: Website checks
@@ -31,9 +38,10 @@ permissions:
   contents: read
 
 # A new push to the same pull request cancels the older, now outdated run.
+# Runs on main are never cancelled, so a live deploy always finishes.
 concurrency:
   group: website-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -65,3 +73,50 @@ jobs:
 
       - name: Run the scroll test
         run: python3 -m unittest website/test_scroll.py -v
+
+  deploy:
+    name: Deploy to Firebase Hosting
+    needs: checks
+    # Pull requests from forks can't sign in to Google Cloud, so only branches of this repository deploy.
+    if: >-
+      vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write   # the short-lived token Google Cloud trades for deploy access
+    # Deploys never cancel each other half way; a newer one waits for the older one to finish.
+    concurrency:
+      group: website-deploy-${{ github.ref }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Sign in to Google Cloud (no stored key)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up Node.js for the Firebase CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Deploy a preview of this pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          npx --yes firebase-tools@15.38.1 hosting:channel:deploy "pr-${{ github.event.number }}" \
+            --expires 7d --project hicoach-app --non-interactive --json > deploy.json
+          url=$(python3 -c "import json; r = json.load(open('deploy.json'))['result']; print(next(iter(r.values()))['url'])")
+          echo "Preview of this pull request: $url" >> "$GITHUB_STEP_SUMMARY"
+          echo "Preview: $url"
+
+      - name: Deploy live to hicoach.app
+        if: github.event_name == 'push'
+        run: npx --yes firebase-tools@15.38.1 deploy --only hosting --project hicoach-app --non-interactive

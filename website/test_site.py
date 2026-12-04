@@ -7,6 +7,7 @@
 - Retired headlines and claims the spec doesn't back stay off the site (docs/brand.md).
 - The app screens, website/screens.json and the pages agree (tools/screens.py check).
 """
+import json
 import os
 import re
 import subprocess
@@ -89,6 +90,19 @@ class SiteTest(unittest.TestCase):
                 im.save(png)
                 text = subprocess.run(['tesseract', png, '-'], capture_output=True, text=True).stdout
                 self.assertIsNone(self.OTHER_SPORTS.search(text), f'{f}: {self.OTHER_SPORTS.search(text)}')
+
+    def test_firebase_deploys_the_built_site_to_hicoach_app(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, '.firebaserc')) as f:
+            self.assertEqual(json.load(f)['projects']['default'], 'hicoach-app')
+        with open(os.path.join(here, 'firebase.json')) as f:
+            hosting = json.load(f)['hosting']
+        self.assertEqual(os.path.join(here, hosting['public']), PUBLIC)
+        # the student web app is the Rails backend on Cloud Run, in Singapore
+        runs = [r['run'] for r in hosting['rewrites'] if 'run' in r]
+        self.assertTrue(runs)
+        for run in runs:
+            self.assertEqual((run['serviceId'], run['region']), ('hicoach-backend', 'asia-southeast1'))
 
     def test_drawn_screens_show_photos_not_initials(self):
         html = read('index.html')
