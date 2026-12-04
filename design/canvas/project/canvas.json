@@ -1,0 +1,111 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-05T02:10:00+08:00"
+  },
+  "title": "HiCoach app",
+  "launch": {
+    "view": "canvas",
+    "page": "coach-core"
+  },
+  "pages": [
+    {
+      "id": "coach-core",
+      "name": "1 · Coach core"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 760,
+      "page": "coach-core",
+      "title": "Area 1 · Coach core",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SignIn.dc.html": {
+      "x": 0,
+      "y": 1100,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Sign in",
+      "is_interactive": true
+    },
+    "Setup-path.dc.html": {
+      "x": 470,
+      "y": 1100,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Setup path · 2 of 6 done",
+      "is_interactive": true
+    },
+    "Setup-hours.dc.html": {
+      "x": 940,
+      "y": 1100,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Setup · weekly hours",
+      "is_interactive": true
+    },
+    "Invite-choose.dc.html": {
+      "x": 1410,
+      "y": 1100,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Invite · choose what to send",
+      "is_interactive": true
+    },
+    "Invite-students.dc.html": {
+      "x": 1880,
+      "y": 1100,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Invite · add students",
+      "is_interactive": true
+    },
+    "Invite-share.dc.html": {
+      "x": 2350,
+      "y": 1100,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Invite · share on WhatsApp",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "SignIn.dc.html",
+    "Setup-path.dc.html",
+    "Setup-hours.dc.html",
+    "Invite-choose.dc.html",
+    "Invite-students.dc.html",
+    "Invite-share.dc.html"
+  ],
+  "notes": {
+    "journey-1": {
+      "x": 0,
+      "y": 800,
+      "text": "Journey 1 · New coach: first invite",
+      "kind": "title1",
+      "maxW": 2740
+    }
+  },
+  "designSystems": [
+    {
+      "title": "HiCoach",
+      "namespace": "hicoach",
+      "artifact": "https://claude.ai/artifact/Wt7V7WFQELdyeddMNE7CZ2",
+      "version": null,
+      "copiedAt": "2026-12-05T02:10:00+08:00"
+    }
+  ]
+}
