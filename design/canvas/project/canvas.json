@@ -79,6 +79,22 @@
       "page": "coach-core",
       "title": "Invite · share on WhatsApp",
       "is_interactive": true
+    },
+    "Home.dc.html": {
+      "x": 0,
+      "y": 2606,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Home · with history"
+    },
+    "Home-new-coach.dc.html": {
+      "x": 470,
+      "y": 2606,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Home · new coach, day one"
     }
   },
   "order": [
@@ -88,7 +104,9 @@
     "Setup-hours.dc.html",
     "Invite-choose.dc.html",
     "Invite-students.dc.html",
-    "Invite-share.dc.html"
+    "Invite-share.dc.html",
+    "Home.dc.html",
+    "Home-new-coach.dc.html"
   ],
   "notes": {
     "journey-1": {
@@ -97,6 +115,13 @@
       "text": "Journey 1 · New coach: first invite",
       "kind": "title1",
       "maxW": 2740
+    },
+    "home": {
+      "x": 0,
+      "y": 2306,
+      "text": "Home",
+      "kind": "title1",
+      "maxW": 860
     }
   },
   "designSystems": [

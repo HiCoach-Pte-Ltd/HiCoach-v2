@@ -22,7 +22,10 @@ JOURNEY_1 = [
     "SignIn.dc.html", "Setup-path.dc.html", "Setup-hours.dc.html",
     "Invite-choose.dc.html", "Invite-students.dc.html", "Invite-share.dc.html",
 ]
-REQUIRED_BOARDS = ["Main.dc.html"] + JOURNEY_1
+# Area 1, 1.2 Home (Task 4): a v1 coach with history, then a brand-new coach on day one.
+HOME = ["Home.dc.html", "Home-new-coach.dc.html"]
+REQUIRED_BOARDS = ["Main.dc.html"] + JOURNEY_1 + HOME
+COACH_TABS = ["Home", "Schedule", "Students", "Messages", "Wallet"]
 
 SUPPORT_LINE = '<script src="./support.js"></script>'
 STYLESHEETS = ["ds/hicoach/tokens.css", "ds/hicoach/components/bundle.css"]
@@ -36,7 +39,7 @@ NAME_SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
 # dropped, <x-dc>/<helmet> unwrapped) and read
 # document.querySelector('body > div').getBoundingClientRect().height. Measured 5 Dec 2026: 922.
 MAIN_CONTENT_HEIGHT = 922
-ROW_GAP = 120     # between Main's frame and the row's title note
+ROW_GAP = 120     # between Main's frame and the row's title note, and between rows
 TITLE_ABOVE = 300  # the note sits this far above its row (at least 223)
 
 
@@ -140,6 +143,39 @@ class CanvasIndexTests(unittest.TestCase):
         self.assertGreater(note["y"], main["y"] + main["h"], "the note is below Main")
         self.assertGreaterEqual(row_y - note["y"], 223, "the note is at least 223 px above its row")
         self.assertEqual(note["maxW"], 6 * 390 + 5 * 80)
+
+        # the Home row sits under journey 1's row: its note 120 px below, the phones 300 px lower
+        home_note_y = row_y + 844 + ROW_GAP
+        home_row_y = home_note_y + TITLE_ABOVE
+        x = 0
+        for name in HOME:
+            b = boards[name]
+            self.assertEqual((b["x"], b["y"], b["w"], b["h"]), (x, home_row_y, 390, 844), name)
+            self.assertEqual(b["page"], "coach-core", name)
+            self.assertTrue(b.get("title"), name)
+            self.assertNotIn("expand", b, name)
+            x += 390 + 80
+        homes = [n for n in index()["notes"].values() if n["text"] == "Home"]
+        self.assertEqual(len(homes), 1)
+        home = homes[0]
+        self.assertEqual((home["x"], home["y"], home["kind"]), (0, home_note_y, "title1"))
+        self.assertEqual(home["maxW"], 2 * 390 + 80)
+
+    def test_rows_and_notes_do_not_overlap(self):
+        idx = index()
+        frames = [(n, b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for n, b in idx["boards"].items()]
+        for i, (a, ax0, ay0, ax1, ay1) in enumerate(frames):
+            for b, bx0, by0, bx1, by1 in frames[i + 1:]:
+                apart = ax1 <= bx0 or bx1 <= ax0 or ay1 <= by0 or by1 <= ay0
+                self.assertTrue(apart, f"{a} overlaps {b}")
+        for key, note in idx["notes"].items():
+            row = [b for b in idx["boards"].values()
+                   if b["y"] > note["y"] and note["x"] <= b["x"] < note["x"] + note["maxW"]]
+            self.assertTrue(row, f"{key} titles no row")
+            row_y = min(b["y"] for b in row)
+            self.assertGreaterEqual(row_y - note["y"], 223, f"{key} is at least 223 px above its row")
+            above = [b for b in idx["boards"].values() if b["y"] < row_y]
+            self.assertGreater(note["y"], max(b["y"] + b["h"] for b in above), f"{key} sits below the row above")
 
     def test_main_preview_matches_frame(self):
         props = re.search(r"data-props='([^']*)'", board_text("Main.dc.html")).group(1)
@@ -376,6 +412,63 @@ class CopyTests(unittest.TestCase):
         self.assertGreaterEqual(len(targets), 3)
         self.assertEqual(targets[0].all_text(), "WhatsApp", "WhatsApp first")
         self.assertNotRegex(board_text("Invite-share.dc.html"), r"(?i)whatsapp[^\"]*\.(svg|png|webp)")
+
+    def test_home_order(self):
+        text = visible("Home.dc.html")
+        for section in ("Today", "Money coming in", "On your way"):
+            self.assertIn(section, text)
+        self.assertLess(text.index("Today"), text.index("Money coming in"))
+        self.assertLess(text.index("Money coming in"), text.index("On your way"))
+
+    def test_home_shows_the_day_and_the_money(self):
+        text = visible("Home.dc.html")
+        self.assertIn("Chloe (Lisa Moh)", text, "a child shows with the parent")
+        self.assertIn("Unit #12-04, tell the guard it's the tennis coach", text, "the private note")
+        root = parse_html(board_text("Home.dc.html"))
+        cards = [n for n in root.descendants() if "hc-lesson-card" in n.classes()]
+        self.assertGreaterEqual(len(cards), 2)
+        for card in cards:
+            parts = {c for d in card.descendants() for c in d.classes()}
+            for part in ("hc-lesson-card__start", "hc-lesson-card__who", "hc-lesson-card__place", "hc-chip"):
+                self.assertIn(part, parts)
+        self.assertTrue(any("hc-series" in d.classes() for c in cards for d in c.descendants()),
+                        "a series lesson shows the series mark")
+        self.assertRegex(text, r"(?i)wallet")
+        self.assertRegex(text, r"Sun 13 Dec", "the next Sunday payout")
+        self.assertRegex(text, r"(?i)best month")
+        self.assertIn("Invite", text)
+
+    def test_new_coach_never_sees_zero_money(self):
+        text = visible("Home-new-coach.dc.html")
+        self.assertNotIn("S$0", text)
+        self.assertIn("Invite", text)
+
+    def test_new_coach_starts_somewhere(self):
+        text = visible("Home-new-coach.dc.html")
+        self.assertIn("2 of 6 done", text)
+        self.assertIn("Set your hours so students can book", text)
+        self.assertNotRegex(text, r"\b0 (of|lessons?|students?)\b", "no zeros")
+        self.assertNotRegex(text, r"(?i)pays S\$", "no promised income")
+        for m in ("First lesson", "First 5 students", "First package sold"):
+            self.assertIn(m, text)
+        self.assertRegex(text, r"(?i)paid upfront")
+        root = parse_html(board_text("Home-new-coach.dc.html"))
+        rows = [n for n in root.descendants() if "hc-milestone" in n.classes()]
+        self.assertEqual(len(rows), 3)
+        self.assertFalse([r for r in rows if "is-done" in r.classes()], "none done on day one")
+        empties = [n for n in root.descendants() if "hc-empty" in n.classes()]
+        self.assertGreaterEqual(len(empties), 2, "empty sections show their next step")
+        self.assertFalse([n for n in root.descendants() if "hc-lesson-card" in n.classes()])
+
+    def test_home_tab_bar(self):
+        for name in HOME:
+            root = parse_html(board_text(name))
+            bars = [n for n in root.descendants() if "hc-tabbar" in n.classes()]
+            self.assertEqual(len(bars), 1, name)
+            items = [n for n in bars[0].descendants() if "hc-tabbar__item" in n.classes()]
+            self.assertEqual([i.all_text().split()[0] for i in items], COACH_TABS, name)
+            current = [i for i in items if i.attrs.get("aria-current") == "page"]
+            self.assertEqual([i.all_text() for i in current], ["Home"], name)
 
     def test_main_overview(self):
         text = visible("Main.dc.html")
