@@ -295,6 +295,7 @@ Student cancels:
 - Each coach sets their own cancellation window: how many hours before the lesson a student must cancel for a full refund. The default is 24 hours (Decided).
 - A student who cancels, even in advance, is still charged, at the moment of cancellation (Decided).
 - Cancelling before the coach's window: the card is charged and the student gets the lesson back as credits with that coach (Decided).
+- When a student cancels before the coach's window, the money charged is awarded to the coach, and the student gets the lesson back as credit hours with that coach (Decided, 5 Dec 2026). This applies to early cancellations only; a late cancellation keeps the rule below, unless the coach waives it.
 - Cancelling inside the window: the coach receives 100% of their rate (Stated policy), minus the fee for any money paid.
 
 Example with the default 24-hour window: a student who cancels 1 hour before the lesson is charged at that moment. The coach receives 100% of their rate, minus the fee on any card payment, and the student gets no credits back. A rain cancellation follows the weather rules instead.
