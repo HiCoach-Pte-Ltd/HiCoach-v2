@@ -70,6 +70,26 @@ class SiteTest(unittest.TestCase):
         self.assertIn('App Store is a service mark of Apple Inc.', html)
         self.assertIn('Google Play and the Google Play logo are trademarks of Google LLC.', html)
 
+    # HiCoach shows tennis lessons only for now: no other sport in the pages or in the app screens
+    OTHER_SPORTS = re.compile(r'badminton|squash|shuttle', re.I)
+
+    def test_pages_show_only_tennis(self):
+        for name in PAGES:
+            self.assertIsNone(self.OTHER_SPORTS.search(read(name)), name)
+
+    @unittest.skipIf(shutil.which('tesseract') is None, 'tesseract is not installed')
+    def test_screens_show_only_tennis(self):
+        from PIL import Image
+        screens = os.path.join(PUBLIC, 'assets', 'screens')
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in sorted(os.listdir(screens)):
+                im = Image.open(os.path.join(screens, f)).convert('L')
+                im = im.resize((im.width * 2, im.height * 2))
+                png = os.path.join(tmp, 'screen.png')
+                im.save(png)
+                text = subprocess.run(['tesseract', png, '-'], capture_output=True, text=True).stdout
+                self.assertIsNone(self.OTHER_SPORTS.search(text), f'{f}: {self.OTHER_SPORTS.search(text)}')
+
     def test_retired_and_unbacked_copy_stays_off(self):
         banned = [
             'Find better coaches. Train smarter.', 'The smarter way to book sports coaching.',
