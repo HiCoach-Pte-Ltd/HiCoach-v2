@@ -32,10 +32,12 @@ SCHEDULE = [
 # the screens with the coach tab bar on the Schedule tab
 SCHEDULE_TABS = ["Schedule-week.dc.html", "Schedule-day.dc.html", "Requests.dc.html"]
 WAITING_REQUESTS = 3
-# Area 1, 1.6 and 1.7 (Task 6): reschedule, then a lesson created and sent as a link, in the row's order.
+# Area 1, 1.6 and 1.7 (Task 6): reschedule, then a lesson created and sent as a link, in the row's order;
+# Task 8 adds the accepted reschedule at the end of the row.
 LINKS = [
     "Reschedule-pick.dc.html", "Reschedule-sent.dc.html", "New-lesson.dc.html", "Link-share.dc.html",
     "Link-waiting.dc.html", "Link-waiting-new-student.dc.html", "Link-confirmed.dc.html",
+    "Reschedule-accepted.dc.html",
 ]
 # Area 1, 1.9 and 1.10 (Task 7): a coach holiday (dates, review, the short-notice variant, done),
 # then connecting Google Calendar, in the row's order.
@@ -44,6 +46,21 @@ HOLIDAYS = [
     "Holiday-done.dc.html", "Calendar-connect.dc.html",
 ]
 REQUIRED_BOARDS = ["Main.dc.html"] + JOURNEY_1 + HOME + SCHEDULE + LINKS + HOLIDAYS
+
+# The four clickable journeys (Task 8): each board links to the next. The second item names the control a
+# coach would really tap; for a step that waits on the other person, the waiting card is the link.
+JOURNEYS = [
+    [("SignIn.dc.html", "Continue with Google"), ("Setup-path.dc.html", "Invite your students"),
+     ("Invite-choose.dc.html", None), ("Invite-students.dc.html", "Send to Marcus Tan"),
+     ("Invite-share.dc.html", None)],
+    [("New-lesson.dc.html", "primary"), ("Link-share.dc.html", "WhatsApp"),
+     ("Link-waiting.dc.html", "Waiting for Lisa Moh to confirm"), ("Link-confirmed.dc.html", None)],
+    [("Lesson-details.dc.html", "Reschedule"), ("Series-edit-sheet.dc.html", "This lesson only"),
+     ("Reschedule-pick.dc.html", "primary"), ("Reschedule-sent.dc.html", "stands until Lisa answers"),
+     ("Reschedule-accepted.dc.html", None)],
+    [("Holiday-dates.dc.html", "primary"), ("Holiday-review.dc.html", "Set holiday and cancel 2 lessons"),
+     ("Holiday-done.dc.html", None)],
+]
 COACH_TABS = ["Home", "Schedule", "Students", "Messages", "Wallet"]
 
 SUPPORT_LINE = '<script src="./support.js"></script>'
@@ -56,8 +73,9 @@ NAME_SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
 # Main.dc.html's rendered content height at 1280 px wide, so its canvas frame never clips it.
 # Re-measure after changing Main: render it in Chromium at a 1280 x 720 viewport (support.js
 # dropped, <x-dc>/<helmet> unwrapped) and read
-# document.querySelector('body > div').getBoundingClientRect().height. Measured 5 Dec 2026: 922.
-MAIN_CONTENT_HEIGHT = 922
+# document.querySelector('body > div').getBoundingClientRect().height. Measured 5 Dec 2026: 922;
+# 910 after the journey cards got their links (Task 8). The frame stays 922 so the rows below don't move.
+MAIN_CONTENT_HEIGHT = 910
 ROW_GAP = 120     # between Main's frame and the row's title note, and between rows
 TITLE_ABOVE = 300  # the note sits this far above its row (at least 223)
 
@@ -216,7 +234,8 @@ class CanvasIndexTests(unittest.TestCase):
             self.assertTrue(b.get("title"), name)
             self.assertNotIn("expand", b, name)
             x += 390 + 80
-        scheds = [n for n in index()["notes"].values() if n["text"] == "Schedule, lesson details and requests"]
+        scheds = [n for n in index()["notes"].values()
+                  if n["text"] == "Schedule, lesson details and requests · journey 3 starts at Lesson details"]
         self.assertEqual(len(scheds), 1)
         sched = scheds[0]
         self.assertEqual((sched["x"], sched["y"], sched["kind"]), (0, sched_note_y, "title1"))
@@ -234,12 +253,15 @@ class CanvasIndexTests(unittest.TestCase):
             self.assertTrue(b.get("title"), name)
             self.assertNotIn("expand", b, name)
             x += 390 + 80
-        links = [n for n in index()["notes"].values() if n["text"] == "Reschedule and lesson links"]
+        self.assertEqual((boards["Reschedule-accepted.dc.html"]["x"], boards["Reschedule-accepted.dc.html"]["y"]),
+                         (3290, 6198), "the accepted reschedule ends the links row")
+        links = [n for n in index()["notes"].values()
+                 if n["text"] == "Journeys 2 and 3 · Lesson links and rescheduling"]
         self.assertEqual(len(links), 1)
         note = links[0]
         self.assertEqual((note["x"], note["y"], note["kind"]), (0, links_note_y, "title1"))
         self.assertGreaterEqual(links_row_y - note["y"], 223)
-        self.assertEqual(note["maxW"], 7 * 390 + 6 * 80)
+        self.assertEqual(note["maxW"], 8 * 390 + 7 * 80)
 
         # the holidays and calendar row sits under the links row's tallest board (New-lesson)
         hol_note_y = links_row_y + max(boards[n]["h"] for n in LINKS) + ROW_GAP
@@ -256,7 +278,7 @@ class CanvasIndexTests(unittest.TestCase):
             x += 390 + 80
         self.assertEqual(boards["Holiday-review-short-notice.dc.html"]["title"],
                          "Holiday review · if set at short notice (variant, full content height)")
-        hols = [n for n in index()["notes"].values() if n["text"] == "Holidays and Google Calendar"]
+        hols = [n for n in index()["notes"].values() if n["text"] == "Journey 4 · Holiday, and Google Calendar"]
         self.assertEqual(len(hols), 1)
         note = hols[0]
         self.assertEqual((note["x"], note["y"], note["kind"]), (0, hol_note_y, "title1"))
@@ -290,6 +312,27 @@ class CanvasIndexTests(unittest.TestCase):
             hrefs = [n.attrs.get("href", "") for n in nodes(name) if n.tag == "a"]
             linked = any(h.endswith(".dc.html") for h in hrefs)
             self.assertEqual(bool(b.get("is_interactive")), linked, name)
+
+    def test_journeys_link_through(self):
+        boards = index()["boards"]
+        for journey in JOURNEYS:
+            for (name, control), (nxt, _) in zip(journey, journey[1:]):
+                links = [n for n in nodes(name) if n.tag == "a" and n.attrs.get("href") == nxt]
+                self.assertTrue(links, f"{name} links to {nxt}")
+                self.assertTrue(boards[name].get("is_interactive"), f"{name} is interactive")
+                if control == "primary":
+                    self.assertTrue([a for a in links if "hc-btn--primary" in a.classes()],
+                                    f"{name}: the primary button links to {nxt}")
+                elif control:
+                    self.assertTrue([a for a in links if control in a.all_text()
+                                     or control == a.attrs.get("aria-label")],
+                                    f"{name}: {control!r} links to {nxt}")
+        # Main starts each journey at its first board, and none is still "not drawn"
+        hrefs = [n.attrs.get("href") for n in nodes("Main.dc.html") if n.tag == "a"]
+        for journey in JOURNEYS:
+            self.assertIn(journey[0][0], hrefs)
+        self.assertNotIn("Not drawn yet", visible("Main.dc.html"))
+        self.assertTrue(boards["Main.dc.html"].get("is_interactive"))
 
 
 class ArtboardTests(unittest.TestCase):
@@ -439,7 +482,7 @@ class CopyTests(unittest.TestCase):
         proper = {"HiCoach", "Google", "Apple", "WhatsApp", "Daniel", "Reyes", "Marcus", "Tan",
                   "Lisa", "Moh", "James", "Wu", "Priya", "Lim", "Sarah", "Koh", "Calendar",
                   "Singapore", "Journey", "Area", "Coach", "Mon", "Tue", "Wed", "Thu", "Fri",
-                  "Sat", "Sun", "Messages", "Mail", "I", "I've", "Chloe", "Chloe's", "Alex", "Wong",
+                  "Sat", "Sun", "Saturdays", "Messages", "Mail", "I", "I've", "Chloe", "Chloe's", "Alex", "Wong",
                   "Ravi", "Nair", "Chen", "Dec", "Jan", "Lisa's", "Priya's", "James's",
                   # Singapore places in schedule rows
                   "Farrer", "Park", "Tennis", "Centre", "Kallang", "East", "Coast", "Novena",
@@ -680,7 +723,7 @@ class CopyTests(unittest.TestCase):
                      "1 credit reserved from Lisa's package", "Every Sat"):
             self.assertIn(part, text)
         root = parse_html(board_text("Lesson-details.dc.html"))
-        buttons = [b.all_text() for b in root.descendants() if b.tag == "button"]
+        buttons = [b.all_text() for b in root.descendants() if b.tag in ("button", "a")]
         for action in ("Reschedule", "Cancel", "Message", "Report rain"):
             self.assertIn(action, buttons)
 
@@ -712,37 +755,64 @@ class CopyTests(unittest.TestCase):
                         "the result shows before confirming")
 
     def test_reschedule_pick(self):
+        # journey 3: Chloe's Every Sat lesson (Sat 12 Dec, 11:00 am), this lesson only, to Sun 13 Dec
         root = parse_html(board_text("Reschedule-pick.dc.html"))
         days = [n for n in root.descendants() if n.attrs.get("data-role") == "day"]
         self.assertEqual([d.attrs.get("aria-label") for d in days if d.attrs.get("aria-pressed") == "true"],
-                         ["Mon 14 Dec"], "the chosen day")
+                         ["Sun 13 Dec"], "the chosen day")
         slots = [n for n in root.descendants() if n.attrs.get("data-role") == "slot"]
+        self.assertEqual([re.match(r"\d{1,2}:\d{2} [ap]m", s.all_text()).group(0) for s in slots],
+                         ["7:00 am", "8:00 am", "9:00 am", "10:00 am"], "Sunday's hours, 7 to 11 am")
         chosen = [s for s in slots if s.attrs.get("aria-pressed") == "true"]
-        self.assertEqual([s.all_text() for s in chosen], ["8:00 am Chosen"],
+        self.assertEqual([s.all_text() for s in chosen], ["9:00 am Chosen"],
                          "one slot selected, and it says so in a word, not by colour alone")
         blocked = [s for s in slots if s.attrs.get("aria-disabled") == "true"]
-        self.assertTrue(blocked)
         for s in blocked:
             words = s.all_text().split(" ", 2)
             self.assertEqual(len(words), 3, f"a blocked time says why in words: {s.all_text()!r}")
-        self.assertTrue([s for s in blocked if "Ravi Nair" in s.all_text()], "Ravi's Every Mon lesson")
+        self.assertEqual([s.all_text() for s in blocked], ["8:00 am Priya Lim", "10:00 am Alex Tan"],
+                         "Priya's and Alex's Sunday lessons")
         primaries = [n for n in root.descendants() if "hc-btn--primary" in n.classes()]
         self.assertEqual(len(primaries), 1)
-        self.assertRegex(primaries[0].all_text(), r"^Send")
+        self.assertEqual(primaries[0].all_text(), "Send Sun 13 Dec, 9:00 am to Lisa")
         text = visible("Reschedule-pick.dc.html")
-        self.assertIn("Sun 13 Dec, 8:00 am", text, "the booked time, which stands until Priya answers")
+        self.assertIn("Chloe (Lisa Moh)", text)
+        self.assertIn("Sat 12 Dec, 11:00 am", text, "the booked time, which stands until Lisa answers")
+        self.assertIn("This lesson only", text)
+        self.assertRegex(text, r"series stays on Saturdays")
 
     def test_reschedule_sent_keeps_the_original_time(self):
         text = visible("Reschedule-sent.dc.html")
         self.assertIn("Reschedule requested", text)
-        self.assertIn("Mon 14 Dec, 8:00 am", text, "the proposed time")
+        self.assertIn("Sun 13 Dec, 9:00 am", text, "the proposed time")
         root = parse_html(board_text("Reschedule-sent.dc.html"))
         when = [n for n in root.descendants() if n.attrs.get("data-role") == "when"]
         self.assertEqual(len(when), 1)
-        self.assertIn("Sun 13 Dec, 8:00 am", when[0].all_text(), "the lesson is still at its booked time")
-        self.assertRegex(text, r"Sun 13 Dec, 8:00 am stands until Priya answers")
+        self.assertIn("Sat 12 Dec, 11:00 am", when[0].all_text(), "the lesson is still at its booked time")
+        self.assertIn("Sat 12 Dec, 11:00 am stands until Lisa answers", text)
+        self.assertIn("This lesson only", text)
+        self.assertIn("1 credit reserved from Lisa's package", text)
+        self.assertRegex(text, r"reserved credit moves with it")
         self.assertFalse([n for n in root.descendants() if n.attrs.get("role") == "dialog"],
-                         "a one-off lesson asks no series question")
+                         "the series question was asked before; no sheet here")
+
+    def test_reschedule_accepted(self):
+        text = visible("Reschedule-accepted.dc.html")
+        self.assertIn("Lisa accepted", text)
+        self.assertIn("Chloe (Lisa Moh)", text)
+        when = [n.all_text() for n in nodes("Reschedule-accepted.dc.html") if n.attrs.get("data-role") == "when"]
+        self.assertEqual(len(when), 1)
+        self.assertIn("Sun 13 Dec, 9:00 am", when[0], "the lesson's new time")
+        self.assertIn("Moved from Sat 12 Dec, 11:00 am", when[0])
+        self.assertIn("Confirmed", text)
+        self.assertNotIn("Reschedule requested", text)
+        self.assertIn("This lesson only", text)
+        self.assertIn("both Google Calendars", text)
+        self.assertIn("Sat 19 Dec, 11:00 am", text, "the series carries on")
+        self.assertIn("1 credit reserved from Lisa's package", text)
+        self.assertRegex(text, r"(?i)moved with the lesson")
+        self.assertLessEqual(len([n for n in nodes("Reschedule-accepted.dc.html")
+                                  if "hc-btn--primary" in n.classes()]), 1)
 
     def test_new_lesson(self):
         root = parse_html(board_text("New-lesson.dc.html"))
@@ -966,6 +1036,8 @@ class CopyTests(unittest.TestCase):
         parts = {li.all_text().split()[0]: li.all_text() for li in nodes("Main.dc.html") if li.tag == "li"}
         for drawn in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10"):
             self.assertIn("Drawn", parts[drawn], f"{drawn} is marked drawn")
+        for first in ("SignIn.dc.html", "New-lesson.dc.html", "Lesson-details.dc.html", "Holiday-dates.dc.html"):
+            self.assertIn(first, hrefs, f"Main starts a journey at {first}")
 
 
 class DesignSystemCopyTests(unittest.TestCase):
