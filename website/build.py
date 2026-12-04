@@ -80,12 +80,12 @@ def page(path, title, desc, body, current=None):
         f.write(html)
 
 
-def head(h1, lead=''):
+def head(h1, lead='', extra=''):
     lead_html = f'\n        <p class="t-lead span-7">{lead}</p>' if lead else ''
     return f'''  <section class="section page-head">
     <div class="wrap">
       <div class="grid grid--top">
-        <h1 class="span-8">{h1}</h1>{lead_html}
+        <h1 class="span-8">{h1}</h1>{lead_html}{extra}
       </div>
     </div>
   </section>'''
@@ -245,15 +245,12 @@ page('terms.html', 'HiCoach terms of use', 'Terms of use for HiCoach.', terms)
 
 # ---------------------------------------------------------------- Get the app (every "Get the app" button lands here)
 # A phone goes straight to its store; a desktop sees both store links.
-get = f'''{head('Get the HiCoach app', 'The coach app is on the App Store and Google Play. Students can also book on the web at hicoach.app/explore.')}
-  <section class="section">
-    <div class="wrap">
-      <div class="btn-row page-stores">
-        <a class="btn btn--primary" href="{APP_STORE}">Download on the App Store</a>
-        <a class="btn btn--secondary" href="{PLAY}">Get it on Google Play</a>
-      </div>
-    </div>
-  </section>
+STORES = f'''
+        <div class="btn-row page-stores">
+          <a class="btn btn--primary" href="{APP_STORE}">Download on the App Store</a>
+          <a class="btn btn--secondary" href="{PLAY}">Get it on Google Play</a>
+        </div>'''
+get = f'''{head('Get the HiCoach app', 'The coach app is on the App Store and Google Play. Students can also book on the web at hicoach.app/explore.', STORES)}
   <script>
     (function () {{
       var ua = navigator.userAgent || '';
