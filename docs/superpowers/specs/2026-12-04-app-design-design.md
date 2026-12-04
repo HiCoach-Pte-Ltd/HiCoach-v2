@@ -212,8 +212,8 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
   cancellations, not the window the coach sets for students. Lessons more than 24 hours away: no
   penalty. A holiday set less than 24 hours before a lesson: the coach gets a penalty point and the
   student a full refund in credit hours; the student never gets money back in this case.
-- Open: a lesson the student was paying by card (charged only at the lesson's end, so nothing has
-  been taken yet). The spec says a coach cancellation releases the hold and the card is not charged.
+- A lesson the student was paying by card: the hold is released and the card is never charged
+  (Joshua, 5 Dec 2026).
 
 ## Waiving a late cancellation (Joshua, 5 Dec 2026)
 
