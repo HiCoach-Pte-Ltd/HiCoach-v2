@@ -43,7 +43,6 @@ Static site served by Firebase Hosting. GoDaddy holds the domain; its DNS points
   its working files go in `.taste-skill/`, which git and Firebase ignore).
 
 Still to add before going live:
-- Legal review of `privacy.html` and `terms.html` (both show a "Draft for legal review" banner).
 - `/.well-known/assetlinks.json` (Android app links: needs the app signing key's SHA-256 from
   Play Console) and `/.well-known/apple-app-site-association` (iOS: needs the Apple Team ID).
 - Real screenshots or photographs of coaches at work, if wanted: the page shows the app as live HTML mock-ups

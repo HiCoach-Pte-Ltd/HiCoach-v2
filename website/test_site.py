@@ -91,6 +91,20 @@ class SiteTest(unittest.TestCase):
                 text = subprocess.run(['tesseract', png, '-'], capture_output=True, text=True).stdout
                 self.assertIsNone(self.OTHER_SPORTS.search(text), f'{f}: {self.OTHER_SPORTS.search(text)}')
 
+    def test_policies_are_final_and_can_change_without_notice(self):
+        for name in ('terms.html', 'privacy.html'):
+            html = read(name)
+            self.assertNotIn('Draft for legal review', html, name)
+            self.assertIn('at any time and without prior notice', html, name)
+
+    def test_terms_set_out_hicoach_as_a_facilitator_without_coach_fees(self):
+        terms = read('terms.html')
+        self.assertIn('HiCoach is a facilitator only', terms)
+        self.assertIn('not responsible or liable for the acts or omissions of any coach', terms)
+        # what coaches pay is set out in the app and the coach agreement, not in the public terms
+        body = terms.split('<main', 1)[1].split('</main>', 1)[0]   # the terms themselves, not the site menu
+        self.assertNotRegex(body, r'\d+(\.\d+)?\s*%|\$\s*\d')
+
     def test_firebase_deploys_the_built_site_to_hicoach_app(self):
         here = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, '.firebaserc')) as f:
