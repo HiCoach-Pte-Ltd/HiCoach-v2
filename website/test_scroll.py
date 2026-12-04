@@ -103,6 +103,22 @@ class ScrollTest(unittest.TestCase):
     def test_reel_phone(self):
         self.check(390, 844, '.reel')
 
+    def test_drawn_chats_have_no_empty_space_at_the_top(self):
+        """A drawn chat is filled with its history right up to the header, as a real conversation is,
+        rather than a few messages under a block of empty screen."""
+        for width, height in [(1440, 900), (390, 844)]:
+            page = self.browser.new_page(viewport={'width': width, 'height': height})
+            page.goto(self.url, wait_until='networkidle')
+            gaps = page.evaluate("""() => [...document.querySelectorAll('.dr-thread')].map((t) => {
+              const top = t.getBoundingClientRect().top + parseFloat(getComputedStyle(t).paddingTop);
+              const em = parseFloat(getComputedStyle(t).fontSize);
+              return [t.closest('.drawn').getAttribute('aria-label'), (t.firstElementChild.getBoundingClientRect().top - top) / em];
+            })""")
+            page.close()
+            self.assertGreaterEqual(len(gaps), 4)
+            for label, gap in gaps:
+                self.assertLessEqual(gap, 0.5, f'at {width}px, "{label}": {gap:.1f}em of empty space above the messages')
+
     def test_reel_ends_inside_the_margin(self):
         """At the end of the reel the last phone stops with the same margin on the right as the heading has
         on the left, so it is never cut off or pressed against the edge of the screen."""
