@@ -7,22 +7,6 @@
       "firebase.json",
       "**/.*"
     ],
-    "rewrites": [
-      {
-        "source": "/explore",
-        "run": {
-          "serviceId": "hicoach-backend",
-          "region": "asia-southeast1"
-        }
-      },
-      {
-        "source": "/explore/**",
-        "run": {
-          "serviceId": "hicoach-backend",
-          "region": "asia-southeast1"
-        }
-      }
-    ],
     "headers": [
       {
         "source": "/assets/fonts/**",

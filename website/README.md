@@ -34,9 +34,8 @@ Static site served by Firebase Hosting. GoDaddy holds the domain; its DNS points
   both sections: the phone must never sit still for more than a quarter of a screen of scrolling,
   and must follow the scroll at once. Needs `pip install playwright` and
   `playwright install chromium`; it skips itself without them. GitHub runs it too.
-- `firebase.json` – Hosting settings. `/explore` and `/explore/**` go to the Rails app on
-  Cloud Run (service `hicoach-backend`, region `asia-southeast1`; create the service with that
-  name, or change it here). Everything else is served from `public/`.
+- `firebase.json` – Hosting settings: everything is served from `public/`. `/explore` is not routed
+  yet (see "When the backend is on Cloud Run" below).
 - Brand rules (colours, fonts, logo, copy): `docs/brand.md`. Never use a hex value in a page;
   use the tokens in `hicoach.css`.
 - Design checks: the home page passed the taste-skill finish gate (`gate.mjs`, run from this folder;
@@ -58,9 +57,21 @@ The site is on Firebase Hosting in the `hicoach-app` project (`.firebaserc`). Th
 - a pull request is deployed to a preview channel, `pr-<number>`, kept for 7 days; the link is in the run's summary
 - a push to `main` goes live
 
-`/explore` is sent to the Rails backend on Cloud Run (`hicoach-backend`, asia-southeast1) by the rewrites in
-`firebase.json`. Firebase Hosting passes only one cookie, named `__session`, through to Cloud Run, and gives up
-on a request after 60 seconds.
+### When the backend is on Cloud Run
+
+`/explore` (the student web app) is the Rails backend. Firebase checks every Cloud Run rewrite when it
+publishes, and fails if the Cloud Run API is off or the service doesn't exist, so the rewrites go back into
+`firebase.json` only once the service `hicoach-backend` runs in `asia-southeast1`:
+
+```json
+"rewrites": [
+  { "source": "/explore", "run": { "serviceId": "hicoach-backend", "region": "asia-southeast1" } },
+  { "source": "/explore/**", "run": { "serviceId": "hicoach-backend", "region": "asia-southeast1" } }
+]
+```
+
+Firebase Hosting then passes only one cookie, named `__session`, through to Cloud Run, and gives up on a
+request after 60 seconds.
 
 ### One-time setup: let GitHub deploy without a stored key
 
