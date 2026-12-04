@@ -95,11 +95,13 @@ The features below are the ones Joshua has named for v2. Each links to its logic
 | Cancellation policy and penalty points | Each coach sets the student cancellation window; 24-hour rule for coach cancellations; 5 coach penalty points remove the profile from search for 1 month | Stated policy |
 | Coach no-show | If the student cancels because the coach did not show up, once the coach confirms, the authorisation is cancelled and the card is not charged | Decided |
 | Weather protection | Rain before or during a lesson is handled with credits; time played is rounded to the coach's chosen step (default 15 minutes). Coach or student can report rain; a student's report needs the coach's approval | Stated policy / Decided |
-| Card and PayNow payments | Students pay by card, earning card points. PayNow is offered for package purchases only | Stated policy / Decided |
+| Card and PayNow payments | Students pay by card, earning card points, or with Apple Pay or Google Pay wherever they pay (Decided, 4 Dec 2026). PayNow is offered for package purchases only | Stated policy / Decided |
 | Coach earnings and payouts | Coaches are paid on time and can track their earnings | Stated policy |
 | Disputes | No GPS or in-app check-in; HiCoach mediates disputes on evidence | Stated policy |
 
 Removed in v2: Hot Slots (Decided).
+
+Invited students (Decided, 4 Dec 2026): coaches bring students mainly by invitation (their booking page, a lesson link or a package link, shared on WhatsApp), with discovery on HiCoach second. A student who joins through a coach's invitation is not shown other coaches; they can still reach "Find a coach" if they look for it. The app is built around recurring lessons with the same coach.
 
 Kept from the current app (Decided): reviews and ratings, favourite coaches, promo codes and promotion banners, and the web admin panel with its dispute log. The admin panel also lets HiCoach read student–coach chats, so it can prompt coaches who stop replying (Decided). The privacy policy says so, so users know HiCoach staff can read chats (Decided).
 
@@ -264,6 +266,8 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 - Once a recurring class is accepted, its details stay fixed until someone changes them. Any change to one lesson in a series (time, location, price, title, notes or cancellation) brings up a pop-up asking whether it applies to this lesson only or to all later lessons, as Apple Calendar does for repeating events (Decided).
 - How far ahead lessons are created (Decided): 4 weeks, on a rolling basis. Students and coaches see a month ahead, enough to plan holidays, and a weekly series reserves at most 4 credits at a time.
 - Current app: lessons repeat weekly and each is created 14 days ahead. The series is cancelled after 3 failed payments.
+
+Coach holidays (Decided, 5 Dec 2026): a coach can set a holiday period too. The app lists the lessons it affects and the students who will be told; confirming cancels those lessons, notifies the students, and recurring series resume after the period. It uses the coach's cancellation window (hours set by the coach, default 24): lessons further ahead than the window are cancelled with no penalty. The coach can make exceptions (what an exception covers: to confirm).
 
 Series cancellations and holidays (Decided): a lesson already inside the coach's cancellation window keeps the normal cancellation rules, even when it is cancelled through a series cancellation or a holiday. This stops either being used to avoid a late-cancellation charge. Lessons outside the window are cancelled free.
 

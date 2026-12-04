@@ -1,6 +1,6 @@
 # HiCoach v2 app design: how we design it, and area 1 (coach core)
 
-Date: 4 Dec 2026. Status: draft for Joshua's approval.
+Date: 4 Dec 2026. Status: approved by Joshua, 5 Dec 2026.
 
 This document sets how the v2 app's screens get designed before Claude Code builds them in Flutter,
 and what the first design area, the coach core, must contain. Areas 2 to 5 get their own short
@@ -169,8 +169,8 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
 ### 1.9 Holidays (problem 7)
 - Coach sets a date range; the app lists the lessons it affects and the students who will be told;
   confirm cancels those lessons and notifies the students; recurring series resume after the range.
-  **New**: the spec has student holidays only (Recurring lessons, "Holiday periods"); the coach
-  version's rules are an open question below.
+  **New**: the spec had student holidays only (Recurring lessons, "Holiday periods"); the coach
+  version's rules are under "Coach holiday rules" below.
 
 ### 1.10 Google Calendar (problem 6)
 - Connect in setup or settings; a connected state shown in the schedule (spec: Google Calendar sync).
@@ -185,7 +185,8 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
 
 ## Decided in this conversation, not yet in the spec
 
-- Coach holidays that cancel affected lessons, notify the students and let series resume (rules open).
+- Coach holidays that cancel affected lessons, notify the students and let series resume, under the
+  coach's own cancellation window (coach-set hours, default 24), with exceptions the coach can make.
 - Apple Pay and Google Pay wherever a student pays, not only on payment links.
 - Invited students never see other coaches, but can reach "Find a coach" if they look for it.
 - Invitations are the main way coaches bring students; the coach's setup path counts invites.
@@ -199,12 +200,13 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
 - The wording of empty states and the ready-made WhatsApp messages (brand voice; "lesson" always).
 - Where the setup path lives once done (it collapses to a small card, then disappears).
 
-## Open question for Joshua (changes what gets built)
+## Coach holiday rules (Joshua, 5 Dec 2026)
 
-1. **Coach holiday rules.** When a coach's holiday cancels lessons, does the usual coach
-   cancellation rule apply (no penalty more than 24 hours ahead; a penalty point and full refund
-   inside 24 hours), as the spec already does for student holidays inside the cancellation window?
-   And can a coach set a holiday that starts within 24 hours at all?
+- A coach holiday uses the coach's cancellation window: the number of hours is set by the coach,
+  24 hours by default. Lessons further ahead than the window are cancelled with no penalty.
+- The coach can make exceptions. What an exception covers is being confirmed with Joshua (see the
+  conversation of 5 Dec 2026); the holiday screen (1.9) is designed so either reading fits: the coach
+  sees each affected lesson and can change how it is handled before confirming.
 
 ## Later areas (scope only)
 
