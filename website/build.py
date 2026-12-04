@@ -200,15 +200,11 @@ support = '\n'.join([
 page('support.html', 'HiCoach support: bookings, payments and accounts',
      'Get help with HiCoach bookings, payments and your account.', support, '/support')
 
-DRAFT = '<p class="notice"><strong>Draft for legal review.</strong> This page is not final and must be reviewed before hicoach.app goes live.</p>'
-
-
 def prose(h1, body):
     return f'''{head(h1)}
   <section class="section">
     <div class="wrap">
       <div class="prose">
-        {DRAFT}
 {body}
       </div>
     </div>
@@ -228,6 +224,8 @@ privacy = prose('HiCoach privacy policy', f'''        <p>This policy explains ho
         <p>HiCoach staff can read messages between students and coaches, for example to resolve a dispute or to prompt a coach who has stopped replying.</p>
         <h2>How we use it</h2>
         <p>To run bookings and payments, pay coaches, send notifications, provide support, keep the platform safe and improve it.</p>
+        <h2>Changes to this policy</h2>
+        <p>HiCoach may change this policy at any time and without prior notice. Changes take effect as soon as they are posted on this page.</p>
         <h2>Contact</h2>
         <p>Questions or requests about your data: <a class="link" href="mailto:{EMAIL}">{EMAIL}</a>.</p>''')
 page('privacy.html', 'HiCoach privacy policy', 'How HiCoach collects and uses personal data.', privacy)
@@ -245,6 +243,8 @@ terms = prose('HiCoach terms of use', f'''        <p>These terms apply to hicoac
         <p>Payments are processed by Airwallex. Cards are checked at booking, held before the lesson and charged at the lesson’s end time. Credits from packages are used before cards.</p>
         <h2>Coach payouts</h2>
         <p>A coach’s earnings, less HiCoach’s fee, go into the coach’s wallet in the app. Wallet balances are held by Airwallex. A coach withdraws from the wallet in the app, and the withdrawal is paid out on the next Sunday.</p>
+        <h2>Changes to these terms and our policies</h2>
+        <p>HiCoach may change these terms and any of its policies, including the privacy policy, at any time and without prior notice. Changes take effect as soon as they are posted on hicoach.app. If you keep using HiCoach after a change, you accept it.</p>
         <h2>Contact</h2>
         <p><a class="link" href="mailto:{EMAIL}">{EMAIL}</a></p>''')
 page('terms.html', 'HiCoach terms of use', 'Terms of use for HiCoach.', terms)

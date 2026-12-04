@@ -91,6 +91,12 @@ class SiteTest(unittest.TestCase):
                 text = subprocess.run(['tesseract', png, '-'], capture_output=True, text=True).stdout
                 self.assertIsNone(self.OTHER_SPORTS.search(text), f'{f}: {self.OTHER_SPORTS.search(text)}')
 
+    def test_policies_are_final_and_can_change_without_notice(self):
+        for name in ('terms.html', 'privacy.html'):
+            html = read(name)
+            self.assertNotIn('Draft for legal review', html, name)
+            self.assertIn('at any time and without prior notice', html, name)
+
     def test_terms_set_out_hicoach_as_a_facilitator_without_coach_fees(self):
         terms = read('terms.html')
         self.assertIn('HiCoach is a facilitator only', terms)
