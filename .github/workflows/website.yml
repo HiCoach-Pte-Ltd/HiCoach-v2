@@ -49,6 +49,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Pillow (the tests read the screen images)
+        run: pip install pillow
+
       - name: Run the website tests
         run: python3 -m unittest website/test_site.py -v
 
