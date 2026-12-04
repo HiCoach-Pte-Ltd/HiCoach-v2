@@ -233,12 +233,18 @@ privacy = prose('HiCoach privacy policy', f'''        <p>This policy explains ho
 page('privacy.html', 'HiCoach privacy policy', 'How HiCoach collects and uses personal data.', privacy)
 
 terms = prose('HiCoach terms of use', f'''        <p>These terms apply to hicoach.app and the HiCoach apps, operated by HiCoach Pte. Ltd. (UEN 202426133D), Singapore.</p>
+        <h2>HiCoach’s role</h2>
+        <p>HiCoach provides software that coaches use to run their coaching business: their bookings, payments, packages and messages with students. HiCoach is a facilitator only. It does not provide coaching, employ or supervise coaches, or take part in lessons, and it is not a party to the arrangement between a coach and a student.</p>
+        <p>Coaches are independent. Each coach is solely responsible for their lessons and their conduct, for the accuracy of their profile, and for any qualifications, licences, insurance and venue bookings their coaching needs. Any check HiCoach makes on a coach, such as verification, is limited and is not an endorsement or a guarantee of the coach’s skill, conduct or safety.</p>
+        <h2>Responsibility for coaches’ conduct</h2>
+        <p>To the fullest extent permitted by law, HiCoach is not responsible or liable for the acts or omissions of any coach, or for any loss, injury or damage arising from a lesson or from dealings between a coach and a student. Nothing in these terms excludes or limits any liability that cannot be excluded or limited under Singapore law.</p>
+        <p>If you have a concern about a coach, tell us at <a class="link" href="mailto:{EMAIL}">{EMAIL}</a>.</p>
         <h2>Bookings</h2>
         <p>Coaches set their rates, availability and cancellation window. A booking is confirmed when the coach accepts it, or, for a lesson the coach creates, when the student confirms it.</p>
         <h2>Payments</h2>
         <p>Payments are processed by Airwallex. Cards are checked at booking, held before the lesson and charged at the lesson’s end time. Credits from packages are used before cards.</p>
-        <h2>Fees for coaches</h2>
-        <p>HiCoach charges coaches 3.4% + $1 on each payment, deducted before the money reaches the coach’s wallet. Wallet balances are held by Airwallex. A coach withdraws from the wallet in the app, and the withdrawal is paid out on the next Sunday.</p>
+        <h2>Coach payouts</h2>
+        <p>A coach’s earnings, less HiCoach’s fee, go into the coach’s wallet in the app. Wallet balances are held by Airwallex. A coach withdraws from the wallet in the app, and the withdrawal is paid out on the next Sunday.</p>
         <h2>Contact</h2>
         <p><a class="link" href="mailto:{EMAIL}">{EMAIL}</a></p>''')
 page('terms.html', 'HiCoach terms of use', 'Terms of use for HiCoach.', terms)
