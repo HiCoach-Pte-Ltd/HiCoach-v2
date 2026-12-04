@@ -267,9 +267,9 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 - How far ahead lessons are created (Decided): 4 weeks, on a rolling basis. Students and coaches see a month ahead, enough to plan holidays, and a weekly series reserves at most 4 credits at a time.
 - Current app: lessons repeat weekly and each is created 14 days ahead. The series is cancelled after 3 failed payments.
 
-Coach holidays (Decided, 5 Dec 2026): a coach can set a holiday period too. Every lesson in it is cancelled; the students are notified with the dates and when their lessons resume, and recurring series resume after the period. Coach-cancelled lessons are not charged (holds released, reserved credits returned). Proposed, to confirm: the coach's usual 24-hour rule applies, so lessons inside 24 hours give the student a full refund and the coach a penalty point.
+Coach holidays (Decided, 5 Dec 2026): a coach can set a holiday period too. Every lesson in it is cancelled; the students are notified with the dates and when their lessons resume, and recurring series resume after the period. Coach-cancelled lessons are not charged (holds released, reserved credits returned). The coach's usual 24-hour rule applies (Decided, 5 Dec 2026): a holiday set less than 24 hours before a lesson gives the coach a penalty point and the student a full refund, with credit hours returned in full.
 
-Waiving a late cancellation (Decided, 5 Dec 2026): a coach can make an exception for a student who cancels inside the coach's cancellation window, waiving the late-cancellation rule. Proposed, to confirm: the student gets the lesson back as credits, as if they had cancelled in time.
+Waiving a late cancellation (Decided, 5 Dec 2026): a coach can make an exception for a student who cancels inside the coach's cancellation window, waiving the late-cancellation rule. The student gets the lesson back as credits, as if they had cancelled in time (Decided, 5 Dec 2026).
 
 Series cancellations and holidays (Decided): a lesson already inside the coach's cancellation window keeps the normal cancellation rules, even when it is cancelled through a series cancellation or a holiday. This stops either being used to avoid a late-cancellation charge. Lessons outside the window are cancelled free.
 

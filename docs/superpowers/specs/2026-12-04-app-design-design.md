@@ -201,24 +201,23 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
 - The wording of empty states and the ready-made WhatsApp messages (brand voice; "lesson" always).
 - Where the setup path lives once done (it collapses to a small card, then disappears).
 
-## Coach holiday rules (Joshua, 5 Dec 2026; penalty line proposed, to confirm)
+## Coach holiday rules (Joshua, 5 Dec 2026)
 
 - The coach sets a date range; every lesson inside it is cancelled. There is no per-lesson choice.
 - Students are notified with the dates and when their lessons resume; series pause and resume after
   the range; the lessons leave both Google Calendars; the coach's availability is blocked for it.
 - A coach-cancelled lesson is never charged: holds are released and reserved credits return (spec:
   Cancellations, "Coach cancels").
-- Penalty (proposed): the coach's own standard is the spec's fixed 24-hour rule for coach
+- Penalty (confirmed): the coach's own standard is the spec's fixed 24-hour rule for coach
   cancellations, not the window the coach sets for students. Lessons more than 24 hours away: no
-  penalty. Lessons inside 24 hours: the student gets a full refund and the coach gets a penalty
-  point, as for any late coach cancellation.
+  penalty. A holiday set less than 24 hours before a lesson: the coach gets a penalty point and the
+  student a full refund, with credit hours returned in full.
 
 ## Waiving a late cancellation (Joshua, 5 Dec 2026)
 
 - The coach sets the student cancellation window (hours, default 24). A coach can make an exception
-  for a student who cancels inside it: waiving the late-cancellation rule (proposed: the student
-  gets the lesson back as credits, as if they had cancelled in time; the coach's own refund tool,
-  spec "Coach-issued credit refunds", already allows this within 2 weeks).
+  for a student who cancels inside it: waiving the late-cancellation rule. The student gets the
+  lesson back as credits, as if they had cancelled in time (confirmed).
 - In area 1 this is an action on a lesson the student cancelled late: "Waive late cancellation".
 
 ## Later areas (scope only)
