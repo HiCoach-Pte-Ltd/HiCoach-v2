@@ -76,6 +76,30 @@ def nodes(name):
     return list(parse_html(board_text(name)).descendants())
 
 
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def minutes(clock):
+    """'8:00 pm' -> minutes after midnight."""
+    h, m, half = re.match(r"(\d{1,2}):(\d{2}) ([ap]m)$", clock).groups()
+    return (int(h) % 12 + (12 if half == "pm" else 0)) * 60 + int(m)
+
+
+def weekly_hours():
+    """Daniel's weekly hours as Setup-hours.dc.html draws them: {"Mon": [(start, end), ...], ...}."""
+    text = visible("Setup-hours.dc.html")
+    text = text[text.index("Mon "):text.index("Connect Google Calendar")]
+    hours = {}
+    for day, rest in re.findall(r"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b(.*?)(?=\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|$)", text):
+        hours[day] = [(minutes(a), minutes(b))
+                      for a, b in re.findall(r"(\d{1,2}:\d{2} [ap]m) – (\d{1,2}:\d{2} [ap]m)", rest)]
+    return hours
+
+
+def inside_hours(hours, day, start, length=60):
+    return any(a <= minutes(start) and minutes(start) + length <= b for a, b in hours[day])
+
+
 class StrictTags(HTMLParser):
     """Every non-void element is closed explicitly, in order."""
 
@@ -663,17 +687,17 @@ class CopyTests(unittest.TestCase):
         root = parse_html(board_text("Reschedule-pick.dc.html"))
         days = [n for n in root.descendants() if n.attrs.get("data-role") == "day"]
         self.assertEqual([d.attrs.get("aria-label") for d in days if d.attrs.get("aria-pressed") == "true"],
-                         ["Tue 15 Dec"], "the chosen day")
+                         ["Mon 14 Dec"], "the chosen day")
         slots = [n for n in root.descendants() if n.attrs.get("data-role") == "slot"]
         chosen = [s for s in slots if s.attrs.get("aria-pressed") == "true"]
-        self.assertEqual([s.all_text() for s in chosen], ["9:00 am Chosen"],
+        self.assertEqual([s.all_text() for s in chosen], ["8:00 am Chosen"],
                          "one slot selected, and it says so in a word, not by colour alone")
         blocked = [s for s in slots if s.attrs.get("aria-disabled") == "true"]
         self.assertTrue(blocked)
         for s in blocked:
             words = s.all_text().split(" ", 2)
             self.assertEqual(len(words), 3, f"a blocked time says why in words: {s.all_text()!r}")
-        self.assertTrue([s for s in blocked if "Google Calendar" in s.all_text()])
+        self.assertTrue([s for s in blocked if "Ravi Nair" in s.all_text()], "Ravi's Every Mon lesson")
         primaries = [n for n in root.descendants() if "hc-btn--primary" in n.classes()]
         self.assertEqual(len(primaries), 1)
         self.assertRegex(primaries[0].all_text(), r"^Send")
@@ -683,7 +707,7 @@ class CopyTests(unittest.TestCase):
     def test_reschedule_sent_keeps_the_original_time(self):
         text = visible("Reschedule-sent.dc.html")
         self.assertIn("Reschedule requested", text)
-        self.assertIn("Tue 15 Dec, 9:00 am", text, "the proposed time")
+        self.assertIn("Mon 14 Dec, 8:00 am", text, "the proposed time")
         root = parse_html(board_text("Reschedule-sent.dc.html"))
         when = [n for n in root.descendants() if n.attrs.get("data-role") == "when"]
         self.assertEqual(len(when), 1)
@@ -698,7 +722,7 @@ class CopyTests(unittest.TestCase):
         self.assertEqual([t.all_text() for t in tabs[:2]], ["Lesson", "Package"])
         self.assertEqual(tabs[0].attrs.get("aria-selected"), "true")
         text = visible("New-lesson.dc.html")
-        for part in ("Lisa Moh", "New student", "For a child", "Chloe", "Wed 16 Dec", "10:00 am",
+        for part in ("Lisa Moh", "New student", "For a child", "Chloe", "Wed 16 Dec", "8:00 am",
                      "Repeats", "Condo court, East Coast", "Leave it to the student", "Who books the court",
                      "Title", "Note for Lisa", "Your private note", "S$80", "No travel fee"):
             self.assertIn(part, text)
@@ -749,8 +773,29 @@ class CopyTests(unittest.TestCase):
         self.assertIn("Confirmed", text)
         self.assertIn("Google Calendar", text)
         self.assertIn("1 credit reserved from Lisa's package", text)
-        self.assertIn("Wed 16 Dec, 10:00 am", text)
+        self.assertIn("Wed 16 Dec, 8:00 am", text)
         self.assertNotIn("Waiting", text)
+
+    def test_lesson_times_inside_the_coachs_hours(self):
+        hours = weekly_hours()
+        self.assertEqual(sorted(hours), sorted(DAYS))
+        self.assertEqual(hours["Fri"], [], "Friday is a day off")
+        # Reschedule-pick offers only 1-hour slots inside the chosen day's hours
+        root = parse_html(board_text("Reschedule-pick.dc.html"))
+        day = [n.attrs["aria-label"].split()[0] for n in root.descendants()
+               if n.attrs.get("data-role") == "day" and n.attrs.get("aria-pressed") == "true"][0]
+        for s in (n for n in root.descendants() if n.attrs.get("data-role") == "slot"):
+            start = re.match(r"\d{1,2}:\d{2} [ap]m", s.all_text()).group(0)
+            self.assertTrue(inside_hours(hours, day, start), f"slot {day} {start} is outside the hours")
+        # every lesson time on this task's boards ("Wed 16 Dec, 8:00 am"; not a deadline "by …")
+        for name in LINKS:
+            for day, start in re.findall(r"(?<!by )\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} Dec, (\d{1,2}:\d{2} [ap]m)",
+                                         visible(name)):
+                self.assertTrue(inside_hours(hours, day, start), f"{name}: {day} {start} is outside the hours")
+        # the cards on the Thu 17 Dec day view
+        root = parse_html(board_text("Link-waiting-new-student.dc.html"))
+        for c in (n for n in root.descendants() if "hc-lesson-card__start" in n.classes()):
+            self.assertTrue(inside_hours(hours, "Thu", c.all_text()), f"Thu {c.all_text()}")
 
     def test_main_overview(self):
         text = visible("Main.dc.html")
