@@ -524,3 +524,14 @@ textarea.hc-field__input { min-height: 96px; resize: vertical; }
 .hc-milestone.is-done .hc-milestone__icon { background: var(--emerald500); color: var(--ink); }
 .hc-milestone.is-done .hc-milestone__state { color: var(--emerald800); }
 .hc-milestone.is-progress .hc-milestone__icon { background: var(--emerald50); color: var(--emerald700); }
+
+/* ---- Preview layout (hc-demo-*): only the component previews use these ---- */
+.hc-demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }
+.hc-demo--bleed { padding: 0; }
+.hc-demo__group { display: flex; flex-direction: column; gap: var(--space-8); }
+.hc-demo__label { color: var(--grey); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
+.hc-demo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+.hc-demo__phone { width: 100%; max-width: 390px; gap: var(--space-12); }
+.hc-demo__cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.hc-demo__cap { color: var(--grey); font-size: 12px; font-weight: 500; line-height: 16px; }
+.hc-demo__name { margin-right: -6px; font-family: var(--font-display); font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }

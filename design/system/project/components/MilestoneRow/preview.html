@@ -1,28 +1,19 @@
-<!-- @dsCard group="Progress" height=418 -->
+<!-- @dsCard group="Progress" height=426 -->
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>MilestoneRow</title>
-<style>
-  .demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }
-  .demo__group { display: flex; flex-direction: column; gap: var(--space-8); }
-  .demo__label { color: var(--grey); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
-  .demo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
-  .demo__phone { width: 100%; max-width: 390px; }
-  .demo__cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-  .demo__cap { color: var(--grey); font-size: 12px; font-weight: 500; line-height: 16px; }
-</style>
 </head>
 <body>
-<div class="demo">
-  <div class="demo__group demo__phone"><span class="demo__label">On your way</span>
+<div class="hc-demo">
+  <div class="hc-demo__group hc-demo__phone"><span class="hc-demo__label">On your way</span>
     <div class="hc-list">
       <div class="hc-milestone is-done"><span class="hc-milestone__icon"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="hc-milestone__body"><span class="hc-milestone__title">First lesson</span><span class="hc-milestone__sub">Taught on Sat 5 Dec</span></span><span class="hc-milestone__state">Done</span></div>
       <div class="hc-milestone is-progress"><span class="hc-milestone__icon"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="hc-milestone__body"><span class="hc-milestone__title">First 5 students</span><span class="hc-milestone__sub">3 of 5 students</span><span class="hc-milestone__bar" aria-hidden="true"><span style="width: 60%"></span></span></span></div>
       <div class="hc-milestone"><span class="hc-milestone__icon"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/></svg></span><span class="hc-milestone__body"><span class="hc-milestone__title">First package sold</span><span class="hc-milestone__sub">Unlocks paid upfront</span></span><button class="hc-milestone__action" type="button">Create a package<svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
     </div></div>
-  <div class="demo__group demo__phone"><span class="demo__label">With history: this month against your best</span>
+  <div class="hc-demo__group hc-demo__phone"><span class="hc-demo__label">With history: this month against your best</span>
     <div class="hc-list">
       <div class="hc-milestone is-progress"><span class="hc-milestone__icon"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span><span class="hc-milestone__body"><span class="hc-milestone__title">December so far</span><span class="hc-milestone__sub">S$2,480 of your best month, S$3,240</span><span class="hc-milestone__bar" aria-hidden="true"><span style="width: 77%"></span></span></span></div>
     </div></div>

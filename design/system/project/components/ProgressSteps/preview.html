@@ -1,22 +1,13 @@
-<!-- @dsCard group="Progress" height=471 -->
+<!-- @dsCard group="Progress" height=475 -->
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>ProgressSteps</title>
-<style>
-  .demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }
-  .demo__group { display: flex; flex-direction: column; gap: var(--space-8); }
-  .demo__label { color: var(--grey); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
-  .demo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
-  .demo__phone { width: 100%; max-width: 390px; }
-  .demo__cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-  .demo__cap { color: var(--grey); font-size: 12px; font-weight: 500; line-height: 16px; }
-</style>
 </head>
 <body>
-<div class="demo">
-  <div class="demo__group demo__phone"><span class="demo__label">Coach setup, starts part-done</span>
+<div class="hc-demo">
+  <div class="hc-demo__group hc-demo__phone"><span class="hc-demo__label">Coach setup, starts part-done</span>
     <section class="hc-steps" aria-labelledby="setup-title">
       <div class="hc-steps__head"><h3 class="hc-steps__title" id="setup-title">Get set up</h3><span class="hc-steps__count">2 of 6 done</span></div>
       <div class="hc-steps__bar" role="progressbar" aria-valuemin="0" aria-valuemax="6" aria-valuenow="2" aria-label="Setup steps done"><span class="is-done"></span><span class="is-done"></span><span></span><span></span><span></span><span></span></div>

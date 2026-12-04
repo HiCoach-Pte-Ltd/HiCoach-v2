@@ -1,26 +1,17 @@
-<!-- @dsCard group="Navigation" height=314 -->
+<!-- @dsCard group="Navigation" height=326 -->
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>SegmentedControl</title>
-<style>
-  .demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }
-  .demo__group { display: flex; flex-direction: column; gap: var(--space-8); }
-  .demo__label { color: var(--grey); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
-  .demo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
-  .demo__phone { width: 100%; max-width: 390px; }
-  .demo__cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-  .demo__cap { color: var(--grey); font-size: 12px; font-weight: 500; line-height: 16px; }
-</style>
 </head>
 <body>
-<div class="demo">
-  <div class="demo__group demo__phone"><span class="demo__label">Two choices</span>
+<div class="hc-demo">
+  <div class="hc-demo__group hc-demo__phone"><span class="hc-demo__label">Two choices</span>
     <div class="hc-seg" role="tablist"><button class="hc-seg__item" role="tab" type="button" aria-selected="false">Day</button><button class="hc-seg__item" role="tab" type="button" aria-selected="true">Week</button></div></div>
-  <div class="demo__group demo__phone"><span class="demo__label">Schedule filters, with a count</span>
+  <div class="hc-demo__group hc-demo__phone"><span class="hc-demo__label">Schedule filters, with a count</span>
     <div class="hc-seg" role="tablist"><button class="hc-seg__item" role="tab" type="button" aria-selected="false">Requests<span class="hc-seg__count">2</span></button><button class="hc-seg__item" role="tab" type="button" aria-selected="true">Upcoming</button><button class="hc-seg__item" role="tab" type="button" aria-selected="false">Completed</button><button class="hc-seg__item" role="tab" type="button" aria-selected="false">Cancelled</button></div></div>
-  <div class="demo__group demo__phone"><span class="demo__label">Pressed and disabled</span>
+  <div class="hc-demo__group hc-demo__phone"><span class="hc-demo__label">Pressed and disabled</span>
     <div class="hc-seg" role="tablist"><button class="hc-seg__item" role="tab" type="button" aria-selected="true">Lesson</button><button class="hc-seg__item is-pressed" role="tab" type="button" aria-selected="false">Package</button><button class="hc-seg__item is-disabled" role="tab" type="button" aria-selected="false" disabled>Booking page</button></div></div>
 </div>
 </body>

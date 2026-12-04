@@ -313,6 +313,23 @@ class ComponentTests(unittest.TestCase):
         self.assertIn("Coach more. Chase less.", cover)
         self.assertIn("var(--font-display)", cover)
 
+    def test_previews_follow_the_contract(self):
+        # A component preview is one root element plus at most one script; the shared demo
+        # layout lives in bundle.css (hc-demo-*). Only the cover keeps its own <style>.
+        for comp in COMPONENTS:
+            html = self.preview(comp)
+            self.assertIsNone(re.search(r"<style\b", html, re.I), f"{comp}: <style> in preview")
+            body = [n for n in parse_html(html).descendants() if n.tag == "body"]
+            self.assertEqual(len(body), 1, comp)
+            roots = [c for c in body[0].children if c.tag != "script"]
+            self.assertEqual(len(roots), 1, f"{comp}: {len(roots)} root elements")
+            self.assertFalse(body[0].text, f"{comp}: loose text in body")
+            for cls in set(re.findall(r'class="([^"]*)"', html)):
+                for c in cls.split():
+                    if "demo" in c:
+                        self.assertTrue(c.startswith("hc-demo"), f"{comp}: {c}")
+                        self.assertIn("." + c.split("--")[0], (COMPONENTS_DIR / "bundle.css").read_text(encoding="utf-8"), c)
+
     def test_components_use_tokens_only(self):
         files = [COMPONENTS_DIR / "bundle.css"] + self.all_previews()
         for path in files:
