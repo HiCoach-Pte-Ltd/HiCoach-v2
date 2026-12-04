@@ -429,6 +429,22 @@ class ComponentTests(unittest.TestCase):
         self.assertNotIn("var(--emerald500)", " ".join(
             d.get("color", "") for d in rules.values()), "emerald text on light is emerald700")
 
+    def test_list_draws_dividers_between_rows(self):
+        # .hc-row resets its border, so the divider between rows in an .hc-list must win on
+        # specificity (more classes), not on source order alone.
+        def specificity(sel):
+            return len(re.findall(r"[.:\[]", re.sub(r"::[a-z-]+", "", sel)))
+
+        row_reset = max(specificity(s.strip()) for sel, body in bundle_rules()
+                        for s in sel.split(",") if s.strip() == ".hc-row" and "border" in decls(body))
+        dividers = [s.strip() for sel, body in bundle_rules() for s in sel.split(",")
+                    if s.strip().startswith(".hc-list") and ".hc-row + .hc-row" in s
+                    and decls(body).get("border-top") == "1px solid var(--line)"]
+        self.assertTrue(dividers, "a divider rule for rows in a list")
+        self.assertGreater(max(map(specificity, dividers)), row_reset)
+        preview = self.preview("ListRow")
+        self.assertRegex(preview, r'class="hc-list">\s*<button class="hc-row')
+
     def test_icons_are_line_svgs_never_emoji(self):
         emoji = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B50\u2B55]")
         for comp in COMPONENTS:

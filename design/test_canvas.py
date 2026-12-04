@@ -31,6 +31,14 @@ READY_MESSAGE = re.compile(
     r"Book your next lesson with me here: (hicoach\.app/\S+)")
 NAME_SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
 
+# Main.dc.html's rendered content height at 1280 px wide, so its canvas frame never clips it.
+# Re-measure after changing Main: render it in Chromium at a 1280 x 720 viewport (support.js
+# dropped, <x-dc>/<helmet> unwrapped) and read
+# document.querySelector('body > div').getBoundingClientRect().height. Measured 5 Dec 2026: 922.
+MAIN_CONTENT_HEIGHT = 922
+ROW_GAP = 120     # between Main's frame and the row's title note
+TITLE_ABOVE = 300  # the note sits this far above its row (at least 223)
+
 
 def index():
     return json.loads((CANVAS / "canvas.json").read_text(encoding="utf-8"))
@@ -114,20 +122,29 @@ class CanvasIndexTests(unittest.TestCase):
         self.assertEqual((main["x"], main["y"], main["w"]), (0, 0, 1280))
         self.assertEqual(main["expand"], "fill")
         self.assertEqual(main["page"], "coach-core")
+        self.assertLessEqual(MAIN_CONTENT_HEIGHT, main["h"], "Main's frame clips its content")
+        note_y = main["y"] + main["h"] + ROW_GAP
+        row_y = note_y + TITLE_ABOVE
         x = 0
         for name in JOURNEY_1:
             b = boards[name]
-            self.assertEqual((b["x"], b["y"], b["w"], b["h"]), (x, 1100, 390, 844), name)
+            self.assertEqual((b["x"], b["y"], b["w"], b["h"]), (x, row_y, 390, 844), name)
             self.assertEqual(b["page"], "coach-core", name)
             self.assertTrue(b.get("title"), name)
             self.assertNotIn("expand", b, name)
             x += 390 + 80
-        self.assertLess(main["y"] + main["h"], 1100 - 300, "Main ends above the row's title")
         notes = [n for n in index()["notes"].values() if n["text"] == "Journey 1 · New coach: first invite"]
         self.assertEqual(len(notes), 1)
         note = notes[0]
-        self.assertEqual((note["x"], note["y"], note["kind"]), (0, 1100 - 300, "title1"))
+        self.assertEqual((note["x"], note["y"], note["kind"]), (0, note_y, "title1"))
+        self.assertGreater(note["y"], main["y"] + main["h"], "the note is below Main")
+        self.assertGreaterEqual(row_y - note["y"], 223, "the note is at least 223 px above its row")
         self.assertEqual(note["maxW"], 6 * 390 + 5 * 80)
+
+    def test_main_preview_matches_frame(self):
+        props = re.search(r"data-props='([^']*)'", board_text("Main.dc.html")).group(1)
+        main = index()["boards"]["Main.dc.html"]
+        self.assertEqual(json.loads(props)["$preview"], {"width": main["w"], "height": main["h"]})
 
     def test_linked_boards_are_interactive(self):
         boards = index()["boards"]
@@ -233,6 +250,13 @@ class ArtboardTests(unittest.TestCase):
                     self.assertIn("alt", n.attrs, path.name)
                 if n.tag == "input":
                     self.assertTrue(n.attrs.get("id") or n.attrs.get("aria-label"), path.name)
+
+    def test_rows_use_the_system_divider(self):
+        for path in artboards():
+            for n in parse_html(path.read_text(encoding="utf-8")).descendants():
+                if "hc-row" in n.classes():
+                    self.assertNotRegex(n.attrs.get("style", ""), r"border(-top)?\s*:",
+                                        f"{path.name}: rows get their divider from hc-list")
 
     def test_links_and_files_resolve(self):
         for path in artboards():
