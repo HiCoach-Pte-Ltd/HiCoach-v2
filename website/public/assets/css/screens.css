@@ -151,6 +151,8 @@ html.screens-static .reel__item { scroll-snap-align: start; }
 .dr-av { flex: none; width: 2.3em; height: 2.3em; border-radius: 50%; display: grid; place-items: center; background: var(--hc-ink); color: var(--emerald-400);
   font: 600 .8em/1 var(--font-display); }
 .dr-av--b { background: var(--emerald-100); color: var(--emerald-800); }
+.device__screen :is(.dr-av, .dr-me) img { position: static; inset: auto; width: 100%; height: 100%; min-height: 0; max-width: none; border-radius: 50%;
+  padding: 0; object-fit: cover; display: block; transform: none; will-change: auto; background: none; box-shadow: none; }   /* a person's photo fills their circle, not the phone */
 .dr-who { display: grid; line-height: 1.2; min-width: 0; }
 .dr-who b { font: 600 .95em/1.2 var(--font-display); }
 .dr-who small { font-size: .75em; color: var(--hc-grey); }
