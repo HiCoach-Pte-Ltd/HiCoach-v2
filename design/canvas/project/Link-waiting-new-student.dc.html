@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Schedule: link waiting</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/hicoach/tokens.css">
+<link rel="stylesheet" href="ds/hicoach/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: var(--paper); font-family: var(--font-body); color: var(--ink)">
+  <header style="display: flex; flex-direction: column; gap: var(--space-12); padding: 48px var(--space-20) var(--space-12)">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-12)">
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+        <h1 class="title1" style="margin: 0">Schedule</h1>
+        <p class="caption" style="display: flex; align-items: center; gap: var(--space-4); margin: 0; color: var(--grey)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 14px; height: 14px; color: var(--emerald700)"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path><path d="m9 16 2 2 4-4"></path></svg><span>Google Calendar connected</span></p>
+      </div>
+      <div class="hc-seg" role="tablist" aria-label="View" style="flex: none; width: 144px"><button class="hc-seg__item" role="tab" aria-selected="true" type="button">Day</button><button class="hc-seg__item" role="tab" aria-selected="false" type="button">Week</button></div>
+    </div>
+    <div class="hc-seg" role="tablist" aria-label="Show" style="font-size: 15px"><button class="hc-seg__item" role="tab" aria-selected="false" type="button">Requests<span class="hc-seg__count">3</span></button><button class="hc-seg__item" role="tab" aria-selected="true" type="button">Upcoming</button><button class="hc-seg__item" role="tab" aria-selected="false" type="button">Completed</button><button class="hc-seg__item" role="tab" aria-selected="false" type="button">Cancelled</button></div>
+  </header>
+  <main style="display: flex; flex-direction: column; gap: var(--space-16); flex: 1 0 auto; padding: 0 var(--space-20)">
+    <div role="group" aria-label="Mon 14 to Sun 20 Dec" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-4)"><button type="button" data-role="day" aria-pressed="false" aria-label="Mon 14 Dec" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 0; border: 1px solid var(--paper); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer"><span class="caption" style="color: var(--grey)">Mon</span><span style="font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 700">14</span></button><button type="button" data-role="day" aria-pressed="false" aria-label="Tue 15 Dec" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 0; border: 1px solid var(--paper); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer"><span class="caption" style="color: var(--grey)">Tue</span><span style="font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 700">15</span></button><button type="button" data-role="day" aria-pressed="false" aria-label="Wed 16 Dec" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 0; border: 1px solid var(--paper); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer"><span class="caption" style="color: var(--grey)">Wed</span><span style="font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 700">16</span></button><button type="button" data-role="day" aria-pressed="true" aria-label="Thu 17 Dec" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 0; border: 1px solid var(--ink); border-radius: var(--radius-md); background: var(--ink); color: var(--paper); font: inherit; cursor: pointer"><span class="caption" style="color: var(--greyOnDark)">Thu</span><span style="font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 700">17</span></button><button type="button" data-role="day" aria-pressed="false" aria-label="Fri 18 Dec" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 0; border: 1px solid var(--paper); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer"><span class="caption" style="color: var(--grey)">Fri</span><span style="font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 700">18</span></button><button type="button" data-role="day" aria-pressed="false" aria-label="Sat 19 Dec" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 0; border: 1px solid var(--paper); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer"><span class="caption" style="color: var(--grey)">Sat</span><span style="font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 700">19</span></button><button type="button" data-role="day" aria-pressed="false" aria-label="Sun 20 Dec" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 0; border: 1px solid var(--paper); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer"><span class="caption" style="color: var(--grey)">Sun</span><span style="font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 700">20</span></button></div>
+    <section style="display: flex; flex-direction: column; gap: var(--space-8)" aria-labelledby="day-title">
+      <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-12)">
+        <h2 class="eyebrow" style="margin: 0; text-transform: uppercase; color: var(--grey)" id="day-title">Thu 17 Dec</h2>
+        <span class="caption" style="color: var(--grey)">2 lessons</span>
+      </div>
+      <article class="hc-lesson-card" tabindex="0">
+        <div class="hc-lesson-card__time"><span class="hc-lesson-card__start">5:00 pm</span><span class="hc-lesson-card__length">1 hr</span></div>
+        <div class="hc-lesson-card__body">
+          <p class="hc-lesson-card__who">New student</p>
+          <p class="hc-lesson-card__place"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg><span>Farrer Park Tennis Centre</span></p>
+        </div>
+        <div class="hc-lesson-card__meta"><span class="hc-lesson-card__status"><span class="hc-chip hc-chip--waiting-for-confirmation"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14"></path><path d="M5 2h14"></path><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"></path><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"></path></svg>Waiting for confirmation</span></span></div>
+      </article>
+      <article class="hc-lesson-card" tabindex="0">
+        <div class="hc-lesson-card__time"><span class="hc-lesson-card__start">6:00 pm</span><span class="hc-lesson-card__length">1 hr</span></div>
+        <div class="hc-lesson-card__body">
+          <p class="hc-lesson-card__who">Sarah Chen</p>
+          <p class="hc-lesson-card__place"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg><span>Condo court, Bukit Timah</span></p>
+        </div>
+        <div class="hc-lesson-card__meta"><span class="hc-lesson-card__status"><span class="hc-chip hc-chip--confirmed"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>Confirmed</span></span><span class="hc-series"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>Every Thu</span></div>
+      </article>
+      <p class="caption" style="display: flex; align-items: flex-start; gap: var(--space-8); margin: var(--space-4) 0 0; color: var(--grey)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; width: 16px; height: 16px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg><span>A lesson sent to a new student shows their name once they open the link and sign up.</span></p>
+    </section>
+  </main>
+  <nav class="hc-tabbar" aria-label="Main"><button class="hc-tabbar__item" type="button"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Home</span></button><button class="hc-tabbar__item" type="button" aria-current="page"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg><span>Schedule</span><span class="hc-tabbar__badge" aria-hidden="true">3</span><span class="hc-sr">, 3 requests waiting</span></button><button class="hc-tabbar__item" type="button"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span>Students</span></button><button class="hc-tabbar__item" type="button"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg><span>Messages</span><span class="hc-tabbar__badge" aria-hidden="true">2</span><span class="hc-sr">, 2 unread</span></button><button class="hc-tabbar__item" type="button"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg><span>Wallet</span></button></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

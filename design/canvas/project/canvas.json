@@ -151,6 +151,62 @@
       "h": 844,
       "page": "coach-core",
       "title": "Late cancellation · waive"
+    },
+    "Reschedule-pick.dc.html": {
+      "x": 0,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Reschedule · pick a free time"
+    },
+    "Reschedule-sent.dc.html": {
+      "x": 470,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Reschedule · requested, old time stands"
+    },
+    "New-lesson.dc.html": {
+      "x": 940,
+      "y": 6198,
+      "w": 390,
+      "h": 1892,
+      "page": "coach-core",
+      "title": "New lesson · filled in (full content height)"
+    },
+    "Link-share.dc.html": {
+      "x": 1410,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Lesson link · share on WhatsApp"
+    },
+    "Link-waiting.dc.html": {
+      "x": 1880,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Lesson link · waiting for Lisa Moh"
+    },
+    "Link-waiting-new-student.dc.html": {
+      "x": 2350,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Lesson link · new student, in the schedule"
+    },
+    "Link-confirmed.dc.html": {
+      "x": 2820,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Lesson link · confirmed"
     }
   },
   "order": [
@@ -169,7 +225,14 @@
     "Lesson-details.dc.html",
     "Series-edit-sheet.dc.html",
     "Cancel-reason-sheet.dc.html",
-    "Late-cancel-waive.dc.html"
+    "Late-cancel-waive.dc.html",
+    "Reschedule-pick.dc.html",
+    "Reschedule-sent.dc.html",
+    "New-lesson.dc.html",
+    "Link-share.dc.html",
+    "Link-waiting.dc.html",
+    "Link-waiting-new-student.dc.html",
+    "Link-confirmed.dc.html"
   ],
   "notes": {
     "journey-1": {
@@ -190,6 +253,13 @@
       "x": 0,
       "y": 3570,
       "text": "Schedule, lesson details and requests",
+      "kind": "title1",
+      "maxW": 3210
+    },
+    "links": {
+      "x": 0,
+      "y": 5898,
+      "text": "Reschedule and lesson links",
       "kind": "title1",
       "maxW": 3210
     }

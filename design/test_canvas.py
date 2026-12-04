@@ -32,7 +32,12 @@ SCHEDULE = [
 # the screens with the coach tab bar on the Schedule tab
 SCHEDULE_TABS = ["Schedule-week.dc.html", "Schedule-day.dc.html", "Requests.dc.html"]
 WAITING_REQUESTS = 3
-REQUIRED_BOARDS = ["Main.dc.html"] + JOURNEY_1 + HOME + SCHEDULE
+# Area 1, 1.6 and 1.7 (Task 6): reschedule, then a lesson created and sent as a link, in the row's order.
+LINKS = [
+    "Reschedule-pick.dc.html", "Reschedule-sent.dc.html", "New-lesson.dc.html", "Link-share.dc.html",
+    "Link-waiting.dc.html", "Link-waiting-new-student.dc.html", "Link-confirmed.dc.html",
+]
+REQUIRED_BOARDS = ["Main.dc.html"] + JOURNEY_1 + HOME + SCHEDULE + LINKS
 COACH_TABS = ["Home", "Schedule", "Students", "Messages", "Wallet"]
 
 SUPPORT_LINE = '<script src="./support.js"></script>'
@@ -186,6 +191,25 @@ class CanvasIndexTests(unittest.TestCase):
         sched = scheds[0]
         self.assertEqual((sched["x"], sched["y"], sched["kind"]), (0, sched_note_y, "title1"))
         self.assertEqual(sched["maxW"], 7 * 390 + 6 * 80)
+
+        # the reschedule and lesson-link row sits under the schedule row's tallest board
+        links_note_y = sched_row_y + max(boards[n]["h"] for n in SCHEDULE) + ROW_GAP
+        links_row_y = links_note_y + TITLE_ABOVE
+        x = 0
+        for name in LINKS:
+            b = boards[name]
+            self.assertEqual((b["x"], b["y"], b["w"]), (x, links_row_y, 390), name)
+            self.assertGreaterEqual(b["h"], 844, name)
+            self.assertEqual(b["page"], "coach-core", name)
+            self.assertTrue(b.get("title"), name)
+            self.assertNotIn("expand", b, name)
+            x += 390 + 80
+        links = [n for n in index()["notes"].values() if n["text"] == "Reschedule and lesson links"]
+        self.assertEqual(len(links), 1)
+        note = links[0]
+        self.assertEqual((note["x"], note["y"], note["kind"]), (0, links_note_y, "title1"))
+        self.assertGreaterEqual(links_row_y - note["y"], 223)
+        self.assertEqual(note["maxW"], 7 * 390 + 6 * 80)
 
     def test_rows_and_notes_do_not_overlap(self):
         idx = index()
@@ -635,6 +659,99 @@ class CopyTests(unittest.TestCase):
         self.assertLess(text.index("1 credit hour"), text.index("Waive late cancellation"),
                         "the result shows before confirming")
 
+    def test_reschedule_pick(self):
+        root = parse_html(board_text("Reschedule-pick.dc.html"))
+        days = [n for n in root.descendants() if n.attrs.get("data-role") == "day"]
+        self.assertEqual([d.attrs.get("aria-label") for d in days if d.attrs.get("aria-pressed") == "true"],
+                         ["Tue 15 Dec"], "the chosen day")
+        slots = [n for n in root.descendants() if n.attrs.get("data-role") == "slot"]
+        chosen = [s for s in slots if s.attrs.get("aria-pressed") == "true"]
+        self.assertEqual([s.all_text() for s in chosen], ["9:00 am Chosen"],
+                         "one slot selected, and it says so in a word, not by colour alone")
+        blocked = [s for s in slots if s.attrs.get("aria-disabled") == "true"]
+        self.assertTrue(blocked)
+        for s in blocked:
+            words = s.all_text().split(" ", 2)
+            self.assertEqual(len(words), 3, f"a blocked time says why in words: {s.all_text()!r}")
+        self.assertTrue([s for s in blocked if "Google Calendar" in s.all_text()])
+        primaries = [n for n in root.descendants() if "hc-btn--primary" in n.classes()]
+        self.assertEqual(len(primaries), 1)
+        self.assertRegex(primaries[0].all_text(), r"^Send")
+        text = visible("Reschedule-pick.dc.html")
+        self.assertIn("Sun 13 Dec, 8:00 am", text, "the booked time, which stands until Priya answers")
+
+    def test_reschedule_sent_keeps_the_original_time(self):
+        text = visible("Reschedule-sent.dc.html")
+        self.assertIn("Reschedule requested", text)
+        self.assertIn("Tue 15 Dec, 9:00 am", text, "the proposed time")
+        root = parse_html(board_text("Reschedule-sent.dc.html"))
+        when = [n for n in root.descendants() if n.attrs.get("data-role") == "when"]
+        self.assertEqual(len(when), 1)
+        self.assertIn("Sun 13 Dec, 8:00 am", when[0].all_text(), "the lesson is still at its booked time")
+        self.assertRegex(text, r"Sun 13 Dec, 8:00 am stands until Priya answers")
+        self.assertFalse([n for n in root.descendants() if n.attrs.get("role") == "dialog"],
+                         "a one-off lesson asks no series question")
+
+    def test_new_lesson(self):
+        root = parse_html(board_text("New-lesson.dc.html"))
+        tabs = [n for n in root.descendants() if n.attrs.get("role") == "tab"]
+        self.assertEqual([t.all_text() for t in tabs[:2]], ["Lesson", "Package"])
+        self.assertEqual(tabs[0].attrs.get("aria-selected"), "true")
+        text = visible("New-lesson.dc.html")
+        for part in ("Lisa Moh", "New student", "For a child", "Chloe", "Wed 16 Dec", "10:00 am",
+                     "Repeats", "Condo court, East Coast", "Leave it to the student", "Who books the court",
+                     "Title", "Note for Lisa", "Your private note", "S$80", "No travel fee"):
+            self.assertIn(part, text)
+        html = board_text("New-lesson.dc.html")
+        self.assertRegex(html, r'<label class="hc-field__label" for="[^"]+">Search your students</label>')
+        switches = {n.all_text().split(" ")[0]: n.attrs.get("aria-checked")
+                    for n in root.descendants() if n.attrs.get("role") == "switch"}
+        self.assertEqual(switches.get("Repeats"), "false", "Repeats is off and visible")
+        self.assertEqual(switches.get("For"), "true", "for a child is on")
+        primaries = [n for n in root.descendants() if "hc-btn--primary" in n.classes()]
+        self.assertEqual(len(primaries), 1)
+        self.assertLess(text.index("S$80"), text.index(primaries[0].all_text()), "price shown before sending")
+
+    def test_link_share(self):
+        text = visible("Link-share.dc.html")
+        root = parse_html(board_text("Link-share.dc.html"))
+        dialog = [n for n in root.descendants() if n.attrs.get("role") == "dialog"]
+        self.assertEqual(len(dialog), 1)
+        targets = [n for n in dialog[0].descendants() if n.attrs.get("data-role") == "share-target"]
+        self.assertGreaterEqual(len(targets), 3)
+        self.assertEqual(targets[0].all_text(), "WhatsApp", "WhatsApp first")
+        msg = [n for n in dialog[0].descendants() if n.attrs.get("data-role") == "message"][0].all_text()
+        self.assertTrue(msg.startswith("Hi Lisa,"), msg)
+        self.assertIn("lesson", msg)
+        self.assertRegex(msg, r"hicoach\.app/\S+")
+        self.assertIn("Wed 16 Dec", msg)
+
+    def test_link_waiting_names_who(self):
+        text = visible("Link-waiting.dc.html")
+        self.assertIn("Waiting for Lisa Moh to confirm", text)
+        self.assertIn("Waiting for confirmation", text, "the status chip")
+        self.assertNotRegex(text, r"Waiting for\s+to confirm")
+
+    def test_new_student_never_blank(self):
+        text = visible("Link-waiting-new-student.dc.html")
+        self.assertIn("New student", text)
+        self.assertIn("Waiting for confirmation", text)
+        self.assertNotRegex(text, r"Waiting for\s+to confirm", "never a blank name")
+        root = parse_html(board_text("Link-waiting-new-student.dc.html"))
+        cards = [n for n in root.descendants() if "hc-lesson-card" in n.classes()
+                 and "New student" in n.all_text()]
+        self.assertEqual(len(cards), 1)
+        who = [d.all_text() for d in cards[0].descendants() if "hc-lesson-card__who" in d.classes()]
+        self.assertEqual(who, ["New student"])
+
+    def test_link_confirmed(self):
+        text = visible("Link-confirmed.dc.html")
+        self.assertIn("Confirmed", text)
+        self.assertIn("Google Calendar", text)
+        self.assertIn("1 credit reserved from Lisa's package", text)
+        self.assertIn("Wed 16 Dec, 10:00 am", text)
+        self.assertNotIn("Waiting", text)
+
     def test_main_overview(self):
         text = visible("Main.dc.html")
         for n in range(1, 11):
@@ -645,7 +762,7 @@ class CopyTests(unittest.TestCase):
         hrefs = [n.attrs.get("href") for n in nodes("Main.dc.html") if n.tag == "a"]
         self.assertIn("SignIn.dc.html", hrefs)
         parts = {li.all_text().split()[0]: li.all_text() for li in nodes("Main.dc.html") if li.tag == "li"}
-        for drawn in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.8"):
+        for drawn in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"):
             self.assertIn("Drawn", parts[drawn], f"{drawn} is marked drawn")
 
 
