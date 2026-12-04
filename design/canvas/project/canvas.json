@@ -95,6 +95,62 @@
       "h": 844,
       "page": "coach-core",
       "title": "Home · new coach, day one"
+    },
+    "Schedule-week.dc.html": {
+      "x": 0,
+      "y": 3870,
+      "w": 390,
+      "h": 1908,
+      "page": "coach-core",
+      "title": "Schedule · week, 4 weeks (full content height)"
+    },
+    "Schedule-day.dc.html": {
+      "x": 470,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Schedule · day, today"
+    },
+    "Requests.dc.html": {
+      "x": 940,
+      "y": 3870,
+      "w": 390,
+      "h": 1107,
+      "page": "coach-core",
+      "title": "Requests · 3 waiting (full content height)"
+    },
+    "Lesson-details.dc.html": {
+      "x": 1410,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Lesson details · series lesson"
+    },
+    "Series-edit-sheet.dc.html": {
+      "x": 1880,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Series · this lesson or all later"
+    },
+    "Cancel-reason-sheet.dc.html": {
+      "x": 2350,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Cancel · reason and outcome"
+    },
+    "Late-cancel-waive.dc.html": {
+      "x": 2820,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Late cancellation · waive"
     }
   },
   "order": [
@@ -106,7 +162,14 @@
     "Invite-students.dc.html",
     "Invite-share.dc.html",
     "Home.dc.html",
-    "Home-new-coach.dc.html"
+    "Home-new-coach.dc.html",
+    "Schedule-week.dc.html",
+    "Schedule-day.dc.html",
+    "Requests.dc.html",
+    "Lesson-details.dc.html",
+    "Series-edit-sheet.dc.html",
+    "Cancel-reason-sheet.dc.html",
+    "Late-cancel-waive.dc.html"
   ],
   "notes": {
     "journey-1": {
@@ -122,6 +185,13 @@
       "text": "Home",
       "kind": "title1",
       "maxW": 860
+    },
+    "schedule": {
+      "x": 0,
+      "y": 3570,
+      "text": "Schedule, lesson details and requests",
+      "kind": "title1",
+      "maxW": 3210
     }
   },
   "designSystems": [
