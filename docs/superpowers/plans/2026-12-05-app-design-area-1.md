@@ -96,7 +96,7 @@
 
 ### Task 5: Schedule, lesson details and requests (spec 1.3, 1.4, 1.5)
 
-**Files:** `Schedule-week.dc.html` (4 weeks visible, series marks, holiday shading, calendar busy times shown blocked; filters Requests, Upcoming, Completed, Cancelled), `Schedule-day.dc.html`, `Requests.dc.html` (booking and reschedule requests; series accepted once), `Lesson-details.dc.html` (title, three notes, place and court, price and payment from the backend, actions), `Series-edit-sheet.dc.html` ("This lesson only" / "This and all later lessons"), `Cancel-reason-sheet.dc.html` (weather, the student asked, other; outcome shown before confirming); modify `canvas.json`, tests
+**Files:** `Schedule-week.dc.html` (4 weeks visible, series marks, holiday shading, calendar busy times shown blocked; filters Requests, Upcoming, Completed, Cancelled), `Schedule-day.dc.html`, `Requests.dc.html` (booking and reschedule requests; series accepted once), `Lesson-details.dc.html` (title, three notes, place and court, price and payment from the backend, actions), `Series-edit-sheet.dc.html` ("This lesson only" / "This and all later lessons"), `Cancel-reason-sheet.dc.html` (weather, the student asked, other; outcome shown before confirming), `Late-cancel-waive.dc.html` (a lesson the student cancelled inside the window, with "Waive late cancellation" and its result shown before confirming); modify `canvas.json`, tests
 
 - [ ] **Step 1: Write the failing tests:** extend `test_required_boards`; `test_note_on_card` (`Schedule-day.dc.html` shows a private note line on a lesson card); `test_series_choice_wording` (the sheet holds both choices verbatim).
 - [ ] **Step 2: Run** → FAIL. **Step 3: Write** the artboards. **Step 4: Run** → PASS.
@@ -112,10 +112,10 @@
 
 ### Task 7: Holidays and Google Calendar (spec 1.9, 1.10)
 
-**Files:** `Holiday-dates.dc.html`, `Holiday-review.dc.html` (affected lessons, each with how it will be handled and the coach's exception control; students who will be told; lessons inside the coach's cancellation window marked as such), `Holiday-done.dc.html` (series resume on {date}), `Calendar-connect.dc.html`; modify `canvas.json`, tests
+**Files:** `Holiday-dates.dc.html`, `Holiday-review.dc.html` (every lesson in the range, all to be cancelled, no per-lesson choice; students who will be told; lessons within 24 hours marked with the outcome the backend returns), `Holiday-done.dc.html` (series resume on {date}), `Calendar-connect.dc.html`; modify `canvas.json`, tests
 
 - [ ] **Step 1: Write the failing tests:** extend `test_required_boards`; `test_holiday_review_names_students_and_resume` (contains "will be told" and "resume").
-- [ ] **Step 2: Run** → FAIL. **Step 3: Write** the artboards (the exception control follows Joshua's answer on what an exception covers; until then it is a per-lesson choice "Cancel" / "Keep this lesson"). **Step 4: Run** → PASS.
+- [ ] **Step 2: Run** → FAIL. **Step 3: Write** the artboards (no "Keep this lesson" control anywhere). **Step 4: Run** → PASS.
 - [ ] **Step 5: Publish and commit:** `design: area 1 holidays and calendar`.
 
 ### Task 8: The four clickable journeys and the hand-over

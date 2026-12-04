@@ -167,8 +167,9 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
 - An invited student lands on that coach only (spec: deep links remember the coach).
 
 ### 1.9 Holidays (problem 7)
-- Coach sets a date range; the app lists the lessons it affects and the students who will be told;
-  confirm cancels those lessons and notifies the students; recurring series resume after the range.
+- Coach sets a date range; the app lists the lessons it will cancel (all of them) and the students who
+  will be told; confirm cancels those lessons and notifies the students; recurring series resume
+  after the range.
   **New**: the spec had student holidays only (Recurring lessons, "Holiday periods"); the coach
   version's rules are under "Coach holiday rules" below.
 
@@ -185,8 +186,8 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
 
 ## Decided in this conversation, not yet in the spec
 
-- Coach holidays that cancel affected lessons, notify the students and let series resume, under the
-  coach's own cancellation window (coach-set hours, default 24), with exceptions the coach can make.
+- Coach holidays that cancel every lesson in the range, notify the students and let series resume.
+- Coaches can waive the late-cancellation rule for a student who cancels inside the window.
 - Apple Pay and Google Pay wherever a student pays, not only on payment links.
 - Invited students never see other coaches, but can reach "Find a coach" if they look for it.
 - Invitations are the main way coaches bring students; the coach's setup path counts invites.
@@ -200,13 +201,25 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
 - The wording of empty states and the ready-made WhatsApp messages (brand voice; "lesson" always).
 - Where the setup path lives once done (it collapses to a small card, then disappears).
 
-## Coach holiday rules (Joshua, 5 Dec 2026)
+## Coach holiday rules (Joshua, 5 Dec 2026; penalty line proposed, to confirm)
 
-- A coach holiday uses the coach's cancellation window: the number of hours is set by the coach,
-  24 hours by default. Lessons further ahead than the window are cancelled with no penalty.
-- The coach can make exceptions. What an exception covers is being confirmed with Joshua (see the
-  conversation of 5 Dec 2026); the holiday screen (1.9) is designed so either reading fits: the coach
-  sees each affected lesson and can change how it is handled before confirming.
+- The coach sets a date range; every lesson inside it is cancelled. There is no per-lesson choice.
+- Students are notified with the dates and when their lessons resume; series pause and resume after
+  the range; the lessons leave both Google Calendars; the coach's availability is blocked for it.
+- A coach-cancelled lesson is never charged: holds are released and reserved credits return (spec:
+  Cancellations, "Coach cancels").
+- Penalty (proposed): the coach's own standard is the spec's fixed 24-hour rule for coach
+  cancellations, not the window the coach sets for students. Lessons more than 24 hours away: no
+  penalty. Lessons inside 24 hours: the student gets a full refund and the coach gets a penalty
+  point, as for any late coach cancellation.
+
+## Waiving a late cancellation (Joshua, 5 Dec 2026)
+
+- The coach sets the student cancellation window (hours, default 24). A coach can make an exception
+  for a student who cancels inside it: waiving the late-cancellation rule (proposed: the student
+  gets the lesson back as credits, as if they had cancelled in time; the coach's own refund tool,
+  spec "Coach-issued credit refunds", already allows this within 2 weeks).
+- In area 1 this is an action on a lesson the student cancelled late: "Waive late cancellation".
 
 ## Later areas (scope only)
 
