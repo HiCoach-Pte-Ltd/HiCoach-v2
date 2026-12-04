@@ -1,0 +1,25 @@
+{
+  "v": 3,
+  "layout": "files",
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-05T01:33:53+08:00"
+  },
+  "title": "HiCoach",
+  "namespace": "HiCoach",
+  "libraries": [],
+  "sections": {},
+  "groups": [],
+  "assetGroups": {},
+  "blobs": {},
+  "docs": {
+    "readme": "project/README.md",
+    "sections": []
+  },
+  "lastChange": {
+    "by": "Joshua",
+    "via": "Claude Code",
+    "at": "2026-12-05T01:33:53+08:00",
+    "note": "Foundations from docs/brand.md"
+  }
+}
