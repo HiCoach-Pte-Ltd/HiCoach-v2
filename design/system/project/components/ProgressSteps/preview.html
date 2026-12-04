@@ -1,0 +1,35 @@
+<!-- @dsCard group="Progress" height=471 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ProgressSteps</title>
+<style>
+  .demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }
+  .demo__group { display: flex; flex-direction: column; gap: var(--space-8); }
+  .demo__label { color: var(--grey); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .demo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+  .demo__phone { width: 100%; max-width: 390px; }
+  .demo__cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .demo__cap { color: var(--grey); font-size: 12px; font-weight: 500; line-height: 16px; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="demo__group demo__phone"><span class="demo__label">Coach setup, starts part-done</span>
+    <section class="hc-steps" aria-labelledby="setup-title">
+      <div class="hc-steps__head"><h3 class="hc-steps__title" id="setup-title">Get set up</h3><span class="hc-steps__count">2 of 6 done</span></div>
+      <div class="hc-steps__bar" role="progressbar" aria-valuemin="0" aria-valuemax="6" aria-valuenow="2" aria-label="Setup steps done"><span class="is-done"></span><span class="is-done"></span><span></span><span></span><span></span><span></span></div>
+      <ol class="hc-steps__list">
+        <li><button class="hc-steps__item is-done" type="button"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="hc-steps__name">Account</span><span class="hc-steps__state">Done</span></button></li>
+        <li><button class="hc-steps__item is-done" type="button"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="hc-steps__name">Sport</span><span class="hc-steps__state">Done</span></button></li>
+        <li><button class="hc-steps__item is-next" type="button"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></span><span class="hc-steps__name">Photo and showcase video</span><span class="hc-steps__state">Next</span><svg class="hc-icon hc-steps__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></li>
+        <li><button class="hc-steps__item " type="button"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5"/></svg></span><span class="hc-steps__name">Rate and packages</span><svg class="hc-icon hc-steps__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></li>
+        <li><button class="hc-steps__item " type="button"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span><span class="hc-steps__name">Weekly hours</span><svg class="hc-icon hc-steps__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></li>
+        <li><button class="hc-steps__item " type="button"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg></span><span class="hc-steps__name">Invite your students</span><svg class="hc-icon hc-steps__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></li>
+      </ol>
+    </section>
+  </div>
+</div>
+</body>
+</html>

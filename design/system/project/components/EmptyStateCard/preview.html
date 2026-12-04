@@ -1,0 +1,45 @@
+<!-- @dsCard group="Cards" height=788 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EmptyStateCard</title>
+<style>
+  .demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }
+  .demo__group { display: flex; flex-direction: column; gap: var(--space-8); }
+  .demo__label { color: var(--grey); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .demo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+  .demo__phone { width: 100%; max-width: 390px; }
+  .demo__cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .demo__cap { color: var(--grey); font-size: 12px; font-weight: 500; line-height: 16px; }
+  .demo__phone .hc-empty + .hc-empty { margin-top: var(--space-12); }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="demo__group demo__phone"><span class="demo__label">Each empty section shows its next step</span>
+    <section class="hc-empty">
+      <span class="hc-empty__icon"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+      <div class="hc-empty__words"><span class="hc-empty__eyebrow">Money coming in</span>
+        <h3 class="hc-empty__title">Your first lesson pays S$80 into your wallet</h3>
+        <p class="hc-empty__text">Send a lesson link to a student you already teach.</p></div>
+      <button class="hc-empty__action" type="button">Create a lesson link<svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </section>
+    <section class="hc-empty">
+      <span class="hc-empty__icon"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg></span>
+      <div class="hc-empty__words"><span class="hc-empty__eyebrow">Today</span>
+        <h3 class="hc-empty__title">Set your hours so students can book</h3>
+        <p class="hc-empty__text">Pick the days and times you teach. You can change them any time.</p></div>
+      <button class="hc-empty__action" type="button">Set your hours<svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </section>
+    <section class="hc-empty">
+      <span class="hc-empty__icon"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg></span>
+      <div class="hc-empty__words"><span class="hc-empty__eyebrow">Students</span>
+        <h3 class="hc-empty__title">Invite a student</h3>
+        <p class="hc-empty__text">Send your booking page on WhatsApp in one tap.</p></div>
+      <button class="hc-empty__action" type="button">Invite<svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </section>
+  </div>
+</div>
+</body>
+</html>

@@ -110,15 +110,40 @@ emerald accents; no staged stock smiles.
 
 ## Components
 
-The next task adds these, built from the tokens above.
+The components live in `components/`: one folder each, with a README (what it is, when to use it,
+its states) and a live preview. Their styles are in `components/bundle.css`, loaded after
+`tokens.css`; screens use the `hc-` names from there (`hc-btn hc-btn--primary`, `hc-lesson-card`,
+`hc-chip hc-chip--confirmed` and so on) and never restyle them with raw values.
+
+| Group | Components |
+| --- | --- |
+| Actions | Button (primary, secondary, Book pill) |
+| Status | StatusChip, SeriesMark |
+| Lessons | LessonCard |
+| Cards | CoachCard, EmptyStateCard |
+| Lists | ListRow |
+| Progress | ProgressSteps, MilestoneRow |
+| Navigation | TabBar, SegmentedControl |
+| Forms | TextField, PickerRow |
+| Overlays | BottomSheet |
+| People | Avatar, VerifiedBadge |
+
+Where `docs/brand.md` gives a component its own value, the component uses it rather than the
+nearest token:
 
 | Component | Spec |
 | --- | --- |
 | Primary button | Emerald 500 fill, Ink text 18px semibold, radius 13px, padding 14px |
 | Secondary button | Paper2 fill, 1px Line border, semibold text, radius 13px |
-| Compact "Book" pill | Emerald 500 fill, Ink text 13px semibold, padding 7x14px, radius 100px, tap area at least 44px |
+| Compact "Book" pill | Emerald 500 fill, Ink text 13px semibold, padding 7x14px, radius-pill (100px), tap area at least 44px |
 | Verified badge | 26px Emerald 500 circle seal, check stroke 3.4, "Verified Coach"; screen-reader label "Verified coach" |
-| Coach card | White, 1px Line, radius 18 to 22px; photo, name, sport · years, ★ rating, "From $X" (price in Sora; rating and price on one row) |
+| Coach card | 1px Line, radius-lg (20px, brand range 18 to 22px), card shadow; photo, name, sport · years, rating, "From S$X" (price in Sora; rating and price on one row) |
+| Cards and sheets | radius-lg (20px); inputs and picker rows radius-md (14px); status chips radius-sm (10px) |
+
+Brand.md asks for a white coach card; there is no white token, so cards use Paper with the
+Line border until a surface token is signed off.
 
 States for every interactive component: default, pressed (Emerald 600), disabled (Paper2 fill,
-Grey text), loading, focus ring (2px Emerald 700, web only).
+Grey text), loading, focus ring (2px Emerald 700, web only). Text sizes are relative, so larger
+system text makes components taller instead of clipping them. Status is never shown by colour
+alone: every chip carries its word and an icon.

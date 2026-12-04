@@ -1,0 +1,66 @@
+<!-- @dsCard group="Lessons" height=948 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LessonCard</title>
+<style>
+  .demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }
+  .demo__group { display: flex; flex-direction: column; gap: var(--space-8); }
+  .demo__label { color: var(--grey); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .demo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+  .demo__phone { width: 100%; max-width: 390px; }
+  .demo__cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .demo__cap { color: var(--grey); font-size: 12px; font-weight: 500; line-height: 16px; }
+  .demo__phone .hc-lesson-card + .hc-lesson-card { margin-top: var(--space-12); }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="demo__group demo__phone"><span class="demo__label">Series lesson with a private note</span>
+    <article class="hc-lesson-card" tabindex="0">
+      <div class="hc-lesson-card__time"><span class="hc-lesson-card__start">9:00 am</span><span class="hc-lesson-card__length">1 hr</span></div>
+      <div class="hc-lesson-card__body">
+        <p class="hc-lesson-card__who">Marcus Tan</p>
+        <p class="hc-lesson-card__place"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span>Bishan Sports Hall, court 3</span></p>
+        <p class="hc-lesson-card__note"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span><span class="hc-sr">Private note: </span>Second serve toss drifts right; film it from the side</span></p>
+      </div>
+      <div class="hc-lesson-card__meta"><span class="hc-lesson-card__status"><span class="hc-chip hc-chip--confirmed"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Confirmed</span></span><span class="hc-series"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>Every Sat</span></div>
+    </article>
+  </div>
+  <div class="demo__group demo__phone"><span class="demo__label">Long name, a child lesson</span>
+    <article class="hc-lesson-card" tabindex="0">
+      <div class="hc-lesson-card__time"><span class="hc-lesson-card__start">4:30 pm</span><span class="hc-lesson-card__length">1.5 hr</span></div>
+      <div class="hc-lesson-card__body">
+        <p class="hc-lesson-card__who">Alexander Tan-Wijaya (for Isabelle)</p>
+        <p class="hc-lesson-card__place"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span>Kallang Tennis Centre, court 5</span></p>
+        <p class="hc-lesson-card__note"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span><span class="hc-sr">Private note: </span>Bring the low-compression balls</span></p>
+      </div>
+      <div class="hc-lesson-card__meta"><span class="hc-lesson-card__status"><span class="hc-chip hc-chip--waiting-for-confirmation"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg>Waiting for confirmation</span></span></div>
+    </article>
+    <article class="hc-lesson-card" tabindex="0">
+      <div class="hc-lesson-card__time"><span class="hc-lesson-card__start">6:00 pm</span><span class="hc-lesson-card__length">1 hr</span></div>
+      <div class="hc-lesson-card__body">
+        <p class="hc-lesson-card__who">Ethan (Mrs Lim)</p>
+        <p class="hc-lesson-card__place"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span>Condo court, unit #12-04, East Coast</span></p>
+        
+      </div>
+      <div class="hc-lesson-card__meta"><span class="hc-lesson-card__status"><span class="hc-chip hc-chip--reschedule-requested"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg>Reschedule requested</span></span><span class="hc-series"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>Every Tue</span></div>
+    </article>
+  </div>
+  <div class="demo__group demo__phone"><span class="demo__label">Text at 130%: the card grows</span>
+    <div style="font-size: 130%">
+    <article class="hc-lesson-card" tabindex="0">
+      <div class="hc-lesson-card__time"><span class="hc-lesson-card__start">10:30 am</span><span class="hc-lesson-card__length">1 hr</span></div>
+      <div class="hc-lesson-card__body">
+        <p class="hc-lesson-card__who">Alexander Tan-Wijaya (for Isabelle)</p>
+        <p class="hc-lesson-card__place"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span>Kallang Tennis Centre, court 5</span></p>
+        <p class="hc-lesson-card__note"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span><span class="hc-sr">Private note: </span>Footwork ladder first, then cross-court rallies</span></p>
+      </div>
+      <div class="hc-lesson-card__meta"><span class="hc-lesson-card__status"><span class="hc-chip hc-chip--reschedule-requested"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg>Reschedule requested</span></span><span class="hc-series"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>Every Sat</span></div>
+    </article>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!-- @dsCard group="People" height=156 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VerifiedBadge</title>
+<style>
+  .demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }
+  .demo__group { display: flex; flex-direction: column; gap: var(--space-8); }
+  .demo__label { color: var(--grey); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .demo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+  .demo__phone { width: 100%; max-width: 390px; }
+  .demo__cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .demo__cap { color: var(--grey); font-size: 12px; font-weight: 500; line-height: 16px; }
+  .verified-demo-name { font-family: var(--font-display); font-size: 18px; font-weight: 600; letter-spacing: -0.01em; margin-right: -6px; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="demo__group"><span class="demo__label">Badge</span>
+    <div class="demo__row"><span class="hc-verified" role="img" aria-label="Verified coach"><svg class="hc-verified__seal" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13"/><path d="M8 13.4l3.4 3.3L18.2 9.8"/></svg><span aria-hidden="true">Verified Coach</span></span></div></div>
+  <div class="demo__group"><span class="demo__label">Inline, beside a name</span>
+    <div class="demo__row"><span class="verified-demo-name">Daniel Reyes</span><span class="hc-verified hc-verified--inline" role="img" aria-label="Verified coach"><svg class="hc-verified__seal" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13"/><path d="M8 13.4l3.4 3.3L18.2 9.8"/></svg></span></div></div>
+</div>
+</body>
+</html>

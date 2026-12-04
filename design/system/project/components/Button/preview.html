@@ -1,0 +1,43 @@
+<!-- @dsCard group="Actions" height=608 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Button</title>
+<style>
+  .demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }
+  .demo__group { display: flex; flex-direction: column; gap: var(--space-8); }
+  .demo__label { color: var(--grey); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .demo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+  .demo__phone { width: 100%; max-width: 390px; }
+  .demo__cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .demo__cap { color: var(--grey); font-size: 12px; font-weight: 500; line-height: 16px; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="demo__group"><span class="demo__label">Primary</span>
+    <div class="demo__row"><div class="demo__cell"><button class="hc-btn hc-btn--primary" type="button">Send lesson link</button><span class="demo__cap">Default</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--primary is-pressed" type="button">Send lesson link</button><span class="demo__cap">Pressed</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--primary" type="button" disabled>Send lesson link</button><span class="demo__cap">Disabled</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--primary is-loading" type="button" aria-busy="true"><svg class="hc-icon hc-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Sending</button><span class="demo__cap">Loading</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--primary is-focus" type="button">Send lesson link</button><span class="demo__cap">Focus (web)</span></div></div></div>
+  <div class="demo__group"><span class="demo__label">Secondary</span>
+    <div class="demo__row"><div class="demo__cell"><button class="hc-btn hc-btn--secondary" type="button">Message</button><span class="demo__cap">Default</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--secondary is-pressed" type="button">Message</button><span class="demo__cap">Pressed</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--secondary" type="button" disabled>Message</button><span class="demo__cap">Disabled</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--secondary is-loading" type="button" aria-busy="true"><svg class="hc-icon hc-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Opening</button><span class="demo__cap">Loading</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--secondary is-focus" type="button">Message</button><span class="demo__cap">Focus (web)</span></div></div></div>
+  <div class="demo__group"><span class="demo__label">Book pill</span>
+    <div class="demo__row"><div class="demo__cell"><button class="hc-btn hc-btn--pill" type="button">Book</button><span class="demo__cap">Default</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--pill is-pressed" type="button">Book</button><span class="demo__cap">Pressed</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--pill" type="button" disabled>Book</button><span class="demo__cap">Disabled</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--pill is-loading" type="button" aria-busy="true"><svg class="hc-icon hc-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Book</button><span class="demo__cap">Loading</span></div>
+<div class="demo__cell"><button class="hc-btn hc-btn--pill is-focus" type="button">Book</button><span class="demo__cap">Focus (web)</span></div></div></div>
+  <div class="demo__group demo__phone"><span class="demo__label">Full width, on a phone</span>
+    <button class="hc-btn hc-btn--primary hc-btn--block" type="button">Book a lesson</button>
+    <button class="hc-btn hc-btn--secondary hc-btn--block" type="button">Cancel lesson</button>
+  </div>
+</div>
+</body>
+</html>
