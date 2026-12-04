@@ -157,7 +157,11 @@ html.screens-static .reel__item { scroll-snap-align: start; }
 .dr-pill { margin-left: auto; padding: .45em .9em; border-radius: 99px; background: var(--emerald-500); color: var(--hc-ink); font: 600 .78em/1 var(--font-display);
   box-shadow: 0 0 0 .35em color-mix(in oklab, var(--emerald-500) 30%, transparent); }
 .dr-thread { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: .6em; padding: .9em 1em; overflow: hidden; }
-.dr-thread--dim { opacity: .45; justify-content: flex-start; }
+.dr-thread > * { flex-shrink: 0; }   /* a full chat scrolls its oldest messages off the top; nothing is squeezed */
+.dr-thread--dim { opacity: .45; }
+/* the open-times sheet takes its own room at the foot, so the newest messages sit just above it and older ones fill up to the top */
+.drawn:has(> .dr-sheet) .dr-sheet { position: relative; margin-top: -1.3em; }
+.drawn:has(> .dr-sheet) .dr-thread { padding-bottom: 2.4em; }
 .dr-stamp { align-self: center; font-size: .72em; color: var(--hc-grey); }
 .dr-stamp--end { align-self: flex-end; margin-top: .3em; }
 .dr-msg { max-width: 82%; padding: .6em .8em; border-radius: 1em 1em 1em .3em; background: white; border: 1px solid var(--hc-line); font-size: .88em; }
