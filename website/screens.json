@@ -2,7 +2,7 @@
   "note": "Screens on hicoach.app. Replace one with: python3 website/tools/screens.py add <slot> <image> --source ...",
   "screens": {
     "coach-home": {
-      "source": "Screen Specs mockup (Dec 2026), 05·01",
+      "source": "Screen Specs mockup (Dec 2026), 05·01; sport shown as tennis (Dec 2026); photos generated with Higgsfield Soul 2.0 (Dec 2026)",
       "alt": "HiCoach coach home: this month's earnings, upcoming lessons and two lesson requests",
       "size": [
         750,
@@ -10,7 +10,7 @@
       ]
     },
     "coach-profile": {
-      "source": "Screen Specs mockup (Dec 2026), 07·04",
+      "source": "Screen Specs mockup (Dec 2026), 07·04; sport shown as tennis (Dec 2026); photos generated with Higgsfield Soul 2.0 (Dec 2026)",
       "alt": "A coach's own profile in HiCoach: rating, lessons taught, earnings and availability",
       "size": [
         750,
@@ -18,7 +18,7 @@
       ]
     },
     "coach-schedule": {
-      "source": "Screen Specs mockup (Dec 2026), 06·01",
+      "source": "Screen Specs mockup (Dec 2026), 06·01; photos generated with Higgsfield Soul 2.0 (Dec 2026)",
       "alt": "The coach's schedule: this week's upcoming lessons, day by day",
       "size": [
         750,
@@ -26,7 +26,7 @@
       ]
     },
     "coach-requests": {
-      "source": "Screen Specs mockup (Dec 2026), 06·02",
+      "source": "Screen Specs mockup (Dec 2026), 06·02; sport shown as tennis (Dec 2026); photos generated with Higgsfield Soul 2.0 (Dec 2026)",
       "alt": "Pending lesson requests, each with Accept and Decline",
       "size": [
         750,
@@ -50,7 +50,7 @@
       ]
     },
     "coach-students": {
-      "source": "Screen Specs mockup (Dec 2026), 12·01",
+      "source": "Screen Specs mockup (Dec 2026), 12·01; photos generated with Higgsfield Soul 2.0 (Dec 2026)",
       "alt": "The coach's students with packages, credit hours left and low-credit alerts",
       "size": [
         750,
@@ -66,7 +66,7 @@
       ]
     },
     "coach-chat": {
-      "source": "Screen Specs mockup (Dec 2026), 17 (16·01, coach view)",
+      "source": "Screen Specs mockup (Dec 2026), 17 (16·01, coach view); photos generated with Higgsfield Soul 2.0 (Dec 2026)",
       "alt": "A chat between a coach and a student about their next lesson",
       "size": [
         750,
@@ -74,7 +74,7 @@
       ]
     },
     "student-book": {
-      "source": "Screen Specs mockup (Dec 2026), 08·01",
+      "source": "Screen Specs mockup (Dec 2026), 08·01; sport shown as tennis (Dec 2026); photos generated with Higgsfield Soul 2.0 (Dec 2026)",
       "alt": "A student booking a lesson: lesson type, duration, date and open times",
       "size": [
         750,
@@ -82,7 +82,7 @@
       ]
     },
     "student-confirm": {
-      "source": "Screen Specs mockup (Dec 2026), 08·03",
+      "source": "Screen Specs mockup (Dec 2026), 08·03; sport shown as tennis (Dec 2026); photos generated with Higgsfield Soul 2.0 (Dec 2026)",
       "alt": "Confirming a booking: lesson details, location and card payment",
       "size": [
         750,
@@ -90,7 +90,7 @@
       ]
     },
     "student-paid": {
-      "source": "Screen Specs mockup (Dec 2026), 08·07",
+      "source": "Screen Specs mockup (Dec 2026), 08·07; sport shown as tennis (Dec 2026); photos generated with Higgsfield Soul 2.0 (Dec 2026)",
       "alt": "Payment successful, waiting for the coach to confirm the lesson",
       "size": [
         750,
@@ -98,7 +98,7 @@
       ]
     },
     "student-bookings": {
-      "source": "Screen Specs mockup (Dec 2026), 15·02",
+      "source": "Screen Specs mockup (Dec 2026), 15·02; sport shown as tennis (Dec 2026); photos generated with Higgsfield Soul 2.0 (Dec 2026)",
       "alt": "A student's upcoming lessons with Reschedule and Cancel",
       "size": [
         750,
@@ -106,7 +106,7 @@
       ]
     },
     "student-packages": {
-      "source": "Screen Specs mockup (Dec 2026), 10·03",
+      "source": "Screen Specs mockup (Dec 2026), 10·03; sport shown as tennis (Dec 2026)",
       "alt": "A coach's packages as a student sees them, with savings and Buy Package",
       "size": [
         750,

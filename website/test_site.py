@@ -70,6 +70,46 @@ class SiteTest(unittest.TestCase):
         self.assertIn('App Store is a service mark of Apple Inc.', html)
         self.assertIn('Google Play and the Google Play logo are trademarks of Google LLC.', html)
 
+    # HiCoach shows tennis lessons only for now: no other sport in the pages or in the app screens
+    OTHER_SPORTS = re.compile(r'badminton|squash|shuttle', re.I)
+
+    def test_pages_show_only_tennis(self):
+        for name in PAGES:
+            self.assertIsNone(self.OTHER_SPORTS.search(read(name)), name)
+
+    @unittest.skipIf(shutil.which('tesseract') is None, 'tesseract is not installed')
+    def test_screens_show_only_tennis(self):
+        from PIL import Image
+        screens = os.path.join(PUBLIC, 'assets', 'screens')
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in sorted(os.listdir(screens)):
+                im = Image.open(os.path.join(screens, f)).convert('L')
+                im = im.resize((im.width * 2, im.height * 2))
+                png = os.path.join(tmp, 'screen.png')
+                im.save(png)
+                text = subprocess.run(['tesseract', png, '-'], capture_output=True, text=True).stdout
+                self.assertIsNone(self.OTHER_SPORTS.search(text), f'{f}: {self.OTHER_SPORTS.search(text)}')
+
+    def test_drawn_screens_show_photos_not_initials(self):
+        html = read('index.html')
+        avatars = re.findall(r'<span class="dr-(?:av|me)[^"]*">(.*?)</span>', html)
+        self.assertGreaterEqual(len(avatars), 7)
+        for inner in avatars:
+            src = re.search(r'<img src="(/assets/img/people/[a-z-]+\.webp)"', inner)
+            self.assertIsNotNone(src, f'an avatar shows "{inner}" instead of a photo')
+            self.assertTrue(os.path.exists(os.path.join(PUBLIC, src.group(1).lstrip('/'))), src.group(1))
+
+    def test_lesson_photo_boxes_are_filled(self):
+        # the striped grey "action photo" placeholders in these screens now hold lesson photos
+        from PIL import Image, ImageStat
+        boxes = {'coach-requests': (328, 768), 'coach-schedule': (527, 968), 'student-bookings': (381, 821, 1262, 1702)}
+        for slot, tops in boxes.items():
+            im = Image.open(os.path.join(PUBLIC, 'assets', 'screens', slot + '.webp')).convert('RGB')
+            for top in tops:
+                box = im.crop((70, top + 12, 190, top + 132))
+                saturation = ImageStat.Stat(box.convert('HSV')).mean[1]
+                self.assertGreater(saturation, 40, f'{slot} at y={top} still looks like a grey placeholder')
+
     def test_retired_and_unbacked_copy_stays_off(self):
         banned = [
             'Find better coaches. Train smarter.', 'The smarter way to book sports coaching.',
