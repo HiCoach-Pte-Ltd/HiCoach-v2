@@ -57,6 +57,19 @@ class SiteTest(unittest.TestCase):
             html = re.sub(r'<meta name="theme-color" content="#[0-9A-Fa-f]{6}">', '', read(name))
             self.assertIsNone(re.search(r'#[0-9A-Fa-f]{6}\b', html), name)
 
+    def test_store_links_use_the_official_badges(self):
+        # Apple and Google require their own badge artwork for store links, unaltered, with their trademark notice
+        html = read('get.html')
+        for store, badge, alt in [('https://apps.apple.com/', 'app-store.svg', 'Download on the App Store'),
+                                  ('https://play.google.com/', 'google-play.svg', 'Get it on Google Play')]:
+            link = re.search(r'<a class="store-badge" href="' + re.escape(store) + r'[^"]*"[^>]*>\s*<img src="/assets/img/stores/'
+                             + re.escape(badge) + r'" alt="' + re.escape(alt) + '"', html)
+            self.assertIsNotNone(link, f'get.html: no {badge} badge linking to {store}')
+            self.assertTrue(os.path.exists(os.path.join(PUBLIC, 'assets/img/stores', badge)), badge)
+        self.assertNotRegex(html, r'class="btn[^"]*" href="https://(apps\.apple|play\.google)', 'get.html: a plain button still links to a store')
+        self.assertIn('App Store is a service mark of Apple Inc.', html)
+        self.assertIn('Google Play and the Google Play logo are trademarks of Google LLC.', html)
+
     def test_retired_and_unbacked_copy_stays_off(self):
         banned = [
             'Find better coaches. Train smarter.', 'The smarter way to book sports coaching.',
