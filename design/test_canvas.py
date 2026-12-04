@@ -37,7 +37,13 @@ LINKS = [
     "Reschedule-pick.dc.html", "Reschedule-sent.dc.html", "New-lesson.dc.html", "Link-share.dc.html",
     "Link-waiting.dc.html", "Link-waiting-new-student.dc.html", "Link-confirmed.dc.html",
 ]
-REQUIRED_BOARDS = ["Main.dc.html"] + JOURNEY_1 + HOME + SCHEDULE + LINKS
+# Area 1, 1.9 and 1.10 (Task 7): a coach holiday (dates, review, the short-notice variant, done),
+# then connecting Google Calendar, in the row's order.
+HOLIDAYS = [
+    "Holiday-dates.dc.html", "Holiday-review.dc.html", "Holiday-review-short-notice.dc.html",
+    "Holiday-done.dc.html", "Calendar-connect.dc.html",
+]
+REQUIRED_BOARDS = ["Main.dc.html"] + JOURNEY_1 + HOME + SCHEDULE + LINKS + HOLIDAYS
 COACH_TABS = ["Home", "Schedule", "Students", "Messages", "Wallet"]
 
 SUPPORT_LINE = '<script src="./support.js"></script>'
@@ -234,6 +240,28 @@ class CanvasIndexTests(unittest.TestCase):
         self.assertEqual((note["x"], note["y"], note["kind"]), (0, links_note_y, "title1"))
         self.assertGreaterEqual(links_row_y - note["y"], 223)
         self.assertEqual(note["maxW"], 7 * 390 + 6 * 80)
+
+        # the holidays and calendar row sits under the links row's tallest board (New-lesson)
+        hol_note_y = links_row_y + max(boards[n]["h"] for n in LINKS) + ROW_GAP
+        hol_row_y = hol_note_y + TITLE_ABOVE
+        self.assertEqual((hol_note_y, hol_row_y), (8210, 8510))
+        x = 0
+        for name in HOLIDAYS:
+            b = boards[name]
+            self.assertEqual((b["x"], b["y"], b["w"]), (x, hol_row_y, 390), name)
+            self.assertGreaterEqual(b["h"], 844, name)
+            self.assertEqual(b["page"], "coach-core", name)
+            self.assertTrue(b.get("title"), name)
+            self.assertNotIn("expand", b, name)
+            x += 390 + 80
+        self.assertEqual(boards["Holiday-review-short-notice.dc.html"]["title"],
+                         "Holiday review · if set at short notice (variant, full content height)")
+        hols = [n for n in index()["notes"].values() if n["text"] == "Holidays and Google Calendar"]
+        self.assertEqual(len(hols), 1)
+        note = hols[0]
+        self.assertEqual((note["x"], note["y"], note["kind"]), (0, hol_note_y, "title1"))
+        self.assertGreaterEqual(hol_row_y - note["y"], 223)
+        self.assertEqual(note["maxW"], 5 * 390 + 4 * 80)
 
     def test_rows_and_notes_do_not_overlap(self):
         idx = index()
@@ -796,6 +824,135 @@ class CopyTests(unittest.TestCase):
         root = parse_html(board_text("Link-waiting-new-student.dc.html"))
         for c in (n for n in root.descendants() if "hc-lesson-card__start" in n.classes()):
             self.assertTrue(inside_hours(hours, "Thu", c.all_text()), f"Thu {c.all_text()}")
+        # the lessons a holiday cancels: each review lists at least one, and every one is inside the hours
+        for name in ("Holiday-review.dc.html", "Holiday-review-short-notice.dc.html"):
+            found = re.findall(r"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} Dec, (\d{1,2}:\d{2} [ap]m)", visible(name))
+            self.assertTrue(found, f"{name}: lesson times")
+            for day, start in found:
+                self.assertTrue(inside_hours(hours, day, start), f"{name}: {day} {start} is outside the hours")
+
+    # ---- 1.9 Holidays and 1.10 Google Calendar (Task 7) ----
+
+    @staticmethod
+    def holiday_lessons(name):
+        return [n for n in nodes(name) if n.attrs.get("data-role") == "holiday-lesson"]
+
+    def test_holiday_dates(self):
+        root = parse_html(board_text("Holiday-dates.dc.html"))
+        dates = [n for n in root.descendants() if n.attrs.get("data-role") == "date"]
+        self.assertGreaterEqual(len(dates), 28, "a month to pick from")
+        chosen = [d.attrs.get("aria-label", "") for d in dates if d.attrs.get("aria-pressed") == "true"]
+        self.assertEqual([c.split(",")[0] for c in chosen], ["Thu 24 Dec", "Fri 25 Dec", "Sat 26 Dec", "Sun 27 Dec"])
+        self.assertIn("first day", chosen[0])
+        self.assertIn("last day", chosen[-1])
+        text = visible("Holiday-dates.dc.html")
+        self.assertIn("Thu 24 – Sun 27 Dec", text, "the range in words")
+        self.assertIn("Holiday", text, "the shaded range is labelled, not colour alone")
+        count = [n.all_text() for n in root.descendants() if n.attrs.get("data-role") == "count"]
+        self.assertEqual(count, ["2 lessons fall in these dates"])
+        primaries = [n for n in root.descendants() if "hc-btn--primary" in n.classes()]
+        self.assertEqual(len(primaries), 1)
+        self.assertLess(text.index(count[0]), text.index(primaries[0].all_text()), "the count before continuing")
+
+    def test_holiday_review_names_students_and_resume(self):
+        text = visible("Holiday-review.dc.html")
+        self.assertIn("will be told", text)
+        self.assertIn("resume", text)
+        told = [n.all_text() for n in nodes("Holiday-review.dc.html") if n.attrs.get("data-role") == "told"]
+        self.assertEqual(len(told), 2)
+        self.assertIn("Sarah Chen", told[0])
+        self.assertIn("Thu 31 Dec", told[0])
+        self.assertIn("Lisa", told[1])
+        self.assertIn("Sat 2 Jan", told[1])
+
+    def test_holiday_review(self):
+        name = "Holiday-review.dc.html"
+        text = visible(name)
+        self.assertIn("Thu 24 – Sun 27 Dec", text)
+        rows = self.holiday_lessons(name)
+        self.assertEqual(len(rows), 2, "every confirmed lesson in the range")
+        sarah, chloe = (r.all_text() for r in rows)
+        self.assertIn("Sarah Chen", sarah)
+        self.assertIn("Thu 24 Dec, 6:00 pm", sarah)
+        self.assertIn("isn't charged", sarah, "card: never charged")
+        self.assertIn("Chloe (Lisa Moh)", chloe)
+        self.assertIn("Sat 26 Dec, 11:00 am", chloe)
+        self.assertRegex(chloe, r"1 credit goes back to Lisa's package", "credits: the reserved credit returns")
+        for r in rows:
+            self.assertNotRegex(r.all_text(), r"(?i)within 24 hours")
+        self.assertIn("No penalty: every lesson is more than 24 hours away", text)
+        self.assertIn("Google Calendar", text)
+        self.assertRegex(text, r"hours are blocked")
+        self.assertNotIn("penalty point", text)
+        self.assertFalse([n for n in nodes(name) if n.attrs.get("role") in ("radio", "checkbox", "switch")
+                          or n.tag in ("input", "select")], "no per-lesson choice")
+        for r in rows:
+            self.assertFalse([d for d in r.descendants() if d.tag in ("button", "a")], "a lesson row offers no choice")
+        self.assert_destructive_confirm(name, "Set holiday and cancel 2 lessons", "No penalty")
+
+    def assert_destructive_confirm(self, name, label, before):
+        confirm = [n for n in nodes(name) if n.attrs.get("data-role") == "confirm"]
+        self.assertEqual([c.all_text() for c in confirm], [label])
+        self.assertNotIn("hc-btn--primary", confirm[0].classes(), "destructive, not primary")
+        self.assertIn("var(--danger)", confirm[0].attrs.get("style", ""))
+        self.assertFalse([n for n in nodes(name) if "hc-btn--primary" in n.classes()])
+        text = visible(name)
+        self.assertLess(text.index(before), text.index(label), "the outcome before confirming")
+
+    def test_no_keep_this_lesson(self):
+        for path in artboards():
+            self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?i)keep this lesson", path.name)
+
+    def test_short_notice_variant_marks_one_lesson(self):
+        name = "Holiday-review-short-notice.dc.html"
+        text = visible(name)
+        self.assertIn("Mon 14 – Wed 16 Dec", text)
+        rows = self.holiday_lessons(name)
+        self.assertEqual(len(rows), 2)
+        within = [r.all_text() for r in rows if re.search(r"(?i)within 24 hours", r.all_text())]
+        self.assertEqual(len(within), 1, "exactly one lesson within 24 hours")
+        ravi = within[0]
+        self.assertIn("Ravi Nair", ravi)
+        self.assertIn("Mon 14 Dec, 7:00 pm", ravi)
+        self.assertIn("Ravi gets the lesson back as 1 credit hour", ravi)
+        self.assertIn("You get 1 penalty point", ravi)
+        self.assertNotRegex(ravi, r"(?i)card", "no card-paid lesson inside 24 hours (open question)")
+        chloe = [r.all_text() for r in rows if r.all_text() != ravi][0]
+        self.assertIn("Chloe (Lisa Moh)", chloe)
+        self.assertIn("Wed 16 Dec, 8:00 am", chloe)
+        self.assertIn("1 credit goes back to Lisa's package", chloe)
+        self.assertRegex(chloe, r"(?i)no penalty")
+        self.assertEqual(text.count("penalty point"), 1)
+        self.assertIn("will be told", text)
+        self.assertIn("Mon 21 Dec", text, "Ravi's series resumes after the range")
+        self.assertFalse([n for n in nodes(name) if n.attrs.get("role") in ("radio", "checkbox", "switch")])
+        self.assert_destructive_confirm(name, "Set holiday and cancel 2 lessons", "You get 1 penalty point")
+
+    def test_holiday_done(self):
+        text = visible("Holiday-done.dc.html")
+        for part in ("Holiday set", "Thu 24 – Sun 27 Dec", "2 lessons cancelled",
+                     "Sarah Chen and Lisa Moh have been told", "resume", "Thu 31 Dec", "Sat 2 Jan",
+                     "Google Calendar"):
+            self.assertIn(part, text)
+        self.assertRegex(text, r"hours are blocked")
+        primaries = [n for n in nodes("Holiday-done.dc.html") if "hc-btn--primary" in n.classes()]
+        self.assertEqual(len(primaries), 1)
+        self.assertRegex(primaries[0].all_text(), r"(?i)schedule")
+
+    def test_calendar_connect(self):
+        text = visible("Calendar-connect.dc.html")
+        for does in ("Adds confirmed lessons", "Deletes cancelled lessons", "Moves rescheduled lessons",
+                     "Reads your busy times"):
+            self.assertIn(does, text)
+        self.assertRegex(text, r"(?i)students can't book")
+        primaries = [n for n in nodes("Calendar-connect.dc.html") if "hc-btn--primary" in n.classes()]
+        self.assertEqual([p.all_text() for p in primaries], ["Connect Google Calendar"])
+        buttons = [n.all_text() for n in nodes("Calendar-connect.dc.html") if n.tag in ("button", "a")]
+        self.assertTrue([b for b in buttons if "Apple Calendar" in b], "Apple Calendar on this iPhone")
+        self.assertRegex(text, r"(?i)later in settings")
+        self.assertNotIn("@", text, "no invented email address")
+        self.assertLess(text.index("Reads your busy times"), text.index("Connect Google Calendar"),
+                        "what HiCoach does, before connecting")
 
     def test_main_overview(self):
         text = visible("Main.dc.html")
@@ -807,7 +964,7 @@ class CopyTests(unittest.TestCase):
         hrefs = [n.attrs.get("href") for n in nodes("Main.dc.html") if n.tag == "a"]
         self.assertIn("SignIn.dc.html", hrefs)
         parts = {li.all_text().split()[0]: li.all_text() for li in nodes("Main.dc.html") if li.tag == "li"}
-        for drawn in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"):
+        for drawn in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10"):
             self.assertIn("Drawn", parts[drawn], f"{drawn} is marked drawn")
 
 

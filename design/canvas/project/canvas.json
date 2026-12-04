@@ -207,6 +207,46 @@
       "h": 844,
       "page": "coach-core",
       "title": "Lesson link · confirmed"
+    },
+    "Holiday-dates.dc.html": {
+      "x": 0,
+      "y": 8510,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Holiday · pick the dates"
+    },
+    "Holiday-review.dc.html": {
+      "x": 470,
+      "y": 8510,
+      "w": 390,
+      "h": 1045,
+      "page": "coach-core",
+      "title": "Holiday review · lessons to cancel (full content height)"
+    },
+    "Holiday-review-short-notice.dc.html": {
+      "x": 940,
+      "y": 8510,
+      "w": 390,
+      "h": 1069,
+      "page": "coach-core",
+      "title": "Holiday review · if set at short notice (variant, full content height)"
+    },
+    "Holiday-done.dc.html": {
+      "x": 1410,
+      "y": 8510,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Holiday · set"
+    },
+    "Calendar-connect.dc.html": {
+      "x": 1880,
+      "y": 8510,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Google Calendar · connect"
     }
   },
   "order": [
@@ -232,7 +272,12 @@
     "Link-share.dc.html",
     "Link-waiting.dc.html",
     "Link-waiting-new-student.dc.html",
-    "Link-confirmed.dc.html"
+    "Link-confirmed.dc.html",
+    "Holiday-dates.dc.html",
+    "Holiday-review.dc.html",
+    "Holiday-review-short-notice.dc.html",
+    "Holiday-done.dc.html",
+    "Calendar-connect.dc.html"
   ],
   "notes": {
     "journey-1": {
@@ -262,6 +307,13 @@
       "text": "Reschedule and lesson links",
       "kind": "title1",
       "maxW": 3210
+    },
+    "holidays": {
+      "x": 0,
+      "y": 8210,
+      "text": "Holidays and Google Calendar",
+      "kind": "title1",
+      "maxW": 2270
     }
   },
   "designSystems": [
