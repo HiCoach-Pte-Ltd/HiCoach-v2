@@ -112,9 +112,9 @@ class SiteTest(unittest.TestCase):
         with open(os.path.join(here, 'firebase.json')) as f:
             hosting = json.load(f)['hosting']
         self.assertEqual(os.path.join(here, hosting['public']), PUBLIC)
-        # the student web app is the Rails backend on Cloud Run, in Singapore
-        runs = [r['run'] for r in hosting['rewrites'] if 'run' in r]
-        self.assertTrue(runs)
+        # the student web app is the Rails backend on Cloud Run, in Singapore; Firebase refuses to publish a
+        # rewrite to a service that doesn't run yet, so the rewrites come back with the backend (README)
+        runs = [r['run'] for r in hosting.get('rewrites', []) if 'run' in r]
         for run in runs:
             self.assertEqual((run['serviceId'], run['region']), ('hicoach-backend', 'asia-southeast1'))
 
