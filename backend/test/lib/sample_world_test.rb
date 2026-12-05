@@ -4,6 +4,8 @@ require Rails.root.join("db/seeds/sample_world")
 class SampleWorldTest < ActiveSupport::TestCase
   EXAMPLES = Rails.root.join("..", "docs", "api", "examples")
   DESIGN_SATURDAY = Date.new(2026, 12, 12)
+  # This Saturday's date as 9:00 am Singapore time.
+  ZONE_NOW = ->(date) { ActiveSupport::TimeZone["Asia/Singapore"].parse("#{date} 09:00").iso8601 }
 
   def daniel = CoachProfile.find_by!(slug: "daniel-reyes")
 
@@ -103,6 +105,51 @@ class SampleWorldTest < ActiveSupport::TestCase
     assert_equal 0, User.where(email: "priya@example.sg").where.not(id: users(:priya).id).count
   end
 
+  test "reloading leaves other development data alone" do
+    other_user = User.create!(name: "Other Coach", email: "other.coach@dev.example", roles: %w[coach])
+    other_coach = CoachProfile.create!(user: other_user, slug: "other-coach")
+    student = User.create!(name: "Other Student", email: "other.student@dev.example", roles: %w[student])
+    learner = Learner.create!(name: "Other Student", user: student)
+    sport = Sport.find_or_create_by!(name: "Tennis")
+    lesson = Lesson.create!(coach_profile: other_coach, sport: sport, learner: learner, payer: student,
+                            starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"), status: "confirmed",
+                            created_via: "student_booking", rate_cents: 9000, cancellation_window_hours: 24)
+    earning = CoachEarning.create!(coach_profile: other_coach, amount_cents: 500, source: "lesson_charge", earned_at: t("2026-12-01 10:00"))
+    2.times { SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY) }
+    [ other_user, other_coach, student, learner, lesson, earning ].each { assert _1.class.exists?(_1.id), "#{_1.class} was deleted by the reload" }
+  end
+
+  test "a reload clears student holidays, and cancellations and reschedule requests made by sample people" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    alex_user = User.find_by!(email: "alex@example.sg")
+    alex = Learner.find_by!(user: alex_user)
+    holiday = StudentHoliday.create!(learner: alex, starts_on: Date.new(2026, 12, 20), ends_on: Date.new(2026, 12, 22),
+                                     set_by: User.find_by!(email: "daniel@example.sg"), coach_profile: daniel)
+    other = CoachProfile.create!(user: User.create!(name: "O", email: "o@dev.example", roles: %w[coach]), slug: "o-coach")
+    other_lesson = Lesson.create!(coach_profile: other, sport: Sport.first, learner: alex, payer: alex_user,
+                                  starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"), status: "cancelled",
+                                  created_via: "student_booking", rate_cents: 9000, cancellation_window_hours: 24)
+    Cancellation.create!(lesson: other_lesson, cancelled_by: alex_user, reason: "student_holiday", inside_window: true, student_holiday: holiday)
+    RescheduleRequest.create!(lesson: other_lesson, requested_by: alex_user, new_starts_at: t("2026-12-14 12:00"),
+                              new_ends_at: t("2026-12-14 13:00"), scope: "this_lesson")
+    james_wong = User.find_by!(email: "james.wong@example.sg")
+    other_lesson2 = Lesson.create!(coach_profile: other, sport: Sport.first, learner: Learner.find_by!(user: james_wong), payer: james_wong,
+                                   starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), status: "cancelled",
+                                   created_via: "student_booking", rate_cents: 9000, cancellation_window_hours: 24)
+    other_cancellation = Cancellation.create!(lesson: other_lesson2, cancelled_by: james_wong, reason: "student", inside_window: false)
+    Cancellation.create!(lesson: Lesson.where(coach_profile: daniel, status: "confirmed").first, reason: "coach_holiday",
+                         inside_window: true, coach_holiday: daniel.coach_holidays.first)
+
+    assert_nothing_raised { SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY) }
+    assert_equal 0, StudentHoliday.count
+    assert_not Cancellation.exists?(other_cancellation.id)
+    assert_equal 0, RescheduleRequest.where(lesson: other_lesson).count
+    assert_equal 1, Cancellation.joins(:lesson).where(lessons: { coach_profile_id: daniel.id }).count
+    assert_equal 1, User.where(email: "alex@example.sg").count
+    assert_equal 1, Learner.where(name: "Alex Tan").count
+    assert_equal 1, daniel.coach_holidays.count
+  end
+
   test "db:seed loads the sample world in development only, and only with a password" do
     seeds = Rails.root.join("db/seeds.rb")
     old = ENV.delete("SAMPLE_COACH_PASSWORD")
@@ -116,7 +163,8 @@ class SampleWorldTest < ActiveSupport::TestCase
         assert_equal 1, User.where(email: "daniel@example.sg").count
         assert User.find_by!(email: "daniel@example.sg").valid_password?("sample-only-password")
         today = Time.use_zone("Asia/Singapore") { Time.zone.today }
-        assert_equal today.beginning_of_week + 5, Date.iso8601(Coach::HomeSummary.new(daniel).call.dig(:today, :date)).then { _1.beginning_of_week + 5 }
+        marcus = Lesson.find_by!(coach_private_note: "Bring the ball machine")
+        assert_equal ZONE_NOW.call(today.beginning_of_week + 5), marcus.starts_at.in_time_zone.iso8601
       end
 
       # Anywhere but development (CI, test, production) the seeds do nothing and need no password.

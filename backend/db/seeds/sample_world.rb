@@ -62,8 +62,13 @@ module SampleWorld
     lessons = Lesson.where(coach_profile: coach).or(Lesson.where(payer: users)).or(Lesson.where(recurring_series: series))
     learner_ids = (Learner.where(user: users).ids + lessons.pluck(:learner_id) + series.pluck(:learner_id)).uniq
 
-    Cancellation.where(lesson: lessons).delete_all
-    RescheduleRequest.where(lesson: lessons).delete_all
+    student_holidays = StudentHoliday.where(learner_id: learner_ids).or(StudentHoliday.where(coach_profile: coach)).or(StudentHoliday.where(set_by: users))
+    coach_holidays = CoachHoliday.where(coach_profile: coach)
+    # Cancellations and reschedule requests on sample lessons, made by sample people, or pointing at sample holidays.
+    Cancellation.where(lesson: lessons).or(Cancellation.where(cancelled_by: users)).or(Cancellation.where(waived_by: users))
+                .or(Cancellation.where(student_holiday: student_holidays)).or(Cancellation.where(coach_holiday: coach_holidays)).delete_all
+    RescheduleRequest.where(lesson: lessons).or(RescheduleRequest.where(requested_by: users)).delete_all
+    student_holidays.delete_all
     CoachEarning.where(coach_profile: coach).or(CoachEarning.where(lesson: lessons)).delete_all
     Withdrawal.where(coach_profile: coach).delete_all
     lessons.delete_all
