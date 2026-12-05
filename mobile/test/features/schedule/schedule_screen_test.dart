@@ -44,6 +44,16 @@ void main() {
     handle.dispose();
   });
 
+  testPhone('the grid draws the first of a month with its month', (t) async {
+    final handle = t.ensureSemantics();
+    await openSchedule(t, scheduleApp());
+    // Fri 1 Jan: "1 Jan" in the grid (its label for screen readers is full).
+    expect(find.text('1 Jan'), findsOneWidget);
+    expect(semantic('Fri 1 Jan'), findsOneWidget);
+    expect(find.text('31'), findsOneWidget);
+    handle.dispose();
+  });
+
   testPhone('day view shows today and "No more lessons today"', (t) async {
     final handle = t.ensureSemantics();
     await openSchedule(t, scheduleApp());

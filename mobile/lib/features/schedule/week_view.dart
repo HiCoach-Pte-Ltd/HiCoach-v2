@@ -356,18 +356,25 @@ class _Cell extends StatelessWidget {
           child: Column(
             children: [
               Container(
-                width: 28,
-                height: 28,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 alignment: Alignment.center,
                 decoration: isToday
                     ? BoxDecoration(color: c.ink, shape: BoxShape.circle)
                     : null,
                 child: Text(
-                  '${day.day}',
-                  style: HiCoachText.label.copyWith(
-                    color: isToday ? c.paper : (holiday ? c.grey : c.ink),
-                    fontWeight: FontWeight.w600,
-                  ),
+                  // The first of a month also says the month, as the design
+                  // draws it ("1 Jan", in the caption size).
+                  day.day == 1
+                      ? '1 ${SgFormat.day(day).split(' ').last}'
+                      : '${day.day}',
+                  style:
+                      (day.day == 1 ? HiCoachText.caption : HiCoachText.label)
+                          .copyWith(
+                            color: isToday
+                                ? c.paper
+                                : (holiday ? c.grey : c.ink),
+                            fontWeight: FontWeight.w600,
+                          ),
                 ),
               ),
               const SizedBox(height: 2),
