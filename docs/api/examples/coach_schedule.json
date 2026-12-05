@@ -69,7 +69,9 @@
       "private_note": null,
       "status": "confirmed",
       "late_cancellation": false,
-      "series": null,
+      "series": {
+        "weekday": 1
+      },
       "reschedule": null
     },
     {
@@ -82,7 +84,9 @@
       "private_note": null,
       "status": "confirmed",
       "late_cancellation": false,
-      "series": null,
+      "series": {
+        "weekday": 4
+      },
       "reschedule": null
     },
     {
@@ -110,7 +114,9 @@
       "private_note": null,
       "status": "confirmed",
       "late_cancellation": false,
-      "series": null,
+      "series": {
+        "weekday": 1
+      },
       "reschedule": null
     },
     {
@@ -123,7 +129,9 @@
       "private_note": null,
       "status": "confirmed",
       "late_cancellation": false,
-      "series": null,
+      "series": {
+        "weekday": 1
+      },
       "reschedule": null
     },
     {
@@ -136,7 +144,24 @@
       "private_note": null,
       "status": "confirmed",
       "late_cancellation": false,
-      "series": null,
+      "series": {
+        "weekday": 4
+      },
+      "reschedule": null
+    },
+    {
+      "id": "c56b80ca-10bf-5d40-b055-1e2b84f803d3",
+      "starts_at": "2027-01-02T11:00:00+08:00",
+      "ends_at": "2027-01-02T12:00:00+08:00",
+      "learner_name": "Chloe",
+      "payer_name": "Lisa Moh",
+      "location_name": "Condo court, East Coast",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": {
+        "weekday": 6
+      },
       "reschedule": null
     }
   ],

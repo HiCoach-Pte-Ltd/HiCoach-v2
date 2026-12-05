@@ -13,14 +13,10 @@ class RecurringSeries < ApplicationRecord
   validates :duration_minutes, numericality: { only_integer: true, greater_than: 0 }
   validates :repeats, inclusion: { in: REPEATS }
   validates :status, inclusion: { in: STATUSES }
+  validates :starts_on, presence: true
 
-  # The first lesson's date: the one the series was asked to start on, else the first matching
-  # weekday on or after the day it was asked for (Singapore dates).
-  def first_date
-    starts_on || (created_at.to_date + ((weekday - created_at.to_date.cwday) % 7))
-  end
-
+  # A series request always says when it starts (a Singapore date).
   def first_starts_at
-    first_date.in_time_zone + start_minute.minutes
+    starts_on.in_time_zone + start_minute.minutes
   end
 end

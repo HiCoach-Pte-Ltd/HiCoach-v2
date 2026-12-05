@@ -190,7 +190,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
     t.string "status", default: "waiting_for_coach", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.date "starts_on"
+    t.date "starts_on", null: false
     t.string "location_name"
     t.text "student_note_for_coach"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"

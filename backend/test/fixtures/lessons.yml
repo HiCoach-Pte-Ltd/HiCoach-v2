@@ -150,16 +150,17 @@ past_dec_<%= day %>_<%= hour %>:
 <% end %>
 
 # Later in December, from the Schedule-week board.
-<% [ [ "ravi_nair_dec_14", "ravi_nair", "2026-12-14 19:00", "Condo court, Novena" ],
-     [ "ravi_nair_dec_21", "ravi_nair", "2026-12-21 19:00", "Condo court, Novena" ],
-     [ "ravi_nair_dec_28", "ravi_nair", "2026-12-28 19:00", "Condo court, Novena" ],
-     [ "sarah_chen_dec_17", "sarah_chen", "2026-12-17 18:00", "Condo court, Bukit Timah" ],
-     [ "sarah_chen_dec_31", "sarah_chen", "2026-12-31 18:00", "Condo court, Bukit Timah" ] ].each do |key, who, at, place| %>
+<% [ [ "ravi_nair_dec_14", "ravi_nair", "2026-12-14 19:00", "Condo court, Novena", "ravi_mondays" ],
+     [ "ravi_nair_dec_21", "ravi_nair", "2026-12-21 19:00", "Condo court, Novena", "ravi_mondays" ],
+     [ "ravi_nair_dec_28", "ravi_nair", "2026-12-28 19:00", "Condo court, Novena", "ravi_mondays" ],
+     [ "sarah_chen_dec_17", "sarah_chen", "2026-12-17 18:00", "Condo court, Bukit Timah", "sarah_chen_thursdays" ],
+     [ "sarah_chen_dec_31", "sarah_chen", "2026-12-31 18:00", "Condo court, Bukit Timah", "sarah_chen_thursdays" ] ].each do |key, who, at, place, series| %>
 <%= key %>:
   coach_profile: daniel
   sport: tennis
   learner: <%= who %>
   payer: <%= who %>
+  recurring_series: <%= series %>
   starts_at: <%= sgt.(at) %>
   ends_at: <%= sgt.(at).+(3600) %>
   location_name: <%= place %>
@@ -177,6 +178,20 @@ chloe_dec_19:
   recurring_series: chloe_saturdays
   starts_at: <%= sgt.("2026-12-19 11:00") %>
   ends_at: <%= sgt.("2026-12-19 12:00") %>
+  location_name: Condo court, East Coast
+  status: confirmed
+  created_via: series
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+chloe_jan_2:
+  coach_profile: daniel
+  sport: tennis
+  learner: chloe
+  payer: lisa
+  recurring_series: chloe_saturdays
+  starts_at: <%= sgt.("2027-01-02 11:00") %>
+  ends_at: <%= sgt.("2027-01-02 12:00") %>
   location_name: Condo court, East Coast
   status: confirmed
   created_via: series

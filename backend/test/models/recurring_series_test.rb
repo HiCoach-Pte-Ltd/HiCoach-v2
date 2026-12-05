@@ -3,7 +3,7 @@ require "test_helper"
 class RecurringSeriesTest < ActiveSupport::TestCase
   def build(**overrides)
     RecurringSeries.new({ coach_profile: coach_profiles(:daniel), sport: sports(:tennis), learner: learners(:alex),
-                          payer: users(:alex), weekday: 7, start_minute: 480, duration_minutes: 60 }.merge(overrides))
+                          payer: users(:alex), weekday: 7, start_minute: 480, duration_minutes: 60, starts_on: Date.new(2026, 12, 13) }.merge(overrides))
   end
 
   test "a weekly series is valid and defaults to repeating weekly" do
@@ -17,6 +17,10 @@ class RecurringSeriesTest < ActiveSupport::TestCase
     assert_not build(weekday: 8).valid?
     assert_not build(start_minute: 1440).valid?
     assert_not build(duration_minutes: 0).valid?
+  end
+
+  test "a series must say when it starts" do
+    assert_not build(starts_on: nil).valid?
   end
 
   test "only weekly repeats exist" do

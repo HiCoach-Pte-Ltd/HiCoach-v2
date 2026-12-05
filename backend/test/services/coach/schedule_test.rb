@@ -36,6 +36,14 @@ class Coach::ScheduleTest < ActiveSupport::TestCase
     assert_equal s[:lessons].map { _1[:starts_at] }.sort, s[:lessons].map { _1[:starts_at] }
   end
 
+  test "the sample weeks w2-w4 carry their repeating series and Chloe's 2 Jan lesson" do
+    cards = schedule[:lessons]
+    assert_equal [ { weekday: 1 } ] * 3, cards.select { _1[:learner_name] == "Ravi Nair" }.map { _1[:series] }
+    assert_equal [ { weekday: 4 } ] * 2, cards.select { _1[:learner_name] == "Sarah Chen" }.map { _1[:series] }
+    assert_equal "2027-01-02T11:00:00+08:00", cards.last[:starts_at]
+    assert_equal "Chloe", cards.last[:learner_name]
+  end
+
   test "a waiting reschedule shows on the lesson" do
     alex = schedule[:lessons].find { _1[:learner_name] == "Alex Tan" && _1[:starts_at].start_with?("2026-12-13") }
     assert_equal "2026-12-13T07:00:00+08:00", alex.dig(:reschedule, :new_starts_at)

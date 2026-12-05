@@ -6,9 +6,23 @@ module Coach
   class Requests
     # How many requests wait; the Home and Schedule screens show this number.
     def self.waiting_count(coach)
-      Lesson.where(coach_profile: coach).waiting_for_coach.count +
-        RecurringSeries.where(coach_profile: coach, status: "waiting_for_coach").count +
-        RescheduleRequest.joins(:lesson).where(status: "waiting", lessons: { coach_profile_id: coach.id }).count
+      waiting_bookings(coach).count + waiting_series(coach).count + waiting_reschedules(coach).count
+    end
+
+    # The three selections below are the only definition of "waiting": the list and the count both use them.
+    # A waiting lesson that belongs to a waiting series is the series request, not a booking of its own.
+    def self.waiting_bookings(coach)
+      Lesson.where(coach_profile: coach).waiting_for_coach.where(
+        "recurring_series_id IS NULL OR recurring_series_id NOT IN (SELECT id FROM recurring_series WHERE status = 'waiting_for_coach')"
+      )
+    end
+
+    def self.waiting_series(coach)
+      RecurringSeries.where(coach_profile: coach, status: "waiting_for_coach")
+    end
+
+    def self.waiting_reschedules(coach)
+      RescheduleRequest.where(status: "waiting", lesson: Lesson.where(coach_profile: coach))
     end
 
     Entry = Struct.new(:kind, :made_at, :learner, :starts_at, :ends_at, :card, :note, :series, keyword_init: true)
@@ -25,10 +39,9 @@ module Coach
     private
 
     def bookings
-      Lesson.where(coach_profile: @coach).waiting_for_coach
-            .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
-            .reject { _1.recurring_series&.status == "waiting_for_coach" }
-            .map do |lesson|
+      self.class.waiting_bookings(@coach)
+          .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
+          .map do |lesson|
         Entry.new(kind: "booking", made_at: lesson.created_at, learner: lesson.learner,
                   starts_at: lesson.starts_at, ends_at: lesson.ends_at, card: LessonCard.call(lesson),
                   note: lesson.student_note_for_coach, series: nil)
@@ -36,7 +49,7 @@ module Coach
     end
 
     def series_requests
-      RecurringSeries.where(coach_profile: @coach, status: "waiting_for_coach").includes(:learner, :payer).map do |series|
+      self.class.waiting_series(@coach).includes(:learner, :payer).map do |series|
         card = LessonCard.for_series(series)
         Entry.new(kind: "series", made_at: series.created_at, learner: series.learner,
                   starts_at: series.first_starts_at, ends_at: series.first_starts_at + series.duration_minutes.minutes,
@@ -45,7 +58,7 @@ module Coach
     end
 
     def reschedules
-      RescheduleRequest.where(status: "waiting", lesson: Lesson.where(coach_profile: @coach))
+      self.class.waiting_reschedules(@coach)
                        .includes(lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
                        .map do |request|
         lesson = request.lesson
