@@ -244,6 +244,10 @@ Mobile:
   "Try again" and "Sign out" have no in-flight guard; no test for "disabled while submitting";
   email screen back button throws if opened directly; holding screen `signOut()` error unhandled;
   the decorative sample lesson card on the Sign in board is left out (add when convenient).
+- From F1/F2 (6 Dec): no committed test pins `today.next_lesson` at the Singapore-midnight boundary;
+  the row empty card uses 20 padding vs the board's 16; the Cancelled empty card passes `text ''` as a
+  sentinel; actions that open coming-later screens use `context.go`, which drops the Schedule sub-tab
+  (use `push` when the journeys land).
 
 ## 6. Design follow-ups (canvas: claude.ai artifact Y3sxKFgBNy7ApATXUyVBPU; files in `design/`)
 
