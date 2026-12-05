@@ -1,12 +1,21 @@
 require "test_helper"
 
 class CoachHomeApiTest < ActionDispatch::IntegrationTest
+  EXAMPLE = Rails.root.join("..", "docs", "api", "examples", "coach_home.json")
+
   test "GET /api/v1/coach/home matches docs/api/examples/coach_home.json" do
     travel_to t("2026-12-12 08:45") do
       get "/api/v1/coach/home", headers: auth(:daniel)
     end
     assert_response :ok
     assert_matches_example "coach_home.json", response.parsed_body
+  end
+
+  test "the example file is exactly what the endpoint returns for the sample Saturday" do
+    travel_to t("2026-12-12 08:45") do
+      get "/api/v1/coach/home", headers: auth(:daniel)
+    end
+    assert_equal JSON.parse(EXAMPLE.read), response.parsed_body
   end
 
   test "the sample Saturday's figures" do
