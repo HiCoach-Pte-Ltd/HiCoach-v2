@@ -1,4 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -452,13 +455,27 @@ class _Week extends StatelessWidget {
   }
 }
 
+/// A week with nothing on: a calm line and the next step.
 class _NothingBooked extends StatelessWidget {
   const _NothingBooked();
 
   @override
-  Widget build(BuildContext context) => Text(
-    'No lessons this week',
-    style: HiCoachText.caption.copyWith(color: context.colors.grey),
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          'Free week',
+          style: HiCoachText.caption.copyWith(color: context.colors.grey),
+        ),
+      ),
+      Flexible(
+        child: TextButton(
+          onPressed: () => context.go(Routes.lessonLinkFrom(1)),
+          style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+          child: const Text('Send a lesson link'),
+        ),
+      ),
+    ],
   );
 }
 

@@ -9,6 +9,7 @@ class HomeSummary {
     required this.photoUrl,
     required this.date,
     required this.lessons,
+    required this.nextLesson,
     required this.walletCents,
     required this.withdrawBy,
     required this.paidOn,
@@ -30,6 +31,10 @@ class HomeSummary {
   /// Today's lessons, in start order.
   final List<LessonCard> lessons;
 
+  /// The first lesson on a later day than today, or null when there is none.
+  /// The API always sends it; the screen shows it when today is free.
+  final LessonCard? nextLesson;
+
   final int walletCents;
   final DateTime withdrawBy;
 
@@ -37,7 +42,7 @@ class HomeSummary {
   final DateTime paidOn;
   final String monthName;
 
-  /// Earned so far this month after HiCoach's fee, worked out by the backend.
+  /// Earned this month to date, after HiCoach's fee, worked out by the backend.
   /// Null when the coach has never earned: show no figure, never S$0.
   final int? earnedCents;
 
@@ -69,6 +74,7 @@ class HomeSummary {
           else
             throw FormatException('a lesson must be an object, got $l'),
       ],
+      nextLesson: _optLesson(today, 'next_lesson'),
       walletCents: _cents(money, 'wallet_cents'),
       withdrawBy: _instant(money, 'withdraw_by'),
       paidOn: _date(money, 'paid_on'),
@@ -88,6 +94,14 @@ Map<String, dynamic> _map(Map<String, dynamic> j, String key) {
   final v = j[key];
   if (v is Map<String, dynamic>) return v;
   throw FormatException('"$key" must be an object, got $v');
+}
+
+LessonCard? _optLesson(Map<String, dynamic> j, String key) {
+  if (!j.containsKey(key)) throw FormatException('"$key" is missing');
+  final v = j[key];
+  if (v == null) return null;
+  if (v is Map<String, dynamic>) return LessonCard.fromJson(v);
+  throw FormatException('"$key" must be a lesson or null, got $v');
 }
 
 String _string(Map<String, dynamic> j, String key) {

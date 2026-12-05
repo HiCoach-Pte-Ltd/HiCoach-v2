@@ -173,7 +173,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// "Invite" in the header (the compact pill). Does nothing yet: inviting
+/// "Invite" in the header (the compact pill). Opens a coming-later page: inviting
 /// students is built in a later slice.
 class _InvitePill extends StatelessWidget {
   const _InvitePill();
@@ -182,7 +182,7 @@ class _InvitePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return HcPressable(
-      onTap: () {},
+      onTap: () => context.go(Routes.inviteFrom(0)),
       builder: (context, pressed) => Semantics(
         button: true,
         label: 'Invite',
@@ -264,7 +264,7 @@ class _HomeBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = summary;
-    final showMoney = s.earnedCents != null || s.walletCents > 0;
+    final neverEarned = s.earnedCents == null;
     final best = s.bestMonthCents;
     final showMonth = s.earnedCents != null && best != null && best > 0;
     return ListView(
@@ -276,14 +276,27 @@ class _HomeBody extends StatelessWidget {
         HiCoachShape.space20,
       ),
       children: [
-        _Today(lessons: s.lessons),
-        if (showMoney) ...[
-          const SizedBox(height: HiCoachShape.space12),
-          _Section(
-            title: 'Money coming in',
-            child: _Money(summary: s, now: now),
+        _Today(lessons: s.lessons, nextLesson: s.nextLesson),
+        const SizedBox(height: HiCoachShape.space12),
+        _Section(
+          title: 'Money coming in',
+          child: Column(
+            children: [
+              if (neverEarned)
+                HcEmptyStateCard(
+                  row: true,
+                  title: 'Invite a student',
+                  text: 'Money from lessons shows here.',
+                  actionLabel: 'Invite',
+                  onAction: () => context.go(Routes.inviteFrom(0)),
+                ),
+              if (neverEarned && s.walletCents > 0)
+                const SizedBox(height: HiCoachShape.space8),
+              if (!neverEarned || s.walletCents > 0)
+                _Money(summary: s, now: now),
+            ],
           ),
-        ],
+        ),
         if (showMonth) ...[
           const SizedBox(height: HiCoachShape.space12),
           _Section(
@@ -314,13 +327,15 @@ class _Section extends StatelessWidget {
 }
 
 class _Today extends StatelessWidget {
-  const _Today({required this.lessons});
+  const _Today({required this.lessons, required this.nextLesson});
 
   final List<LessonCard> lessons;
+  final LessonCard? nextLesson;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final next = nextLesson;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -334,15 +349,30 @@ class _Today extends StatelessWidget {
               Text(
                 lessons.length == 1 ? '1 lesson' : '${lessons.length} lessons',
                 style: HiCoachText.caption.copyWith(color: c.grey),
+              )
+            else if (next != null)
+              Text(
+                'Free today',
+                style: HiCoachText.caption.copyWith(color: c.grey),
               ),
           ],
         ),
         const SizedBox(height: HiCoachShape.space8),
-        if (lessons.isEmpty)
-          const HcEmptyStateCard(
-            icon: Icons.event_available_outlined,
-            title: 'No lessons today',
-            text: 'A quiet day. New lessons show here.',
+        if (lessons.isEmpty && next != null) ...[
+          Text(
+            'Next lesson · ${SgFormat.day(SgFormat.toSingapore(next.startsAt))}',
+            style: HiCoachText.caption.copyWith(color: c.grey),
+          ),
+          const SizedBox(height: HiCoachShape.space8),
+          HcLessonCard(lesson: next),
+        ] else if (lessons.isEmpty)
+          HcEmptyStateCard(
+            title: 'Fill your week',
+            text:
+                'Send a lesson link on WhatsApp. Your student confirms and '
+                'pays in HiCoach.',
+            actionLabel: 'Send a lesson link',
+            onAction: () => context.go(Routes.lessonLinkFrom(0)),
           )
         else
           for (var i = 0; i < lessons.length; i++) ...[
@@ -393,10 +423,10 @@ class _Money extends StatelessWidget {
                 if (earned != null)
                   Expanded(
                     child: _Figure(
-                      label: 'Earned so far',
+                      label: 'Month to date',
                       cents: earned,
                       caption: summary.bookedCents > 0
-                          ? '${SgFormat.money(summary.bookedCents)} more booked'
+                          ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
                           : null,
                     ),
                   ),
@@ -484,7 +514,7 @@ class _Figure extends StatelessWidget {
   }
 }
 
-/// "December so far", against the best month. Only built when both figures
+/// "December to date", against the best month. Only built when both figures
 /// exist and the best month is more than zero.
 class _MonthMilestone extends StatelessWidget {
   const _MonthMilestone({required this.summary});
@@ -497,7 +527,7 @@ class _MonthMilestone extends StatelessWidget {
     final best = summary.bestMonthCents!;
     return HcMilestoneRow(
       icon: Icons.trending_up,
-      title: '${summary.monthName} so far',
+      title: '${summary.monthName} to date',
       sub:
           '${SgFormat.money(earned)} of your best month, '
           '${SgFormat.money(best)}',

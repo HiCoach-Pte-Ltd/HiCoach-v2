@@ -22,6 +22,14 @@ abstract final class Routes {
   static const messages = '/messages';
   static const wallet = '/wallet';
 
+  /// Coming-later pages for actions whose journeys are built later. Only these
+  /// routes change when the journeys land. `tab` is the tab to keep lit.
+  static const lessonLink = '/lesson-link';
+  static const invite = '/invite';
+
+  static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
+  static String inviteFrom(int tab) => '$invite?tab=$tab';
+
   /// The screen behind each coach tab: Home, Schedule, Students, Messages,
   /// Wallet.
   static String forTab(int index) =>
@@ -72,11 +80,31 @@ GoRouter buildRouter({
       builder: (_, _) => const ComingLaterScreen(tabIndex: 3, name: 'Messages'),
     ),
     GoRoute(
+      path: Routes.lessonLink,
+      builder: (_, state) => ComingLaterScreen(
+        tabIndex: _tabParam(state),
+        message: 'Lesson links are coming in a later update.',
+      ),
+    ),
+    GoRoute(
+      path: Routes.invite,
+      builder: (_, state) => ComingLaterScreen(
+        tabIndex: _tabParam(state),
+        message: 'Inviting students is coming in a later update.',
+      ),
+    ),
+    GoRoute(
       path: Routes.wallet,
       builder: (_, _) => const ComingLaterScreen(tabIndex: 4, name: 'Wallet'),
     ),
   ],
 );
+
+/// The tab named by `?tab=` (0 to 4), Home when it is missing or wrong.
+int _tabParam(GoRouterState state) {
+  final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '');
+  return tab != null && tab >= 0 && tab <= 4 ? tab : 0;
+}
 
 String? _redirect(SessionState session, String path) {
   String? to(String target) => path == target ? null : target;

@@ -78,12 +78,12 @@ void main() {
       '2 lessons',
       'Marcus Tan',
       'Chloe (Lisa Moh)',
-      'Earned so far',
+      'Month to date',
       'S\$1,601.88',
-      'S\$762.80 more booked',
+      'S\$762.80 expected from booked lessons',
       'S\$1,486',
       'Withdraw by 11:59 pm tonight to be paid Sun 13 Dec',
-      'December so far',
+      'December to date',
       'S\$1,601.88 of your best month, S\$4,689.84',
       'TODAY',
       'MONEY COMING IN',
@@ -124,16 +124,18 @@ void main() {
       home({'month.earned_cents': null, 'month.best_month_cents': null}),
     ).pump(t);
     expect(find.textContaining('S\$0'), findsNothing);
-    expect(find.text('Earned so far'), findsNothing);
-    expect(find.textContaining('more booked'), findsNothing);
-    expect(find.text('December so far'), findsNothing);
+    expect(find.text('Month to date'), findsNothing);
+    expect(find.textContaining('expected from booked'), findsNothing);
+    expect(find.text('December to date'), findsNothing);
     expect(find.text('ON YOUR WAY'), findsNothing);
     expect(find.text('S\$1,486'), findsOneWidget); // the wallet stays
+    expect(find.text('Invite a student'), findsOneWidget);
+    expect(find.text('Money from lessons shows here.'), findsOneWidget);
   });
 
-  testPhone('more booked is hidden when nothing is booked', (t) async {
+  testPhone('the expected caption is hidden when nothing is booked', (t) async {
     await appWith(home({'month.booked_cents': 0})).pump(t);
-    expect(find.textContaining('more booked'), findsNothing);
+    expect(find.textContaining('expected from booked'), findsNothing);
     expect(find.text('S\$1,601.88'), findsOneWidget);
   });
 
@@ -149,15 +151,68 @@ void main() {
       }),
     ).pump(t);
     expect(find.textContaining('S\$'), findsNothing);
-    expect(find.text('MONEY COMING IN'), findsNothing);
+    expect(find.text('MONEY COMING IN'), findsOneWidget);
+    expect(find.text('Invite a student'), findsOneWidget);
     expect(find.text('Wallet'), findsOneWidget); // the tab only
   });
 
-  testPhone('no lessons today shows the empty state', (t) async {
+  testPhone('Invite on the day-one money card opens its coming-later page', (
+    t,
+  ) async {
+    await appWith(
+      home({'month.earned_cents': null, 'month.best_month_cents': null}),
+    ).pump(t);
+    await t.tap(find.widgetWithText(TextButton, 'Invite'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Inviting students is coming in a later update.'),
+      findsOneWidget,
+    );
+    expect(find.text('Home'), findsOneWidget); // the tab bar stays
+  });
+
+  testPhone('no lessons today shows the next lesson', (t) async {
     await appWith(home({'today.lessons': <Object?>[]})).pump(t);
-    expect(find.text('No lessons today'), findsOneWidget);
     expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('Free today'), findsOneWidget);
+    expect(find.text('Next lesson · Sun 13 Dec'), findsOneWidget);
+    expect(find.text('Priya Lim'), findsOneWidget);
+    expect(find.text('No lessons today'), findsNothing);
+    expect(find.text('Fill your week'), findsNothing);
     expect(find.textContaining('0 lessons'), findsNothing);
+  });
+
+  testPhone('no lessons today and none ahead says Fill your week', (t) async {
+    await appWith(
+      home({'today.lessons': <Object?>[], 'today.next_lesson': null}),
+    ).pump(t);
+    expect(find.text('Fill your week'), findsOneWidget);
+    expect(
+      find.text(
+        'Send a lesson link on WhatsApp. Your student confirms and pays in '
+        'HiCoach.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Next lesson'), findsNothing);
+    expect(find.text('No lessons today'), findsNothing);
+    await t.tap(find.widgetWithText(TextButton, 'Send a lesson link'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Lesson links are coming in a later update.'),
+      findsOneWidget,
+    );
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testPhone('the header Invite pill opens the invite page', (t) async {
+    await appWith(home()).pump(t);
+    await t.tap(find.bySemanticsLabel('Invite').first);
+    await t.pumpAndSettle();
+    expect(
+      find.text('Inviting students is coming in a later update.'),
+      findsOneWidget,
+    );
   });
 
   testPhone('one lesson says "1 lesson"', (t) async {
@@ -257,7 +312,7 @@ void main() {
 
     testPhone('no best month: no milestone', (t) async {
       await appWith(home({'month.best_month_cents': null})).pump(t);
-      expect(find.text('December so far'), findsNothing);
+      expect(find.text('December to date'), findsNothing);
       expect(find.text('ON YOUR WAY'), findsNothing);
       expect(find.byKey(const ValueKey('milestone-bar-fill')), findsNothing);
       expect(find.text('S\$1,601.88'), findsOneWidget); // the stat
@@ -265,7 +320,7 @@ void main() {
 
     testPhone('never earned: no milestone', (t) async {
       await appWith(home({'month.earned_cents': null})).pump(t);
-      expect(find.text('December so far'), findsNothing);
+      expect(find.text('December to date'), findsNothing);
       expect(find.text('ON YOUR WAY'), findsNothing);
     });
   });

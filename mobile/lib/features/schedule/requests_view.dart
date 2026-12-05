@@ -1,5 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -30,10 +32,12 @@ class RequestsView extends StatelessWidget {
       ),
       children: [
         if (requests.isEmpty)
-          const HcEmptyStateCard(
+          HcEmptyStateCard(
             icon: Icons.inbox_outlined,
-            title: 'No requests waiting',
-            text: 'New lesson and reschedule requests show here.',
+            title: 'All caught up',
+            text: 'Share your booking page so students can ask for times.',
+            actionLabel: 'Share your booking page',
+            onAction: () => context.go(Routes.inviteFrom(1)),
           )
         else
           for (var i = 0; i < requests.length; i++) ...[

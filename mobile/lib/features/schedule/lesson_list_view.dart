@@ -1,4 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -54,17 +57,20 @@ class LessonListView extends StatelessWidget {
       ),
       children: [
         if (lessons.isEmpty)
-          HcEmptyStateCard(
-            icon: kind == LessonListKind.completed
-                ? Icons.done_all
-                : Icons.cancel_outlined,
-            title: kind == LessonListKind.completed
-                ? 'No completed lessons yet'
-                : 'No cancelled lessons',
-            text: kind == LessonListKind.completed
-                ? 'Lessons you have given show here.'
-                : 'Cancelled and declined lessons show here.',
-          )
+          if (kind == LessonListKind.completed)
+            HcEmptyStateCard(
+              icon: Icons.done_all,
+              title: 'Lessons you teach show here',
+              text: 'Each one keeps its notes and payment.',
+              actionLabel: 'Send a lesson link',
+              onAction: () => context.go(Routes.lessonLinkFrom(1)),
+            )
+          else
+            const HcEmptyStateCard(
+              icon: Icons.cancel_outlined,
+              title: 'No cancellations.',
+              text: '',
+            )
         else
           ...children,
         if (state.moreFailed)

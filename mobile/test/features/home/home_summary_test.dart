@@ -25,6 +25,21 @@ void main() {
     expect(s.calendarConnected, isTrue);
   });
 
+  test('next_lesson is a lesson card or null, and the key is required', () {
+    final s = HomeSummary.fromJson(example());
+    expect(s.nextLesson?.learnerName, 'Priya Lim');
+    expect(s.nextLesson?.startsAt, DateTime.utc(2026, 12, 13));
+    final none = example();
+    (none['today'] as Map)['next_lesson'] = null;
+    expect(HomeSummary.fromJson(none).nextLesson, isNull);
+    final missing = example();
+    (missing['today'] as Map).remove('next_lesson');
+    expect(() => HomeSummary.fromJson(missing), throwsFormatException);
+    final wrong = example();
+    (wrong['today'] as Map)['next_lesson'] = 'soon';
+    expect(() => HomeSummary.fromJson(wrong), throwsFormatException);
+  });
+
   test('null photo, earned and best month are allowed', () {
     final j = example();
     (j['coach'] as Map)['photo_url'] = null;

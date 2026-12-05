@@ -75,8 +75,31 @@ void main() {
     // A day with nothing on.
     await t.tap(semantic('Mon 7 Dec'));
     await t.pumpAndSettle();
-    expect(find.text('No lessons this day'), findsOneWidget);
+    expect(find.text('Free day'), findsOneWidget);
+    expect(find.text('No lessons this day'), findsNothing);
+    await t.tap(find.widgetWithText(TextButton, 'Send a lesson link'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Lesson links are coming in a later update.'),
+      findsOneWidget,
+    );
     handle.dispose();
+  });
+
+  testPhone('a week with no lessons says Free week and offers a link', (
+    t,
+  ) async {
+    final schedule = example('coach_schedule')..['lessons'] = [];
+    await openSchedule(t, scheduleApp(schedule: schedule));
+    expect(find.text('Free week'), findsWidgets);
+    expect(find.text('No lessons this week'), findsNothing);
+    await t.tap(find.widgetWithText(TextButton, 'Send a lesson link').first);
+    await t.pumpAndSettle();
+    expect(
+      find.text('Lesson links are coming in a later update.'),
+      findsOneWidget,
+    );
+    expect(find.text('Schedule'), findsOneWidget); // the tab bar stays
   });
 
   testPhone('tapping a day in the four-week grid opens it in Day view', (
@@ -168,7 +191,18 @@ void main() {
       await openSchedule(t, scheduleApp(requests: {'requests': []}));
       await t.tap(find.text('Requests'));
       await t.pumpAndSettle();
-      expect(find.text('No requests waiting'), findsOneWidget);
+      expect(find.text('All caught up'), findsOneWidget);
+      expect(
+        find.text('Share your booking page so students can ask for times.'),
+        findsOneWidget,
+      );
+      expect(find.text('No requests waiting'), findsNothing);
+      await t.tap(find.widgetWithText(TextButton, 'Share your booking page'));
+      await t.pumpAndSettle();
+      expect(
+        find.text('Inviting students is coming in a later update.'),
+        findsOneWidget,
+      );
     });
   });
 

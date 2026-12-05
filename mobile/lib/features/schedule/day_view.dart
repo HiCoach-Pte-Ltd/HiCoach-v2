@@ -1,4 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -89,7 +92,16 @@ class DayView extends StatelessWidget {
           HcLessonCard(lesson: lessons[i]),
         ],
         if (lessons.isEmpty)
-          _Note(isToday ? 'No lessons today' : 'No lessons this day')
+          Column(
+            children: [
+              const _Note('Free day'),
+              TextButton(
+                onPressed: () => context.go(Routes.lessonLinkFrom(1)),
+                style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                child: const Text('Send a lesson link'),
+              ),
+            ],
+          )
         else if (isToday)
           const Padding(
             padding: EdgeInsets.only(top: HiCoachShape.space8),

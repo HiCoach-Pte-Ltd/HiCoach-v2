@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show TextButton;
 
 import 'schedule_support.dart';
 
@@ -83,7 +84,25 @@ void main() {
     await openSchedule(t, app);
     await t.tap(find.text('Completed'));
     await t.pumpAndSettle();
-    expect(find.text('No completed lessons yet'), findsOneWidget);
+    expect(find.text('Lessons you teach show here'), findsOneWidget);
+    expect(find.text('Each one keeps its notes and payment.'), findsOneWidget);
+    expect(find.text('No completed lessons yet'), findsNothing);
+    await t.tap(find.widgetWithText(TextButton, 'Send a lesson link'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Lesson links are coming in a later update.'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('no cancellations is good news with no action', (t) async {
+    final app = scheduleApp(lessonPages: {'cancelled:1': _page([], null)});
+    await openSchedule(t, app);
+    await t.tap(find.text('Cancelled'));
+    await t.pumpAndSettle();
+    expect(find.text('No cancellations.'), findsOneWidget);
+    expect(find.text('No cancelled lessons'), findsNothing);
+    expect(find.byType(TextButton), findsNothing);
   });
 
   testPhone('a failed next page keeps the lessons and offers Try again', (
