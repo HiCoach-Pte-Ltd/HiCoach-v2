@@ -149,6 +149,16 @@ Query: `list` = `upcoming` (default), `completed` or `cancelled`; `page` (from 1
 
 `200` `{"lessons": [lesson cards], "next_page": 2}`. `next_page` is `null` on the last page; a page past the end is an empty list.
 
+## Development login (sample week)
+
+In development, `bin/rails db:seed` loads the design's sample world: Daniel Reyes the coach, his students, lessons, four waiting requests, a holiday (Thu 24 - Sun 27 Dec), earnings and a withdrawal. Every date is moved by whole weeks so the sample Saturday (12 Dec 2026) becomes this week's Saturday (Singapore); weekdays and clock times stay as designed.
+
+```
+SAMPLE_COACH_PASSWORD='choose-a-password' bin/rails db:seed
+```
+
+Sign in as `daniel@example.sg` with that password. The seed refuses to run without `SAMPLE_COACH_PASSWORD`, and running it again replaces the sample data instead of adding to it. In every other environment (test, CI, production) `db:seed` does nothing. Never put the password in a file that is committed.
+
 ## Server configuration
 
 | Environment variable | Meaning |

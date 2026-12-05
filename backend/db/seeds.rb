@@ -1,9 +1,16 @@
-# This file should ensure the existence of records required to run the application in every environment (production,
-# development, test). The code here should be idempotent so that it can be executed at any point in every environment.
-# The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
+# Seeds run in every environment (bin/ci seeds the test database), so they must be safe everywhere.
 #
-# Example:
-#
-#   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
-#     MovieGenre.find_or_create_by!(name: genre_name)
-#   end
+# Development only: the design's sample week for the coach app, anchored to this week's Saturday in
+# Singapore, with the login daniel@example.sg and the password in SAMPLE_COACH_PASSWORD.
+# Running it again replaces the sample data. See docs/api/README.md.
+if Rails.env.development?
+  password = ENV["SAMPLE_COACH_PASSWORD"].to_s
+  if password.empty?
+    raise "Set SAMPLE_COACH_PASSWORD to the password you want for daniel@example.sg, then run bin/rails db:seed again."
+  end
+
+  require Rails.root.join("db/seeds/sample_world")
+  today = Time.use_zone("Asia/Singapore") { Time.zone.today }
+  SampleWorld.load!(anchor_saturday: today.beginning_of_week + 5, coach_password: password)
+  puts "Sample world loaded: sign in as daniel@example.sg with the password you set."
+end
