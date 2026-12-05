@@ -1,16 +1,20 @@
 module Identity
   # Email and password check. Returns the user, or nil for an unknown email, a wrong password
-  # and a user with no password (Google or Apple only): callers cannot tell these apart.
+  # and a user with no password (Google or Apple only): callers cannot tell these apart,
+  # by answer or by timing. Every attempt does exactly one bcrypt compare, even with an
+  # empty or missing password.
   module PasswordLogin
     def self.call(email:, password:)
       user = User.find_by(email: email.to_s.strip.downcase)
-      # Hash the attempt even when there is no user or no password, so timing does not reveal which case it was.
-      if user.nil? || user.encrypted_password.blank?
-        User.new(password: password.to_s)
-        return nil
-      end
-
-      user.valid_password?(password.to_s) ? user : nil
+      stored = user&.encrypted_password.presence
+      matches = Devise::Encryptor.compare(User, stored || dummy_digest, password.to_s)
+      user if stored && matches
     end
+
+    # A hash nobody knows the password of, made once, with the same cost as real ones.
+    def self.dummy_digest
+      @dummy_digest ||= Devise::Encryptor.digest(User, SecureRandom.hex(16))
+    end
+    private_class_method :dummy_digest
   end
 end

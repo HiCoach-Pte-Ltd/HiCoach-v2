@@ -55,6 +55,22 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test "the .json form of the sign-out URL is not routable, so 204 never comes without revocation" do
+    token = sign_in(:daniel)
+    assert_no_difference("AllowlistedJwt.count") { delete "/api/v1/session.json", headers: bearer(token) }
+    assert_response :not_found
+    get "/api/v1/me", headers: bearer(token)
+    assert_response :success
+  end
+
+  test "every sign-out that answers 204 has revoked the token" do
+    token = sign_in(:daniel)
+    delete "/api/v1/session", headers: bearer(token), as: :json
+    assert_response :no_content
+    get "/api/v1/me", headers: bearer(token)
+    assert_response :unauthorized
+  end
+
   test "signing out one token leaves the user's other sign-ins working" do
     first = sign_in(:daniel)
     second = sign_in(:daniel)

@@ -12,7 +12,19 @@ module Api
       def current_user
         return @current_user if defined?(@current_user)
 
-        @current_user = request.env["warden"]&.authenticate(scope: :user)
+        # Bearer token only. Warden's own authenticate would return a user found in the browser
+        # session cookie first (this app also serves the web app, and API controllers have no CSRF
+        # protection), so decode the token directly: signature, expiry and allowlist are all checked.
+        @current_user = user_from_bearer_token
+      end
+
+      def user_from_bearer_token
+        token = Warden::JWTAuth::HeaderParser.from_env(request.env)
+        return nil unless token
+
+        Warden::JWTAuth::UserDecoder.new.call(token, :user, Warden::JWTAuth::EnvHelper.aud_header(request.env))
+      rescue JWT::DecodeError
+        nil
       end
 
       def authenticate_user!

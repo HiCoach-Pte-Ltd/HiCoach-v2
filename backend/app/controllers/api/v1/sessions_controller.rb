@@ -26,8 +26,11 @@ module Api
         render_signed_in Identity::SocialLogin.apple(claims, name: params[:name])
       end
 
-      # The token is revoked by devise-jwt's revocation middleware (see config/initializers/devise.rb).
+      # Deletes this token's allowlist row, so it stops working. Done here rather than by
+      # devise-jwt's path-matching middleware so no URL form can return 204 without revoking.
       def destroy
+        token = Warden::JWTAuth::HeaderParser.from_env(request.env)
+        User.revoke_jwt(Warden::JWTAuth::TokenDecoder.new.call(token), current_user)
         head :no_content
       end
 

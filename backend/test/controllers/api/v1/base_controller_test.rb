@@ -20,8 +20,14 @@ class Api::V1::BaseControllerTest < ActionController::TestCase
     @routes.draw { get "role_probe", to: "role_probe#show" }
   end
 
+  def bearer_for(user)
+    token, payload = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil)
+    user.on_jwt_dispatch(token, payload)
+    request.headers["Authorization"] = "Bearer #{token}"
+  end
+
   test "require_role! answers 403 forbidden for a user without the role" do
-    sign_in users(:daniel)
+    bearer_for users(:daniel)
     get :show
     assert_response :forbidden
     assert_equal({ "error" => { "code" => "forbidden", "message" => "You do not have access to this." } }, response.parsed_body)
@@ -29,9 +35,16 @@ class Api::V1::BaseControllerTest < ActionController::TestCase
 
   test "require_role! lets a user with the role through" do
     admin = User.create!(email: "admin@example.sg", name: "Admin", roles: %w[admin])
-    sign_in admin
+    bearer_for admin
     get :show
     assert_response :success
+  end
+
+  test "a browser session alone (no bearer token) is not accepted" do
+    admin = User.create!(email: "admin@example.sg", name: "Admin", roles: %w[admin])
+    sign_in admin # Devise puts the user in the session cookie, as a web sign-in would
+    get :show
+    assert_response :unauthorized
   end
 
   test "no user at all is 401 unauthorized, not 403" do

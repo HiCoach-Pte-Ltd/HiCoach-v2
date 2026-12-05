@@ -321,6 +321,6 @@ Devise.setup do |config|
                  (Rails.env.test? ? "test-only-jwt-secret-not-a-secret" : nil)
     jwt.expiration_time = 30.days.to_i
     jwt.dispatch_requests = []
-    jwt.revocation_requests = [ [ "DELETE", %r{\A/api/v1/session\z} ] ]
+    jwt.revocation_requests = [] # sign-out revokes in SessionsController#destroy, whatever the URL form
   end
 end

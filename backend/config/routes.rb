@@ -14,14 +14,14 @@ Rails.application.routes.draw do
 
   namespace :api do
     namespace :v1, defaults: { format: :json } do
-      resources :sessions, only: :create do
+      resources :sessions, only: :create, format: false do
         collection do
           post :google
           post :apple
         end
       end
-      resource :session, only: :destroy
-      resource :me, only: :show, controller: "me"
+      resource :session, only: :destroy, format: false
+      resource :me, only: :show, controller: "me", format: false
     end
   end
 
