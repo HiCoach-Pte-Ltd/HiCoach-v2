@@ -68,3 +68,7 @@ group :test do
   gem "capybara"
   gem "selenium-webdriver"
 end
+
+gem "googleauth", "~> 1.17"
+
+gem "minitest-mock", "~> 5.27", group: :test

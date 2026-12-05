@@ -13,3 +13,19 @@ module ActiveSupport
     # Add more helper methods to be used by all tests here...
   end
 end
+
+module ApiTestHelper
+  # Signs a fixture user in with the test-only password and returns the API token.
+  def sign_in(fixture_name, password: "correct-horse")
+    post "/api/v1/sessions", params: { email: users(fixture_name).email, password: password }, as: :json
+    response.parsed_body.fetch("token")
+  end
+
+  def bearer(token)
+    { "Authorization" => "Bearer #{token}" }
+  end
+end
+
+class ActionDispatch::IntegrationTest
+  include ApiTestHelper
+end

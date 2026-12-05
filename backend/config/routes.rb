@@ -9,6 +9,22 @@ Rails.application.routes.draw do
   # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
 
+  # Devise is used for password checks and JWT auth only; it adds no routes of its own.
+  devise_for :users, skip: :all
+
+  namespace :api do
+    namespace :v1, defaults: { format: :json } do
+      resources :sessions, only: :create do
+        collection do
+          post :google
+          post :apple
+        end
+      end
+      resource :session, only: :destroy
+      resource :me, only: :show, controller: "me"
+    end
+  end
+
   # Defines the root path route ("/")
   # root "posts#index"
 end

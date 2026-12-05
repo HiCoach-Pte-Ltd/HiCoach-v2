@@ -1,8 +1,12 @@
 class User < ApplicationRecord
   ROLES = %w[student coach parent admin].freeze
 
-  # Password is optional: Google and Apple logins have none. JWT strategy comes in Task 2.
-  devise :database_authenticatable
+  # Tokens live in the allowlisted_jwts table; deleting a row revokes that token.
+  include Devise::JWT::RevocationStrategies::Allowlist
+
+  # Password is optional: Google and Apple logins have none (encrypted_password is NULL,
+  # and Devise never matches a NULL password, not even an empty one).
+  devise :database_authenticatable, :jwt_authenticatable, jwt_revocation_strategy: self
 
   has_one :coach_profile, dependent: :destroy
   has_many :guardian_links, foreign_key: :parent_id, inverse_of: :parent, dependent: :destroy

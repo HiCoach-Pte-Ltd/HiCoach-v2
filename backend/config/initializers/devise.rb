@@ -14,7 +14,6 @@ Devise.setup do |config|
   # confirmation, reset password and unlock tokens in the database.
   # Devise will use the `secret_key_base` as its `secret_key`
   # by default. You can change it below and use your own secret key.
-  # config.secret_key = '7d1d37af010144daade3c806ed7986c0604978a97e655ee9bf665fd0b60ed77f1c72ab6f67b5921ff4587f846f05176458bed3438b561e732d8dc3cbed66c0e6'
 
   # ==> Controller configuration
   # Configure the parent class to the devise controllers.
@@ -24,7 +23,7 @@ Devise.setup do |config|
   # Configure the e-mail address which will be shown in Devise::Mailer,
   # note that it will be overwritten if you use your own mailer class
   # with default "from" parameter.
-  config.mailer_sender = "please-change-me-at-config-initializers-devise@example.com"
+  config.mailer_sender = "hello@hicoach.app"
 
   # Configure the class responsible to send e-mails.
   # config.mailer = 'Devise::Mailer'
@@ -126,7 +125,6 @@ Devise.setup do |config|
   config.stretches = Rails.env.test? ? 1 : 12
 
   # Set up a pepper to generate the hashed password.
-  # config.pepper = '2d8c04f89aaffc579a0ffb5964b64b80724af763696efb0bfdaa1b9a790322c3a89116a60054c3866e28ba90abee31994cd26110f938c9eda0e15eb13b93ee18'
 
   # Send a notification to the original email when the user's email is changed.
   # config.send_email_changed_notification = false
@@ -313,4 +311,16 @@ Devise.setup do |config|
   # When set to false, does not sign a user in automatically after their password is
   # changed. Defaults to true, so a user is signed in automatically after changing a password.
   # config.sign_in_after_change_password = true
+
+  # ==> devise-jwt (API sign-in). Tokens are issued by Api::V1::SessionsController and
+  # tracked in the allowlisted_jwts table, so signing out (DELETE /api/v1/session) revokes one.
+  # The secret comes from the environment (Secret Manager in production). The test value is
+  # a labelled test-only placeholder and is never used outside the test environment.
+  config.jwt do |jwt|
+    jwt.secret = ENV["DEVISE_JWT_SECRET_KEY"].presence ||
+                 (Rails.env.test? ? "test-only-jwt-secret-not-a-secret" : nil)
+    jwt.expiration_time = 30.days.to_i
+    jwt.dispatch_requests = []
+    jwt.revocation_requests = [ [ "DELETE", %r{\A/api/v1/session\z} ] ]
+  end
 end

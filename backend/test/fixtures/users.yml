@@ -1,5 +1,7 @@
 daniel:
   email: daniel@example.sg
+  # Test-only password: "correct-horse"
+  encrypted_password: <%= User.new(password: "correct-horse").encrypted_password %>
   name: Daniel Reyes
   roles: ["coach"]
 
