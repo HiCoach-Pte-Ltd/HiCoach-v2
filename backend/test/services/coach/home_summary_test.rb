@@ -6,56 +6,83 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   def coach = coach_profiles(:daniel)
   def summary(at: now, for_coach: coach) = Coach::HomeSummary.new(for_coach, now: at).call
 
-  test "this week counts the week's lesson earnings and James Wong's charged late cancellation" do
-    assert_equal 40_000, summary.dig(:money, :this_week_cents)
+  # Daniel's December at Sat 12 Dec 8:45 am, after HiCoach's fee (S$80 lesson -> S$76.28):
+  # 20 taught lessons and James Wong's late cancellation = 21 x 7628.
+  LESSON = 7_628
+
+  test "earned so far is December's earnings after the fee, James Wong's late cancellation included" do
+    assert_equal 21 * LESSON, summary.dig(:month, :earned_cents)
   end
 
   test "a waived late cancellation still counts: the coach keeps the money" do
     cancellations(:james_wong_late).update!(waived_at: now, waived_by: users(:daniel))
-    assert_equal 40_000, summary.dig(:money, :this_week_cents)
+    assert_equal 21 * LESSON, summary.dig(:month, :earned_cents)
+  end
+
+  test "earned so far adds up earnings of every source, by the date earned" do
+    CoachEarning.create!(coach_profile: coach, amount_cents: 5_000, source: "package_credit_used", earned_at: t("2026-12-10 12:00"))
+    CoachEarning.create!(coach_profile: coach, amount_cents: 70_000, source: "package_upfront", earned_at: t("2026-12-11 12:00"))
+    assert_equal 21 * LESSON + 75_000, summary.dig(:month, :earned_cents)
+  end
+
+  test "booked counts confirmed lessons later this month at price minus the fee" do
+    # Marcus and Chloe today, Priya and Alex on Sunday, Ravi x3, Sarah Chen x2, Chloe on the 19th
+    assert_equal 10 * LESSON, summary.dig(:month, :booked_cents)
+  end
+
+  test "booked leaves out requests, lessons waiting for the student and lessons next month" do
+    assert_equal "waiting_for_coach", lessons(:james_wu_request).status
+    lessons(:james_wu_request).update!(starts_at: t("2026-12-16 18:00"), ends_at: t("2026-12-16 19:00"))
+    lessons(:priya_request).update!(starts_at: t("2026-12-16 19:00"), ends_at: t("2026-12-16 20:00"), status: "waiting_for_student")
+    assert_equal "confirmed", lessons(:chloe_jan_2).status
+    assert_equal 10 * LESSON, summary.dig(:month, :booked_cents)
+  end
+
+  test "a lesson that has ended but is still confirmed is not booked any more" do
+    assert_equal 9 * LESSON, summary(at: t("2026-12-12 10:30")).dig(:month, :booked_cents)
+  end
+
+  test "a 90-minute booked lesson counts at its price minus the fee" do
+    lessons(:marcus_today).update!(ends_at: t("2026-12-12 10:30"))
+    assert_equal 9 * LESSON + 11_492, summary.dig(:month, :booked_cents)
   end
 
   test "a lesson the coach cancelled earns nothing" do
     cancellations(:james_wong_late).update!(reason: "coach", cancelled_by: users(:daniel))
-    assert_equal 32_000, summary.dig(:money, :this_week_cents)
+    CoachEarning.where(lesson: lessons(:james_wong_cancelled)).destroy_all
+    assert_equal 20 * LESSON, summary.dig(:month, :earned_cents)
   end
 
-  test "a lesson that is only waiting for an answer earns nothing yet" do
-    assert_equal "waiting_for_coach", lessons(:james_wu_request).status
-    lessons(:james_wu_request).update!(starts_at: t("2026-12-10 18:00"), ends_at: t("2026-12-10 19:00"))
-    assert_equal 40_000, summary.dig(:money, :this_week_cents)
+  test "month boundary: at 00:30 on Fri 1 Jan 2027 Singapore time (still 31 Dec in UTC) the month is January" do
+    CoachEarning.create!(coach_profile: coach, amount_cents: 4_000, source: "lesson_charge", earned_at: t("2027-01-01 00:10"))
+    CoachEarning.create!(coach_profile: coach, amount_cents: 900, source: "lesson_charge", earned_at: t("2026-12-31 23:50"))
+    s = summary(at: t("2027-01-01 00:30"))
+    assert_equal "January", s.dig(:month, :name)
+    assert_equal 4_000, s.dig(:month, :earned_cents)
+    assert_equal 468_984, s.dig(:month, :best_month_cents), "November is still the best"
+    CoachEarning.create!(coach_profile: coach, amount_cents: 400_000, source: "package_upfront", earned_at: t("2026-12-20 10:00"))
+    assert_equal 21 * LESSON + 900 + 400_000, summary(at: t("2027-01-01 00:30")).dig(:month, :best_month_cents), "December counts as an earlier month"
   end
 
-  test "this week starts Monday, Singapore time" do
-    sunday_night = t("2026-12-13 23:30")
-    monday = t("2026-12-14 00:30")
-    assert_equal 40_000, summary(at: sunday_night).dig(:money, :this_week_cents)
-    # Ravi Mon 14, Sarah Chen Thu 17 and Chloe Sat 19 are the next week's three lessons
-    assert_equal 24_000, summary(at: monday).dig(:money, :this_week_cents)
+  test "an existing coach with nothing this month has 0 earned, not null" do
+    assert_equal 0, summary(at: t("2027-02-04 00:30")).dig(:month, :earned_cents)
   end
 
-  test "an existing coach with nothing this week has 0, not null" do
-    assert_equal 0, summary(at: t("2027-01-04 00:30")).dig(:money, :this_week_cents)
+  test "best month is the highest earlier month, by when the money was earned" do
+    # November: S$1,600 package + 39 x 7628 + one 90-minute 11492
+    assert_equal 160_000 + 39 * LESSON + 11_492, summary.dig(:month, :best_month_cents)
+    assert_equal 3 * LESSON, summary(at: t("2026-11-01 00:30")).dig(:month, :best_month_cents), "only October is earlier"
   end
 
-  test "an early student cancellation (outside the window) still counts toward this week" do
-    cancellations(:james_wong_late).update!(inside_window: false)
-    assert_equal 40_000, summary.dig(:money, :this_week_cents)
+  test "best month is null when no earlier month has earnings" do
+    assert_nil summary(at: t("2026-10-10 12:00")).dig(:month, :best_month_cents)
   end
 
-  test "a student-holiday cancellation outside the window is cancelled free and does not count" do
-    cancellations(:james_wong_late).update!(reason: "student_holiday", inside_window: false)
-    assert_equal 32_000, summary.dig(:money, :this_week_cents)
-  end
-
-  test "a student-holiday cancellation inside the window is charged and counts" do
-    cancellations(:james_wong_late).update!(reason: "student_holiday", inside_window: true)
-    assert_equal 40_000, summary.dig(:money, :this_week_cents)
-  end
-
-  test "a 90-minute lesson counts at its price, not the hourly rate" do
-    lessons(:marcus_today).update!(ends_at: t("2026-12-12 10:30"))
-    assert_equal 44_000, summary.dig(:money, :this_week_cents)
+  test "there is no weekly figure" do
+    assert_not summary[:money].key?(:this_week_cents)
+    assert_not summary[:month].key?(:so_far_cents)
+    assert_equal %i[wallet_cents withdraw_by paid_on], summary[:money].keys
+    assert_equal %i[name earned_cents booked_cents best_month_cents], summary[:month].keys
   end
 
   test "today lists the day's lessons in time order, Singapore day" do
@@ -92,23 +119,8 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_equal 148_600, summary.dig(:money, :wallet_cents)
   end
 
-  test "December so far and the best earlier month" do
-    assert_equal({ name: "December", so_far_cents: 248_000, best_month_cents: 324_000 }, summary[:month])
-  end
-
-  test "the month counts the whole calendar month, later lessons included, like this week does" do
-    assert_equal 248_000, summary(at: t("2026-12-01 00:30")).dig(:month, :so_far_cents)
-    assert_equal 248_000, summary(at: t("2026-12-31 23:30")).dig(:month, :so_far_cents)
-  end
-
-  test "November, the best earlier month, is 39 one-hour lessons and one 90-minute lesson" do
-    assert_equal 324_000, summary(at: t("2026-12-12 08:45")).dig(:month, :best_month_cents)
-    assert_equal 324_000, summary(at: t("2026-11-15 12:00")).dig(:month, :so_far_cents)
-  end
-
-  test "the best month is the highest earlier month, not the latest" do
-    assert_equal 324_000, summary(at: t("2026-12-12 08:45")).dig(:month, :best_month_cents)
-    assert_equal 24_000, summary(at: t("2026-11-01 00:30")).dig(:month, :best_month_cents), "only October is earlier"
+  test "the month block for the sample Saturday" do
+    assert_equal({ name: "December", earned_cents: 160_188, booked_cents: 76_280, best_month_cents: 468_984 }, summary[:month])
   end
 
   test "requests waiting adds lesson requests, series requests and reschedule requests" do
@@ -127,8 +139,10 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
 
   test "a new coach has no money figures" do
     s = summary(for_coach: coach_profiles(:new_coach))
-    assert_nil s.dig(:money, :this_week_cents)
+    assert_not s[:money].key?(:this_week_cents)
+    assert_nil s.dig(:month, :earned_cents)
     assert_nil s.dig(:month, :best_month_cents)
+    assert_equal 0, s.dig(:month, :booked_cents)
     assert_equal 0, s.dig(:money, :wallet_cents)
     assert_equal [], s.dig(:today, :lessons)
     assert_equal 0, s[:requests_waiting]

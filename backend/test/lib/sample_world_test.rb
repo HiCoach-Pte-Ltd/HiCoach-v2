@@ -37,11 +37,9 @@ class SampleWorldTest < ActiveSupport::TestCase
   test "the sample week, moved to a given Saturday, matches the designs" do
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     home = Coach::HomeSummary.new(daniel, now: t("2026-12-12 08:45")).call
-    assert_equal 40_000, home.dig(:money, :this_week_cents)
     assert_equal 148_600, home.dig(:money, :wallet_cents)
     assert_equal 4, home[:requests_waiting]
-    assert_equal 248_000, home.dig(:month, :so_far_cents)
-    assert_equal 324_000, home.dig(:month, :best_month_cents)
+    assert_equal({ name: "December", earned_cents: 160_188, booked_cents: 76_280, best_month_cents: 468_984 }, home[:month])
   end
 
   test "the schedule and the requests list drawn from the seed equal the examples the app is tested against, apart from ids" do
@@ -55,9 +53,9 @@ class SampleWorldTest < ActiveSupport::TestCase
     anchor = Date.new(2027, 3, 6)
     SampleWorld.load!(anchor_saturday: anchor)
     home = Coach::HomeSummary.new(daniel, now: now_for(anchor)).call
-    assert_equal 40_000, home.dig(:money, :this_week_cents)
     assert_equal 148_600, home.dig(:money, :wallet_cents)
     assert_equal 4, home[:requests_waiting]
+    assert_equal "March", home.dig(:month, :name)
     assert_equal Date.new(2027, 3, 6), home.dig(:today, :date).then { Date.iso8601(_1) }
     assert_equal [ Date.new(2027, 3, 18), Date.new(2027, 3, 21) ], daniel.coach_holidays.pick(:starts_on, :ends_on)
     assert_equal "2027-03-06T09:00:00+08:00", Lesson.find_by!(location_name: "Farrer Park Tennis Centre", coach_private_note: "Bring the ball machine").starts_at.in_time_zone.iso8601

@@ -14,7 +14,8 @@ class CoachHomeApiTest < ActionDispatch::IntegrationTest
       get "/api/v1/coach/home", headers: auth(:daniel)
     end
     body = response.parsed_body
-    assert_equal 40_000, body.dig("money", "this_week_cents")
+    assert_not body["money"].key?("this_week_cents")
+    assert_equal({ "name" => "December", "earned_cents" => 160_188, "booked_cents" => 76_280, "best_month_cents" => 468_984 }, body["month"])
     assert_equal 148_600, body.dig("money", "wallet_cents")
     assert_equal 4, body["requests_waiting"]
     assert_equal [ "Marcus Tan", "Chloe" ], body.dig("today", "lessons").map { _1["learner_name"] }
@@ -40,6 +41,7 @@ class CoachHomeApiTest < ActionDispatch::IntegrationTest
   test "a new coach gets nulls where there is nothing to show" do
     get "/api/v1/coach/home", headers: auth(:new_coach)
     assert_response :ok
-    assert_nil response.parsed_body.dig("money", "this_week_cents")
+    assert_nil response.parsed_body.dig("month", "earned_cents")
+    assert_equal 0, response.parsed_body.dig("month", "booked_cents")
   end
 end

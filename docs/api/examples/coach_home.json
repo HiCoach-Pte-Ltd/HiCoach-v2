@@ -37,15 +37,15 @@
     ]
   },
   "money": {
-    "this_week_cents": 40000,
     "wallet_cents": 148600,
     "withdraw_by": "2026-12-12T23:59:00+08:00",
     "paid_on": "2026-12-13"
   },
   "month": {
     "name": "December",
-    "so_far_cents": 248000,
-    "best_month_cents": 324000
+    "earned_cents": 160188,
+    "booked_cents": 76280,
+    "best_month_cents": 468984
   },
   "requests_waiting": 4,
   "calendar_connected": true

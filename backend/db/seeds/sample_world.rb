@@ -168,8 +168,8 @@ module SampleWorld
       kallang = "Kallang Tennis Centre"
       farrer = "Farrer Park Tennis Centre"
 
-      # The sample week, Mon 7 - Sun 13 Dec. Four lessons earn this week, plus James Wong's late
-      # cancellation below: 5 x S$80 = S$400.
+      # The sample week, Mon 7 - Sun 13 Dec. Four lessons are still to come; James Wong's late
+      # cancellation below is charged.
       lesson(:marcus, "2026-12-12 09:00", location_name: farrer, coach_private_note: "Bring the ball machine")
       lesson(:chloe, "2026-12-12 11:00", series: :chloe_saturdays, via: "series", location_name: "Condo court, East Coast",
                      coach_private_note: "Unit #12-04, tell the guard it's the tennis coach")
@@ -177,14 +177,16 @@ module SampleWorld
       @alex_next_sunday = lesson(:alex, "2026-12-13 10:00", via: "student_booking", location_name: farrer)
       @james_wong_cancelled = lesson(:james_wong, "2026-12-12 16:00", status: "cancelled", via: "student_booking")
 
-      # Earlier in December (S$1,600 of completed lessons with these two and the 18 below).
-      lesson(:alex, "2026-12-06 08:00", via: "student_booking", location_name: kallang, court_booker: "coach")
-      @priya_done = lesson(:priya, "2026-12-01 18:00", status: "completed")
+      # Earlier in December: 20 lessons already charged (these two and the 18 below). Alex's stays
+      # "confirmed" like the fixture's, so the model tests can treat it as an ordinary booking.
+      @charged = []
+      @charged << lesson(:alex, "2026-12-06 08:00", via: "student_booking", location_name: kallang, court_booker: "coach")
+      @charged << lesson(:priya, "2026-12-01 18:00", status: "completed")
       cast = %i[marcus chloe priya alex ravi_nair sarah_chen james_wong]
       n = 0
       { 1 => [ 17, 19, 20 ], 2 => [ 7, 8, 9, 17, 18, 19, 20 ], 3 => [ 17, 18, 19, 20 ], 5 => [ 7, 8, 9, 10 ] }.each do |day, hours|
         hours.each do |hour|
-          lesson(cast[n % cast.size], format("2026-12-%02d %02d:00", day, hour), status: "completed")
+          @charged << lesson(cast[n % cast.size], format("2026-12-%02d %02d:00", day, hour), status: "completed")
           n += 1
         end
       end
@@ -200,12 +202,12 @@ module SampleWorld
 
       # November, the best month: 39 one-hour lessons (Mon-Thu, 5-9 pm) at S$80 and one 90-minute one (S$120).
       [ 2, 3, 4, 5, 9, 10, 11, 12, 16, 17 ].each do |day|
-        (17..(day == 17 ? 19 : 20)).each { lesson(:alex, format("2026-11-%02d %02d:00", day, _1), status: "completed") }
+        (17..(day == 17 ? 19 : 20)).each { @charged << lesson(:alex, format("2026-11-%02d %02d:00", day, _1), status: "completed") }
       end
-      lesson(:marcus, "2026-11-07 07:00", "2026-11-07 08:30", status: "completed")
+      @charged << lesson(:marcus, "2026-11-07 07:00", "2026-11-07 08:30", status: "completed")
 
       # October: a smaller month, so "best month" has to pick the highest.
-      [ 17, 18, 19 ].each { lesson(:alex, format("2026-10-05 %02d:00", _1), status: "completed") }
+      [ 17, 18, 19 ].each { @charged << lesson(:alex, format("2026-10-05 %02d:00", _1), status: "completed") }
     end
 
     def create_requests_and_cancellations
@@ -225,12 +227,19 @@ module SampleWorld
                            inside_window: true, cancelled_at: at("2026-12-12 08:30"))
     end
 
-    # Money in Daniel's wallet, after fees: 160000 + 7600 earned, 19000 withdrawn = 148600.
+    # Money in Daniel's wallet, after HiCoach's fee: every lesson charged before Sat 12 Dec 8:45 am
+    # (each lesson's end time) and James Wong's late cancellation (when he cancelled), plus the
+    # 28 Nov package. 652056 earned, 503456 withdrawn = 148600.
     def create_money
       CoachEarning.create!(coach_profile: @coach, amount_cents: 160_000, source: "package_upfront", earned_at: at("2026-11-28 10:00"))
-      CoachEarning.create!(coach_profile: @coach, lesson: @priya_done, amount_cents: 7600, source: "lesson_charge",
-                           earned_at: at("2026-12-01 19:00"))
-      Withdrawal.create!(coach_profile: @coach, amount_cents: 19_000, requested_at: at("2026-12-05 21:00"),
+      @charged.each do |lesson|
+        CoachEarning.create!(coach_profile: @coach, lesson: lesson, amount_cents: Fees.coach_receives_cents(lesson.price_cents),
+                             source: "lesson_charge", earned_at: lesson.ends_at)
+      end
+      cancellation = @james_wong_cancelled.cancellation
+      CoachEarning.create!(coach_profile: @coach, lesson: @james_wong_cancelled, amount_cents: Fees.coach_receives_cents(@james_wong_cancelled.price_cents),
+                           source: "cancellation_charge", earned_at: cancellation.cancelled_at)
+      Withdrawal.create!(coach_profile: @coach, amount_cents: 503_456, requested_at: at("2026-12-05 21:00"),
                          paid_on: on("2026-12-06"), status: "paid")
     end
   end
