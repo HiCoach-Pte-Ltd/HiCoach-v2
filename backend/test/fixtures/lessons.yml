@@ -1,0 +1,50 @@
+<% sgt = ->(text) { ActiveSupport::TimeZone["Asia/Singapore"].parse(text).utc } %>
+alex_sun:
+  coach_profile: daniel
+  sport: tennis
+  learner: alex
+  payer: alex
+  starts_at: <%= sgt.("2026-12-06 08:00") %>
+  ends_at: <%= sgt.("2026-12-06 09:00") %>
+  location_name: Kallang Tennis Centre
+  court_booker: coach
+  status: confirmed
+  created_via: student_booking
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+priya_request:
+  coach_profile: daniel
+  sport: tennis
+  learner: priya
+  payer: priya
+  starts_at: <%= sgt.("2026-12-08 18:00") %>
+  ends_at: <%= sgt.("2026-12-08 19:00") %>
+  status: waiting_for_coach
+  created_via: student_booking
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+priya_done:
+  coach_profile: daniel
+  sport: tennis
+  learner: priya
+  payer: priya
+  starts_at: <%= sgt.("2026-12-01 18:00") %>
+  ends_at: <%= sgt.("2026-12-01 19:00") %>
+  status: completed
+  created_via: chat_card
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+james_wong_cancelled:
+  coach_profile: daniel
+  sport: tennis
+  learner: james_wong
+  payer: james_wong
+  starts_at: <%= sgt.("2026-12-07 07:00") %>
+  ends_at: <%= sgt.("2026-12-07 08:00") %>
+  status: cancelled
+  created_via: student_booking
+  rate_cents: 8000
+  cancellation_window_hours: 24

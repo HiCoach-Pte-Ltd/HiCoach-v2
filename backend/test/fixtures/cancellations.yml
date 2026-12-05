@@ -1,0 +1,7 @@
+<% sgt = ->(text) { ActiveSupport::TimeZone["Asia/Singapore"].parse(text).utc } %>
+james_wong_late:
+  lesson: james_wong_cancelled
+  cancelled_by: james_wong
+  reason: student
+  inside_window: true
+  cancelled_at: <%= sgt.("2026-12-06 20:00") %>

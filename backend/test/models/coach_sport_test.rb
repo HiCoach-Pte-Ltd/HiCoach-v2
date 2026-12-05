@@ -2,8 +2,8 @@ require "test_helper"
 
 class CoachSportTest < ActiveSupport::TestCase
   test "stores the hourly rate as integer cents" do
-    profile = CoachProfile.create!(user: users(:daniel))
-    sport = Sport.create!(name: "Tennis")
+    profile = coach_profiles(:daniel)
+    sport = sports(:tennis)
     cs = CoachSport.create!(coach_profile: profile, sport: sport, hourly_rate_cents: 8000)
     assert_equal 8000, cs.reload.hourly_rate_cents
   end
@@ -14,8 +14,8 @@ class CoachSportTest < ActiveSupport::TestCase
   end
 
   test "a coach teaches a sport once" do
-    profile = CoachProfile.create!(user: users(:daniel))
-    sport = Sport.create!(name: "Tennis")
+    profile = coach_profiles(:daniel)
+    sport = sports(:tennis)
     CoachSport.create!(coach_profile: profile, sport: sport, hourly_rate_cents: 8000)
     assert_not CoachSport.new(coach_profile: profile, sport: sport, hourly_rate_cents: 9000).valid?
   end

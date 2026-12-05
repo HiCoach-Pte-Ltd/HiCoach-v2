@@ -6,7 +6,7 @@ class CoachHolidayTest < ActiveSupport::TestCase
   end
 
   test "set_at defaults to now" do
-    profile = CoachProfile.create!(user: users(:daniel))
+    profile = coach_profiles(:daniel)
     holiday = CoachHoliday.create!(coach_profile: profile, starts_on: "2026-12-24", ends_on: "2026-12-27")
     assert_not_nil holiday.set_at
   end

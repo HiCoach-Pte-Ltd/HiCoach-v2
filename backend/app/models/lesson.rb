@@ -1,0 +1,45 @@
+class Lesson < ApplicationRecord
+  STATUSES = %w[waiting_for_coach waiting_for_student confirmed completed cancelled declined].freeze
+  COURT_BOOKERS = %w[student coach].freeze
+  CREATED_VIA = %w[student_booking chat_card payment_link series].freeze
+  OPEN_STATUSES = %w[waiting_for_coach waiting_for_student confirmed].freeze
+
+  belongs_to :coach_profile
+  belongs_to :sport
+  belongs_to :learner
+  belongs_to :payer, class_name: "User"
+  belongs_to :recurring_series, optional: true
+  has_many :reschedule_requests, dependent: :destroy
+  has_one :cancellation, dependent: :destroy
+
+  validates :starts_at, :ends_at, presence: true
+  validates :status, inclusion: { in: STATUSES }
+  validates :created_via, inclusion: { in: CREATED_VIA }
+  validates :court_booker, inclusion: { in: COURT_BOOKERS }, allow_nil: true
+  validates :rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :cancellation_window_hours, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validate :ends_after_start
+
+  scope :upcoming, -> { where(status: OPEN_STATUSES).where("starts_at > ?", Time.current) }
+  scope :completed, -> { where(status: "completed") }
+  scope :cancelled_or_declined, -> { where(status: %w[cancelled declined]) }
+  scope :waiting_for_coach, -> { where(status: "waiting_for_coach") }
+  # Lessons that start at or after `from` and before `to`.
+  scope :between, ->(from, to) { where(starts_at: from...to) }
+
+  # Moves the lesson to the times the caller gives (the length is the caller's call).
+  # original_starts_at is set only the first time; every move is counted.
+  def move_to!(new_starts_at, new_ends_at)
+    update!(starts_at: new_starts_at,
+            ends_at: new_ends_at,
+            original_starts_at: original_starts_at || starts_at,
+            times_rescheduled: times_rescheduled + 1)
+  end
+
+  private
+
+  def ends_after_start
+    return if starts_at.blank? || ends_at.blank?
+    errors.add(:ends_at, "must be after the start") unless ends_at > starts_at
+  end
+end

@@ -7,7 +7,7 @@ class WeeklyAvailabilityTest < ActiveSupport::TestCase
   end
 
   test "a normal window is valid" do
-    profile = CoachProfile.create!(user: users(:daniel))
+    profile = coach_profiles(:daniel)
     assert WeeklyAvailability.new(coach_profile: profile, weekday: 7, start_minute: 540, end_minute: 1080).valid?
   end
 end

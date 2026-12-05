@@ -9,3 +9,18 @@ daniel_two:
   email: daniel.two@example.sg
   name: Daniel Reyes
   roles: ["coach"]
+
+priya:
+  email: priya@example.sg
+  name: Priya Nair
+  roles: ["student"]
+
+alex:
+  email: alex@example.sg
+  name: Alex Tan
+  roles: ["student"]
+
+james_wong:
+  email: james.wong@example.sg
+  name: James Wong
+  roles: ["student"]

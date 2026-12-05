@@ -11,6 +11,11 @@ module ActiveSupport
     fixtures :all
 
     # Add more helper methods to be used by all tests here...
+
+    # Reads "YYYY-MM-DD HH:MM" as Singapore time, e.g. t("2026-12-12 09:00").
+    def t(text)
+      ActiveSupport::TimeZone["Asia/Singapore"].parse(text)
+    end
   end
 end
 

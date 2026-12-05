@@ -2,7 +2,7 @@ require "test_helper"
 
 class RelationshipsTest < ActiveSupport::TestCase
   setup do
-    @coach = CoachProfile.create!(user: users(:daniel))
+    @coach = coach_profiles(:daniel)
     @parent = users(:daniel_two)
     @learner = Learner.create!(name: "Mia")
   end

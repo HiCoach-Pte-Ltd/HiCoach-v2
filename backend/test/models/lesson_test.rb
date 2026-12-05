@@ -1,0 +1,83 @@
+require "test_helper"
+
+class LessonTest < ActiveSupport::TestCase
+  test "a lesson ends after it starts" do
+    assert_not Lesson.new(starts_at: t("2026-12-12 09:00"), ends_at: t("2026-12-12 09:00")).valid?
+  end
+
+  test "the fixture lesson is valid" do
+    assert lessons(:alex_sun).valid?
+  end
+
+  test "status is one of the six lesson statuses" do
+    lesson = lessons(:alex_sun)
+    %w[waiting_for_coach waiting_for_student confirmed completed cancelled declined].each do |status|
+      lesson.status = status
+      assert lesson.valid?, "#{status} should be valid"
+    end
+    lesson.status = "pending"
+    assert_not lesson.valid?
+  end
+
+  test "created_via and court_booker only accept their listed values" do
+    lesson = lessons(:alex_sun)
+    lesson.created_via = "phone_call"
+    assert_not lesson.valid?
+    lesson.created_via = "payment_link"
+    lesson.court_booker = "nobody"
+    assert_not lesson.valid?
+    lesson.court_booker = "coach"
+    assert lesson.valid?
+  end
+
+  test "the rate is stored as integer cents" do
+    lesson = lessons(:alex_sun)
+    lesson.rate_cents = 80.5
+    assert_not lesson.valid?
+    assert_equal 8000, lessons(:alex_sun).reload.rate_cents
+  end
+
+  test "original_starts_at is kept when the lesson moves" do
+    l = lessons(:alex_sun)
+    first = l.starts_at
+    assert_nil l.original_starts_at
+    l.move_to!(t("2026-12-13 07:00"), t("2026-12-13 08:00"))
+    assert_equal first, l.original_starts_at
+    assert_equal 1, l.times_rescheduled
+  end
+
+  test "moving twice keeps the first original time and counts both moves" do
+    l = lessons(:alex_sun)
+    first = l.starts_at
+    l.move_to!(t("2026-12-13 07:00"), t("2026-12-13 08:00"))
+    l.move_to!(t("2026-12-14 18:00"), t("2026-12-14 19:30"))
+    l.reload
+    assert_equal first, l.original_starts_at
+    assert_equal 2, l.times_rescheduled
+    assert_equal t("2026-12-14 18:00"), l.starts_at
+    assert_equal 90.minutes, l.ends_at - l.starts_at, "the length the caller gives is kept"
+  end
+
+  test "a brand new lesson has not been rescheduled" do
+    assert_equal 0, Lesson.new.times_rescheduled
+  end
+
+  test "scopes" do
+    travel_to t("2026-12-05 12:00") do
+      assert_includes Lesson.upcoming, lessons(:alex_sun)
+      assert_not_includes Lesson.upcoming, lessons(:james_wong_cancelled)
+      assert_includes Lesson.completed, lessons(:priya_done)
+      assert_not_includes Lesson.upcoming, lessons(:priya_done)
+      assert_includes Lesson.cancelled_or_declined, lessons(:james_wong_cancelled)
+      assert_includes Lesson.waiting_for_coach, lessons(:priya_request)
+      assert_not_includes Lesson.waiting_for_coach, lessons(:alex_sun)
+    end
+  end
+
+  test "between returns lessons starting from the first time up to, not including, the second" do
+    sunday = t("2026-12-06 00:00")
+    assert_includes Lesson.between(sunday, sunday + 1.day), lessons(:alex_sun)
+    assert_not_includes Lesson.between(sunday + 1.day, sunday + 2.days), lessons(:alex_sun)
+    assert_not_includes Lesson.between(sunday - 1.day, sunday), lessons(:alex_sun)
+  end
+end
