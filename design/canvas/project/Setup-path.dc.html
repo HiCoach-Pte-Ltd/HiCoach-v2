@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Setup path</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/hicoach/tokens.css">
+<link rel="stylesheet" href="ds/hicoach/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: var(--paper); font-family: var(--font-body); color: var(--ink)">
+  <header style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding: 52px var(--space-20) 0">
+    <span class="hc-avatar hc-avatar--lg"><img src="img/people/daniel-reyes.webp" alt=""></span>
+    <button class="hc-btn hc-btn--text hc-btn--sm" type="button" style="padding: 10px 4px">Skip for now</button>
+  </header>
+  <div style="display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-16) var(--space-20) var(--space-20)">
+    <span class="eyebrow" style="text-transform: uppercase; color: var(--emerald700)">Tennis coach</span>
+    <h1 class="title1" style="margin: 0">Welcome, Daniel</h1>
+    <p class="body" style="margin: 0; color: var(--grey)">Skip any step and come back to it later.</p>
+  </div>
+  <div style="padding: 0 var(--space-20)">
+    <section class="hc-steps" aria-labelledby="setup-title">
+      <div class="hc-steps__head"><h2 class="hc-steps__title" id="setup-title">Get set up</h2><span class="hc-steps__count">2 of 6 done</span></div>
+      <div class="hc-steps__bar" role="progressbar" aria-valuemin="0" aria-valuemax="6" aria-valuenow="2" aria-label="Setup steps done"><span class="is-done"></span><span class="is-done"></span><span></span><span></span><span></span><span></span></div>
+      <ol class="hc-steps__list">
+        <li><button class="hc-steps__item is-done" type="button"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="hc-steps__name">Account<span class="label" style="display: block; color: var(--grey)">Signed in with Google</span></span><span class="hc-steps__state">Done</span></button></li>
+        <li><button class="hc-steps__item is-done" type="button"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="hc-steps__name">Sport<span class="label" style="display: block; color: var(--grey)">Tennis</span></span><span class="hc-steps__state">Done</span></button></li>
+        <li><button class="hc-steps__item is-next" type="button"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg></span><span class="hc-steps__name">Photo and showcase video<span class="label" style="display: block; color: var(--grey)">What students see first</span></span><span class="hc-steps__state">Next</span><svg class="hc-icon hc-steps__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></li>
+        <li><button class="hc-steps__item" type="button"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"></path><circle cx="7.5" cy="7.5" r=".5"></circle></svg></span><span class="hc-steps__name">Rate and packages<span class="label" style="display: block; color: var(--grey)">Packages are optional</span></span><svg class="hc-icon hc-steps__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></li>
+        <li><a class="hc-steps__item" href="Setup-hours.dc.html" style="text-decoration: none"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span><span class="hc-steps__name">Weekly hours<span class="label" style="display: block; color: var(--grey)">When students can book you</span></span><svg class="hc-icon hc-steps__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a></li>
+        <li><a class="hc-steps__item" href="Invite-choose.dc.html" style="text-decoration: none"><span class="hc-steps__mark"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" x2="19" y1="8" y2="14"></line><line x1="22" x2="16" y1="11" y2="11"></line></svg></span><span class="hc-steps__name">Invite your students<span class="label" style="display: block; color: var(--grey)">Share your booking page</span></span><svg class="hc-icon hc-steps__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a></li>
+      </ol>
+    </section>
+  </div>
+  <div style="margin-top: auto; padding: var(--space-16) var(--space-20) 34px">
+    <button class="hc-btn hc-btn--primary hc-btn--block" type="button">Add your photo and video</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

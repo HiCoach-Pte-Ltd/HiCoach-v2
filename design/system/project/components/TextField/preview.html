@@ -1,0 +1,20 @@
+<!-- @dsCard group="Forms" height=560 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TextField</title>
+</head>
+<body>
+<div class="hc-demo">
+  <div class="hc-demo__group hc-demo__phone"><span class="hc-demo__label">Empty, with a placeholder</span>
+    <div class="hc-field"><label class="hc-field__label" for="f1">Lesson title</label><div class="hc-field__control"><input class="hc-field__input" id="f1" placeholder="Private lesson"></div><span class="hc-field__help">Shows in both calendars.</span></div></div>
+  <div class="hc-demo__group hc-demo__phone"><span class="hc-demo__label">Focused</span>
+    <div class="hc-field is-focus"><label class="hc-field__label" for="f2">Mobile number</label><div class="hc-field__control"><span class="hc-field__prefix">+65</span><input class="hc-field__input" id="f2" value="9123 45" inputmode="tel"></div></div></div>
+  <div class="hc-demo__group hc-demo__phone"><span class="hc-demo__label">Error: says what happened and the next step</span>
+    <div class="hc-field is-error"><label class="hc-field__label" for="f3">Mobile number</label><div class="hc-field__control"><span class="hc-field__prefix">+65</span><input class="hc-field__input" id="f3" value="9123 456" inputmode="tel" aria-invalid="true" aria-describedby="f3-err"></div><span class="hc-field__error" id="f3-err"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>That number is 7 digits. Singapore mobiles have 8.</span></div></div>
+  <div class="hc-demo__group hc-demo__phone"><span class="hc-demo__label">Disabled</span>
+    <div class="hc-field is-disabled"><label class="hc-field__label" for="f4">Price</label><div class="hc-field__control"><input class="hc-field__input" id="f4" value="S$80, from your rate" disabled></div></div></div>
+</div>
+</body>
+</html>

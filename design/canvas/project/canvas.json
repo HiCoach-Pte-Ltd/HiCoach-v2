@@ -1,0 +1,346 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-05T02:10:00+08:00"
+  },
+  "title": "HiCoach app",
+  "launch": {
+    "view": "canvas",
+    "page": "coach-core"
+  },
+  "pages": [
+    {
+      "id": "coach-core",
+      "name": "1 · Coach core"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 922,
+      "page": "coach-core",
+      "title": "Area 1 · Coach core",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SignIn.dc.html": {
+      "x": 0,
+      "y": 1342,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Sign in",
+      "is_interactive": true
+    },
+    "Setup-path.dc.html": {
+      "x": 470,
+      "y": 1342,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Setup path · 2 of 6 done",
+      "is_interactive": true
+    },
+    "Setup-hours.dc.html": {
+      "x": 940,
+      "y": 1342,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Setup · weekly hours",
+      "is_interactive": true
+    },
+    "Invite-choose.dc.html": {
+      "x": 1410,
+      "y": 1342,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Invite · choose what to send",
+      "is_interactive": true
+    },
+    "Invite-students.dc.html": {
+      "x": 1880,
+      "y": 1342,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Invite · add students",
+      "is_interactive": true
+    },
+    "Invite-share.dc.html": {
+      "x": 2350,
+      "y": 1342,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Invite · after the first send on WhatsApp",
+      "is_interactive": true
+    },
+    "Home.dc.html": {
+      "x": 0,
+      "y": 2606,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Home · with history"
+    },
+    "Home-new-coach.dc.html": {
+      "x": 470,
+      "y": 2606,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Home · new coach, day one"
+    },
+    "Schedule-week.dc.html": {
+      "x": 0,
+      "y": 3870,
+      "w": 390,
+      "h": 1908,
+      "page": "coach-core",
+      "title": "Schedule · week, 4 weeks (full content height)"
+    },
+    "Schedule-day.dc.html": {
+      "x": 470,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Schedule · day, today"
+    },
+    "Requests.dc.html": {
+      "x": 940,
+      "y": 3870,
+      "w": 390,
+      "h": 1153,
+      "page": "coach-core",
+      "title": "Requests · 3 waiting (full content height)"
+    },
+    "Lesson-details.dc.html": {
+      "x": 1410,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Lesson details · series lesson",
+      "is_interactive": true
+    },
+    "Series-edit-sheet.dc.html": {
+      "x": 1880,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Series · this lesson or all later",
+      "is_interactive": true
+    },
+    "Cancel-reason-sheet.dc.html": {
+      "x": 2350,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Cancel · reason and outcome"
+    },
+    "Late-cancel-waive.dc.html": {
+      "x": 2820,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Late cancellation · waive"
+    },
+    "Reschedule-pick.dc.html": {
+      "x": 0,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Reschedule · pick a free time",
+      "is_interactive": true
+    },
+    "Reschedule-sent.dc.html": {
+      "x": 470,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Reschedule · requested, old time stands",
+      "is_interactive": true
+    },
+    "New-lesson.dc.html": {
+      "x": 940,
+      "y": 6198,
+      "w": 390,
+      "h": 1892,
+      "page": "coach-core",
+      "title": "New lesson · filled in (full content height)",
+      "is_interactive": true
+    },
+    "Link-share.dc.html": {
+      "x": 1410,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Lesson link · share on WhatsApp",
+      "is_interactive": true
+    },
+    "Link-waiting.dc.html": {
+      "x": 1880,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Lesson link · waiting for Lisa Moh",
+      "is_interactive": true
+    },
+    "Link-waiting-new-student.dc.html": {
+      "x": 2350,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Lesson link · new student, in the schedule"
+    },
+    "Link-confirmed.dc.html": {
+      "x": 2820,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Lesson link · confirmed"
+    },
+    "Reschedule-accepted.dc.html": {
+      "x": 3290,
+      "y": 6198,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Reschedule · accepted, moved"
+    },
+    "Holiday-dates.dc.html": {
+      "x": 0,
+      "y": 8510,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Holiday · pick the dates",
+      "is_interactive": true
+    },
+    "Holiday-review.dc.html": {
+      "x": 470,
+      "y": 8510,
+      "w": 390,
+      "h": 1045,
+      "page": "coach-core",
+      "title": "Holiday review · lessons to cancel (full content height)",
+      "is_interactive": true
+    },
+    "Holiday-review-short-notice.dc.html": {
+      "x": 940,
+      "y": 8510,
+      "w": 390,
+      "h": 1086,
+      "page": "coach-core",
+      "title": "Holiday review · if set Sun 13 Dec, 8:00 pm (variant, full content height)"
+    },
+    "Holiday-done.dc.html": {
+      "x": 1410,
+      "y": 8510,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Holiday · set"
+    },
+    "Calendar-connect.dc.html": {
+      "x": 1880,
+      "y": 8510,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Google Calendar · connect"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "SignIn.dc.html",
+    "Setup-path.dc.html",
+    "Setup-hours.dc.html",
+    "Invite-choose.dc.html",
+    "Invite-students.dc.html",
+    "Invite-share.dc.html",
+    "Home.dc.html",
+    "Home-new-coach.dc.html",
+    "Schedule-week.dc.html",
+    "Schedule-day.dc.html",
+    "Requests.dc.html",
+    "Lesson-details.dc.html",
+    "Series-edit-sheet.dc.html",
+    "Cancel-reason-sheet.dc.html",
+    "Late-cancel-waive.dc.html",
+    "Reschedule-pick.dc.html",
+    "Reschedule-sent.dc.html",
+    "New-lesson.dc.html",
+    "Link-share.dc.html",
+    "Link-waiting.dc.html",
+    "Link-waiting-new-student.dc.html",
+    "Link-confirmed.dc.html",
+    "Reschedule-accepted.dc.html",
+    "Holiday-dates.dc.html",
+    "Holiday-review.dc.html",
+    "Holiday-review-short-notice.dc.html",
+    "Holiday-done.dc.html",
+    "Calendar-connect.dc.html"
+  ],
+  "notes": {
+    "journey-1": {
+      "x": 0,
+      "y": 1042,
+      "text": "Journey 1 · New coach: first invite",
+      "kind": "title1",
+      "maxW": 2740
+    },
+    "home": {
+      "x": 0,
+      "y": 2306,
+      "text": "Home",
+      "kind": "title1",
+      "maxW": 860
+    },
+    "schedule": {
+      "x": 0,
+      "y": 3570,
+      "text": "Schedule, lesson details and requests · journey 3 starts at Lesson details",
+      "kind": "title1",
+      "maxW": 3210
+    },
+    "links": {
+      "x": 0,
+      "y": 5898,
+      "text": "Journeys 2 and 3 · Lesson links and rescheduling",
+      "kind": "title1",
+      "maxW": 3680
+    },
+    "holidays": {
+      "x": 0,
+      "y": 8210,
+      "text": "Journey 4 · Holiday, and Google Calendar",
+      "kind": "title1",
+      "maxW": 2270
+    }
+  },
+  "designSystems": [
+    {
+      "title": "HiCoach",
+      "namespace": "hicoach",
+      "artifact": "https://claude.ai/artifact/Wt7V7WFQELdyeddMNE7CZ2",
+      "version": null,
+      "copiedAt": "2026-12-05T09:30:00+08:00"
+    }
+  ]
+}
