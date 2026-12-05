@@ -161,6 +161,7 @@ Class title and notes (Decided): students and coaches can both give a class a cu
 Unanswered and short-notice bookings:
 
 - If the coach has not answered 1 hour before the lesson, the booking is cancelled automatically. Any card hold is released, reserved credits go back, and the student is shown the coach's other open slots. The coach gets no penalty point (Decided).
+- A request the coach hasn't answered yet (a booking or a reschedule) does not block its time: the slot stays open to other students until the coach accepts (Decided, 5 Dec 2026).
 - Every class card has a Reschedule button. The student picks a new slot in place of the current one, and the coach must confirm or decline it again (Decided).
 - For a lesson the coach creates, through a payment link or a booking card in chat, the student is the one who accepts. If the student has credits, accepting reserves them and no payment is taken; the credits are deducted at the lesson's end time (Decided). If the student has not accepted 1 hour before the lesson, it is cancelled automatically, the same as an unanswered booking (Decided).
 - Short-notice bookings stay on the app (Decided): a student can book any open slot, even one starting within the hour. For a booking made less than 1 hour before the lesson, the coach has until the start time to accept, and the alarm pop-up appears at once. If there is still no answer at the start time, the booking is cancelled automatically, the same way. The card is held at booking, as for any lesson less than 6 days away. Each coach can set a minimum booking notice if they don't want last-minute requests; the default is none.
@@ -267,7 +268,7 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 - How far ahead lessons are created (Decided): 4 weeks, on a rolling basis. Students and coaches see a month ahead, enough to plan holidays, and a weekly series reserves at most 4 credits at a time.
 - Current app: lessons repeat weekly and each is created 14 days ahead. The series is cancelled after 3 failed payments.
 
-Coach holidays (Decided, 5 Dec 2026): a coach can set a holiday period too. Every lesson in it is cancelled; the students are notified with the dates and when their lessons resume, and recurring series resume after the period. Coach-cancelled lessons are not charged (holds released, reserved credits returned). The coach's usual 24-hour rule applies (Decided, 5 Dec 2026): a holiday set less than 24 hours before a lesson gives the coach a penalty point and the student a full refund in credit hours. The student never gets money back in this case. A lesson the student was paying by card has its hold released and is never charged (Decided, 5 Dec 2026).
+Coach holidays (Decided, 5 Dec 2026): a coach can set a holiday period too. Every lesson in it is cancelled; the students are notified with the dates and when their lessons resume, and recurring series resume after the period. Coach-cancelled lessons are not charged (holds released, reserved credits returned). The coach's usual 24-hour rule applies (Decided, 5 Dec 2026): a holiday set less than 24 hours before a lesson gives the coach a penalty point for each such lesson (Decided, 5 Dec 2026), and the student a full refund in credit hours: the credits reserved for that lesson go back. The student never gets money back in this case. A lesson the student was paying by card has its hold released and is never charged, and that student gets no credit hour (Decided, 5 Dec 2026).
 
 Waiving a late cancellation (Decided, 5 Dec 2026): a coach can make an exception for a student who cancels inside the coach's cancellation window, waiving the late-cancellation rule. The student gets the lesson back as credits, as if they had cancelled in time (Decided, 5 Dec 2026).
 
@@ -352,6 +353,15 @@ Purpose: make HiCoach the operating system coaches run their business on.
 6. A confirmed lesson is added to the coach's Google Calendar.
 7. Links never expire. Once answered, the same link opens the booking details page.
 
+Link addresses (Decided, 5 Dec 2026: secure but easy to read, following common practice):
+
+- A coach's booking page is public on purpose, so its address is readable: `hicoach.app/` plus the coach's name, for example `hicoach.app/daniel-reyes`. The coach can change it; if a name is taken, a number is added (`daniel-reyes-2`).
+- A lesson or package link is private, so its address carries a random code and nothing personal: `hicoach.app/l/` for a lesson and `hicoach.app/p/` for a package, then 10 characters shown as two groups of five, for example `hicoach.app/l/K7QM4-XP2RD`.
+  - The code comes from a cryptographically secure random generator and uses Crockford's base-32 letters and digits, which leave out I, L, O and U so nothing can be misread. That is about a million billion possible codes, so a link can't be guessed.
+  - No names, dates or places appear in the address, so a forwarded or screenshotted link gives nothing away.
+  - The server answers only over HTTPS, slows down anyone who tries many wrong codes, keeps link pages out of search engines and doesn't pass the address on to other sites.
+  - Once a student claims a link, only their account can confirm or pay through it (see New students). If the coach cancels the lesson or package, the link shows that it was cancelled.
+
 Sign-in (Decided): new students sign up with Google or Apple only, on both the web app and the mobile app. Existing students and coaches who already have an email-and-password login can keep logging in with it, so the login screen offers three options and the sign-up screen two. There is no guest checkout.
 
 - Students sign in with Google or Apple before paying. There is no guest checkout, so no guest profiles, one-time codes or account merging to build.
@@ -372,6 +382,7 @@ Either the coach or the student can start a booking in chat (Decided). The coach
 - Coaches: a confirmed lesson creates an event, a cancellation deletes it, and a reschedule moves it. The coach's busy times block their availability.
 - Students: the same read and write. When choosing a slot, the student sees which slots don't clash with their own schedule.
 - Apple Calendar is supported as well as Google Calendar (Decided).
+- Screens mention a calendar only when one is connected (Decided, 5 Dec 2026): a line such as "The lesson leaves your Google Calendar and Priya's" names only the calendars that are connected, and disappears when neither person has connected one.
 - Connecting a calendar is optional for students, and onboarding prompts them to connect one in a step or two (Decided).
 - Build note: Google requires a public app that uses Calendar scopes to complete a verification process ([Google Calendar API scopes](https://developers.google.com/workspace/calendar/api/auth)). Start it early.
 - Build note: Apple has no simple web API for iCloud Calendar; the server-side route, CalDAV, needs each user to create an app-specific password. The practical route is the iPhone app reading and writing the phone's own calendars, with the user's permission. Changes made while the app is closed then reach the Apple calendar the next time the app runs.

@@ -1028,8 +1028,13 @@ class CopyTests(unittest.TestCase):
         msg = [n for n in dialog[0].descendants() if n.attrs.get("data-role") == "message"][0].all_text()
         self.assertTrue(msg.startswith("Hi Lisa,"), msg)
         self.assertIn("lesson", msg)
-        self.assertRegex(msg, r"hicoach\.app/\S+")
         self.assertIn("Wed 16 Dec", msg)
+        # a lesson link is private: /l/ plus a random 10-character Crockford base-32 code, nothing
+        # personal in the address (requirements.md, "Link addresses")
+        code = r"hicoach\.app/l/[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}"
+        self.assertRegex(msg, code)
+        for link in re.findall(r"hicoach\.app/\S+", text):
+            self.assertRegex(link, "^" + code, "every lesson link on the share sheet uses the private format")
         self.assert_price_wording("Link-share.dc.html")
         self.assertNotRegex(msg, r"(?i)nothing is taken|not charged until|charged when", "the message promises no timing")
 

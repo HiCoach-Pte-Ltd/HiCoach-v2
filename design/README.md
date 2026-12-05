@@ -95,18 +95,21 @@ The controller (the Claude session running the design work) publishes, not the p
   sizes of their own, and nothing is smaller than the 12px caption; the tests check this.
 - The sample people, dates and amounts are sample data, not copy to hard-code.
 
-## Open questions for Joshua
+## Decided by Joshua (5 Dec 2026)
 
-1. The link addresses: the screens use samples, `hicoach.app/daniel-reyes/16-dec` for a lesson link
-   and `hicoach.app/daniel-reyes` for the coach's booking page (Invite). Both formats are open.
-2. Does a booking request that has not been answered yet block its time for other students?
-   (Drawn as not blocking.)
-3. When a coach sets a holiday at short notice, is it one penalty point for the holiday, or one for
-   each lesson inside 24 hours? (Drawn with only one such lesson, so both readings fit.)
-4. On a short-notice holiday, a card-paid lesson is not charged. Does that student also get a
-   credit hour? (No card-paid lesson is drawn inside 24 hours.)
-5. If the coach has not connected Google Calendar, what replaces the "removed from Google Calendar"
-   lines on the holiday screens?
+These were open questions; the answers are in `docs/requirements.md`.
+
+1. Link addresses ("Link addresses"): the booking page stays readable, `hicoach.app/daniel-reyes`.
+   A lesson or package link is private: `hicoach.app/l/` or `hicoach.app/p/` plus a random
+   10-character code in two groups of five, for example `hicoach.app/l/K7QM4-XP2RD`, with nothing
+   personal in the address. Link-share draws this format and a test checks it.
+2. A booking or reschedule request the coach hasn't answered does not block its time.
+3. A holiday set at short notice gives one penalty point for each lesson inside 24 hours.
+4. On a short-notice holiday, a card-paid lesson is never charged and its student gets no credit
+   hour; only reserved credits go back.
+5. A screen mentions a calendar only when one is connected. "The lesson leaves your Google
+   Calendar and Priya's" names only connected calendars and disappears when neither person has
+   connected one. Daniel and the sample students are drawn as connected, so the lines show.
 
 ## Design calls made along the way (open to correction)
 

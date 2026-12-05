@@ -210,8 +210,10 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
   Cancellations, "Coach cancels").
 - Penalty (confirmed): the coach's own standard is the spec's fixed 24-hour rule for coach
   cancellations, not the window the coach sets for students. Lessons more than 24 hours away: no
-  penalty. A holiday set less than 24 hours before a lesson: the coach gets a penalty point and the
-  student a full refund in credit hours; the student never gets money back in this case.
+  penalty. A holiday set less than 24 hours before a lesson: the coach gets a penalty point for each
+  such lesson and the student a full refund in credit hours (the reserved credits go back); the
+  student never gets money back in this case. A card-paid lesson is never charged and gets no
+  credit hour (Joshua, 5 Dec 2026).
 - A lesson the student was paying by card: the hold is released and the card is never charged
   (Joshua, 5 Dec 2026).
 
