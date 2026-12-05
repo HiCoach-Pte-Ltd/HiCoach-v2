@@ -92,7 +92,7 @@ The features below are the ones Joshua has named for v2. Each links to its logic
 | Student web app | At hicoach.app/explore, in the style of Mindbody's explore page. It opens straight onto a selection of coaches, and anyone can browse and search without signing in. Clicking the search box shows sports: tennis at launch, and more as coaches add them. After picking a sport, students can narrow the results with v1's six coach tags: Balls Provided, Kid-Friendly, Trial Class, Group Lessons, Court Provided, Court Booking Required (coaches tag themselves). Students can book and pay for lessons and buy packages on the web, the same as in the mobile app, signing in with Google or Apple when they book or pay. Payment links open here too, straight onto the booking confirmation page with that coach, one click from paying and confirming. | Decided |
 | Coach on a computer | Coaches will also get a computer version of HiCoach in the browser, in addition to the mobile app. It comes at a later stage, after the mobile app; at launch, coaches use the mobile app only (Joshua, 5 Dec 2026). What it covers and when it is built is not decided yet | Decided (timing open) |
 | Multiple sports | HiCoach covers more than tennis. A coach can teach several sports, each with its own hourly rate and its own packages. Coaches can add a new sport, which then appears in search. Credits are held per coach and per sport: credits from a tennis package are used only for tennis with that coach. | Decided |
-| Coach insights | Earnings, cancellations and rain-outs, month by month | Decided |
+| Coach insights | Earnings, cancellations and rain-outs, month by month; a holiday outlook calendar showing when students will be away and the income lost | Decided |
 | Cancellation policy and penalty points | Each coach sets the student cancellation window; 24-hour rule for coach cancellations; 5 coach penalty points remove the profile from search for 1 month | Stated policy |
 | Coach no-show | If the student cancels because the coach did not show up, once the coach confirms, the authorisation is cancelled and the card is not charged | Decided |
 | Weather protection | Rain before or during a lesson is handled with credits; time played is rounded to the coach's chosen step (default 15 minutes). Coach or student can report rain; a student's report needs the coach's approval | Stated policy / Decided |
@@ -402,6 +402,14 @@ Shows each coach, month by month (Decided):
 - Students with unused credits, each showing their credit balance.
 
 Also shown (Decided): upcoming earnings from confirmed lessons, student no-shows, how fast the coach answers booking requests, and profile views (total and unique), which was decided in Feb 2026.
+
+Holiday outlook (Decided, 5 Dec 2026): a calendar that shows the coach when their students will be away, so they can plan, for example by taking their own holiday in a quiet week.
+
+- Each day and week is shaded by how many of the coach's students are on holiday and how much income that takes away: the darker the shade, the more students and money away.
+- Tapping a day or week shows who is away and the income lost, for example "6 students away · S$1,840 less than usual".
+- Income lost is the lessons that the students' holidays cancel, each valued at that lesson's price. Over a holiday period it includes the lessons the student's recurring series would have produced in it.
+- It covers the holidays students set for themselves and the ones the coach set for a student.
+- The figures come from the backend; the app never works them out. It sits with the coach's insights and schedule, designed in area 3 (coach business).
 
 ### Payouts and earnings
 
