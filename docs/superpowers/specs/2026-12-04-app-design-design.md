@@ -232,6 +232,7 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
    and calendar sync settings, chat and its booking card, rain reports and coach-issued credit refunds.
 4. Find a coach: the in-app side feature and hicoach.app/explore.
 5. Admin panel.
+6. Coach on a computer: a browser version of the coach app, wanted by Joshua at a later stage, after the mobile app (5 Dec 2026). Scope not decided yet.
 
 ## Then
 
