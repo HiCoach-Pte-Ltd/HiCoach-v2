@@ -13,7 +13,7 @@ For the next Claude Code session taking over HiCoach v2 development. Read this f
 
 ## 1. Where things stand
 
-**Slice 1 is 8 of 11 tasks done.** Branch `feature/slice-1-foundations` (pushed; draft pull request
+**Update 6 Dec (cloud session): slice 1 is complete — tasks 0a, 0b, 9, 10, 11 done, final whole-branch review done and its fix wave applied; the pull request is marked ready for Joshua to merge.** (On 5 Dec it was 8 of 11 tasks done.) Branch `feature/slice-1-foundations` (pushed; draft pull request
 "Slice 1: foundations, sign-in, Home and Schedule"). Every finished task was built test-first by a
 fresh subagent, reviewed by a separate reviewer (spec + quality), fixed and re-reviewed until clean.
 
@@ -27,11 +27,16 @@ fresh subagent, reviewed by a separate reviewer (spec + quality), fixed and re-r
 | 6 | Sample week as development data | ✅ done, reviewed, 1 fix round | c8e16c8..bc1207c |
 | 7 | App foundations (API client, formats, widgets, router) | ✅ done, reviewed, 1 fix round | bc1207c..7850831 |
 | 8 | Sign in on the app | ✅ done, reviewed, 1 fix round | 7850831..19b0619 |
-| 9 | Home on the app | ⏸ **stopped mid-task** (usage limit). Partial, unreviewed work saved on branch `wip/task-9-home` (commit b525cbf) | — |
-| 10 | Schedule on the app | ⬜ not started | — |
-| 11 | End-to-end check and hand-over | ⬜ not started | — |
+| 0a | Home money after HiCoach's fee (backend) | ✅ done, reviewed, 1 fix round | 3f65452..7e6fa2e |
+| 0b | Sign in with Apple on Android | ✅ done, reviewed | 289e839..a7e42dc |
+| 9 | Home on the app (reused parts of `wip/task-9-home`) | ✅ done, reviewed | a7e42dc..d736351 |
+| 10 | Schedule on the app | ✅ done, reviewed, 1 fix round | d736351..58a044c |
+| 11 | End-to-end check and hand-over (`docs/api/running-locally.md`) | ✅ done, reviewed | 58a044c..daa35c5 |
+| — | Final whole-branch review fix wave (Android INTERNET permission, Codemagic dart-defines, CI paths, Dio timeouts) | ✅ done, re-reviewed | daa35c5..0f23fd2 |
 
-**Verified at hand-over** (on `feature/slice-1-foundations` at 19b0619):
+**Verified 6 Dec** at 0f23fd2: backend `bin/ci` green — 232 runs, 0 failures; mobile format and analyze clean, `flutter test` 159/159.
+
+**Verified at the 5 Dec hand-over** (on `feature/slice-1-foundations` at 19b0619):
 - Backend: `bin/ci` green — 215 runs, 655 assertions, 0 failures; rubocop, brakeman, bundler-audit, importmap audit, seeds.
 - Mobile: `flutter test` 89/89 passing; `dart analyze --fatal-infos` no issues; `dart format` clean.
 
@@ -266,7 +271,38 @@ compares earned so far, after the fee; the fee is rounded down to the cent per p
 
 **7.2** The look of the Declined status chip (section 6).
 
+**7.3 Raised during the 6 Dec build (provisional choices made so work could go on; each is cheap to change):**
+1. Home's money card wording (the design still says "This week"): "Earned so far" S$1,601.88, a caption
+   "S$762.80 more booked" under it (hidden at 0), Wallet unchanged; milestone "December so far" /
+   "S$1,601.88 of your best month, S$4,689.84". Confirm, or redraw (section 6).
+2. Copy that is in no design: Home "No lessons today" / "A quiet day. New lessons show here."; Schedule
+   empty states ("No lessons this week", "No lessons this day", "No requests waiting" / "New lesson and
+   reschedule requests show here.", "No completed lessons yet" / "Lessons you have given show here.",
+   "No cancelled lessons" / "Cancelled and declined lessons show here."), "Show more lessons",
+   "Couldn't load more lessons.", "Couldn't load your schedule." (and requests / lessons), and the
+   same-time note when two or more others asked ("… they are told and shown your other open times.").
+3. Schedule behaviour not in the designs: "Upcoming" is the Day/Week calendar (only Completed and
+   Cancelled are paged lists); Week is the default; tapping Day/Week returns to Upcoming; tapping a day in
+   the four-week grid opens Day view; a holiday spanning two weeks is listed once, in its first week; Day
+   view also shows that day's holiday and busy rows.
+4. Google sign-in links to an existing email-and-password account whenever Google says the email is
+   verified. Google advises relying on that only for Gmail or Workspace addresses. Keep it, limit
+   automatic linking to Gmail/Workspace, or ask for the password first?
+5. Not built, on purpose (task 0a's brief): the S$1.04 minimum charge and the S$0 "nothing to pay" rule in
+   `Fees`. Nothing creates lessons yet, but they must land before lesson creation or the v1 import: a
+   confirmed S$0 lesson would make "more booked" negative and Home would fail to load.
+6. For the Cloud Run deploy task (before any public deploy): rate limiting on the sign-in endpoints,
+   boot-time checks for the required environment variables, timeouts on Apple and Google key fetches,
+   and pruning of expired sign-in tokens.
+
 ## 8. What Joshua must supply (never commit these)
+
+- **Codemagic (new 6 Dec):** an environment group `hicoach_app_config` with `API_BASE_URL`,
+  `GOOGLE_CLIENT_ID`, `APPLE_SERVICE_ID`, `APPLE_REDIRECT_URI`, `GOOGLE_IOS_CLIENT_ID`,
+  `GOOGLE_REVERSED_CLIENT_ID` (see the header of `codemagic.yaml`). The build stops if `API_BASE_URL` is
+  empty; the iOS Google step is untested on a real Codemagic build. Apple Developer: the Services ID's
+  return URL is `https://<api host>/api/v1/sessions/apple/callback`; backend `APPLE_CLIENT_IDS` holds both
+  `com.app.hiCoach` and the Services ID.
 
 - Backend (Secret Manager / Cloud Run): `DEVISE_JWT_SECRET_KEY`; `GOOGLE_CLIENT_IDS` and
   `APPLE_CLIENT_IDS` (comma-separated); `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`,
