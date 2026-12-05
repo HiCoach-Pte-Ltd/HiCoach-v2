@@ -1,0 +1,141 @@
+import '../../core/models/lesson_card.dart';
+
+/// The answer of `GET /api/v1/coach/home` (docs/api/README.md), parsed
+/// strictly: a missing key or a wrong type is a [FormatException]. Money is
+/// whole cents; times are instants (show them through `SgFormat.toSingapore`).
+class HomeSummary {
+  const HomeSummary({
+    required this.firstName,
+    required this.photoUrl,
+    required this.date,
+    required this.lessons,
+    required this.walletCents,
+    required this.withdrawBy,
+    required this.paidOn,
+    required this.monthName,
+    required this.earnedCents,
+    required this.bookedCents,
+    required this.bestMonthCents,
+    required this.requestsWaiting,
+    required this.calendarConnected,
+  });
+
+  final String firstName;
+  final String? photoUrl;
+
+  /// Today's Singapore date, as midnight UTC of that date (read year, month,
+  /// day and weekday from it directly).
+  final DateTime date;
+
+  /// Today's lessons, in start order.
+  final List<LessonCard> lessons;
+
+  final int walletCents;
+  final DateTime withdrawBy;
+
+  /// The Sunday pay day, as midnight UTC of that date.
+  final DateTime paidOn;
+  final String monthName;
+
+  /// Earned so far this month after HiCoach's fee, worked out by the backend.
+  /// Null when the coach has never earned: show no figure, never S$0.
+  final int? earnedCents;
+
+  /// Booked this month but not yet earned, after the fee; 0 when nothing is.
+  final int bookedCents;
+
+  /// The best earlier month. Null when there is no earlier month.
+  final int? bestMonthCents;
+  final int requestsWaiting;
+  final bool calendarConnected;
+
+  factory HomeSummary.fromJson(Map<String, dynamic> json) {
+    final coach = _map(json, 'coach');
+    final today = _map(json, 'today');
+    final money = _map(json, 'money');
+    final month = _map(json, 'month');
+    final lessons = today['lessons'];
+    if (lessons is! List) {
+      throw FormatException('"lessons" must be a list, got $lessons');
+    }
+    return HomeSummary(
+      firstName: _string(coach, 'first_name'),
+      photoUrl: _optString(coach, 'photo_url'),
+      date: _date(today, 'date'),
+      lessons: [
+        for (final l in lessons)
+          if (l is Map<String, dynamic>)
+            LessonCard.fromJson(l)
+          else
+            throw FormatException('a lesson must be an object, got $l'),
+      ],
+      walletCents: _cents(money, 'wallet_cents'),
+      withdrawBy: _instant(money, 'withdraw_by'),
+      paidOn: _date(money, 'paid_on'),
+      monthName: _string(month, 'name'),
+      earnedCents: _optCents(month, 'earned_cents'),
+      bookedCents: _cents(month, 'booked_cents'),
+      bestMonthCents: _optCents(month, 'best_month_cents'),
+      requestsWaiting: _count(json, 'requests_waiting'),
+      calendarConnected: _bool(json, 'calendar_connected'),
+    );
+  }
+}
+
+// Strict readers: a missing key or a wrong type is a FormatException.
+
+Map<String, dynamic> _map(Map<String, dynamic> j, String key) {
+  final v = j[key];
+  if (v is Map<String, dynamic>) return v;
+  throw FormatException('"$key" must be an object, got $v');
+}
+
+String _string(Map<String, dynamic> j, String key) {
+  final v = j[key];
+  if (v is String) return v;
+  throw FormatException('"$key" must be a string, got $v');
+}
+
+String? _optString(Map<String, dynamic> j, String key) {
+  if (!j.containsKey(key)) throw FormatException('"$key" is missing');
+  final v = j[key];
+  if (v == null || v is String) return v as String?;
+  throw FormatException('"$key" must be a string or null, got $v');
+}
+
+bool _bool(Map<String, dynamic> j, String key) {
+  final v = j[key];
+  if (v is bool) return v;
+  throw FormatException('"$key" must be true or false, got $v');
+}
+
+int _count(Map<String, dynamic> j, String key) {
+  final v = j[key];
+  if (v is int && v >= 0) return v;
+  throw FormatException('"$key" must be a whole number, got $v');
+}
+
+int _cents(Map<String, dynamic> j, String key) => _count(j, key);
+
+int? _optCents(Map<String, dynamic> j, String key) {
+  if (!j.containsKey(key)) throw FormatException('"$key" is missing');
+  return j[key] == null ? null : _cents(j, key);
+}
+
+DateTime _instant(Map<String, dynamic> j, String key) {
+  final text = _string(j, key);
+  final t = DateTime.tryParse(text);
+  if (t == null) throw FormatException('"$key" is not a date and time: $text');
+  return t.toUtc();
+}
+
+final _dateOnly = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+DateTime _date(Map<String, dynamic> j, String key) {
+  final text = _string(j, key);
+  final d = _dateOnly.hasMatch(text)
+      ? DateTime.tryParse('${text}T00:00:00Z')
+      : null;
+  if (d == null) throw FormatException('"$key" is not a date: $text');
+  return d;
+}

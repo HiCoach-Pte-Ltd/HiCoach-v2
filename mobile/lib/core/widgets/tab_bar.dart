@@ -123,6 +123,9 @@ class _Tab extends StatelessWidget {
                 borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
               ),
               child: Column(
+                // Hug the icon and label: with the default max size the bar
+                // fills the whole screen in a Scaffold's bottom slot.
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(icon, size: 24, color: color),
