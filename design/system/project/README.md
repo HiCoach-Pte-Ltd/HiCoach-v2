@@ -117,14 +117,15 @@ its states) and a live preview. Their styles are in `components/bundle.css`, loa
 
 | Group | Components |
 | --- | --- |
-| Actions | Button (primary, secondary, Book pill) |
+| Actions | Button (primary, secondary, Book pill, text, small, destructive) |
 | Status | StatusChip, SeriesMark |
-| Lessons | LessonCard |
+| Lessons | LessonCard, LessonActionBar |
+| Scheduling | DayStrip, SlotChip |
 | Cards | CoachCard, EmptyStateCard |
 | Lists | ListRow |
 | Progress | ProgressSteps, MilestoneRow |
 | Navigation | TabBar, SegmentedControl |
-| Forms | TextField, PickerRow |
+| Forms | TextField, PickerRow, RadioRow, Switch |
 | Overlays | BottomSheet |
 | People | Avatar, VerifiedBadge |
 
@@ -147,3 +148,7 @@ States for every interactive component: default, pressed (Emerald 600), disabled
 Grey text), loading, focus ring (2px Emerald 700, web only). Text sizes are relative, so larger
 system text makes components taller instead of clipping them. Status is never shown by colour
 alone: every chip carries its word and an icon.
+
+Screens set no font sizes of their own: text on a screen is one of the nine type styles (the
+type classes `title1`, `label`, `caption` and so on) or comes from a component, and no text in the
+system is smaller than the 12px caption.

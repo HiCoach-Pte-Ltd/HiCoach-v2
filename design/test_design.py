@@ -125,9 +125,12 @@ COMPONENTS = [
     "Button", "StatusChip", "SeriesMark", "LessonCard", "ListRow", "EmptyStateCard",
     "ProgressSteps", "SegmentedControl", "BottomSheet", "TextField", "PickerRow",
     "Avatar", "VerifiedBadge", "CoachCard", "TabBar", "MilestoneRow",
+    # promoted from the area 1 screens (final review)
+    "LessonActionBar", "DayStrip", "SlotChip", "RadioRow", "Switch",
 ]
 CLASSES = {
-    "Button": ["hc-btn", "hc-btn--primary", "hc-btn--secondary", "hc-btn--pill"],
+    "Button": ["hc-btn", "hc-btn--primary", "hc-btn--secondary", "hc-btn--pill", "hc-btn--text",
+               "hc-btn--sm", "hc-btn--destructive"],
     "StatusChip": ["hc-chip"], "SeriesMark": ["hc-series"],
     "LessonCard": ["hc-lesson-card", "hc-lesson-card__time", "hc-lesson-card__who",
                    "hc-lesson-card__place", "hc-lesson-card__note", "hc-lesson-card__status"],
@@ -135,6 +138,13 @@ CLASSES = {
     "SegmentedControl": ["hc-seg"], "BottomSheet": ["hc-sheet"], "TextField": ["hc-field"],
     "PickerRow": ["hc-picker"], "Avatar": ["hc-avatar"], "VerifiedBadge": ["hc-verified"],
     "CoachCard": ["hc-coach-card"], "TabBar": ["hc-tabbar"], "MilestoneRow": ["hc-milestone"],
+    "LessonActionBar": ["hc-lesson-actions", "hc-lesson-actions__item", "hc-lesson-actions__item--danger"],
+    "DayStrip": ["hc-daystrip", "hc-daystrip__day", "hc-daystrip__name", "hc-daystrip__date",
+                 "hc-daystrip__note"],
+    "SlotChip": ["hc-slot", "hc-slot__time", "hc-slot__note"],
+    "RadioRow": ["hc-radio", "hc-radio__mark"],
+    "Switch": ["hc-switch", "hc-switch__icon", "hc-switch__body", "hc-switch__label", "hc-switch__sub",
+               "hc-switch__track", "hc-switch__thumb"],
 }
 STATUSES = {
     "requested": "Requested",
@@ -142,6 +152,7 @@ STATUSES = {
     "waiting-for-confirmation": "Waiting for confirmation",
     "reschedule-requested": "Reschedule requested",
     "cancelled": "Cancelled",
+    "cancelled-late": "Cancelled late",
     "completed": "Completed",
 }
 LONG_NAME = "Alexander Tan-Wijaya (for Isabelle)"
@@ -477,13 +488,118 @@ class ComponentTests(unittest.TestCase):
         # empty states give a next step, never a zero amount
         empty = texts["EmptyStateCard/preview.html"]
         self.assertNotRegex(empty, r"S\$0\b")
-        for line in ("Your first lesson pays S$80 into your wallet",
+        for line in ("Send your first lesson link", "Money from lessons shows here",
                      "Set your hours so students can book", "Invite a student"):
             self.assertIn(line, empty)
+        for name in ("EmptyStateCard/README.md", "EmptyStateCard/preview.html"):
+            self.assertNotRegex(texts[name], r"(?i)pays S\$|into your wallet", f"{name}: promised income")
         self.assertIn("2 of 6 done", texts["ProgressSteps/preview.html"])
         tabs = texts["TabBar/preview.html"]
         for tab in ("Home", "Schedule", "Students", "Messages", "Wallet"):
             self.assertIn(tab, tabs)
+
+    def test_no_text_below_the_caption_floor(self):
+        # Every text size in the bundle lands on 12px (brand caption) or more at the default 16px
+        # text size. An em size is relative to its parent, so a part that always sits inside another
+        # em-sized part is measured against it (the DOM nesting the previews show).
+        parents = {
+            ".hc-seg__count": ".hc-seg__item", ".hc-row__value": ".hc-row__trail",
+            ".hc-coach-card__rating b": ".hc-coach-card__rating",
+            ".hc-coach-card__price b": ".hc-coach-card__price",
+            ".hc-row__trail .hc-btn--pill": ".hc-row__trail",
+        }
+        sizes = {}
+        for sel, body in bundle_rules():
+            size = decls(body).get("font-size")
+            if size:
+                for s in sel.split(","):
+                    sizes[s.strip()] = size
+
+        def px(sel, size):
+            m = re.fullmatch(r"([\d.]+)(px|em)", size)
+            if not m:
+                return None  # inherit and the like: no size of its own
+            value = float(m.group(1))
+            if m.group(2) == "px":
+                return value
+            parent = parents.get(sel)
+            base = px(parent, sizes[parent]) if parent in sizes else 16
+            return value * base
+
+        for sel, size in sizes.items():
+            if sel.endswith(".hc-icon") or ".hc-icon" in sel:
+                continue
+            value = px(sel, size)
+            if value is not None:
+                self.assertGreaterEqual(round(value, 2), 12, f"{sel}: {size} is {value:.2f}px")
+
+    def test_destructive_and_small_buttons(self):
+        rules = {}
+        for sel, body in bundle_rules():
+            for s in sel.split(","):
+                rules.setdefault(s.strip(), {}).update(decls(body))
+        bad = rules[".hc-btn--destructive"]
+        self.assertEqual(bad["background"], "var(--paper)")
+        self.assertIn("var(--danger)", bad["border"])
+        self.assertEqual(bad["color"], "var(--danger)")
+        small = rules[".hc-btn--sm"]
+        self.assertEqual(small["font-size"], "1em", "small buttons are bodyStrong, 16px")
+        root = parse_html(self.preview("Button"))
+        destructive = [n for n in root.descendants() if "hc-btn--destructive" in n.classes()]
+        self.assertTrue(destructive)
+        for n in destructive:
+            self.assertNotIn("hc-btn--primary", n.classes(), "destructive is never the primary")
+            self.assertRegex(n.all_text(), r"^(Cancel|Set|Remove|Delete)", "a destructive label names the act")
+
+    def test_promoted_components_show_their_states_in_words(self):
+        def roots(comp):
+            return list(parse_html(self.preview(comp)).descendants())
+
+        # LessonActionBar: icon plus word on every action; the destructive one is Danger plus its word
+        items = [n for n in roots("LessonActionBar") if "hc-lesson-actions__item" in n.classes()]
+        self.assertGreaterEqual(len(items), 4)
+        for n in items:
+            self.assertTrue(n.all_text(), "an action has its word")
+            self.assertTrue(any(d.tag == "svg" for d in n.descendants()), "and its icon")
+        danger = [n.all_text() for n in items if "hc-lesson-actions__item--danger" in n.classes()]
+        self.assertIn("Cancel", danger)
+        words = [n.all_text() for n in items]
+        for action in ("Reschedule", "Message", "Report rain", "Cancel"):
+            self.assertIn(action, words)
+
+        # DayStrip: one chosen day; a day off is disabled and says so
+        days = [n for n in roots("DayStrip") if "hc-daystrip__day" in n.classes()]
+        self.assertTrue([d for d in days if d.attrs.get("aria-pressed") == "true"], "a chosen day")
+        off = [d for d in days if d.attrs.get("aria-disabled") == "true"]
+        self.assertTrue(off, "a day off")
+        for d in off:
+            self.assertIn("Day off", d.all_text())
+            self.assertNotEqual(d.attrs.get("aria-pressed"), "true")
+
+        # SlotChip: free, chosen (with the word), blocked (with the reason)
+        slots = [n for n in roots("SlotChip") if "hc-slot" in n.classes()]
+        chosen = [s for s in slots if s.attrs.get("aria-pressed") == "true"]
+        self.assertTrue(chosen)
+        for s in chosen:
+            self.assertIn("Chosen", s.all_text())
+        blocked = [s for s in slots if s.attrs.get("aria-disabled") == "true"]
+        self.assertTrue(blocked)
+        for s in blocked:
+            self.assertRegex(s.all_text(), r"^\d{1,2}:\d{2} [ap]m \S", "a blocked time says why")
+        self.assertTrue([s for s in slots if s.attrs.get("aria-pressed") == "false"
+                         and s.attrs.get("aria-disabled") != "true"], "a free time")
+
+        # RadioRow and Switch: real roles, both states
+        radios = [n for n in roots("RadioRow") if "hc-radio" in n.classes()]
+        self.assertTrue(all(r.attrs.get("role") == "radio" for r in radios))
+        self.assertEqual({r.attrs.get("aria-checked") for r in radios}, {"true", "false"})
+        switches = [n for n in roots("Switch") if "hc-switch" in n.classes()]
+        self.assertTrue(all(s.attrs.get("role") == "switch" for s in switches))
+        self.assertEqual({s.attrs.get("aria-checked") for s in switches} - {None}, {"true", "false"})
+        for s in switches:
+            sub = [d.all_text() for d in s.descendants() if "hc-switch__sub" in d.classes()]
+            state = "On" if s.attrs.get("aria-checked") == "true" else "Off"
+            self.assertTrue(sub and sub[0].startswith(state), f"the switch says {state} in words")
 
     def test_helpers_see_visible_text_only(self):
         html = '<p class="x" title="a session">Book a lesson<!-- class --></p><style>a{b:c!important}</style>'

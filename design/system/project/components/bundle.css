@@ -25,7 +25,7 @@ body {
 @keyframes hc-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .hc-spinner { animation: none; } }
 
-/* ---- Button: primary, secondary, Book pill ---- */
+/* ---- Button: primary, secondary, Book pill, text, small, destructive ---- */
 .hc-btn {
   position: relative;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8);
@@ -60,6 +60,11 @@ body {
 .hc-btn--pill:active, .hc-btn--pill.is-pressed { background: var(--emerald600); border-color: var(--emerald600); }
 .hc-btn--text { background: none; border-color: var(--paper); color: var(--emerald700); }
 .hc-btn--text:active, .hc-btn--text.is-pressed { background: var(--emerald50); border-color: var(--emerald50); }
+/* small: bodyStrong (16px) with less padding, still at least 44px tall */
+.hc-btn--sm { padding: 10px 12px; font-size: 1em; line-height: 1.5; }
+/* destructive: Danger outline and word on Paper; never the primary, never colour alone (the label names the act) */
+.hc-btn--destructive { background: var(--paper); border: 1.5px solid var(--danger); color: var(--danger); }
+.hc-btn--destructive:active, .hc-btn--destructive.is-pressed { background: var(--paper2); border-color: var(--danger); }
 .hc-btn:disabled, .hc-btn[aria-disabled="true"], .hc-btn.is-disabled {
   background: var(--paper2); border-color: var(--line); color: var(--grey); cursor: not-allowed;
 }
@@ -84,6 +89,7 @@ body {
 .hc-chip--waiting-for-confirmation { background: var(--paper); border-color: var(--grey2); border-style: dashed; color: var(--grey); }
 .hc-chip--reschedule-requested { background: var(--emerald50); border-color: var(--emerald700); border-style: dashed; color: var(--emerald800); }
 .hc-chip--cancelled { background: var(--paper); border-color: var(--danger); color: var(--danger); }
+.hc-chip--cancelled-late { background: var(--paper); border-color: var(--danger); color: var(--danger); }
 .hc-chip--completed { background: var(--paper2); border-color: var(--line); color: var(--grey); }
 
 /* ---- SeriesMark: repeat icon plus "Every Sat" ---- */
@@ -173,6 +179,8 @@ body {
 .hc-row__sub { color: var(--grey); font-size: 0.875em; font-weight: 500; line-height: 1.43; overflow-wrap: anywhere; }
 .hc-row__trail { display: flex; align-items: center; gap: var(--space-8); flex: none; color: var(--grey); font-size: 0.875em; }
 .hc-row__value { color: var(--ink); font-family: var(--font-display); font-size: 1.15em; font-weight: 700; }
+/* the trail is 14px; a Book pill in it keeps its own 13px */
+.hc-row__trail .hc-btn--pill { font-size: 0.9286em; }
 .hc-row:active, .hc-row.is-pressed { background: var(--emerald50); }
 .hc-row:disabled, .hc-row.is-disabled { cursor: not-allowed; background: var(--paper2); }
 .hc-row:disabled .hc-row__title, .hc-row.is-disabled .hc-row__title,
@@ -296,7 +304,8 @@ body {
   min-width: 20px; height: 20px; padding: 0 6px;
   border-radius: var(--radius-pill);
   background: var(--emerald500); color: var(--ink);
-  font-family: var(--font-display); font-size: 0.8em; font-weight: 700; line-height: 1;
+  /* 12px inside the segment's 14px label */
+  font-family: var(--font-display); font-size: 0.8572em; font-weight: 700; line-height: 1;
 }
 
 /* ---- BottomSheet ---- */
@@ -489,7 +498,7 @@ textarea.hc-field__input { min-height: 96px; resize: vertical; }
   border: 2px solid var(--paper);
   border-radius: var(--radius-pill);
   background: var(--emerald500); color: var(--ink);
-  font-family: var(--font-display); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center;
+  font-family: var(--font-display); font-size: 12px; font-weight: 700; line-height: 16px; text-align: center;
 }
 
 /* ---- MilestoneRow ---- */
@@ -525,6 +534,146 @@ textarea.hc-field__input { min-height: 96px; resize: vertical; }
 .hc-milestone.is-done .hc-milestone__icon { background: var(--emerald500); color: var(--ink); }
 .hc-milestone.is-done .hc-milestone__state { color: var(--emerald800); }
 .hc-milestone.is-progress .hc-milestone__icon { background: var(--emerald50); color: var(--emerald700); }
+
+/* ---- LessonActionBar: the lesson's actions, icon over word ---- */
+.hc-lesson-actions {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-8);
+}
+.hc-lesson-actions__item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4);
+  min-width: 0; min-height: 64px;
+  padding: 10px 4px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--paper2);
+  color: var(--ink);
+  /* caption size, semibold like every button label */
+  font-family: var(--font-body); font-size: 0.75em; font-weight: 600; line-height: 1.333; letter-spacing: 0.01em;
+  text-align: center; text-decoration: none; overflow-wrap: break-word;
+  cursor: pointer;
+}
+.hc-lesson-actions__item .hc-icon { width: 22px; height: 22px; }
+.hc-lesson-actions__item--danger { color: var(--danger); }
+.hc-lesson-actions__item:active, .hc-lesson-actions__item.is-pressed { background: var(--emerald50); border-color: var(--emerald600); }
+.hc-lesson-actions__item--danger:active, .hc-lesson-actions__item--danger.is-pressed { background: var(--paper); border-color: var(--danger); }
+.hc-lesson-actions__item:disabled, .hc-lesson-actions__item[aria-disabled="true"], .hc-lesson-actions__item.is-disabled {
+  background: var(--paper2); border-color: var(--line); color: var(--grey); cursor: not-allowed;
+}
+.hc-lesson-actions__item:focus-visible, .hc-lesson-actions__item.is-focus { outline: 2px solid var(--emerald700); outline-offset: 2px; }
+
+/* ---- DayStrip: a week of days to pick from ---- */
+.hc-daystrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-4); }
+.hc-daystrip__day {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 0; min-height: 56px;
+  padding: 6px 0;
+  border: 1px solid var(--paper);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit; text-align: center;
+  cursor: pointer;
+}
+/* caption, then the date in the price style (Sora 18 / 24) */
+.hc-daystrip__name { color: var(--grey); font-size: 0.75em; font-weight: 500; line-height: 1.333; letter-spacing: 0.01em; }
+.hc-daystrip__date { font-family: var(--font-display); font-size: 1.125em; font-weight: 700; line-height: 1.333; }
+.hc-daystrip__note { color: var(--grey); font-size: 0.75em; font-weight: 600; line-height: 1.333; letter-spacing: 0.01em; }
+.hc-daystrip__day[aria-current="date"] { border-color: var(--ink); }
+.hc-daystrip__day[aria-pressed="true"], .hc-daystrip__day.is-selected { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.hc-daystrip__day[aria-pressed="true"] .hc-daystrip__name, .hc-daystrip__day.is-selected .hc-daystrip__name { color: var(--greyOnDark); }
+.hc-daystrip__day:active, .hc-daystrip__day.is-pressed { background: var(--emerald50); border-color: var(--emerald600); }
+.hc-daystrip__day[aria-disabled="true"], .hc-daystrip__day:disabled, .hc-daystrip__day.is-off {
+  background: var(--paper2); border: 1px dashed var(--grey2); color: var(--grey); cursor: not-allowed;
+}
+.hc-daystrip__day:focus-visible, .hc-daystrip__day.is-focus { outline: 2px solid var(--emerald700); outline-offset: 2px; }
+
+/* ---- SlotChip: a time to pick, chosen, or blocked with its reason ---- */
+.hc-slot {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  min-width: 0; min-height: 52px;
+  padding: 4px 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit; text-align: center;
+  cursor: pointer;
+}
+/* bodyStrong for the time, a semibold caption for the word under it */
+.hc-slot__time { font-size: 1em; font-weight: 600; line-height: 1.5; }
+.hc-slot__note { display: flex; align-items: center; gap: 2px; font-size: 0.75em; font-weight: 600; line-height: 1.333; letter-spacing: 0.01em; }
+.hc-slot__note .hc-icon { width: 1em; height: 1em; }
+.hc-slot[aria-pressed="true"], .hc-slot.is-selected { padding: 3px 1px; border: 2px solid var(--emerald700); background: var(--emerald50); }
+.hc-slot[aria-pressed="true"] .hc-slot__note, .hc-slot.is-selected .hc-slot__note { color: var(--emerald800); }
+.hc-slot:active, .hc-slot.is-pressed { background: var(--emerald50); border-color: var(--emerald600); }
+.hc-slot[aria-disabled="true"], .hc-slot:disabled, .hc-slot.is-blocked {
+  border: 1px dashed var(--grey2); background: var(--paper2); color: var(--grey); cursor: not-allowed;
+}
+.hc-slot[aria-disabled="true"] .hc-slot__time, .hc-slot:disabled .hc-slot__time, .hc-slot.is-blocked .hc-slot__time { text-decoration: line-through; }
+.hc-slot:focus-visible, .hc-slot.is-focus { outline: 2px solid var(--emerald700); outline-offset: 2px; }
+
+/* ---- RadioRow: one choice from a short list, in an hc-list ---- */
+.hc-radio {
+  display: flex; align-items: center; gap: var(--space-12);
+  width: 100%; min-height: 48px;
+  padding: var(--space-8) var(--space-16);
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit; font-size: 1em; font-weight: 400; line-height: 1.5; text-align: left;
+  cursor: pointer;
+}
+.hc-radio__mark {
+  display: grid; place-items: center; flex: none;
+  width: 22px; height: 22px;
+  border: 2px solid var(--grey2);
+  border-radius: 50%;
+}
+.hc-radio__mark::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: transparent; }
+.hc-radio[aria-checked="true"], .hc-radio.is-checked { font-weight: 600; }
+.hc-radio[aria-checked="true"] .hc-radio__mark, .hc-radio.is-checked .hc-radio__mark { border-color: var(--emerald700); }
+.hc-radio[aria-checked="true"] .hc-radio__mark::after, .hc-radio.is-checked .hc-radio__mark::after { background: var(--emerald700); }
+.hc-radio:active, .hc-radio.is-pressed { background: var(--emerald50); }
+.hc-radio:disabled, .hc-radio[aria-disabled="true"], .hc-radio.is-disabled { color: var(--grey); background: var(--paper2); cursor: not-allowed; }
+.hc-radio:focus-visible, .hc-radio.is-focus { outline: 2px solid var(--emerald700); outline-offset: -2px; }
+
+/* ---- Switch: an on/off setting, with its state in words ---- */
+.hc-switch {
+  display: flex; align-items: center; gap: var(--space-12);
+  width: 100%; min-height: 56px;
+  padding: var(--space-8) 14px var(--space-8) var(--space-8);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font: inherit; text-align: left;
+  cursor: pointer;
+}
+.hc-switch__icon {
+  display: grid; place-items: center; flex: none;
+  width: 40px; height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--emerald50);
+  color: var(--emerald700);
+}
+.hc-switch__body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.hc-switch__label { font-size: 1em; font-weight: 600; line-height: 1.5; }
+.hc-switch__sub { color: var(--grey); font-size: 0.75em; font-weight: 500; line-height: 1.333; letter-spacing: 0.01em; }
+.hc-switch__track {
+  display: flex; align-items: center; justify-content: flex-start; flex: none;
+  width: 51px; height: 31px;
+  padding: 2px;
+  border: 1px solid var(--grey2);
+  border-radius: var(--radius-pill);
+  background: var(--paper2);
+}
+.hc-switch__thumb { width: 25px; height: 25px; border: 1px solid var(--grey2); border-radius: 50%; background: var(--paper); }
+.hc-switch[aria-checked="true"] .hc-switch__track { justify-content: flex-end; border-color: var(--emerald700); background: var(--emerald700); }
+.hc-switch[aria-checked="true"] .hc-switch__thumb { border-color: var(--paper); }
+.hc-switch:active, .hc-switch.is-pressed { background: var(--emerald50); border-color: var(--emerald600); }
+.hc-switch:disabled, .hc-switch[aria-disabled="true"], .hc-switch.is-disabled { background: var(--paper2); cursor: not-allowed; }
+.hc-switch:disabled .hc-switch__label, .hc-switch[aria-disabled="true"] .hc-switch__label, .hc-switch.is-disabled .hc-switch__label { color: var(--grey); }
+.hc-switch:focus-visible, .hc-switch.is-focus { outline: 2px solid var(--emerald700); outline-offset: 2px; }
 
 /* ---- Preview layout (hc-demo-*): only the component previews use these ---- */
 .hc-demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }

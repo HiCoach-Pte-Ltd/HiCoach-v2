@@ -13,6 +13,7 @@ On lesson cards, lesson details and request lists. One chip per lesson. The word
 | Waiting for confirmation | `hc-chip--waiting-for-confirmation` | hourglass | dashed border, Grey text: a link not answered yet |
 | Reschedule requested | `hc-chip--reschedule-requested` | calendar clock | Emerald 50 fill, dashed Emerald 700 border: the original time stands until the other side answers |
 | Cancelled | `hc-chip--cancelled` | circle x | Danger border and text |
+| Cancelled late | `hc-chip--cancelled-late` | clock | Danger border and text: the student cancelled inside the coach's cancellation window, so the late-cancellation rules applied |
 | Completed | `hc-chip--completed` | double check | Paper 2 fill, Grey text |
 
 The status comes from the backend; the app shows it and never works it out. When the lesson is waiting on a named person, the screen may say so in words beside the chip ("Waiting for Mrs Lim to confirm").
