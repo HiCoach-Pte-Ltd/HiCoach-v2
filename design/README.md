@@ -26,27 +26,36 @@ coach uses each week, at iPhone size (390 × 844), plus four journeys you can cl
 
 Every screen shows the same week, so the screens agree with each other.
 
-- Today is **Sat 12 Dec 2026**. The coach is **Daniel Reyes**, S$80 an hour.
+- Now is **Sat 12 Dec 2026, about 8:45 am**, on every board. So Marcus Tan's 9:00 am lesson today
+  is still Confirmed, James Wong's late cancellation happened at 8:30 am, Priya Lim's Sun 13 Dec,
+  8:00 am lesson is under 24 hours away, and a withdrawal made by 11:59 pm tonight is paid on
+  Sun 13 Dec. The one exception is the short-notice holiday variant, which says it is set on
+  Sun 13 Dec, 8:00 pm (so Ravi Nair's Mon 7:00 pm lesson is "tomorrow").
+- The coach is **Daniel Reyes**, S$80 an hour.
 - His weekly hours (from the "Weekly hours" setup screen): Mon 7:00 am – 10:00 am and
   5:00 pm – 9:00 pm; Tue 5:00 pm – 9:00 pm; Wed 7:00 am – 10:00 am and 5:00 pm – 9:00 pm;
   Thu 5:00 pm – 9:00 pm; Fri day off; Sat 7:00 am – 12:00 pm and 4:00 pm – 7:00 pm;
   Sun 7:00 am – 11:00 am.
-- **Every sample lesson time sits inside those hours.** The tests check this; keep it true when you
-  add a screen.
+- **Every sample lesson, slot, proposed time and busy block sits inside those hours.** The tests
+  check every board that shows one (deadlines such as "by 7:00 am" and "cancelled at" times are not
+  lesson times); keep it true when you add a screen.
 - The cast, people from the website with their photos: Marcus Tan, Lisa Moh (books for her
   daughter Chloe, every Sat 11:00 am, paid from Lisa's package), Priya Lim, James Wu, Sarah Koh,
-  Alex Tan, Ravi Nair (every Mon) and Sarah Chen (every Thu). Places are Singapore courts
-  (Farrer Park, Kallang, condo courts in East Coast, Novena and Bukit Timah).
+  Alex Tan, James Wong, Ravi Nair (every Mon) and Sarah Chen (every Thu). Places are Singapore
+  courts: Farrer Park Tennis Centre, Kallang Tennis Centre, and condo courts in East Coast, Novena,
+  Bukit Timah and Tiong Bahru.
 - Daniel's holiday is **Thu 24 – Sun 27 Dec**; Chloe's series resumes Sat 2 Jan.
 - Tennis only, for now.
 
 ## The four journeys
 
-Open the canvas, press Play on `Main.dc.html` (or on a journey's first screen) and tap the button a
-coach would tap. Each journey card on Main starts at its first screen.
+To click through, open Main on the canvas (`Main.dc.html`), or a journey's first screen, and tap
+the button a coach would tap. Each journey card on Main starts at its first screen.
 
-1. **New coach: first invite.** Sign in → setup path → choose what to send → add students →
-   share on WhatsApp.
+1. **New coach: first invite.** Sign in → setup path → choose what to send → add students → tap
+   "Send on WhatsApp" for Marcus Tan, which opens his WhatsApp chat with the ready message (WhatsApp
+   itself is not drawn) → back in HiCoach, Marcus is marked "Sent on WhatsApp" and each other
+   student is one tap away.
 2. **Lock in a lesson on WhatsApp.** New lesson → share the link → waiting for Lisa Moh → confirmed.
 3. **Reschedule a series lesson.** Chloe's lesson details → "This lesson only" → pick Sun 13 Dec,
    9:00 am → request sent (Sat 12 Dec, 11:00 am stands until Lisa answers) → Lisa accepted, the
@@ -78,11 +87,18 @@ The controller (the Claude session running the design work) publishes, not the p
 - The business outcomes on the screens (what a student is charged, credits returned, penalty
   points, payout amounts, whether a time is free) come from the backend
   (`backend/app/services/`). The app shows what the API returns and never works these out itself.
+  The outcome sentences on the screens ("Priya isn't charged. The S$80 hold on her card is
+  released.") come from the backend's result too; whether the API sends them as ready text or as
+  fields the app puts into fixed wording is decided when the API is designed.
+- Type: every text style on a screen is one of the nine brand styles (the type classes `title1`,
+  `label`, `caption` and so on in `tokens.json`) or comes from a component. Screens set no font
+  sizes of their own, and nothing is smaller than the 12px caption; the tests check this.
 - The sample people, dates and amounts are sample data, not copy to hard-code.
 
 ## Open questions for Joshua
 
-1. The lesson link's address format: the screens use a sample, `hicoach.app/daniel-reyes/16-dec`.
+1. The link addresses: the screens use samples, `hicoach.app/daniel-reyes/16-dec` for a lesson link
+   and `hicoach.app/daniel-reyes` for the coach's booking page (Invite). Both formats are open.
 2. Does a booking request that has not been answered yet block its time for other students?
    (Drawn as not blocking.)
 3. When a coach sets a holiday at short notice, is it one penalty point for the holiday, or one for
@@ -102,6 +118,14 @@ The controller (the Claude session running the design work) publishes, not the p
   Lisa Moh to confirm".
 - The short-notice holiday outcome is drawn on its own variant board, because the sample holiday
   has no lesson within 24 hours.
-- Some controls the design system does not have yet are composed inline on the screens: the
-  destructive button, radio rows, the switch, time-slot chips, the day strip, the date-range picker
-  and the calendar grid. They should be added to the design system later.
+- The controls the screens needed are in the design system now: Button's destructive and small
+  variants, LessonActionBar, DayStrip, SlotChip, RadioRow and Switch, and the "Cancelled late"
+  status chip. Two are still composed on their screens: the holiday date-range picker
+  (Holiday-dates) and the four-week calendar grid (Schedule-week). They should join the system
+  when a second screen needs them.
+- Payouts are not automatic: Home shows the wallet balance, "Withdraw by 11:59 pm tonight to be
+  paid Sun 13 Dec" and a Withdraw button (secondary). Withdrawing is area 3 and not drawn.
+- Sending a package (1.7) is drawn only as the Package tab on the new lesson screen; the package
+  flow is deferred to area 3 (coach business), with the wallet and withdrawals.
+- In a day picker a day off (Friday) says "Day off" and can't be picked; in the schedule's day view
+  the coach can still open it.

@@ -1244,6 +1244,10 @@ class SharedClockTests(unittest.TestCase):
 
     NOW = minutes("8:45 am")  # on Sat 12 Dec
 
+    def test_readme_states_now(self):
+        readme = (ROOT / "design" / "README.md").read_text(encoding="utf-8")
+        self.assertRegex(readme, r"Sat 12 Dec 2026, about 8:45 am")
+
     def test_today_before_and_after_now(self):
         # Marcus's 9:00 am lesson today has not happened yet, so it is still Confirmed
         for name in ("Home.dc.html", "Schedule-day.dc.html"):
@@ -1275,6 +1279,23 @@ class SharedClockTests(unittest.TestCase):
         # a withdrawal made by Saturday 23:59 is paid out that Sunday; now is Saturday morning
         self.assertIn("Withdraw by 11:59 pm tonight to be paid Sun 13 Dec", visible("Home.dc.html"))
         self.assertLess(self.NOW, minutes("11:59 pm"))
+
+
+class ReadmeTests(unittest.TestCase):
+    def test_readme_hand_over(self):
+        readme = (ROOT / "design" / "README.md").read_text(encoding="utf-8")
+        self.assertNotIn("Press Play", readme)
+        self.assertIn("open Main on the canvas", readme)
+        # every place on a board is in the README's places list
+        places = ("Farrer Park", "Kallang", "East Coast", "Novena", "Bukit Timah", "Tiong Bahru")
+        for place in places:
+            self.assertIn(place, readme)
+            self.assertTrue(any(place in visible(p.name) for p in artboards()), place)
+        self.assertRegex(readme, r"(?s)Package tab.*area 3")
+        self.assertIn("hicoach.app/daniel-reyes", readme, "open question 1 covers the booking-page link")
+        self.assertRegex(readme, r"(?i)outcome sentences")
+        for comp in ("LessonActionBar", "DayStrip", "SlotChip", "RadioRow", "Switch"):
+            self.assertIn(comp, readme)
 
 
 class DesignSystemCopyTests(unittest.TestCase):
