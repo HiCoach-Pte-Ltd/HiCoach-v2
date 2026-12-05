@@ -278,3 +278,31 @@ notfound = head('That page isn’t here',
 page('404.html', 'Page not found: HiCoach', 'This page could not be found.', notfound)
 
 print('built', sorted(f for f in os.listdir(OUT) if f.endswith('.html')))
+
+
+# ---------------------------------------------------------------- Asset versions
+# Browsers keep /assets/ files for an hour (firebase.json). Every link to one carries ?v= and the
+# first 10 characters of its content's SHA-256, so a release always loads the new files with the
+# new page, never a new page with last hour's stylesheet. Run on every page, the home page included.
+def version_assets():
+    import hashlib
+
+    def tag(m):
+        path = m.group(2)
+        with open(os.path.join(OUT, path.lstrip('/')), 'rb') as f:
+            v = hashlib.sha256(f.read()).hexdigest()[:10]
+        return f'{m.group(1)}="{path}?v={v}"'
+
+    for name in sorted(os.listdir(OUT)):
+        if not name.endswith('.html'):
+            continue
+        file = os.path.join(OUT, name)
+        with open(file, encoding='utf-8') as f:
+            html = f.read()
+        new = re.sub(r'(href|src)="(/assets/[^"?]+)(?:\?v=[0-9a-f]+)?"', tag, html)
+        if new != html:
+            with open(file, 'w', encoding='utf-8') as f:
+                f.write(new)
+
+
+version_assets()

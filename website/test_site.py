@@ -64,7 +64,7 @@ class SiteTest(unittest.TestCase):
         for store, badge, alt in [('https://apps.apple.com/', 'app-store.svg', 'Download on the App Store'),
                                   ('https://play.google.com/', 'google-play.svg', 'Get it on Google Play')]:
             link = re.search(r'<a class="store-badge" href="' + re.escape(store) + r'[^"]*"[^>]*>\s*<img src="/assets/img/stores/'
-                             + re.escape(badge) + r'" alt="' + re.escape(alt) + '"', html)
+                             + re.escape(badge) + r'(?:\?v=[0-9a-f]+)?" alt="' + re.escape(alt) + '"', html)
             self.assertIsNotNone(link, f'get.html: no {badge} badge linking to {store}')
             self.assertTrue(os.path.exists(os.path.join(PUBLIC, 'assets/img/stores', badge)), badge)
         self.assertNotRegex(html, r'class="btn[^"]*" href="https://(apps\.apple|play\.google)', 'get.html: a plain button still links to a store')
@@ -123,7 +123,7 @@ class SiteTest(unittest.TestCase):
         avatars = re.findall(r'<span class="dr-(?:av|me)[^"]*">(.*?)</span>', html)
         self.assertGreaterEqual(len(avatars), 7)
         for inner in avatars:
-            src = re.search(r'<img src="(/assets/img/people/[a-z-]+\.webp)"', inner)
+            src = re.search(r'<img src="(/assets/img/people/[a-z-]+\.webp)(?:\?v=[0-9a-f]+)?"', inner)
             self.assertIsNotNone(src, f'an avatar shows "{inner}" instead of a photo')
             self.assertTrue(os.path.exists(os.path.join(PUBLIC, src.group(1).lstrip('/'))), src.group(1))
 
@@ -137,6 +137,26 @@ class SiteTest(unittest.TestCase):
                 box = im.crop((70, top + 12, 190, top + 132))
                 saturation = ImageStat.Stat(box.convert('HSV')).mean[1]
                 self.assertGreater(saturation, 40, f'{slot} at y={top} still looks like a grey placeholder')
+
+    def test_asset_links_carry_the_file_version(self):
+        # browsers keep /assets/ files for an hour; a version tag from the file's content means a new
+        # release always loads the new file, never a new page with an old stylesheet or script
+        import hashlib
+        for page in sorted(f for f in os.listdir(PUBLIC) if f.endswith('.html')):
+            html = open(os.path.join(PUBLIC, page), encoding='utf-8').read()
+            for url in re.findall(r'(?:href|src)="(/assets/[^"]+)"', html):
+                path, _, query = url.partition('?')
+                with open(os.path.join(PUBLIC, path.lstrip('/')), 'rb') as f:
+                    want = hashlib.sha256(f.read()).hexdigest()[:10]
+                self.assertEqual(query, f'v={want}', f'{page}: {url} is not tagged with its current version')
+
+    def test_pages_are_always_checked_for_a_fresh_copy(self):
+        # clean addresses (/, /about) have no ".html", so the *.html rule alone never reached them
+        hosting = json.load(open(os.path.join(HERE, 'firebase.json')))['hosting']
+        rules = [(h.get('source'), h.get('regex'), {x['key']: x['value'] for x in h['headers']}) for h in hosting['headers']]
+        clean = [r for r in rules if r[1] == '^/[^.]*$']
+        self.assertEqual(len(clean), 1, 'a rule for addresses without a file extension')
+        self.assertEqual(clean[0][2].get('Cache-Control'), 'no-cache')
 
     def test_no_dark_strip_across_the_tab_bar(self):
         # coach-requests was cut from the mockup with a black strip between the tab icons and labels
