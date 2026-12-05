@@ -51,7 +51,7 @@ REQUIRED_BOARDS = ["Main.dc.html"] + JOURNEY_1 + HOME + SCHEDULE + LINKS + HOLID
 # coach would really tap; for a step that waits on the other person, the waiting card is the link.
 JOURNEYS = [
     [("SignIn.dc.html", "Continue with Google"), ("Setup-path.dc.html", "Invite your students"),
-     ("Invite-choose.dc.html", None), ("Invite-students.dc.html", "Send to Marcus Tan"),
+     ("Invite-choose.dc.html", None), ("Invite-students.dc.html", "Send to Marcus Tan on WhatsApp"),
      ("Invite-share.dc.html", None)],
     [("New-lesson.dc.html", "primary"), ("Link-share.dc.html", "WhatsApp"),
      ("Link-waiting.dc.html", "Waiting for Lisa Moh to confirm"), ("Link-confirmed.dc.html", None)],
@@ -122,6 +122,83 @@ def weekly_hours():
 
 def inside_hours(hours, day, start, length=60):
     return any(a <= minutes(start) and minutes(start) + length <= b for a, b in hours[day])
+
+
+# The boards that show a lesson, a slot or a proposed time (Important 1, final review): each must
+# yield at least one time to the hours check.
+TIMED_BOARDS = [
+    "SignIn.dc.html", "Home.dc.html", "Schedule-week.dc.html", "Schedule-day.dc.html", "Requests.dc.html",
+    "Lesson-details.dc.html", "Series-edit-sheet.dc.html", "Cancel-reason-sheet.dc.html",
+    "Late-cancel-waive.dc.html", "Reschedule-pick.dc.html", "Reschedule-sent.dc.html", "New-lesson.dc.html",
+    "Link-share.dc.html", "Link-waiting.dc.html", "Link-waiting-new-student.dc.html", "Link-confirmed.dc.html",
+    "Reschedule-accepted.dc.html", "Holiday-review.dc.html", "Holiday-review-short-notice.dc.html",
+]
+DATED_TIME = re.compile(r"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} (?:Dec|Jan), (\d{1,2}:\d{2} [ap]m)")
+# Not lesson times: a deadline ("by Wed 16 Dec, 7:00 am"), when something happened ("cancelled at 8:30 am"),
+# and the moment the short-notice variant is set ("If you set it now, Sun 13 Dec, 8:00 pm").
+NOT_A_LESSON = re.compile(r"(?:\bby|\bat|\bnow,|\bSet)\s*$")
+
+
+def dated_times(text):
+    """Lesson times written with their date ("Wed 16 Dec, 8:00 am"), as (day, start, minutes)."""
+    out = []
+    for m in DATED_TIME.finditer(text):
+        if NOT_A_LESSON.search(text[:m.start()]):
+            continue
+        out.append((m.group(1), m.group(2), 60))
+    return out
+
+
+def lesson_times():
+    """{board: [(day, start, minutes), ...]} for every lesson, slot, proposed time or busy block drawn."""
+    found = {}
+    for path in artboards():
+        name = path.name
+        if name in ("Main.dc.html", "Setup-hours.dc.html"):
+            continue
+        times = dated_times(visible(name))
+        root = parse_html(path.read_text(encoding="utf-8"))
+        all_nodes = list(root.descendants())
+        # lesson cards on a board that shows one day: Home, Schedule-day and SignIn are Saturday;
+        # the new-student board is Thursday
+        day = {"Home.dc.html": "Sat", "Schedule-day.dc.html": "Sat", "SignIn.dc.html": "Sat",
+               "Link-waiting-new-student.dc.html": "Thu"}.get(name)
+        if day:
+            times += [(day, n.all_text(), 60) for n in all_nodes if "hc-lesson-card__start" in n.classes()]
+        # schedule rows: the date is on the row, the time in its first column
+        for n in all_nodes:
+            if n.attrs.get("data-role") in ("lesson", "busy"):
+                m = re.match(r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}(?: \w+)? (\d{1,2}:\d{2} [ap]m)", n.all_text())
+                if m:
+                    until = re.search(r"Until (\d{1,2}:\d{2} [ap]m)", n.all_text())
+                    length = minutes(until.group(1)) - minutes(m.group(2)) if until else 60
+                    times.append((m.group(1), m.group(2), length))
+        # the slots offered on the chosen day of a picker
+        chosen = [n.attrs["aria-label"].split()[0] for n in all_nodes
+                  if "hc-daystrip__day" in n.classes() and n.attrs.get("aria-pressed") == "true"]
+        for n in all_nodes:
+            if "hc-slot" in n.classes() and chosen and n.attrs.get("data-role") == "slot":
+                times.append((chosen[0], re.match(r"\d{1,2}:\d{2} [ap]m", n.all_text()).group(0), 60))
+        # a lesson being made: the Date and Time pickers ("Wed 16 Dec", "8:00 am to 9:00 am · 1 hr")
+        picked = {}
+        for n in all_nodes:
+            if "hc-picker__body" in n.classes():
+                label = [d.all_text() for d in n.descendants() if "hc-picker__label" in d.classes()]
+                value = [d.all_text() for d in n.descendants() if "hc-picker__value" in d.classes()]
+                if label and value:
+                    picked[label[0]] = value[0]
+        if "Date" in picked and "Time" in picked:
+            m = re.match(r"(\d{1,2}:\d{2} [ap]m) to (\d{1,2}:\d{2} [ap]m)", picked["Time"])
+            times.append((picked["Date"].split()[0], m.group(1), minutes(m.group(2)) - minutes(m.group(1))))
+        # a series request ("Every Wed" … "7:00 pm · 1 hr")
+        for n in all_nodes:
+            if n.attrs.get("data-role") == "request":
+                m = re.search(r"Every (Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d{1,2}:\d{2} [ap]m)", n.all_text())
+                if m:
+                    times.append((m.group(1), m.group(2), 60))
+        if times:
+            found[name] = times
+    return found
 
 
 class StrictTags(HTMLParser):
@@ -277,7 +354,7 @@ class CanvasIndexTests(unittest.TestCase):
             self.assertNotIn("expand", b, name)
             x += 390 + 80
         self.assertEqual(boards["Holiday-review-short-notice.dc.html"]["title"],
-                         "Holiday review · if set at short notice (variant, full content height)")
+                         "Holiday review · if set Sun 13 Dec, 8:00 pm (variant, full content height)")
         hols = [n for n in index()["notes"].values() if n["text"] == "Journey 4 · Holiday, and Google Calendar"]
         self.assertEqual(len(hols), 1)
         note = hols[0]
@@ -454,6 +531,47 @@ class ArtboardTests(unittest.TestCase):
             for label in re.findall(r'<label[^>]*\bfor="([^"]+)"', path.read_text(encoding="utf-8")):
                 self.assertIn(f'id="{label}"', path.read_text(encoding="utf-8"), path.name)
 
+    def test_type_comes_from_the_system(self):
+        # Every text size is one of the nine brand type styles (the type classes in tokens.css) or a
+        # component's own: an artboard sets no font-size of its own, so nothing lands below 12px
+        for path in artboards():
+            html = path.read_text(encoding="utf-8")
+            styles = re.findall(r'\sstyle="([^"]*)"', html)
+            styles += re.findall(r"<style[^>]*>(.*?)</style>", html, flags=re.S)
+            for style in styles:
+                self.assertNotRegex(style, r"(?i)font-size\s*:", f"{path.name}: inline font-size in {style[:90]!r}")
+                for value in re.findall(r"(?i)(?<![-\w])font\s*:\s*([^;]+)", style):
+                    self.assertEqual(value.strip(), "inherit", f"{path.name}: font shorthand {value!r}")
+
+    def test_controls_come_from_the_system(self):
+        # the controls promoted into the design system are used by class, never redrawn inline
+        for path in artboards():
+            name = path.name
+            for n in parse_html(path.read_text(encoding="utf-8")).descendants():
+                if n.attrs.get("role") == "radio":
+                    self.assertIn("hc-radio", n.classes(), f"{name}: radio rows are hc-radio")
+                if n.attrs.get("role") == "switch":
+                    self.assertIn("hc-switch", n.classes(), f"{name}: switches are hc-switch")
+                if n.attrs.get("data-role") == "slot":
+                    self.assertIn("hc-slot", n.classes(), f"{name}: time slots are hc-slot")
+                if n.attrs.get("data-role") == "day":
+                    self.assertIn("hc-daystrip__day", n.classes(), f"{name}: day strips are hc-daystrip")
+                if n.attrs.get("data-role") == "confirm" or (
+                        n.tag in ("a", "button") and "var(--danger)" in n.attrs.get("style", "")):
+                    self.assertTrue("hc-btn--destructive" in n.classes()
+                                    or "hc-lesson-actions__item--danger" in n.classes(),
+                                    f"{name}: a destructive control comes from the system: {n.all_text()!r}")
+            # the lesson action bar (Reschedule, Message, Report rain, Cancel)
+            for n in parse_html(path.read_text(encoding="utf-8")).descendants():
+                if n.tag in ("a", "button") and n.all_text() == "Report rain":
+                    self.assertIn("hc-lesson-actions__item", n.classes(), name)
+                    self.assertIn("hc-lesson-actions", n.parent.classes(), name)
+        for name in ("Schedule-day.dc.html", "Reschedule-pick.dc.html", "Link-waiting-new-student.dc.html"):
+            self.assertTrue([n for n in nodes(name) if "hc-daystrip" in n.classes()], f"{name}: day strip")
+        for name in ("Lesson-details.dc.html", "Series-edit-sheet.dc.html", "Cancel-reason-sheet.dc.html",
+                     "Link-confirmed.dc.html", "Reschedule-accepted.dc.html", "Reschedule-sent.dc.html"):
+            self.assertTrue([n for n in nodes(name) if "hc-lesson-actions" in n.classes()], f"{name}: action bar")
+
     def test_no_fake_status_bar_or_keyboard(self):
         for path in artboards():
             text = visible_html_text(path.read_text(encoding="utf-8"))
@@ -507,6 +625,8 @@ class CopyTests(unittest.TestCase):
         self.assertIn("Continue with Apple", text)
         self.assertIn("Sign in with email", text)
         self.assertLess(text.index("Google"), text.index("Sign in with email"))
+        # Marcus's lessons are one-off everywhere else, so no series mark here
+        self.assertFalse([n for n in nodes("SignIn.dc.html") if "hc-series" in n.classes()])
 
     def test_setup_path(self):
         text = visible("Setup-path.dc.html")
@@ -550,22 +670,47 @@ class CopyTests(unittest.TestCase):
         rows = [n for n in nodes("Invite-students.dc.html") if "hc-row" in n.classes()]
         self.assertGreaterEqual(len(rows), 4)
         for row in rows:
+            name = [d.all_text() for d in row.descendants() if "hc-row__title" in d.classes()][0]
             sends = [d for d in row.descendants() if "hc-btn--pill" in d.classes()]
             self.assertEqual(len(sends), 1, "one tap per student")
+            self.assertEqual(sends[0].all_text(), "Send on WhatsApp", "the tap opens WhatsApp itself")
+            self.assertEqual(sends[0].attrs.get("aria-label"), f"Send to {name} on WhatsApp")
         for img in [n for n in nodes("Invite-students.dc.html") if n.tag == "img"]:
             self.assertTrue(img.attrs["src"].startswith("img/people/"))
+        self.assert_no_share_sheet("Invite-students.dc.html")
+
+    def assert_no_share_sheet(self, name):
+        # 1.8: one tap per student opens that student's WhatsApp chat with the message ready;
+        # no general share sheet, and WhatsApp's own screens are not drawn
+        root = parse_html(board_text(name))
+        self.assertFalse([n for n in root.descendants() if "hc-sheet-scrim" in n.classes()
+                          or n.attrs.get("role") == "dialog"], f"{name}: no share sheet")
+        self.assertFalse([n for n in root.descendants() if n.attrs.get("data-role") == "share-target"], name)
+        self.assertNotRegex(board_text(name), r"(?i)whatsapp[^\"]*\.(svg|png|webp)")
 
     def test_invite_share(self):
-        text = visible("Invite-share.dc.html")
-        m = READY_MESSAGE.search(text)
-        self.assertIsNotNone(m, "the ready message, word for word")
-        self.assertEqual(m.group(1), "Marcus")
-        root = parse_html(board_text("Invite-share.dc.html"))
-        self.assertTrue([n for n in root.descendants() if "hc-sheet-scrim" in n.classes()])
-        targets = [n for n in root.descendants() if "share-target" in n.attrs.get("data-role", "")]
-        self.assertGreaterEqual(len(targets), 3)
-        self.assertEqual(targets[0].all_text(), "WhatsApp", "WhatsApp first")
-        self.assertNotRegex(board_text("Invite-share.dc.html"), r"(?i)whatsapp[^\"]*\.(svg|png|webp)")
+        # the HiCoach screen after the first send: Marcus sent, the others one tap each
+        name = "Invite-share.dc.html"
+        text = visible(name)
+        found = READY_MESSAGE.findall(text)
+        self.assertEqual(len(found), 1, "the ready message, word for word, shown once")
+        self.assertEqual(found[0][0], "Marcus")
+        self.assertEqual(found[0][1], "hicoach.app/daniel-reyes")
+        self.assert_no_share_sheet(name)
+        rows = [n for n in nodes(name) if "hc-row" in n.classes()]
+        self.assertGreaterEqual(len(rows), 4)
+        first, rest = rows[0], rows[1:]
+        self.assertIn("Marcus Tan", first.all_text())
+        sent = [d for d in first.descendants() if d.attrs.get("data-role") == "sent"]
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0].all_text(), "Sent on WhatsApp", "sent, in words")
+        self.assertTrue(any(d.tag == "svg" for d in sent[0].descendants()), "and an icon")
+        self.assertFalse([d for d in first.descendants() if d.tag in ("a", "button")], "sent: nothing to tap")
+        for row in rest:
+            who = [d.all_text() for d in row.descendants() if "hc-row__title" in d.classes()][0]
+            sends = [d for d in row.descendants() if "hc-btn--pill" in d.classes()]
+            self.assertEqual([s.all_text() for s in sends], ["Send on WhatsApp"], who)
+            self.assertEqual(sends[0].attrs.get("aria-label"), f"Send to {who} on WhatsApp")
 
     def test_home_order(self):
         text = visible("Home.dc.html")
@@ -588,7 +733,21 @@ class CopyTests(unittest.TestCase):
         self.assertTrue(any("hc-series" in d.classes() for c in cards for d in c.descendants()),
                         "a series lesson shows the series mark")
         self.assertRegex(text, r"(?i)wallet")
-        self.assertRegex(text, r"Sun 13 Dec", "the next Sunday payout")
+        # payouts are not automatic: the coach withdraws; a withdrawal by Saturday 23:59 is paid that Sunday
+        self.assertNotIn("Next payout", text)
+        self.assertIn("Withdraw by 11:59 pm tonight to be paid Sun 13 Dec", text)
+        withdraw = [n for n in root.descendants() if n.tag in ("a", "button") and n.all_text() == "Withdraw"]
+        self.assertEqual(len(withdraw), 1)
+        self.assertNotIn("hc-btn--primary", withdraw[0].classes(), "one primary per screen; Withdraw is not it")
+        # this week's figure is the backend's, for the lessons Schedule-week shows for Mon 7 - Sun 13 Dec
+        week = [n for n in parse_html(board_text("Schedule-week.dc.html")).descendants()
+                if n.tag == "section" and n.attrs.get("aria-labelledby") == "w1"][0]
+        lessons = [r for r in week.descendants() if r.attrs.get("data-role") == "lesson"]
+        this_week = [n for n in root.descendants() if n.attrs.get("data-role") == "this-week"]
+        self.assertEqual(len(this_week), 1)
+        self.assertEqual(this_week[0].all_text(), f"S${80 * len(lessons):,}")
+        money = [n for n in root.descendants() if n.attrs.get("aria-labelledby") == "money-title"][0].all_text()
+        self.assertNotRegex(money, r"\d+ lessons?|×", "no count or sum beside the backend's figure")
         self.assertRegex(text, r"(?i)best month")
         self.assertIn("Invite", text)
 
@@ -698,8 +857,9 @@ class CopyTests(unittest.TestCase):
         accept = [b.all_text() for b in series.descendants() if b.tag == "button" and b.all_text().startswith("Accept")]
         self.assertRegex(accept[0], r"(?i)every wed|series", "one acceptance for the whole series")
         move = [i for i in items if "Alex Tan" in i.all_text()][0].all_text()
-        self.assertIn("10:00 am", move)
-        self.assertIn("4:00 pm", move)
+        self.assertIn("Sun 13 Dec, 10:00 am", move, "the booked time")
+        self.assertIn("Sun 13 Dec, 7:00 am", move, "the new time, inside Sunday's 7 to 11 am")
+        self.assertNotIn("4:00 pm", move)
         self.assertGreaterEqual(text.count("note"), 2, "the student's note where there is one")
 
     def test_schedule_week(self):
@@ -709,6 +869,16 @@ class CopyTests(unittest.TestCase):
         self.assertIn("Holiday", text)
         self.assertIn("Thu 24 – Sun 27 Dec", text)
         self.assertIn("Busy · Google Calendar", text)
+        busy = [n for n in nodes("Schedule-week.dc.html") if n.attrs.get("data-role") == "busy"]
+        self.assertEqual(len(busy), 1)
+        busy = busy[0].all_text()
+        self.assertTrue(busy.startswith("Tue 15 7:00 pm"), busy)
+        self.assertIn("Until 9:00 pm", busy)
+        hours = weekly_hours()
+        self.assertTrue(inside_hours(hours, "Tue", "7:00 pm", 120), "the busy block sits inside Tuesday's hours")
+        # James Wu's request is Tue 15 Dec, 6:00 pm for 1 hour: it ends as the busy block starts
+        self.assertIn("Tue 15 Dec, 6:00 pm · 1 hr", visible("Requests.dc.html"))
+        self.assertLessEqual(minutes("6:00 pm") + 60, minutes("7:00 pm"))
         root = parse_html(board_text("Schedule-week.dc.html"))
         marks = [n.all_text() for n in root.descendants() if "hc-series" in n.classes()]
         self.assertEqual(marks.count("Every Sat"), 3, "Chloe on 12 Dec, 19 Dec and 2 Jan; 26 Dec is the holiday")
@@ -744,6 +914,10 @@ class CopyTests(unittest.TestCase):
     def test_late_cancel_waive(self):
         text = visible("Late-cancel-waive.dc.html")
         self.assertIn("Cancelled late", text)
+        self.assertIn("James cancelled at 8:30 am today", text)
+        chips = [n for n in nodes("Late-cancel-waive.dc.html") if "hc-chip" in n.classes()]
+        self.assertEqual([(c.classes(), c.all_text()) for c in chips],
+                         [(["hc-chip", "hc-chip--cancelled-late"], "Cancelled late")])
         self.assertIn("S$80 charged", text)
         self.assertIn("1 credit hour", text)
         self.assertRegex(text, r"(?i)earnings for this lesson don't change")
@@ -775,6 +949,15 @@ class CopyTests(unittest.TestCase):
         primaries = [n for n in root.descendants() if "hc-btn--primary" in n.classes()]
         self.assertEqual(len(primaries), 1)
         self.assertEqual(primaries[0].all_text(), "Send Sun 13 Dec, 9:00 am to Lisa")
+        # Friday is Daniel's day off: it says so and can't be picked
+        fri = [d for d in days if d.attrs.get("aria-label", "").startswith("Fri")]
+        self.assertEqual(len(fri), 1)
+        self.assertEqual(fri[0].attrs.get("aria-disabled"), "true")
+        self.assertNotEqual(fri[0].attrs.get("aria-pressed"), "true")
+        self.assertIn("Day off", fri[0].all_text())
+        self.assertIn("day off", fri[0].attrs.get("aria-label"))
+        others = [d for d in days if d is not fri[0]]
+        self.assertFalse([d for d in others if d.attrs.get("aria-disabled") == "true"], "only Friday is off")
         text = visible("Reschedule-pick.dc.html")
         self.assertIn("Chloe (Lisa Moh)", text)
         self.assertIn("Sat 12 Dec, 11:00 am", text, "the booked time, which stands until Lisa answers")
@@ -847,12 +1030,31 @@ class CopyTests(unittest.TestCase):
         self.assertIn("lesson", msg)
         self.assertRegex(msg, r"hicoach\.app/\S+")
         self.assertIn("Wed 16 Dec", msg)
+        self.assert_price_wording("Link-share.dc.html")
+        self.assertNotRegex(msg, r"(?i)nothing is taken|not charged until|charged when", "the message promises no timing")
+
+    def assert_price_wording(self, name):
+        # the screen promises nothing about when money moves
+        text = visible(name)
+        self.assertNotIn("Nothing is taken", text, name)
+        self.assertIn("Lisa sees the price before she confirms.", text, name)
 
     def test_link_waiting_names_who(self):
         text = visible("Link-waiting.dc.html")
         self.assertIn("Waiting for Lisa Moh to confirm", text)
         self.assertIn("Waiting for confirmation", text, "the status chip")
         self.assertNotRegex(text, r"Waiting for\s+to confirm")
+        self.assert_price_wording("Link-waiting.dc.html")
+
+    def test_waiting_cards_have_short_names(self):
+        for name, role in (("Link-waiting.dc.html", None), ("Reschedule-sent.dc.html", "proposal")):
+            links = [n for n in nodes(name) if n.tag == "a" and n.attrs.get("href", "").endswith(".dc.html")
+                     and (role is None or n.attrs.get("data-role") == role) and "hc-btn" not in n.classes()]
+            self.assertEqual(len(links), 1, name)
+            label = links[0].attrs.get("aria-label", "")
+            self.assertTrue(label, f"{name}: the waiting card has a short accessible name")
+            self.assertLessEqual(len(label), 60, f"{name}: {label!r}")
+            self.assertLess(len(label), len(links[0].all_text()), name)
 
     def test_new_student_never_blank(self):
         text = visible("Link-waiting-new-student.dc.html")
@@ -878,28 +1080,20 @@ class CopyTests(unittest.TestCase):
         hours = weekly_hours()
         self.assertEqual(sorted(hours), sorted(DAYS))
         self.assertEqual(hours["Fri"], [], "Friday is a day off")
-        # Reschedule-pick offers only 1-hour slots inside the chosen day's hours
-        root = parse_html(board_text("Reschedule-pick.dc.html"))
-        day = [n.attrs["aria-label"].split()[0] for n in root.descendants()
-               if n.attrs.get("data-role") == "day" and n.attrs.get("aria-pressed") == "true"][0]
-        for s in (n for n in root.descendants() if n.attrs.get("data-role") == "slot"):
-            start = re.match(r"\d{1,2}:\d{2} [ap]m", s.all_text()).group(0)
-            self.assertTrue(inside_hours(hours, day, start), f"slot {day} {start} is outside the hours")
-        # every lesson time on this task's boards ("Wed 16 Dec, 8:00 am"; not a deadline "by …")
-        for name in LINKS:
-            for day, start in re.findall(r"(?<!by )\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} Dec, (\d{1,2}:\d{2} [ap]m)",
-                                         visible(name)):
-                self.assertTrue(inside_hours(hours, day, start), f"{name}: {day} {start} is outside the hours")
-        # the cards on the Thu 17 Dec day view
-        root = parse_html(board_text("Link-waiting-new-student.dc.html"))
-        for c in (n for n in root.descendants() if "hc-lesson-card__start" in n.classes()):
-            self.assertTrue(inside_hours(hours, "Thu", c.all_text()), f"Thu {c.all_text()}")
-        # the lessons a holiday cancels: each review lists at least one, and every one is inside the hours
-        for name in ("Holiday-review.dc.html", "Holiday-review-short-notice.dc.html"):
-            found = re.findall(r"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} Dec, (\d{1,2}:\d{2} [ap]m)", visible(name))
-            self.assertTrue(found, f"{name}: lesson times")
-            for day, start in found:
-                self.assertTrue(inside_hours(hours, day, start), f"{name}: {day} {start} is outside the hours")
+        found = lesson_times()
+        # every board that shows a lesson, a slot or a proposed time is checked, and finds at least one
+        for name in TIMED_BOARDS:
+            self.assertTrue(found.get(name), f"{name}: no lesson time found, so the check would pass vacuously")
+        for name, times in found.items():
+            for day, start, length in times:
+                self.assertTrue(inside_hours(hours, day, start, length),
+                                f"{name}: {day} {start} is outside Daniel's hours")
+
+    def test_lesson_times_skip_deadlines(self):
+        # a deadline or the moment something happened is not a lesson time
+        text = ("if Lisa hasn't confirmed by Wed 16 Dec, 7:00 am · cancelled at Sat 12 Dec, 8:30 am · "
+                "If you set it now, Sun 13 Dec, 8:00 pm · Set Sun 13 Dec, 8:00 pm · Wed 16 Dec, 8:00 am")
+        self.assertEqual(dated_times(text), [("Wed", "8:00 am", 60)])
 
     # ---- 1.9 Holidays and 1.10 Google Calendar (Task 7) ----
 
@@ -964,7 +1158,7 @@ class CopyTests(unittest.TestCase):
         confirm = [n for n in nodes(name) if n.attrs.get("data-role") == "confirm"]
         self.assertEqual([c.all_text() for c in confirm], [label])
         self.assertNotIn("hc-btn--primary", confirm[0].classes(), "destructive, not primary")
-        self.assertIn("var(--danger)", confirm[0].attrs.get("style", ""))
+        self.assertIn("hc-btn--destructive", confirm[0].classes(), "the system's destructive button")
         self.assertFalse([n for n in nodes(name) if "hc-btn--primary" in n.classes()])
         text = visible(name)
         self.assertLess(text.index(before), text.index(label), "the outcome before confirming")
@@ -995,6 +1189,11 @@ class CopyTests(unittest.TestCase):
         self.assertEqual(text.count("penalty point"), 1)
         self.assertIn("will be told", text)
         self.assertIn("Mon 21 Dec", text, "Ravi's series resumes after the range")
+        # "tomorrow" is anchored: the variant is set on Sun 13 Dec, 8:00 pm, 23 hours before Ravi's lesson
+        self.assertIn("If you set it now, Sun 13 Dec, 8:00 pm", text)
+        self.assertIn("Mon 14 Dec, 7:00 pm, tomorrow", ravi)
+        told = [n.all_text() for n in nodes(name) if n.attrs.get("data-role") == "told"]
+        self.assertIn("Chloe's lessons carry on Sat 19 Dec.", told[1], "when their lessons resume")
         self.assertFalse([n for n in nodes(name) if n.attrs.get("role") in ("radio", "checkbox", "switch")])
         self.assert_destructive_confirm(name, "Set holiday and cancel 2 lessons", "You get 1 penalty point")
 
@@ -1038,6 +1237,44 @@ class CopyTests(unittest.TestCase):
             self.assertIn("Drawn", parts[drawn], f"{drawn} is marked drawn")
         for first in ("SignIn.dc.html", "New-lesson.dc.html", "Lesson-details.dc.html", "Holiday-dates.dc.html"):
             self.assertIn(first, hrefs, f"Main starts a journey at {first}")
+
+
+class SharedClockTests(unittest.TestCase):
+    """"Now" is Sat 12 Dec 2026, about 8:45 am (design/README.md). Every board agrees with it."""
+
+    NOW = minutes("8:45 am")  # on Sat 12 Dec
+
+    def test_today_before_and_after_now(self):
+        # Marcus's 9:00 am lesson today has not happened yet, so it is still Confirmed
+        for name in ("Home.dc.html", "Schedule-day.dc.html"):
+            cards = [n for n in nodes(name) if "hc-lesson-card" in n.classes()]
+            for card in cards:
+                start = [d.all_text() for d in card.descendants() if "hc-lesson-card__start" in d.classes()][0]
+                chips = [d.all_text() for d in card.descendants() if "hc-chip" in d.classes()]
+                self.assertGreater(minutes(start), self.NOW, f"{name}: {start} is still to come")
+                self.assertEqual(chips, ["Confirmed"], f"{name}: {start}")
+        self.assertIn("Saturday 12 December", visible("Home.dc.html"))
+
+    def test_cancelled_at_is_before_now(self):
+        text = visible("Late-cancel-waive.dc.html")
+        at = re.search(r"cancelled at (\d{1,2}:\d{2} [ap]m) today", text).group(1)
+        lesson = re.search(r"Sat 12 Dec, (\d{1,2}:\d{2} [ap]m)", text).group(1)
+        self.assertLess(minutes(at), self.NOW, "the cancellation already happened")
+        self.assertLess(minutes(lesson) - minutes(at), 24 * 60, "inside the 24-hour window")
+
+    def test_under_24_hours_is_true_now(self):
+        # the cancel sheet says Priya's Sun 13 Dec, 8:00 am lesson is less than 24 hours away
+        text = visible("Cancel-reason-sheet.dc.html")
+        self.assertIn("Sun 13 Dec, 8:00 am", text)
+        self.assertIn("less than 24 hours away", text)
+        self.assertLess(24 * 60 + minutes("8:00 am") - self.NOW, 24 * 60)
+        # the short-notice variant is set Sun 13 Dec, 8:00 pm; Ravi's lesson is Mon 14 Dec, 7:00 pm
+        self.assertLess(24 * 60 + minutes("7:00 pm") - minutes("8:00 pm"), 24 * 60)
+
+    def test_withdraw_deadline_is_tonight(self):
+        # a withdrawal made by Saturday 23:59 is paid out that Sunday; now is Saturday morning
+        self.assertIn("Withdraw by 11:59 pm tonight to be paid Sun 13 Dec", visible("Home.dc.html"))
+        self.assertLess(self.NOW, minutes("11:59 pm"))
 
 
 class DesignSystemCopyTests(unittest.TestCase):

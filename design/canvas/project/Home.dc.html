@@ -23,7 +23,7 @@ body{margin:0}
     </div>
     <button class="hc-btn hc-btn--pill" type="button" style="gap: 6px; padding-left: 12px"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" x2="19" y1="8" y2="14"></line><line x1="22" x2="16" y1="11" y2="11"></line></svg>Invite</button>
   </header>
-  <main style="display: flex; flex-direction: column; gap: var(--space-16); flex: 1; min-height: 0; padding: var(--space-16) var(--space-20) 0">
+  <main style="display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; padding: var(--space-12) var(--space-20) 0">
     <section style="display: flex; flex-direction: column; gap: var(--space-8)" aria-labelledby="today-title">
       <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-12)">
         <h2 class="eyebrow" id="today-title" style="margin: 0; text-transform: uppercase; color: var(--grey)">Today</h2>
@@ -52,16 +52,18 @@ body{margin:0}
       <h2 class="eyebrow" id="money-title" style="margin: 0; text-transform: uppercase; color: var(--grey)">Money coming in</h2>
       <div style="background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden">
         <div style="display: grid; grid-template-columns: 1fr 1fr">
-          <div style="display: flex; flex-direction: column; gap: 2px; padding: var(--space-16)">
+          <div style="display: flex; flex-direction: column; gap: 2px; padding: var(--space-12) var(--space-16)">
             <span class="label" style="color: var(--grey)">This week</span>
-            <span style="font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em">S$1,120</span>
-            <span class="caption" style="color: var(--grey)">From booked lessons</span>
+            <span class="title1" data-role="this-week">S$320</span>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 2px; padding: var(--space-16); border-left: 1px solid var(--line)">
+          <div style="display: flex; flex-direction: column; gap: 2px; padding: var(--space-12) var(--space-16); border-left: 1px solid var(--line)">
             <span class="label" style="color: var(--grey)">Wallet</span>
-            <span style="font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em">S$1,486</span>
-            <span class="caption" style="color: var(--grey)">Next payout Sun 13 Dec</span>
+            <span class="title1">S$1,486</span>
           </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-8); padding: 0 var(--space-4) 0 var(--space-16); border-top: 1px solid var(--line)">
+          <span class="caption" style="flex: 1; min-width: 0; color: var(--grey)">Withdraw by 11:59 pm tonight to be paid Sun 13 Dec</span>
+          <button class="hc-btn hc-btn--text hc-btn--sm" type="button" style="flex: none">Withdraw</button>
         </div>
       </div>
     </section>

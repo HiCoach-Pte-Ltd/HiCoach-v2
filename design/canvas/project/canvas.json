@@ -77,7 +77,7 @@
       "w": 390,
       "h": 844,
       "page": "coach-core",
-      "title": "Invite · share on WhatsApp",
+      "title": "Invite · after the first send on WhatsApp",
       "is_interactive": true
     },
     "Home.dc.html": {
@@ -116,7 +116,7 @@
       "x": 940,
       "y": 3870,
       "w": 390,
-      "h": 1107,
+      "h": 1113,
       "page": "coach-core",
       "title": "Requests · 3 waiting (full content height)"
     },
@@ -245,9 +245,9 @@
       "x": 940,
       "y": 8510,
       "w": 390,
-      "h": 1069,
+      "h": 1086,
       "page": "coach-core",
-      "title": "Holiday review · if set at short notice (variant, full content height)"
+      "title": "Holiday review · if set Sun 13 Dec, 8:00 pm (variant, full content height)"
     },
     "Holiday-done.dc.html": {
       "x": 1410,

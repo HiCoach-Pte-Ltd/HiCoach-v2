@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Invite: share</title>
+<title>Invite: first one sent</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="ds/hicoach/tokens.css">
 <link rel="stylesheet" href="ds/hicoach/components/bundle.css">
@@ -14,61 +14,40 @@
 body{margin:0}
 </style>
 </helmet>
-<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; position: relative; background: var(--paper); font-family: var(--font-body); color: var(--ink)">
-  <div aria-hidden="true" style="display: flex; flex-direction: column; height: 100%">
-    <header style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 48px var(--space-8) 0">
-      <button class="hc-btn hc-btn--text" type="button" aria-label="Back" style="justify-self: start; width: 44px; padding: 10px; color: var(--ink)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
-      <span class="label" style="color: var(--grey)">Your booking page</span>
-      <button class="hc-btn hc-btn--text" type="button" style="justify-self: end; padding: 10px 12px; font-size: 16px">Done</button>
-    </header>
-    <div style="display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8) var(--space-20) var(--space-20)">
-      <h1 class="title1" style="margin: 0">Add your students</h1>
-      <p class="body" style="margin: 0; color: var(--grey)">Then send each one your booking page from your own WhatsApp.</p>
-    </div>
-    <div style="display: flex; flex-direction: column; gap: var(--space-12); padding: 0 var(--space-20)">
-      <button class="hc-btn hc-btn--secondary hc-btn--block" type="button" style="font-size: 16px"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 2v2"></path><path d="M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"></path><path d="M8 2v2"></path><circle cx="12" cy="11" r="3"></circle><rect x="3" y="4" width="18" height="18" rx="2"></rect></svg>Add from contacts</button>
-      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 48px; align-items: end; gap: var(--space-8)">
-        <div class="hc-field"><label class="hc-field__label" for="behind-name">Name</label><div class="hc-field__control"><input class="hc-field__input" id="behind-name" placeholder="Full name"></div></div>
-        <div class="hc-field"><label class="hc-field__label" for="behind-mobile">Mobile</label><div class="hc-field__control" style="padding: 0 12px"><span class="hc-field__prefix">+65</span><input class="hc-field__input" id="behind-mobile" inputmode="tel" placeholder="8 digits"></div></div>
-        <button class="hc-btn hc-btn--secondary" type="button" aria-label="Add student" style="width: 48px; height: 48px; padding: 0"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
-      </div>
-    </div>
-    <div style="display: flex; align-items: baseline; justify-content: space-between; padding: var(--space-24) var(--space-20) var(--space-8)">
-      <h2 class="eyebrow" style="margin: 0; text-transform: uppercase; color: var(--grey)">Ready to invite</h2>
-      <span class="label" style="color: var(--grey)">5 students</span>
-    </div>
-    <div style="padding: 0 var(--space-20)">
-      <ul class="hc-list">
-        <li class="hc-row" style="cursor: default"><span class="hc-avatar"><img src="img/people/marcus-tan.webp" alt=""></span><span class="hc-row__body"><span class="hc-row__title">Marcus Tan</span><span class="hc-row__sub">+65 9123 4567</span></span><span class="hc-row__trail"><button class="hc-btn hc-btn--pill is-pressed" type="button" aria-label="Send to Marcus Tan">Send</button></span></li>
-        <li class="hc-row" style="cursor: default"><span class="hc-avatar"><img src="img/people/lisa-moh.webp" alt=""></span><span class="hc-row__body"><span class="hc-row__title">Lisa Moh</span><span class="hc-row__sub">+65 8765 2210</span></span><span class="hc-row__trail"><button class="hc-btn hc-btn--pill" type="button" aria-label="Send to Lisa Moh">Send</button></span></li>
-        <li class="hc-row" style="cursor: default"><span class="hc-avatar"><img src="img/people/james-wu.webp" alt=""></span><span class="hc-row__body"><span class="hc-row__title">James Wu</span><span class="hc-row__sub">+65 9012 3388</span></span><span class="hc-row__trail"><button class="hc-btn hc-btn--pill" type="button" aria-label="Send to James Wu">Send</button></span></li>
-        <li class="hc-row" style="cursor: default"><span class="hc-avatar"><img src="img/people/priya-lim.webp" alt=""></span><span class="hc-row__body"><span class="hc-row__title">Priya Lim</span><span class="hc-row__sub">+65 8234 5671</span></span><span class="hc-row__trail"><button class="hc-btn hc-btn--pill" type="button" aria-label="Send to Priya Lim">Send</button></span></li>
-        <li class="hc-row" style="cursor: default"><span class="hc-avatar"><img src="img/people/sarah-koh.webp" alt=""></span><span class="hc-row__body"><span class="hc-row__title">Sarah Koh</span><span class="hc-row__sub">+65 9645 1182</span></span><span class="hc-row__trail"><button class="hc-btn hc-btn--pill" type="button" aria-label="Send to Sarah Koh">Send</button></span></li>
-      </ul>
-      <p class="label" style="display: flex; align-items: flex-start; gap: var(--space-8); margin: var(--space-16) 0 0; color: var(--grey)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top: 1px"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg><span>Send gets your message ready to share on WhatsApp. You can edit it before it goes.</span></p>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: var(--paper); font-family: var(--font-body); color: var(--ink)">
+  <header style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 48px var(--space-8) 0">
+    <a class="hc-btn hc-btn--text" href="Invite-choose.dc.html" aria-label="Back" style="justify-self: start; width: 44px; padding: 10px; color: var(--ink)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+    <span class="label" style="color: var(--grey)">Your booking page</span>
+    <button class="hc-btn hc-btn--text hc-btn--sm" type="button" style="justify-self: end">Done</button>
+  </header>
+  <div style="display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8) var(--space-20) var(--space-16)">
+    <h1 class="title1" style="margin: 0">Add your students</h1>
+    <p class="body" style="margin: 0; color: var(--grey)">Then send each one your booking page from your own WhatsApp.</p>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: var(--space-12); padding: 0 var(--space-20)">
+    <button class="hc-btn hc-btn--secondary hc-btn--sm hc-btn--block" type="button"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 2v2"></path><path d="M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"></path><path d="M8 2v2"></path><circle cx="12" cy="11" r="3"></circle><rect x="3" y="4" width="18" height="18" rx="2"></rect></svg>Add from contacts</button>
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 48px; align-items: end; gap: var(--space-8)">
+      <div class="hc-field"><label class="hc-field__label" for="share-name">Name</label><div class="hc-field__control"><input class="hc-field__input" id="share-name" placeholder="Full name"></div></div>
+      <div class="hc-field"><label class="hc-field__label" for="share-mobile">Mobile</label><div class="hc-field__control" style="padding: 0 12px"><span class="hc-field__prefix">+65</span><input class="hc-field__input" id="share-mobile" inputmode="tel" placeholder="8 digits"></div></div>
+      <button class="hc-btn hc-btn--secondary" type="button" aria-label="Add student" style="width: 48px; height: 48px; padding: 0"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
     </div>
   </div>
-  <div class="hc-sheet-scrim" style="position: absolute; inset: 0">
-    <section role="dialog" aria-modal="true" aria-labelledby="share-title" style="display: flex; flex-direction: column; gap: var(--space-16); padding: var(--space-16) var(--space-16) 34px; background: var(--paper2); border-top: 1px solid var(--line); border-radius: var(--radius-lg) var(--radius-lg) 0 0">
-      <div style="display: flex; align-items: center; gap: var(--space-12)">
-        <span style="display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--emerald500); color: var(--paper)"><svg class="brand-mark" viewBox="0 0 100 100" width="28" height="28" fill="currentColor" aria-hidden="true" style="display: block"><rect x="22" y="30" width="15.5" height="50" rx="4.5"></rect><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"></rect><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"></path></svg></span>
-        <span style="display: flex; flex-direction: column; flex: 1; min-width: 0"><span class="bodyStrong" id="share-title">Book a lesson with Daniel Reyes</span><span class="caption" style="color: var(--grey)">hicoach.app/daniel-reyes</span></span>
-        <a href="Invite-students.dc.html" aria-label="Close" style="display: grid; place-items: center; flex: none; width: 44px; height: 44px; color: var(--grey)"><span style="display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--line)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 16px; height: 16px"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></span></a>
-      </div>
-      <div style="display: flex; flex-direction: column; gap: var(--space-4); padding: 14px var(--space-16); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md)">
-        <span class="caption" style="color: var(--grey)">Message to Marcus</span>
-        <p class="body" style="margin: 0">Hi Marcus, I've moved my bookings to HiCoach. Book your next lesson with me here: <span style="color: var(--emerald700); font-weight: 600">hicoach.app/daniel-reyes</span></p>
-      </div>
-      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-8); padding: var(--space-4) 0">
-          <button type="button" data-role="share-target" style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer"><span style="display: grid; place-items: center; width: 60px; height: 60px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 28px; height: 28px"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg></span><span class="caption">WhatsApp</span></button>
-          <button type="button" data-role="share-target" style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer"><span style="display: grid; place-items: center; width: 60px; height: 60px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 28px; height: 28px"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></span><span class="caption">Messages</span></button>
-          <button type="button" data-role="share-target" style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer"><span style="display: grid; place-items: center; width: 60px; height: 60px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 28px; height: 28px"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg></span><span class="caption">Mail</span></button>
-          <button type="button" data-role="share-target" style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer"><span style="display: grid; place-items: center; width: 60px; height: 60px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 28px; height: 28px"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></span><span class="caption">More</span></button>
-      </div>
-      <div style="background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md)">
-        <button type="button" style="display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; padding: 0 var(--space-16); border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; cursor: pointer">Copy<svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 20px; height: 20px"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg></button>
-      </div>
-    </section>
+  <div style="display: flex; flex-direction: column; gap: var(--space-4); margin: 0 var(--space-20); padding: var(--space-8) var(--space-12); background: var(--paper2); border: 1px solid var(--line); border-radius: var(--radius-md)">
+    <span class="caption" style="color: var(--grey)">Your message. Each student gets it with their own name.</span>
+    <p class="label" data-role="message" style="margin: 0">Hi Marcus, I've moved my bookings to HiCoach. Book your next lesson with me here: <span style="color: var(--emerald700); font-weight: 600">hicoach.app/daniel-reyes</span></p>
+  </div>
+  <div style="display: flex; align-items: baseline; justify-content: space-between; padding: var(--space-12) var(--space-20) var(--space-8)">
+    <h2 class="eyebrow" style="margin: 0; text-transform: uppercase; color: var(--grey)">Ready to invite</h2>
+    <span class="label" style="color: var(--grey)">1 of 5 sent</span>
+  </div>
+  <div style="padding: 0 var(--space-20)">
+    <ul class="hc-list">
+      <li class="hc-row" style="cursor: default"><span class="hc-avatar"><img src="img/people/marcus-tan.webp" alt=""></span><span class="hc-row__body"><span class="hc-row__title">Marcus Tan</span><span class="hc-row__sub">+65 9123 4567</span></span><span class="hc-row__trail" data-role="sent" style="gap: var(--space-4); color: var(--emerald800); font-weight: 600"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>Sent on WhatsApp</span></li>
+      <li class="hc-row" style="cursor: default"><span class="hc-avatar"><img src="img/people/lisa-moh.webp" alt=""></span><span class="hc-row__body"><span class="hc-row__title">Lisa Moh</span><span class="hc-row__sub">+65 8765 2210</span></span><span class="hc-row__trail"><button class="hc-btn hc-btn--pill" type="button" aria-label="Send to Lisa Moh on WhatsApp">Send on WhatsApp</button></span></li>
+      <li class="hc-row" style="cursor: default"><span class="hc-avatar"><img src="img/people/james-wu.webp" alt=""></span><span class="hc-row__body"><span class="hc-row__title">James Wu</span><span class="hc-row__sub">+65 9012 3388</span></span><span class="hc-row__trail"><button class="hc-btn hc-btn--pill" type="button" aria-label="Send to James Wu on WhatsApp">Send on WhatsApp</button></span></li>
+      <li class="hc-row" style="cursor: default"><span class="hc-avatar"><img src="img/people/priya-lim.webp" alt=""></span><span class="hc-row__body"><span class="hc-row__title">Priya Lim</span><span class="hc-row__sub">+65 8234 5671</span></span><span class="hc-row__trail"><button class="hc-btn hc-btn--pill" type="button" aria-label="Send to Priya Lim on WhatsApp">Send on WhatsApp</button></span></li>
+      <li class="hc-row" style="cursor: default"><span class="hc-avatar"><img src="img/people/sarah-koh.webp" alt=""></span><span class="hc-row__body"><span class="hc-row__title">Sarah Koh</span><span class="hc-row__sub">+65 9645 1182</span></span><span class="hc-row__trail"><button class="hc-btn hc-btn--pill" type="button" aria-label="Send to Sarah Koh on WhatsApp">Send on WhatsApp</button></span></li>
+    </ul>
   </div>
 </div>
 </x-dc>
