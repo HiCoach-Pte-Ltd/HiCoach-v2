@@ -350,7 +350,7 @@ Every cancellation deletes the lesson from the coach's and the student's Google 
 - A coach's code can discount lessons, packages or both; the coach chooses which when making it (Decided, 5 Dec 2026).
 - HiCoach still makes codes of its own and bears those discounts (Decided, 5 Dec 2026). A HiCoach code can be limited to specific coaches, sports, lesson dates or lesson times.
 - Only one code can be used per lesson for now; this may change after feedback (Decided, 5 Dec 2026).
-- Open: when HiCoach bears a code, whether the coach still receives the full price (HiCoach paying the difference), and whether the fee is then worked out on the full or the discounted price.
+- When HiCoach bears a code, the coach still receives the full price minus HiCoach's fee worked out on the full price; HiCoach pays the discount (Decided, 6 Dec 2026). Example: a S$10 lesson with a HiCoach 50% code: the student pays S$5, and the coach receives S$10 − 3.4% − S$1 = S$8.66.
 
 ### Coach-issued credit refunds (Decided)
 
@@ -385,6 +385,8 @@ Link addresses (Decided, 5 Dec 2026: secure but easy to read, following common p
   - Once a student claims a link, only their account can confirm or pay through it (see New students). If the coach cancels the lesson or package, the link shows that it was cancelled.
 
 Sign-in (Decided): new students sign up with Google or Apple only, on both the web app and the mobile app. Existing students and coaches who already have an email-and-password login can keep logging in with it, so the login screen offers three options and the sign-up screen two. There is no guest checkout.
+
+Sign in with Apple works on Android as well as iOS (Decided, 6 Dec 2026). On Android it uses Apple's web sign-in, which needs a callback route on the backend and a callback screen in the Android app.
 
 - Students sign in with Google or Apple before paying. There is no guest checkout, so no guest profiles, one-time codes or account merging to build.
 - Credits sit on the student's account. Signing in the same way in the mobile app shows the same account and credits.
@@ -435,7 +437,7 @@ Holiday outlook (Decided, 5 Dec 2026): a calendar that shows the coach when thei
 - Payouts go through Airwallex.
 - v2 has a wallet system, built so that Airwallex holds the money and HiCoach only shows the balances (Decided, 4 Dec 2026). HiCoach never holds users' money itself, so it should not need its own MAS licence under the Payment Services Act; Airwallex's Singapore entity holds an MAS Major Payment Institution licence covering account issuance, money transfers and e-money issuance. To do: Airwallex (Neil) confirms in writing that this setup keeps HiCoach outside the licence, and a Singapore fintech lawyer reviews it before launch.
 - The wallet is for coaches only (Decided, 4 Dec 2026). A coach's earnings collect in their wallet; when the coach withdraws from the app, the money is paid out to their bank on the next Sunday. A withdrawal made by Saturday 23:59 Singapore time is paid out that Sunday. There is no minimum withdrawal and no withdrawal fee: 3.4% + $1 on each payment is HiCoach's only fee. Students have no wallet.
-- Home's "This week" figure counts every lesson the coach earns from in the current Mon-Sun week, including a late-cancelled lesson that is still charged, because the coach keeps that money (Decided, 5 Dec 2026). A waived late cancellation counts too: the coach keeps the money and the student gets the lesson back as a credit hour (Decided, 5 Dec 2026). The figure comes from the backend; the app never adds it up.
+- Home's money figure (Decided, 6 Dec 2026; replaces the "This week" figure decided on 5 Dec): Home shows the coach's earnings for the current month, after HiCoach's fee, which is what the coach actually receives. Charges the coach keeps count, including a late cancellation, waived or not. The figure comes from the backend; the app never adds it up. Open: whether it counts only lessons already charged or also lessons booked later in the month; whether Home still shows a weekly figure and the "best month" comparison; how the fee is rounded to the cent.
 
 Package money (Decided):
 

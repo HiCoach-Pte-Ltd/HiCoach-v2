@@ -1,7 +1,15 @@
 # Handover: slice 1 (foundations, sign-in, Home, Schedule), 5 Dec 2026
 
 For the next Claude Code session taking over HiCoach v2 development. Read this file first, then
-`CLAUDE.md`, then the plan. Everything below was true at 11:30 pm SGT on Sat 5 Dec 2026.
+`CLAUDE.md`, then the plan. Everything below was true at 12:45 am SGT on Sun 6 Dec 2026.
+
+## 0. Start here
+
+1. `git fetch && git checkout feature/slice-1-foundations` (draft pull request #28).
+2. Set up the tools (section 3) and check both gates are green before changing anything.
+3. Ask Joshua the three questions in section 7.1 (the Home money figure) before touching Home:
+   the answers change the backend's Home figure, the Home screen and the design.
+4. Then work through section 2 in order, with the process in section 3.
 
 ## 1. Where things stand
 
@@ -32,6 +40,19 @@ fixes), #25 (spec decisions + this plan).
 
 ## 2. What to do next, in order
 
+0. **New backend and app work from Joshua's 6 Dec answers** (do these before Task 9; each is its own
+   small, reviewed task on this branch, test-first):
+   - **0a. Home money figure becomes this month's earnings after HiCoach's fee** (section 4,
+     "Superseded"; needs the answers to section 7.1 first). Change `Coach::HomeSummary` and its
+     tests, `docs/api/README.md` and `docs/api/examples/coach_home.json`, the seed's asserted figures,
+     and the fixtures if needed. The fee is 3.4% + S$1 per payment (`docs/requirements.md`, Fees).
+   - **0b. Sign in with Apple on Android** (Decided 6 Dec): a backend callback route for Apple's web
+     sign-in that redirects back into the app (see the `sign_in_with_apple` package README for the
+     Android flow and its `intent://callback` redirect), the Android callback activity in
+     `android/app/src/main/AndroidManifest.xml`, an `APPLE_REDIRECT_URI` define, the Apple button
+     on Android, and tests. This supersedes R17.
+   - The HiCoach-paid promo code rule (Decided 6 Dec, section 4) is recorded in the spec; it is
+     built with payments, not in slice 1.
 1. **Task 9 – Home on the app.** Either resume from `wip/task-9-home` (it has a HomeSummary model,
    home controller/screen, EmptyStateCard and MilestoneRow widgets, a "coming later" placeholder
    screen, tab bar and router edits, and tests — none of it reviewed or known to pass) or restart
@@ -97,13 +118,18 @@ Backend:
   only (never a browser session cookie); Google/Apple tokens refused when the email is unverified
   or the client-id list is empty.
 - **R5** `RecurringSeries.status`: `waiting_for_coach` (default), `active`, `declined`, `cancelled`.
-- **R6/R8 "This week" and "December so far"** (`Coach::HomeSummary`): computed from lessons at full
+- **Superseded on 6 Dec by Joshua: Home's money figure is the coach's earnings for the current
+  month, after HiCoach's fee (what the coach receives)**; see `docs/requirements.md`, "Home's money
+  figure". Late-cancellation charges count, waived or not. Still open (section 7.1): which lessons
+  count, whether the weekly figure and the best-month comparison stay, fee rounding. R6/R8 below
+  describe how it was built on 5 Dec; task 0a changes it.
+- **R6/R8 (as built on 5 Dec) "This week" and "December so far"** (`Coach::HomeSummary`): computed from lessons at full
   lesson price (gross) — lessons in the window with status confirmed or completed, plus lessons
   whose `Cancellation#charged?` is true (waived or not). Week = Mon–Sun containing now (Singapore);
   month = the whole calendar month (lessons booked later in the month count); best month = highest
   earlier calendar month on the same basis. `this_week_cents` is null for a coach who has never had
   a counted lesson (never S$0). Wallet = coach earnings − withdrawals (real money after fees).
-  **Joshua has not yet answered whether these should be gross or after HiCoach's fee** (section 7).
+  Joshua has since answered: after the fee, and for the month (see "Superseded" above).
 - **R7** A coach login without a coach profile → 404 `not_found`.
 - **R9** `Lesson#price_cents` = hourly `rate_cents` × minutes ÷ 60, rounded half up; every money
   sum uses it.
@@ -124,8 +150,11 @@ Mobile:
   `invalid_login` / `invalid_token`.
 - **R16** Google and Apple buttons are text-only until Joshua supplies the official logo artwork
   from Google's and Apple's brand kits (don't redraw logos).
-- **R17** Apple sign-in is off on Android in this slice (needs an Android callback activity, a
-  backend callback route and a spec entry). iOS has it.
+- **R17 (superseded 6 Dec)** Apple sign-in was switched off on Android in slice 1. Joshua wants it:
+  build it as task 0b (section 2). Until then the Android Sign in screen hides the Apple button.
+- **HiCoach-paid promo codes (Decided 6 Dec, for the payments slice):** the coach receives the full
+  price minus HiCoach's fee on the full price; HiCoach pays the discount. Example: S$10 lesson, 50%
+  HiCoach code: student pays S$5, coach receives S$10 − 3.4% − S$1 = S$8.66.
 - Session: a 401 only signs out if it came from the token that is still stored (no stale 401s);
   offline at launch keeps the token and offers retry; unreadable secure storage clears and shows
   Sign in.
@@ -136,11 +165,13 @@ Mobile:
 2. Inject a clock (Riverpod provider) so tests pin Sat 12 Dec 2026 8:45 am SGT; greeting "Morning"
    before 12:00, "Afternoon" before 18:00, else "Evening", + ", Daniel".
 3. Header date "Saturday 12 December"; "2 lessons" / "1 lesson"; none → EmptyStateCard.
-4. Money: `S$400` This week, `S$1,486` Wallet; null this_week or best month → no figure (never
-   S$0). "Withdraw by 11:59 pm tonight to be paid Sun 13 Dec" ("tonight" when the cutoff is today;
+4. Money: show this month's earnings after HiCoach's fee in place of "This week", once task 0a
+   lands (the figure, its label and the milestone depend on section 7.1); `S$1,486` Wallet; a null
+   figure shows no figure (never S$0). "Withdraw by 11:59 pm tonight to be paid Sun 13 Dec" ("tonight" when the cutoff is today;
    otherwise "Withdraw by 11:59 pm Sat 19 Dec to be paid Sun 20 Dec"). Withdraw is a small text
    button that does nothing yet.
-5. Milestone "December so far" / "S$2,480 of your best month, S$3,240", progress capped at 100%.
+5. Milestone "December so far" / "… of your best month, …", progress capped at 100%: keep it only
+   if Joshua keeps it (section 7.1); its numbers become after-fee too.
 6. Tabs Home, Schedule, Students, Messages, Wallet; Home and Schedule navigate; the other three open
    a placeholder "<Name> is coming in a later update." (no dead taps). Invite pill shown, inert.
 7. Loading state; error "Couldn't load your day." + "Try again"; pull to refresh; 401 handled by the
@@ -201,24 +232,33 @@ Mobile:
 
 ## 6. Design follow-ups (canvas: claude.ai artifact Y3sxKFgBNy7ApATXUyVBPU; files in `design/`)
 
+- Home's money card shows "This week S$400" and a "December so far" milestone. Redraw it for the
+  6 Dec decision (this month's earnings after HiCoach's fee) once section 7.1 is answered, and
+  update `design/test_canvas.py` (its This week test) to match.
+
 - Home and Requests boards show **3** requests; the data has **4** (R11). Update the Home tab badge,
   the Requests tab count and add Priya Lim's request card ("James Wu also asked for this time…").
   Update `design/test_canvas.py` and republish the canvas (publish with `file_path`
   `design/canvas/project/canvas.json`, `root` `design/canvas`, read published files first).
 - A "Declined" status chip isn't designed; the app uses the Cancelled look with a block icon.
-- On Android, the Sign in line "New to HiCoach? Start with Google or Apple." mentions Apple, which is
-  hidden there; proposed Android copy: "New to HiCoach? Start with Google."
+- On Android the Sign in line "New to HiCoach? Start with Google or Apple." becomes right again once
+  task 0b brings the Apple button to Android.
 
 ## 7. Questions waiting for Joshua
 
-1. **"This week" and "December so far": full lesson prices, or what the coach receives after the
-   3.4% + $1 fee?** Built as full prices (as the design shows S$400); one-line change in
-   `Coach::HomeSummary` if he wants after-fee.
-2. **Apple sign-in on Android** — wanted now? Needs a callback route on the backend, an Android
-   activity and a spec line.
-3. The Android Sign in copy and the Declined chip (section 6).
-4. **HiCoach-paid promo codes**: does the coach still receive the full price, and is the fee on the
-   full or discounted price? (Recorded as open in `docs/requirements.md`, Promo codes.)
+Answered on 6 Dec and recorded in the spec: the Home money figure is this month's earnings after
+HiCoach's fee; Apple sign-in on Android is wanted; HiCoach-paid promo codes pay the coach the full
+price minus the fee on the full price.
+
+**7.1 The Home money figure (ask before task 0a):**
+1. Does "this month's earnings" count only lessons already charged (money already earned), or also
+   lessons booked later in the month (money coming in)?
+2. Does Home still show a weekly figure, and the "best month" comparison ("December so far … of your
+   best month")? Their numbers would also be after the fee.
+3. How is the fee rounded to the cent (3.4% of a price is not always a whole cent)? Rounding half up
+   per payment is the usual choice; confirm.
+
+**7.2** The look of the Declined status chip (section 6).
 
 ## 8. What Joshua must supply (never commit these)
 
@@ -227,7 +267,8 @@ Mobile:
   `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`, `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT`
   (`bin/rails db:encryption:init`); `SAMPLE_COACH_PASSWORD` for development only.
 - App (Codemagic): `--dart-define` `API_BASE_URL`, `GOOGLE_CLIENT_ID` (web client, also in the
-  backend's `GOOGLE_CLIENT_IDS`), `APPLE_SERVICE_ID`; iOS build settings `GOOGLE_IOS_CLIENT_ID` and
+  backend's `GOOGLE_CLIENT_IDS`), `APPLE_SERVICE_ID`, and after task 0b `APPLE_REDIRECT_URI` (with the
+  Apple Services ID's return URL set to the backend callback in Apple Developer); iOS build settings `GOOGLE_IOS_CLIENT_ID` and
   `GOOGLE_REVERSED_CLIENT_ID` (Info.plist reads them; empty values ship a broken URL scheme).
 - **Before the next Codemagic iOS build:** enable "Sign in with Apple" on App ID `com.app.hiCoach`
   and regenerate the provisioning profile — `ios/Runner/Runner.entitlements` now requires it, so
