@@ -180,6 +180,10 @@ To students and parents it stays welcoming and trustworthy. Never childish, loud
 - Calm on errors: say what happened and the next step ("Payment didn't go through. Try another card.").
 - Sentence case for buttons, titles and labels; no exclamation marks in UI.
 - One name for each thing: coach, student, lesson, package, booking.
+- No dead ends (Decided by Joshua, 6 Dec 2026): where a screen would be empty, show the next useful
+  fact or one action that changes it, never just "nothing here". Examples: no lessons today shows the
+  next lesson, or "Send a lesson link"; no requests says the coach is caught up and offers "Share your
+  booking page". Good news can stay short with no action ("No cancellations."). Errors keep "Try again".
 
 Taglines (v2 set; the guidelines mark them proposed, the deck uses them):
 
