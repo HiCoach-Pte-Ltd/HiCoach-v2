@@ -1,0 +1,9 @@
+daniel:
+  email: daniel@example.sg
+  name: Daniel Reyes
+  roles: ["coach"]
+
+daniel_two:
+  email: daniel.two@example.sg
+  name: Daniel Reyes
+  roles: ["coach"]

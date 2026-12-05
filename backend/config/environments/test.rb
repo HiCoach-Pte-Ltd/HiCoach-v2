@@ -48,6 +48,12 @@ Rails.application.configure do
   # Annotate rendered view with file names.
   # config.action_view.annotate_rendered_view_with_filenames = true
 
+  # TEST-ONLY Active Record encryption keys, so tests run without secrets.
+  # Never reuse these anywhere else; real keys come from environment variables.
+  config.active_record.encryption.primary_key = "test-only-primary-key-not-a-secret"
+  config.active_record.encryption.deterministic_key = "test-only-deterministic-key-not-secret"
+  config.active_record.encryption.key_derivation_salt = "test-only-key-derivation-salt-value"
+
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
 end
