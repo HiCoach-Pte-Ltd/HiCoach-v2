@@ -1,0 +1,216 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
+import '../../core/widgets/hicoach_logo.dart';
+
+/// Sign in or create an account: Google, Apple, or email for existing users.
+/// Once signed in, the router moves the person on.
+class SignInScreen extends ConsumerStatefulWidget {
+  const SignInScreen({super.key});
+
+  @override
+  ConsumerState<SignInScreen> createState() => _SignInScreenState();
+}
+
+enum _Provider { google, apple }
+
+class _SignInScreenState extends ConsumerState<SignInScreen> {
+  bool _busy = false;
+  String? _message;
+
+  Future<void> _continueWith(_Provider provider) async {
+    final social = ref.read(socialSignInProvider);
+    final name = provider == _Provider.google ? 'Google' : 'Apple';
+    final configured = provider == _Provider.google
+        ? social.googleConfigured
+        : social.appleConfigured;
+    if (!configured) {
+      setState(
+        () => _message = "$name sign-in isn't set up in this build yet.",
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final session = ref.read(sessionControllerProvider.notifier);
+    String? message;
+    try {
+      if (provider == _Provider.google) {
+        await session.signInWithGoogle();
+      } else {
+        await session.signInWithApple();
+      }
+    } on ApiError catch (e) {
+      message = switch (e.code) {
+        'provider_unavailable' =>
+          "$name sign-in isn't available right now. Try again in a minute.",
+        'invalid_token' => "$name sign-in didn't work. Try again.",
+        'network_error' => e.message,
+        _ => 'Something went wrong. Try again.',
+      };
+    } on Object {
+      // The plugin failed before reaching the API (no Google account on the
+      // phone, the system sheet was unavailable, ...).
+      message = "$name sign-in didn't work. Try again.";
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _message = message;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: Column(
+        children: [
+          Expanded(child: _Hero()),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HiCoachShape.space20,
+                HiCoachShape.space24,
+                HiCoachShape.space20,
+                HiCoachShape.space16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Sign in or create an account',
+                    style: HiCoachText.title2,
+                  ),
+                  const SizedBox(height: HiCoachShape.space4),
+                  Text(
+                    'New to HiCoach? Start with Google or Apple.',
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
+                  const SizedBox(height: HiCoachShape.space16),
+                  OutlinedButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _continueWith(_Provider.google),
+                    style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+                    child: const Text('Continue with Google'),
+                  ),
+                  const SizedBox(height: HiCoachShape.space12),
+                  FilledButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _continueWith(_Provider.apple),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: c.ink,
+                      foregroundColor: c.paper,
+                      disabledBackgroundColor: c.paper2,
+                      disabledForegroundColor: c.grey,
+                    ),
+                    child: const Text('Continue with Apple'),
+                  ),
+                  if (_message != null) ...[
+                    const SizedBox(height: HiCoachShape.space12),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _message!,
+                        textAlign: TextAlign.center,
+                        style: HiCoachText.label.copyWith(
+                          color: c.danger,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: HiCoachShape.space16),
+                  Text(
+                    'Already use an email and password?',
+                    textAlign: TextAlign.center,
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => context.push(Routes.signInEmail),
+                    child: const Text('Sign in with email'),
+                  ),
+                  const SizedBox(height: HiCoachShape.space8),
+                  Text(
+                    'By continuing you agree to our terms and privacy policy.',
+                    textAlign: TextAlign.center,
+                    style: HiCoachText.caption.copyWith(color: c.grey),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Ink top half: lockup, tagline and what the app is for.
+class _Hero extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space24,
+        HiCoachShape.space24,
+        HiCoachShape.space24,
+        HiCoachShape.space24,
+      ),
+      decoration: BoxDecoration(
+        color: c.ink,
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(HiCoachShape.radiusLg),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: HiCoachShape.space24),
+              const HiCoachLockup(reversed: true, wordmarkSize: 26),
+              const SizedBox(height: HiCoachShape.space40),
+              Text(
+                'Coach more.',
+                style: HiCoachText.displayLarge.copyWith(color: c.paper),
+              ),
+              Text(
+                'Chase less.',
+                style: HiCoachText.displayLarge.copyWith(color: c.emerald400),
+              ),
+              const SizedBox(height: HiCoachShape.space12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280),
+                child: Text(
+                  'Your lessons, students and payments in one place.',
+                  style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

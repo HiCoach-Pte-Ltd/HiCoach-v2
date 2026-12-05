@@ -1,20 +1,64 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hi_coach/app/app.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
+
+import '../support/fake_api.dart';
+
+ResponseBody _meAs(RequestOptions o, List<String> roles) =>
+    jsonReply(200, {'user': userJson(roles: roles)});
 
 void main() {
-  testWidgets('starts on the welcome screen', (t) async {
-    await t.pumpWidget(HiCoachApp(router: buildRouter()));
-    expect(find.text('Coach more.'), findsOneWidget);
-  });
-
-  testWidgets('/home and /schedule are placeholder routes', (t) async {
-    final router = buildRouter(initialLocation: '/home');
-    await t.pumpWidget(HiCoachApp(router: router));
+  testWidgets('a signed-in coach can move between Home and Schedule', (
+    t,
+  ) async {
+    final app = TestApp(token: 'tok', reply: (o) => _meAs(o, ['coach']));
+    await app.pump(t);
     expect(find.text('Home'), findsOneWidget);
-    router.go('/schedule');
+    app.container.read(routerProvider).go(Routes.schedule);
     await t.pumpAndSettle();
     expect(find.text('Schedule'), findsOneWidget);
     expect(find.text('Home'), findsNothing);
+  });
+
+  testWidgets('signed out, /home sends the person to Sign in', (t) async {
+    final app = TestApp(reply: (o) => _meAs(o, ['coach']));
+    await app.pump(t);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    app.container.read(routerProvider).go(Routes.home);
+    await t.pumpAndSettle();
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Home'), findsNothing);
+  });
+
+  testWidgets('a login with no role lands on the holding screen', (t) async {
+    final app = TestApp(token: 'tok', reply: (o) => _meAs(o, []));
+    await app.pump(t);
+    expect(
+      find.text('Coach setup is coming in the next update'),
+      findsOneWidget,
+    );
+    expect(find.text('Home'), findsNothing);
+    app.container.read(routerProvider).go(Routes.home);
+    await t.pumpAndSettle();
+    expect(
+      find.text('Coach setup is coming in the next update'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a student or parent login lands on the holding screen', (
+    t,
+  ) async {
+    final app = TestApp(
+      token: 'tok',
+      reply: (o) => _meAs(o, ['student', 'parent']),
+    );
+    await app.pump(t);
+    expect(
+      find.text('Coach setup is coming in the next update'),
+      findsOneWidget,
+    );
+    expect(app.container.read(sessionControllerProvider), isA<SignedIn>());
   });
 }

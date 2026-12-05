@@ -32,6 +32,8 @@ class ApiClient {
     Map<String, dynamic>? body,
   }) => _send('POST', path, body: body);
 
+  Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path);
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {

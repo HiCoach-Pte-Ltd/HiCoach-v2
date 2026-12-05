@@ -40,6 +40,8 @@ dependencies:
   dio: ^5.11.1
   flutter_secure_storage: ^11.2.0
   intl: ^0.20.3
+  google_sign_in: ^7.2.0
+  sign_in_with_apple: ^8.2.0
 
 dev_dependencies:
   flutter_test:
