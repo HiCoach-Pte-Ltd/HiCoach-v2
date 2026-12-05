@@ -65,3 +65,15 @@ sarah_chen:
   email: sarah.chen@example.sg
   name: Sarah Chen
   roles: ["student"]
+
+other_coach:
+  # Test-only password: "correct-horse"
+  encrypted_password: <%= User.new(password: "correct-horse").encrypted_password %>
+  email: mei.tan@example.sg
+  name: Mei Tan
+  roles: ["coach"]
+
+nina:
+  email: nina.park@example.sg
+  name: Nina Park
+  roles: ["student"]

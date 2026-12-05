@@ -1,0 +1,13 @@
+# Daniel's holiday, Thu 24 - Sun 27 Dec 2026.
+daniel_christmas:
+  coach_profile: daniel
+  starts_on: 2026-12-24
+  ends_on: 2026-12-27
+  set_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-01 09:00").utc %>
+
+# Mei's holiday, which must never show on Daniel's schedule.
+mei_week:
+  coach_profile: mei
+  starts_on: 2026-12-14
+  ends_on: 2026-12-18
+  set_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-01 09:00").utc %>

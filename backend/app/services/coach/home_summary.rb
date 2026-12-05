@@ -75,9 +75,7 @@ module Coach
     end
 
     def requests_waiting
-      Lesson.where(coach_profile: @coach).waiting_for_coach.count +
-        RecurringSeries.where(coach_profile: @coach, status: "waiting_for_coach").count +
-        RescheduleRequest.joins(:lesson).where(status: "waiting", lessons: { coach_profile_id: @coach.id }).count
+      Requests.waiting_count(@coach)
     end
   end
 end

@@ -21,6 +21,7 @@ chloe:
 james_wu:
   name: James Wu
   user: james_wu
+  photo_url: https://hicoach.app/images/learners/james-wu.jpg # test-only sample URL
 
 sarah_koh:
   name: Sarah Koh
@@ -33,3 +34,7 @@ ravi_nair:
 sarah_chen:
   name: Sarah Chen
   user: sarah_chen
+
+nina:
+  name: Nina Park
+  user: nina

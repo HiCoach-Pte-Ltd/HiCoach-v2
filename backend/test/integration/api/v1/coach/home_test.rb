@@ -16,7 +16,7 @@ class CoachHomeApiTest < ActionDispatch::IntegrationTest
     body = response.parsed_body
     assert_equal 40_000, body.dig("money", "this_week_cents")
     assert_equal 148_600, body.dig("money", "wallet_cents")
-    assert_equal 3, body["requests_waiting"]
+    assert_equal 4, body["requests_waiting"]
     assert_equal [ "Marcus Tan", "Chloe" ], body.dig("today", "lessons").map { _1["learner_name"] }
   end
 

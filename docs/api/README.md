@@ -29,6 +29,10 @@ Match on `code`; `message` is for people and can change.
 | 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
+| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint) |
+| 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from` |
+| 422 | `range_too_long` | The schedule range is more than 42 days |
+| 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
 | 503 | `provider_unavailable` | Google's or Apple's keys could not be fetched; try again shortly |
 
 ## Endpoints
@@ -100,6 +104,50 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 ```
 
 `payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
+
+### GET /api/v1/coach/schedule
+
+The coach's Day and Week schedule. Needs the `coach` role (`403`; `404 not_found` without a coach profile).
+
+Query: `from` and `to`, Singapore dates `YYYY-MM-DD`, both included (`to` is the whole of that day). Default: this week's Monday to four weeks on (`to` = `from` + 27 days; Sunday night Singapore time is still the old week). At most 42 days: `422 range_too_long`; a bad date or `to` before `from`: `422 invalid_date`. Example (Sat 12 Dec 2026, 8:45 am, no parameters): [`examples/coach_schedule.json`](examples/coach_schedule.json). It is exactly what the endpoint returns for the sample data, and a test checks that.
+
+`200`:
+
+| Field | Meaning |
+|---|---|
+| `from`, `to` | The range actually used, `YYYY-MM-DD` |
+| `lessons` | Lesson cards for lessons that start in the range with status `confirmed`, `completed` or `waiting_for_student` (a lesson link waiting for the student; it does not block time), in start order. Cancelled and declined lessons are not listed. A confirmed lesson with a reschedule request waiting shows `reschedule` on its card |
+| `holidays` | The coach's holidays that overlap the range, whole: `{"starts_on", "ends_on"}` |
+| `busy` | The coach's Google Calendar busy time that overlaps the range: `{"starts_at", "ends_at"}`. Always `[]` when no calendar is connected |
+| `calendar_connected` | The coach has connected a Google Calendar |
+| `requests_waiting` | The number of requests on `/coach/requests` |
+
+### GET /api/v1/coach/requests
+
+Everything waiting for the coach's answer, oldest first (by when it was asked). Same errors as above. Example: [`examples/coach_requests.json`](examples/coach_requests.json).
+
+`200` `{"requests": [...]}`; each request is:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `booking`: a lesson waiting for the coach. `series`: a repeating lesson (a series) waiting for the coach. `reschedule`: a student asking to move a lesson that is booked |
+| `lesson` | A lesson card. `booking`: the lesson asked for (`status` `waiting_for_coach`). `series`: there is no lesson yet, so this is the card of the series' first lesson: `id` is the **series** id, `status` is `waiting_for_coach`, and `series` is `{"weekday", "starts_on"}`. `reschedule`: the booked lesson as it stands, with `reschedule` giving the proposed new time |
+| `learner_photo_url` | The learner's photo, or `null` |
+| `student_note` | What the student wrote, or `null` |
+| `series` | `{"weekday": 3, "starts_on": "2026-12-16"}` for a `series` request (1 = Monday .. 7 = Sunday), else `null` |
+| `also_requested_by` | Names of the other learners with a request waiting for a time that overlaps this one by at least a minute (a reschedule counts at its proposed new time). `[]` when none |
+
+### GET /api/v1/coach/lessons
+
+A list of the coach's lessons, 20 a page. Same errors as above. Example (`list=upcoming`, page 1): [`examples/coach_lessons.json`](examples/coach_lessons.json).
+
+Query: `list` = `upcoming` (default), `completed` or `cancelled`; `page` (from 1). Any other `list`: `422 invalid_list`.
+
+- `upcoming`: `confirmed` or `waiting_for_student` lessons that start now or later, soonest first.
+- `completed`: completed lessons, latest first.
+- `cancelled`: cancelled and declined lessons, latest first.
+
+`200` `{"lessons": [lesson cards], "next_page": 2}`. `next_page` is `null` on the last page; a page past the end is an empty list.
 
 ## Server configuration
 

@@ -1,0 +1,97 @@
+{
+  "requests": [
+    {
+      "kind": "booking",
+      "lesson": {
+        "id": "4e57bce6-9a07-5033-b826-857ac6b2bae0",
+        "starts_at": "2026-12-15T18:00:00+08:00",
+        "ends_at": "2026-12-15T19:00:00+08:00",
+        "learner_name": "James Wu",
+        "payer_name": null,
+        "location_name": "Kallang Tennis Centre",
+        "private_note": null,
+        "status": "waiting_for_coach",
+        "late_cancellation": false,
+        "series": null,
+        "reschedule": null
+      },
+      "learner_photo_url": "https://hicoach.app/images/learners/james-wu.jpg",
+      "student_note": "First lesson. I'd like to work on my serve.",
+      "series": null,
+      "also_requested_by": [
+        "Priya Lim"
+      ]
+    },
+    {
+      "kind": "series",
+      "lesson": {
+        "id": "d82fd466-45a4-5316-8b08-96c2273c5fd9",
+        "starts_at": "2026-12-16T19:00:00+08:00",
+        "ends_at": "2026-12-16T20:00:00+08:00",
+        "learner_name": "Sarah Koh",
+        "payer_name": null,
+        "location_name": "Condo court, Tiong Bahru",
+        "private_note": null,
+        "status": "waiting_for_coach",
+        "late_cancellation": false,
+        "series": {
+          "weekday": 3,
+          "starts_on": "2026-12-16"
+        },
+        "reschedule": null
+      },
+      "learner_photo_url": null,
+      "student_note": "Looking for a regular evening slot.",
+      "series": {
+        "weekday": 3,
+        "starts_on": "2026-12-16"
+      },
+      "also_requested_by": []
+    },
+    {
+      "kind": "booking",
+      "lesson": {
+        "id": "65f4daea-ee97-5616-84a2-7b1364575a57",
+        "starts_at": "2026-12-15T18:00:00+08:00",
+        "ends_at": "2026-12-15T19:00:00+08:00",
+        "learner_name": "Priya Lim",
+        "payer_name": null,
+        "location_name": "Kallang Tennis Centre",
+        "private_note": null,
+        "status": "waiting_for_coach",
+        "late_cancellation": false,
+        "series": null,
+        "reschedule": null
+      },
+      "learner_photo_url": null,
+      "student_note": null,
+      "series": null,
+      "also_requested_by": [
+        "James Wu"
+      ]
+    },
+    {
+      "kind": "reschedule",
+      "lesson": {
+        "id": "df0841bf-69e3-525c-a312-a76dcf418ea5",
+        "starts_at": "2026-12-13T10:00:00+08:00",
+        "ends_at": "2026-12-13T11:00:00+08:00",
+        "learner_name": "Alex Tan",
+        "payer_name": null,
+        "location_name": "Farrer Park Tennis Centre",
+        "private_note": null,
+        "status": "confirmed",
+        "late_cancellation": false,
+        "series": null,
+        "reschedule": {
+          "new_starts_at": "2026-12-13T07:00:00+08:00",
+          "new_ends_at": "2026-12-13T08:00:00+08:00"
+        }
+      },
+      "learner_photo_url": null,
+      "student_note": "Family lunch came up, sorry.",
+      "series": null,
+      "also_requested_by": []
+    }
+  ]
+}

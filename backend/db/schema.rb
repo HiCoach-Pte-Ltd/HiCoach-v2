@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_000005) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -143,6 +143,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000005) do
     t.uuid "user_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "photo_url"
     t.index ["user_id"], name: "index_learners_on_user_id"
   end
 
@@ -189,6 +190,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000005) do
     t.string "status", default: "waiting_for_coach", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.date "starts_on"
+    t.string "location_name"
+    t.text "student_note_for_coach"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"
@@ -204,6 +208,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000005) do
     t.string "status", default: "waiting", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "student_note_for_coach"
     t.index ["lesson_id"], name: "index_reschedule_requests_on_lesson_id"
     t.index ["requested_by_id"], name: "index_reschedule_requests_on_requested_by_id"
   end

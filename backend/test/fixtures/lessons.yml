@@ -22,10 +22,27 @@ james_wu_request:
   starts_at: <%= sgt.("2026-12-15 18:00") %>
   ends_at: <%= sgt.("2026-12-15 19:00") %>
   location_name: Kallang Tennis Centre
+  student_note_for_coach: First lesson. I'd like to work on my serve.
   status: waiting_for_coach
   created_via: student_booking
   rate_cents: 8000
   cancellation_window_hours: 24
+  created_at: <%= sgt.("2026-12-09 10:00") %>
+
+# Priya Lim also asked for Tue 15 Dec 6:00 pm, after James Wu did.
+priya_request:
+  coach_profile: daniel
+  sport: tennis
+  learner: priya
+  payer: priya
+  starts_at: <%= sgt.("2026-12-15 18:00") %>
+  ends_at: <%= sgt.("2026-12-15 19:00") %>
+  location_name: Kallang Tennis Centre
+  status: waiting_for_coach
+  created_via: student_booking
+  rate_cents: 8000
+  cancellation_window_hours: 24
+  created_at: <%= sgt.("2026-12-11 09:00") %>
 
 priya_done:
   coach_profile: daniel
@@ -208,3 +225,43 @@ oct_5_<%= hour %>:
   rate_cents: 8000
   cancellation_window_hours: 24
 <% end %>
+
+# ---- Another coach, Mei Tan, with lessons of her own: Daniel's screens must never show these ----
+mei_nina_confirmed:
+  coach_profile: mei
+  sport: tennis
+  learner: nina
+  payer: nina
+  starts_at: <%= sgt.("2026-12-14 10:00") %>
+  ends_at: <%= sgt.("2026-12-14 11:00") %>
+  location_name: Bishan Tennis Courts
+  status: confirmed
+  created_via: student_booking
+  rate_cents: 9000
+  cancellation_window_hours: 24
+
+mei_nina_completed:
+  coach_profile: mei
+  sport: tennis
+  learner: nina
+  payer: nina
+  starts_at: <%= sgt.("2026-12-02 10:00") %>
+  ends_at: <%= sgt.("2026-12-02 11:00") %>
+  status: completed
+  created_via: student_booking
+  rate_cents: 9000
+  cancellation_window_hours: 24
+
+# Asks for the same hour as James Wu and Priya Lim, but from another coach: not "also requested".
+mei_nina_request:
+  coach_profile: mei
+  sport: tennis
+  learner: nina
+  payer: nina
+  starts_at: <%= sgt.("2026-12-15 18:00") %>
+  ends_at: <%= sgt.("2026-12-15 19:00") %>
+  location_name: Bishan Tennis Courts
+  status: waiting_for_coach
+  created_via: student_booking
+  rate_cents: 9000
+  cancellation_window_hours: 24

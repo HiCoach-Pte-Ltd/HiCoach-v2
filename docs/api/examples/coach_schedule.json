@@ -1,0 +1,157 @@
+{
+  "from": "2026-12-07",
+  "to": "2027-01-03",
+  "lessons": [
+    {
+      "id": "ce730386-0718-54ed-9b83-1bb9c7193159",
+      "starts_at": "2026-12-12T09:00:00+08:00",
+      "ends_at": "2026-12-12T10:00:00+08:00",
+      "learner_name": "Marcus Tan",
+      "payer_name": null,
+      "location_name": "Farrer Park Tennis Centre",
+      "private_note": "Bring the ball machine",
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": null,
+      "reschedule": null
+    },
+    {
+      "id": "e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885",
+      "starts_at": "2026-12-12T11:00:00+08:00",
+      "ends_at": "2026-12-12T12:00:00+08:00",
+      "learner_name": "Chloe",
+      "payer_name": "Lisa Moh",
+      "location_name": "Condo court, East Coast",
+      "private_note": "Unit #12-04, tell the guard it's the tennis coach",
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": {
+        "weekday": 6
+      },
+      "reschedule": null
+    },
+    {
+      "id": "8c220c7a-bca5-5234-a39b-3259e3e0fd95",
+      "starts_at": "2026-12-13T08:00:00+08:00",
+      "ends_at": "2026-12-13T09:00:00+08:00",
+      "learner_name": "Priya Lim",
+      "payer_name": null,
+      "location_name": "Kallang Tennis Centre",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": null,
+      "reschedule": null
+    },
+    {
+      "id": "df0841bf-69e3-525c-a312-a76dcf418ea5",
+      "starts_at": "2026-12-13T10:00:00+08:00",
+      "ends_at": "2026-12-13T11:00:00+08:00",
+      "learner_name": "Alex Tan",
+      "payer_name": null,
+      "location_name": "Farrer Park Tennis Centre",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": null,
+      "reschedule": {
+        "new_starts_at": "2026-12-13T07:00:00+08:00",
+        "new_ends_at": "2026-12-13T08:00:00+08:00"
+      }
+    },
+    {
+      "id": "3ffe1365-47cb-50b8-aee5-07b4ce941865",
+      "starts_at": "2026-12-14T19:00:00+08:00",
+      "ends_at": "2026-12-14T20:00:00+08:00",
+      "learner_name": "Ravi Nair",
+      "payer_name": null,
+      "location_name": "Condo court, Novena",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": null,
+      "reschedule": null
+    },
+    {
+      "id": "b4f0e269-60b2-5fee-a981-a3fd91d90cb6",
+      "starts_at": "2026-12-17T18:00:00+08:00",
+      "ends_at": "2026-12-17T19:00:00+08:00",
+      "learner_name": "Sarah Chen",
+      "payer_name": null,
+      "location_name": "Condo court, Bukit Timah",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": null,
+      "reschedule": null
+    },
+    {
+      "id": "bb8f4d8b-00f7-5fe1-a6d5-20c76f9b2ea5",
+      "starts_at": "2026-12-19T11:00:00+08:00",
+      "ends_at": "2026-12-19T12:00:00+08:00",
+      "learner_name": "Chloe",
+      "payer_name": "Lisa Moh",
+      "location_name": "Condo court, East Coast",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": {
+        "weekday": 6
+      },
+      "reschedule": null
+    },
+    {
+      "id": "d2678433-d639-56a6-a07e-cda19db7483e",
+      "starts_at": "2026-12-21T19:00:00+08:00",
+      "ends_at": "2026-12-21T20:00:00+08:00",
+      "learner_name": "Ravi Nair",
+      "payer_name": null,
+      "location_name": "Condo court, Novena",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": null,
+      "reschedule": null
+    },
+    {
+      "id": "bf7e4f1a-2a25-5643-ae88-74f288bf6d77",
+      "starts_at": "2026-12-28T19:00:00+08:00",
+      "ends_at": "2026-12-28T20:00:00+08:00",
+      "learner_name": "Ravi Nair",
+      "payer_name": null,
+      "location_name": "Condo court, Novena",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": null,
+      "reschedule": null
+    },
+    {
+      "id": "cfe5e36e-d3f9-5e27-a0e1-cedaf30a4004",
+      "starts_at": "2026-12-31T18:00:00+08:00",
+      "ends_at": "2026-12-31T19:00:00+08:00",
+      "learner_name": "Sarah Chen",
+      "payer_name": null,
+      "location_name": "Condo court, Bukit Timah",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": null,
+      "reschedule": null
+    }
+  ],
+  "holidays": [
+    {
+      "starts_on": "2026-12-24",
+      "ends_on": "2026-12-27"
+    }
+  ],
+  "busy": [
+    {
+      "starts_at": "2026-12-15T19:00:00+08:00",
+      "ends_at": "2026-12-15T21:00:00+08:00"
+    }
+  ],
+  "calendar_connected": true,
+  "requests_waiting": 4
+}

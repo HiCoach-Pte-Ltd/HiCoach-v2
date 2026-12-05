@@ -6,36 +6,53 @@ module Coach
       new(lesson).call
     end
 
-    def initialize(lesson)
-      @lesson = lesson
+    # A series request has no lesson yet: this is the card for the lesson it would start with,
+    # in the same shape (id is the series id, "series" also carries the first date).
+    def self.for_series(series)
+      starts_at = series.first_starts_at
+      card(id: series.id, starts_at: starts_at, ends_at: starts_at + series.duration_minutes.minutes,
+           learner: series.learner, payer: series.payer,
+           location_name: series.location_name, private_note: nil, status: "waiting_for_coach",
+           late_cancellation: false, series: { weekday: series.weekday, starts_on: starts_at.to_date.iso8601 },
+           reschedule: nil)
     end
 
-    def call
+    # The one place the shape is written down, so a lesson and a series occurrence cannot drift apart.
+    def self.card(id:, starts_at:, ends_at:, learner:, payer:, location_name:, private_note:,
+                  status:, late_cancellation:, series:, reschedule:)
       {
-        id: @lesson.id,
-        starts_at: iso(@lesson.starts_at),
-        ends_at: iso(@lesson.ends_at),
-        learner_name: @lesson.learner.name,
-        payer_name: payer_name,
-        location_name: @lesson.location_name,
-        private_note: @lesson.coach_private_note.presence,
-        status: @lesson.status,
-        late_cancellation: late_cancellation?,
+        id: id,
+        starts_at: iso(starts_at),
+        ends_at: iso(ends_at),
+        learner_name: learner.name,
+        # Named only when someone other than the learner pays (a parent).
+        payer_name: (payer.name unless learner.user_id == payer.id),
+        location_name: location_name,
+        private_note: private_note,
+        status: status,
+        late_cancellation: late_cancellation,
         series: series,
         reschedule: reschedule
       }
     end
 
-    private
-
-    def iso(time)
+    def self.iso(time)
       time.in_time_zone.iso8601
     end
 
-    # Named only when someone other than the learner pays (a parent).
-    def payer_name
-      @lesson.payer.name unless @lesson.learner.user_id == @lesson.payer_id
+    def initialize(lesson)
+      @lesson = lesson
     end
+
+    def call
+      self.class.card(id: @lesson.id, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at,
+                      learner: @lesson.learner, payer: @lesson.payer,
+                      location_name: @lesson.location_name, private_note: @lesson.coach_private_note.presence,
+                      status: @lesson.status, late_cancellation: late_cancellation?, series: series,
+                      reschedule: reschedule)
+    end
+
+    private
 
     def late_cancellation?
       cancellation = @lesson.cancellation
@@ -51,7 +68,7 @@ module Coach
       request = @lesson.reschedule_requests.select { _1.status == "waiting" }.max_by(&:created_at)
       return unless request
 
-      { new_starts_at: iso(request.new_starts_at), new_ends_at: iso(request.new_ends_at) }
+      { new_starts_at: self.class.iso(request.new_starts_at), new_ends_at: self.class.iso(request.new_ends_at) }
     end
   end
 end

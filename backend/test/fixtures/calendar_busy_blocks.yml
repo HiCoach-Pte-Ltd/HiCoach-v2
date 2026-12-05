@@ -1,0 +1,12 @@
+<% sgt = ->(text) { ActiveSupport::TimeZone["Asia/Singapore"].parse(text).utc } %>
+# Daniel's Google Calendar: busy Tue 15 Dec 7:00 - 9:00 pm.
+daniel_tuesday_evening:
+  user: daniel
+  starts_at: <%= sgt.("2026-12-15 19:00") %>
+  ends_at: <%= sgt.("2026-12-15 21:00") %>
+
+# Mei's calendar block: never shown to Daniel.
+mei_monday:
+  user: other_coach
+  starts_at: <%= sgt.("2026-12-14 13:00") %>
+  ends_at: <%= sgt.("2026-12-14 14:00") %>

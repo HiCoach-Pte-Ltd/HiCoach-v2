@@ -112,7 +112,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "requests waiting adds lesson requests, series requests and reschedule requests" do
-    assert_equal 3, summary[:requests_waiting]
+    assert_equal 4, summary[:requests_waiting]
   end
 
   test "calendar_connected follows the coach's Google connection" do
