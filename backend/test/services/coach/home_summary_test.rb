@@ -30,7 +30,32 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     sunday_night = t("2026-12-13 23:30")
     monday = t("2026-12-14 00:30")
     assert_equal 40_000, summary(at: sunday_night).dig(:money, :this_week_cents)
-    assert_equal 0, summary(at: monday).dig(:money, :this_week_cents)
+    # Ravi Mon 14, Sarah Chen Thu 17 and Chloe Sat 19 are the next week's three lessons
+    assert_equal 24_000, summary(at: monday).dig(:money, :this_week_cents)
+  end
+
+  test "an existing coach with nothing this week has 0, not null" do
+    assert_equal 0, summary(at: t("2027-01-04 00:30")).dig(:money, :this_week_cents)
+  end
+
+  test "an early student cancellation (outside the window) still counts toward this week" do
+    cancellations(:james_wong_late).update!(inside_window: false)
+    assert_equal 40_000, summary.dig(:money, :this_week_cents)
+  end
+
+  test "a student-holiday cancellation outside the window is cancelled free and does not count" do
+    cancellations(:james_wong_late).update!(reason: "student_holiday", inside_window: false)
+    assert_equal 32_000, summary.dig(:money, :this_week_cents)
+  end
+
+  test "a student-holiday cancellation inside the window is charged and counts" do
+    cancellations(:james_wong_late).update!(reason: "student_holiday", inside_window: true)
+    assert_equal 40_000, summary.dig(:money, :this_week_cents)
+  end
+
+  test "a 90-minute lesson counts at its price, not the hourly rate" do
+    lessons(:marcus_today).update!(ends_at: t("2026-12-12 10:30"))
+    assert_equal 44_000, summary.dig(:money, :this_week_cents)
   end
 
   test "today lists the day's lessons in time order, Singapore day" do
@@ -71,8 +96,14 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_equal({ name: "December", so_far_cents: 248_000, best_month_cents: 324_000 }, summary[:month])
   end
 
-  test "the month figure counts lessons up to now only" do
-    assert_equal 248_000 + 8_000, summary(at: t("2026-12-12 09:30")).dig(:month, :so_far_cents)
+  test "the month counts the whole calendar month, later lessons included, like this week does" do
+    assert_equal 248_000, summary(at: t("2026-12-01 00:30")).dig(:month, :so_far_cents)
+    assert_equal 248_000, summary(at: t("2026-12-31 23:30")).dig(:month, :so_far_cents)
+  end
+
+  test "November, the best earlier month, is 39 one-hour lessons and one 90-minute lesson" do
+    assert_equal 324_000, summary(at: t("2026-12-12 08:45")).dig(:month, :best_month_cents)
+    assert_equal 324_000, summary(at: t("2026-11-15 12:00")).dig(:month, :so_far_cents)
   end
 
   test "the best month is the highest earlier month, not the latest" do

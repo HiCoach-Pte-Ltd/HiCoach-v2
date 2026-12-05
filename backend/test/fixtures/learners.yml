@@ -1,5 +1,5 @@
 priya:
-  name: Priya Nair
+  name: Priya Lim
   user: priya
 
 alex:
@@ -25,3 +25,11 @@ james_wu:
 sarah_koh:
   name: Sarah Koh
   user: sarah_koh
+
+ravi_nair:
+  name: Ravi Nair
+  user: ravi_nair
+
+sarah_chen:
+  name: Sarah Chen
+  user: sarah_chen

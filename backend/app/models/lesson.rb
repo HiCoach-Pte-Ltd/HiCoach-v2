@@ -36,6 +36,13 @@ class Lesson < ApplicationRecord
             times_rescheduled: times_rescheduled + 1)
   end
 
+  # What the lesson costs: the hourly rate (rate_cents is a snapshot of it) for the lesson's length,
+  # in whole cents, half a cent rounded up. 60 min -> rate, 90 min -> 1.5 x rate.
+  def price_cents
+    minutes = ((ends_at - starts_at) / 60).round
+    (rate_cents * minutes + 30) / 60
+  end
+
   private
 
   def ends_after_start

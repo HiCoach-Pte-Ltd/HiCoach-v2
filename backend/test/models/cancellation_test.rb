@@ -20,11 +20,16 @@ class CancellationTest < ActiveSupport::TestCase
     assert c.credit_returned?
   end
 
-  test "a coach-set student holiday counts as the student cancelling" do
+  test "a coach-set student holiday inside the window is charged like the student cancelling late" do
     late = build("student_holiday", inside_window: true)
     assert late.charged?
     assert_not late.credit_returned?
-    assert build("student_holiday", inside_window: false).credit_returned?
+  end
+
+  test "a coach-set student holiday outside the window is cancelled free: no charge, no credit" do
+    early = build("student_holiday", inside_window: false)
+    assert_not early.charged?
+    assert_not early.credit_returned?
   end
 
   test "coach holiday cancellations are never charged" do

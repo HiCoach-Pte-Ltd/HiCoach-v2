@@ -73,11 +73,11 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 |---|---|
 | `coach` | `first_name`, `photo_url` (may be null) |
 | `today` | `date` (Singapore date) and `lessons`: the coach's lessons that start today with status `confirmed`, `completed` or `waiting_for_student`, in start order, as lesson cards |
-| `money.this_week_cents` | Full lesson price (before fees) of every lesson that starts in this Monday-to-Sunday week and is `confirmed` or `completed`, plus lessons a student cancelled (late or early, waived or not: the coach keeps the money). `null` when the coach has never earned from a lesson, so the app shows no figure instead of S$0 |
+| `money.this_week_cents` | What the coach earns from in this Monday-to-Sunday week, at full lesson price (before fees; price is the hourly rate for the lesson's length): every lesson that starts in the week and is `confirmed` or `completed`, including later lessons of the week not yet taught, plus lessons a student cancelled and is charged for (late or early, waived or not: the coach keeps the money). A student holiday set by the coach is charged only inside the cancellation window. `null` when the coach has never earned from a lesson, so the app shows no figure instead of S$0 |
 | `money.wallet_cents` | Earnings (after fees) minus withdrawals |
 | `money.withdraw_by` | The coming Saturday 11:59 pm Singapore time (tonight when today is Saturday), ISO 8601 |
 | `money.paid_on` | The Sunday after `withdraw_by`, `YYYY-MM-DD` |
-| `month` | `name` (English month name), `so_far_cents`: the same sum as this week for lessons that start this calendar month up to now; `best_month_cents`: the highest earlier calendar month on the same basis, `null` when there is none |
+| `month` | `name` (English month name); `so_far_cents`: the same sum as this week over the whole calendar month (Singapore), later lessons of the month included; `best_month_cents`: the same sum for the highest earlier calendar month, `null` when there is none |
 | `requests_waiting` | Lessons waiting for the coach, plus series waiting for the coach, plus reschedule requests waiting |
 | `calendar_connected` | The coach has connected a Google Calendar |
 

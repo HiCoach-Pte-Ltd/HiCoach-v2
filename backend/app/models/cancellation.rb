@@ -3,8 +3,6 @@ class Cancellation < ApplicationRecord
     student coach weather coach_no_show no_answer_from_coach no_answer_from_student
     failed_hold series_cancelled student_holiday coach_holiday another_booking_accepted
   ].freeze
-  # A coach-set student holiday counts as the student's own cancellation.
-  STUDENT_REASONS = %w[student student_holiday].freeze
 
   belongs_to :lesson
   belongs_to :cancelled_by, class_name: "User", optional: true
@@ -18,10 +16,11 @@ class Cancellation < ApplicationRecord
   validates :inside_window, inclusion: { in: [ true, false ] }
   validates :lesson_id, uniqueness: true
 
-  # The student is always charged for their own cancellation, late or early.
+  # A student who cancels is charged, late or early. A coach-set student holiday is charged only
+  # when the lesson is inside the window; outside it the lesson is cancelled free.
   # A coach waiver does not undo the charge: the coach keeps the money.
   def charged?
-    STUDENT_REASONS.include?(reason)
+    reason == "student" || (reason == "student_holiday" && inside_window)
   end
 
   # The credit comes back when the student cancelled before the window,

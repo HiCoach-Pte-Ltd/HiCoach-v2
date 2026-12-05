@@ -14,7 +14,7 @@ daniel_two:
 
 priya:
   email: priya@example.sg
-  name: Priya Nair
+  name: Priya Lim
   roles: ["student"]
 
 alex:
@@ -55,3 +55,13 @@ new_coach:
   email: new.coach@example.sg
   name: Ben Ong
   roles: ["coach"]
+
+ravi_nair:
+  email: ravi.nair@example.sg
+  name: Ravi Nair
+  roles: ["student"]
+
+sarah_chen:
+  email: sarah.chen@example.sg
+  name: Sarah Chen
+  roles: ["student"]

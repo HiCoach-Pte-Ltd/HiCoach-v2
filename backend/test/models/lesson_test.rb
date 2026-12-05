@@ -80,4 +80,20 @@ class LessonTest < ActiveSupport::TestCase
     assert_not_includes Lesson.between(sunday + 1.day, sunday + 2.days), lessons(:alex_sun)
     assert_not_includes Lesson.between(sunday - 1.day, sunday), lessons(:alex_sun)
   end
+
+  test "price_cents is the hourly rate for the length of the lesson, in whole cents" do
+    l = lessons(:alex_sun)
+    assert_equal 8000, l.price_cents
+    l.ends_at = l.starts_at + 90.minutes
+    assert_equal 12_000, l.price_cents
+    l.ends_at = l.starts_at + 45.minutes
+    assert_equal 6000, l.price_cents
+  end
+
+  test "price_cents rounds half a cent up" do
+    l = lessons(:alex_sun)
+    l.rate_cents = 8001
+    l.ends_at = l.starts_at + 30.minutes
+    assert_equal 4001, l.price_cents # 4000.5
+  end
 end
