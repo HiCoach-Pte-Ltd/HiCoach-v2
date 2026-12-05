@@ -63,6 +63,7 @@ void main() {
       'caption': HiCoachText.caption,
       'eyebrow': HiCoachText.eyebrow,
     };
+    final extra = [HiCoachText.badge, HiCoachText.startTime];
     for (final g in tokens['type']['groups'] as List) {
       for (final s in g['styles'] as List) {
         final style = styles[s['name']]!;
@@ -77,6 +78,9 @@ void main() {
           reason: s['name'],
         );
       }
+    }
+    for (final e in extra) {
+      expect(e.fontSize, greaterThanOrEqualTo(12));
     }
     for (final e in styles.entries) {
       expect(e.value.fontSize, greaterThanOrEqualTo(12), reason: e.key);

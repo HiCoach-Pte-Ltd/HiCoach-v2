@@ -57,41 +57,56 @@ class HcStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final (fill, textColor, border, dashed) = switch (kind) {
-      StatusChipKind.requested => (c.ink, c.paper, null, false),
-      StatusChipKind.confirmed => (c.emerald100, c.emerald800, null, false),
-      StatusChipKind.waitingForConfirmation => (null, c.grey, c.grey, true),
+    // (fill, text, border, dashed border, icon) as in bundle.css .hc-chip--*
+    final (fill, textColor, border, dashed, iconColor) = switch (kind) {
+      StatusChipKind.requested => (c.ink, c.paper, c.ink, false, c.emerald400),
+      StatusChipKind.confirmed => (
+        c.emerald100,
+        c.emerald800,
+        c.emerald200,
+        false,
+        c.emerald800,
+      ),
+      StatusChipKind.waitingForConfirmation => (
+        c.paper,
+        c.grey,
+        c.grey2,
+        true,
+        c.grey,
+      ),
       StatusChipKind.rescheduleRequested => (
         c.emerald50,
-        c.emerald700,
+        c.emerald800,
         c.emerald700,
         true,
+        c.emerald800,
       ),
       StatusChipKind.cancelled ||
       StatusChipKind.cancelledLate ||
-      StatusChipKind.declined => (null, c.danger, c.danger, false),
-      StatusChipKind.completed => (c.paper2, c.grey, null, false),
+      StatusChipKind.declined => (c.paper, c.danger, c.danger, false, c.danger),
+      StatusChipKind.completed => (c.paper2, c.grey, c.line, false, c.grey),
     };
-    final radius = BorderRadius.circular(HiCoachShape.radiusPill);
+    final radius = BorderRadius.circular(HiCoachShape.radiusSm);
 
-    final content = Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: HiCoachShape.space12,
-        vertical: HiCoachShape.space4,
-      ),
+    final content = Container(
+      constraints: const BoxConstraints(minHeight: 26),
+      padding: const EdgeInsets.fromLTRB(8, 3, 10, 3),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(kind.icon, size: 14, color: textColor),
+            child: Icon(kind.icon, size: 14, color: iconColor),
           ),
-          const SizedBox(width: HiCoachShape.space4),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               kind.label,
-              style: HiCoachText.caption.copyWith(color: textColor),
+              style: HiCoachText.caption.copyWith(
+                color: textColor,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -99,30 +114,25 @@ class HcStatusChip extends StatelessWidget {
     );
 
     return DecoratedBox(
-      decoration: BoxDecoration(color: fill, borderRadius: radius),
-      child: border == null
-          ? content
-          : CustomPaint(
-              foregroundPainter: _BorderPainter(
-                color: border,
-                dashed: dashed,
-                radius: radius,
-              ),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: radius,
+        border: dashed ? null : Border.all(color: border),
+      ),
+      child: dashed
+          ? CustomPaint(
+              foregroundPainter: _BorderPainter(color: border, radius: radius),
               child: content,
-            ),
+            )
+          : content,
     );
   }
 }
 
 class _BorderPainter extends CustomPainter {
-  _BorderPainter({
-    required this.color,
-    required this.dashed,
-    required this.radius,
-  });
+  _BorderPainter({required this.color, required this.radius});
 
   final Color color;
-  final bool dashed;
   final BorderRadius radius;
 
   @override
@@ -133,10 +143,6 @@ class _BorderPainter extends CustomPainter {
       ..strokeWidth = 1;
     final rrect = radius.toRRect(Offset.zero & size).deflate(0.5);
     final path = Path()..addRRect(rrect);
-    if (!dashed) {
-      canvas.drawPath(path, paint);
-      return;
-    }
     for (final PathMetric m in path.computeMetrics()) {
       for (double d = 0; d < m.length; d += 6) {
         canvas.drawPath(m.extractPath(d, (d + 3).clamp(0, m.length)), paint);
@@ -146,5 +152,5 @@ class _BorderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BorderPainter old) =>
-      old.color != color || old.dashed != dashed || old.radius != radius;
+      old.color != color || old.radius != radius;
 }

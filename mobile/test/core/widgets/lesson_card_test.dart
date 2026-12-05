@@ -117,7 +117,41 @@ void main() {
     await t.pumpWidget(wrap(HcLessonCard(lesson: chloe, onTap: () => taps++)));
     await t.tap(find.text('Chloe (Lisa Moh)'));
     expect(taps, 1);
+    bool isButton() => t
+        .getSemantics(
+          find
+              .descendant(
+                of: find.byType(HcLessonCard),
+                matching: find.byType(Semantics),
+              )
+              .first,
+        )
+        .flagsCollection
+        .isButton;
+    expect(isButton(), isTrue);
     await t.pumpWidget(wrap(HcLessonCard(lesson: chloe)));
-    expect(find.bySemanticsLabel(RegExp('Chloe')), findsWidgets);
+    expect(isButton(), isFalse);
+  });
+
+  testWidgets('screen readers hear "Private note: ..."', (t) async {
+    await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}))));
+    expect(
+      find.bySemanticsLabel('Private note: Bring the ball machine'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('has dividers right of the time and above the status row', (
+    t,
+  ) async {
+    await t.pumpWidget(wrap(HcLessonCard(lesson: chloe)));
+    final borders = t
+        .widgetList<Container>(find.byType(Container))
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .map((d) => d.border)
+        .whereType<Border>();
+    expect(borders.any((b) => b.right.width == 1 && b.top.width == 0), isTrue);
+    expect(borders.any((b) => b.top.width == 1 && b.right.width == 0), isTrue);
   });
 }

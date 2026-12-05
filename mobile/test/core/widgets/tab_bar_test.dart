@@ -1,5 +1,6 @@
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
 
@@ -44,5 +45,49 @@ void main() {
   testWidgets('no badge at zero', (t) async {
     await t.pumpWidget(wrap(HcTabBar(currentIndex: 0, onSelected: (_) {})));
     expect(find.text('0'), findsNothing);
+  });
+
+  testWidgets('Schedule shows the requests waiting badge and label', (t) async {
+    await t.pumpWidget(
+      wrap(
+        HcTabBar(
+          currentIndex: 0,
+          onSelected: (_) {},
+          requestsWaiting: 4,
+          unreadMessages: 2,
+        ),
+      ),
+    );
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Schedule, 4 requests waiting'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Messages, 2 unread'), findsOneWidget);
+  });
+
+  testWidgets('tab, badge and current-tab bar sizes follow the component', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      wrap(HcTabBar(currentIndex: 1, onSelected: (_) {}, requestsWaiting: 4)),
+    );
+    expect(
+      t.getSize(find.byKey(const ValueKey('hc-tab-badge'))).width,
+      greaterThanOrEqualTo(20),
+    );
+    expect(
+      t.getSize(find.byKey(const ValueKey('hc-tab-badge'))).height,
+      greaterThanOrEqualTo(20),
+    );
+    expect(
+      t.getSize(find.byKey(const ValueKey('hc-tab-indicator'))),
+      const Size(28, 3),
+    );
+    expect(
+      t.getSize(find.bySemanticsLabel('Home')).height,
+      greaterThanOrEqualTo(52),
+    );
   });
 }

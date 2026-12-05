@@ -51,6 +51,7 @@ class HcLessonCard extends StatelessWidget {
     return HcPressable(
       onTap: onTap,
       builder: (context, pressed) => Semantics(
+        container: true,
         button: onTap != null,
         child: Container(
           width: double.infinity,
@@ -63,50 +64,84 @@ class HcLessonCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        SgFormat.time(start),
-                        style: HiCoachText.price.copyWith(color: c.ink),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 76),
+                      padding: const EdgeInsets.only(
+                        right: HiCoachShape.space16,
                       ),
-                      Text(
-                        SgFormat.length(lesson.duration),
-                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      decoration: BoxDecoration(
+                        border: Border(right: BorderSide(color: c.line)),
                       ),
-                    ],
-                  ),
-                  const SizedBox(width: HiCoachShape.space16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          lesson.whoLabel,
-                          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                        ),
-                        if (place != null)
-                          _IconLine(icon: Icons.place_outlined, text: place),
-                        if (note != null && note.isNotEmpty)
-                          _IconLine(icon: Icons.lock_outline, text: note),
-                      ],
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            SgFormat.time(start),
+                            style: HiCoachText.startTime.copyWith(color: c.ink),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            SgFormat.length(lesson.duration),
+                            style: HiCoachText.caption.copyWith(color: c.grey),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: HiCoachShape.space16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lesson.whoLabel,
+                            style: HiCoachText.bodyStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                          if (place != null)
+                            _IconLine(
+                              icon: Icons.place_outlined,
+                              text: place,
+                              textColor: c.grey,
+                            ),
+                          if (note != null && note.isNotEmpty)
+                            Semantics(
+                              container: true,
+                              label: 'Private note: $note',
+                              excludeSemantics: true,
+                              child: _IconLine(
+                                icon: Icons.lock_outline,
+                                text: note,
+                                textColor: c.ink,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: HiCoachShape.space12),
-              Wrap(
-                spacing: HiCoachShape.space12,
-                runSpacing: HiCoachShape.space8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  HcStatusChip.forLesson(lesson),
-                  if (lesson.series != null)
-                    HcSeriesMark(weekday: lesson.series!.weekday),
-                ],
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: HiCoachShape.space12),
+                padding: const EdgeInsets.only(top: HiCoachShape.space12),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: c.line)),
+                ),
+                child: Wrap(
+                  spacing: HiCoachShape.space12,
+                  runSpacing: HiCoachShape.space8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    HcStatusChip.forLesson(lesson),
+                    if (lesson.series != null)
+                      HcSeriesMark(weekday: lesson.series!.weekday),
+                  ],
+                ),
               ),
             ],
           ),
@@ -116,15 +151,20 @@ class HcLessonCard extends StatelessWidget {
   }
 }
 
+/// Icon (always Grey) and a line of text, 6px apart.
 class _IconLine extends StatelessWidget {
-  const _IconLine({required this.icon, required this.text});
+  const _IconLine({
+    required this.icon,
+    required this.text,
+    required this.textColor,
+  });
 
   final IconData icon;
   final String text;
+  final Color textColor;
 
   @override
   Widget build(BuildContext context) {
-    final grey = context.colors.grey;
     return Padding(
       padding: const EdgeInsets.only(top: HiCoachShape.space4),
       child: Row(
@@ -132,11 +172,14 @@ class _IconLine extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, size: 16, color: grey),
+            child: Icon(icon, size: 16, color: context.colors.grey),
           ),
-          const SizedBox(width: HiCoachShape.space4),
+          const SizedBox(width: 6),
           Expanded(
-            child: Text(text, style: HiCoachText.label.copyWith(color: grey)),
+            child: Text(
+              text,
+              style: HiCoachText.label.copyWith(color: textColor),
+            ),
           ),
         ],
       ),

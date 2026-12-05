@@ -1,4 +1,6 @@
-import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter/widgets.dart'
+    show BorderRadius, Border, BoxDecoration, DecoratedBox, SizedBox;
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/models/lesson_card.dart';
 import 'package:hi_coach/core/widgets/status_chip.dart';
@@ -49,6 +51,27 @@ void main() {
       expect(find.byIcon(k.icon), findsOneWidget, reason: k.name);
     }
   });
+
+  testWidgets(
+    'chips have a 10px radius and a 1px border in the listed colours',
+    (t) async {
+      const c = HiCoachColors.brand;
+      for (final (kind, border, fill) in [
+        (StatusChipKind.confirmed, c.emerald200, c.emerald100),
+        (StatusChipKind.completed, c.line, c.paper2),
+        (StatusChipKind.requested, c.ink, c.ink),
+        (StatusChipKind.cancelled, c.danger, c.paper),
+      ]) {
+        await t.pumpWidget(wrap(HcStatusChip(kind: kind)));
+        final d =
+            t.widget<DecoratedBox>(find.byType(DecoratedBox).first).decoration
+                as BoxDecoration;
+        expect(d.borderRadius, BorderRadius.circular(10), reason: kind.name);
+        expect(d.border, Border.all(color: border), reason: kind.name);
+        expect(d.color, fill, reason: kind.name);
+      }
+    },
+  );
 
   testWidgets('a long label wraps instead of overflowing', (t) async {
     await t.pumpWidget(

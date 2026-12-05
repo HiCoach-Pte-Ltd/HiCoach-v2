@@ -79,4 +79,21 @@ abstract final class HiCoachText {
     fontWeight: FontWeight.w600,
     letterSpacing: _em(0.08, 12),
   );
+
+  /// Counts in badges and pills (tab bar, segmented control): Sora 12px bold.
+  static const TextStyle badge = TextStyle(
+    fontFamily: display,
+    fontSize: 12,
+    height: 16 / 12,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// Start time on a lesson card: Sora 16px bold.
+  static final TextStyle startTime = TextStyle(
+    fontFamily: display,
+    fontSize: 16,
+    height: 24 / 16,
+    fontWeight: FontWeight.w700,
+    letterSpacing: _em(-0.01, 16),
+  );
 }
