@@ -13,7 +13,6 @@ variables and add each to the build command (`--dart-define=NAME=$NAME`).
 | `API_BASE_URL` | The backend address, e.g. `https://api.hicoach.app` | The app cannot reach the API |
 | `GOOGLE_CLIENT_ID` | Google sign-in, all platforms. The **web** OAuth client id from Google Cloud (the "server" client). The same id must be in the backend's `GOOGLE_CLIENT_IDS` | The Google button says "Google sign-in isn't set up in this build yet." |
 | `APPLE_SERVICE_ID` | Apple sign-in. The Services ID from Apple Developer. The backend's `APPLE_CLIENT_IDS` must list the audience Apple signs for (the bundle id `com.app.hiCoach` for iOS) | The Apple button says "Apple sign-in isn't set up in this build yet." |
-| `APPLE_REDIRECT_URI` | Android only: the Services ID's return URL (Apple's web flow) | Apple sign-in is "not set up" on Android |
 
 ### iOS build settings for Google sign-in (Info.plist placeholders)
 
@@ -34,8 +33,7 @@ Do not commit `GoogleService-Info.plist` or `google-services.json`; they are not
 - `ios/Runner/Runner.entitlements` turns on the Sign in with Apple capability. The App ID
   `com.app.hiCoach` must have "Sign In with Apple" enabled in Apple Developer, and the
   provisioning profile Codemagic uses must be regenerated after that.
-- Android uses Apple's web flow, so it needs the Services ID (`APPLE_SERVICE_ID`) and its
-  return URL (`APPLE_REDIRECT_URI`).
+- Apple sign-in is iOS only for now: on Android the Apple button is not shown.
 
 ### Android Google sign-in
 

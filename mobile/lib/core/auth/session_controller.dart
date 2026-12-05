@@ -57,12 +57,30 @@ class SessionController extends Notifier<SessionState> {
     return const Restoring();
   }
 
+  Future<void>? _expiry;
+
   /// Checks a saved token. 200 signs in, 401 clears it, anything else
-  /// (no connection, server trouble) keeps it and waits for a retry.
+  /// (no connection, server trouble, an answer the app cannot read) keeps it
+  /// and waits for a retry.
   Future<void> restore() async {
     state = const Restoring();
+    _expiry = null;
     final tokens = ref.read(tokenStoreProvider);
-    if (await tokens.read() == null) {
+    final String? token;
+    try {
+      token = await tokens.read();
+    } on Object {
+      // Unreadable storage (e.g. after a backup restore): start clean rather
+      // than loop on it.
+      try {
+        await tokens.clear();
+      } on Object {
+        // Nothing more to do; the person signs in again.
+      }
+      state = const SignedOut();
+      return;
+    }
+    if (token == null) {
       state = const SignedOut();
       return;
     }
@@ -71,10 +89,13 @@ class SessionController extends Notifier<SessionState> {
       state = SignedIn(User.fromJson(body['user'] as Map<String, dynamic>));
     } on ApiError catch (e) {
       if (e.status == 401) {
-        await expire();
+        // The API client has already reported this 401; wait for that.
+        await (_expiry ?? expire(token));
       } else {
         state = const RestoreFailed();
       }
+    } on Object {
+      state = const RestoreFailed();
     }
   }
 
@@ -106,8 +127,11 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void> _signIn(String path, Map<String, dynamic> body) async {
     final answer = await ref.read(apiClientProvider).post(path, body: body);
-    await ref.read(tokenStoreProvider).write(answer['token'] as String);
-    state = SignedIn(User.fromJson(answer['user'] as Map<String, dynamic>));
+    // Read the whole answer before saving anything.
+    final token = answer['token'] as String;
+    final user = User.fromJson(answer['user'] as Map<String, dynamic>);
+    await ref.read(tokenStoreProvider).write(token);
+    state = SignedIn(user);
   }
 
   /// Ends the session on the server, then clears the token here even if that
@@ -118,13 +142,27 @@ class SessionController extends Notifier<SessionState> {
     } on ApiError {
       // Offline or already expired: signing out here is still right.
     }
-    await expire();
+    try {
+      await ref.read(tokenStoreProvider).clear();
+    } finally {
+      state = const SignedOut();
+    }
   }
 
-  /// The token is no longer good (the API answered 401): forget it and go to
-  /// Sign in, with no error screen.
-  Future<void> expire() async {
-    await ref.read(tokenStoreProvider).clear();
+  /// The API answered 401 to a request sent with [sentToken].
+  void onUnauthorized(String? sentToken) => _expiry = expire(sentToken);
+
+  /// Forgets the saved token and goes to Sign in, with no error screen, but
+  /// only if it is still the token that was refused: a late 401 for an old
+  /// token must not sign out a newer sign-in.
+  Future<void> expire(String? sentToken) async {
+    final tokens = ref.read(tokenStoreProvider);
+    try {
+      if (await tokens.read() != sentToken) return;
+      await tokens.clear();
+    } on Object {
+      // Storage trouble: still leave the session; the token is refused anyway.
+    }
     state = const SignedOut();
   }
 }

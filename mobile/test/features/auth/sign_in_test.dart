@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart'
-    show TextField, TextInputType, AutofillHints;
+    show AutofillHints, FilledButton, TextField, TextInputType;
 import 'package:hi_coach/core/auth/session_controller.dart';
 
 import '../../support/fake_api.dart';
@@ -16,8 +17,23 @@ Future<void> _fillEmail(WidgetTester t, String email, String password) async {
   await t.pump();
 }
 
+/// A widget test run as if on [platform] (the Apple button is iOS only).
+void testOn(
+  TargetPlatform platform,
+  String name,
+  Future<void> Function(WidgetTester) body,
+) {
+  testWidgets(name, (t) async {
+    debugDefaultTargetPlatformOverride = platform;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await body(t);
+  });
+}
+
 void main() {
-  testWidgets('sign in screen matches the design copy', (t) async {
+  testOn(TargetPlatform.iOS, 'sign in screen matches the design copy', (
+    t,
+  ) async {
     final app = TestApp(reply: (_) => errorReply(401, 'unauthorized'));
     await app.pump(t);
     for (final s in [
@@ -37,7 +53,9 @@ void main() {
   });
 
   group('email', () {
-    testWidgets('sign-in stores the token and opens Home', (t) async {
+    testOn(TargetPlatform.iOS, 'sign-in stores the token and opens Home', (
+      t,
+    ) async {
       final app = TestApp(
         reply: (o) => o.path == '/api/v1/sessions'
             ? jsonReply(201, sessionJson())
@@ -55,7 +73,9 @@ void main() {
       expect(sent.data, {'email': 'Mei@Example.com', 'password': 'secret-pw'});
     });
 
-    testWidgets('a wrong password shows the message and stays', (t) async {
+    testOn(TargetPlatform.iOS, 'a wrong password shows the message and stays', (
+      t,
+    ) async {
       final app = TestApp(reply: (_) => errorReply(401, 'invalid_login'));
       await app.pump(t);
       await _openEmail(t);
@@ -69,16 +89,21 @@ void main() {
       expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
     });
 
-    testWidgets('Sign in is disabled until both fields are filled', (t) async {
-      final app = TestApp(reply: (_) => errorReply(401, 'invalid_login'));
-      await app.pump(t);
-      await _openEmail(t);
-      await t.tap(find.text('Sign in'));
-      await t.pump();
-      expect(app.adapter.requests, isEmpty);
-    });
+    testOn(
+      TargetPlatform.iOS,
+      'Sign in is disabled until both fields are filled',
+      (t) async {
+        final app = TestApp(reply: (_) => errorReply(401, 'invalid_login'));
+        await app.pump(t);
+        await _openEmail(t);
+        await t.tap(find.text('Sign in'));
+        await t.pump();
+        expect(app.adapter.requests, isEmpty);
+      },
+    );
 
-    testWidgets(
+    testOn(
+      TargetPlatform.iOS,
       'fields ask for an email keyboard, autofill and a hidden password',
       (t) async {
         final app = TestApp(reply: (_) => errorReply(401, 'invalid_login'));
@@ -92,7 +117,9 @@ void main() {
       },
     );
 
-    testWidgets('a lost connection says so and keeps the form', (t) async {
+    testOn(TargetPlatform.iOS, 'a lost connection says so and keeps the form', (
+      t,
+    ) async {
       final app = TestApp(reply: offline);
       await app.pump(t);
       await _openEmail(t);
@@ -108,8 +135,43 @@ void main() {
     });
   });
 
+  testOn(TargetPlatform.android, 'Apple sign-in is not offered on Android', (
+    t,
+  ) async {
+    final app = TestApp(reply: (_) => errorReply(401, 'unauthorized'));
+    await app.pump(t);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue with Apple'), findsNothing);
+  });
+
+  testOn(
+    TargetPlatform.iOS,
+    'an answer the app cannot read re-enables the form',
+    (t) async {
+      final app = TestApp(
+        reply: (o) => o.path == '/api/v1/sessions'
+            ? jsonReply(201, {'token': 'x'}) // no user
+            : errorReply(404, 'not_found'),
+      );
+      await app.pump(t);
+      await _openEmail(t);
+      await _fillEmail(t, 'mei@example.com', 'pw');
+      await t.tap(find.text('Sign in'));
+      await t.pumpAndSettle();
+      expect(find.text('Something went wrong. Try again.'), findsOneWidget);
+      expect(await app.tokens.read(), isNull);
+      expect(
+        t
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Sign in'))
+            .onPressed,
+        isNotNull,
+      );
+      expect(t.widget<TextField>(find.byType(TextField).at(0)).enabled, isTrue);
+    },
+  );
+
   group('Google and Apple', () {
-    testWidgets('not set up without a client id', (t) async {
+    testOn(TargetPlatform.iOS, 'not set up without a client id', (t) async {
       final app = TestApp(
         reply: (_) => errorReply(401, 'unauthorized'),
         social: FakeSocialSignIn(
@@ -133,7 +195,9 @@ void main() {
       expect(app.adapter.requests, isEmpty);
     });
 
-    testWidgets('Google posts the ID token and signs in', (t) async {
+    testOn(TargetPlatform.iOS, 'Google posts the ID token and signs in', (
+      t,
+    ) async {
       final app = TestApp(
         reply: (o) => o.path == '/api/v1/sessions/google'
             ? jsonReply(201, sessionJson())
@@ -149,7 +213,9 @@ void main() {
       expect(find.text('Home'), findsOneWidget);
     });
 
-    testWidgets('Apple posts the identity token and name', (t) async {
+    testOn(TargetPlatform.iOS, 'Apple posts the identity token and name', (
+      t,
+    ) async {
       final app = TestApp(
         reply: (o) => o.path == '/api/v1/sessions/apple'
             ? jsonReply(201, sessionJson(roles: []))
@@ -168,7 +234,9 @@ void main() {
       );
     });
 
-    testWidgets('a 503 says the provider is unavailable', (t) async {
+    testOn(TargetPlatform.iOS, 'a 503 says the provider is unavailable', (
+      t,
+    ) async {
       final app = TestApp(
         reply: (_) => errorReply(503, 'provider_unavailable'),
       );
@@ -192,7 +260,7 @@ void main() {
       expect(find.text('Continue with Google'), findsOneWidget);
     });
 
-    testWidgets('cancelling the sheet does nothing', (t) async {
+    testOn(TargetPlatform.iOS, 'cancelling the sheet does nothing', (t) async {
       final app = TestApp(
         reply: (_) => errorReply(500, 'x'),
         social: FakeSocialSignIn(googleToken: null),

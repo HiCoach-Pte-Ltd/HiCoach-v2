@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/app/providers.dart';
@@ -56,6 +58,81 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
       expect(await app.tokens.read(), 'saved');
     });
+  });
+
+  testWidgets(
+    'a /me answer the app cannot read keeps the token and offers retry',
+    (t) async {
+      final app = TestApp(
+        token: 'saved',
+        reply: (_) => jsonReply(200, {
+          'user': {'id': 1},
+        }),
+      );
+      await app.pump(t);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(await app.tokens.read(), 'saved');
+    },
+  );
+
+  testWidgets('unreadable token storage is cleared and shows Sign in', (
+    t,
+  ) async {
+    final store = RecordingTokenStore(failReads: true);
+    final app = TestApp(store: store, reply: (_) => errorReply(500, 'x'));
+    await app.pump(t);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(store.clears, 1);
+    expect(app.adapter.requests, isEmpty);
+  });
+
+  testWidgets('a 401 while restoring clears the token once', (t) async {
+    final store = RecordingTokenStore();
+    final app = TestApp(
+      token: 'stale',
+      store: store,
+      reply: (_) => errorReply(401, 'unauthorized'),
+    );
+    await store.write('stale');
+    await app.pump(t);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(store.clears, 1);
+  });
+
+  testWidgets('a late 401 for an old token does not sign out a newer session', (
+    t,
+  ) async {
+    final held = Completer<ResponseBody>();
+    final app = TestApp(
+      token: 'old',
+      reply: (o) {
+        if (o.path == '/api/v1/me') return jsonReply(200, {'user': userJson()});
+        if (o.path == '/api/v1/sessions') return jsonReply(201, sessionJson());
+        return held.future;
+      },
+    );
+    await app.pump(t);
+    final late = app.container
+        .read(apiClientProvider)
+        .get('/api/v1/coach/home')
+        .then<Object?>((_) => null, onError: (Object e) => e);
+    await t.pump();
+
+    // The person signs in again (new token) while the old request is open.
+    unawaited(
+      app.container
+          .read(sessionControllerProvider.notifier)
+          .signInWithEmail('a@b.c', 'pw'),
+    );
+    await t.pumpAndSettle();
+    expect(await app.tokens.read(), 'new-token');
+
+    held.complete(errorReply(401, 'unauthorized'));
+    await t.pumpAndSettle();
+    expect(await late, isA<ApiError>());
+    expect(app.container.read(sessionControllerProvider), isA<SignedIn>());
+    expect(await app.tokens.read(), 'new-token');
+    expect(find.text('Home'), findsOneWidget);
   });
 
   testWidgets('expired token returns to sign in', (t) async {

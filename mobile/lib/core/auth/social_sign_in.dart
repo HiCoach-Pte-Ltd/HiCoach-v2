@@ -1,5 +1,4 @@
-import 'dart:io' show Platform;
-
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
@@ -7,7 +6,6 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 /// (`--dart-define=NAME=value`; see mobile/README.md).
 const googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
 const appleServiceId = String.fromEnvironment('APPLE_SERVICE_ID');
-const appleRedirectUri = String.fromEnvironment('APPLE_REDIRECT_URI');
 
 /// What Apple hands back: the token the API verifies, and the person's name
 /// (Apple only sends it the first time).
@@ -39,12 +37,10 @@ class PluginSocialSignIn implements SocialSignIn {
   @override
   bool get googleConfigured => googleClientId.isNotEmpty;
 
-  // Android has no native Apple sheet, so it needs the service id and a
-  // redirect address for the web flow; iOS needs neither.
+  // Apple sign-in is iOS only for now (no Android flow in this slice).
   @override
   bool get appleConfigured =>
-      appleServiceId.isNotEmpty &&
-      (Platform.isIOS || appleRedirectUri.isNotEmpty);
+      appleServiceId.isNotEmpty && defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   Future<String?> googleIdToken() async {
@@ -72,12 +68,6 @@ class PluginSocialSignIn implements SocialSignIn {
           AppleIDAuthorizationScopes.email,
           AppleIDAuthorizationScopes.fullName,
         ],
-        webAuthenticationOptions: Platform.isIOS
-            ? null
-            : WebAuthenticationOptions(
-                clientId: appleServiceId,
-                redirectUri: Uri.parse(appleRedirectUri),
-              ),
       );
       final token = credential.identityToken;
       if (token == null) return null;

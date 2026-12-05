@@ -52,6 +52,8 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
         'network_error' => e.message,
         _ => 'Something went wrong. Try again.',
       };
+    } on Object {
+      error = 'Something went wrong. Try again.';
     }
     // On success the router has already moved on and this screen is gone.
     if (!mounted) return;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -13,7 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class FakeAdapter implements HttpClientAdapter {
   FakeAdapter(this.reply);
 
-  final ResponseBody Function(RequestOptions) reply;
+  final FutureOr<ResponseBody> Function(RequestOptions) reply;
   final requests = <RequestOptions>[];
 
   @override
@@ -87,15 +88,16 @@ class FakeSocialSignIn implements SocialSignIn {
 class TestApp {
   TestApp({
     String? token,
-    required ResponseBody Function(RequestOptions) reply,
+    required FutureOr<ResponseBody> Function(RequestOptions) reply,
     SocialSignIn? social,
-  }) : tokens = InMemoryTokenStore(),
+    TokenStore? store,
+  }) : tokens = store ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
        social = social ?? FakeSocialSignIn() {
     if (token != null) tokens.write(token);
   }
 
-  final InMemoryTokenStore tokens;
+  final TokenStore tokens;
   final FakeAdapter adapter;
   final SocialSignIn social;
   late final ProviderContainer container = ProviderContainer(
@@ -119,4 +121,22 @@ class TestApp {
 
   Iterable<RequestOptions> requestsTo(String method, String path) =>
       adapter.requests.where((r) => r.method == method && r.path == path);
+}
+
+/// A token store that counts clears, and can fail on read.
+class RecordingTokenStore extends InMemoryTokenStore {
+  RecordingTokenStore({this.failReads = false});
+
+  final bool failReads;
+  int clears = 0;
+
+  @override
+  Future<String?> read() =>
+      failReads ? Future.error(StateError('unreadable')) : super.read();
+
+  @override
+  Future<void> clear() {
+    clears++;
+    return super.clear();
+  }
 }
