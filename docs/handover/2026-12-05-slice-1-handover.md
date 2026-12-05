@@ -7,8 +7,8 @@ For the next Claude Code session taking over HiCoach v2 development. Read this f
 
 1. `git fetch && git checkout feature/slice-1-foundations` (draft pull request #28).
 2. Set up the tools (section 3) and check both gates are green before changing anything.
-3. Ask Joshua the three questions in section 7.1 (the Home money figure) before touching Home:
-   the answers change the backend's Home figure, the Home screen and the design.
+3. Section 7.1 (the Home money figure) was answered on 6 Dec and built in task 0a:
+   the backend Home figure is done; the Home screen (task 9) and the design (section 6) follow it.
 4. Then work through section 2 in order, with the process in section 3.
 
 ## 1. Where things stand
@@ -42,7 +42,7 @@ fixes), #25 (spec decisions + this plan).
 
 0. **New backend and app work from Joshua's 6 Dec answers** (do these before Task 9; each is its own
    small, reviewed task on this branch, test-first):
-   - **0a. Home money figure becomes this month's earnings after HiCoach's fee** (section 4,
+   - **0a. ✅ done (45b183f, 7e6fa2e). Home money figure becomes this month's earnings after HiCoach's fee** (section 4,
      "Superseded"; needs the answers to section 7.1 first). Change `Coach::HomeSummary` and its
      tests, `docs/api/README.md` and `docs/api/examples/coach_home.json`, the seed's asserted figures,
      and the fixtures if needed. The fee is 3.4% + S$1 per payment (`docs/requirements.md`, Fees).
@@ -120,10 +120,15 @@ Backend:
 - **R5** `RecurringSeries.status`: `waiting_for_coach` (default), `active`, `declined`, `cancelled`.
 - **Superseded on 6 Dec by Joshua: Home's money figure is the coach's earnings for the current
   month, after HiCoach's fee (what the coach receives)**; see `docs/requirements.md`, "Home's money
-  figure". Late-cancellation charges count, waived or not. Still open (section 7.1): which lessons
-  count, whether the weekly figure and the best-month comparison stay, fee rounding. R6/R8 below
-  describe how it was built on 5 Dec; task 0a changes it.
-- **R6/R8 (as built on 5 Dec) "This week" and "December so far"** (`Coach::HomeSummary`): computed from lessons at full
+  figure". Late-cancellation charges count, waived or not. The section 7.1 questions were answered
+  on 6 Dec and task 0a built them (commits 45b183f, 7e6fa2e): `month` = `{name, earned_cents,
+  booked_cents, best_month_cents}`. Earned so far = the coach's `CoachEarning` rows earned this
+  Singapore calendar month (null only for a coach who has never earned); more booked = confirmed
+  lessons starting this month that have not ended, each at price minus the fee (0 when none); best
+  month = highest earlier Singapore month of earnings (null when none). No weekly figure
+  (`money.this_week_cents` removed). The fee is `Fees.fee_cents` in `backend/app/services/fees.rb`:
+  3.4% rounded down to the cent, plus S$1. R6/R8 below are history.
+- **R6/R8 (as built on 5 Dec, replaced by task 0a) "This week" and "December so far"** (`Coach::HomeSummary`): computed from lessons at full
   lesson price (gross) — lessons in the window with status confirmed or completed, plus lessons
   whose `Cancellation#charged?` is true (waived or not). Week = Mon–Sun containing now (Singapore);
   month = the whole calendar month (lessons booked later in the month count); best month = highest
@@ -165,13 +170,14 @@ Mobile:
 2. Inject a clock (Riverpod provider) so tests pin Sat 12 Dec 2026 8:45 am SGT; greeting "Morning"
    before 12:00, "Afternoon" before 18:00, else "Evening", + ", Daniel".
 3. Header date "Saturday 12 December"; "2 lessons" / "1 lesson"; none → EmptyStateCard.
-4. Money: show this month's earnings after HiCoach's fee in place of "This week", once task 0a
-   lands (the figure, its label and the milestone depend on section 7.1); `S$1,486` Wallet; a null
+4. Money: no "This week". Show "earned so far" (`month.earned_cents`, S$1,601.88 in the sample) and
+   "more booked" (`month.booked_cents`, S$762.80; the line is hidden at 0); `S$1,486` Wallet; a null
    figure shows no figure (never S$0). "Withdraw by 11:59 pm tonight to be paid Sun 13 Dec" ("tonight" when the cutoff is today;
    otherwise "Withdraw by 11:59 pm Sat 19 Dec to be paid Sun 20 Dec"). Withdraw is a small text
    button that does nothing yet.
-5. Milestone "December so far" / "… of your best month, …", progress capped at 100%: keep it only
-   if Joshua keeps it (section 7.1); its numbers become after-fee too.
+5. Milestone "December so far" / "… of your best month, …", progress capped at 100%: kept (6 Dec).
+   It compares earned so far with `month.best_month_cents` (S$4,689.84 in the sample, November),
+   both after the fee; no milestone when best month is null.
 6. Tabs Home, Schedule, Students, Messages, Wallet; Home and Schedule navigate; the other three open
    a placeholder "<Name> is coming in a later update." (no dead taps). Invite pill shown, inert.
 7. Loading state; error "Couldn't load your day." + "Try again"; pull to refresh; 401 handled by the
@@ -233,8 +239,11 @@ Mobile:
 ## 6. Design follow-ups (canvas: claude.ai artifact Y3sxKFgBNy7ApATXUyVBPU; files in `design/`)
 
 - Home's money card shows "This week S$400" and a "December so far" milestone. Redraw it for the
-  6 Dec decision (this month's earnings after HiCoach's fee) once section 7.1 is answered, and
-  update `design/test_canvas.py` (its This week test) to match.
+  6 Dec decision with the sample's after-fee figures from task 0a (Daniel at Sat 12 Dec 2026
+  8:45 am): earned so far S$1,601.88 (21 lesson and cancellation charges at S$76.28), more booked
+  S$762.80 (10 confirmed lessons), best month S$4,689.84 (November: the S$1,600 package and 40
+  lessons), Wallet S$1,486 unchanged (the 5 Dec withdrawal is now S$5,034.56). No "This week".
+  Update `design/test_canvas.py` (its This week test) to match.
 
 - Home and Requests boards show **3** requests; the data has **4** (R11). Update the Home tab badge,
   the Requests tab count and add Priya Lim's request card ("James Wu also asked for this time…").
@@ -250,13 +259,10 @@ Answered on 6 Dec and recorded in the spec: the Home money figure is this month'
 HiCoach's fee; Apple sign-in on Android is wanted; HiCoach-paid promo codes pay the coach the full
 price minus the fee on the full price.
 
-**7.1 The Home money figure (ask before task 0a):**
-1. Does "this month's earnings" count only lessons already charged (money already earned), or also
-   lessons booked later in the month (money coming in)?
-2. Does Home still show a weekly figure, and the "best month" comparison ("December so far … of your
-   best month")? Their numbers would also be after the fee.
-3. How is the fee rounded to the cent (3.4% of a price is not always a whole cent)? Rounding half up
-   per payment is the usual choice; confirm.
+**7.1 The Home money figure: answered 6 Dec** (spec, Wallet section, "Home's money figure"; built
+in task 0a): Home shows "earned so far" (charged money, after the fee) and "more booked" (confirmed
+lessons later this month at expected payout); no weekly figure; the best-month milestone stays and
+compares earned so far, after the fee; the fee is rounded down to the cent per payment.
 
 **7.2** The look of the Declined status chip (section 6).
 
