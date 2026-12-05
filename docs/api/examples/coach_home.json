@@ -34,7 +34,20 @@
         },
         "reschedule": null
       }
-    ]
+    ],
+    "next_lesson": {
+      "id": "8c220c7a-bca5-5234-a39b-3259e3e0fd95",
+      "starts_at": "2026-12-13T08:00:00+08:00",
+      "ends_at": "2026-12-13T09:00:00+08:00",
+      "learner_name": "Priya Lim",
+      "payer_name": null,
+      "location_name": "Kallang Tennis Centre",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": null,
+      "reschedule": null
+    }
   },
   "money": {
     "wallet_cents": 148600,

@@ -47,6 +47,49 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_equal 9 * LESSON + 11_492, summary.dig(:month, :booked_cents)
   end
 
+  test "a confirmed S$0 lesson later this month adds nothing to booked" do
+    lessons(:marcus_today).update!(rate_cents: 0)
+    assert_equal 9 * LESSON, summary.dig(:month, :booked_cents)
+  end
+
+  test "next lesson is the first confirmed lesson on a later Singapore day, as a lesson card" do
+    assert_equal Coach::LessonCard.call(lessons(:priya_next_sunday)), summary.dig(:today, :next_lesson)
+    assert_equal "Priya Lim", summary.dig(:today, :next_lesson, :learner_name)
+  end
+
+  test "a lesson later today is not the next lesson" do
+    lessons(:priya_next_sunday).update!(status: "cancelled")
+    lessons(:alex_next_sunday).update!(status: "cancelled")
+    assert_equal "2026-12-14T19:00:00+08:00", summary.dig(:today, :next_lesson, :starts_at)
+    assert_includes summary.dig(:today, :lessons).map { _1[:learner_name] }, "Chloe"
+  end
+
+  test "next lesson counts a lesson waiting for the student" do
+    lessons(:priya_next_sunday).update!(status: "waiting_for_student")
+    assert_equal "waiting_for_student", summary.dig(:today, :next_lesson, :status)
+  end
+
+  test "next lesson skips lessons waiting for the coach, cancelled, declined and completed" do
+    %i[priya_next_sunday alex_next_sunday].each { lessons(_1).update!(status: "declined") }
+    lessons(:ravi_nair_dec_14).update!(status: "cancelled")
+    lessons(:james_wu_request).update!(starts_at: t("2026-12-13 07:00"), ends_at: t("2026-12-13 08:00"))
+    lessons(:sarah_chen_dec_17).update!(status: "completed")
+    assert_equal lessons(:chloe_dec_19).id, summary.dig(:today, :next_lesson, :id)
+  end
+
+  test "next lesson is null when nothing is coming, and for a new coach" do
+    Lesson.where(coach_profile: coach).where("starts_at >= ?", t("2026-12-13 00:00")).update_all(status: "cancelled")
+    assert_nil summary.dig(:today, :next_lesson)
+    assert summary[:today].key?(:next_lesson)
+    assert_nil summary(for_coach: coach_profiles(:new_coach)).dig(:today, :next_lesson)
+  end
+
+  test "next lesson is sent even when today has no lessons" do
+    s = summary(at: t("2026-12-09 12:00"))
+    assert_equal [], s.dig(:today, :lessons)
+    assert_equal "Marcus Tan", s.dig(:today, :next_lesson, :learner_name)
+  end
+
   test "a lesson the coach cancelled earns nothing" do
     cancellations(:james_wong_late).update!(reason: "coach", cancelled_by: users(:daniel))
     CoachEarning.where(lesson: lessons(:james_wong_cancelled)).destroy_all

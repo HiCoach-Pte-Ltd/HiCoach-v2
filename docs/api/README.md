@@ -91,6 +91,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 |---|---|
 | `coach` | `first_name`, `photo_url` (may be null) |
 | `today` | `date` (Singapore date) and `lessons`: the coach's lessons that start today with status `confirmed`, `completed` or `waiting_for_student`, in start order, as lesson cards |
+| `today.next_lesson` | The coach's first lesson with status `confirmed` or `waiting_for_student` that starts on a later Singapore day than today, as a lesson card; `null` when there is none. Always sent, whether or not today has lessons. Lessons waiting for the coach, cancelled, declined and completed lessons are skipped |
 | `money.wallet_cents` | Earnings (after fees) minus withdrawals. There is no weekly figure |
 | `money.withdraw_by` | The coming Saturday 11:59 pm Singapore time (tonight when today is Saturday), ISO 8601 |
 | `money.paid_on` | The Sunday after `withdraw_by`, `YYYY-MM-DD` |

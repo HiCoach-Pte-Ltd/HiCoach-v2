@@ -2,6 +2,7 @@ module Coach
   # Everything the coach's Home screen shows, worked out here so the app only displays it.
   class HomeSummary
     TODAY_STATUSES = %w[confirmed completed waiting_for_student].freeze
+    NEXT_STATUSES = %w[confirmed waiting_for_student].freeze
     SATURDAY = 6 # Date#cwday, Monday = 1
 
     def initialize(coach_profile, now: Time.current)
@@ -12,7 +13,7 @@ module Coach
     def call
       {
         coach: { first_name: @coach.user.name.split.first, photo_url: @coach.photo_url },
-        today: { date: today.iso8601, lessons: todays_lessons.map { LessonCard.call(_1) } },
+        today: { date: today.iso8601, lessons: todays_lessons.map { LessonCard.call(_1) }, next_lesson: next_lesson },
         money: money,
         month: month,
         requests_waiting: requests_waiting,
@@ -77,6 +78,16 @@ module Coach
             .between(@now.beginning_of_day, @now.beginning_of_day + 1.day)
             .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
             .order(:starts_at)
+    end
+
+    # The first lesson that will happen on a later Singapore day, so the app can show what is next
+    # when today is free. Lessons waiting for the coach are not planned yet, so they are not "next".
+    def next_lesson
+      lesson = Lesson.where(coach_profile: @coach, status: NEXT_STATUSES)
+                     .where(starts_at: (@now.beginning_of_day + 1.day)..)
+                     .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
+                     .order(:starts_at).first
+      LessonCard.call(lesson) if lesson
     end
 
     def requests_waiting

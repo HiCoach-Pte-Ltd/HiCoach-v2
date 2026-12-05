@@ -18,4 +18,29 @@ class FeesTest < ActiveSupport::TestCase
     assert_equal 7_628, Fees.coach_receives_cents(8_000)
     assert_equal 11_492, Fees.coach_receives_cents(12_000)
   end
+
+  test "nothing to pay: S$0 charges nothing and costs no fee" do
+    assert_equal [ 0, 0, 0 ], rule(0)
+  end
+
+  test "a payment under the S$1.04 minimum is raised to it, and the coach receives 1 cent" do
+    assert_equal [ 104, 103, 1 ], rule(1)
+    assert_equal [ 104, 103, 1 ], rule(103)
+    assert_equal [ 104, 103, 1 ], rule(104)
+    assert_equal [ 105, 103, 2 ], rule(105)
+  end
+
+  test "the rule on the S$97.50 example" do
+    assert_equal [ 9_750, 431, 9_319 ], rule(9_750)
+  end
+
+  test "a negative amount raises" do
+    assert_raises(ArgumentError) { Fees.charge_cents(-1) }
+    assert_raises(ArgumentError) { Fees.fee_cents(-1) }
+    assert_raises(ArgumentError) { Fees.coach_receives_cents(-1) }
+  end
+
+  private
+
+  def rule(amount) = [ Fees.charge_cents(amount), Fees.fee_cents(amount), Fees.coach_receives_cents(amount) ]
 end
