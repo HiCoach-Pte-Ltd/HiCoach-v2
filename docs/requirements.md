@@ -283,6 +283,7 @@ Series cancellations and holidays (Decided): a lesson already inside the coach's
 
 ### Rescheduling (Decided)
 
+- Every lesson keeps track of whether it was rescheduled: its original start time, how many times it has moved, and the reschedule requests behind each move (Decided, 5 Dec 2026).
 1. The coach or the student proposes a new time for an existing booking. Students use the Reschedule button on the class card (Decided).
 2. The other side must accept.
 3. There is no cutoff time. While there is no reply, the app keeps sending reminders to the side that must respond.
