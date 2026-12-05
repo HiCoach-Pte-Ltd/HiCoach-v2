@@ -745,7 +745,11 @@ class CopyTests(unittest.TestCase):
         lessons = [r for r in week.descendants() if r.attrs.get("data-role") == "lesson"]
         this_week = [n for n in root.descendants() if n.attrs.get("data-role") == "this-week"]
         self.assertEqual(len(this_week), 1)
-        self.assertEqual(this_week[0].all_text(), f"S${80 * len(lessons):,}")
+        # plus James Wong's late-cancelled lesson, still charged (Late-cancel-waive): Daniel keeps that money
+        # (Joshua, 5 Dec 2026: a late-cancelled lesson that is still charged counts in "This week")
+        charged_late_cancels = 1
+        self.assertIn("James Wong", visible("Late-cancel-waive.dc.html"))
+        self.assertEqual(this_week[0].all_text(), f"S${80 * (len(lessons) + charged_late_cancels):,}")
         money = [n for n in root.descendants() if n.attrs.get("aria-labelledby") == "money-title"][0].all_text()
         self.assertNotRegex(money, r"\d+ lessons?|×", "no count or sum beside the backend's figure")
         self.assertRegex(text, r"(?i)best month")
