@@ -47,16 +47,19 @@
 .tour__grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: center; height: 100%; }
 .tour__copy { grid-column: 1 / span 5; display: grid; gap: var(--s-6); align-content: center; }
 .tour__copy h2 { margin: 0; }
-.tour__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: step; }
-.tour__steps li { border-top: 1px solid var(--line); }
-.tour__steps li:last-child { border-bottom: 1px solid var(--line); }
-.tour__steps a { display: grid; grid-template-columns: 32px 1fr; gap: 0 var(--s-3); padding: var(--s-3) 0; color: var(--muted); text-decoration: none; min-height: 44px; align-items: start; }
-.tour__steps a::before { counter-increment: step; content: counter(step, decimal-leading-zero); font: 600 13px/1.6 var(--font-display); color: var(--muted); padding-top: 2px; }
-.tour__steps b { font: 600 18px/1.4 var(--font-display); letter-spacing: -0.01em; transition: color .25s; }
+.tour__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); counter-reset: step; }
+/* one step leads: the current step sits on a tinted panel with an emerald edge, a larger title and
+   its line of text; the others drop back to small, quiet titles, so the eye lands on one place */
+.tour__steps li { border-radius: 12px; transition: background-color .25s, box-shadow .25s; }
+.tour__steps a { display: grid; grid-template-columns: 32px 1fr; gap: 0 var(--s-3); padding: var(--s-2) var(--s-4); color: var(--muted); text-decoration: none; min-height: 44px; align-items: center; }
+.tour__steps a::before { counter-increment: step; content: counter(step, decimal-leading-zero); font: 600 13px/1.6 var(--font-display); color: var(--muted); }
+.tour__steps b { font: 500 16px/1.4 var(--font-text); letter-spacing: 0; }
 .tour__steps p { grid-column: 2; margin: 0; max-height: 0; overflow: hidden; opacity: 0; color: var(--ink); font-size: 16px; line-height: 1.5;
   transition: max-height .35s var(--ease), opacity .25s, margin .35s var(--ease); }
-.tour__steps li.is-active a, .tour__steps li.is-active a::before { color: var(--ink); }
-.tour__steps li.is-active a::before { color: var(--emerald-700); }
+.tour__steps li.is-active { background: var(--emerald-50); box-shadow: inset 3px 0 0 var(--emerald-500); }
+.tour__steps li.is-active a { padding: var(--s-4); align-items: start; }
+.tour__steps li.is-active a::before { color: var(--emerald-700); padding-top: 5px; }
+.tour__steps li.is-active b { font: 600 20px/1.35 var(--font-display); letter-spacing: -0.01em; color: var(--ink); }
 .tour__steps li.is-active p { max-height: 120px; opacity: 1; margin-top: var(--s-2); }
 .tour__count { display: none; font: 600 13px/1 var(--font-display); color: var(--emerald-700); font-variant-numeric: tabular-nums; }
 .tour__track { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
@@ -79,6 +82,8 @@
 .ground-surface .tour__visual::before { background: radial-gradient(60% 55% at 50% 45%, var(--emerald-100), transparent 70%), var(--hc-paper); }
 .ground-brand .tour__visual::before { background: radial-gradient(60% 55% at 50% 45%, var(--emerald-300), transparent 70%), var(--emerald-400); }
 .ground-brand .tour__steps a, .ground-brand .tour__steps a::before { color: var(--muted); }
+.ground-surface .tour__steps li.is-active { background: white; }
+.ground-brand .tour__steps li.is-active { background: color-mix(in oklab, white 55%, transparent); box-shadow: inset 3px 0 0 var(--hc-ink); }
 .ground-brand .tour__steps li.is-active a, .ground-brand .tour__steps li.is-active a::before,
 .ground-brand .tour__count { color: var(--ink); }
 .ground-brand .tour__track i { background: var(--ink); }
@@ -95,7 +100,8 @@
   .tour__steps a { grid-template-columns: 1fr; }
   .tour__steps p { grid-column: 1; }
   .tour__steps li.is-active, .tour__steps li:last-child { border: 0; }
-  .tour__steps a { padding: 0; }
+  .tour__steps a, .tour__steps li.is-active a { padding: 0; }
+  .tour__steps li.is-active, .ground-surface .tour__steps li.is-active, .ground-brand .tour__steps li.is-active { background: none; box-shadow: none; }
   .tour__visual { min-height: 0; }
   .tour__visual::before { inset: 0; }
   .tour__visual .device { --dw: min(300px, calc((100svh - var(--nav) - 300px) * 9 / 19.2)); }
