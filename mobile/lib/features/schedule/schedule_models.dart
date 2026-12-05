@@ -1,0 +1,214 @@
+import '../../core/models/lesson_card.dart';
+
+/// A holiday, whole: both dates are midnight UTC of the Singapore date (read
+/// year, month and day directly).
+class ScheduleHoliday {
+  const ScheduleHoliday({required this.startsOn, required this.endsOn});
+
+  final DateTime startsOn;
+  final DateTime endsOn;
+
+  factory ScheduleHoliday.fromJson(Map<String, dynamic> json) =>
+      ScheduleHoliday(
+        startsOn: _date(json, 'starts_on'),
+        endsOn: _date(json, 'ends_on'),
+      );
+}
+
+/// Calendar busy time: instants (show them through `SgFormat.toSingapore`).
+class ScheduleBusy {
+  const ScheduleBusy({required this.startsAt, required this.endsAt});
+
+  final DateTime startsAt;
+  final DateTime endsAt;
+
+  factory ScheduleBusy.fromJson(Map<String, dynamic> json) => ScheduleBusy(
+    startsAt: _instant(json, 'starts_at'),
+    endsAt: _instant(json, 'ends_at'),
+  );
+}
+
+/// The answer of `GET /api/v1/coach/schedule` (docs/api/README.md), parsed
+/// strictly: a missing key or a wrong type is a [FormatException].
+class ScheduleData {
+  const ScheduleData({
+    required this.from,
+    required this.to,
+    required this.lessons,
+    required this.holidays,
+    required this.busy,
+    required this.calendarConnected,
+    required this.requestsWaiting,
+  });
+
+  /// The range the API used (midnight UTC of the Singapore dates, both
+  /// included).
+  final DateTime from;
+  final DateTime to;
+  final List<LessonCard> lessons;
+  final List<ScheduleHoliday> holidays;
+
+  /// Always empty when no calendar is connected.
+  final List<ScheduleBusy> busy;
+  final bool calendarConnected;
+  final int requestsWaiting;
+
+  factory ScheduleData.fromJson(Map<String, dynamic> json) => ScheduleData(
+    from: _date(json, 'from'),
+    to: _date(json, 'to'),
+    lessons: _list(json, 'lessons', LessonCard.fromJson),
+    holidays: _list(json, 'holidays', ScheduleHoliday.fromJson),
+    busy: _list(json, 'busy', ScheduleBusy.fromJson),
+    calendarConnected: _bool(json, 'calendar_connected'),
+    requestsWaiting: _count(json, 'requests_waiting'),
+  );
+}
+
+/// What a request is. Comes from the backend.
+enum CoachRequestKind {
+  booking('booking'),
+  series('series'),
+  reschedule('reschedule');
+
+  const CoachRequestKind(this.wire);
+  final String wire;
+
+  static CoachRequestKind fromWire(String value) {
+    for (final k in values) {
+      if (k.wire == value) return k;
+    }
+    throw FormatException('Unknown request kind "$value"');
+  }
+}
+
+/// One entry of `GET /api/v1/coach/requests`. For a series request [lesson] is
+/// the series' first lesson (its id is the series id).
+class CoachRequest {
+  const CoachRequest({
+    required this.kind,
+    required this.lesson,
+    required this.learnerPhotoUrl,
+    required this.studentNote,
+    required this.series,
+    required this.alsoRequestedBy,
+  });
+
+  final CoachRequestKind kind;
+  final LessonCard lesson;
+  final String? learnerPhotoUrl;
+  final String? studentNote;
+  final LessonSeries? series;
+
+  /// Names of other learners waiting for an overlapping time.
+  final List<String> alsoRequestedBy;
+
+  factory CoachRequest.fromJson(Map<String, dynamic> json) {
+    final lesson = json['lesson'];
+    if (lesson is! Map<String, dynamic>) {
+      throw FormatException('"lesson" must be an object, got $lesson');
+    }
+    final series = json['series'];
+    if (series != null && series is! Map<String, dynamic>) {
+      throw FormatException('"series" must be an object or null, got $series');
+    }
+    final also = json['also_requested_by'];
+    if (also is! List || also.any((n) => n is! String)) {
+      throw FormatException('"also_requested_by" must be a list of names');
+    }
+    return CoachRequest(
+      kind: CoachRequestKind.fromWire(_string(json, 'kind')),
+      lesson: LessonCard.fromJson(lesson),
+      learnerPhotoUrl: _optString(json, 'learner_photo_url'),
+      studentNote: _optString(json, 'student_note'),
+      series: series == null
+          ? null
+          : LessonSeries.fromJson(series as Map<String, dynamic>),
+      alsoRequestedBy: List<String>.from(also),
+    );
+  }
+
+  static List<CoachRequest> listFromJson(Map<String, dynamic> json) =>
+      _list(json, 'requests', CoachRequest.fromJson);
+}
+
+/// One page of `GET /api/v1/coach/lessons`.
+class LessonPage {
+  const LessonPage({required this.lessons, required this.nextPage});
+
+  final List<LessonCard> lessons;
+
+  /// Null on the last page.
+  final int? nextPage;
+
+  factory LessonPage.fromJson(Map<String, dynamic> json) {
+    final next = json['next_page'];
+    if (next != null && (next is! int || next < 1)) {
+      throw FormatException('"next_page" must be a page number or null');
+    }
+    return LessonPage(
+      lessons: _list(json, 'lessons', LessonCard.fromJson),
+      nextPage: next as int?,
+    );
+  }
+}
+
+// Strict readers: a missing key or a wrong type is a FormatException.
+
+List<T> _list<T>(
+  Map<String, dynamic> j,
+  String key,
+  T Function(Map<String, dynamic>) parse,
+) {
+  final v = j[key];
+  if (v is! List) throw FormatException('"$key" must be a list, got $v');
+  return [
+    for (final e in v)
+      if (e is Map<String, dynamic>)
+        parse(e)
+      else
+        throw FormatException('"$key" must hold objects, got $e'),
+  ];
+}
+
+String _string(Map<String, dynamic> j, String key) {
+  final v = j[key];
+  if (v is String) return v;
+  throw FormatException('"$key" must be a string, got $v');
+}
+
+String? _optString(Map<String, dynamic> j, String key) {
+  if (!j.containsKey(key)) throw FormatException('"$key" is missing');
+  final v = j[key];
+  if (v == null || v is String) return v as String?;
+  throw FormatException('"$key" must be a string or null, got $v');
+}
+
+bool _bool(Map<String, dynamic> j, String key) {
+  final v = j[key];
+  if (v is bool) return v;
+  throw FormatException('"$key" must be true or false, got $v');
+}
+
+int _count(Map<String, dynamic> j, String key) {
+  final v = j[key];
+  if (v is int && v >= 0) return v;
+  throw FormatException('"$key" must be a whole number, got $v');
+}
+
+DateTime _instant(Map<String, dynamic> j, String key) {
+  final text = _string(j, key);
+  final t = DateTime.tryParse(text);
+  if (t == null) throw FormatException('"$key" is not a date and time: $text');
+  return t.toUtc();
+}
+
+final _dateOnly = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+DateTime _date(Map<String, dynamic> j, String key) {
+  final text = _string(j, key);
+  final d = _dateOnly.hasMatch(text)
+      ? DateTime.tryParse('${text}T00:00:00Z')
+      : null;
+  if (d == null) throw FormatException('"$key" is not a date: $text');
+  return d;
+}

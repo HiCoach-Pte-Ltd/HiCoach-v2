@@ -1,0 +1,659 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
+import '../../core/models/lesson_card.dart';
+import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/status_chip.dart';
+import 'schedule_models.dart';
+
+/// The Singapore date of an instant, as midnight UTC of that date (read year,
+/// month, day and weekday from it directly).
+DateTime sgDay(DateTime instant) {
+  final sg = SgFormat.toSingapore(instant);
+  return DateTime.utc(sg.year, sg.month, sg.day);
+}
+
+/// The Monday of the week that holds [day] (a date from [sgDay]).
+DateTime mondayOf(DateTime day) =>
+    DateTime.utc(day.year, day.month, day.day - (day.weekday - 1));
+
+DateTime addDays(DateTime day, int days) =>
+    DateTime.utc(day.year, day.month, day.day + days);
+
+/// "Thu 24 – Sun 27 Dec" when both ends are in one month, else
+/// "Mon 28 Dec – Sun 3 Jan"; one day alone is "Thu 24 Dec".
+String dayRange(DateTime from, DateTime to) {
+  if (from == to) return SgFormat.day(from);
+  if (from.month == to.month && from.year == to.year) {
+    return '${_weekdayAndDate(from)} – ${SgFormat.day(to)}';
+  }
+  return '${SgFormat.day(from)} – ${SgFormat.day(to)}';
+}
+
+/// "Sat 12" (no month) from "Sat 12 Dec".
+String _weekdayAndDate(DateTime day) =>
+    SgFormat.day(day).split(' ').take(2).join(' ');
+
+bool _sameDay(DateTime a, DateTime b) => a == b;
+
+bool _isHoliday(List<ScheduleHoliday> holidays, DateTime day) =>
+    holidays.any((h) => !day.isBefore(h.startsOn) && !day.isAfter(h.endsOn));
+
+/// The four-week grid, then each week's lessons, calendar busy time and
+/// holiday (design/canvas/project/Schedule-week.dc.html). The grid is composed
+/// here: it joins the design system when a second screen needs it.
+class WeekView extends StatelessWidget {
+  const WeekView({
+    super.key,
+    required this.data,
+    required this.today,
+    required this.onPickDay,
+  });
+
+  final ScheduleData data;
+
+  /// Today's Singapore date (from [sgDay]).
+  final DateTime today;
+
+  /// Open a day in Day view.
+  final ValueChanged<DateTime> onPickDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = mondayOf(data.from);
+    final lastMonday = mondayOf(data.to);
+    final weekCount = lastMonday.difference(first).inDays ~/ 7 + 1;
+    final mondays = [for (var i = 0; i < weekCount; i++) addDays(first, 7 * i)];
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        0,
+        HiCoachShape.space20,
+        HiCoachShape.space20,
+      ),
+      children: [
+        _Grid(data: data, today: today, mondays: mondays, onPickDay: onPickDay),
+        for (final monday in mondays) ...[
+          const SizedBox(height: HiCoachShape.space20),
+          _Week(data: data, monday: monday, today: today),
+        ],
+      ],
+    );
+  }
+}
+
+class _Grid extends StatelessWidget {
+  const _Grid({
+    required this.data,
+    required this.today,
+    required this.mondays,
+    required this.onPickDay,
+  });
+
+  final ScheduleData data;
+  final DateTime today;
+  final List<DateTime> mondays;
+  final ValueChanged<DateTime> onPickDay;
+
+  static const _names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: HiCoachShape.space12,
+        horizontal: HiCoachShape.space8,
+      ),
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HiCoachShape.space8,
+              0,
+              HiCoachShape.space8,
+              HiCoachShape.space4,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    '${SgFormat.day(mondays.first)} – '
+                    '${SgFormat.day(addDays(mondays.last, 6))}',
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
+                ),
+                Text(
+                  '${mondays.length} weeks',
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
+              ],
+            ),
+          ),
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (final n in _names)
+                  Expanded(
+                    child: Text(
+                      n,
+                      textAlign: TextAlign.center,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          for (final monday in mondays) _GridWeek(grid: this, monday: monday),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HiCoachShape.space8,
+              HiCoachShape.space8,
+              HiCoachShape.space8,
+              0,
+            ),
+            child: ExcludeSemantics(
+              child: Wrap(
+                spacing: HiCoachShape.space16,
+                runSpacing: HiCoachShape.space4,
+                children: [
+                  _Legend(
+                    mark: _Dot(color: c.emerald700),
+                    label: 'A lesson',
+                  ),
+                  _Legend(
+                    mark: Container(
+                      width: 14,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: c.paper2,
+                        border: Border.all(color: c.grey2),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                    label: 'Holiday',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.mark, required this.label});
+
+  final Widget mark;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      mark,
+      const SizedBox(width: 6),
+      Text(
+        label,
+        style: HiCoachText.caption.copyWith(color: context.colors.grey),
+      ),
+    ],
+  );
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 5,
+    height: 5,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
+}
+
+class _GridWeek extends StatelessWidget {
+  const _GridWeek({required this.grid, required this.monday});
+
+  final _Grid grid;
+  final DateTime monday;
+
+  @override
+  Widget build(BuildContext context) {
+    final holidays = grid.data.holidays;
+    final days = [for (var i = 0; i < 7; i++) addDays(monday, i)];
+    // Runs of holiday days share one dashed block; other days stand alone.
+    final children = <Widget>[];
+    var i = 0;
+    while (i < 7) {
+      final off = _isHoliday(holidays, days[i]);
+      var j = i;
+      while (j < 7 && _isHoliday(holidays, days[j]) == off) {
+        j++;
+        if (!off) break;
+      }
+      final cells = [
+        for (var k = i; k < j; k++)
+          Expanded(
+            child: _Cell(
+              day: days[k],
+              today: grid.today,
+              lessons: grid.data.lessons
+                  .where((l) => sgDay(l.startsAt) == days[k])
+                  .length,
+              holiday: off,
+              onTap: () => grid.onPickDay(days[k]),
+            ),
+          ),
+      ];
+      children.add(
+        off
+            ? Expanded(
+                flex: j - i,
+                child: _HolidayBlock(cells: cells),
+              )
+            : cells.single,
+      );
+      i = j;
+    }
+    return Row(children: children);
+  }
+}
+
+class _HolidayBlock extends StatelessWidget {
+  const _HolidayBlock({required this.cells});
+
+  final List<Widget> cells;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(HiCoachShape.radiusSm);
+    return CustomPaint(
+      foregroundPainter: HcDashedBorderPainter(color: c.grey2, radius: radius),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: c.paper2, borderRadius: radius),
+        child: Stack(
+          children: [
+            Row(children: cells),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: HiCoachShape.space4,
+              child: ExcludeSemantics(
+                child: Text(
+                  'Holiday',
+                  textAlign: TextAlign.center,
+                  style: HiCoachText.caption.copyWith(
+                    color: c.grey,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Cell extends StatelessWidget {
+  const _Cell({
+    required this.day,
+    required this.today,
+    required this.lessons,
+    required this.holiday,
+    required this.onTap,
+  });
+
+  final DateTime day;
+  final DateTime today;
+  final int lessons;
+  final bool holiday;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isToday = _sameDay(day, today);
+    final label = [
+      SgFormat.day(day),
+      if (isToday) 'today',
+      if (holiday) 'holiday',
+      if (lessons > 0) lessons == 1 ? '1 lesson' : '$lessons lessons',
+    ].join(', ');
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.only(top: 2),
+          child: Column(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: isToday
+                    ? BoxDecoration(color: c.ink, shape: BoxShape.circle)
+                    : null,
+                child: Text(
+                  '${day.day}',
+                  style: HiCoachText.label.copyWith(
+                    color: isToday ? c.paper : (holiday ? c.grey : c.ink),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              SizedBox(
+                height: 5,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 3,
+                  children: [
+                    for (var i = 0; i < lessons.clamp(0, 3); i++)
+                      _Dot(color: c.emerald700),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One entry of a week, in time order.
+class _Entry {
+  _Entry(this.sortKey, this.widget);
+
+  final DateTime sortKey;
+  final Widget widget;
+}
+
+class _Week extends StatelessWidget {
+  const _Week({required this.data, required this.monday, required this.today});
+
+  final ScheduleData data;
+  final DateTime monday;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final sunday = addDays(monday, 6);
+    bool inWeek(DateTime day) => !day.isBefore(monday) && !day.isAfter(sunday);
+    final thisWeek = inWeek(today);
+    final title =
+        '${thisWeek ? 'This week · ' : ''}${dayRange(monday, sunday)}';
+
+    final entries = <_Entry>[
+      for (final l in data.lessons)
+        if (inWeek(sgDay(l.startsAt)))
+          _Entry(
+            SgFormat.toSingapore(l.startsAt),
+            _LessonRow(lesson: l, monday: monday),
+          ),
+      for (final b in data.busy)
+        if (inWeek(sgDay(b.startsAt)))
+          _Entry(
+            SgFormat.toSingapore(b.startsAt),
+            ScheduleBusyRow(busy: b, showDay: true),
+          ),
+      // A holiday shows once, in the first week it reaches in this range.
+      for (final h in data.holidays)
+        if (inWeek(h.startsOn.isBefore(data.from) ? data.from : h.startsOn))
+          _Entry(h.startsOn, ScheduleHolidayRow(holiday: h)),
+    ]..sort((a, b) => a.sortKey.compareTo(b.sortKey));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        HcEyebrow(title),
+        const SizedBox(height: HiCoachShape.space8),
+        if (entries.isEmpty)
+          const _NothingBooked()
+        else
+          HcList(children: [for (final e in entries) e.widget]),
+      ],
+    );
+  }
+}
+
+class _NothingBooked extends StatelessWidget {
+  const _NothingBooked();
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'No lessons this week',
+    style: HiCoachText.caption.copyWith(color: context.colors.grey),
+  );
+}
+
+class _DateAndTime extends StatelessWidget {
+  const _DateAndTime({
+    required this.date,
+    required this.time,
+    this.muted = false,
+  });
+
+  final String? date;
+  final String time;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SizedBox(
+      width: 72,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (date != null)
+            Text(date!, style: HiCoachText.caption.copyWith(color: c.grey)),
+          Text(
+            time,
+            style: HiCoachText.bodyStrong.copyWith(
+              color: muted ? c.grey : c.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LessonRow extends StatelessWidget {
+  const _LessonRow({required this.lesson, required this.monday});
+
+  final LessonCard lesson;
+  final DateTime monday;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final start = SgFormat.toSingapore(lesson.startsAt);
+    final day = sgDay(lesson.startsAt);
+    final date = day.month == monday.month
+        ? _weekdayAndDate(day)
+        : SgFormat.day(day);
+    final kind = StatusChipKind.forLesson(lesson);
+    final place = lesson.locationName;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space16,
+        vertical: HiCoachShape.space12,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _DateAndTime(date: date, time: SgFormat.time(start)),
+          const SizedBox(width: HiCoachShape.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  lesson.whoLabel,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+                if (place != null)
+                  Text(place, style: HiCoachText.label.copyWith(color: c.grey)),
+                if (kind != StatusChipKind.confirmed ||
+                    lesson.series != null) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: HiCoachShape.space12,
+                    runSpacing: HiCoachShape.space8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (kind != StatusChipKind.confirmed)
+                        HcStatusChip(kind: kind),
+                      if (lesson.series != null)
+                        HcSeriesMark(weekday: lesson.series!.weekday),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Calendar busy time as a muted row. Only built when a calendar is connected
+/// (the API sends no busy time otherwise).
+class ScheduleBusyRow extends StatelessWidget {
+  const ScheduleBusyRow({super.key, required this.busy, required this.showDay});
+
+  final ScheduleBusy busy;
+
+  /// Show the date above the time (Week view); Day view already says the day.
+  final bool showDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final start = SgFormat.toSingapore(busy.startsAt);
+    final end = SgFormat.toSingapore(busy.endsAt);
+    final until = sgDay(busy.startsAt) == sgDay(busy.endsAt)
+        ? SgFormat.time(end)
+        : '${SgFormat.day(end)}, ${SgFormat.time(end)}';
+    return Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      color: c.paper2,
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space16,
+        vertical: HiCoachShape.space12,
+      ),
+      child: Row(
+        children: [
+          _DateAndTime(
+            date: showDay ? _weekdayAndDate(sgDay(busy.startsAt)) : null,
+            time: SgFormat.time(start),
+            muted: true,
+          ),
+          const SizedBox(width: HiCoachShape.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Busy · Google Calendar',
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+                Text(
+                  "Until $until. Students can't book this time.",
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.event_busy_outlined, size: 20, color: c.grey),
+        ],
+      ),
+    );
+  }
+}
+
+/// A holiday as a muted row with a dashed icon box.
+class ScheduleHolidayRow extends StatelessWidget {
+  const ScheduleHolidayRow({super.key, required this.holiday});
+
+  final ScheduleHoliday holiday;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(HiCoachShape.radiusSm);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 64),
+      color: c.paper2,
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space16,
+        vertical: HiCoachShape.space12,
+      ),
+      child: Row(
+        children: [
+          CustomPaint(
+            foregroundPainter: HcDashedBorderPainter(
+              color: c.grey2,
+              radius: radius,
+            ),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: c.paper, borderRadius: radius),
+              child: Icon(Icons.beach_access_outlined, size: 20, color: c.grey),
+            ),
+          ),
+          const SizedBox(width: HiCoachShape.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Holiday · ${dayRange(holiday.startsOn, holiday.endsOn)}',
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+                Text(
+                  'Lessons on these days are cancelled. '
+                  'Your series resume after it.',
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

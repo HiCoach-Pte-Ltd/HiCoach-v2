@@ -400,7 +400,8 @@ void main() {
       await t.tap(find.text('Schedule'));
       await t.pumpAndSettle();
       expect(find.text('Marcus Tan'), findsNothing);
-      expect(find.text('Schedule'), findsOneWidget);
+      // The screen's title and its tab.
+      expect(find.text('Schedule'), findsNWidgets(2));
     });
 
     testPhone('Home from a placeholder shows Home again', (t) async {

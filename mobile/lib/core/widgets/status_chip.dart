@@ -121,7 +121,10 @@ class HcStatusChip extends StatelessWidget {
       ),
       child: dashed
           ? CustomPaint(
-              foregroundPainter: _BorderPainter(color: border, radius: radius),
+              foregroundPainter: HcDashedBorderPainter(
+                color: border,
+                radius: radius,
+              ),
               child: content,
             )
           : content,
@@ -129,8 +132,9 @@ class HcStatusChip extends StatelessWidget {
   }
 }
 
-class _BorderPainter extends CustomPainter {
-  _BorderPainter({required this.color, required this.radius});
+/// A 1px dashed border (3 on, 3 off) with rounded corners.
+class HcDashedBorderPainter extends CustomPainter {
+  HcDashedBorderPainter({required this.color, required this.radius});
 
   final Color color;
   final BorderRadius radius;
@@ -151,6 +155,6 @@ class _BorderPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BorderPainter old) =>
+  bool shouldRepaint(HcDashedBorderPainter old) =>
       old.color != color || old.radius != radius;
 }

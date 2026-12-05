@@ -1,0 +1,124 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'schedule_support.dart';
+
+/// A one-hour lesson on [day] December 2026 at [hour] (Singapore time).
+Map<String, dynamic> _card(String id, int day, int hour, String status) => {
+  'id': id,
+  'starts_at':
+      '2026-12-${day.toString().padLeft(2, '0')}T'
+      '${hour.toString().padLeft(2, '0')}:00:00+08:00',
+  'ends_at':
+      '2026-12-${day.toString().padLeft(2, '0')}T'
+      '${(hour + 1).toString().padLeft(2, '0')}:00:00+08:00',
+  'learner_name': 'Learner $id',
+  'payer_name': null,
+  'location_name': 'Court $id',
+  'private_note': null,
+  'status': status,
+  'late_cancellation': false,
+  'series': null,
+  'reschedule': null,
+};
+
+Map<String, dynamic> _page(List<Map<String, dynamic>> l, int? next) => {
+  'lessons': l,
+  'next_page': next,
+};
+
+void main() {
+  testPhone('Completed loads its list and the next page', (t) async {
+    final app = scheduleApp(
+      lessonPages: {
+        'completed:1': _page([
+          _card('a', 10, 10, 'completed'),
+          _card('b', 10, 8, 'completed'),
+        ], 2),
+        'completed:2': _page([_card('c', 3, 8, 'completed')], null),
+      },
+    );
+    await openSchedule(t, app);
+    await t.tap(find.text('Completed'));
+    await t.pumpAndSettle();
+    expect(find.text('Learner a'), findsOneWidget);
+    expect(find.text('Learner b'), findsOneWidget);
+    expect(find.text('Completed'), findsWidgets);
+    // Grouped by day.
+    expect(find.text('FRI 10 DEC'), findsNothing);
+    expect(find.text('THU 10 DEC'), findsOneWidget);
+    expect(find.text('Learner c'), findsNothing);
+    final first = app.requestsTo('GET', '/api/v1/coach/lessons').single;
+    expect(first.queryParameters, {'list': 'completed', 'page': '1'});
+
+    await t.tap(find.text('Show more lessons'));
+    await t.pumpAndSettle();
+    expect(find.text('Learner c'), findsOneWidget);
+    expect(find.text('Learner a'), findsOneWidget);
+    expect(find.text('Show more lessons'), findsNothing);
+    final pages = app
+        .requestsTo('GET', '/api/v1/coach/lessons')
+        .map((r) => r.queryParameters['page']);
+    expect(pages, ['1', '2']);
+  });
+
+  testPhone('Cancelled shows cancelled and declined lessons', (t) async {
+    final app = scheduleApp(
+      lessonPages: {
+        'cancelled:1': _page([
+          _card('x', 9, 10, 'cancelled'),
+          _card('y', 8, 10, 'declined'),
+        ], null),
+      },
+    );
+    await openSchedule(t, app);
+    await t.tap(find.text('Cancelled'));
+    await t.pumpAndSettle();
+    expect(find.text('Cancelled'), findsWidgets);
+    expect(find.text('Declined'), findsOneWidget);
+    expect(find.text('Show more lessons'), findsNothing);
+  });
+
+  testPhone('an empty list says so', (t) async {
+    final app = scheduleApp(lessonPages: {'completed:1': _page([], null)});
+    await openSchedule(t, app);
+    await t.tap(find.text('Completed'));
+    await t.pumpAndSettle();
+    expect(find.text('No completed lessons yet'), findsOneWidget);
+  });
+
+  testPhone('a failed next page keeps the lessons and offers Try again', (
+    t,
+  ) async {
+    final app = scheduleApp(
+      lessonPages: {
+        'completed:1': _page([_card('a', 10, 10, 'completed')], 2),
+      },
+    );
+    await openSchedule(t, app);
+    await t.tap(find.text('Completed'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Show more lessons'));
+    await t.pumpAndSettle();
+    expect(find.text('Learner a'), findsOneWidget);
+    expect(find.text("Couldn't load more lessons."), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testPhone('going back to Upcoming does not ask for the lessons list', (
+    t,
+  ) async {
+    final app = scheduleApp(lessonPages: {'completed:1': _page([], null)});
+    await openSchedule(t, app);
+    await t.tap(find.text('Completed'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Upcoming'));
+    await t.pumpAndSettle();
+    expect(find.text('Marcus Tan'), findsOneWidget);
+    expect(
+      app
+          .requestsTo('GET', '/api/v1/coach/lessons')
+          .where((r) => r.queryParameters['list'] == 'upcoming'),
+      isEmpty,
+    );
+  });
+}

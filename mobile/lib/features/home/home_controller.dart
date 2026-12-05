@@ -10,5 +10,9 @@ final homeControllerProvider = FutureProvider.autoDispose<HomeSummary>((
   ref,
 ) async {
   final json = await ref.watch(apiClientProvider).get('/api/v1/coach/home');
-  return HomeSummary.fromJson(json);
+  final summary = HomeSummary.fromJson(json);
+  if (ref.mounted) {
+    ref.read(requestsWaitingProvider.notifier).set(summary.requestsWaiting);
+  }
+  return summary;
 });

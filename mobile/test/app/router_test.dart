@@ -17,8 +17,9 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     app.container.read(routerProvider).go(Routes.schedule);
     await t.pumpAndSettle();
-    expect(find.text('Schedule'), findsOneWidget);
-    expect(find.text('Home'), findsNothing);
+    // The screen's title and its tab.
+    expect(find.text('Schedule'), findsNWidgets(2));
+    expect(find.text('Home'), findsOneWidget); // the tab
   });
 
   testWidgets('signed out, /home sends the person to Sign in', (t) async {

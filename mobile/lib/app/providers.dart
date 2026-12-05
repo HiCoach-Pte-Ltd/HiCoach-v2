@@ -32,3 +32,21 @@ final apiClientProvider = Provider<ApiClient>(
 /// The current instant. Screens read "now" from here (and convert with
 /// `SgFormat.toSingapore`) so tests can pin the time.
 final clockProvider = Provider<DateTime Function()>((_) => DateTime.now);
+
+/// How many requests wait for the coach, as the API last said (Home and
+/// Schedule both carry `requests_waiting`). Lives for the whole session so the
+/// Schedule tab's badge is the same on every tab; the app never counts it.
+final requestsWaitingProvider = NotifierProvider<RequestsWaiting, int>(
+  RequestsWaiting.new,
+);
+
+class RequestsWaiting extends Notifier<int> {
+  @override
+  int build() {
+    // A new sign-in starts from nothing.
+    ref.watch(sessionControllerProvider);
+    return 0;
+  }
+
+  void set(int count) => state = count;
+}

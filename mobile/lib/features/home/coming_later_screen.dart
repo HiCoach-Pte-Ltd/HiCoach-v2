@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -9,7 +11,7 @@ import '../../core/widgets/tab_bar.dart';
 
 /// Stands in for a tab that a later update builds (Students, Messages,
 /// Wallet), so every tab in the bar goes somewhere.
-class ComingLaterScreen extends StatelessWidget {
+class ComingLaterScreen extends ConsumerWidget {
   const ComingLaterScreen({
     super.key,
     required this.tabIndex,
@@ -20,7 +22,7 @@ class ComingLaterScreen extends StatelessWidget {
   final String name;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -36,6 +38,7 @@ class ComingLaterScreen extends StatelessWidget {
       ),
       bottomNavigationBar: HcTabBar(
         currentIndex: tabIndex,
+        requestsWaiting: ref.watch(requestsWaitingProvider),
         onSelected: (i) => context.go(Routes.forTab(i)),
       ),
     );

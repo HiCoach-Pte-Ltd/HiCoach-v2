@@ -9,8 +9,7 @@ import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/home/coming_later_screen.dart';
 import '../features/home/home_screen.dart';
-import 'theme/hicoach_text.dart';
-import 'theme/hicoach_theme.dart';
+import '../features/schedule/schedule_screen.dart';
 
 abstract final class Routes {
   static const starting = '/starting';
@@ -63,10 +62,7 @@ GoRouter buildRouter({
     ),
     GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
     GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
-    GoRoute(
-      path: Routes.schedule,
-      builder: (_, _) => const _Placeholder('Schedule'),
-    ),
+    GoRoute(path: Routes.schedule, builder: (_, _) => const ScheduleScreen()),
     GoRoute(
       path: Routes.students,
       builder: (_, _) => const ComingLaterScreen(tabIndex: 2, name: 'Students'),
@@ -96,23 +92,4 @@ String? _redirect(SessionState session, String path) {
           ? Routes.home
           : null,
   };
-}
-
-/// Stands in for a screen a later task builds.
-class _Placeholder extends StatelessWidget {
-  const _Placeholder(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: Text(title, style: HiCoachText.title1),
-        ),
-      ),
-    );
-  }
 }

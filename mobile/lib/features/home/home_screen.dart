@@ -9,7 +9,9 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
@@ -104,7 +106,7 @@ class HomeScreen extends ConsumerWidget {
       ),
       bottomNavigationBar: HcTabBar(
         currentIndex: 0,
-        requestsWaiting: summary?.requestsWaiting ?? 0,
+        requestsWaiting: ref.watch(requestsWaitingProvider),
         onSelected: (i) => context.go(Routes.forTab(i)),
       ),
     );
@@ -143,7 +145,7 @@ class _Header extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _Avatar(name: s?.firstName, photoUrl: s?.photoUrl),
+          HcAvatar(name: s?.firstName, photoUrl: s?.photoUrl, onDark: true),
           const SizedBox(width: HiCoachShape.space12),
           Expanded(
             child: Column(
@@ -166,48 +168,6 @@ class _Header extends StatelessWidget {
           const SizedBox(width: HiCoachShape.space12),
           const _InvitePill(),
         ],
-      ),
-    );
-  }
-}
-
-/// The coach's photo, or their initial on Emerald 100 when there is none (or
-/// it will not load). Decorative: the name sits beside it.
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name, required this.photoUrl});
-
-  final String? name;
-  final String? photoUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final initial = (name == null || name!.isEmpty)
-        ? ''
-        : name!.substring(0, 1).toUpperCase();
-    final fallback = Center(
-      child: Text(
-        initial,
-        style: HiCoachText.startTime.copyWith(color: c.emerald800),
-      ),
-    );
-    return ExcludeSemantics(
-      child: Container(
-        width: 40,
-        height: 40,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: c.emerald100,
-          shape: BoxShape.circle,
-          border: Border.all(color: c.lineDark),
-        ),
-        child: photoUrl == null
-            ? fallback
-            : Image.network(
-                photoUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => fallback,
-              ),
       ),
     );
   }
@@ -336,23 +296,6 @@ class _HomeBody extends StatelessWidget {
   }
 }
 
-class _Eyebrow extends StatelessWidget {
-  const _Eyebrow(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    label: title,
-    excludeSemantics: true,
-    child: Text(
-      title.toUpperCase(),
-      style: HiCoachText.eyebrow.copyWith(color: context.colors.grey),
-    ),
-  );
-}
-
 class _Section extends StatelessWidget {
   const _Section({required this.title, required this.child});
 
@@ -363,7 +306,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _Eyebrow(title),
+      HcEyebrow(title),
       const SizedBox(height: HiCoachShape.space8),
       child,
     ],
@@ -386,7 +329,7 @@ class _Today extends StatelessWidget {
           textBaseline: TextBaseline.alphabetic,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const _Eyebrow('Today'),
+            const HcEyebrow('Today'),
             if (lessons.isNotEmpty)
               Text(
                 lessons.length == 1 ? '1 lesson' : '${lessons.length} lessons',
