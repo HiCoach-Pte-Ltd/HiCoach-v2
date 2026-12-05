@@ -146,6 +146,10 @@ class SiteTest(unittest.TestCase):
             html = open(os.path.join(PUBLIC, page), encoding='utf-8').read()
             for url in re.findall(r'(?:href|src)="(/assets/[^"]+)"', html):
                 path, _, query = url.partition('?')
+                if path.startswith('/assets/fonts/'):
+                    # preloads must match the stylesheets' @font-face URLs exactly, or the font downloads twice
+                    self.assertEqual(query, '', f'{page}: {url} is a font; it must not be tagged')
+                    continue
                 with open(os.path.join(PUBLIC, path.lstrip('/')), 'rb') as f:
                     want = hashlib.sha256(f.read()).hexdigest()[:10]
                 self.assertEqual(query, f'v={want}', f'{page}: {url} is not tagged with its current version')

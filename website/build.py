@@ -299,7 +299,10 @@ def version_assets():
         file = os.path.join(OUT, name)
         with open(file, encoding='utf-8') as f:
             html = f.read()
-        new = re.sub(r'(href|src)="(/assets/[^"?]+)(?:\?v=[0-9a-f]+)?"', tag, html)
+        new = re.sub(r'(href|src)="(/assets/(?!fonts/)[^"?]+)(?:\?v=[0-9a-f]+)?"', tag, html)
+        # fonts stay untagged: the stylesheets' @font-face URLs are untagged, so a tagged preload would
+        # download each font twice; fonts never change and are kept a year (firebase.json)
+        new = re.sub(r'(href="/assets/fonts/[^"?]+)\?v=[0-9a-f]+"', r'\1"', new)
         if new != html:
             with open(file, 'w', encoding='utf-8') as f:
                 f.write(new)
