@@ -26,6 +26,8 @@ Static site served by Firebase Hosting. GoDaddy holds the domain; its DNS points
   in a message, the web confirm page, the booking card). They are HTML (`<div class="drawn">` in
   `index.html`, styled under "drawn screens" in `screens.css`) and scale with the phone. To swap one
   for a real screenshot, add it with `tools/screens.py add` and replace the div with its `<img>`.
+- Header menus (`assets/js/nav.js`): on a computer a menu opens on hover; clicking a link in it
+  closes it, and it opens again once the pointer leaves. `test_nav.py` checks this in Chromium.
 - `/get` – where every "Get the app" button lands: a phone goes straight to its store, a desktop
   sees both store links.
 - `test_site.py` – checks the pages (run `python3 -m unittest website/test_site.py`); GitHub runs

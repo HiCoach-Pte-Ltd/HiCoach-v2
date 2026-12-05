@@ -138,6 +138,19 @@ class SiteTest(unittest.TestCase):
                 saturation = ImageStat.Stat(box.convert('HSV')).mean[1]
                 self.assertGreater(saturation, 40, f'{slot} at y={top} still looks like a grey placeholder')
 
+    def test_no_dark_strip_across_the_tab_bar(self):
+        # coach-requests was cut from the mockup with a black strip between the tab icons and labels
+        from PIL import Image
+        for f in sorted(os.listdir(os.path.join(PUBLIC, 'assets', 'screens'))):
+            if not f.endswith('.webp'):
+                continue
+            im = Image.open(os.path.join(PUBLIC, 'assets', 'screens', f)).convert('RGB')
+            w, h = im.size
+            for y in range(h - 120, h):
+                row = [im.getpixel((x, y)) for x in range(0, w, 6)]
+                dark = sum(1 for p in row if sum(p) < 200)
+                self.assertLess(dark, len(row) * 0.9, f'{f}: a dark strip across the foot at y={y}')
+
     def test_retired_and_unbacked_copy_stays_off(self):
         banned = [
             'Find better coaches. Train smarter.', 'The smarter way to book sports coaching.',

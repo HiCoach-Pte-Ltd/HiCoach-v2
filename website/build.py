@@ -32,7 +32,8 @@ def site_links(html):
 HEADER = site_links(cut('<header class="nav">', '</header>'))
 FOOTER = site_links(cut('<footer class="footer closing', '</footer>')).replace(' g2m"', '"')  # inner pages: the footer as tall as it is, not two phone screens
 SCRIPTS = '''<script type="module" src="/assets/kit/system.js"></script>
-<script type="module" src="/assets/kit/motion/motion.js"></script>'''
+<script type="module" src="/assets/kit/motion/motion.js"></script>
+<script src="/assets/js/nav.js" defer></script>'''
 
 
 def page(path, title, desc, body, current=None):
