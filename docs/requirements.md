@@ -117,6 +117,8 @@ Fee rules:
 - When credits cover only part of a lesson, the fee applies to the card part only.
 - When a coach refunds a lesson as credits, HiCoach's fee is not returned (Decided).
 - All amounts, including the $1, are in SGD, and all lesson times are Singapore time (Decided).
+- Minimum charge (Decided, 5 Dec 2026): any money charge is at least S$1.04. A charge that works out below S$1.04 is raised to S$1.04, so the fee never comes to more than the payment.
+- Nothing to pay (Decided, 5 Dec 2026): when the amount due is S$0, for example after a 100% promo code, no payment goes through Airwallex and no fee is taken. The booking or purchase is confirmed straight away.
 
 Worked examples, at an illustrative rate of $100 an hour:
 
@@ -166,7 +168,7 @@ Unanswered and short-notice bookings:
 - A request the coach hasn't answered yet (a booking or a reschedule) does not block its time: the slot stays open to other students until the coach accepts (Decided, 5 Dec 2026).
 - Two students can request the same time while the coach hasn't answered (Decided, 5 Dec 2026). The coach sees a note on each request ("Priya also asked for this time") and chooses; the coach is not forced to take the first. When the coach accepts one, every other pending request for that time is declined automatically: that student is told straight away and shown the coach's other open times, their card hold is released or reserved credits go back, and they get no penalty point. The request screen tells the student up front: the coach hasn't confirmed yet, and if someone else is confirmed first they will be told and can pick another time.
 - Every class card has a Reschedule button. The student picks a new slot in place of the current one, and the coach must confirm or decline it again (Decided).
-- For a lesson the coach creates, through a payment link or a booking card in chat, the student is the one who accepts. If the student has credits, accepting reserves them and no payment is taken; the credits are deducted at the lesson's end time (Decided). If the student has not accepted 1 hour before the lesson, it is cancelled automatically, the same as an unanswered booking (Decided).
+- For a lesson the coach creates, through a payment link or a booking card in chat, the student is the one who accepts. If the student has credits, accepting reserves them and no payment is taken; the credits are deducted at the lesson's end time (Decided). A lesson link does not block its time: other students can still book that time while the link waits (Decided, 5 Dec 2026). The link stays open until the lesson's end time and closes then if the student hasn't accepted (Decided, 5 Dec 2026; replaces the earlier 1-hour automatic cancellation for coach-created lessons). Open: what happens to a waiting lesson link when the coach accepts another student's booking for the same time.
 - Short-notice bookings stay on the app (Decided): a student can book any open slot, even one starting within the hour. For a booking made less than 1 hour before the lesson, the coach has until the start time to accept, and the alarm pop-up appears at once. If there is still no answer at the start time, the booking is cancelled automatically, the same way. The card is held at booking, as for any lesson less than 6 days away. Each coach can set a minimum booking notice if they don't want last-minute requests; the default is none.
 
 Notifications (Decided): only at critical times.
@@ -343,6 +345,7 @@ Every cancellation deletes the lesson from the coach's and the student's Google 
 
 - Coaches can create their own discount codes (Decided, 5 Dec 2026).
 - The coach bears the discount: it comes out of the coach's share, not HiCoach's (Decided, 5 Dec 2026).
+- A code can take the price to S$0 (100% off). Then nothing goes through Airwallex and no fee is taken (see Fees and payments).
 - The fee (3.4% + $1) is worked out on the price after the discount (Decided, 5 Dec 2026).
 - Open: whether a code can discount lessons, packages or both, and whether HiCoach still makes codes of its own, as v1 does, and who bears those.
 
@@ -366,7 +369,8 @@ Purpose: make HiCoach the operating system coaches run their business on.
 4. The student signs in with Google or Apple; there is no guest checkout.
 5. To confirm a lesson, the student checks the details and pays with Apple Pay, Google Pay or a card. The card is checked at booking, held 6 days before the lesson and charged at its end time, like any other booking (Decided).
 6. A confirmed lesson is added to the coach's Google Calendar.
-7. Links never expire. Once answered, the same link opens the booking details page.
+7. Once answered, the same link opens the booking details page.
+8. When links close (Decided, 5 Dec 2026): a lesson link closes at the lesson's end time if the student hasn't accepted it. A package link shows the package's current price, so a price change by the coach shows on links already sent; it closes when the coach deletes or pauses that package, or cancels the link. A closed link says so and suggests asking the coach for a new one.
 
 Link addresses (Decided, 5 Dec 2026: secure but easy to read, following common practice):
 
