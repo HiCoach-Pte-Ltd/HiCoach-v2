@@ -46,3 +46,9 @@ html[data-radius] { --r-btn: 13px; }
 
 /* the footer's last line: the copyright and the email on one baseline (the email link is 44px tall on touch screens) */
 .footer__legal { align-items: center; }
+
+/* a header menu closes once a link in it is clicked (assets/js/nav.js), even with the pointer still over it */
+@media (min-width: 1024px) {
+  .nav .nav__item.is-dismissed > .nav__menu { opacity: 0; visibility: hidden; transform: translateY(-6px); transition: none; }
+  .nav .nav__item.is-dismissed > .nav__link .chev { transform: none; }
+}

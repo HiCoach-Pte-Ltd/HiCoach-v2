@@ -71,8 +71,8 @@ jobs:
           pip install playwright
           python3 -m playwright install chromium
 
-      - name: Run the scroll test
-        run: python3 -m unittest website/test_scroll.py -v
+      - name: Run the scroll and menu tests
+        run: python3 -m unittest website/test_scroll.py website/test_nav.py -v
 
   deploy:
     name: Deploy to Firebase Hosting
