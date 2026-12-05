@@ -104,7 +104,7 @@ Removed in v2: Hot Slots (Decided).
 
 Invited students (Decided, 4 Dec 2026): coaches bring students mainly by invitation (their booking page, a lesson link or a package link, shared on WhatsApp), with discovery on HiCoach second. A student who joins through a coach's invitation is not shown other coaches; they can still reach "Find a coach" if they look for it. The app is built around recurring lessons with the same coach.
 
-Kept from the current app (Decided): reviews and ratings, favourite coaches, promo codes and promotion banners, and the web admin panel with its dispute log. The admin panel also lets HiCoach read student–coach chats, so it can prompt coaches who stop replying (Decided). The privacy policy says so, so users know HiCoach staff can read chats (Decided).
+Kept from the current app (Decided): reviews and ratings, favourite coaches, promo codes and promotion banners (see Promo codes), and the web admin panel with its dispute log. The admin panel also lets HiCoach read student–coach chats, so it can prompt coaches who stop replying (Decided). The privacy policy says so, so users know HiCoach staff can read chats (Decided).
 
 ## Fees and payments
 
@@ -193,13 +193,13 @@ Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 
 ### Distance surcharges (Decided)
 
-- The coach sets extra charges by distance, for example +$30 at 5 km and +$40 at 10 km (Decided).
+- The coach sets extra charges by distance, for example +$30 at 5 km and +$40 at 10 km (Decided). Each coach sets their own tiers. A tier applies from its distance up to the next tier: in that example nothing under 5 km, $30 from 5 km up to 10 km, and $40 from 10 km (Decided, 5 Dec 2026).
 - Distance is travel distance from Google Maps, measured from the coach's location to the lesson location (Decided).
 - The surcharge is added to the lesson price, once per visit: one surcharge for each trip, however many hours the lesson runs. Each lesson in a recurring series is a separate trip (Decided).
 - Always paid by card, even when credits cover the lesson, so a student needs a saved card for these lessons even if they bought their package with PayNow (Decided). The fee applies to it.
 - The coach decides whether the surcharge is still charged when no trip happens, such as a rain cancellation or a student cancellation before the lesson. The app shows the coach's choice clearly at booking (Decided).
 - The surcharge is not returned when a lesson is refunded as credits (Decided).
-- The surcharge is not fixed at booking: it changes with the location if the location changes (Decided). Airwallex cannot charge more than was held, so when the location changes, the app recalculates the surcharge, shows it to the student, and replaces the hold with one for the new amount (Decided).
+- The surcharge is not fixed at booking: it changes with the location if the location changes (Decided). The coach's tiers are fixed at booking, though: if the coach changes them later, lessons already booked keep the tiers they were booked with (Decided, 5 Dec 2026). Airwallex cannot charge more than was held, so when the location changes, the app recalculates the surcharge, shows it to the student, and replaces the hold with one for the new amount (Decided).
 - Courts: students usually book the court; sometimes the coach books it (Decided). Each booking records the lesson location and who booked the court (Decided).
 - Current app: locations are stored with latitude and longitude, and coach search already filters by radius.
 
@@ -213,6 +213,9 @@ Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 6. The lesson counts as completed at its end time. The app decides then whether to deduct credits or charge the card: the reserved credits, then credits the student bought after booking, then the card for the rest (Decided).
 7. Reports that change the charge, such as a coach no-show or rain, must be made before the lesson's end time (Decided). After that, a disagreement goes through the contest window (see Reports and contests).
 8. A student who does not turn up is charged in full (Stated policy, re-confirmed as Decided).
+9. Credits belong to the login that pays: the adult student, or the parent who bought them. They are held per coach and per sport. With two parents, each parent's credits are separate and only used when that parent books (Decided, 5 Dec 2026).
+10. When a payer has several batches of credits with a coach, the batch expiring soonest is used first (Decided, 5 Dec 2026).
+11. Coach settings are fixed at booking, like the rate: if a coach changes their cancellation window, rain step or distance tiers, lessons already booked keep the settings they were booked with (Decided, 5 Dec 2026).
 9. The card part is a money transaction, so the fee applies.
 
 Example: a student with 1 credit books two one-hour lessons. The first reserves the credit, leaving 0 available. The second goes on the card.
@@ -335,6 +338,13 @@ Every cancellation deletes the lesson from the coach's and the student's Google 
 - Contest window (Decided): for 48 hours after the lesson's end time, either side can contest a report or cancellation reason they disagree with, such as a coach's rain report or a coach cancelling "at the student's request". HiCoach then mediates on the evidence.
 - A coach's earnings for a lesson are paid out only after its contest window closes (Decided).
 
+### Promo codes
+
+- Coaches can create their own discount codes (Decided, 5 Dec 2026).
+- The coach bears the discount: it comes out of the coach's share, not HiCoach's (Decided, 5 Dec 2026).
+- The fee (3.4% + $1) is worked out on the price after the discount (Decided, 5 Dec 2026).
+- Open: whether a code can discount lessons, packages or both, and whether HiCoach still makes codes of its own, as v1 does, and who bears those.
+
 ### Coach-issued credit refunds (Decided)
 
 1. The coach chooses a lesson and issues a refund, including after the lesson has ended.
@@ -447,7 +457,7 @@ There is no GPS or in-app check-in. HiCoach mediates disputes and decides on the
 
 ## Data migration
 
-The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). Because the backend stays on Rails, most data moves as one PostgreSQL database; the payment records are the exception.
+The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
 
 What the current database holds (from the code's schema):
 
