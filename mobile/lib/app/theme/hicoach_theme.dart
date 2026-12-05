@@ -13,8 +13,26 @@ abstract final class HiCoachShape {
   /// Minimum size of anything tappable.
   static const double tapTarget = 48;
 
-  /// Screen margin.
+  /// Screen margin (space-20).
   static const double margin = 20;
+
+  /// Spacing scale (tokens.json: space-4 ... space-40).
+  static const double space4 = 4;
+  static const double space8 = 8;
+  static const double space12 = 12;
+  static const double space16 = 16;
+  static const double space20 = 20;
+  static const double space24 = 24;
+  static const double space32 = 32;
+  static const double space40 = 40;
+
+  /// Raised cards only (tokens.json: shadowCard).
+  static const BoxShadow shadowCard = BoxShadow(
+    color: Color(0x40000000),
+    offset: Offset(0, 14),
+    blurRadius: 30,
+    spreadRadius: -20,
+  );
 }
 
 /// The app's light theme, built only from brand tokens.

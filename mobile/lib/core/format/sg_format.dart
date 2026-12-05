@@ -1,0 +1,72 @@
+import 'package:intl/intl.dart';
+
+/// Singapore time and SGD formatting. Never reads the device time zone.
+abstract final class SgFormat {
+  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  /// Converts any instant to Singapore wall-clock time: UTC + 8 hours (no
+  /// daylight saving). The result is flagged UTC only so that its fields are
+  /// not shifted again; read its hour, day and so on as Singapore time.
+  static DateTime toSingapore(DateTime instant) =>
+      instant.toUtc().add(const Duration(hours: 8));
+
+  /// "9:00 am" for a value from [toSingapore].
+  static String time(DateTime sg) {
+    final h = sg.hour % 12 == 0 ? 12 : sg.hour % 12;
+    final m = sg.minute.toString().padLeft(2, '0');
+    return '$h:$m ${sg.hour < 12 ? 'am' : 'pm'}';
+  }
+
+  /// "Sat 12 Dec" for a value from [toSingapore].
+  static String day(DateTime sg) =>
+      '${_weekdays[sg.weekday - 1]} ${sg.day} ${_months[sg.month - 1]}';
+
+  /// "1 hr", "45 min", "1 hr 30 min".
+  static String length(Duration d) {
+    final hours = d.inMinutes ~/ 60;
+    final minutes = d.inMinutes % 60;
+    if (hours == 0) return '$minutes min';
+    if (minutes == 0) return '$hours hr';
+    return '$hours hr $minutes min';
+  }
+
+  /// "Every Mon" .. "Every Sun" for a series weekday (Monday = 1).
+  static String everyWeekday(int weekday) {
+    if (weekday < 1 || weekday > 7) {
+      throw ArgumentError.value(
+        weekday,
+        'weekday',
+        'must be 1 (Mon) to 7 (Sun)',
+      );
+    }
+    return 'Every ${_weekdays[weekday - 1]}';
+  }
+
+  static final _dollars = NumberFormat('#,##0', 'en_US');
+
+  /// SGD from integer cents: "S$80", "S$1,486", "S$96.50".
+  static String money(int cents) {
+    if (cents < 0) {
+      throw ArgumentError.value(cents, 'cents', 'must not be negative');
+    }
+    final whole = _dollars.format(cents ~/ 100);
+    final rest = cents % 100;
+    return rest == 0
+        ? 'S\$$whole'
+        : 'S\$$whole.${rest.toString().padLeft(2, '0')}';
+  }
+}
