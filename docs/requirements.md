@@ -68,7 +68,7 @@ Caveats:
 
 ## Roles and features
 
-v2 has four roles: student, coach, admin, and parent (Decided). Parent accounts (Decided): a parent account manages one or more children. Children do not log in; everything is done from the parent's account. More than one parent can link to the same child. The parent's credits and card cover all their children's lessons, and every notification about a child goes to the parent. When two parents are linked to a child, the parent who books a lesson pays for it, with their own card and credits (Decided).
+v2 has four roles: student, coach, admin, and parent (Decided). One login can hold several roles: a coach can also book lessons as a student or as a parent, for example for their own child, on the same login (Decided, 5 Dec 2026). Parent accounts (Decided): a parent account manages one or more children. Children do not log in; everything is done from the parent's account. More than one parent can link to the same child. The parent's credits and card cover all their children's lessons, and every notification about a child goes to the parent. When two parents are linked to a child, the parent who books a lesson pays for it, with their own card and credits (Decided).
 
 The features below are the ones Joshua has named for v2. Each links to its logic flow in the next sections.
 
@@ -161,6 +161,7 @@ Class title and notes (Decided): students and coaches can both give a class a cu
 
 Unanswered and short-notice bookings:
 
+- A student can ask for several lessons in one go. The coach accepts or declines each lesson separately, so they can take some and decline others (Decided, 5 Dec 2026).
 - If the coach has not answered 1 hour before the lesson, the booking is cancelled automatically. Any card hold is released, reserved credits go back, and the student is shown the coach's other open slots. The coach gets no penalty point (Decided).
 - A request the coach hasn't answered yet (a booking or a reschedule) does not block its time: the slot stays open to other students until the coach accepts (Decided, 5 Dec 2026).
 - Two students can request the same time while the coach hasn't answered (Decided, 5 Dec 2026). The coach sees a note on each request ("Priya also asked for this time") and chooses; the coach is not forced to take the first. When the coach accepts one, every other pending request for that time is declined automatically: that student is told straight away and shown the coach's other open times, their card hold is released or reserved credits go back, and they get no penalty point. The request screen tells the student up front: the coach hasn't confirmed yet, and if someone else is confirmed first they will be told and can pick another time.
