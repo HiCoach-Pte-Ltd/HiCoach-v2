@@ -18,6 +18,7 @@ Rails.application.routes.draw do
         collection do
           post :google
           post :apple
+          post "apple/callback", to: "apple_callbacks#create"
         end
       end
       resource :session, only: :destroy, format: false

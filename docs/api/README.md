@@ -59,6 +59,20 @@ Body: `{"identity_token": "<Apple identity token>", "name": "optional"}`
 
 Same as Google. Apple only gives the app the person's name and email on the first sign-in, so send `name` then. A first sign-in without an email is refused (`401 invalid_token`).
 
+### POST /api/v1/sessions/apple/callback
+
+Android only. Apple's web sign-in (used because Android has no native Apple sheet) form-POSTs its result here (`application/x-www-form-urlencoded`); this URL is the Services ID's return URL in Apple Developer, and the app is built with it as `APPLE_REDIRECT_URI`. Nobody else calls it. No sign-in is needed.
+
+Apple sends some of `code`, `id_token`, `state`, `user` (the person's name, first sign-in only) and `error` (e.g. `user_cancelled_authorize`). The answer is `307` with `Cache-Control: no-store` and
+
+```
+Location: intent://callback?<those parameters, url-encoded>#Intent;package=com.app.hiCoach;scheme=signinwithapple;end
+```
+
+which makes Android open the app's callback screen. Only those five parameters are passed on, in that order, and absent ones are skipped; anything else is dropped. The values are url-encoded, so they cannot change the link. The logs hide `code`, `user` and `id_token`, and the redirect target.
+
+It does not verify anything, create a user or start a session. The app then signs in as on iOS with `POST /api/v1/sessions/apple`, which verifies the identity token.
+
 ### DELETE /api/v1/session
 
 Signs out: the token stops working. `204` with no body. `401 unauthorized` without a valid token.
@@ -167,6 +181,6 @@ Sign in as `daniel@example.sg` with that password. The seed refuses to run witho
 |---|---|
 | `DEVISE_JWT_SECRET_KEY` | Signs the tokens. Secret Manager in production |
 | `GOOGLE_CLIENT_IDS` | Comma-separated Google OAuth client ids a Google token may be issued for |
-| `APPLE_CLIENT_IDS` | Comma-separated Apple client ids (the app bundle id, and the Services id for web) |
+| `APPLE_CLIENT_IDS` | Comma-separated Apple client ids. It must hold both the app bundle id `com.app.hiCoach` (the audience of iOS tokens) and the Services ID (the audience of Android's web sign-in tokens) |
 
 If a client id list is empty, every token for that provider is refused.

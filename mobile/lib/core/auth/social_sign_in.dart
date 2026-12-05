@@ -7,6 +7,42 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 const googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
 const appleServiceId = String.fromEnvironment('APPLE_SERVICE_ID');
 
+/// Android only: the backend callback Apple's web sign-in returns to
+/// (`https://<api host>/api/v1/sessions/apple/callback`).
+const appleRedirectUri = String.fromEnvironment('APPLE_REDIRECT_URI');
+
+/// Whether Apple sign-in can run on [platform] with these settings.
+/// iOS needs the service id (as before); Android also needs the redirect URI
+/// (it uses Apple's web sign-in); nothing else supports it.
+bool appleConfiguredFor({
+  required TargetPlatform platform,
+  required String serviceId,
+  required String redirectUri,
+}) => switch (platform) {
+  TargetPlatform.iOS => serviceId.isNotEmpty,
+  TargetPlatform.android => serviceId.isNotEmpty && redirectUri.isNotEmpty,
+  _ => false,
+};
+
+/// Web sign-in options: Android only (iOS uses the native sheet, which takes none).
+WebAuthenticationOptions? appleWebOptionsFor({
+  required TargetPlatform platform,
+  required String serviceId,
+  required String redirectUri,
+}) => platform == TargetPlatform.android
+    ? WebAuthenticationOptions(
+        clientId: serviceId,
+        redirectUri: Uri.parse(redirectUri),
+      )
+    : null;
+
+/// The call to the plugin, replaceable in tests.
+typedef AppleCredentialFetcher =
+    Future<AuthorizationCredentialAppleID> Function({
+      required List<AppleIDAuthorizationScopes> scopes,
+      WebAuthenticationOptions? webAuthenticationOptions,
+    });
+
 /// What Apple hands back: the token the API verifies, and the person's name
 /// (Apple only sends it the first time).
 class AppleSignInResult {
@@ -22,7 +58,7 @@ abstract class SocialSignIn {
   /// False when this build has no Google client id.
   bool get googleConfigured;
 
-  /// False when this build has no Apple service id.
+  /// False when this build lacks the Apple settings for this platform.
   bool get appleConfigured;
 
   Future<String?> googleIdToken();
@@ -32,15 +68,32 @@ abstract class SocialSignIn {
 
 /// The real thing, using the google_sign_in and sign_in_with_apple plugins.
 class PluginSocialSignIn implements SocialSignIn {
+  PluginSocialSignIn({
+    this.platform,
+    this.serviceId = appleServiceId,
+    this.redirectUri = appleRedirectUri,
+    AppleCredentialFetcher? appleCredential,
+  }) : _appleCredential =
+           appleCredential ?? SignInWithApple.getAppleIDCredential;
+
+  /// Defaults to the running platform; tests set it.
+  final TargetPlatform? platform;
+  final String serviceId;
+  final String redirectUri;
+  final AppleCredentialFetcher _appleCredential;
   bool _googleStarted = false;
+
+  TargetPlatform get _target => platform ?? defaultTargetPlatform;
 
   @override
   bool get googleConfigured => googleClientId.isNotEmpty;
 
-  // Apple sign-in is iOS only for now (no Android flow in this slice).
   @override
-  bool get appleConfigured =>
-      appleServiceId.isNotEmpty && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get appleConfigured => appleConfiguredFor(
+    platform: _target,
+    serviceId: serviceId,
+    redirectUri: redirectUri,
+  );
 
   @override
   Future<String?> googleIdToken() async {
@@ -63,11 +116,16 @@ class PluginSocialSignIn implements SocialSignIn {
   @override
   Future<AppleSignInResult?> apple() async {
     try {
-      final credential = await SignInWithApple.getAppleIDCredential(
+      final credential = await _appleCredential(
         scopes: [
           AppleIDAuthorizationScopes.email,
           AppleIDAuthorizationScopes.fullName,
         ],
+        webAuthenticationOptions: appleWebOptionsFor(
+          platform: _target,
+          serviceId: serviceId,
+          redirectUri: redirectUri,
+        ),
       );
       final token = credential.identityToken;
       if (token == null) return null;

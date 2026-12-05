@@ -17,7 +17,7 @@ Future<void> _fillEmail(WidgetTester t, String email, String password) async {
   await t.pump();
 }
 
-/// A widget test run as if on [platform] (the Apple button is iOS only).
+/// A widget test run as if on [platform].
 void testOn(
   TargetPlatform platform,
   String name,
@@ -135,13 +135,44 @@ void main() {
     });
   });
 
-  testOn(TargetPlatform.android, 'Apple sign-in is not offered on Android', (
+  testOn(TargetPlatform.android, 'Android offers Apple when it is configured', (
     t,
   ) async {
     final app = TestApp(reply: (_) => errorReply(401, 'unauthorized'));
     await app.pump(t);
     expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text('Continue with Apple'), findsNothing);
+    expect(find.text('Continue with Apple'), findsOneWidget);
+  });
+
+  testOn(
+    TargetPlatform.android,
+    'Android hides Apple when it is not configured',
+    (t) async {
+      final app = TestApp(
+        reply: (_) => errorReply(401, 'unauthorized'),
+        social: FakeSocialSignIn(appleConfigured: false),
+      );
+      await app.pump(t);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Continue with Apple'), findsNothing);
+    },
+  );
+
+  testOn(TargetPlatform.android, 'Apple sign-in on Android posts the token', (
+    t,
+  ) async {
+    final app = TestApp(
+      reply: (o) => o.path == '/api/v1/sessions/apple'
+          ? jsonReply(201, sessionJson())
+          : errorReply(401, 'unauthorized'),
+    );
+    await app.pump(t);
+    await t.tap(find.text('Continue with Apple'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('POST', '/api/v1/sessions/apple').single.data,
+      containsPair('identity_token', 'apple-identity-token'),
+    );
   });
 
   testOn(

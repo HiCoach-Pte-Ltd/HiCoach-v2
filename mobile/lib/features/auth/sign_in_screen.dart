@@ -27,6 +27,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   bool _busy = false;
   String? _message;
 
+  // iOS always offers Apple (a tap says if the build lacks it); Android only
+  // when this build has the web sign-in settings; no other platform has it.
+  bool get _showApple => switch (defaultTargetPlatform) {
+    TargetPlatform.iOS => true,
+    TargetPlatform.android => ref.watch(socialSignInProvider).appleConfigured,
+    _ => false,
+  };
+
   Future<void> _continueWith(_Provider provider) async {
     final social = ref.read(socialSignInProvider);
     final name = provider == _Provider.google ? 'Google' : 'Apple';
@@ -109,7 +117,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     style: OutlinedButton.styleFrom(backgroundColor: c.paper),
                     child: const Text('Continue with Google'),
                   ),
-                  if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+                  if (_showApple) ...[
                     const SizedBox(height: HiCoachShape.space12),
                     FilledButton(
                       onPressed: _busy

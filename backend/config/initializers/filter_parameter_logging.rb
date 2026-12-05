@@ -4,5 +4,10 @@
 # Use this to limit dissemination of sensitive information.
 # See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
 Rails.application.config.filter_parameters += [
-  :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc
+  :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
+  # Apple's web sign-in callback (Android): authorization code and the first-sign-in name blob.
+  :code, /\Auser\z/
 ]
+
+# The Apple callback redirects to an intent URL that repeats those values in its query.
+Rails.application.config.filter_redirect << %r{\Aintent://callback}
