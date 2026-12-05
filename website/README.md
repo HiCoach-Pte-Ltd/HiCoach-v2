@@ -9,6 +9,11 @@ Static site served by Firebase Hosting. GoDaddy holds the domain; its DNS points
 - `build.py` – writes the inner pages (about, roadmap, investors, support, privacy, terms, get, 404),
   copying the header and footer out of `index.html`. After editing either, run
   `python3 website/build.py` and commit both.
+  It also tags every `/assets/` link on every page with `?v=` and the file's content hash, so a release
+  never pairs a new page with an hour-old cached stylesheet or script. After changing any file in
+  `assets/` (a stylesheet, a script, a screen), run it again; `test_site.py` fails until you do.
+- `firebase.json` – pages are always checked for a fresh copy (`*.html`, and clean addresses such as `/`
+  and `/about` through the `^/[^.]*$` rule); `/assets/` files are kept for an hour.
 - App screens – the home page is built around the app's screens: `public/assets/screens/<slot>.webp`,
   listed in `screens.json` (where each came from, its alt text). The pages only name slots, so
   replacing a screen is one command and no HTML change:
