@@ -33,8 +33,12 @@ fresh subagent, reviewed by a separate reviewer (spec + quality), fixed and re-r
 | 10 | Schedule on the app | ✅ done, reviewed, 1 fix round | d736351..58a044c |
 | 11 | End-to-end check and hand-over (`docs/api/running-locally.md`) | ✅ done, reviewed | 58a044c..daa35c5 |
 | — | Final whole-branch review fix wave (Android INTERNET permission, Codemagic dart-defines, CI paths, Dio timeouts) | ✅ done, re-reviewed | daa35c5..0f23fd2 |
+| F1 | Joshua's 6 Dec feedback: `Fees` S$1.04 minimum and S$0 rule; Home `today.next_lesson` (backend) | ✅ done, reviewed | 751025a..41018bc |
+| F2 | Joshua's 6 Dec feedback: Home money wording; next steps instead of empty states (app) | ✅ done, reviewed | 41018bc..0367fa9 |
 
 **Verified 6 Dec** at 0f23fd2: backend `bin/ci` green — 232 runs, 0 failures; mobile format and analyze clean, `flutter test` 159/159.
+After F1/F2 (0367fa9): backend `bin/ci` green — 243 runs; mobile format and analyze clean, `flutter test` 166/166.
+Plan for F1/F2: `docs/superpowers/plans/2026-12-06-slice-1-feedback.md`.
 
 **Verified at the 5 Dec hand-over** (on `feature/slice-1-foundations` at 19b0619):
 - Backend: `bin/ci` green — 215 runs, 655 assertions, 0 failures; rubocop, brakeman, bundler-audit, importmap audit, seeds.
@@ -272,13 +276,15 @@ compares earned so far, after the fee; the fee is rounded down to the cent per p
 **7.2** The look of the Declined status chip (section 6).
 
 **7.3 Raised during the 6 Dec build (provisional choices made so work could go on; each is cheap to change):**
-1. Home's money card wording (the design still says "This week"): "Earned so far" S$1,601.88, a caption
-   "S$762.80 more booked" under it (hidden at 0), Wallet unchanged; milestone "December so far" /
-   "S$1,601.88 of your best month, S$4,689.84". Confirm, or redraw (section 6).
-2. Copy that is in no design: Home "No lessons today" / "A quiet day. New lessons show here."; Schedule
-   empty states ("No lessons this week", "No lessons this day", "No requests waiting" / "New lesson and
-   reschedule requests show here.", "No completed lessons yet" / "Lessons you have given show here.",
-   "No cancelled lessons" / "Cancelled and declined lessons show here."), "Show more lessons",
+1. **Answered 6 Dec, built in F2.** Home's money card: "Month to date" S$1,601.88, caption
+   "S$762.80 expected from booked lessons" (hidden at 0), Wallet unchanged; milestone "December to date" /
+   "S$1,601.88 of your best month, S$4,689.84". ("Payout" is kept for the Sunday bank transfer.) The design
+   still needs redrawing (section 6).
+2. **Empty states answered 6 Dec ("No dead ends", `docs/brand.md`), built in F2**: each empty spot offers a
+   next step (Home "Free today" + the next lesson, or "Fill your week" / "Send a lesson link"; "Free week",
+   "Free day", "All caught up" / "Share your booking page", Completed "Send a lesson link", Cancelled
+   "No cancellations."). Until the Invite and Lesson-link journeys exist, those actions open "coming in a
+   later update" screens. Still provisional: "Show more lessons",
    "Couldn't load more lessons.", "Couldn't load your schedule." (and requests / lessons), and the
    same-time note when two or more others asked ("… they are told and shown your other open times.").
 3. Schedule behaviour not in the designs: "Upcoming" is the Day/Week calendar (only Completed and
@@ -288,9 +294,12 @@ compares earned so far, after the fee; the fee is rounded down to the cent per p
 4. Google sign-in links to an existing email-and-password account whenever Google says the email is
    verified. Google advises relying on that only for Gmail or Workspace addresses. Keep it, limit
    automatic linking to Gmail/Workspace, or ask for the password first?
-5. Not built, on purpose (task 0a's brief): the S$1.04 minimum charge and the S$0 "nothing to pay" rule in
-   `Fees`. Nothing creates lessons yet, but they must land before lesson creation or the v1 import: a
-   confirmed S$0 lesson would make "more booked" negative and Home would fail to load.
+   Recommendation sent 6 Dec, awaiting Joshua: link automatically only for gmail.com/googlemail.com or a
+   Workspace account (Google's `hd` claim); for any other address, ask for the HiCoach password once
+   before linking.
+5. **Built in F1**: `Fees` raises 1–103 cents to the S$1.04 minimum and charges nothing (no fee) at S$0;
+   a confirmed S$0 lesson adds S$0 to "expected". Open: may a coach set a S$0 price (free trial) or a price
+   under S$1.04 (the student pays S$1.04, the coach receives 1 cent)? Decide before lesson creation.
 6. For the Cloud Run deploy task (before any public deploy): rate limiting on the sign-in endpoints,
    boot-time checks for the required environment variables, timeouts on Apple and Google key fetches,
    and pruning of expired sign-in tokens.
