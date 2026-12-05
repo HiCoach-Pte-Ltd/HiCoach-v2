@@ -28,3 +28,7 @@ final apiClientProvider = Provider<ApiClient>(
         ref.read(sessionControllerProvider.notifier).onUnauthorized(sent),
   ),
 );
+
+/// The current instant. Screens read "now" from here (and convert with
+/// `SgFormat.toSingapore`) so tests can pin the time.
+final clockProvider = Provider<DateTime Function()>((_) => DateTime.now);

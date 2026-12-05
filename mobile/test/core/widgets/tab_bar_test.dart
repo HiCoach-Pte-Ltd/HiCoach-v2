@@ -2,11 +2,29 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
+import 'package:material_ui/material_ui.dart'
+    show MaterialApp, Scaffold, SizedBox;
 
 import '../../support/pump.dart';
 
 void main() {
+  testWidgets('in a Scaffold bottom slot it is bar height, not the screen', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildHiCoachTheme(),
+        home: Scaffold(
+          body: const SizedBox.expand(),
+          bottomNavigationBar: HcTabBar(currentIndex: 0, onSelected: (_) {}),
+        ),
+      ),
+    );
+    expect(t.getSize(find.byType(HcTabBar)).height, lessThan(120));
+  });
+
   testWidgets('five tabs in the fixed order', (t) async {
     await t.pumpWidget(wrap(HcTabBar(currentIndex: 0, onSelected: (_) {})));
     final labels = ['Home', 'Schedule', 'Students', 'Messages', 'Wallet'];

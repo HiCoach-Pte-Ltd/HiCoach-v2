@@ -1,0 +1,43 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/tab_bar.dart';
+
+/// Stands in for a tab that a later update builds (Students, Messages,
+/// Wallet), so every tab in the bar goes somewhere.
+class ComingLaterScreen extends StatelessWidget {
+  const ComingLaterScreen({
+    super.key,
+    required this.tabIndex,
+    required this.name,
+  });
+
+  final int tabIndex;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(HiCoachShape.margin),
+            child: Text(
+              '$name is coming in a later update.',
+              textAlign: TextAlign.center,
+              style: HiCoachText.bodyText.copyWith(color: context.colors.grey),
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: HcTabBar(
+        currentIndex: tabIndex,
+        onSelected: (i) => context.go(Routes.forTab(i)),
+      ),
+    );
+  }
+}

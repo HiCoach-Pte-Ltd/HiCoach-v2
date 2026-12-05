@@ -7,6 +7,8 @@ import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
+import '../features/home/coming_later_screen.dart';
+import '../features/home/home_screen.dart';
 import 'theme/hicoach_text.dart';
 import 'theme/hicoach_theme.dart';
 
@@ -17,6 +19,14 @@ abstract final class Routes {
   static const holding = '/coach-setup';
   static const home = '/home';
   static const schedule = '/schedule';
+  static const students = '/students';
+  static const messages = '/messages';
+  static const wallet = '/wallet';
+
+  /// The screen behind each coach tab: Home, Schedule, Students, Messages,
+  /// Wallet.
+  static String forTab(int index) =>
+      const [home, schedule, students, messages, wallet][index];
 }
 
 /// Screens a signed-in person never sees.
@@ -52,10 +62,22 @@ GoRouter buildRouter({
       builder: (_, _) => const EmailSignInScreen(),
     ),
     GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
-    GoRoute(path: Routes.home, builder: (_, _) => const _Placeholder('Home')),
+    GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
     GoRoute(
       path: Routes.schedule,
       builder: (_, _) => const _Placeholder('Schedule'),
+    ),
+    GoRoute(
+      path: Routes.students,
+      builder: (_, _) => const ComingLaterScreen(tabIndex: 2, name: 'Students'),
+    ),
+    GoRoute(
+      path: Routes.messages,
+      builder: (_, _) => const ComingLaterScreen(tabIndex: 3, name: 'Messages'),
+    ),
+    GoRoute(
+      path: Routes.wallet,
+      builder: (_, _) => const ComingLaterScreen(tabIndex: 4, name: 'Wallet'),
     ),
   ],
 );

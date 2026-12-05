@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:hi_coach/core/api/api_error.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
 
 void main() {
   group('restoring a saved session', () {
@@ -108,13 +109,17 @@ void main() {
       reply: (o) {
         if (o.path == '/api/v1/me') return jsonReply(200, {'user': userJson()});
         if (o.path == '/api/v1/sessions') return jsonReply(201, sessionJson());
+        // Home loads fine; only the call under test is held.
+        if (o.path == '/api/v1/coach/home') {
+          return jsonReply(200, readExample('coach_home'));
+        }
         return held.future;
       },
     );
     await app.pump(t);
     final late = app.container
         .read(apiClientProvider)
-        .get('/api/v1/coach/home')
+        .get('/api/v1/coach/schedule')
         .then<Object?>((_) => null, onError: (Object e) => e);
     await t.pump();
 
@@ -138,9 +143,12 @@ void main() {
   testWidgets('expired token returns to sign in', (t) async {
     final app = TestApp(
       token: 'tok',
-      reply: (o) => o.path == '/api/v1/me'
-          ? jsonReply(200, {'user': userJson()})
-          : errorReply(401, 'unauthorized'),
+      reply: (o) => switch (o.path) {
+        '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+        // Home loads fine; the call under test is the one that gets a 401.
+        '/api/v1/coach/home' => jsonReply(200, readExample('coach_home')),
+        _ => errorReply(401, 'unauthorized'),
+      },
     );
     await app.pump(t);
     expect(find.text('Home'), findsOneWidget);
@@ -148,7 +156,7 @@ void main() {
     // Any authenticated call that now answers 401.
     final call = app.container
         .read(apiClientProvider)
-        .get('/api/v1/coach/home')
+        .get('/api/v1/coach/schedule')
         .then<Object?>((_) => null, onError: (Object e) => e);
     await t.pumpAndSettle();
 

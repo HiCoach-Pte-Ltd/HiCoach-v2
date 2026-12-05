@@ -91,6 +91,7 @@ class TestApp {
     required FutureOr<ResponseBody> Function(RequestOptions) reply,
     SocialSignIn? social,
     TokenStore? store,
+    this.now,
   }) : tokens = store ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
        social = social ?? FakeSocialSignIn() {
@@ -100,11 +101,15 @@ class TestApp {
   final TokenStore tokens;
   final FakeAdapter adapter;
   final SocialSignIn social;
+
+  /// Pins the app clock (an instant); null uses the real time.
+  final DateTime? now;
   late final ProviderContainer container = ProviderContainer(
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
+      if (now != null) clockProvider.overrideWithValue(() => now!),
     ],
   );
 
