@@ -228,10 +228,11 @@ In this order (Joshua: lessons for the day, money coming in, something motivatin
 
 2. Student and parent core: "my coach" home, booking for me or a child, paying with Apple Pay,
    Google Pay or card, the payment-link web page, reschedule and cancel, holidays, credits.
-3. Coach business: packages, students and credits, wallet and withdrawals, insights, availability
+3. Coach business: packages, students and credits, wallet and withdrawals, insights (including the holiday outlook calendar), availability
    and calendar sync settings, chat and its booking card, rain reports and coach-issued credit refunds.
 4. Find a coach: the in-app side feature and hicoach.app/explore.
 5. Admin panel.
+6. Coach on a computer: a browser version of the coach app, wanted by Joshua at a later stage, after the mobile app (5 Dec 2026). Scope not decided yet.
 
 ## Then
 

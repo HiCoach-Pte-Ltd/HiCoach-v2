@@ -1103,6 +1103,15 @@ class CopyTests(unittest.TestCase):
                 self.assertTrue(inside_hours(hours, day, start, length),
                                 f"{name}: {day} {start} is outside Daniel's hours")
 
+    def test_lesson_link_closes_at_the_end_of_the_lesson(self):
+        # Joshua, 5 Dec 2026: a lesson link doesn't block its time and closes at the lesson's end time
+        for name in ("Link-share.dc.html", "Link-waiting.dc.html"):
+            text = visible(name)
+            self.assertIn("Other students can still book this time until Lisa confirms.", text, name)
+            self.assertIn("by the end of the lesson, 9:00 am on Wed 16 Dec, the link closes", text, name)
+            self.assertNotIn("doesn\u2019t expire", text, name)
+            self.assertNotIn("7:00 am", text, name)
+
     def test_lesson_times_skip_deadlines(self):
         # a deadline or the moment something happened is not a lesson time
         text = ("if Lisa hasn't confirmed by Wed 16 Dec, 7:00 am · cancelled at Sat 12 Dec, 8:30 am · "

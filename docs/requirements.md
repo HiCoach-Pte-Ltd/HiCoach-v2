@@ -68,7 +68,7 @@ Caveats:
 
 ## Roles and features
 
-v2 has four roles: student, coach, admin, and parent (Decided). Parent accounts (Decided): a parent account manages one or more children. Children do not log in; everything is done from the parent's account. More than one parent can link to the same child. The parent's credits and card cover all their children's lessons, and every notification about a child goes to the parent. When two parents are linked to a child, the parent who books a lesson pays for it, with their own card and credits (Decided).
+v2 has four roles: student, coach, admin, and parent (Decided). One login can hold several roles: a coach can also book lessons as a student or as a parent, for example for their own child, on the same login (Decided, 5 Dec 2026). Parent accounts (Decided): a parent account manages one or more children. Children do not log in; everything is done from the parent's account. More than one parent can link to the same child. The parent's credits and card cover all their children's lessons, and every notification about a child goes to the parent. When two parents are linked to a child, the parent who books a lesson pays for it, with their own card and credits (Decided).
 
 The features below are the ones Joshua has named for v2. Each links to its logic flow in the next sections.
 
@@ -90,8 +90,9 @@ The features below are the ones Joshua has named for v2. Each links to its logic
 | Verified badge | Marks verified coaches | Decided |
 | Coach profile picture and showcase video | Each coach profile shows a profile picture and one showcase video, up to 60 seconds long, that students see when choosing a coach | Decided |
 | Student web app | At hicoach.app/explore, in the style of Mindbody's explore page. It opens straight onto a selection of coaches, and anyone can browse and search without signing in. Clicking the search box shows sports: tennis at launch, and more as coaches add them. After picking a sport, students can narrow the results with v1's six coach tags: Balls Provided, Kid-Friendly, Trial Class, Group Lessons, Court Provided, Court Booking Required (coaches tag themselves). Students can book and pay for lessons and buy packages on the web, the same as in the mobile app, signing in with Google or Apple when they book or pay. Payment links open here too, straight onto the booking confirmation page with that coach, one click from paying and confirming. | Decided |
+| Coach on a computer | Coaches will also get a computer version of HiCoach in the browser, in addition to the mobile app. It comes at a later stage, after the mobile app; at launch, coaches use the mobile app only (Joshua, 5 Dec 2026). What it covers and when it is built is not decided yet | Decided (timing open) |
 | Multiple sports | HiCoach covers more than tennis. A coach can teach several sports, each with its own hourly rate and its own packages. Coaches can add a new sport, which then appears in search. Credits are held per coach and per sport: credits from a tennis package are used only for tennis with that coach. | Decided |
-| Coach insights | Earnings, cancellations and rain-outs, month by month | Decided |
+| Coach insights | Earnings, cancellations and rain-outs, month by month; a holiday outlook calendar showing when students will be away and the income lost | Decided |
 | Cancellation policy and penalty points | Each coach sets the student cancellation window; 24-hour rule for coach cancellations; 5 coach penalty points remove the profile from search for 1 month | Stated policy |
 | Coach no-show | If the student cancels because the coach did not show up, once the coach confirms, the authorisation is cancelled and the card is not charged | Decided |
 | Weather protection | Rain before or during a lesson is handled with credits; time played is rounded to the coach's chosen step (default 15 minutes). Coach or student can report rain; a student's report needs the coach's approval | Stated policy / Decided |
@@ -103,7 +104,7 @@ Removed in v2: Hot Slots (Decided).
 
 Invited students (Decided, 4 Dec 2026): coaches bring students mainly by invitation (their booking page, a lesson link or a package link, shared on WhatsApp), with discovery on HiCoach second. A student who joins through a coach's invitation is not shown other coaches; they can still reach "Find a coach" if they look for it. The app is built around recurring lessons with the same coach.
 
-Kept from the current app (Decided): reviews and ratings, favourite coaches, promo codes and promotion banners, and the web admin panel with its dispute log. The admin panel also lets HiCoach read student–coach chats, so it can prompt coaches who stop replying (Decided). The privacy policy says so, so users know HiCoach staff can read chats (Decided).
+Kept from the current app (Decided): reviews and ratings, favourite coaches, promo codes and promotion banners (see Promo codes), and the web admin panel with its dispute log. The admin panel also lets HiCoach read student–coach chats, so it can prompt coaches who stop replying (Decided). The privacy policy says so, so users know HiCoach staff can read chats (Decided).
 
 ## Fees and payments
 
@@ -116,6 +117,8 @@ Fee rules:
 - When credits cover only part of a lesson, the fee applies to the card part only.
 - When a coach refunds a lesson as credits, HiCoach's fee is not returned (Decided).
 - All amounts, including the $1, are in SGD, and all lesson times are Singapore time (Decided).
+- Minimum charge (Decided, 5 Dec 2026): any money charge is at least S$1.04. A charge that works out below S$1.04 is raised to S$1.04, so the fee never comes to more than the payment.
+- Nothing to pay (Decided, 5 Dec 2026): when the amount due is S$0, for example after a 100% promo code, no payment goes through Airwallex and no fee is taken. The booking or purchase is confirmed straight away.
 
 Worked examples, at an illustrative rate of $100 an hour:
 
@@ -160,11 +163,12 @@ Class title and notes (Decided): students and coaches can both give a class a cu
 
 Unanswered and short-notice bookings:
 
+- A student can ask for several lessons in one go. The coach accepts or declines each lesson separately, so they can take some and decline others (Decided, 5 Dec 2026).
 - If the coach has not answered 1 hour before the lesson, the booking is cancelled automatically. Any card hold is released, reserved credits go back, and the student is shown the coach's other open slots. The coach gets no penalty point (Decided).
 - A request the coach hasn't answered yet (a booking or a reschedule) does not block its time: the slot stays open to other students until the coach accepts (Decided, 5 Dec 2026).
 - Two students can request the same time while the coach hasn't answered (Decided, 5 Dec 2026). The coach sees a note on each request ("Priya also asked for this time") and chooses; the coach is not forced to take the first. When the coach accepts one, every other pending request for that time is declined automatically: that student is told straight away and shown the coach's other open times, their card hold is released or reserved credits go back, and they get no penalty point. The request screen tells the student up front: the coach hasn't confirmed yet, and if someone else is confirmed first they will be told and can pick another time.
 - Every class card has a Reschedule button. The student picks a new slot in place of the current one, and the coach must confirm or decline it again (Decided).
-- For a lesson the coach creates, through a payment link or a booking card in chat, the student is the one who accepts. If the student has credits, accepting reserves them and no payment is taken; the credits are deducted at the lesson's end time (Decided). If the student has not accepted 1 hour before the lesson, it is cancelled automatically, the same as an unanswered booking (Decided).
+- For a lesson the coach creates, through a payment link or a booking card in chat, the student is the one who accepts. If the student has credits, accepting reserves them and no payment is taken; the credits are deducted at the lesson's end time (Decided). A lesson link does not block its time: other students can still book that time while the link waits (Decided, 5 Dec 2026). The link stays open until the lesson's end time and closes then if the student hasn't accepted (Decided, 5 Dec 2026; replaces the earlier 1-hour automatic cancellation for coach-created lessons). If the coach accepts another student's booking for that time while the link waits, the link closes and the student is told the time is gone and shown the coach's other open times, the same as a second request for one time (Decided, 5 Dec 2026).
 - Short-notice bookings stay on the app (Decided): a student can book any open slot, even one starting within the hour. For a booking made less than 1 hour before the lesson, the coach has until the start time to accept, and the alarm pop-up appears at once. If there is still no answer at the start time, the booking is cancelled automatically, the same way. The card is held at booking, as for any lesson less than 6 days away. Each coach can set a minimum booking notice if they don't want last-minute requests; the default is none.
 
 Notifications (Decided): only at critical times.
@@ -191,13 +195,13 @@ Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 
 ### Distance surcharges (Decided)
 
-- The coach sets extra charges by distance, for example +$30 at 5 km and +$40 at 10 km (Decided).
+- The coach sets extra charges by distance, for example +$30 at 5 km and +$40 at 10 km (Decided). Each coach sets their own tiers. A tier applies from its distance up to the next tier: in that example nothing under 5 km, $30 from 5 km up to 10 km, and $40 from 10 km (Decided, 5 Dec 2026).
 - Distance is travel distance from Google Maps, measured from the coach's location to the lesson location (Decided).
 - The surcharge is added to the lesson price, once per visit: one surcharge for each trip, however many hours the lesson runs. Each lesson in a recurring series is a separate trip (Decided).
 - Always paid by card, even when credits cover the lesson, so a student needs a saved card for these lessons even if they bought their package with PayNow (Decided). The fee applies to it.
 - The coach decides whether the surcharge is still charged when no trip happens, such as a rain cancellation or a student cancellation before the lesson. The app shows the coach's choice clearly at booking (Decided).
 - The surcharge is not returned when a lesson is refunded as credits (Decided).
-- The surcharge is not fixed at booking: it changes with the location if the location changes (Decided). Airwallex cannot charge more than was held, so when the location changes, the app recalculates the surcharge, shows it to the student, and replaces the hold with one for the new amount (Decided).
+- The surcharge is not fixed at booking: it changes with the location if the location changes (Decided). The coach's tiers are fixed at booking, though: if the coach changes them later, lessons already booked keep the tiers they were booked with (Decided, 5 Dec 2026). Airwallex cannot charge more than was held, so when the location changes, the app recalculates the surcharge, shows it to the student, and replaces the hold with one for the new amount (Decided).
 - Courts: students usually book the court; sometimes the coach books it (Decided). Each booking records the lesson location and who booked the court (Decided).
 - Current app: locations are stored with latitude and longitude, and coach search already filters by radius.
 
@@ -211,6 +215,9 @@ Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 6. The lesson counts as completed at its end time. The app decides then whether to deduct credits or charge the card: the reserved credits, then credits the student bought after booking, then the card for the rest (Decided).
 7. Reports that change the charge, such as a coach no-show or rain, must be made before the lesson's end time (Decided). After that, a disagreement goes through the contest window (see Reports and contests).
 8. A student who does not turn up is charged in full (Stated policy, re-confirmed as Decided).
+9. Credits belong to the login that pays: the adult student, or the parent who bought them. They are held per coach and per sport. With two parents, each parent's credits are separate and only used when that parent books (Decided, 5 Dec 2026).
+10. When a payer has several batches of credits with a coach, the batch expiring soonest is used first (Decided, 5 Dec 2026).
+11. Coach settings are fixed at booking, like the rate: if a coach changes their cancellation window, rain step or distance tiers, lessons already booked keep the settings they were booked with (Decided, 5 Dec 2026).
 9. The card part is a money transaction, so the fee applies.
 
 Example: a student with 1 credit books two one-hour lessons. The first reserves the credit, leaving 0 available. The second goes on the card.
@@ -264,7 +271,8 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 - Each lesson is charged at its end time, credits first (Decided).
 - If a lesson's card hold fails, that lesson is cancelled. After 3 failed holds the series is cancelled (Decided).
 - Prices: the rate is fixed at booking. Students are notified of any price rise, for one-off and recurring lessons alike. When raising a price, the coach chooses whether it also applies to all their recurring classes, to specific ones, or to none. A rise applies only to lessons not yet held (Decided).
-- Holiday periods (Decided): the student sets the dates they are away. No lessons are created in that period, lessons already created in it are cancelled, and the coach's slots for those weeks are freed.
+- Holiday periods (Decided): the student sets the dates they are away. No lessons are created in that period, lessons already created in it are cancelled, and the coach's slots for those weeks are freed. A student's own holiday covers their lessons with every coach (Decided, 5 Dec 2026).
+- A coach can also set a holiday period for one student (Decided, 5 Dec 2026), for example when the student tells the coach they will be away. It cancels only that student's lessons with that coach in the period; the student's lessons with other coaches are not affected. They count as the student's cancellations, because the student is the one away (Decided, 5 Dec 2026): they follow the student holiday rules, so lessons outside the cancellation window are cancelled free, lessons already inside it keep the late-cancellation charge unless the coach waives it, and the coach gets no penalty point. The student is notified of the dates the coach set.
 - Once a recurring class is accepted, its details stay fixed until someone changes them. Any change to one lesson in a series (time, location, price, title, notes or cancellation) brings up a pop-up asking whether it applies to this lesson only or to all later lessons, as Apple Calendar does for repeating events (Decided).
 - How far ahead lessons are created (Decided): 4 weeks, on a rolling basis. Students and coaches see a month ahead, enough to plan holidays, and a weekly series reserves at most 4 credits at a time.
 - Current app: lessons repeat weekly and each is created 14 days ahead. The series is cancelled after 3 failed payments.
@@ -277,6 +285,7 @@ Series cancellations and holidays (Decided): a lesson already inside the coach's
 
 ### Rescheduling (Decided)
 
+- Every lesson keeps track of whether it was rescheduled: its original start time, how many times it has moved, and the reschedule requests behind each move (Decided, 5 Dec 2026).
 1. The coach or the student proposes a new time for an existing booking. Students use the Reschedule button on the class card (Decided).
 2. The other side must accept.
 3. There is no cutoff time. While there is no reply, the app keeps sending reminders to the side that must respond.
@@ -332,6 +341,17 @@ Every cancellation deletes the lesson from the coach's and the student's Google 
 - Contest window (Decided): for 48 hours after the lesson's end time, either side can contest a report or cancellation reason they disagree with, such as a coach's rain report or a coach cancelling "at the student's request". HiCoach then mediates on the evidence.
 - A coach's earnings for a lesson are paid out only after its contest window closes (Decided).
 
+### Promo codes
+
+- Coaches can create their own discount codes (Decided, 5 Dec 2026).
+- The coach bears the discount: it comes out of the coach's share, not HiCoach's (Decided, 5 Dec 2026).
+- A code can take the price to S$0 (100% off). Then nothing goes through Airwallex and no fee is taken (see Fees and payments).
+- The fee (3.4% + $1) is worked out on the price after the discount (Decided, 5 Dec 2026).
+- A coach's code can discount lessons, packages or both; the coach chooses which when making it (Decided, 5 Dec 2026).
+- HiCoach still makes codes of its own and bears those discounts (Decided, 5 Dec 2026). A HiCoach code can be limited to specific coaches, sports, lesson dates or lesson times.
+- Only one code can be used per lesson for now; this may change after feedback (Decided, 5 Dec 2026).
+- Open: when HiCoach bears a code, whether the coach still receives the full price (HiCoach paying the difference), and whether the fee is then worked out on the full or the discounted price.
+
 ### Coach-issued credit refunds (Decided)
 
 1. The coach chooses a lesson and issues a refund, including after the lesson has ended.
@@ -352,7 +372,8 @@ Purpose: make HiCoach the operating system coaches run their business on.
 4. The student signs in with Google or Apple; there is no guest checkout.
 5. To confirm a lesson, the student checks the details and pays with Apple Pay, Google Pay or a card. The card is checked at booking, held 6 days before the lesson and charged at its end time, like any other booking (Decided).
 6. A confirmed lesson is added to the coach's Google Calendar.
-7. Links never expire. Once answered, the same link opens the booking details page.
+7. Once answered, the same link opens the booking details page.
+8. When links close (Decided, 5 Dec 2026): a lesson link closes at the lesson's end time if the student hasn't accepted it. A package link shows the package's current price, so a price change by the coach shows on links already sent; it closes when the coach deletes or pauses that package, or cancels the link. A closed link says so and suggests asking the coach for a new one.
 
 Link addresses (Decided, 5 Dec 2026: secure but easy to read, following common practice):
 
@@ -400,13 +421,21 @@ Shows each coach, month by month (Decided):
 
 Also shown (Decided): upcoming earnings from confirmed lessons, student no-shows, how fast the coach answers booking requests, and profile views (total and unique), which was decided in Feb 2026.
 
+Holiday outlook (Decided, 5 Dec 2026): a calendar that shows the coach when their students will be away, so they can plan, for example by taking their own holiday in a quiet week.
+
+- Each day and week is shaded by how many of the coach's students are on holiday and how much income that takes away: the darker the shade, the more students and money away.
+- Tapping a day or week shows who is away and the income lost, for example "6 students away · S$1,840 less than usual".
+- Income lost is the lessons that the students' holidays cancel, each valued at that lesson's price. Over a holiday period it includes the lessons the student's recurring series would have produced in it.
+- It covers the holidays students set for themselves and the ones the coach set for a student.
+- The figures come from the backend; the app never works them out. It sits with the coach's insights and schedule, designed in area 3 (coach business).
+
 ### Payouts and earnings
 
 - Coaches are paid on time and can track their earnings in the app (Stated policy).
 - Payouts go through Airwallex.
 - v2 has a wallet system, built so that Airwallex holds the money and HiCoach only shows the balances (Decided, 4 Dec 2026). HiCoach never holds users' money itself, so it should not need its own MAS licence under the Payment Services Act; Airwallex's Singapore entity holds an MAS Major Payment Institution licence covering account issuance, money transfers and e-money issuance. To do: Airwallex (Neil) confirms in writing that this setup keeps HiCoach outside the licence, and a Singapore fintech lawyer reviews it before launch.
 - The wallet is for coaches only (Decided, 4 Dec 2026). A coach's earnings collect in their wallet; when the coach withdraws from the app, the money is paid out to their bank on the next Sunday. A withdrawal made by Saturday 23:59 Singapore time is paid out that Sunday. There is no minimum withdrawal and no withdrawal fee: 3.4% + $1 on each payment is HiCoach's only fee. Students have no wallet.
-- Home's "This week" figure counts every lesson the coach earns from in the current Mon-Sun week, including a late-cancelled lesson that is still charged, because the coach keeps that money (Decided, 5 Dec 2026). A waived late cancellation earns nothing and is not counted. The figure comes from the backend; the app never adds it up.
+- Home's "This week" figure counts every lesson the coach earns from in the current Mon-Sun week, including a late-cancelled lesson that is still charged, because the coach keeps that money (Decided, 5 Dec 2026). A waived late cancellation counts too: the coach keeps the money and the student gets the lesson back as a credit hour (Decided, 5 Dec 2026). The figure comes from the backend; the app never adds it up.
 
 Package money (Decided):
 
@@ -436,7 +465,7 @@ There is no GPS or in-app check-in. HiCoach mediates disputes and decides on the
 
 ## Data migration
 
-The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). Because the backend stays on Rails, most data moves as one PostgreSQL database; the payment records are the exception.
+The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
 
 What the current database holds (from the code's schema):
 
