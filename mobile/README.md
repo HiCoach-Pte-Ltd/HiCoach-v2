@@ -6,7 +6,9 @@ Project rules are in `CLAUDE.md`.
 ## Build settings (nothing secret is committed)
 
 Pass these with `--dart-define=NAME=value`. In Codemagic, set them as environment
-variables and add each to the build command (`--dart-define=NAME=$NAME`).
+variables (group `hicoach_app_config`) and add each to the build command
+(`--dart-define=NAME=$NAME`); `codemagic.yaml` already does this for the four below, and
+stops the build if `API_BASE_URL` is empty.
 
 | Name | Used for | If missing |
 |---|---|---|
@@ -18,8 +20,9 @@ variables and add each to the build command (`--dart-define=NAME=$NAME`).
 ### iOS build settings for Google sign-in (Info.plist placeholders)
 
 `ios/Runner/Info.plist` reads three Xcode build settings. Joshua must supply them
-(Codemagic: environment variables of the same names; they reach Xcode as build
-settings, or add them to a Codemagic-written `ios/Flutter/Release.xcconfig`):
+(Codemagic: environment variables of the same names in `hicoach_app_config`; the step
+"Write iOS Google sign-in settings" in `codemagic.yaml` appends them to
+`ios/Flutter/Release.xcconfig` on the build machine, so no real value is committed):
 
 | Build setting | Where to find it |
 |---|---|

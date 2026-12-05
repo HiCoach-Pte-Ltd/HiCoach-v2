@@ -15,19 +15,32 @@ final socialSignInProvider = Provider<SocialSignIn>(
   (_) => PluginSocialSignIn(),
 );
 
-/// Tests replace this to fake the network.
-final dioProvider = Provider<Dio>((_) => Dio());
+/// Tests replace this to fake the network, so the real client (built only
+/// here) is where a missing API address is caught, in debug builds.
+final dioProvider = Provider<Dio>((_) {
+  assert(
+    apiBaseUrl.isNotEmpty,
+    'API_BASE_URL is not set: run with --dart-define=API_BASE_URL=https://...',
+  );
+  return Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
+    ),
+  );
+});
 
-final apiClientProvider = Provider<ApiClient>(
-  (ref) => ApiClient(
+final apiClientProvider = Provider<ApiClient>((ref) {
+  return ApiClient(
     baseUrl: apiBaseUrl,
     tokens: ref.watch(tokenStoreProvider),
     dio: ref.watch(dioProvider),
     // Read lazily: the session controller itself uses this client.
     onUnauthorized: (sent) =>
         ref.read(sessionControllerProvider.notifier).onUnauthorized(sent),
-  ),
-);
+  );
+});
 
 /// The current instant. Screens read "now" from here (and convert with
 /// `SgFormat.toSingapore`) so tests can pin the time.

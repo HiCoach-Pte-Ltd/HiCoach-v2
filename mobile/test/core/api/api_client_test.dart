@@ -192,4 +192,31 @@ void main() {
       ),
     );
   });
+
+  for (final make in <String, DioException Function(RequestOptions)>{
+    'connect': (o) => DioException.connectionTimeout(
+      timeout: const Duration(seconds: 15),
+      requestOptions: o,
+    ),
+    'receive': (o) => DioException.receiveTimeout(
+      timeout: const Duration(seconds: 15),
+      requestOptions: o,
+    ),
+    'send': (o) => DioException.sendTimeout(
+      timeout: const Duration(seconds: 15),
+      requestOptions: o,
+    ),
+  }.entries) {
+    test('a ${make.key} timeout gives ApiError network_error', () async {
+      final adapter = FakeAdapter((o) => throw make.value(o));
+      await expectLater(
+        client(adapter, InMemoryTokenStore()).get('/api/v1/me'),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.code, 'code', 'network_error')
+              .having((e) => e.status, 'status', 0),
+        ),
+      );
+    });
+  }
 }
