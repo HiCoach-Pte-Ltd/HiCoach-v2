@@ -865,6 +865,11 @@ class CopyTests(unittest.TestCase):
         self.assertIn("Sun 13 Dec, 7:00 am", move, "the new time, inside Sunday's 7 to 11 am")
         self.assertNotIn("4:00 pm", move)
         self.assertGreaterEqual(text.count("note"), 2, "the student's note where there is one")
+        # two requests for one time: accepting one declines the other (Joshua, 5 Dec 2026)
+        same = [n for n in root.descendants() if n.attrs.get("data-role") == "same-time"]
+        self.assertEqual(len(same), 1)
+        self.assertRegex(same[0].all_text(), r"Priya Lim also asked for this time.*told.*other open times")
+        self.assertIn("Tue 15 Dec, 6:00 pm", [i for i in items if "James Wu" in i.all_text()][0].all_text())
 
     def test_schedule_week(self):
         text = visible("Schedule-week.dc.html")
