@@ -177,10 +177,9 @@ module SampleWorld
       @alex_next_sunday = lesson(:alex, "2026-12-13 10:00", via: "student_booking", location_name: farrer)
       @james_wong_cancelled = lesson(:james_wong, "2026-12-12 16:00", status: "cancelled", via: "student_booking")
 
-      # Earlier in December: 20 lessons already charged (these two and the 18 below). Alex's stays
-      # "confirmed" like the fixture's, so the model tests can treat it as an ordinary booking.
+      # Earlier in December: 20 lessons already charged (these two and the 18 below).
       @charged = []
-      @charged << lesson(:alex, "2026-12-06 08:00", via: "student_booking", location_name: kallang, court_booker: "coach")
+      @charged << lesson(:alex, "2026-12-06 08:00", status: "completed", via: "student_booking", location_name: kallang, court_booker: "coach")
       @charged << lesson(:priya, "2026-12-01 18:00", status: "completed")
       cast = %i[marcus chloe priya alex ravi_nair sarah_chen james_wong]
       n = 0

@@ -8,7 +8,7 @@ alex_sun:
   ends_at: <%= sgt.("2026-12-06 09:00") %>
   location_name: Kallang Tennis Centre
   court_booker: coach
-  status: confirmed
+  status: completed
   created_via: student_booking
   rate_cents: 8000
   cancellation_window_hours: 24

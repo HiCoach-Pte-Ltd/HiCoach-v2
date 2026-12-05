@@ -64,13 +64,14 @@ class LessonTest < ActiveSupport::TestCase
 
   test "scopes" do
     travel_to t("2026-12-05 12:00") do
-      assert_includes Lesson.upcoming, lessons(:alex_sun)
+      assert_includes Lesson.upcoming, lessons(:chloe_dec_19)
+      assert_not_includes Lesson.upcoming, lessons(:alex_sun)
       assert_not_includes Lesson.upcoming, lessons(:james_wong_cancelled)
       assert_includes Lesson.completed, lessons(:priya_done)
       assert_not_includes Lesson.upcoming, lessons(:priya_done)
       assert_includes Lesson.cancelled_or_declined, lessons(:james_wong_cancelled)
       assert_includes Lesson.waiting_for_coach, lessons(:james_wu_request)
-      assert_not_includes Lesson.waiting_for_coach, lessons(:alex_sun)
+      assert_not_includes Lesson.waiting_for_coach, lessons(:chloe_dec_19)
     end
   end
 
