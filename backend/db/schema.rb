@@ -171,7 +171,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000004) do
     t.integer "start_minute", null: false
     t.integer "duration_minutes", null: false
     t.string "repeats", default: "weekly", null: false
-    t.string "status", default: "active", null: false
+    t.string "status", default: "waiting_for_coach", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"

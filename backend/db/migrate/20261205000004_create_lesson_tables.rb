@@ -9,7 +9,7 @@ class CreateLessonTables < ActiveRecord::Migration[8.1]
       t.integer :start_minute, null: false    # minutes from midnight, Singapore time
       t.integer :duration_minutes, null: false
       t.string :repeats, null: false, default: "weekly"
-      t.string :status, null: false, default: "active"
+      t.string :status, null: false, default: "waiting_for_coach"
       t.timestamps
     end
 

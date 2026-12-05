@@ -1,6 +1,6 @@
 class RecurringSeries < ApplicationRecord
   REPEATS = %w[weekly].freeze
-  STATUSES = %w[active cancelled].freeze
+  STATUSES = %w[waiting_for_coach active declined cancelled].freeze
 
   belongs_to :coach_profile
   belongs_to :sport

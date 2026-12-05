@@ -22,4 +22,14 @@ class RecurringSeriesTest < ActiveSupport::TestCase
   test "only weekly repeats exist" do
     assert_not build(repeats: "daily").valid?
   end
+
+  test "a requested series starts out waiting for the coach" do
+    assert_equal "waiting_for_coach", RecurringSeries.new.status
+  end
+
+  test "status is waiting_for_coach, active, declined or cancelled" do
+    assert_equal %w[waiting_for_coach active declined cancelled], RecurringSeries::STATUSES
+    RecurringSeries::STATUSES.each { |s| assert build(status: s).valid?, s }
+    assert_not build(status: "paused").valid?
+  end
 end
