@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_000004) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_000005) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -65,6 +65,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000004) do
     t.index ["lesson_id"], name: "index_cancellations_on_lesson_id", unique: true
     t.index ["student_holiday_id"], name: "index_cancellations_on_student_holiday_id"
     t.index ["waived_by_id"], name: "index_cancellations_on_waived_by_id"
+  end
+
+  create_table "coach_earnings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "lesson_id"
+    t.uuid "withdrawal_id"
+    t.integer "amount_cents", null: false
+    t.string "source", null: false
+    t.datetime "earned_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "earned_at"], name: "index_coach_earnings_on_coach_profile_id_and_earned_at"
+    t.index ["coach_profile_id"], name: "index_coach_earnings_on_coach_profile_id"
+    t.index ["lesson_id"], name: "index_coach_earnings_on_lesson_id"
+    t.index ["withdrawal_id"], name: "index_coach_earnings_on_withdrawal_id"
   end
 
   create_table "coach_holidays", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -237,6 +252,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000004) do
     t.index ["coach_profile_id"], name: "index_weekly_availabilities_on_coach_profile_id"
   end
 
+  create_table "withdrawals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.integer "amount_cents", null: false
+    t.datetime "requested_at", null: false
+    t.date "paid_on", null: false
+    t.string "status", default: "requested", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_withdrawals_on_coach_profile_id"
+  end
+
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
   add_foreign_key "calendar_busy_blocks", "users"
   add_foreign_key "calendar_connections", "users"
@@ -245,6 +271,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000004) do
   add_foreign_key "cancellations", "student_holidays"
   add_foreign_key "cancellations", "users", column: "cancelled_by_id"
   add_foreign_key "cancellations", "users", column: "waived_by_id"
+  add_foreign_key "coach_earnings", "coach_profiles"
+  add_foreign_key "coach_earnings", "lessons"
+  add_foreign_key "coach_earnings", "withdrawals"
   add_foreign_key "coach_holidays", "coach_profiles"
   add_foreign_key "coach_profiles", "users"
   add_foreign_key "coach_sports", "coach_profiles"
@@ -270,4 +299,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000004) do
   add_foreign_key "student_holidays", "learners"
   add_foreign_key "student_holidays", "users", column: "set_by_id"
   add_foreign_key "weekly_availabilities", "coach_profiles"
+  add_foreign_key "withdrawals", "coach_profiles"
 end

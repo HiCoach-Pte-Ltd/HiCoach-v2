@@ -1,0 +1,52 @@
+{
+  "coach": {
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/images/coaches/daniel-reyes.jpg"
+  },
+  "today": {
+    "date": "2026-12-12",
+    "lessons": [
+      {
+        "id": "ce730386-0718-54ed-9b83-1bb9c7193159",
+        "starts_at": "2026-12-12T09:00:00+08:00",
+        "ends_at": "2026-12-12T10:00:00+08:00",
+        "learner_name": "Marcus Tan",
+        "payer_name": null,
+        "location_name": "Farrer Park Tennis Centre",
+        "private_note": "Bring the ball machine",
+        "status": "confirmed",
+        "late_cancellation": false,
+        "series": null,
+        "reschedule": null
+      },
+      {
+        "id": "e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885",
+        "starts_at": "2026-12-12T11:00:00+08:00",
+        "ends_at": "2026-12-12T12:00:00+08:00",
+        "learner_name": "Chloe",
+        "payer_name": "Lisa Moh",
+        "location_name": "Condo court, East Coast",
+        "private_note": "Unit #12-04, tell the guard it's the tennis coach",
+        "status": "confirmed",
+        "late_cancellation": false,
+        "series": {
+          "weekday": 6
+        },
+        "reschedule": null
+      }
+    ]
+  },
+  "money": {
+    "this_week_cents": 40000,
+    "wallet_cents": 148600,
+    "withdraw_by": "2026-12-12T23:59:00+08:00",
+    "paid_on": "2026-12-13"
+  },
+  "month": {
+    "name": "December",
+    "so_far_cents": 248000,
+    "best_month_cents": 324000
+  },
+  "requests_waiting": 3,
+  "calendar_connected": true
+}

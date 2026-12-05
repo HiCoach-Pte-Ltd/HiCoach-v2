@@ -1,0 +1,14 @@
+<% sgt = ->(text) { ActiveSupport::TimeZone["Asia/Singapore"].parse(text).utc } %>
+# Money in Daniel's wallet, after fees. 160000 + 7600 earned, 19000 withdrawn = 148600.
+daniel_package:
+  coach_profile: daniel
+  amount_cents: 160000
+  source: package_upfront
+  earned_at: <%= sgt.("2026-11-28 10:00") %>
+
+daniel_priya_lesson:
+  coach_profile: daniel
+  lesson: priya_done
+  amount_cents: 7600
+  source: lesson_charge
+  earned_at: <%= sgt.("2026-12-01 19:00") %>

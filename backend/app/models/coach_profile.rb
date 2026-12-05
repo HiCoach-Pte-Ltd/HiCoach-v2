@@ -7,6 +7,8 @@ class CoachProfile < ApplicationRecord
   has_many :coach_students, dependent: :destroy
   has_many :weekly_availabilities, dependent: :destroy
   has_many :coach_holidays, dependent: :destroy
+  has_many :coach_earnings, dependent: :destroy
+  has_many :withdrawals, dependent: :destroy
 
   before_validation :generate_slug, on: :create, if: -> { slug.blank? }
 

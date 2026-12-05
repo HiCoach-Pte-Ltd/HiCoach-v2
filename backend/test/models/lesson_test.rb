@@ -69,7 +69,7 @@ class LessonTest < ActiveSupport::TestCase
       assert_includes Lesson.completed, lessons(:priya_done)
       assert_not_includes Lesson.upcoming, lessons(:priya_done)
       assert_includes Lesson.cancelled_or_declined, lessons(:james_wong_cancelled)
-      assert_includes Lesson.waiting_for_coach, lessons(:priya_request)
+      assert_includes Lesson.waiting_for_coach, lessons(:james_wu_request)
       assert_not_includes Lesson.waiting_for_coach, lessons(:alex_sun)
     end
   end

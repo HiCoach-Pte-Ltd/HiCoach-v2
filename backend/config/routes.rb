@@ -22,6 +22,9 @@ Rails.application.routes.draw do
       end
       resource :session, only: :destroy, format: false
       resource :me, only: :show, controller: "me", format: false
+      namespace :coach do
+        resource :home, only: :show, format: false
+      end
     end
   end
 

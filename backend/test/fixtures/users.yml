@@ -6,6 +6,8 @@ daniel:
   roles: ["coach"]
 
 daniel_two:
+  # Test-only password: "correct-horse"
+  encrypted_password: <%= User.new(password: "correct-horse").encrypted_password %>
   email: daniel.two@example.sg
   name: Daniel Reyes
   roles: ["coach"]
@@ -24,3 +26,32 @@ james_wong:
   email: james.wong@example.sg
   name: James Wong
   roles: ["student"]
+
+lisa:
+  # Test-only password: "correct-horse"
+  encrypted_password: <%= User.new(password: "correct-horse").encrypted_password %>
+  email: lisa.moh@example.sg
+  name: Lisa Moh
+  roles: ["student", "parent"]
+
+marcus:
+  email: marcus.tan@example.sg
+  name: Marcus Tan
+  roles: ["student"]
+
+james_wu:
+  email: james.wu@example.sg
+  name: James Wu
+  roles: ["student"]
+
+sarah_koh:
+  email: sarah.koh@example.sg
+  name: Sarah Koh
+  roles: ["student"]
+
+new_coach:
+  # Test-only password: "correct-horse"
+  encrypted_password: <%= User.new(password: "correct-horse").encrypted_password %>
+  email: new.coach@example.sg
+  name: Ben Ong
+  roles: ["coach"]

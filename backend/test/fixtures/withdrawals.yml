@@ -1,0 +1,7 @@
+<% sgt = ->(text) { ActiveSupport::TimeZone["Asia/Singapore"].parse(text).utc } %>
+daniel_last_sunday:
+  coach_profile: daniel
+  amount_cents: 19000
+  requested_at: <%= sgt.("2026-12-05 21:00") %>
+  paid_on: 2026-12-06
+  status: paid

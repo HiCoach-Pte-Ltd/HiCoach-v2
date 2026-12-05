@@ -1,0 +1,21 @@
+# Chloe, every Saturday 11:00 am, paid by her mother Lisa Moh.
+chloe_saturdays:
+  coach_profile: daniel
+  sport: tennis
+  learner: chloe
+  payer: lisa
+  weekday: 6
+  start_minute: 660
+  duration_minutes: 60
+  status: active
+
+# Asked for, not answered yet: counts as a request waiting.
+sarah_koh_wednesdays:
+  coach_profile: daniel
+  sport: tennis
+  learner: sarah_koh
+  payer: sarah_koh
+  weekday: 3
+  start_minute: 1140
+  duration_minutes: 60
+  status: waiting_for_coach

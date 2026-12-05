@@ -4,4 +4,4 @@ james_wong_late:
   cancelled_by: james_wong
   reason: student
   inside_window: true
-  cancelled_at: <%= sgt.("2026-12-06 20:00") %>
+  cancelled_at: <%= sgt.("2026-12-12 08:30") %>

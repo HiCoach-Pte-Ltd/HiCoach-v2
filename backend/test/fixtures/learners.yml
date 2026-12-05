@@ -9,3 +9,19 @@ alex:
 james_wong:
   name: James Wong
   user: james_wong
+
+marcus:
+  name: Marcus Tan
+  user: marcus
+
+# Chloe is Lisa Moh's daughter: no login of her own, Lisa pays.
+chloe:
+  name: Chloe
+
+james_wu:
+  name: James Wu
+  user: james_wu
+
+sarah_koh:
+  name: Sarah Koh
+  user: sarah_koh
