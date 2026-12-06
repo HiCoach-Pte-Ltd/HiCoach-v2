@@ -26,8 +26,9 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except the i
 
 ## Next, in order (Decided 7 Dec 2026)
 
-1. **Answer slice 2's open questions 2 to 8, and its wording list, in one sitting** (slice 2
-   handover, section 6). Each answer is then built as a small, reviewed task.
+1. **Answer slice 2's open questions and its wording list in one sitting** (slice 2 handover,
+   section 6). Questions 3, 4 and 5 were answered on 7 Dec (spec, Decisions from the plan review);
+   2, 6, 7 and 8 and the wording list are left. Each answer is then built as a small, reviewed task.
 2. **Merge slice 2 in two pieces.** The branch `feature/slice-2-backend` stops at the end of Task 14
    (commit 3397e2b): the backend, about 13,400 added lines. Open a pull request from it and merge it
    first; pull request #29 then shows only the app screens and the final fixes, about 11,400 lines.

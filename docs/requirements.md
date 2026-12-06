@@ -524,6 +524,12 @@ Rules:
 - Admin panel sign-in (Decided, 7 Dec 2026): HiCoach staff sign in with Google, limited to HiCoach's own Google accounts with 2-step verification turned on. Every chat a staff member opens is logged: who opened it, which chat, and when.
 - What v2 has at launch (Decided, 7 Dec 2026): Apple Calendar sync, the holiday outlook calendar, coach promo codes, the booking card in chat, coaches adding a new sport, the showcase video and students seeing their own Google Calendar on the booking page are all essential and are built before v2 replaces v1. `docs/roadmap.md` lists every feature and when it is built.
 
+Slice 2's open questions (Decided, 7 Dec 2026; numbers as in the slice 2 handover, section 6.1):
+
+- Question 3, a series request that clashes with another series for only a few weeks, because that series was moved onto its time for a period: the coach can accept the request. The clashing weeks are skipped weeks, and the student is told the specific dates on which their lesson is not held. This applies when the other series' move is confirmed; a move still waiting for an answer holds no time. It replaces refusing the whole request.
+- Question 4, a reschedule request nobody answers in time: the lesson stays as booked, and the side that asked is told so.
+- Question 5, a coach cancels a lesson link the student has not accepted: nothing follows from it, because the lesson was never confirmed. There is no reason to pick, no charge and no penalty point. The link shows that it was cancelled.
+
 Hosting (Decided, 7 Dec 2026):
 
 - Production keeps one Cloud Run instance always on, so the app never waits for the server to start. Staging switches off when idle. This replaces "down to zero when idle" in Google Cloud setup, for production only.
@@ -644,7 +650,7 @@ Updated 7 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 7 | Unresponsive coaches in the admin panel: how long without an answer puts a coach on the list | Decisions from the plan review |
 | 8 | What the notification settings screen lets users change | Decisions from the plan review |
 | 9 | Group classes: the open points listed under Group classes, settled in a design session | Group classes |
-| 10 | Slice 2's open questions 2 to 8 and its wording list | Slice 2 handover, section 6 |
+| 10 | Slice 2's open questions 2, 6, 7 and 8 and its wording list | Slice 2 handover, section 6 |
 | 11 | The look of the Declined status chip | Slice 2 handover, section 6.2 |
 | 12 | Coach on a computer: what it covers and when it is built | Roles and features |
 | 13 | The data retention schedule is a draft for Joshua to confirm with HiCoach's accountant or lawyer | `docs/data-retention.md` |
