@@ -15,6 +15,8 @@ import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../schedule/week_view.dart' show dayRange;
+import '../home/home_controller.dart';
+import '../schedule/schedule_controller.dart';
 import 'holiday_controller.dart';
 import 'holiday_dates_screen.dart' show HolidayHeader;
 import 'holiday_preview.dart';
@@ -35,14 +37,33 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
   /// The call is on its way: the button is off until it lands.
   bool _sending = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // The preview was read when the dates were picked; the 24-hour rule counts
+    // from now, so read it again as the review opens.
+    Future.microtask(() {
+      if (!mounted) return;
+      ref
+          .read(holidayControllerProvider.notifier)
+          .preview()
+          .then<void>((_) {}, onError: (Object _) {});
+    });
+  }
+
   Future<void> _set() async {
     if (_sending) return;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final controller = ref.read(holidayControllerProvider.notifier);
+    final container = ProviderScope.containerOf(context);
     try {
       await controller.set();
+      // Also here, in case the controller was dropped meanwhile.
+      container
+        ..invalidate(scheduleProvider)
+        ..invalidate(homeControllerProvider);
       router.push(Routes.holidayDone);
     } on ApiError catch (e) {
       if (e.status == 401) return;
@@ -62,32 +83,37 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
     final draft = ref.watch(holidayControllerProvider);
     final preview = draft.preview;
     final value = preview?.value;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const HolidayHeader(),
-            Expanded(
-              child: value != null
-                  ? _Review(preview: value)
-                  : preview == null
-                  ? _NoDates(onPick: () => context.go(Routes.holiday))
-                  : preview.isLoading
-                  ? Center(
-                      child: CircularProgressIndicator(color: c.emerald500),
-                    )
-                  : _Failed(
-                      error: preview.error,
-                      onRetry: () => ref
-                          .read(holidayControllerProvider.notifier)
-                          .preview()
-                          .then<void>((_) {}, onError: (Object _) {}),
-                    ),
-            ),
-            if (value != null)
-              _Footer(preview: value, onSet: _sending ? null : _set),
-          ],
+    // Back is off while the holiday is being set: leaving now would lose the
+    // answer the Done screen shows.
+    return PopScope(
+      canPop: !_sending,
+      child: Scaffold(
+        backgroundColor: c.paper,
+        body: SafeArea(
+          child: Column(
+            children: [
+              HolidayHeader(enabled: !_sending),
+              Expanded(
+                child: value != null
+                    ? _Review(preview: value)
+                    : preview == null
+                    ? _NoDates(onPick: () => context.go(Routes.holiday))
+                    : preview.isLoading
+                    ? Center(
+                        child: CircularProgressIndicator(color: c.emerald500),
+                      )
+                    : _Failed(
+                        error: preview.error,
+                        onRetry: () => ref
+                            .read(holidayControllerProvider.notifier)
+                            .preview()
+                            .then<void>((_) {}, onError: (Object _) {}),
+                      ),
+              ),
+              if (value != null)
+                _Footer(preview: value, onSet: _sending ? null : _set),
+            ],
+          ),
         ),
       ),
     );

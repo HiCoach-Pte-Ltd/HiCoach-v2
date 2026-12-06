@@ -16,7 +16,10 @@ import 'holiday_preview.dart';
 
 /// The top of every holiday screen: Back and a grey "Holiday".
 class HolidayHeader extends StatelessWidget {
-  const HolidayHeader({super.key});
+  const HolidayHeader({super.key, this.enabled = true});
+
+  /// False while a call is on its way: Back does nothing.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -34,9 +37,11 @@ class HolidayHeader extends StatelessWidget {
             width: 48,
             child: IconButton(
               tooltip: 'Back',
-              onPressed: () => context.canPop()
-                  ? context.pop()
-                  : context.go(Routes.schedule),
+              onPressed: !enabled
+                  ? null
+                  : () => context.canPop()
+                        ? context.pop()
+                        : context.go(Routes.schedule),
               icon: Icon(Icons.chevron_left, color: c.ink),
             ),
           ),

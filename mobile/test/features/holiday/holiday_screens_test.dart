@@ -501,7 +501,56 @@ void main() {
     expect(find.text('Holiday set'), findsNothing);
     expect(
       app.requestsTo('GET', '/api/v1/coach/holidays/preview'),
+      hasLength(3), // dates, review opening, after the refusal
+    );
+  });
+
+  testPhone('the review reads the preview again as it opens and shows the new '
+      'answer', (t) async {
+    var calls = 0;
+    final app = await openReview(
+      t,
+      previewReply: (_) {
+        calls++;
+        return jsonReply(
+          200,
+          calls == 1 ? example('coach_holiday_preview') : shortNotice(),
+        );
+      },
+    );
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/holidays/preview'),
       hasLength(2),
     );
+    expect(find.text('If you set it now, Sun 13 Dec, 8:00 pm'), findsOneWidget);
+    expect(find.text('You get 1 penalty point.'), findsOneWidget);
+    expect(
+      find.text('No penalty: every lesson is more than 24 hours away.'),
+      findsNothing,
+    );
+  });
+
+  testPhone('Back does nothing while sending', (t) async {
+    final gate = Completer<void>();
+    final app = await openReview(t);
+    app.adapter.hold = gate.future;
+    await t.tap(setButton());
+    await t.pump();
+    expect(
+      t
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.chevron_left),
+          )
+          .onPressed,
+      isNull,
+    );
+    await t.binding.handlePopRoute();
+    await t.pump();
+    expect(find.text('Review your holiday'), findsOneWidget);
+    gate.complete();
+    app.adapter.hold = null;
+    await t.pumpAndSettle();
+    expect(find.text('Holiday set'), findsOneWidget);
+    expect(find.text('2 lessons cancelled'), findsOneWidget);
   });
 }
