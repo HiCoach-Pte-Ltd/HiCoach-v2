@@ -27,7 +27,10 @@ Rails.application.routes.draw do
         resource :home, only: :show, format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
-        resources :lessons, only: %i[index show], format: false
+        resources :lessons, only: %i[index show], format: false do
+          resource :reschedule_options, only: :show, format: false
+          resources :reschedule_requests, only: :create, format: false, controller: "lesson_reschedule_requests"
+        end
         resources :bookings, only: [], format: false do
           member do
             post :accept

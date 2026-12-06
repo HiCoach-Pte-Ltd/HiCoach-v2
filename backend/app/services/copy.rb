@@ -14,7 +14,13 @@ module Copy
     "not_skippable" => "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the series isn't running.",
     "not_found" => "That lesson isn't in your schedule.",
     "request_not_found" => "That request isn't yours to answer.",
-    "series_not_found" => "That series isn't in your schedule."
+    "series_not_found" => "That series isn't in your schedule.",
+    "not_reschedulable" => "That lesson can't be rescheduled: it has started, or it isn't confirmed.",
+    "reschedule_waiting" => "A reschedule is already waiting for an answer on this lesson.",
+    "slot_not_offered" => "That time isn't free any more. Pick another time.",
+    "invalid_scope" => "That isn't one of the ways to reschedule this lesson.",
+    # invalid_date, for the reschedule picker's date
+    "picker_date" => "Pick a date from today to 4 weeks ahead."
   }.freeze
 
   def self.refusal(code)

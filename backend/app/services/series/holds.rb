@@ -19,9 +19,10 @@ module Series
 
     # The same check for many times at once: the coach's active series, their weeks and the weeks
     # that have lessons are read once (a fixed number of queries), then each time is checked in memory.
+    # The holder's learner is read with them, so naming it costs nothing more.
     #   checker = Series::Holds.checker(coach, except: series); checker.holder(starts_at, ends_at)
     def self.checker(coach_profile, except: nil)
-      Checker.new(active(coach_profile, except).includes(:series_periods, :series_weeks).to_a)
+      Checker.new(active(coach_profile, except).includes(:series_periods, :series_weeks, :learner).to_a)
     end
 
     class Checker
