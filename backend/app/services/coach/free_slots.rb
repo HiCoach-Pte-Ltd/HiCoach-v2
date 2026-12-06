@@ -31,6 +31,17 @@ module Coach
         slots: slot_times(blocks).map { |starts_at| slot(starts_at, starts_at + @length.minutes) } }
     end
 
+    # Whether the time, at any minute and of any length, could be had: on this date, inside one block
+    # of the weekly hours, not started, and nothing that takes a slot overlaps it (the same rules as
+    # the slots; the lesson being moved takes its own time, as `current`).
+    def free?(starts_at, ends_at)
+      raise ArgumentError, "#{starts_at} is not on #{@date}" unless starts_at.in_time_zone.to_date == @date
+      return false unless starts_at < ends_at && starts_at > @now
+      return false unless @diary.hours_on(@date).any? { |from, to| at(from) <= starts_at && ends_at <= at(to) }
+
+      state_of(starts_at, ends_at).first == "free"
+    end
+
     private
 
     def at(minute) = @date.in_time_zone + minute.minutes

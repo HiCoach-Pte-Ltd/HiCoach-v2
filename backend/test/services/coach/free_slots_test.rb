@@ -86,5 +86,44 @@ module Coach
       assert_equal "lesson", FreeSlots.new(coach, date: Date.new(2026, 12, 13), length_minutes: 60, now: now, diary: diary).call[:slots][1][:state]
       assert_raises(ArgumentError) { FreeSlots.new(coach, date: Date.new(2026, 12, 20), length_minutes: 60, now: now, diary: diary).call }
     end
+
+    def free?(starts_at, ends_at, date: starts_at.in_time_zone.to_date, at: now, ignore_lesson: nil)
+      FreeSlots.new(coach, date: date, length_minutes: 60, now: at, ignore_lesson: ignore_lesson).free?(starts_at, ends_at)
+    end
+
+    test "free? works at any minute" do
+      slots = FreeSlots.new(coach, date: Date.new(2026, 12, 13), length_minutes: 60, now: now)
+      assert slots.free?(t("2026-12-13 07:00"), t("2026-12-13 07:45"))
+      refute slots.free?(t("2026-12-13 09:30"), t("2026-12-13 10:30"))   # Alex Tan at 10:00
+    end
+
+    test "free? only inside one block of the weekly hours" do
+      assert free?(t("2026-12-14 07:15"), t("2026-12-14 10:00"))
+      refute free?(t("2026-12-14 06:30"), t("2026-12-14 07:30"))   # before the hours
+      refute free?(t("2026-12-14 09:30"), t("2026-12-14 10:30"))   # past the morning block
+      refute free?(t("2026-12-14 09:00"), t("2026-12-14 18:00"))   # across two blocks
+      refute free?(t("2026-12-18 18:00"), t("2026-12-18 19:00"))   # a day off
+    end
+
+    test "free? follows what takes a slot: lessons, series holds, busy time, holidays, the lesson being moved" do
+      assert free?(t("2026-12-13 09:00"), t("2026-12-13 10:00"))   # touches Priya Lim and Alex Tan
+      refute free?(t("2026-12-13 08:59"), t("2026-12-13 09:59"))
+      refute free?(t("2027-01-18 19:30"), t("2027-01-18 20:00"), at: t("2027-01-01 09:00"))   # Ravi Nair's series
+      refute free?(t("2026-12-15 18:30"), t("2026-12-15 19:30"))   # busy from 7:00 pm
+      assert free?(t("2026-12-15 18:00"), t("2026-12-15 19:00"))   # two requests wait for that time
+      refute free?(t("2026-12-26 08:00"), t("2026-12-26 09:00"))   # the holiday
+      refute free?(t("2026-12-19 11:00"), t("2026-12-19 12:00"), ignore_lesson: lessons(:chloe_dec_19))
+    end
+
+    test "free? never offers a time that has started, nor an empty one" do
+      refute free?(t("2026-12-12 08:30"), t("2026-12-12 09:00"))
+      refute free?(t("2026-12-12 08:45"), t("2026-12-12 09:00"))
+      assert free?(t("2026-12-12 08:50"), t("2026-12-12 09:00"))
+      refute free?(t("2026-12-13 07:00"), t("2026-12-13 07:00"))
+    end
+
+    test "free? is for the date the slots are for" do
+      assert_raises(ArgumentError) { free?(t("2026-12-14 07:00"), t("2026-12-14 08:00"), date: Date.new(2026, 12, 13)) }
+    end
   end
 end
