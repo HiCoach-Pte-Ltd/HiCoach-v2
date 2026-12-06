@@ -41,6 +41,10 @@ Rails.application.routes.draw do
           end
         end
         resources :series, only: [], format: false do
+          member do
+            post :accept
+            post :decline
+          end
           resources :skipped_weeks, only: :create, format: false
         end
       end

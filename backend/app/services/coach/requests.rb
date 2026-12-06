@@ -90,18 +90,19 @@ module Coach
       all.select { _1 != entry && _1.learner != entry.learner && compete?(_1, entry) }.map { _1.learner.name }.uniq
     end
 
+    # Two series requests compete when any of their weeks meet (Series::Clash), from the earlier first week.
     def compete?(a, b)
       return Overlap.overlaps?(a.starts_at, a.ends_at, b.starts_at, b.ends_at) unless a.occurrences || b.occurrences
+      if a.occurrences && b.occurrences
+        return Series::Clash.first_shared_week(a.occurrences, b.occurrences, from: [ a.starts_at, b.starts_at ].min).present?
+      end
 
       week_at?(a, b) || week_at?(b, a)
     end
 
-    # Whether series request a has a week overlapping b's (first) time.
+    # Whether series request a has a week overlapping b's time.
     def week_at?(a, b)
-      return false unless a.occurrences
-
-      occurrence = a.occurrences.at(b.starts_at, b.ends_at)
-      occurrence.present? && occurrence.status != "skipped"
+      a.occurrences.present? && Series::Clash.week_at(a.occurrences, b.starts_at, b.ends_at).present?
     end
   end
 end

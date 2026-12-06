@@ -15,30 +15,72 @@ module Requests
     # of records to leave alone (an accepted reschedule request and the lesson it moves).
     # Returns the names of the learners whose requests were declined, each once.
     def self.call(coach_profile, starts_at:, ends_at:, except:, now:)
-      except = Array(except)
+      decline(coach_profile, TimeWanted.new(starts_at, ends_at), Array(except), now)
+    end
+
+    # The same for an accepted series: every request waiting for a time that shares a minute with any
+    # of the series' weeks from now on (not a skipped one) is declined. except: the series and its lessons.
+    def self.for_series(coach_profile, series, except:, now:)
+      decline(coach_profile, SeriesWanted.new(Series::Occurrences.new(series), now), Array(except), now)
+    end
+
+    # A single time taken.
+    TimeWanted = Struct.new(:starts_at, :ends_at) do
+      def lessons(scope)
+        scope.where("starts_at < ? AND ends_at > ?", ends_at, starts_at)
+             .select { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
+      end
+
+      def reschedules(scope)
+        scope.where("new_starts_at < ? AND new_ends_at > ?", ends_at, starts_at)
+             .select { Overlap.overlaps?(_1.new_starts_at, _1.new_ends_at, starts_at, ends_at) }
+      end
+
+      # The other series' week that wants the time, or nil.
+      def week_of(occurrences)
+        Series::Clash.week_at(occurrences, starts_at, ends_at)
+      end
+    end
+
+    # Every week of a series from now on.
+    SeriesWanted = Struct.new(:occurrences, :now) do
+      def lessons(scope)
+        scope.where("ends_at > ?", now).select { Series::Clash.week_at(occurrences, _1.starts_at, _1.ends_at) }
+      end
+
+      def reschedules(scope)
+        scope.where("new_ends_at > ?", now).select { Series::Clash.week_at(occurrences, _1.new_starts_at, _1.new_ends_at) }
+      end
+
+      def week_of(other)
+        Series::Clash.first_shared_week(occurrences, other, from: now)
+      end
+    end
+
+    def self.decline(coach_profile, wanted, except, now)
       CoachLock.with(coach_profile) do
-        told = bookings(coach_profile, starts_at, ends_at, except, now) +
-               series(coach_profile, starts_at, ends_at, except, now) +
-               reschedules(coach_profile, starts_at, ends_at, except, now) +
-               lesson_links(coach_profile, starts_at, ends_at, except, now)
+        told = bookings(coach_profile, wanted, except, now) +
+               series(coach_profile, wanted, except, now) +
+               reschedules(coach_profile, wanted, except, now) +
+               lesson_links(coach_profile, wanted, except, now)
         told.uniq
       end
     end
 
-    def self.bookings(coach_profile, starts_at, ends_at, except, now)
-      overlapping(Coach::Requests.waiting_bookings(coach_profile), starts_at, ends_at, except).map do |lesson|
+    def self.bookings(coach_profile, wanted, except, now)
+      overlapping(Coach::Requests.waiting_bookings(coach_profile), wanted, except).map do |lesson|
         close(lesson, "declined", now)
         tell(lesson.payer, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at)
         lesson.learner.name
       end
     end
 
-    def self.series(coach_profile, starts_at, ends_at, except, now)
+    def self.series(coach_profile, wanted, except, now)
       Coach::Requests.waiting_series(coach_profile).includes(:learner, :payer, :series_periods, :series_weeks).filter_map do |series|
         next if except.include?(series)
 
-        occurrence = Series::Occurrences.new(series).at(starts_at, ends_at)
-        next unless occurrence && occurrence.status != "skipped"
+        occurrence = wanted.week_of(Series::Occurrences.new(series))
+        next unless occurrence
 
         series.update!(status: "declined")
         series.lessons.waiting_for_coach.each { close(_1, "declined", now) }
@@ -47,11 +89,10 @@ module Requests
       end
     end
 
-    def self.reschedules(coach_profile, starts_at, ends_at, except, now)
-      Coach::Requests.waiting_reschedules_all_sides(coach_profile)
-                     .where("new_starts_at < ? AND new_ends_at > ?", ends_at, starts_at)
-                     .includes(lesson: %i[learner payer]).filter_map do |request|
-        next if except.include?(request) || !Overlap.overlaps?(request.new_starts_at, request.new_ends_at, starts_at, ends_at)
+    def self.reschedules(coach_profile, wanted, except, now)
+      scope = Coach::Requests.waiting_reschedules_all_sides(coach_profile).includes(lesson: %i[learner payer])
+      wanted.reschedules(scope).filter_map do |request|
+        next if except.include?(request)
 
         request.update!(status: "declined", answered_at: now)
         coach_proposal = request.requested_by_id == coach_profile.user_id
@@ -61,17 +102,16 @@ module Requests
       end
     end
 
-    def self.lesson_links(coach_profile, starts_at, ends_at, except, now)
-      overlapping(Lesson.where(coach_profile: coach_profile, status: "waiting_for_student"), starts_at, ends_at, except).map do |lesson|
+    def self.lesson_links(coach_profile, wanted, except, now)
+      overlapping(Lesson.where(coach_profile: coach_profile, status: "waiting_for_student"), wanted, except).map do |lesson|
         close(lesson, "cancelled", now)
         tell(lesson.payer, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at)
         lesson.learner.name
       end
     end
 
-    def self.overlapping(lessons, starts_at, ends_at, except)
-      lessons.where("starts_at < ? AND ends_at > ?", ends_at, starts_at).includes(:learner, :payer)
-             .select { !except.include?(_1) && Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
+    def self.overlapping(lessons, wanted, except)
+      wanted.lessons(lessons.includes(:learner, :payer)).reject { except.include?(_1) }
     end
 
     def self.close(lesson, status, now)
@@ -85,6 +125,6 @@ module Requests
                     data: { starts_at: starts_at.in_time_zone.iso8601, ends_at: ends_at.in_time_zone.iso8601 })
     end
 
-    private_class_method :bookings, :series, :reschedules, :lesson_links, :overlapping, :close, :tell
+    private_class_method :decline, :bookings, :series, :reschedules, :lesson_links, :overlapping, :close, :tell
   end
 end

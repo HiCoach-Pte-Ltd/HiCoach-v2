@@ -49,6 +49,23 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [ "Sarah Koh" ], entry("Marcus Tan")[:also_requested_by]
   end
 
+  test "two series requests compete in a later week even when neither's first time meets the other" do
+    SeriesWeek.create!(recurring_series: recurring_series(:sarah_koh_wednesdays), usual_starts_at: t("2026-12-23 19:00"),
+                       status: "skipped", reason: "holiday")
+    recurring_series(:sarah_koh_wednesdays).dup.tap do
+      _1.update!(learner: learners(:marcus), payer: users(:marcus), starts_on: Date.new(2026, 12, 23), start_minute: 19 * 60 + 30)
+    end
+    assert_equal [ "Marcus Tan" ], entry("Sarah Koh")[:also_requested_by]
+    assert_equal [ "Sarah Koh" ], entry("Marcus Tan")[:also_requested_by]
+  end
+
+  test "two series requests on different days do not compete" do
+    recurring_series(:sarah_koh_wednesdays).dup.tap do
+      _1.update!(learner: learners(:marcus), payer: users(:marcus), weekday: 4, starts_on: Date.new(2026, 12, 17))
+    end
+    assert_equal [], entry("Sarah Koh")[:also_requested_by]
+  end
+
   test "a request before the series request starts does not compete with it" do
     create_request(learner: :marcus, starts_at: t("2026-12-09 19:00"), ends_at: t("2026-12-09 20:00"))
     assert_equal [], entry("Sarah Koh")[:also_requested_by]

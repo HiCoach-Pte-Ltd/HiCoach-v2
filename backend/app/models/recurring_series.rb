@@ -27,4 +27,9 @@ class RecurringSeries < ApplicationRecord
   def first_starts_at
     starts_on.in_time_zone + start_minute.minutes
   end
+
+  # The coach answers a series request by its first lesson's deadline, the booking rule (Lesson.answer_by_for).
+  def answer_by
+    Lesson.answer_by_for(first_starts_at, asked_at: created_at)
+  end
 end

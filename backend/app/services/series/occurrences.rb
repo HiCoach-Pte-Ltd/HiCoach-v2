@@ -35,6 +35,14 @@ module Series
         .min_by { _1.status == "skipped" ? 1 : 0 }
     end
 
+    # The last date anything changes the weekly pattern: the first week, a period's ends, a week
+    # change. After it each week is the one before plus 7 days.
+    def settled_on
+      dates = [ first_usual_date ] + periods.flat_map { [ _1.from_on, _1.until_on ] }.compact +
+              weeks.values.flat_map { [ _1.usual_starts_at, _1.starts_at ] }.compact.map { _1.in_time_zone.to_date }
+      dates.max
+    end
+
     # The occurrence known by this usual start, or nil when it is not one of the series' weeks.
     def for_usual(usual_starts_at)
       date = usual_starts_at.in_time_zone.to_date
