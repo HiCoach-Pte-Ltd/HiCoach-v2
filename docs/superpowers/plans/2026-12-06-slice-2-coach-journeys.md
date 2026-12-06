@@ -46,11 +46,12 @@ Joshua answered every question in the first version of this plan, and then the f
 | Reschedule-pick | Lisa gets the new time to accept. Until she does, Chloe's lesson stays at Sat 12 Dec, 11:00 am. | Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays at Sat 12 Dec, 11:00 am. |
 | Reschedule-sent | If she declines or doesn't answer in time, … | If Lisa declines or doesn't answer in time, … |
 
-## Open question (does not block slice 2)
+## Open questions (do not block slice 2)
 
-The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 2026" above), except this one; Joshua has asked for an explanation first.
+The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 2026" above), except the first; Joshua has asked for an explanation first. The second came up in the Task 2 review.
 
 1. **Lesson links for a held time more than 4 weeks ahead.** The rule says to move or cancel that week's series lesson first, but lessons beyond 4 weeks are not created yet, so there is nothing to move. This affects the lesson-link slice, not this one: this slice builds the hold check and its message. **Recommended:** the coach can't send the link until that week's lesson exists (the refusal says when: "Ravi Nair's Mon 18 Jan lesson can be moved from Mon 21 Dec."). Or (b) the coach can skip a future series week from the series screen.
+2. **A lesson whose price is S$0** (a S$0 rate, or a 100% promo code later) **cancelled for weather, or by the student before the window.** The rules as written give the lesson's length back as credit and, inside the window, allow a waiver, so the cancel sheet says "Priya isn't charged and gets 1 credit hour to book with you again." **Recommended:** no: a free lesson stays free, with no credit back and nothing to waive. If Joshua agrees, `Cancellations::Rules` (and so `Waivable`) changes, not just the wording.
 
 ## Calls made in this plan (open to Joshua's correction)
 
@@ -98,7 +99,8 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   | Cancel sheet, Weather, part credit and part card | "Priya's 1 credit for the lesson is used and the card is charged S$40. Priya gets 1.5 credit hours to book with you again." |
   | Cancel sheet, The student asked, credits (or part credit and part card) | before the window: "Lisa's 1 credit for the lesson is used, and Lisa gets the lesson back as 1 credit hour with you." / "Priya's 1 credit for the lesson is used and the card is charged S$40. Priya gets the lesson back as 1.5 credit hours with you."; inside it: "Lisa's 1 credit for the lesson is used: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards." |
   | Cancel sheet, any other charged cancellation (fallback; no journey in this slice reaches it) | "Priya is charged S$80." (credits: "Lisa's 1 credit for the lesson is used.") |
-  | Cancel sheet, a charge that comes to S$0 (no credit, nothing on the card) | "Priya isn't charged." |
+  | Cancel sheet, a charge that comes to S$0 (no credit, nothing on the card; see open question 2) | Weather: "Priya isn't charged and gets 1 credit hour to book with you again." / The student asked, before the window: "Priya isn't charged and gets the lesson back as 1 credit hour with you." / inside the window: "Priya isn't charged: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards." (just "Priya isn't charged." if nothing could be waived) / any other charged reason: "Priya isn't charged." |
+  | Cancel sheet, more than 1 credit | the verb agrees: "Marcus's 1.5 credits for the lesson are used, and Marcus gets 1.5 credit hours to book with you again." / "Marcus isn't charged. 1.5 credits go back to Marcus's credits." |
   | Cancel sheet, Weather, penalty line | "No penalty point: weather cancellations don't count." only when the lesson is less than 24 hours away (no point would apply otherwise); "The student asked" has no penalty line |
   | Credit amounts | `Copy.credits` / `Copy.credit_hours` show up to 2 decimals, singular up to 1: "0.75 credit", "1 credit hour", "1.5 credit hours"; 5 minutes would read "0.08 credit" (see "Calls made") |
   | Cancel sheet, title for a series lesson | "Cancel which lessons?" with "This lesson only" / "This and all later lessons" |

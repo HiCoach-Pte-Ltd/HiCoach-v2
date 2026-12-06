@@ -25,6 +25,11 @@ module Copy
     "#{number(minutes)} #{plural?(minutes) ? 'credits' : 'credit'}"
   end
 
+  # The verb form that agrees with an amount of credit: credit_verb(90, "is", "are") -> "are".
+  def self.credit_verb(minutes, singular, plural)
+    plural?(minutes) ? plural : singular
+  end
+
   # 60 -> "1 credit hour", 90 -> "1.5 credit hours".
   def self.credit_hours(minutes)
     "#{number(minutes)} #{plural?(minutes) ? 'credit hours' : 'credit hour'}"

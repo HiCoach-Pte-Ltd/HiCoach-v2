@@ -8,7 +8,9 @@ module Waivable
   WAIVABLE_FOR = 14.days
 
   included do
-    # A waiver is one of the waiver steps: 5-minute steps, never past the most allowed.
+    # A waiver is one of the waiver steps: 5-minute steps, never past the most allowed. The check
+    # re-reads the lesson's length and the rules on every save, so moving a cancelled lesson's times
+    # could make a waived cancellation invalid; cancelled lessons don't move.
     validate :waived_minutes_is_a_step, if: -> { waived_minutes.present? }
   end
 

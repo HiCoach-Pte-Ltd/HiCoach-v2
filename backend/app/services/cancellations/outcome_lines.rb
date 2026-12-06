@@ -22,31 +22,36 @@ module Cancellations
     private
 
     def money_line
-      return not_charged_line unless @decision.charged && charge_clause
+      return not_charged_line unless @decision.charged
 
       case @decision.reason
       when "weather"
         with_credit_back("#{Copy.credit_hours(@decision.credit_back_minutes)} to book with you again")
       when "student"
-        if @decision.inside_window
+        if !@decision.inside_window
+          with_credit_back("the lesson back as #{Copy.credit_hours(@decision.credit_back_minutes)} with you")
+        elsif waivable?
           "#{charge_clause}: the lesson is inside your #{@lesson.cancellation_window_hours}-hour " \
             "cancellation window. You can waive some or all of it afterwards."
         else
-          with_credit_back("the lesson back as #{Copy.credit_hours(@decision.credit_back_minutes)} with you")
+          "#{charge_clause}."
         end
       else
         "#{charge_clause}."
       end
     end
 
-    # What the charge uses: "Priya is charged S$80", "Lisa's 1 credit for the lesson is used", or
-    # "Priya's 1 credit for the lesson is used and the card is charged S$40"; nil when it comes to S$0.
+    # What the charge uses: "Priya is charged S$80", "Lisa's 1 credit for the lesson is used",
+    # "Priya's 1 credit for the lesson is used and the card is charged S$40", or, when it comes to S$0,
+    # "Priya isn't charged" (the rules may still give credit back, which the caller adds).
     def charge_clause
-      credits = "#{@payer}'s #{Copy.credits(@payment.credit_minutes)} for the lesson is used" if @payment.credit_minutes.positive?
+      credits = "#{@payer}'s #{Copy.credits(@payment.credit_minutes)} for the lesson " \
+                "#{Copy.credit_verb(@payment.credit_minutes, 'is', 'are')} used" if @payment.credit_minutes.positive?
       card = Copy.money(@payment.card_cents) if @payment.card_cents.positive?
       if credits && card then "#{credits} and the card is charged #{card}"
       elsif credits then credits
       elsif card then "#{@payer} is charged #{card}"
+      else "#{@payer} isn't charged"
       end
     end
 
@@ -58,13 +63,20 @@ module Cancellations
       end
     end
 
+    # Whether a waiver could still give something back (the same sum as Waivable#waivable_max_minutes).
+    def waivable?
+      @lesson.duration_minutes - @decision.credit_back_minutes > 0
+    end
+
     # "Priya isn't charged." then what happens to the card and to the reserved credits.
     def not_charged_line
       parts = [ "#{@payer} isn't charged." ]
       if @payment.card_cents.positive?
         parts << (@payment.hold_placed? ? "The #{Copy.money(@payment.card_cents)} hold on the card is released." : "Nothing is taken from the card.")
       end
-      parts << "#{Copy.credits(@payment.credit_minutes)} goes back to #{@payer}'s credits." if @payment.credit_minutes.positive?
+      if @payment.credit_minutes.positive?
+        parts << "#{Copy.credits(@payment.credit_minutes)} #{Copy.credit_verb(@payment.credit_minutes, 'goes', 'go')} back to #{@payer}'s credits."
+      end
       parts.join(" ")
     end
 

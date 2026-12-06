@@ -52,4 +52,9 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal "That lesson isn't in your schedule.", Copy.refusal("not_found")
     assert_raises(KeyError) { Copy.refusal("no_such_code") }
   end
+
+  test "a verb agrees with an amount of credit" do
+    assert_equal [ "is", "is", "are", "are" ], [ 45, 60, 90, 120 ].map { Copy.credit_verb(_1, "is", "are") }
+    assert_equal "go", Copy.credit_verb(90, "goes", "go")
+  end
 end

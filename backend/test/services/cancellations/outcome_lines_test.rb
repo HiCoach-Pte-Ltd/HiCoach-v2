@@ -110,10 +110,44 @@ module Cancellations
                    "cancellation window. You can waive some or all of it afterwards.", lines_for(l, "coach_student_asked").first
     end
 
-    test "a charge of S$0 reads as not charged" do
-      l = create_confirmed(learner: :priya, starts_at: t("2026-12-13 12:00"), ends_at: t("2026-12-13 13:00"), rate_cents: 0)
-      assert_equal [ "Priya isn't charged." ], lines_for(l, "coach_weather")
-      assert_equal "Priya isn't charged.", lines_for(l, "coach_student_asked").first
+    # Priya, Sun 13 Dec 12:00 - 1:00 pm, at a rate of S$0: nothing comes off the card or credits.
+    def free_lesson(starts_at: t("2026-12-13 12:00"))
+      create_confirmed(learner: :priya, starts_at: starts_at, ends_at: starts_at + 1.hour, rate_cents: 0)
+    end
+
+    test "a charge of S$0, weather: not charged, and the credit the rules give back is said" do
+      assert_equal [ "Priya isn't charged and gets 1 credit hour to book with you again." ], lines_for(free_lesson, "coach_weather")
+    end
+
+    test "a charge of S$0, the student asked before the window: not charged, the lesson back as credit" do
+      assert_equal [ "Priya isn't charged and gets the lesson back as 1 credit hour with you." ], lines_for(free_lesson, "coach_student_asked")
+    end
+
+    test "a charge of S$0, the student asked inside the window: not charged, and it can still be waived" do
+      assert_equal [ "Priya isn't charged: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards." ],
+                   lines_for(free_lesson(starts_at: t("2026-12-12 18:00")), "coach_student_asked")
+    end
+
+    test "a charge of S$0 for a reason the cancel sheet doesn't offer: just not charged" do
+      l = free_lesson
+      decision = Cancellations::Rules::Decision.new(reason: "student_holiday", inside_window: true, within_24_hours: false, charged: true,
+                                                    reserved_credits_returned: false, credit_back_minutes: 0, penalty_reason: nil)
+      assert_equal [ "Priya isn't charged." ], Cancellations::OutcomeLines.for(lesson: l, decision: decision, payment: Lessons::Payment.new(l, now: now),
+                                                                               coach_connected: false, student_connected: false)
+    end
+
+    # Marcus, Sun 13 Dec 12:00 - 1:30 pm, paid fully with 1.5 credits.
+    def ninety_minutes_of_credits
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-13 12:00"), ends_at: t("2026-12-13 13:30"), reserved_credit_minutes: 90)
+    end
+
+    test "more than 1 credit takes a plural verb: weather" do
+      assert_equal "Marcus's 1.5 credits for the lesson are used, and Marcus gets 1.5 credit hours to book with you again.",
+                   lines_for(ninety_minutes_of_credits, "coach_weather").first
+    end
+
+    test "more than 1 credit takes a plural verb: Other" do
+      assert_equal [ "Marcus isn't charged. 1.5 credits go back to Marcus's credits." ], lines_for(ninety_minutes_of_credits, "coach_other")
     end
 
     test "credits and card together" do
