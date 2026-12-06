@@ -7,7 +7,9 @@ module Coach
   #   series   a time an active series holds beyond its created lessons (Series::Holds, named)
   #   busy     Google Calendar busy time (while a calendar is connected)
   #   holiday  one of the coach's holidays (whole days)
-  #   current  the lesson being moved (ignore_lesson, named)
+  #   current  the lesson being moved, at its exact current time (ignore_lesson, named); any other
+  #            slot ignores it, since that time is free once it moves (a 90-minute lesson can move an
+  #            hour earlier or later)
   # A request waiting for the coach takes nothing (spec: it does not block its time). Travel time and
   # minimum notice are not applied: their settings don't exist yet (defaults 0 and none).
   class FreeSlots
@@ -33,11 +35,11 @@ module Coach
 
     # Whether the time, at any minute and of any length, could be had: on this date, inside one block
     # of the weekly hours, not started, and nothing that takes a slot overlaps it (the same rules as
-    # the slots; the lesson being moved takes its own time, as `current`).
+    # the slots; the lesson being moved takes only its exact current time, as `current`).
     def free?(starts_at, ends_at)
       raise ArgumentError, "#{starts_at} is not on #{@date}" unless starts_at.in_time_zone.to_date == @date
       return false unless starts_at < ends_at && starts_at > @now
-      return false unless @diary.hours_on(@date).any? { |from, to| at(from) <= starts_at && ends_at <= at(to) }
+      return false unless fits_in_one_block?(@diary.hours_on(@date), starts_at, ends_at)
 
       state_of(starts_at, ends_at).first == "free"
     end
@@ -49,10 +51,12 @@ module Coach
 
     # Every on-the-hour start whose whole length fits in one block, not started, earliest first.
     def slot_times(blocks)
-      blocks.flat_map do |from, to|
-        first = (from + 59) / 60 * 60
-        (first..(to - @length)).step(60).map { at(_1) }
-      end.uniq.select { _1 > @now }.sort
+      blocks.flat_map { |from, to| ((from + 59) / 60 * 60).step(to - 1, 60).map { at(_1) } }
+            .uniq.select { _1 > @now && fits_in_one_block?(blocks, _1, _1 + @length.minutes) }.sort
+    end
+
+    def fits_in_one_block?(blocks, starts_at, ends_at)
+      blocks.any? { |from, to| at(from) <= starts_at && ends_at <= at(to) }
     end
 
     def slot(starts_at, ends_at)
@@ -64,8 +68,8 @@ module Coach
       return [ "holiday", nil ] if @diary.holiday_on?(@date)
 
       lessons = @diary.lessons_overlapping(starts_at, ends_at)
-      current, others = lessons.partition { @ignore_lesson && _1.id == @ignore_lesson.id }
-      return [ "current", current.first.learner.name ] if current.any?
+      moving, others = lessons.partition { @ignore_lesson && _1.id == @ignore_lesson.id }
+      return [ "current", moving.first.learner.name ] if moving.any? { _1.starts_at == starts_at }
       return [ "lesson", others.first.learner.name ] if others.any?
 
       holder = @diary.holder(starts_at, ends_at)

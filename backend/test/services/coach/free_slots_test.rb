@@ -63,6 +63,42 @@ module Coach
       assert_equal [ "lesson", "Chloe" ], slot(Date.new(2026, 12, 12), "2026-12-12T11:00:00+08:00").values_at(:state, :learner_name)
     end
 
+    # A 90-minute lesson on Sat 19 Dec, 8:00 to 9:30 am (Saturday hours 7:00 am to 12:00 pm).
+    def ninety_minutes = create_confirmed(learner: :marcus, starts_at: t("2026-12-19 08:00"), ends_at: t("2026-12-19 09:30"))
+
+    test "the lesson being moved frees its own time: an hour earlier or later is offered" do
+      lesson = ninety_minutes
+      s = slots(Date.new(2026, 12, 19), length: 90, ignore_lesson: lesson)
+      assert_equal [ [ "2026-12-19T07:00:00+08:00", "free" ], [ "2026-12-19T08:00:00+08:00", "current" ],
+                     [ "2026-12-19T09:00:00+08:00", "free" ] ],
+                   s.first(3).map { _1.values_at(:starts_at, :state) }
+      assert_equal "Marcus Tan", s[1][:learner_name]
+    end
+
+    test "the lesson being moved takes only its exact time for free?" do
+      lesson = ninety_minutes
+      assert free?(t("2026-12-19 07:00"), t("2026-12-19 08:30"), ignore_lesson: lesson)
+      assert free?(t("2026-12-19 08:30"), t("2026-12-19 10:00"), ignore_lesson: lesson)
+      refute free?(t("2026-12-19 08:00"), t("2026-12-19 09:30"), ignore_lesson: lesson)
+      refute free?(t("2026-12-19 07:00"), t("2026-12-19 08:30"))   # not moving it: the lesson takes its time
+    end
+
+    test "another lesson still takes a slot the moved lesson also overlaps" do
+      lesson = ninety_minutes
+      create_confirmed(learner: :priya, starts_at: t("2026-12-19 10:00"), ends_at: t("2026-12-19 11:00"))
+      assert_equal [ "lesson", "Priya Lim" ], slot(Date.new(2026, 12, 19), "2026-12-19T09:00:00+08:00", length: 90, ignore_lesson: lesson).values_at(:state, :learner_name)
+    end
+
+    test "moving a 90-minute lesson an hour either way can be sent and is suggested" do
+      lesson = ninety_minutes
+      assert RescheduleOptions.offered?(coach, lesson, t("2026-12-19 07:00"), now: now)
+      assert RescheduleOptions.offered?(coach, lesson, t("2026-12-19 09:00"), now: now)
+      refute RescheduleOptions.offered?(coach, lesson, t("2026-12-19 08:00"), now: now)
+      s = Suggestions::OtherTimes.new(coach, starts_at: t("2026-12-19 08:00"), ends_at: t("2026-12-19 09:30"),
+                                             dates: [ Date.new(2026, 12, 19) ], now: now, ignore_lesson: lesson).call
+      assert_equal [ t("2026-12-19 07:00"), t("2026-12-19 09:00") ], s.map(&:starts_at).first(2)
+    end
+
     test "a lesson link waiting for the student takes its slot; cancelled and declined lessons do not" do
       create_confirmed(learner: :marcus, starts_at: t("2026-12-13 07:00"), ends_at: t("2026-12-13 08:00"), status: "waiting_for_student")
       create_confirmed(learner: :priya, starts_at: t("2026-12-13 09:00"), ends_at: t("2026-12-13 10:00"), status: "cancelled")
