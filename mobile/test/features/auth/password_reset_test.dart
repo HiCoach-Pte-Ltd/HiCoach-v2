@@ -245,7 +245,7 @@ void main() {
       expect(app.container.read(routerProvider).state.uri.path, Routes.home);
     });
 
-    _test('invalid_code shows the API message and stays', (t) async {
+    _test('invalid_code shows the API message and clears the code', (t) async {
       final app = TestApp(
         reply: _api(
           reset: () => jsonReply(422, {
@@ -260,8 +260,36 @@ void main() {
 
       expect(find.text(_invalidCode), findsOneWidget);
       expect(find.text('Enter your code'), findsOneWidget);
-      expect(_primary(t, 'Save and sign in').onPressed, isNotNull);
+      final fields = t.widgetList<TextField>(find.byType(TextField)).toList();
+      expect(fields[0].controller!.text, isEmpty);
+      expect(fields[1].controller!.text, 'new-secret-1');
+      expect(_primary(t, 'Save and sign in').onPressed, isNull);
       expect(await app.tokens.read(), isNull);
+
+      await t.enterText(find.byType(TextField).at(0), '123456');
+      await t.pump();
+      expect(_primary(t, 'Save and sign in').onPressed, isNotNull);
+    });
+
+    _test('too many tries shows the API message on both screens', (t) async {
+      const message = 'Too many tries. Try again in 15 minutes.';
+      ResponseBody tooMany() => jsonReply(429, {
+        'error': {'code': 'too_many_requests', 'message': message},
+      });
+      final app = TestApp(reply: _api(reset: tooMany));
+      await _openCodeScreen(t, app);
+      await _fillCode(t, '123456', 'new-secret-1');
+      await t.tap(find.text('Save and sign in'));
+      await t.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+
+      final app2 = TestApp(reply: _api(code: tooMany));
+      await app2.pump(t);
+      await _openFromEmailSignIn(t, email: 'daniel@example.sg');
+      await t.tap(find.text('Send code'));
+      await t.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('Reset your password'), findsOneWidget);
     });
 
     _test('a password the API refuses shows its message', (t) async {
@@ -278,6 +306,11 @@ void main() {
       await t.tap(find.text('Save and sign in'));
       await t.pumpAndSettle();
       expect(find.text(message), findsOneWidget);
+      expect(
+        t.widget<TextField>(find.byType(TextField).at(0)).controller!.text,
+        '123456',
+        reason: 'the code is still good',
+      );
     });
 
     _test('other errors show the generic message', (t) async {

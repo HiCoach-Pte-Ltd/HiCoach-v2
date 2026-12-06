@@ -25,11 +25,7 @@ class PasswordResetCodeTest < ActiveSupport::TestCase
     assert_not_equal PasswordResetCode.digest(users(:daniel).id, "123456"), PasswordResetCode.digest(users(:lisa).id, "123456")
   end
 
-  test "a sealed code reads back for 15 minutes only" do
-    sealed = PasswordResetCode.seal("123456")
-    assert_not_includes sealed, "123456"
-    assert_equal "123456", PasswordResetCode.unseal(sealed)
-    travel(16.minutes) { assert_nil PasswordResetCode.unseal(sealed) }
-    assert_nil PasswordResetCode.unseal("rubbish")
+  test "codes are six digits, leading zeros kept" do
+    100.times { assert_match(/\A\d{6}\z/, PasswordResetCode.generate) }
   end
 end

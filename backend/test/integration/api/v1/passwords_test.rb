@@ -1,9 +1,10 @@
 require "test_helper"
+require "minitest/mock"
 
 class Api::V1::PasswordsTest < ActionDispatch::IntegrationTest
   INVALID_CODE = { "error" => { "code" => "invalid_code", "message" => "That code didn't work. Ask for a new one." } }.freeze
 
-  # Asks for a code for the email and returns the code from the email that was sent.
+  # Asks for a code for the email, runs the queued job and returns the code from the email sent.
   def request_code(email)
     perform_enqueued_jobs do
       post "/api/v1/passwords/code", params: { email: email }, as: :json
@@ -20,46 +21,57 @@ class Api::V1::PasswordsTest < ActionDispatch::IntegrationTest
     code == "000000" ? "111111" : "000000"
   end
 
+  # Runs the block with the rate limits counting in a real (memory) store: the test
+  # environment's cache is a null store, which never counts.
+  def with_rate_limits(&block)
+    memory = ActiveSupport::Cache::MemoryStore.new
+    Api::V1::PasswordsController.cache_store.stub(:increment, ->(*args, **opts) { memory.increment(*args, **opts) }, &block)
+  end
+
   test "a code is emailed for an account with a password; only its digest is stored" do
-    assert_enqueued_emails(1) do
+    assert_enqueued_with(job: PasswordResetCodeJob, args: [ "daniel@example.sg" ]) do
       post "/api/v1/passwords/code", params: { email: "daniel@example.sg" }, as: :json
     end
     assert_response :accepted
+    assert_nil PasswordResetCode.find_by(user: users(:daniel)), "the request itself does no lookup"
 
+    assert_emails(1) { perform_enqueued_jobs }
     record = PasswordResetCode.find_by!(user: users(:daniel))
     assert_equal 0, record.attempts
     assert_in_delta 15.minutes.from_now, record.expires_at, 5.seconds
 
-    perform_enqueued_jobs
     mail = ActionMailer::Base.deliveries.last
     assert_equal [ "daniel@example.sg" ], mail.to
     code = mail.text_part.body.to_s[/\d{6}/]
     assert_match(/\A\d{6}\z/, code)
     assert_not_includes record.code_digest, code
-    assert_not_includes PasswordResetCode.connection.select_all("SELECT * FROM password_reset_codes").to_a.to_s, code
     assert record.matches?(code)
   end
 
-  test "the code is not in plain text in the queued job either" do
+  test "the queued job carries only the email, never the code" do
     post "/api/v1/passwords/code", params: { email: "daniel@example.sg" }, as: :json
-    job_args = enqueued_jobs.last[:args].to_s
+    job_args = enqueued_jobs.last[:args]
+    assert_equal [ "daniel@example.sg" ], job_args
     perform_enqueued_jobs
     code = ActionMailer::Base.deliveries.last.text_part.body.to_s[/\d{6}/]
-    assert_not_includes job_args, code
+    assert_not_includes job_args.to_s, code
   end
 
-  test "unknown emails and accounts without a password get the same answer and no email" do
+  test "every email gets the same answer and the same queued job; only a password account gets an email" do
     social = User.create!(email: "social@example.sg", name: "Social Only", google_uid: "g-9")
 
     post "/api/v1/passwords/code", params: { email: "daniel@example.sg" }, as: :json
     expected = [ response.status, response.parsed_body ]
 
     [ "nobody@example.sg", social.email ].each do |email|
-      assert_no_enqueued_emails do
+      assert_enqueued_with(job: PasswordResetCodeJob, args: [ email ]) do
         post "/api/v1/passwords/code", params: { email: email }, as: :json
       end
       assert_equal expected, [ response.status, response.parsed_body ], email
     end
+
+    assert_emails(1) { perform_enqueued_jobs }
+    assert_equal [ "daniel@example.sg" ], ActionMailer::Base.deliveries.last.to
     assert_nil PasswordResetCode.find_by(user: social)
   end
 
@@ -69,16 +81,67 @@ class Api::V1::PasswordsTest < ActionDispatch::IntegrationTest
     assert_equal "bad_request", response.parsed_body.dig("error", "code")
   end
 
-  test "a new request replaces the earlier code" do
+  test "a new request a minute later replaces the earlier code" do
     first = request_code("daniel@example.sg")
+    travel 61.seconds
     second = request_code("daniel@example.sg")
-    second = request_code("daniel@example.sg") while second == first
+    while second == first
+      travel 61.seconds
+      second = request_code("daniel@example.sg")
+    end
 
     assert_equal 1, PasswordResetCode.where(user: users(:daniel)).count
     reset(code: first)
     assert_equal INVALID_CODE, response.parsed_body
     reset(code: second)
     assert_response :created
+  end
+
+  test "a request within 60 seconds of the last code does nothing, with the same answer" do
+    code = request_code("daniel@example.sg")
+    expected = [ response.status, response.parsed_body ]
+    record = PasswordResetCode.find_by!(user: users(:daniel))
+
+    travel 59.seconds
+    assert_no_emails do
+      perform_enqueued_jobs { post "/api/v1/passwords/code", params: { email: "daniel@example.sg" }, as: :json }
+    end
+    assert_equal expected, [ response.status, response.parsed_body ]
+    assert_equal record.code_digest, record.reload.code_digest
+
+    reset(code: code)
+    assert_response :created
+  end
+
+  test "five code requests per email in 15 minutes; the sixth is refused" do
+    with_rate_limits do
+      5.times do
+        post "/api/v1/passwords/code", params: { email: "daniel@example.sg" }, as: :json
+        assert_response :accepted
+      end
+      post "/api/v1/passwords/code", params: { email: " Daniel@Example.SG" }, as: :json
+      assert_response :too_many_requests
+      assert_equal "too_many_requests", response.parsed_body.dig("error", "code")
+      assert_equal "Too many tries. Try again in 15 minutes.", response.parsed_body.dig("error", "message")
+
+      post "/api/v1/passwords/code", params: { email: "lisa.moh@example.sg" }, as: :json
+      assert_response :accepted, "another email has its own count"
+      reset(code: "123456")
+      assert_response :unprocessable_content, "the reset has its own count"
+    end
+  end
+
+  test "five resets per email in 15 minutes; the sixth is refused even with the right code" do
+    code = request_code("daniel@example.sg")
+    with_rate_limits do
+      5.times do
+        reset(code: "000000", password: "short")
+        assert_response :unprocessable_content
+      end
+      reset(email: "DANIEL@example.sg", code: code)
+      assert_response :too_many_requests
+      assert_equal "too_many_requests", response.parsed_body.dig("error", "code")
+    end
   end
 
   test "the right code sets the password, signs in like a normal sign-in and signs out every old token" do

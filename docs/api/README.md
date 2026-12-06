@@ -37,6 +37,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from` |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
+| 429 | `too_many_requests` | Password reset: more than 5 requests to the same endpoint for the same email within 15 minutes |
 | 503 | `provider_unavailable` | Google's or Apple's keys could not be fetched; try again shortly |
 
 ## Endpoints
@@ -101,19 +102,20 @@ Forgotten password, step 1: emails a 6-digit code. No sign-in is needed.
 
 Body: `{"email": "..."}` (matched ignoring case and spaces)
 
-Always `202` `{}`, whatever the email, so the answer never says whether an account exists. Only an account with a password gets an email (subject "Your HiCoach code"); an unknown email and an account that signs in only with Google or Apple get nothing. The code works for 15 minutes and for at most 5 wrong tries. Asking again replaces the earlier code. `400 bad_request` without `email`.
+Always `202` `{}`, whatever the email, so the answer never says whether an account exists. Only an account with a password gets an email (subject "Your HiCoach code"); an unknown email and an account that signs in only with Google or Apple get nothing. The email is sent from a background job, a few seconds later. The code works for 15 minutes and for at most 5 wrong tries. Asking again replaces the earlier code, but at most once a minute: a request within 60 seconds of the last code makes no new code and sends no email (the answer is still `202`). `400 bad_request` without `email`; `429 too_many_requests` after 5 requests for the same email within 15 minutes.
 
 ### POST /api/v1/passwords/reset
 
 Forgotten password, step 2: sets the new password and signs in.
 
-Body: `{"email": "...", "code": "123456", "password": "<new password>"}`
+Body: `{"email": "...", "code": "012345", "password": "<new password>"}`. `code` is a **string** of 6 digits; send it as typed, since a number would lose leading zeros.
 
 `201` `{"token": "...", "user": {...}}`, exactly like `POST /api/v1/sessions`. The code is used up, and every earlier sign-in token of the account stops working (every device is signed out). Errors:
 
 - `422 invalid_password`: the password is not 6 to 128 characters. Checked first; the code is not touched and stays usable.
 - `422 invalid_code`, message "That code didn't work. Ask for a new one.": no such account, no code, a wrong code (each one counts as a wrong try), an expired code, or a code that has had 5 wrong tries (it then fails even when right).
 - `400 bad_request` without `email` or `code`.
+- `429 too_many_requests`, message "Too many tries. Try again in 15 minutes.": more than 5 resets for the same email within 15 minutes (counted separately from code requests), even with the right code.
 
 ### GET /api/v1/me
 

@@ -67,10 +67,15 @@ class _ResetCodeScreenState extends ConsumerState<ResetCodeScreen> {
     try {
       await call();
     } on ApiError catch (e) {
+      // A code that didn't work is no use: clear it for the next one.
+      if (e.code == 'invalid_code') _code.clear();
       error = switch (e.code) {
-        // The API's own words: "That code didn't work. Ask for a new one."
-        // and the password rule.
-        'invalid_code' || 'invalid_password' || 'network_error' => e.message,
+        // The API's own words: "That code didn't work. Ask for a new one.",
+        // the password rule and "Too many tries. Try again in 15 minutes."
+        'invalid_code' ||
+        'invalid_password' ||
+        'too_many_requests' ||
+        'network_error' => e.message,
         _ => 'Something went wrong. Try again.',
       };
     } on Object {

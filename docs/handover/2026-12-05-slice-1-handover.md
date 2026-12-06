@@ -305,20 +305,28 @@ compares earned so far, after the fee; the fee is rounded up to the cent per pay
 6. For the Cloud Run deploy task (before any public deploy): rate limiting on the sign-in endpoints,
    boot-time checks for the required environment variables, timeouts on Apple and Google key fetches,
    and pruning of expired sign-in tokens. The rate limit must cover `POST /api/v1/sessions/google` with a
-   `password` (it checks the same password) as well as `POST /api/v1/sessions`, and both password reset
-   endpoints, `POST /api/v1/passwords/code` and `POST /api/v1/passwords/reset`, per IP and per email (the
-   code endpoint sends email, and the reset endpoint's 5-tries limit is per code, so a new code gives 5 more
-   tries). Also for deploy: production has no email provider yet (SMTP or other is Joshua's choice), so the
-   reset code cannot be sent in production until one is set up; set `MAIL_FROM` there.
+   `password` (it checks the same password) as well as `POST /api/v1/sessions`.
+   Password reset: **in the app already**, a per-email limit on each endpoint (Rails `rate_limit`, 5 within
+   15 minutes, counted in the app cache, Solid Cache in production; `429 too_many_requests`) and at most one
+   new code per account per 60 seconds. **Still needed at deploy**: per-IP limits on `POST /api/v1/passwords/code`
+   and `POST /api/v1/passwords/reset` (one IP trying many emails is not caught per email).
+   The daily cleanup (per the data retention policy) must prune expired password reset codes
+   (`PasswordResetCode.expired`) alongside the expired sign-in tokens.
+   Production has no email provider yet (SMTP or other is Joshua's choice), so the reset code cannot be
+   sent in production until one is set up; set `MAIL_FROM` there.
+   Never run production at the debug log level: mail bodies, which hold the reset codes, would be logged.
 7. Copy in no design (F4): the "Enter your HiCoach password" screen ("{email} already has a HiCoach
    account. Enter its password once to sign in with Google from now on.", password field, "Continue");
    a wrong password reuses "That email and password don't match."; `sign_in_another_way` shows the API's message.
 8. **Answered 6 Dec, built in the password reset task:** a person with an email-and-password account resets
    the password by an emailed 6-digit code (15 minutes, 5 wrong tries), from Sign in and from the
-   "Enter your HiCoach password" screen. A reset signs out every other device. Copy in no design
+   "Enter your HiCoach password" screen. A reset signs out every other device. A reset started from the
+   Google-linking screen signs the person in but does not link Google: the next Google sign-in asks for the
+   (new) password once. Copy in no design
    (provisional): "Forgot password?"; "Reset your password" / "Enter your email and we'll send you a code." /
    "Send code"; "Enter your code" / "We sent a 6-digit code to {email}. It works for 15 minutes." / "Code" /
    "New password" / "Save and sign in" / "Send a new code" / "We sent a new code."; the API's messages
+   "Too many tries. Try again in 15 minutes.",
    "That code didn't work. Ask for a new one." and "Use a password of 6 to 128 characters." (the password
    rule is Devise's configured length, 6 to 128; v2 had no password rule of its own); the email (subject
    "Your HiCoach code", "Your HiCoach code is 123456. It works for 15 minutes. If you didn't ask for it,

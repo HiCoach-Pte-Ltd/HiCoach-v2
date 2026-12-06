@@ -49,7 +49,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           .read(sessionControllerProvider.notifier)
           .sendPasswordCode(email);
     } on ApiError catch (e) {
-      error = e.code == 'network_error'
+      error = e.code == 'network_error' || e.code == 'too_many_requests'
           ? e.message
           : 'Something went wrong. Try again.';
     } on Object {
