@@ -11,6 +11,11 @@ detail. Everything below was true at about 3:00 am Singapore time on Mon 7 Dec 2
 2. Set up the tools (section 4) and check both gates are green before changing anything.
 3. The Android emulator walk is still owed (section 3.3). Nobody has tapped through slice 2 on a phone.
 4. Then Joshua's questions (section 6), and the next slice (section 9).
+5. Still open from slice 1 and carried forward: item 6 of the slice 1 hand-over's section 7.3 (before the
+   first public deploy: limits on sign-in attempts, checks at start-up that the required settings are
+   present, time limits on Apple and Google key lookups, clearing out old sign-in tokens) and item 8
+   (there is no "forgot password", so someone on a non-Gmail address who has forgotten their HiCoach
+   password cannot link Google).
 
 ## 1. Where things stand
 
@@ -70,7 +75,10 @@ them out (section 8).
   Calendar busy block does not stop the coach.
 - An accepted series holds its weekly time in every future week. Only the next 4 weeks exist as
   lessons; a daily job creates the next week as time goes on. A week already taken by a one-off lesson
-  booked before the series is skipped (not charged, the student is told).
+  booked before the series is skipped (not charged, the student is told). So is a week in a coach holiday
+  set before the series was accepted, or one the daily job reaches later: the student is told it is
+  skipped (the final review found they were not; fixed). Only setting a holiday itself tells each student
+  once, in its own message.
 - Requests nobody answers lapse at their deadline (1 hour before the start, or the start for a late
   booking), checked every minute.
 - App: Accept and Decline on the Requests tab are live, with a short message after each.
@@ -282,11 +290,18 @@ build, in order. "Cost if wrong" is the work to change it.
   the waived line naming only the extra, so the screen shows 30 min twice for a total of 60).
 - After reporting weather the snackbar says "Weather reported. Marcus is told." It names the learner, but
   the payer is the one told (for a child, the parent).
-- Holiday: is a maximum length wanted? (There is none; lessons are looked at one year ahead.) Ruling 10's
+- Holiday: is a maximum length wanted? (There is none; lessons are looked at one year ahead, so a
+  mistyped end year such as 2036 would skip years of weeks. The review suggests a cap of one year.) Ruling 10's
   "carry on" line and "No lessons cancelled". The dates screen counts every row ("6 lessons fall…") while
   the review counts lessons it cancels ("Lessons to cancel · 4"). The Done "told" line always says "…when
   their lessons resume", even when one-off lessons carry on. "Weeks skipped · 3" / "Set holiday" for a
   holiday with only skipped weeks. Should the Done screen have the calendar row (the API would send it)?
+- A lesson that runs past midnight into a holiday's first day (for example 11:30 pm to 12:30 am the night
+  before): the holiday review leaves it booked, but a waiting booking at the same time is declined. Which
+  rule do you want? The review suggests treating any overlap with the holiday's days as inside it.
+- Weather with "This and all later lessons" is question 7 above; the review agrees with the recommendation.
+- The decline snackbar ("Declined. Chloe is told...") names the learner, but the payer is the one told. It
+  follows the weather snackbar wording above, once you answer.
 - Requests snackbars (ruling 14). Reschedule picker: "Pick a time", the week-paging row, "Couldn't load
   times.", and "Day off" for a day without hours.
 - Skip a week: "Skip a week", "Pick a week", "Skip Sat 19 Dec".
@@ -314,7 +329,22 @@ Backend:
   student side should name the week. A student's one-off reschedule on a week a waiting coach series
   change covers can still be answered. The requests list builds occurrences per waiting series change
   (preload if it grows). A change refused at accept stays waiting until it lapses.
-- No `week_options` example file.
+- No `week_options` example file (`docs/api/examples/coach_week_options.json`): the one endpoint outside
+  the example contract, so the app's parser for the 7-day picker is looser than it should be. Add it next
+  and tighten the parser.
+- Final review, minor items (none blocks merge):
+  - Weather with "all later lessons" charges every later week (open question 7); drop weather from that
+    choice once Joshua answers.
+  - A lesson crossing midnight into a holiday's first day is judged by its start in the holiday review but
+    by overlap for waiting bookings (section 6.2); pick one rule, overlap is the likely one.
+  - Accepting a series confirms any lessons that come with the request without the holiday or taken-week
+    checks. No series request has lessons today, so nothing happens; the booking slice must run those
+    checks when it creates them.
+  - The app hard-codes the reschedule picker's 33-day reach; the API should send the last date and the app
+    page from it.
+  - The decline snackbar names the learner but the payer is told (section 6.2); fix with the weather wording.
+  - A holiday has no maximum length, and the review looks at every active series across it; cap it at one
+    year with `invalid_date` once Joshua agrees (section 6.2).
 - For the calendar slice: leave HiCoach's own lesson events out of busy blocks. For the availability
   slice: weekly hour blocks aren't checked for overlap, and a lesson must fit inside one block.
 - Everything in the slice 1 hand-over's section 5 not touched by this slice still applies.
