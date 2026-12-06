@@ -49,13 +49,41 @@ module Coach
     end
 
     def series
+      return @series if defined?(@series)
+
+      @series = series_hash
+    end
+
+    def series_hash
       series = @lesson.recurring_series
       # A lesson left from a series that has ended (or never started) shows no series.
       return unless series&.status == "active"
 
-      { weekday: series.weekday, start_time: format("%02d:%02d", *series.start_minute.divmod(60)),
+      { id: series.id,
+        weekday: series.weekday, start_time: format("%02d:%02d", *series.start_minute.divmod(60)),
         repeats_line: LessonDetailLines.repeats(@lesson, series),
-        until_choices: until_choices(series) }
+        until_choices: until_choices(series),
+        skip_choices: skip_choices(series) }
+    end
+
+    SKIP_CHOICES = 12
+    SKIP_SCAN_WEEKS = 52
+
+    # The weeks the coach can skip: this lesson's own week first when it still can be, then the later
+    # weeks, up to 12. A week is offered when the skipped_weeks endpoint would take it
+    # (Coach::SeriesWeekSkip.skippable?).
+    def skip_choices(series)
+      occurrences = Series::Occurrences.new(series)
+      first = @lesson.series_usual_starts_at.in_time_zone.to_date
+      weeks = (0...SKIP_SCAN_WEEKS).filter_map do |i|
+        date = first + 7 * i
+        occurrence = occurrences.for_usual(date.in_time_zone + series.start_minute.minutes)
+        [ date, occurrence ] if occurrence
+      end
+      lessons = occurrences.lessons_for(weeks.map(&:last))
+      weeks.select { |_, occurrence| SeriesWeekSkip.skippable?(series, occurrence, lessons[occurrence.usual_starts_at], @now) }
+           .first(SKIP_CHOICES)
+           .map { |date, _| { date: date.iso8601, label: Copy.day(date) } }
     end
 
     # The dates a change for a period can end on, each with what follows it (the next week's pattern).
@@ -161,7 +189,8 @@ module Coach
         ("message" if status == "confirmed"),
         ("report_weather" if status == "confirmed" && @lesson.ends_at > @now && @lesson.weather_report.nil?),
         ("cancel" if %w[confirmed waiting_for_student].include?(status) && not_started),
-        ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now))
+        ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now)),
+        ("skip_week" if series&.dig(:skip_choices)&.any?)
       ].compact
     end
   end

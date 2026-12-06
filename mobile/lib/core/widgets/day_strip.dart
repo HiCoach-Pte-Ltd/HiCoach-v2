@@ -1,0 +1,166 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import 'pressable.dart';
+import 'status_chip.dart' show HcDashedBorderPainter;
+
+/// One day of the [HcDayStrip].
+class HcDayStripDay {
+  const HcDayStripDay({
+    required this.name,
+    required this.date,
+    required this.label,
+    this.off = false,
+    this.today = false,
+  });
+
+  /// "Sun".
+  final String name;
+
+  /// "13".
+  final String date;
+
+  /// The full date for screen readers, "Sun 13 Dec".
+  final String label;
+
+  /// A day off: says "Day off" and can't be picked.
+  final bool off;
+
+  /// Ringed in Ink when it is not the chosen day.
+  final bool today;
+}
+
+/// A week as tappable days, to pick a day for a new time
+/// (design/system/project/components/DayStrip). The chosen day is filled Ink;
+/// a day off is dashed on Paper 2 and says "Day off".
+class HcDayStrip extends StatelessWidget {
+  const HcDayStrip({
+    super.key,
+    required this.days,
+    required this.selectedIndex,
+    required this.onSelected,
+    this.label,
+  });
+
+  final List<HcDayStripDay> days;
+  final int? selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  /// The week, for screen readers ("Sun 13 to Sat 19 Dec").
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: label,
+      child: Row(
+        spacing: HiCoachShape.space4,
+        children: [
+          for (var i = 0; i < days.length; i++)
+            Expanded(
+              child: _Day(
+                key: ValueKey('hc-day-$i'),
+                day: days[i],
+                selected: i == selectedIndex,
+                onTap: days[i].off ? null : () => onSelected(i),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Day extends StatelessWidget {
+  const _Day({
+    super.key,
+    required this.day,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final HcDayStripDay day;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(HiCoachShape.radiusMd);
+    final spoken = [day.label, if (day.today) 'today', if (day.off) 'day off'];
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: !day.off,
+      label: spoken.join(', '),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: HcPressable(
+        onTap: onTap,
+        builder: (context, pressed) {
+          final fill = day.off
+              ? c.paper2
+              : pressed
+              ? c.emerald50
+              : selected
+              ? c.ink
+              : c.paper;
+          final border = day.off
+              ? c.grey2
+              : pressed
+              ? c.emerald600
+              : (selected || day.today)
+              ? c.ink
+              : c.paper;
+          final dark = selected && !pressed && !day.off;
+          final dayStyle = HiCoachText.caption.copyWith(
+            color: dark ? c.greyOnDark : c.grey,
+          );
+          return CustomPaint(
+            foregroundPainter: day.off
+                ? HcDashedBorderPainter(color: c.grey2, radius: radius)
+                : null,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(
+                color: fill,
+                border: day.off ? null : Border.all(color: border),
+                borderRadius: radius,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 2,
+                children: [
+                  Text(day.name, style: dayStyle),
+                  Text(
+                    day.date,
+                    style: HiCoachText.price.copyWith(
+                      color: day.off
+                          ? c.grey
+                          : dark
+                          ? c.paper
+                          : c.ink,
+                    ),
+                  ),
+                  if (day.off)
+                    Text(
+                      'Day off',
+                      textAlign: TextAlign.center,
+                      style: HiCoachText.caption.copyWith(
+                        color: c.grey,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

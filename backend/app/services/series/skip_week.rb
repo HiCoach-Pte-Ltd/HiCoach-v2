@@ -4,11 +4,12 @@ module Series
   module SkipWeek
     # Records the skipped week. When that week's lesson exists and is still open, it is cancelled:
     # week_skipped (free, reserved credits back), or coach_holiday when a coach holiday skips it. The
-    # payer is told the week's time, the skip's reason and the week's usual date (week_skipped), except
-    # for a coach holiday, which tells each payer once itself. A cancelled lesson's waiting reschedule
+    # payer is told the week's time, the skip's reason and the week's usual date (week_skipped), for a
+    # coach holiday's week too. The one exception is tell: false, which Holidays::Set passes because it
+    # tells each payer once itself. A cancelled lesson's waiting reschedule
     # request lapses. A cancellation that gives the coach a penalty point (a coach holiday less than 24
     # hours before the lesson) records it. Skipping a week already skipped changes nothing.
-    def self.call(series, usual_starts_at:, reason:, holiday: nil, now:)
+    def self.call(series, usual_starts_at:, reason:, holiday: nil, tell: true, now:)
       CoachLock.with(series.coach_profile) do
         occurrences = Occurrences.new(series)
         occurrence = occurrences.for_usual(usual_starts_at)
@@ -23,7 +24,7 @@ module Series
 
         week.update!(status: "skipped", reason: reason, starts_at: nil, ends_at: nil,
                      lesson: lesson || week.lesson, coach_holiday: holiday)
-        unless holiday
+        if tell
           Notify.record(user: series.payer, kind: "week_skipped", lesson: lesson, series: series,
                         data: { date: occurrence.starts_at.to_date.iso8601, starts_at: occurrence.starts_at.iso8601,
                                 ends_at: occurrence.ends_at.iso8601, reason: reason,

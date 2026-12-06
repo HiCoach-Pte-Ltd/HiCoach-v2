@@ -241,7 +241,7 @@ What happens to the held amount (Decided):
 | Situation | Card | Student gets |
 | --- | --- | --- |
 | Lesson completed | Charged for the part credits don't cover | Nothing extra |
-| Weather cancellation | Charged | 1 credit to book with that coach again |
+| Weather cancellation | Charged | The lesson's length as credit to book with that coach again |
 | Weather stops the lesson | Charged in full | Credit for the time not played |
 | Coach cancels, unless for weather or at the student's request | Hold released; not charged | Nothing to pay |
 | Coach cancels at the student's request | Charged (hold not released) | See student cancellations |

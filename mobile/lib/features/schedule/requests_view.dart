@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,19 +10,45 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
+import 'schedule_controller.dart';
 import 'schedule_models.dart';
 
 /// Everything waiting for the coach's answer
-/// (design/canvas/project/Requests.dc.html). Accept and Decline are drawn but
-/// do nothing until the journeys slice.
-class RequestsView extends StatelessWidget {
+/// (design/canvas/project/Requests.dc.html). Accept and Decline answer the
+/// request; the sentence in the snackbar is the app's own wording of what the
+/// API said.
+class RequestsView extends ConsumerStatefulWidget {
   const RequestsView({super.key, required this.requests});
 
   final List<CoachRequest> requests;
 
   @override
+  ConsumerState<RequestsView> createState() => _RequestsViewState();
+}
+
+class _RequestsViewState extends ConsumerState<RequestsView> {
+  /// An answer is on its way: every Accept and Decline is off until it lands,
+  /// so a double tap sends once.
+  bool _sending = false;
+
+  Future<void> _answer(CoachRequest request, {required bool accept}) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await ref
+        .read(requestsProvider.notifier)
+        .answer(request, accept: accept);
+    if (mounted) setState(() => _sending = false);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(result.message)));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final requests = widget.requests;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
@@ -42,7 +69,12 @@ class RequestsView extends StatelessWidget {
         else
           for (var i = 0; i < requests.length; i++) ...[
             if (i > 0) const SizedBox(height: HiCoachShape.space12),
-            _RequestCard(request: requests[i]),
+            _RequestCard(
+              key: ValueKey(requests[i].id),
+              request: requests[i],
+              sending: _sending,
+              onAnswer: (accept) => _answer(requests[i], accept: accept),
+            ),
           ],
       ],
     );
@@ -51,15 +83,17 @@ class RequestsView extends StatelessWidget {
 
 String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
-/// "A", "A and B", "A, B and C".
-String _names(List<String> names) => names.length == 1
-    ? names.first
-    : '${names.take(names.length - 1).join(', ')} and ${names.last}';
-
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.request});
+  const _RequestCard({
+    super.key,
+    required this.request,
+    required this.sending,
+    required this.onAnswer,
+  });
 
   final CoachRequest request;
+  final bool sending;
+  final void Function(bool accept) onAnswer;
 
   String get _ariaKind => switch (request.kind) {
     CoachRequestKind.booking => 'Booking request',
@@ -75,7 +109,7 @@ class _RequestCard extends StatelessWidget {
     final told = others.length == 1
         ? '${_firstName(others.first)} is'
         : 'they are';
-    return '${_names(others)} also asked for this time. If you accept '
+    return '${joinNames(others)} also asked for this time. If you accept '
         '$first, $told told and shown your other open times.';
   }
 
@@ -89,135 +123,155 @@ class _RequestCard extends StatelessWidget {
     final note = request.studentNote;
     final series = request.series;
     final reschedule = lesson.reschedule;
-    return Semantics(
-      container: true,
-      label: '$_ariaKind from ${lesson.learnerName}',
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(
-          horizontal: HiCoachShape.space16,
-          vertical: 14,
-        ),
-        decoration: BoxDecoration(
-          color: c.paper,
-          border: Border.all(color: c.line),
-          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: HiCoachShape.space8,
-          children: [
-            Row(
-              children: [
-                HcAvatar(
-                  name: lesson.learnerName,
-                  photoUrl: request.learnerPhotoUrl,
+    // A series request has no lesson yet (its card carries the series id), so
+    // only a booking or a reschedule request opens a lesson.
+    return HcPressable(
+      onTap: request.kind == CoachRequestKind.series
+          ? null
+          : () => context.push(Routes.lesson(lesson.id)),
+      builder: (context, pressed) => Semantics(
+        container: true,
+        button: request.kind != CoachRequestKind.series,
+        label: '$_ariaKind from ${lesson.learnerName}',
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: 14,
+          ),
+          decoration: BoxDecoration(
+            color: pressed ? c.emerald50 : c.paper,
+            border: Border.all(color: pressed ? c.emerald600 : c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space8,
+            children: [
+              Row(
+                children: [
+                  HcAvatar(
+                    name: lesson.learnerName,
+                    photoUrl: request.learnerPhotoUrl,
+                  ),
+                  const SizedBox(width: HiCoachShape.space12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            lesson.learnerName,
+                            style: HiCoachText.bodyStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        HcStatusChip.forLesson(lesson),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (series != null)
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    HcSeriesMark(weekday: series.weekday),
+                    Text(
+                      '${SgFormat.time(start)} · $length, from '
+                      '${SgFormat.day(start)}',
+                      style: HiCoachText.label.copyWith(color: c.ink),
+                    ),
+                  ],
+                )
+              else if (reschedule == null)
+                _Line(
+                  icon: Icons.event_outlined,
+                  text:
+                      '${SgFormat.day(start)}, ${SgFormat.time(start)} · '
+                      '$length',
                 ),
-                const SizedBox(width: HiCoachShape.space12),
-                Expanded(
+              if (place != null) _Line(icon: Icons.place_outlined, text: place),
+              if (reschedule != null) ...[
+                _Times(
+                  booked: '${SgFormat.day(start)}, ${SgFormat.time(start)}',
+                  fresh: () {
+                    final next = SgFormat.toSingapore(reschedule.newStartsAt);
+                    final len = SgFormat.length(
+                      reschedule.newEndsAt.difference(reschedule.newStartsAt),
+                    );
+                    return '${SgFormat.day(next)}, ${SgFormat.time(next)} · '
+                        '$len';
+                  }(),
+                ),
+                Text(
+                  'The ${SgFormat.time(start)} lesson stands unless you accept.',
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
+              ],
+              if (note != null && note.isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: HiCoachShape.space12,
+                    vertical: HiCoachShape.space8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.paper2,
+                    borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 2,
                     children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          lesson.learnerName,
-                          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                        ),
+                      Text(
+                        "${_firstName(lesson.learnerName)}'s note",
+                        style: HiCoachText.caption.copyWith(color: c.grey),
                       ),
-                      HcStatusChip.forLesson(lesson),
+                      Text(
+                        note,
+                        style: HiCoachText.label.copyWith(color: c.ink),
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
-            if (series != null)
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
+              if (request.alsoRequestedBy.isNotEmpty)
+                Text(
+                  _sameTime,
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
+              const SizedBox(height: HiCoachShape.space4),
+              Row(
                 spacing: HiCoachShape.space8,
                 children: [
-                  HcSeriesMark(weekday: series.weekday),
-                  Text(
-                    '${SgFormat.time(start)} · $length, from '
-                    '${SgFormat.day(start)}',
-                    style: HiCoachText.label.copyWith(color: c.ink),
+                  Expanded(
+                    flex: 10,
+                    child: _AnswerButton(
+                      label: 'Decline',
+                      accept: false,
+                      sending: sending,
+                      onPressed: () => onAnswer(false),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 16,
+                    child: _AnswerButton(
+                      sending: sending,
+                      onPressed: () => onAnswer(true),
+                      label: series == null
+                          ? 'Accept'
+                          : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
+                      accept: true,
+                    ),
                   ),
                 ],
-              )
-            else if (reschedule == null)
-              _Line(
-                icon: Icons.event_outlined,
-                text:
-                    '${SgFormat.day(start)}, ${SgFormat.time(start)} · '
-                    '$length',
-              ),
-            if (place != null) _Line(icon: Icons.place_outlined, text: place),
-            if (reschedule != null) ...[
-              _Times(
-                booked: '${SgFormat.day(start)}, ${SgFormat.time(start)}',
-                fresh: () {
-                  final next = SgFormat.toSingapore(reschedule.newStartsAt);
-                  final len = SgFormat.length(
-                    reschedule.newEndsAt.difference(reschedule.newStartsAt),
-                  );
-                  return '${SgFormat.day(next)}, ${SgFormat.time(next)} · '
-                      '$len';
-                }(),
-              ),
-              Text(
-                'The ${SgFormat.time(start)} lesson stands unless you accept.',
-                style: HiCoachText.caption.copyWith(color: c.grey),
               ),
             ],
-            if (note != null && note.isNotEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: HiCoachShape.space12,
-                  vertical: HiCoachShape.space8,
-                ),
-                decoration: BoxDecoration(
-                  color: c.paper2,
-                  borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      "${_firstName(lesson.learnerName)}'s note",
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                    Text(note, style: HiCoachText.label.copyWith(color: c.ink)),
-                  ],
-                ),
-              ),
-            if (request.alsoRequestedBy.isNotEmpty)
-              Text(
-                _sameTime,
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-            const SizedBox(height: HiCoachShape.space4),
-            Row(
-              spacing: HiCoachShape.space8,
-              children: [
-                Expanded(
-                  flex: 10,
-                  child: const _SoonButton(label: 'Decline', accept: false),
-                ),
-                Expanded(
-                  flex: 16,
-                  child: _SoonButton(
-                    label: series == null
-                        ? 'Accept'
-                        : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
-                    accept: true,
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -300,33 +354,44 @@ class _Times extends StatelessWidget {
   }
 }
 
-/// Accept or Decline, drawn but off: screen readers hear "Coming soon".
-class _SoonButton extends StatelessWidget {
-  const _SoonButton({required this.label, required this.accept});
+/// Accept or Decline. Off while an answer is on its way; a tap on it never
+/// reaches the card behind it (which opens the lesson).
+class _AnswerButton extends StatelessWidget {
+  const _AnswerButton({
+    required this.label,
+    required this.accept,
+    required this.sending,
+    required this.onPressed,
+  });
 
   final String label;
   final bool accept;
+  final bool sending;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
-      button: true,
-      enabled: false,
-      label: '$label, Coming soon',
-      excludeSemantics: true,
-      child: OutlinedButton(
-        onPressed: null,
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(
-            horizontal: HiCoachShape.space12,
-            vertical: HiCoachShape.space12,
-          ),
-          side: BorderSide(color: accept ? c.emerald700 : c.line),
-          disabledForegroundColor: accept ? c.emerald800 : c.grey,
+    final button = OutlinedButton(
+      onPressed: sending ? null : onPressed,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HiCoachShape.space12,
+          vertical: HiCoachShape.space12,
         ),
-        child: Text(label, textAlign: TextAlign.center),
+        side: BorderSide(color: accept ? c.emerald700 : c.line),
+        disabledForegroundColor: accept ? c.emerald800 : c.grey,
       ),
+      child: Text(label, textAlign: TextAlign.center),
     );
+    // A button that is off has no tap of its own, so the tap would fall
+    // through to the card and open the lesson: absorb it.
+    return sending
+        ? GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            child: button,
+          )
+        : button;
   }
 }

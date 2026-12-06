@@ -23,11 +23,14 @@ module Series
       assert made.any? { _1.starts_at.in_time_zone.to_date == Date.new(2027, 1, 14) }   # the week after the holiday is still created
     end
 
-    test "a holiday week is skipped with the holiday, and the holiday has already told the student" do
+    test "a holiday week is skipped with the holiday, and the payer is told it is skipped, once" do
       SeriesWeek.delete_all
-      Extend.new(recurring_series(:sarah_chen_thursdays), now: t("2026-12-20 03:17")).call
+      series = recurring_series(:sarah_chen_thursdays)
+      Extend.new(series, now: t("2026-12-20 03:17")).call
       assert_equal coach_holidays(:daniel_christmas), SeriesWeek.find_by!(usual_starts_at: t("2026-12-24 18:00")).coach_holiday
-      refute Notification.exists?(kind: "week_skipped")
+      notes = Notification.where(kind: "week_skipped", recurring_series: series)
+      assert_equal [ [ series.payer_id, "holiday", "2026-12-24" ] ], notes.map { [ _1.user_id, _1.data["reason"], _1.data["usual_date"] ] }
+      assert_no_difference("Notification.count") { Extend.new(series, now: t("2026-12-20 03:17")).call }
     end
 
     test "a one-off confirmed before the series existed makes that week skipped, and the student is told" do

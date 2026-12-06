@@ -9,7 +9,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "Chloe's lesson, as the Lesson-details board" do
     d = details(:chloe_today)
     assert_equal [ "Chloe's backhand", "1 h of credit reserved from Lisa's package" ], [ d[:title], d.dig(:payment, :line) ]
-    assert_equal %w[reschedule message report_weather cancel], d[:actions]
+    assert_equal %w[reschedule message report_weather cancel skip_week], d[:actions]
   end
 
   test "Chloe's lesson: sport, court, notes, series line and payment figures" do
@@ -19,8 +19,9 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal({ private: "Unit #12-04, tell the guard it's the tennis coach",
                    for_student: "Two-handed backhand today. Bring water.",
                    from_student: "Chloe has school team trials in January." }, d[:notes])
-    assert_equal({ weekday: 6, start_time: "11:00",
-                   repeats_line: "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." }, d[:series].except(:until_choices))
+    assert_equal({ id: recurring_series(:chloe_saturdays).id, weekday: 6, start_time: "11:00",
+                   repeats_line: "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." },
+                 d[:series].except(:until_choices, :skip_choices))
     assert_equal Coach::LessonCard.call(lessons(:chloe_today)), d[:lesson]
     assert_nil d[:original_starts_at]
     assert_equal [ nil, nil, nil ], d.values_at(:reschedule, :cancellation, :weather)
@@ -236,9 +237,34 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "Ravi's lesson repeats every Mon at 7:00 pm. This one is Mon 14 Dec.", details(:ravi_nair_dec_14).dig(:series, :repeats_line)
   end
 
+  test "skip choices: up to 12 weeks that can be skipped, this lesson's own week first" do
+    choices = details(:chloe_today).dig(:series, :skip_choices)
+    assert_equal 12, choices.size
+    assert_equal({ date: "2026-12-12", label: "Sat 12 Dec" }, choices.first)
+    # Sat 26 Dec is already skipped (a holiday week), so it is not offered.
+    assert_not_includes choices.map { _1[:date] }, "2026-12-26"
+    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar" }, choices.last)
+  end
+
+  test "a lesson that has started leaves its own week out; a skipped or cancelled week is not offered" do
+    choices = details(:chloe_today, at: t("2026-12-12 11:30")).dig(:series, :skip_choices)
+    assert_equal "2026-12-19", choices.first[:date]
+    series = recurring_series(:chloe_saturdays)
+    Series::SkipWeek.call(series, usual_starts_at: t("2026-12-19 11:00"), reason: "coach", now: now)
+    choices = details(:chloe_today, at: t("2026-12-12 11:30")).dig(:series, :skip_choices)
+    assert_equal "2027-01-02", choices.first[:date]
+  end
+
+  test "no skip_week action and no series for an ended series" do
+    recurring_series(:chloe_saturdays).update!(status: "cancelled")
+    d = details(:chloe_today)
+    assert_nil d[:series]
+    assert_not_includes d[:actions], "skip_week"
+  end
+
   test "actions follow the lesson's state and the clock" do
-    assert_equal %w[message report_weather], details(:chloe_today, at: t("2026-12-12 11:30"))[:actions]
-    assert_equal %w[message], details(:chloe_today, at: t("2026-12-12 12:00"))[:actions]
+    assert_equal %w[message report_weather skip_week], details(:chloe_today, at: t("2026-12-12 11:30"))[:actions]
+    assert_equal %w[message skip_week], details(:chloe_today, at: t("2026-12-12 12:00"))[:actions]
     lessons(:priya_next_sunday).update!(status: "waiting_for_student")
     assert_equal %w[cancel], details(:priya_next_sunday)[:actions]
   end

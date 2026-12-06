@@ -1,0 +1,97 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import 'pressable.dart';
+
+/// One line of a list (design/system/project/components/ListRow): a leading
+/// icon on Emerald 50 or an avatar, an optional small [caption] above the
+/// [title] (semibold), and a [sub] line in Grey. Put rows in an `HcList`.
+/// Tappable only when [onTap] is given; at least 56 high.
+class HcListRow extends StatelessWidget {
+  const HcListRow({
+    super.key,
+    this.icon,
+    this.lead,
+    this.caption,
+    required this.title,
+    this.sub,
+    this.onTap,
+    this.trailing,
+  }) : assert(icon != null || lead != null);
+
+  /// The icon drawn on an Emerald 50 square; ignored when [lead] is given.
+  final IconData? icon;
+
+  /// A replacement for the icon square, such as an `HcAvatar`.
+  final Widget? lead;
+  final String? caption;
+  final String title;
+  final String? sub;
+  final VoidCallback? onTap;
+
+  /// A control at the end of the row, such as a text button.
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return HcPressable(
+      onTap: onTap,
+      builder: (context, pressed) => Semantics(
+        container: true,
+        button: onTap != null,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
+          ),
+          color: pressed ? c.emerald50 : c.paper,
+          child: Row(
+            children: [
+              lead ??
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: c.emerald50,
+                      borderRadius: BorderRadius.circular(
+                        HiCoachShape.radiusSm,
+                      ),
+                    ),
+                    child: ExcludeSemantics(
+                      child: Icon(icon, size: 22, color: c.emerald700),
+                    ),
+                  ),
+              const SizedBox(width: HiCoachShape.space12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (caption != null)
+                      Text(
+                        caption!,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                    Text(
+                      title,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                    if (sub != null)
+                      Text(
+                        sub!,
+                        style: HiCoachText.label.copyWith(color: c.grey),
+                      ),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

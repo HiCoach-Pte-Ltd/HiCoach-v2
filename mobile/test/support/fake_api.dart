@@ -17,6 +17,9 @@ class FakeAdapter implements HttpClientAdapter {
   final FutureOr<ResponseBody> Function(RequestOptions) reply;
   final requests = <RequestOptions>[];
 
+  /// While set, every answer waits for it (a call still in flight).
+  Future<void>? hold;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -24,6 +27,7 @@ class FakeAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    if (hold != null) await hold;
     return reply(options);
   }
 

@@ -1,0 +1,328 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/format/sg_format.dart';
+import '../../core/widgets/radio_row.dart';
+import '../home/home_controller.dart';
+import '../schedule/schedule_controller.dart';
+import 'cancel_sheet.dart';
+import 'lesson_controller.dart';
+import 'lesson_details.dart';
+import 'series_scope_sheet.dart';
+import 'weather_options.dart';
+
+/// What the sheet hands back when the coach wants to cancel for weather
+/// instead (the lesson has not started).
+class _CancelInstead {
+  const _CancelInstead();
+}
+
+/// "When did weather stop play?": the times the API offers, what the chosen
+/// one would do in the API's own lines, then "Report weather at 9:20 am" and
+/// "Go back". Before the lesson starts it offers "Cancel for weather", which
+/// opens the cancel sheet with Weather chosen. Answers the lesson as it now
+/// stands once reported (already shown on the lesson screen, with Schedule and
+/// Home read again), or null when nothing was reported.
+Future<LessonDetails?> showWeatherSheet(
+  BuildContext context,
+  LessonDetails details,
+) async {
+  final result = await showLessonSheet<Object>(
+    context,
+    (_) => _WeatherSheet(details: details),
+  );
+  if (result is LessonDetails) return result;
+  if (result is _CancelInstead && context.mounted) {
+    return showCancelSheet(
+      context,
+      details,
+      SeriesScope.thisLesson,
+      reason: 'weather',
+    );
+  }
+  return null;
+}
+
+class _WeatherSheet extends ConsumerStatefulWidget {
+  const _WeatherSheet({required this.details});
+
+  final LessonDetails details;
+
+  @override
+  ConsumerState<_WeatherSheet> createState() => _WeatherSheetState();
+}
+
+class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
+  /// The chosen time's `stopped_at` instant; null until the coach chooses.
+  DateTime? _chosen;
+
+  /// The call is on its way: every button is off until it lands.
+  bool _sending = false;
+
+  String get _id => widget.details.card.id;
+
+  Future<void> _report(StopTime time) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context);
+    final learner = _firstName(widget.details.card.learnerName);
+    try {
+      final json = await container
+          .read(apiClientProvider)
+          .post(
+            '/api/v1/coach/lessons/$_id/weather_report',
+            body: {'stopped_at': time.stoppedAtWire},
+          );
+      final details = LessonDetails.fromJson(json);
+      container.read(lessonDetailsProvider(_id).notifier).replace(details);
+      // The lesson's credit line changes on Schedule and Home too.
+      container
+        ..invalidate(scheduleProvider)
+        ..invalidate(homeControllerProvider);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Weather reported. $learner is told.')),
+        );
+      navigator.pop(details);
+    } on ApiError catch (e) {
+      if (e.status == 401) return;
+      _failed(messenger, navigator, container, e.message);
+    } on FormatException {
+      _failed(
+        messenger,
+        navigator,
+        container,
+        'The server sent something the app does not understand.',
+      );
+    }
+  }
+
+  /// Says what went wrong and reads the lesson again: weather may already be
+  /// reported or the lesson over. The sheet's question is stale, so it closes.
+  void _failed(
+    ScaffoldMessengerState messenger,
+    NavigatorState navigator,
+    ProviderContainer container,
+    String message,
+  ) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+    container.invalidate(lessonDetailsProvider(_id));
+    navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final card = widget.details.card;
+    final start = SgFormat.toSingapore(card.startsAt);
+    final options = ref.watch(weatherOptionsProvider(_id));
+    final data = options.value;
+    StopTime? chosen;
+    if (data != null) {
+      for (final t in data.stopTimes) {
+        if (t.stoppedAt == _chosen) chosen = t;
+      }
+    }
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space16,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'When did weather stop play?',
+                        style: HiCoachText.title2.copyWith(color: c.ink),
+                      ),
+                    ),
+                    Text(
+                      '${card.learnerName} · ${SgFormat.day(start)}, '
+                      '${SgFormat.time(start)}',
+                      style: HiCoachText.bodyText.copyWith(color: c.grey),
+                    ),
+                    if (data != null)
+                      ..._loaded(context, data, chosen)
+                    else if (options.hasError)
+                      _Failed(
+                        error: options.error,
+                        onRetry: () =>
+                            ref.invalidate(weatherOptionsProvider(_id)),
+                      )
+                    else
+                      Center(
+                        child: SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: c.emerald500,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HiCoachShape.space4,
+              children: [
+                if (data?.beforeStart case final before?)
+                  FilledButton(
+                    onPressed: _sending
+                        ? null
+                        : () =>
+                              Navigator.of(context).pop(const _CancelInstead()),
+                    child: Text(before.button),
+                  )
+                else if (data != null)
+                  FilledButton(
+                    onPressed: chosen == null || _sending
+                        ? null
+                        : () => _report(chosen!),
+                    child: Text(chosen?.button ?? 'Report weather'),
+                  ),
+                TextButton(
+                  onPressed: _sending
+                      ? null
+                      : () => Navigator.of(context).pop(),
+                  child: const Text('Go back'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _loaded(
+    BuildContext context,
+    WeatherOptions data,
+    StopTime? chosen,
+  ) {
+    final c = context.colors;
+    final before = data.beforeStart;
+    if (before != null) {
+      return [
+        Text(before.line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+      ];
+    }
+    return [
+      Text(data.stepLine, style: HiCoachText.label.copyWith(color: c.grey)),
+      HcRadioList(
+        label: 'Time weather stopped play',
+        children: [
+          for (final t in data.stopTimes)
+            HcRadioRow(
+              label: t.label,
+              selected: t.stoppedAt == _chosen,
+              onTap: _sending
+                  ? null
+                  : () => setState(() => _chosen = t.stoppedAt),
+            ),
+        ],
+      ),
+      if (chosen != null) _WhatHappens(lines: chosen.lines),
+    ];
+  }
+}
+
+String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
+
+class _Failed extends StatelessWidget {
+  const _Failed({required this.error, required this.onRetry});
+
+  final Object? error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          error is ApiError
+              ? (error! as ApiError).message
+              : "Couldn't load the times.",
+          style: HiCoachText.label.copyWith(color: c.ink),
+        ),
+        TextButton(onPressed: onRetry, child: const Text('Try again')),
+      ],
+    );
+  }
+}
+
+/// The "What happens" box: the API's lines for the time chosen.
+class _WhatHappens extends StatelessWidget {
+  const _WhatHappens({required this.lines});
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space16,
+        vertical: HiCoachShape.space12,
+      ),
+      decoration: BoxDecoration(
+        color: c.paper2,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [
+          for (final line in lines)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space8,
+              children: [
+                ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(Icons.chevron_right, size: 18, color: c.grey),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    line,
+                    style: HiCoachText.label.copyWith(color: c.ink),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}

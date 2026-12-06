@@ -50,13 +50,20 @@ module Series
       assert_equal "lapsed", waiting.reload.status
     end
 
-    test "a coach holiday cancels the lesson as coach_holiday and leaves telling the student to the holiday" do
+    test "a coach holiday cancels the lesson as coach_holiday; tell: false leaves telling the student to the holiday" do
       holiday = CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: Date.new(2026, 12, 19), ends_on: Date.new(2026, 12, 19), set_at: now)
-      week = SkipWeek.call(chloe, usual_starts_at: t("2026-12-19 11:00"), reason: "holiday", holiday: holiday, now: now)
+      week = SkipWeek.call(chloe, usual_starts_at: t("2026-12-19 11:00"), reason: "holiday", holiday: holiday, tell: false, now: now)
       c = lessons(:chloe_dec_19).reload.cancellation
       assert_equal [ "coach_holiday", holiday, users(:daniel), false ], [ c.reason, c.coach_holiday, c.cancelled_by, c.charged? ]
       assert_equal holiday, week.coach_holiday
       refute Notification.exists?(kind: "week_skipped")
+    end
+
+    test "a holiday week skipped by anyone but the holiday's own set is told to the payer" do
+      holiday = CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: Date.new(2026, 12, 19), ends_on: Date.new(2026, 12, 19), set_at: now)
+      SkipWeek.call(chloe, usual_starts_at: t("2026-12-19 11:00"), reason: "holiday", holiday: holiday, now: now)
+      n = Notification.find_by!(user: users(:lisa), kind: "week_skipped")
+      assert_equal [ "holiday", "2026-12-19" ], n.data.values_at("reason", "usual_date")
     end
 
     test "a coach holiday less than 24 hours before the lesson gives the coach a penalty point" do

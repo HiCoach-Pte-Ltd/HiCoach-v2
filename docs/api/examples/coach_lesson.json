@@ -29,6 +29,7 @@
   },
   "original_starts_at": null,
   "series": {
+    "id": "73bbbad9-ee0c-5fc0-8bf6-5445dcae3090",
     "weekday": 6,
     "start_time": "11:00",
     "repeats_line": "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec.",
@@ -163,6 +164,56 @@
         "label": "Sat 12 Jun",
         "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
       }
+    ],
+    "skip_choices": [
+      {
+        "date": "2026-12-12",
+        "label": "Sat 12 Dec"
+      },
+      {
+        "date": "2026-12-19",
+        "label": "Sat 19 Dec"
+      },
+      {
+        "date": "2027-01-02",
+        "label": "Sat 2 Jan"
+      },
+      {
+        "date": "2027-01-09",
+        "label": "Sat 9 Jan"
+      },
+      {
+        "date": "2027-01-16",
+        "label": "Sat 16 Jan"
+      },
+      {
+        "date": "2027-01-23",
+        "label": "Sat 23 Jan"
+      },
+      {
+        "date": "2027-01-30",
+        "label": "Sat 30 Jan"
+      },
+      {
+        "date": "2027-02-06",
+        "label": "Sat 6 Feb"
+      },
+      {
+        "date": "2027-02-13",
+        "label": "Sat 13 Feb"
+      },
+      {
+        "date": "2027-02-20",
+        "label": "Sat 20 Feb"
+      },
+      {
+        "date": "2027-02-27",
+        "label": "Sat 27 Feb"
+      },
+      {
+        "date": "2027-03-06",
+        "label": "Sat 6 Mar"
+      }
     ]
   },
   "reschedule": null,
@@ -172,6 +223,7 @@
     "reschedule",
     "message",
     "report_weather",
-    "cancel"
+    "cancel",
+    "skip_week"
   ]
 }

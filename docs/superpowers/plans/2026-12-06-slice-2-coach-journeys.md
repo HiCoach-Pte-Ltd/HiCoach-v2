@@ -263,6 +263,58 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   refuses `holiday_overlaps`. Undrawn wording to confirm: a self-paying student who lost only one-offs gets
   "<First>'s lessons carry on <date>."; a holiday that cancels nothing shows the done title "No lessons cancelled".
   Open: there is no limit on a holiday's length (occurrences are looked at one year ahead).
+- Task 15 (834ad4b, 7b51f6f; 205 mobile tests; approved). `LessonDetails.fromJson` (strict, incl. `weather`),
+  `lessonDetailsProvider`, `LessonScreen`, `Routes.lesson`; every lesson card opens it with `push`; series request cards
+  (no lesson yet) aren't tappable. Until Tasks 17, 19 and 20, Reschedule, Cancel, Give credit back, Message and Report
+  weather open the coming-later screen. The Reschedule-accepted board's "Moved in both Google Calendars", "Moved with
+  the lesson" and "Series carries on Sat 19 Dec" lines aren't in the API, so the screen leaves them out (backend lines
+  to add later, or the board to change: Joshua). **Task 16:** the request card's `Semantics` lacks `button: true`;
+  `_SoonButton` swallows taps with a `GestureDetector` until the buttons go live. Minor, later: `cancelled_by` and
+  `reason` aren't strict enums; the proposal card styles lines by position.
+- Task 16 (afaa283; 220 mobile tests; approved). Accept and Decline are live on Requests. Undrawn snackbar copy to
+  confirm with Joshua: several names "Priya Lim and Marcus Tan were told the time is taken."; several skipped weeks
+  "Every Wed confirmed. Wed 23 Dec and Wed 30 Dec are skipped: you already have lessons then."; no skipped weeks
+  "Every Wed confirmed."; accepting a reschedule "Lesson moved."; declining one "Declined. Alex Tan is told the
+  lesson stays as booked." (a student's series change uses the same). Minor, later: a failed answer doesn't refresh the
+  tab badge.
+- Task 17 (caba435; 252 mobile tests; approved). `showSeriesScopeSheet` (reschedule: three options; cancel: two),
+  `RescheduleOptions`, `RescheduleScreen`, `/lessons/:id/reschedule`. Until Task 18, "From this lesson until…" and
+  "This and all later lessons" open the coming-later screen. Undrawn, to confirm: the primary reads "Pick a time"
+  until a time is chosen; a week-paging row (arrows and the week's dates) sits above the day strip; "Couldn't load
+  times.". `SeriesScope` duplicates `RescheduleScope` (merge later).
+- Task 18 (4d442d1, 3cef29f, b89aa2c; 931 backend, 274 mobile tests; approved). The until picker, taken weeks (skip or
+  pick another time from the week picker) and sending `scope`/`until_on`/`weeks`; `HcRadioRow`/`HcRadioList` (the
+  RadioRow component; Task 19 reuses it). Ruling (plan defect: Task 4c put "Skip a week" on a series screen no task
+  builds): lesson details `series` now has `id` and `skip_choices` (up to 12 weeks, this lesson's own first, by
+  `Coach::SeriesWeekSkip.skippable?`), and action `skip_week`; the lesson screen's "Skip a week" opens a list of those
+  weeks, then "Skip Sat 19 Dec" and the API's line. Undrawn copy to confirm: "Skip a week", "Pick a week",
+  "Skip Sat 19 Dec". "Cancel" is always last in the action bar (LessonActionBar spec); a series lesson can now show 5
+  actions, to check at phone width. Later: the picker parsers accept a missing `next_free`/`button` (the week picker
+  needs that) for the 7-day picker too; a taken week's name is read from the API's line.
+- Task 19 (39707dc, 68f8fa7; 292 mobile tests; approved). `showCancelSheet` (reasons Weather, The student asked, Other
+  for both scopes, as the backend allows: open questions 5 and 7 are still open), `CancellationPreview`, `HcStepper`,
+  `WaiveSection` over the API's `waiver.options` (inline on a charged cancellation, a sheet from "Give credit back"
+  otherwise). The button at the amount already given reads "Change to 35 min", disabled. A preview that fails shows
+  "Couldn't load what happens." (or the API's message) and "Try again"; Riverpod 3's automatic retry is off for that
+  provider (other providers keep it: decide app-wide later). The "What happens" lines share one icon: the API sends
+  no line kinds, the board draws one per line.
+- Task 20 (30cb9a2; 300 mobile tests; approved). `showWeatherSheet` over the API's stop times; before the start,
+  "Cancel for weather" opens the cancel sheet for this lesson only with Weather chosen; after a report the lesson shows
+  the weather line and the inline "Make an exception for Marcus" waive section. Undrawn: the primary reads "Report
+  weather" until a time is chosen. To check: the snackbar names the learner ("Marcus is told"), though the payer is
+  the one told (a parent-paid lesson would name the child).
+- Task 21 (c5864be, d158a0d; 318 mobile tests; approved after 1 fix round). Holiday dates, review and Done screens
+  over the API's preview and set. The review reads the preview again when it opens, so a penalty point can't arrive
+  unseen; Back is blocked while sending. To check with Joshua: a holiday with only skipped weeks shows "Weeks skipped ·
+  M" / "Set holiday" (undrawn); the Done board's calendar row is left out (the API sends no text for it); the dates
+  screen counts every row ("6 lessons fall…") while the review counts the lessons it cancels ("Lessons to cancel ·
+  4"); the Done "told" line always says "…when their lessons resume", even when one-offs carry on.
+- Task 22 (7ff9519; 931 backend runs, 318 mobile tests; approved). Both gates green; the journeys were walked
+  against the API (dev server and sample data), all pass; the Android emulator walk is still owed. The seed now
+  clears weather reports. Hand-over: `docs/handover/2026-12-06-slice-2-handover.md`.
+- Final whole-branch review: with fixes (0 critical, 1 important, 6 minor). Fixed: a series accepted or extended
+  over an existing coach holiday now tells the payer of each skipped week (`week_skipped`; 2f381a3, 932 backend
+  runs). The minor items are deferred in the hand-over, section 7. Slice 2 is complete; Joshua merges.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report

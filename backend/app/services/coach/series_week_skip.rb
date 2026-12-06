@@ -6,6 +6,14 @@ module Coach
   class SeriesWeekSkip
     DATE_FORMAT = /\A\d{4}-\d{2}-\d{2}\z/
 
+    # An active series' week that has not started, is not skipped already, and whose lesson (if made)
+    # is still open. The lesson details use it to offer only weeks that can be skipped.
+    def self.skippable?(series, occurrence, lesson, now)
+      series.status == "active" && occurrence.status != "skipped" &&
+        (lesson&.starts_at || occurrence.starts_at) > now &&
+        (lesson.nil? || Lesson::OPEN_STATUSES.include?(lesson.status))
+    end
+
     # date: the week's usual date, "YYYY-MM-DD", Singapore time.
     def initialize(coach_profile, series, date:, now:)
       @coach = coach_profile
@@ -44,13 +52,7 @@ module Coach
       @usual_date = nil
     end
 
-    # An active series' week that has not started, is not skipped already, and whose lesson (if made)
-    # is still open.
-    def skippable?(occurrence, lesson)
-      @series.status == "active" && occurrence.status != "skipped" &&
-        (lesson&.starts_at || occurrence.starts_at) > @now &&
-        (lesson.nil? || Lesson::OPEN_STATUSES.include?(lesson.status))
-    end
+    def skippable?(occurrence, lesson) = self.class.skippable?(@series, occurrence, lesson, @now)
 
     # The usual 24-hour rule for a coach cancelling: one point per lesson.
     def give_point(lesson)

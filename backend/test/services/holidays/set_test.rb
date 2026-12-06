@@ -15,6 +15,7 @@ module Holidays
       assert SeriesWeek.exists?(usual_starts_at: t("2026-12-14 19:00"), status: "skipped", reason: "holiday")
       assert_equal 1, coach.penalty_points.count
       assert_equal 1, Notification.where(user: users(:ravi_nair), kind: "coach_holiday").count
+      assert_equal 0, Notification.where(user: users(:ravi_nair), kind: "week_skipped").count
     end
 
     test "a far-off holiday's series weeks are never created later" do
