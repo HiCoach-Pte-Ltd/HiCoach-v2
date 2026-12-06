@@ -164,8 +164,13 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   - The waiver maximum is worked out once, `Waivers.max_minutes`, used by `Waivable` and `Cancellations::OutcomeLines`.
 - Task 4 done (9dfb512; 444 backend tests). Notes for later tasks: overlapping periods, the one created last wins,
   and offsets apply to the usual time (Task 10 works out a new offset from the usual time); `Series::SkipWeek` creates
-  no penalty points (Task 14 and Task 4c create them); a holiday skip sends no `week_skipped` notification (the
+  no penalty points (changed by the review fixes below); a holiday skip sends no `week_skipped` notification (the
   holiday tells each payer once); `Extend` doesn't copy the series request's note.
+- Task 4 review fixes (d43bc41; 453 tests): each series lesson carries `series_usual_starts_at` (its week), unique per
+  series; **any code that creates a series lesson (Task 6 accepting a series, Task 10 moving weeks) must set it**, and
+  a week's lesson is found by it only. `Series::SkipWeek` now creates the penalty point from the cancellation
+  decision, so **Task 14 must not create points for series weeks it skips** (one point per lesson). `SeriesPeriod`
+  offsets are under 7 days. The daily extend job carries on past a failing series and reports it.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
