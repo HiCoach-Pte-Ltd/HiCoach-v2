@@ -54,7 +54,8 @@ module Coach
       return unless series
 
       { weekday: series.weekday, start_time: format("%02d:%02d", *series.start_minute.divmod(60)),
-        repeats_line: LessonDetailLines.repeats(@lesson, series) }
+        repeats_line: LessonDetailLines.repeats(@lesson, series),
+        until_choices: SeriesChangeOptions.until_choices(@lesson).map(&:iso8601) }
     end
 
     def latest_request
@@ -76,7 +77,8 @@ module Coach
         skipped_dates: skipped.map(&:iso8601),
         status: request.status,
         answered_at: (iso(request.answered_at) if request.answered_at),
-        lines: LessonDetailLines.reschedule(request, @lesson, skipped) }
+        lines: LessonDetailLines.reschedule(request, @lesson, skipped, payment: @payment,
+                                            waiting_for_student: request.status == "waiting" && request.requested_by_id == @coach.user_id) }
     end
 
     def cancellation

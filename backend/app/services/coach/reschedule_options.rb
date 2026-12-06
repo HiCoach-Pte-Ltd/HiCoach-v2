@@ -4,8 +4,8 @@ module Coach
   # to last_date (today + 33: the last day of the page that starts 27 days ahead) is offered; `from`
   # may be any of them, and a page never runs past last_date, so it starts at last_date - 6 at the
   # latest. next_free_date (when none of the seven days has a free slot) and each empty day's next
-  # free day are offered dates, so following them is never refused. Only "This lesson only" for now;
-  # a series change (until, all_later) comes with slice 2, Task 10.
+  # free day are offered dates, so following them is never refused. This class is "This lesson
+  # only"; a series change (until, all_later) is SeriesChangeOptions, which builds on it.
   class RescheduleOptions
     DAYS = 7
     LAST_FROM_DAYS = 27
@@ -50,15 +50,14 @@ module Coach
 
     # Raises ::Requests::Refused: invalid_scope, not_reschedulable, reschedule_waiting, invalid_date.
     def call
-      self.class.refuse("invalid_scope") unless SCOPES.include?(@scope)
-      self.class.refuse_unless_reschedulable!(@lesson, @now)
+      refuse_unless_offered!
       self.class.refuse("invalid_date", "picker_date") unless (@today..@last_date).cover?(@from)
 
-      @diary = FreeSlots::Diary.new(@coach, from: page_start, to: @last_date)
+      @diary = FreeSlots::Diary.new(@coach, from: page_start, to: @last_date, except_series: ignore_series)
       page = page_start..(page_start + DAYS - 1)
       { lesson: LessonCard.call(@lesson),
         scope: @scope,
-        scope_line: RescheduleLines.scope_line(@lesson),
+        scope_line: scope_line,
         pending_line: RescheduleLines.pending(@lesson),
         length_line: RescheduleLines.length_line(@lesson),
         days: page.map { day(_1) },
@@ -67,12 +66,26 @@ module Coach
 
     private
 
+    def refuse_unless_offered!
+      self.class.refuse("invalid_scope") unless SCOPES.include?(@scope)
+      self.class.refuse_unless_reschedulable!(@lesson, @now)
+    end
+
+    def scope_line = RescheduleLines.scope_line(@lesson)
+
+    # A series whose hold takes nothing in the picker: none when moving one lesson.
+    def ignore_series = nil
+
     def page_start = [ @from, @last_date - (DAYS - 1) ].min
 
     def slots_on(date)
       @slots ||= {}
-      @slots[date] ||= FreeSlots.new(@coach, date: date, length_minutes: @lesson.duration_minutes, now: @now,
-                                             ignore_lesson: @lesson, diary: @diary).call
+      @slots[date] ||= day_slots(date)
+    end
+
+    def day_slots(date)
+      FreeSlots.new(@coach, date: date, length_minutes: @lesson.duration_minutes, now: @now,
+                            ignore_lesson: @lesson, diary: @diary).call
     end
 
     def free_on?(date) = slots_on(date)[:slots].any? { _1[:state] == "free" }

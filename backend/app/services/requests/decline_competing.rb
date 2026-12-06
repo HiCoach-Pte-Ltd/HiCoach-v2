@@ -20,9 +20,33 @@ module Requests
 
     # The same for an accepted series: every request waiting for a time that shares a minute with any
     # of the series' weeks from now on (not a skipped one, whatever the reason) is declined. except:
-    # the series and its lessons.
-    def self.for_series(coach_profile, series, except:, now:)
-      decline(coach_profile, SeriesWanted.new(Series::Occurrences.new(series), now), Array(except), now)
+    # the series and its lessons. usual_dates: only the weeks whose usual date is in this range (a
+    # series change: the weeks it moved), else every week.
+    def self.for_series(coach_profile, series, except:, now:, usual_dates: nil)
+      occurrences = Series::Occurrences.new(series)
+      occurrences = WeeksIn.new(occurrences, usual_dates) if usual_dates
+      decline(coach_profile, SeriesWanted.new(occurrences, now), Array(except), now)
+    end
+
+    # A series' weeks limited to those whose usual date is in a range, answering what Series::Clash
+    # asks of Series::Occurrences.
+    class WeeksIn
+      def initialize(occurrences, usual_dates)
+        @occurrences = occurrences
+        @usual_dates = usual_dates
+      end
+
+      def settled_on = @occurrences.settled_on
+
+      def between(from_time, to_time)
+        @occurrences.between(from_time, to_time).select { @usual_dates.cover?(_1.usual_starts_at.in_time_zone.to_date) }
+      end
+
+      def at(starts_at, ends_at)
+        between(starts_at - 1.day, ends_at)
+          .select { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
+          .min_by { _1.status == "skipped" ? 1 : 0 }
+      end
     end
 
     # A single time taken.

@@ -131,6 +131,11 @@ module Coach
       assert_nil days.find { _1[:date] == "2026-12-25" }[:no_free_line]   # Friday, a day off
     end
 
+    test "during a period the series stays on the period's day and time (Task 8 note)" do
+      SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), until_on: Date.new(2027, 1, 2), offset_minutes: 22 * 60)
+      assert_equal "The series stays on Sundays at 9:00 am.", options_for(:chloe_today)[:scope_line]
+    end
+
     test "only one lesson can be rescheduled here for now" do
       assert_equal "invalid_scope", refusal(:chloe_today, scope: "until").code
     end

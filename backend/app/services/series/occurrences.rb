@@ -52,6 +52,12 @@ module Series
       occurrence if occurrence.usual_starts_at == usual_starts_at
     end
 
+    # The week's start in the series' weekly pattern: its usual start shifted by the latest period
+    # covering it, whatever a week change does to it (the time a "stays on" line names).
+    def pattern_start(usual_starts_at)
+      usual_starts_at.in_time_zone + period_offset(usual_starts_at.in_time_zone.to_date).minutes
+    end
+
     # The series lesson made for this week, in any status, or nil. A lesson knows its week by
     # series_usual_starts_at, wherever it has moved since.
     def lesson_for(occurrence)

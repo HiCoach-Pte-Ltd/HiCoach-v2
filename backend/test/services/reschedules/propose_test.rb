@@ -77,8 +77,8 @@ module Reschedules
       assert_equal "not_reschedulable", refusal(:james_wu_request, t("2026-12-13 09:00")).code
     end
 
-    test "a series change waits for Task 10" do
-      assert_equal "invalid_scope", refusal(:chloe_today, t("2026-12-13 09:00"), scope: "all_later").code
+    test "a scope that isn't one of the three is refused" do
+      assert_equal "invalid_scope", refusal(:chloe_today, t("2026-12-13 09:00"), scope: "every_other_week").code
     end
 
     test "after sending, the lesson shows the request and can't be rescheduled again" do

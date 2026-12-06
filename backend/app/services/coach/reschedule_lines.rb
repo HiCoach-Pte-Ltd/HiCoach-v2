@@ -2,14 +2,49 @@ module Coach
   # The reschedule picker's sentences (Reschedule-pick board, the approved wording change and "Undrawn
   # copy" in the slice 2 plan). Formats come from Copy; the app shows the lines as given.
   module RescheduleLines
-    # What moving one lesson of a series leaves alone: "The series stays on Saturdays at 11:00 am."
-    # nil for a one-off lesson.
-    def self.scope_line(lesson)
-      series = lesson.recurring_series
-      return unless series
+    ALL_LATER = "This and all later lessons.".freeze
 
-      usual_time = lesson.starts_at.in_time_zone.beginning_of_day + series.start_minute.minutes
-      "The series stays on #{Copy.weekday_plural(series.weekday)} at #{Copy.time(usual_time)}."
+    # What moving one lesson of a series leaves alone: "The series stays on Saturdays at 11:00 am."
+    # During a period, the period's day and time ("…on Sundays at 9:00 am."). nil for a one-off lesson.
+    def self.scope_line(lesson)
+      pattern = pattern_start(lesson)
+      return unless pattern
+
+      "The series stays on #{Copy.weekday_plural(pattern.to_date.cwday)} at #{Copy.time(pattern)}."
+    end
+
+    # Where the lesson's week sits in its series' weekly pattern (its usual time, shifted by any period
+    # covering it), or nil for a one-off lesson.
+    def self.pattern_start(lesson)
+      series = lesson.recurring_series
+      series && Series::Occurrences.new(series).pattern_start(lesson.series_usual_starts_at)
+    end
+
+    # A change for a period: "From Sat 12 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am."
+    # from_on and until_on are usual dates; back_at: the first week after the period, in the pattern.
+    def self.period(from_on, until_on, back_at)
+      "From #{Copy.day(from_on)} until #{Copy.day(until_on)}. " \
+        "After that, back to #{Copy.weekday_plural(back_at.to_date.cwday)} at #{Copy.time(back_at)}."
+    end
+
+    # A change for good, once a time is chosen: "From Sat 12 Dec, every Sun at 9:00 am."
+    def self.all_later(from_on, new_starts_at)
+      "From #{Copy.day(from_on)}, every #{Copy.weekday_short(new_starts_at.in_time_zone.to_date.cwday)} at #{Copy.time(new_starts_at)}."
+    end
+
+    # A week taken at the new time, named by the date it would fall on: "Sun 20 Dec is taken".
+    def self.taken_week(new_starts_at)
+      "#{Copy.day(new_starts_at)} is taken"
+    end
+
+    # Picking another time for a taken week: "Another time for Sun 20 Dec".
+    def self.week_title(new_starts_at)
+      "Another time for #{Copy.day(new_starts_at)}"
+    end
+
+    # A suggested time: "Sun 20 Dec, 8:00 am".
+    def self.suggestion(starts_at)
+      Copy.day_time(starts_at)
     end
 
     # Under the picker: "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays at

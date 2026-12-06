@@ -10,19 +10,23 @@ module Coach
   #   current  the lesson being moved, at its exact current time (ignore_lesson, named); any other
   #            slot ignores it, since that time is free once it moves (a 90-minute lesson can move an
   #            hour earlier or later)
+  # ignore_series: a series being changed for a period or for good, whose hold takes nothing (its
+  # weeks move too). show_current: false leaves the lesson being moved out altogether (a week of a
+  # series change that can be given another time, its own time included).
   # A request waiting for the coach takes nothing (spec: it does not block its time). Travel time and
   # minimum notice are not applied: their settings don't exist yet (defaults 0 and none).
   class FreeSlots
     LESSON_STATUSES = %w[confirmed waiting_for_student].freeze
 
     # diary: a Diary covering the date, to read many dates with one set of queries.
-    def initialize(coach_profile, date:, length_minutes:, now:, ignore_lesson: nil, diary: nil)
+    def initialize(coach_profile, date:, length_minutes:, now:, ignore_lesson: nil, ignore_series: nil, show_current: true, diary: nil)
       @coach = coach_profile
       @date = date
       @length = length_minutes
       @now = now
       @ignore_lesson = ignore_lesson
-      @diary = diary || Diary.new(coach_profile, from: date, to: date)
+      @show_current = show_current
+      @diary = diary || Diary.new(coach_profile, from: date, to: date, except_series: ignore_series)
       raise ArgumentError, "the diary does not cover #{date}" unless @diary.covers?(date)
     end
 
@@ -69,7 +73,7 @@ module Coach
 
       lessons = @diary.lessons_overlapping(starts_at, ends_at)
       moving, others = lessons.partition { @ignore_lesson && _1.id == @ignore_lesson.id }
-      return [ "current", moving.first.learner.name ] if moving.any? { _1.starts_at == starts_at }
+      return [ "current", moving.first.learner.name ] if @show_current && moving.any? { _1.starts_at == starts_at }
       return [ "lesson", others.first.learner.name ] if others.any?
 
       holder = @diary.holder(starts_at, ends_at)
@@ -81,9 +85,11 @@ module Coach
 
     # Everything that takes time in the coach's diary for a range of Singapore dates (from and to
     # both included), read with a fixed number of queries; each slot is then checked in memory.
+    # except_series: a series whose hold takes nothing (one being changed).
     class Diary
-      def initialize(coach_profile, from:, to:)
+      def initialize(coach_profile, from:, to:, except_series: nil)
         @coach = coach_profile
+        @except_series = except_series
         @from = from
         @to = to
         range_start = from.in_time_zone
@@ -116,7 +122,7 @@ module Coach
 
       # The active series holding the time, or nil (read once, on first use).
       def holder(starts_at, ends_at)
-        @holds ||= Series::Holds.checker(@coach)
+        @holds ||= Series::Holds.checker(@coach, except: @except_series)
         @holds.holder(starts_at, ends_at)
       end
 

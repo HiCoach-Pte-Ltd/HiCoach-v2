@@ -26,7 +26,7 @@ class CoachRescheduleApiTest < ActionDispatch::IntegrationTest
       assert_response :unprocessable_entity, from
       assert_equal "invalid_date", error_code
     end
-    get_options(:chloe_today, scope: "until")
+    get_options(:chloe_today, scope: "every_other_week")
     assert_response :unprocessable_entity
     assert_equal "invalid_scope", error_code
   end

@@ -20,7 +20,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
                    for_student: "Two-handed backhand today. Bring water.",
                    from_student: "Chloe has school team trials in January." }, d[:notes])
     assert_equal({ weekday: 6, start_time: "11:00",
-                   repeats_line: "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." }, d[:series])
+                   repeats_line: "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." }, d[:series].except(:until_choices))
     assert_equal Coach::LessonCard.call(lessons(:chloe_today)), d[:lesson]
     assert_nil d[:original_starts_at]
     assert_equal [ nil, nil, nil ], d.values_at(:reschedule, :cancellation, :weather)
@@ -93,7 +93,40 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
                               new_ends_at: t("2026-12-13 10:00"), scope: "this_lesson")
     r = details(:chloe_today)[:reschedule]
-    assert_equal [ "coach", [ "This lesson only.", "The series stays on Saturdays." ] ], r.values_at(:requested_by, :lines)
+    assert_equal [ "coach", [ "This lesson only.", "The series stays on Saturdays.",
+                              "Sat 12 Dec, 11:00 am stands until Lisa answers.",
+                              "If Lisa declines or doesn't answer in time, the lesson goes ahead as booked. If Lisa accepts, the reserved credit moves with it." ] ],
+                 r.values_at(:requested_by, :lines)
+  end
+
+  test "a coach request for a card lesson: the card hold moves with it; part credit and part card, both do" do
+    RescheduleRequest.create!(lesson: lessons(:priya_next_sunday), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
+                              new_ends_at: t("2026-12-13 10:00"), scope: "this_lesson")
+    assert_equal [ "Sun 13 Dec, 8:00 am stands until Priya answers.",
+                   "If Priya declines or doesn't answer in time, the lesson goes ahead as booked. If Priya accepts, the card hold moves with it." ],
+                 details(:priya_next_sunday).dig(:reschedule, :lines)
+    lessons(:priya_next_sunday).update!(reserved_credit_minutes: 30)
+    assert_equal "If Priya declines or doesn't answer in time, the lesson goes ahead as booked. If Priya accepts, the reserved credit and the card hold move with it.",
+                 details(:priya_next_sunday).dig(:reschedule, :lines).last
+  end
+
+  test "once answered, the request's lines no longer say what stands" do
+    request = RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
+                                        new_ends_at: t("2026-12-13 10:00"), scope: "this_lesson")
+    request.update!(status: "declined", answered_at: now, answered_by: users(:lisa))
+    assert_equal [ "This lesson only.", "The series stays on Saturdays." ], details(:chloe_today).dig(:reschedule, :lines)
+  end
+
+  test "during a period, one lesson's move says the series stays on the period's day" do
+    SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), until_on: Date.new(2027, 1, 2), offset_minutes: 22 * 60)
+    RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:lisa), new_starts_at: t("2026-12-13 10:00"),
+                              new_ends_at: t("2026-12-13 11:00"), scope: "this_lesson")
+    assert_equal [ "This lesson only.", "The series stays on Sundays." ], details(:chloe_today).dig(:reschedule, :lines)
+  end
+
+  test "the series' next 26 dates to change it until" do
+    choices = details(:chloe_today).dig(:series, :until_choices)
+    assert_equal [ 26, "2026-12-19", "2027-06-12" ], [ choices.size, choices.first, choices.last ]
   end
 
   test "a series change for a period names its weeks and the skipped ones" do
@@ -104,13 +137,18 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
                                              new_starts_at: t("2026-12-19 17:00"), new_ends_at: t("2026-12-19 18:00"))
     r = details(:chloe_today)[:reschedule]
     assert_equal [ "2027-01-02", [ "2026-12-26" ] ], r.values_at(:until_on, :skipped_dates)
-    assert_equal [ "These weeks: Sat 12 Dec – Sat 2 Jan.", "Skipped: Sat 26 Dec." ], r[:lines]
+    assert_equal [ "These weeks: Sat 12 Dec – Sat 2 Jan.", "Skipped: Sat 26 Dec.",
+                   "Chloe's lessons stay on Saturdays at 11:00 am until Lisa answers.",
+                   "If Lisa declines or doesn't answer in time, the lesson goes ahead as booked. If Lisa accepts, the reserved credit moves with it." ], r[:lines]
+    lessons(:chloe_today).move_to!(t("2026-12-13 09:00"), t("2026-12-13 10:00"))   # accepted: the weeks start from the usual date
+    request.update!(status: "accepted", answered_at: now, answered_by: users(:lisa))
+    assert_equal [ "These weeks: Sat 12 Dec – Sat 2 Jan.", "Skipped: Sat 26 Dec." ], details(:chloe_today).dig(:reschedule, :lines)
   end
 
   test "a change to all later lessons" do
     RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
                               new_ends_at: t("2026-12-13 10:00"), scope: "all_later")
-    assert_equal [ "This and all later lessons." ], details(:chloe_today).dig(:reschedule, :lines)
+    assert_equal "This and all later lessons.", details(:chloe_today).dig(:reschedule, :lines).first
   end
 
   test "the latest request is shown, whatever its status" do

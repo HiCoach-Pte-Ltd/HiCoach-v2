@@ -13,13 +13,16 @@ module Suggestions
 
     Suggestion = Data.define(:starts_at, :ends_at, :kind)
 
-    def initialize(coach_profile, starts_at:, ends_at:, dates:, now:, ignore_lesson: nil)
+    # ignore_lesson, ignore_series, show_current: as Coach::FreeSlots.
+    def initialize(coach_profile, starts_at:, ends_at:, dates:, now:, ignore_lesson: nil, ignore_series: nil, show_current: true)
       @coach = coach_profile
       @starts_at = starts_at.in_time_zone
       @ends_at = ends_at.in_time_zone
       @dates = dates.to_a.uniq.sort
       @now = now
       @ignore_lesson = ignore_lesson
+      @ignore_series = ignore_series
+      @show_current = show_current
       @wanted_date = @starts_at.to_date
     end
 
@@ -27,7 +30,7 @@ module Suggestions
     def call
       return [] if @dates.empty?
 
-      @diary = Coach::FreeSlots::Diary.new(@coach, from: @dates.first, to: @dates.last)
+      @diary = Coach::FreeSlots::Diary.new(@coach, from: @dates.first, to: @dates.last, except_series: @ignore_series)
       same_day + same_time
     end
 
@@ -37,7 +40,7 @@ module Suggestions
 
     def free_slots(date)
       Coach::FreeSlots.new(@coach, date: date, length_minutes: (length / 60).round, now: @now,
-                                   ignore_lesson: @ignore_lesson, diary: @diary)
+                                   ignore_lesson: @ignore_lesson, show_current: @show_current, diary: @diary)
     end
 
     def same_day

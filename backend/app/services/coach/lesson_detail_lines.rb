@@ -50,19 +50,46 @@ module Coach
         "at #{Copy.time(usual_time)}. This one is #{Copy.day(lesson.starts_at)}."
     end
 
-    # What a reschedule request covers: one series lesson, a period, or this and all later lessons,
-    # then the weeks it skips. Nothing for a one-off lesson.
-    def self.reschedule(request, lesson, skipped_dates)
-      series = lesson.recurring_series
+    # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
+    # Saturdays.", the day the week's pattern has, during a period the period's), a period ("These
+    # weeks: Sat 12 Dec – Sat 2 Jan.", from this lesson's usual date, which a move doesn't change) or
+    # this and all later lessons, then the weeks it skips (usual dates). Nothing for a one-off lesson.
+    # While the coach's request waits for the student, the rest of the Reschedule-sent wording: what
+    # stands until the student answers, and what happens either way (waiting_for_student).
+    def self.reschedule(request, lesson, skipped_dates, payment:, waiting_for_student:)
+      pattern = RescheduleLines.pattern_start(lesson)
       lines =
         case request.scope
-        when "until" then [ "These weeks: #{Copy.day(lesson.starts_at)} – #{Copy.day(request.until_on)}." ]
-        when "all_later" then [ "This and all later lessons." ]
-        else series ? [ "This lesson only.", "The series stays on #{Copy.weekday_plural(series.weekday)}." ] : []
+        when "until" then [ "These weeks: #{Copy.day(lesson.series_usual_starts_at)} – #{Copy.day(request.until_on)}." ]
+        when "all_later" then [ RescheduleLines::ALL_LATER ]
+        else pattern ? [ "This lesson only.", "The series stays on #{Copy.weekday_plural(pattern.to_date.cwday)}." ] : []
         end
       lines << "Skipped: #{skipped_dates.map { Copy.day(_1) }.join(', ')}." if skipped_dates.any?
+      lines.concat(waiting_lines(request, lesson, pattern, payment)) if waiting_for_student
       lines
     end
+
+    # "Sat 12 Dec, 11:00 am stands until Lisa answers." (a series change: "Chloe's lessons stay on
+    # Saturdays at 11:00 am until Lisa answers."), then "If Lisa declines or doesn't answer in time, the
+    # lesson goes ahead as booked. If Lisa accepts, the reserved credit moves with it." (a card lesson:
+    # "…the card hold moves with it."; both: "…the reserved credit and the card hold move with it.").
+    def self.waiting_lines(request, lesson, pattern, payment)
+      payer = payment.payer_first_name
+      stands =
+        if request.scope == "this_lesson" then "#{Copy.day_time(lesson.starts_at)} stands until #{payer} answers."
+        else
+          "#{Copy.first_name(lesson.learner.name)}'s lessons stay on #{Copy.weekday_plural(pattern.to_date.cwday)} " \
+            "at #{Copy.time(pattern)} until #{payer} answers."
+        end
+      moves =
+        if payment.credit_minutes.positive? && payment.card_cents.positive? then "the reserved credit and the card hold move with it"
+        elsif payment.credit_minutes.positive? then "the reserved credit moves with it"
+        elsif payment.card_cents.positive? then "the card hold moves with it"
+        end
+      either = "If #{payer} declines or doesn't answer in time, the lesson goes ahead as booked."
+      [ stands, moves ? "#{either} If #{payer} accepts, #{moves}." : either ]
+    end
+    private_class_method :waiting_lines
 
     # "of 1 h", under the waiver stepper.
     def self.waiver_of(max_minutes)

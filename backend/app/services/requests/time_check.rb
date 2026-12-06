@@ -6,11 +6,11 @@ module Requests
   # inside CoachLock.with.
   module TimeCheck
     # Raises Requests::Refused when the time can't be taken. except_lesson: the lesson being moved,
-    # which does not take its own time.
-    def self.refuse_unless_free!(coach_profile, starts_at, ends_at, except_lesson: nil)
+    # which does not take its own time. except_series: a series being changed, whose hold moves too.
+    def self.refuse_unless_free!(coach_profile, starts_at, ends_at, except_lesson: nil, except_series: nil)
       refuse("time_taken") if lesson_at?(coach_profile, starts_at, ends_at, except_lesson)
 
-      holder = Series::Holds.holder(coach_profile, starts_at, ends_at)
+      holder = Series::Holds.holder(coach_profile, starts_at, ends_at, except: except_series)
       raise Refused.new("held_by_series", Copy.held_by_series(holder)) if holder
 
       refuse("on_holiday") if holiday_at?(coach_profile, starts_at, ends_at)

@@ -6,6 +6,10 @@ module Reschedules
   # is. Either way the side that asked is told. Refused when the request isn't waiting or its lesson
   # isn't confirmed (a second call changes nothing), at or after its answer deadline, and, to accept,
   # when the new time is taken, held by a series or in a holiday.
+  #
+  # A series change (scope until or all_later) is accepted the same way, on its first new time (this
+  # lesson's), and then carried out by ApplySeriesChange; the side that asked is told the weeks it
+  # skipped (skipped_dates, usual dates), including any taken since it was sent.
   class Answer
     # The learners whose waiting requests an accept declined (DeclineCompeting); [] until then.
     attr_reader :declined_names
@@ -24,16 +28,18 @@ module Reschedules
       CoachLock.with(lesson.coach_profile) do
         @request.reload
         lesson.reload
-        raise ArgumentError, "only this_lesson requests are answered here" unless @request.scope == "this_lesson"
         raise ArgumentError, "only the other side answers a reschedule request" unless @by == answering_side(lesson)
 
         refuse("not_waiting") unless @request.status == "waiting" && lesson.status == "confirmed"
         ::Requests::Answering.refuse_if_late!(@request.answer_by, @now)
 
-        @accept ? accept(lesson) : decline
+        data = { starts_at: @request.new_starts_at.in_time_zone.iso8601, ends_at: @request.new_ends_at.in_time_zone.iso8601 }
+        if !@accept then decline
+        elsif @request.scope == "this_lesson" then accept(lesson)
+        else data[:skipped_dates] = accept_series_change(lesson).map(&:iso8601)
+        end
         Notify.record(user: @request.requested_by, kind: @accept ? "reschedule_accepted" : "reschedule_declined",
-                      lesson: lesson, series: lesson.recurring_series,
-                      data: { starts_at: @request.new_starts_at.in_time_zone.iso8601, ends_at: @request.new_ends_at.in_time_zone.iso8601 })
+                      lesson: lesson, series: lesson.recurring_series, data: data)
         lesson
       end
     end
@@ -54,6 +60,16 @@ module Reschedules
       record_moved_week(lesson) if lesson.recurring_series
       @request.update!(status: "accepted", answered_at: @now, answered_by: @by)
       @declined_names = ::Requests::DeclineCompeting.call(lesson.coach_profile, starts_at: starts_at, ends_at: ends_at, except: [ @request, lesson ], now: @now)
+    end
+
+    # The usual dates the change skipped.
+    def accept_series_change(lesson)
+      ::Requests::TimeCheck.refuse_unless_free!(lesson.coach_profile, @request.new_starts_at, @request.new_ends_at,
+                                                except_lesson: lesson, except_series: lesson.recurring_series)
+      @request.update!(status: "accepted", answered_at: @now, answered_by: @by)
+      result = ApplySeriesChange.call(@request, now: @now)
+      @declined_names = result.declined_names
+      result.skipped_dates
     end
 
     def decline
