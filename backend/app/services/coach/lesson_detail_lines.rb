@@ -96,6 +96,11 @@ module Coach
       "of #{Copy.duration(max_minutes)}"
     end
 
+    # "Waived Sat 12 Dec: James gets 35 min of credit back." (the date of the latest change).
+    def self.waived(waived_at, minutes, payer:)
+      "Waived #{Copy.day(waived_at)}: #{payer} gets #{Copy.credits(minutes)} back."
+    end
+
     # "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back."
     def self.weather(report, payer:)
       played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
@@ -105,8 +110,15 @@ module Coach
     # One amount of the waiver stepper: its label, the primary button and what it means. The whole
     # lesson of a cancellation the student asked for is worded as the Late-cancel-waive board; the
     # amount that gives back the whole lesson with the weather credit says so.
-    def self.waiver_option(minutes, payer:, whole_late_cancellation: false, whole_weather: false)
+    # Once an amount is given the stepper changes it: that amount has no button, the others "Change to".
+    def self.waiver_option(minutes, payer:, current_minutes: nil, whole_late_cancellation: false, whole_weather: false)
       label = Copy.duration(minutes)
+      change = current_minutes ? { button: (minutes == current_minutes ? nil : "Change to #{label}") } : {}
+      option = waiver_option_lines(minutes, label, payer: payer, whole_late_cancellation: whole_late_cancellation, whole_weather: whole_weather)
+      option.merge(change)
+    end
+
+    def self.waiver_option_lines(minutes, label, payer:, whole_late_cancellation:, whole_weather:)
       if whole_late_cancellation
         { minutes: minutes, label: label, button: "Waive late cancellation",
           lines: [ "#{payer} gets this lesson back as #{Copy.credits(minutes)} with you, as if #{payer} had cancelled in time.",
@@ -119,5 +131,6 @@ module Coach
           lines: [ "#{payer} gets #{Copy.credits(minutes)} back with you.", EARNINGS_UNCHANGED ] }
       end
     end
+    private_class_method :waiver_option_lines
   end
 end

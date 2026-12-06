@@ -103,8 +103,7 @@ module Coach
         charged_line: (LessonDetailLines.payment(@payment, state: :charged) if c.charged?),
         waived_minutes: c.waived_minutes,
         waived_at: (iso(c.waived_at) if c.waived_at),
-        # The waived line comes with changing a waiver (slice 2, Task 13).
-        waived_line: nil,
+        waived_line: waived_line(c),
         waiver: waiver(c) }
     end
 
@@ -119,8 +118,7 @@ module Coach
         line: LessonDetailLines.weather(report, payer: @payment.payer_first_name),
         waived_minutes: report.waived_minutes,
         waived_at: (iso(report.waived_at) if report.waived_at),
-        # The waived line comes with changing a waiver (slice 2, Task 13).
-        waived_line: nil,
+        waived_line: waived_line(report),
         waiver: waiver(report) }
     end
 
@@ -128,6 +126,12 @@ module Coach
       return unless cancellation.cancelled_by_id
 
       cancellation.cancelled_by_id == @coach.user_id ? "coach" : "student"
+    end
+
+    def waived_line(waivable)
+      return unless waivable.waived_minutes
+
+      LessonDetailLines.waived(waivable.waived_at, waivable.waived_minutes, payer: @payment.payer_first_name)
     end
 
     # The amounts the coach can give back, in 5-minute steps, while the cancellation or the weather
@@ -142,7 +146,7 @@ module Coach
         of_line: LessonDetailLines.waiver_of(max),
         current_minutes: waivable.waived_minutes,
         options: waivable.waiver_steps.map do |minutes|
-          LessonDetailLines.waiver_option(minutes, payer: payer,
+          LessonDetailLines.waiver_option(minutes, payer: payer, current_minutes: waivable.waived_minutes,
                                           whole_late_cancellation: !weather && waivable.reason == "student" && minutes == @lesson.duration_minutes,
                                           whole_weather: weather && minutes == max)
         end }

@@ -35,6 +35,7 @@ Rails.application.routes.draw do
           resource :cancellation, only: :create, format: false
           resource :weather_options, only: :show, format: false
           resource :weather_report, only: :create, format: false
+          resource :waiver, only: :create, format: false
         end
         resources :bookings, only: [], format: false do
           member do
