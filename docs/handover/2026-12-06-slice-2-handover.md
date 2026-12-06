@@ -13,9 +13,9 @@ detail. Everything below was true at about 3:00 am Singapore time on Mon 7 Dec 2
 4. Then Joshua's questions (section 6), and the next slice (section 9).
 5. Still open from slice 1 and carried forward: item 6 of the slice 1 hand-over's section 7.3 (before the
    first public deploy: limits on sign-in attempts, checks at start-up that the required settings are
-   present, time limits on Apple and Google key lookups, clearing out old sign-in tokens) and item 8
-   (there is no "forgot password", so someone on a non-Gmail address who has forgotten their HiCoach
-   password cannot link Google).
+   present, time limits on Apple and Google key lookups, clearing out old sign-in tokens). Item 8
+   (no "forgot password") is no longer a question: password reset is decided in the spec (6 Dec) and
+   built on the branch `claude/affectionate-lovelace-kwxnkb` (3 commits), which is not merged yet.
 
 ## 1. Where things stand
 
