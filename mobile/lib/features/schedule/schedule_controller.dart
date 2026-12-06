@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
+import '../../core/format/sg_format.dart';
 import 'schedule_models.dart';
 
 /// The coach's four weeks (the API's default range). Dropped when the screen
@@ -15,12 +17,109 @@ final scheduleProvider = FutureProvider.autoDispose<ScheduleData>((ref) async {
 });
 
 /// Everything waiting for the coach's answer, oldest first.
-final requestsProvider = FutureProvider.autoDispose<List<CoachRequest>>((
-  ref,
-) async {
-  final json = await ref.watch(apiClientProvider).get('/api/v1/coach/requests');
-  return CoachRequest.listFromJson(json);
-});
+final requestsProvider =
+    AsyncNotifierProvider.autoDispose<ScheduleController, List<CoachRequest>>(
+      ScheduleController.new,
+    );
+
+/// How an accept or decline ended: [message] is what to tell the coach. On a
+/// failure ([ok] false) it is the API's own message, and the list was read
+/// again.
+class AnswerResult {
+  const AnswerResult.done(this.message) : ok = true;
+  const AnswerResult.failed(this.message) : ok = false;
+
+  final bool ok;
+  final String message;
+}
+
+class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
+  @override
+  Future<List<CoachRequest>> build() async {
+    final json = await ref
+        .watch(apiClientProvider)
+        .get('/api/v1/coach/requests');
+    return CoachRequest.listFromJson(json);
+  }
+
+  /// Accepts or declines [request]. On success the list is replaced with the
+  /// answer's, the Schedule tab badge takes the answer's count and the
+  /// schedule is read again (an accepted lesson appears in it). On an error
+  /// the list is read again.
+  Future<AnswerResult> answer(
+    CoachRequest request, {
+    required bool accept,
+  }) async {
+    final folder = switch (request.kind) {
+      CoachRequestKind.booking => 'bookings',
+      CoachRequestKind.series => 'series',
+      CoachRequestKind.reschedule => 'reschedule_requests',
+    };
+    final verb = accept ? 'accept' : 'decline';
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .post('/api/v1/coach/$folder/${request.id}/$verb');
+      final result = RequestAnswer.fromJson(json);
+      if (ref.mounted) {
+        state = AsyncData(result.requests);
+        ref.read(requestsWaitingProvider.notifier).set(result.requestsWaiting);
+        ref.invalidate(scheduleProvider);
+      }
+      return AnswerResult.done(_said(request, accept, result));
+    } on ApiError catch (e) {
+      if (ref.mounted) ref.invalidateSelf();
+      return AnswerResult.failed(e.message);
+    } on FormatException {
+      if (ref.mounted) ref.invalidateSelf();
+      return const AnswerResult.failed(
+        'The server sent something the app does not understand.',
+      );
+    }
+  }
+
+  /// The sentence for the snackbar, put together from the answer's data only.
+  String _said(CoachRequest request, bool accept, RequestAnswer a) {
+    final name = request.lesson.learnerName;
+    final series = request.series;
+    if (!accept) {
+      return switch (request.kind) {
+        CoachRequestKind.reschedule =>
+          'Declined. $name is told the lesson stays as booked.',
+        _ => 'Declined. $name is told and shown your other open times.',
+      };
+    }
+    final parts = <String>[
+      switch (request.kind) {
+        CoachRequestKind.booking => 'Lesson confirmed.',
+        CoachRequestKind.reschedule => 'Lesson moved.',
+        CoachRequestKind.series =>
+          '${SgFormat.everyWeekday(series?.weekday ?? SgFormat.toSingapore(request.lesson.startsAt).weekday)} confirmed.',
+      },
+    ];
+    if (a.skippedDates.isNotEmpty) {
+      final days = joinNames([for (final d in a.skippedDates) SgFormat.day(d)]);
+      final one = a.skippedDates.length == 1;
+      parts.add(
+        '$days ${one ? 'is' : 'are'} skipped: you already have '
+        '${one ? 'a lesson' : 'lessons'} then.',
+      );
+    }
+    if (a.declinedNames.isNotEmpty) {
+      final one = a.declinedNames.length == 1;
+      parts.add(
+        '${joinNames(a.declinedNames)} ${one ? 'was' : 'were'} told the time is '
+        'taken.',
+      );
+    }
+    return parts.join(' ');
+  }
+}
+
+/// "A", "A and B", "A, B and C".
+String joinNames(List<String> names) => names.length == 1
+    ? names.first
+    : '${names.take(names.length - 1).join(', ')} and ${names.last}';
 
 /// The paged lists behind the Completed and Cancelled filters.
 enum LessonListKind {

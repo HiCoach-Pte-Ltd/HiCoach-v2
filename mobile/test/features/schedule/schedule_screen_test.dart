@@ -163,33 +163,6 @@ void main() {
       handle.dispose();
     });
 
-    testPhone('Accept and Decline are shown but do nothing in this slice', (
-      t,
-    ) async {
-      final handle = t.ensureSemantics();
-      final app = scheduleApp();
-      await openSchedule(t, app);
-      await t.tap(find.text('Requests'));
-      await t.pumpAndSettle();
-      final buttons = find.byType(OutlinedButton);
-      expect(buttons, findsNWidgets(8));
-      for (final b in t.widgetList<OutlinedButton>(buttons)) {
-        expect(b.onPressed, isNull);
-      }
-      expect(find.text('Decline'), findsNWidgets(4));
-      expect(semantic('Accept, Coming soon'), findsNWidgets(3));
-      expect(semantic('Accept every Wed, Coming soon'), findsOneWidget);
-      expect(semantic('Decline, Coming soon'), findsNWidgets(4));
-      // A button that is off does nothing: no request, and still on Requests.
-      final before = app.adapter.requests.length;
-      await t.tap(find.text('Decline').first, warnIfMissed: false);
-      await t.tap(find.text('Accept').first, warnIfMissed: false);
-      await t.pumpAndSettle();
-      expect(app.adapter.requests.length, before);
-      expect(find.text('Decline'), findsNWidgets(4));
-      handle.dispose();
-    });
-
     testPhone('no requests shows a calm line', (t) async {
       await openSchedule(t, scheduleApp(requests: {'requests': []}));
       await t.tap(find.text('Requests'));

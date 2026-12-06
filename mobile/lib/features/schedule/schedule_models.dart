@@ -85,6 +85,7 @@ enum CoachRequestKind {
 /// the series' first lesson (its id is the series id).
 class CoachRequest {
   const CoachRequest({
+    required this.id,
     required this.kind,
     required this.lesson,
     required this.learnerPhotoUrl,
@@ -93,6 +94,9 @@ class CoachRequest {
     required this.alsoRequestedBy,
   });
 
+  /// What the request is answered by: the lesson id (booking), the series id
+  /// (series) or the reschedule request id (reschedule).
+  final String id;
   final CoachRequestKind kind;
   final LessonCard lesson;
   final String? learnerPhotoUrl;
@@ -116,6 +120,7 @@ class CoachRequest {
       throw FormatException('"also_requested_by" must be a list of names');
     }
     return CoachRequest(
+      id: _string(json, 'id'),
       kind: CoachRequestKind.fromWire(_string(json, 'kind')),
       lesson: LessonCard.fromJson(lesson),
       learnerPhotoUrl: _optString(json, 'learner_photo_url'),
@@ -129,6 +134,46 @@ class CoachRequest {
 
   static List<CoachRequest> listFromJson(Map<String, dynamic> json) =>
       _list(json, 'requests', CoachRequest.fromJson);
+}
+
+/// The answer to accepting or declining a request: the Requests screen as it
+/// now stands, its count, and who was told the time is taken.
+class RequestAnswer {
+  const RequestAnswer({
+    required this.requests,
+    required this.requestsWaiting,
+    required this.declinedNames,
+    required this.skippedDates,
+  });
+
+  final List<CoachRequest> requests;
+  final int requestsWaiting;
+  final List<String> declinedNames;
+
+  /// Singapore dates (midnight UTC, as [ScheduleHoliday]) of the series weeks
+  /// skipped; empty for anything but accepting a series.
+  final List<DateTime> skippedDates;
+
+  factory RequestAnswer.fromJson(Map<String, dynamic> json) {
+    final names = json['declined_names'];
+    if (names is! List || names.any((n) => n is! String)) {
+      throw FormatException('"declined_names" must be a list of names');
+    }
+    final skipped = json['skipped_dates'];
+    if (skipped != null &&
+        (skipped is! List || skipped.any((d) => d is! String))) {
+      throw FormatException('"skipped_dates" must be a list of dates');
+    }
+    return RequestAnswer(
+      requests: CoachRequest.listFromJson(json),
+      requestsWaiting: _count(json, 'requests_waiting'),
+      declinedNames: List<String>.from(names),
+      skippedDates: [
+        for (final d in (skipped as List?) ?? const [])
+          _date({'skipped_dates': d}, 'skipped_dates'),
+      ],
+    );
+  }
 }
 
 /// One page of `GET /api/v1/coach/lessons`.

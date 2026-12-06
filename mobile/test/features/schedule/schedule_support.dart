@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Size;
@@ -25,6 +27,7 @@ TestApp scheduleApp({
   Map<String, dynamic>? requests,
   Map<String, Map<String, dynamic>> lessonPages = const {},
   ResponseBody Function(RequestOptions)? scheduleReply,
+  FutureOr<ResponseBody> Function(RequestOptions)? answerReply,
 }) {
   final scheduleBody = schedule ?? example('coach_schedule');
   final requestsBody = requests ?? example('coach_requests');
@@ -44,6 +47,7 @@ TestApp scheduleApp({
             ? errorReply(404, 'not_found')
             : jsonReply(200, page);
       }(),
+      _ when o.method == 'POST' && answerReply != null => answerReply(o),
       _ => errorReply(404, 'not_found'),
     },
   );
