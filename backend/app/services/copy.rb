@@ -20,7 +20,10 @@ module Copy
     "slot_not_offered" => "That time isn't free any more. Pick another time.",
     "invalid_scope" => "That isn't one of the ways to reschedule this lesson.",
     # invalid_date, for the reschedule picker's date
-    "picker_date" => "Pick a date the picker shows."
+    "picker_date" => "Pick a date the picker shows.",
+    "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked any more.",
+    # invalid_scope, for the cancel sheet
+    "cancel_scope" => "That isn't one of the ways to cancel this lesson."
   }.freeze
 
   def self.refusal(code)
@@ -100,6 +103,15 @@ module Copy
   # students: the first names of the students whose calendars are connected.
   def self.calendar_line(coach_connected:, students:, plural: false)
     plural ? plural_calendar_line(coach_connected, students.any?) : single_calendar_line(coach_connected, students.first)
+  end
+
+  # The line for one student's lessons leaving the calendars (a series cancelled from a lesson on), or
+  # nil when nobody has connected one. student: the student's first name when connected, else nil.
+  def self.lessons_calendar_line(coach_connected:, student:)
+    if coach_connected && student then "The lessons leave your Google Calendar and #{student}'s."
+    elsif coach_connected then "The lessons leave your Google Calendar."
+    elsif student then "The lessons leave #{student}'s Google Calendar."
+    end
   end
 
   def self.single_calendar_line(coach_connected, student)

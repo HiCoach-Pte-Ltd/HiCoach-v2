@@ -1,0 +1,41 @@
+module Api
+  module V1
+    module Coach
+      # The coach cancels one of their lessons (reason weather, student_asked or other; scope
+      # this_lesson or, for a series lesson, all_later), after a preview of what will happen. Another
+      # coach's lesson, or an id that is no lesson, is not found.
+      class CancellationsController < CoachController
+        before_action :find_lesson
+
+        # GET /api/v1/coach/lessons/:lesson_id/cancellation_preview
+        def preview
+          render json: ::Coach::CancellationPreview.new(coach_profile, @lesson, reason: params.require(:reason), scope: scope_param,
+                                                                              now: Time.current).call
+        rescue ::Requests::Refused => e
+          render_error e.http_status, e.code, e.message
+        end
+
+        # POST /api/v1/coach/lessons/:lesson_id/cancellation
+        def create
+          now = Time.current
+          ::Lessons::CancelByCoach.new(coach_profile, @lesson, reason: params.require(:reason), scope: scope_param, now: now).call
+          render json: ::Coach::LessonDetails.new(coach_profile, @lesson.reload, now: now).call
+        rescue ::Requests::Refused => e
+          render_error e.http_status, e.code, e.message
+        end
+
+        private
+
+        def find_lesson
+          @lesson = Lesson.find_by(id: params[:lesson_id], coach_profile: coach_profile)
+          render_error(:not_found, "not_found", Copy.refusal("not_found")) unless @lesson
+        end
+
+        # this_lesson when absent.
+        def scope_param
+          params.fetch(:scope, "this_lesson").to_s
+        end
+      end
+    end
+  end
+end

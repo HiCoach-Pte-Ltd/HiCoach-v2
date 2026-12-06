@@ -46,6 +46,13 @@ class CopyTest < ActiveSupport::TestCase
     assert_nil Copy.calendar_line(coach_connected: false, students: [], plural: true)
   end
 
+  test "the calendar line for one student's lessons (a series cancelled from a lesson on)" do
+    assert_equal "The lessons leave your Google Calendar and Lisa's.", Copy.lessons_calendar_line(coach_connected: true, student: "Lisa")
+    assert_equal "The lessons leave your Google Calendar.", Copy.lessons_calendar_line(coach_connected: true, student: nil)
+    assert_equal "The lessons leave Lisa's Google Calendar.", Copy.lessons_calendar_line(coach_connected: false, student: "Lisa")
+    assert_nil Copy.lessons_calendar_line(coach_connected: false, student: nil)
+  end
+
   test "refusal messages are worded here" do
     assert_equal "That isn't a reason a lesson can be cancelled for.", Copy.refusal("invalid_reason")
     assert_equal "That lesson isn't in your schedule.", Copy.refusal("not_found")

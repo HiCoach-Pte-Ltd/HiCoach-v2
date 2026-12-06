@@ -39,7 +39,7 @@ module Series
       Cancellation.create!(lesson: lesson, reason: decision.reason, inside_window: decision.inside_window, cancelled_at: now,
                            coach_holiday: holiday, cancelled_by: holiday && lesson.coach_profile.user)
       lesson.update!(status: "cancelled")
-      lesson.reschedule_requests.where(status: "waiting").update_all(status: "lapsed", updated_at: now)
+      Reschedules::LapseWaiting.for_lesson(lesson, now: now)
       return unless decision.penalty_reason
 
       PenaltyPoint.create!(coach_profile: lesson.coach_profile, lesson: lesson, reason: decision.penalty_reason, given_at: now)
