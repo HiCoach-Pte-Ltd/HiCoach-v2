@@ -57,6 +57,10 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
 2. **A lesson whose price is S$0** (a S$0 rate, or a 100% promo code later) **cancelled for weather, or by the student before the window.** The rules as written give the lesson's length back as credit and, inside the window, allow a waiver, so the cancel sheet says "Priya isn't charged and gets 1 h of credit to book with you again." **Recommended:** no: a free lesson stays free, with no credit back and nothing to waive. If Joshua agrees, `Cancellations::Rules` (and so `Waivable`) changes, not just the wording.
 3. **A series request that clashes with another active series for only a few weeks** (the other series was moved for a period onto this time). Today the whole request is refused (`held_by_series`), as the plan says. **Recommended:** keep it; the coach can accept once the period ends, or move the other series' weeks. Or the clashing weeks could be skipped like taken weeks.
 4. **A reschedule request nobody answers in time.** It lapses and the lesson stays where it is (spec), but nobody is told; accepting and declining tell the side that asked. **Recommended:** record `reschedule_lapsed` to the side that asked (the lesson, the proposed time), so the Reschedule-sent promise "If Lisa declines or doesn't answer in time, the lesson goes ahead as booked" is followed by a message saying it did.
+5. **The coach cancels a lesson link the student hasn't accepted yet.** As built it follows the booked-lesson rules: "Other" under 24 hours gives a penalty point, and Weather or "The student asked" records a charge for a lesson nobody agreed to. **Recommended:** treat it as withdrawing the link: no reason to pick, no charge, no penalty point; "Priya isn't charged. Nothing is taken from the card." and the student is told the link is closed.
+6. **"Package" or "credits"** in the cancel sheet ("1 h of credit goes back to Lisa's credits." for one lesson, "… goes back to Lisa's package." for all later). **Recommended:** "package" everywhere, as lesson details and the approved Holiday-done line say.
+7. **Weather with "This and all later lessons"** charges every later week now and gives the credit back. **Recommended:** offer only Other and The student asked for all later.
+8. **Notifications for "all later".** Cancelling 3 lessons records 3 `lesson_cancelled_by_coach` notifications. **Recommended:** one notification listing the dates, as a holiday tells each payer once.
 
 ## Calls made in this plan (open to Joshua's correction)
 
@@ -133,6 +137,8 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   | Requests, after accepting a series with a skipped week | "Every Wed confirmed. Wed 23 Dec is skipped: you already have a lesson then." |
   | Requests, after Decline | "Declined. James Wu is told and shown your other open times." |
   | Reschedule picker, a day with no free time | "No free times on Sun 13 Dec." with a text button "Next free day: Mon 14 Dec" |
+  | Cancel sheet, refusals (Task 11) | not_cancellable: "That lesson can't be cancelled: it has started, or it isn't booked." / invalid_scope: "That isn't one of the ways to cancel this lesson." |
+  | Cancel sheet, "This and all later lessons" (Task 11) | Summed over the lessons: "3 lessons are cancelled. Lisa isn't charged; 3 h of credit goes back to Lisa's package." (with a hold: "Lisa isn't charged; the S$80 hold on the card is released and 3 h of credit goes back to Lisa's package."); The student asked, some inside the window: "3 lessons are cancelled. Lisa's 3 h of credit for the lessons is used, and Lisa gets 2 of the lessons back as 2 h of credit with you. The Sat 12 Dec lesson is inside your 24-hour cancellation window. You can waive some or all of that lesson afterwards."; points: "You get 1 penalty point, for the lesson less than 24 hours away."; calendar: "The lessons leave your Google Calendar…" (one lesson: the single-lesson line). Note "Lisa's package" here but "Lisa's credits" in the one-lesson rows above (open question 6). |
   | Holiday entry point | Schedule, Week view, under the four-week grid: text button "Set a holiday" |
   | Errors from an action | the API's `message` in a snackbar, then the screen reloads |
   | Lesson details, a lesson that isn't the coach's (`404 not_found`) | "That lesson isn't in your schedule." |
@@ -228,6 +234,13 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   student's one-off reschedule on a week a waiting coach series change covers can still be answered (that week then
   counts as moved on its own and is left alone on acceptance); the requests list builds `Occurrences.for_change` per
   waiting series change (preload if it grows); a change refused at accept stays waiting until it lapses.
+- Task 11 (31e49bb, review fixes 1e394d4; 835 tests; re-review pending). "This and all later lessons" cancels the
+  later created lessons and ends the series (`cancelled`), lapsing (no notification) every waiting series change on
+  the series whose weeks cover the cancelled lesson. An ended series (any status but `active`) offers no series
+  change (`invalid_scope`), a waiting series change answered after it ended is lapsed and refused `not_waiting`, and
+  lesson details returns `series: null` (the schedule card keeps its small weekday field). `Lessons::Payment#hold_placed?`
+  is false unless the lesson is confirmed. "All later" records one `lesson_cancelled_by_coach` per lesson (open
+  question 8). The 24-hour point is measured as a duration (`starts_at - now < 24h`).
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
