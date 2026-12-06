@@ -263,6 +263,14 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   refuses `holiday_overlaps`. Undrawn wording to confirm: a self-paying student who lost only one-offs gets
   "<First>'s lessons carry on <date>."; a holiday that cancels nothing shows the done title "No lessons cancelled".
   Open: there is no limit on a holiday's length (occurrences are looked at one year ahead).
+- Task 15 (834ad4b, 7b51f6f; 205 mobile tests; approved). `LessonDetails.fromJson` (strict, incl. `weather`),
+  `lessonDetailsProvider`, `LessonScreen`, `Routes.lesson`; every lesson card opens it with `push`; series request cards
+  (no lesson yet) aren't tappable. Until Tasks 17, 19 and 20, Reschedule, Cancel, Give credit back, Message and Report
+  weather open the coming-later screen. The Reschedule-accepted board's "Moved in both Google Calendars", "Moved with
+  the lesson" and "Series carries on Sat 19 Dec" lines aren't in the API, so the screen leaves them out (backend lines
+  to add later, or the board to change: Joshua). **Task 16:** the request card's `Semantics` lacks `button: true`;
+  `_SoonButton` swallows taps with a `GestureDetector` until the buttons go live. Minor, later: `cancelled_by` and
+  `reason` aren't strict enums; the proposal card styles lines by position.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
