@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show FilledButton;
+import 'package:material_ui/material_ui.dart' show FilledButton, IconButton;
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/lesson/reschedule_options.dart';
 import 'package:hi_coach/features/lesson/series_scope_sheet.dart';
@@ -257,12 +257,38 @@ void main() {
   testPhone('the first request starts at today and Previous week is off', (
     t,
   ) async {
-    final app = await openPicker(t);
+    final app = await openPicker(
+      t,
+      // The first page starts today, Sat 12 Dec.
+      optionsReply: (_) {
+        final body = example('coach_reschedule_options');
+        ((body['days'] as List)[0] as Map)['date'] = '2026-12-12';
+        return jsonReply(200, body);
+      },
+    );
     final first = app
         .requestsTo('GET', '/api/v1/coach/lessons/$lessonId/reschedule_options')
         .first;
     expect(first.queryParameters['scope'], 'this_lesson');
     expect(first.queryParameters.containsKey('from'), isFalse);
+    Finder arrow(String tooltip) => find.ancestor(
+      of: find.byTooltip(tooltip),
+      matching: find.byType(IconButton),
+    );
+    expect(t.widget<IconButton>(arrow('Previous week')).onPressed, isNull);
+    expect(t.widget<IconButton>(arrow('Next week')).onPressed, isNotNull);
+  });
+
+  testPhone('paging to another week clears the chosen time', (t) async {
+    await openPicker(t);
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsOneWidget);
+    await t.tap(find.byTooltip('Next week'));
+    await t.pumpAndSettle();
+    expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsNothing);
+    expect(find.text('Pick a time'), findsOneWidget);
+    expect(find.text('Chosen'), findsNothing);
   });
 
   testPhone('button disabled while sending', (t) async {
@@ -309,7 +335,42 @@ void main() {
     expect(find.text('Chosen'), findsNothing);
     expect(find.text('Pick a time'), findsOneWidget);
     expect(find.text('Pick a new time'), findsOneWidget);
-    expect(app.adapter.requests, isNotEmpty);
+    // The lesson is read again too (a request may already be waiting on it):
+    // the screen under the picker reloads once the coach is back on it.
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
+      hasLength(2),
+    );
+  });
+
+  testPhone('Close while sending: a failed call still reloads the lesson', (
+    t,
+  ) async {
+    final gate = Completer<void>();
+    final app = await openPicker(
+      t,
+      proposeReply: (_) => errorReply(409, 'reschedule_waiting'),
+    );
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
+      hasLength(1),
+    );
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    app.adapter.hold = gate.future;
+    await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    await t.pump(const Duration(milliseconds: 50));
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(find.text('Pick a new time'), findsNothing);
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
+      hasLength(2),
+    );
   });
 
   testPhone('a request already waiting shows the API message', (t) async {

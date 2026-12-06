@@ -78,12 +78,7 @@ class RescheduleSlot {
   bool get isFree => state == SlotState.free;
 
   /// The time as the API takes it back: Singapore time with its offset.
-  String get startsAtWire {
-    final s = SgFormat.toSingapore(startsAt);
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${s.year.toString().padLeft(4, '0')}-${two(s.month)}-${two(s.day)}'
-        'T${two(s.hour)}:${two(s.minute)}:${two(s.second)}+08:00';
-  }
+  String get startsAtWire => sgWire(startsAt);
 
   factory RescheduleSlot.fromJson(Map<String, dynamic> json) => RescheduleSlot(
     startsAt: jsonInstant(json, 'starts_at'),
@@ -91,7 +86,8 @@ class RescheduleSlot {
     state: SlotState.fromWire(jsonString(json, 'state')),
     learnerName: jsonOptString(json, 'learner_name'),
     line: jsonOptString(json, 'line'),
-    button: jsonOptString(json, 'button'),
+    // The week picker's slots have no button (nothing is sent from them).
+    button: json.containsKey('button') ? jsonOptString(json, 'button') : null,
     // A one-lesson picker leaves these two out.
     takenWeeks: json.containsKey('taken_weeks')
         ? jsonList(json, 'taken_weeks', TakenWeek.fromJson)
@@ -140,7 +136,10 @@ class PickerDay {
   final NextFreeDay? nextFree;
 
   factory PickerDay.fromJson(Map<String, dynamic> json) {
-    final next = jsonOptMap(json, 'next_free');
+    // The week picker's days have no next free day.
+    final next = json.containsKey('next_free')
+        ? jsonOptMap(json, 'next_free')
+        : null;
     return PickerDay(
       date: jsonDate(json, 'date'),
       dayOff: jsonBool(json, 'day_off'),
@@ -193,6 +192,94 @@ class RescheduleOptions {
         nextFreeDate: jsonOptDate(json, 'next_free_date'),
       );
 }
+
+/// A free time the API suggests for one taken week of a series change.
+class WeekSuggestion {
+  const WeekSuggestion({
+    required this.startsAt,
+    required this.endsAt,
+    required this.label,
+  });
+
+  final DateTime startsAt;
+  final DateTime endsAt;
+
+  /// "Sun 20 Dec, 8:00 am".
+  final String label;
+
+  factory WeekSuggestion.fromJson(Map<String, dynamic> json) => WeekSuggestion(
+    startsAt: jsonInstant(json, 'starts_at'),
+    endsAt: jsonInstant(json, 'ends_at'),
+    label: jsonString(json, 'label'),
+  );
+}
+
+/// The answer of `GET /api/v1/coach/lessons/:id/week_options`: another time
+/// for one taken week of a series change. The suggestions are the API's, then
+/// the week's seven days with any free time.
+class WeekOptions {
+  const WeekOptions({
+    required this.date,
+    required this.title,
+    required this.suggestions,
+    required this.days,
+  });
+
+  /// The week's usual date (midnight UTC of the Singapore date).
+  final DateTime date;
+
+  /// "Another time for Sun 20 Dec".
+  final String title;
+  final List<WeekSuggestion> suggestions;
+  final List<PickerDay> days;
+
+  factory WeekOptions.fromJson(Map<String, dynamic> json) => WeekOptions(
+    date: jsonDate(json, 'date'),
+    title: jsonString(json, 'title'),
+    suggestions: jsonList(json, 'suggestions', WeekSuggestion.fromJson),
+    days: jsonList(json, 'days', PickerDay.fromJson),
+  );
+}
+
+/// What the week picker asks the API for.
+typedef WeekQuery = ({
+  String lessonId,
+  SeriesScope scope,
+  String? untilOn,
+  String date,
+  String startsAt,
+});
+
+/// The other times of one taken week. Dropped when its sheet closes.
+final weekOptionsProvider = FutureProvider.autoDispose
+    .family<WeekOptions, WeekQuery>((ref, q) async {
+      final json = await ref
+          .watch(apiClientProvider)
+          .get(
+            '/api/v1/coach/lessons/${q.lessonId}/week_options',
+            query: {
+              'scope': q.scope.wire,
+              'until_on': ?q.untilOn,
+              'date': q.date,
+              'starts_at': q.startsAt,
+            },
+          );
+      return WeekOptions.fromJson(json);
+    });
+
+/// An instant as the API takes it back: Singapore time with its offset.
+String sgWire(DateTime instant) {
+  final s = SgFormat.toSingapore(instant);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${s.year.toString().padLeft(4, '0')}-${two(s.month)}-${two(s.day)}'
+      'T${two(s.hour)}:${two(s.minute)}:${two(s.second)}+08:00';
+}
+
+/// `YYYY-MM-DD` of a date held as midnight UTC (or any DateTime's own fields).
+String isoDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
 
 /// What the picker asks the API for: [from] is a `YYYY-MM-DD` date (null: the
 /// API starts today); [untilOn] only for scope `until`.

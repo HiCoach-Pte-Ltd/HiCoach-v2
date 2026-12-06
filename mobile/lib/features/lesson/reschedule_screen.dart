@@ -21,6 +21,8 @@ import 'lesson_controller.dart';
 import 'lesson_details.dart';
 import 'reschedule_options.dart';
 import 'series_scope_sheet.dart';
+import 'taken_weeks_section.dart';
+import 'week_picker_sheet.dart';
 
 /// How far ahead the picker offers times (docs/api/README.md: from today to
 /// 33 days ahead). Only used to switch the Next week arrow off.
@@ -56,6 +58,11 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
   DateTime? _day;
   RescheduleSlot? _chosen;
 
+  /// What to do with each taken week of the chosen time (a series change):
+  /// by the week's usual date, its other time, or null to skip it. A week with
+  /// no entry is skipped.
+  Map<DateTime, DateTime?> _weeks = const {};
+
   /// The last page that loaded, kept on screen while the next one loads.
   RescheduleOptions? _last;
 
@@ -74,10 +81,50 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
       ? context.pop()
       : context.go(Routes.lesson(widget.lessonId));
 
+  // Another page shows other days, so the time chosen on this one goes.
   void _openPage(DateTime first, {DateTime? day}) => setState(() {
-    _from = _isoDate(first);
+    _from = isoDate(first);
     _day = day;
+    _chosen = null;
+    _weeks = const {};
   });
+
+  void _choose(RescheduleSlot slot) => setState(() {
+    if (_chosen?.startsAt != slot.startsAt) _weeks = const {};
+    _chosen = slot;
+  });
+
+  /// Skip a taken week, or open the week picker for another time for it.
+  Future<void> _changeWeek(TakenWeek week, {required bool pickAnother}) async {
+    final slot = _chosen;
+    if (slot == null || _sending) return;
+    if (!pickAnother) {
+      setState(() => _weeks = {..._weeks, week.date: null});
+      return;
+    }
+    final picked = await showWeekPicker(
+      context,
+      lessonId: widget.lessonId,
+      scope: widget.scope,
+      untilOn: widget.untilOn,
+      date: week.date,
+      startsAt: slot.startsAt,
+    );
+    // Going back keeps what was there; so does a time chosen meanwhile.
+    if (picked == null || !mounted || _chosen?.startsAt != slot.startsAt) {
+      return;
+    }
+    setState(() => _weeks = {..._weeks, week.date: picked});
+  }
+
+  /// One entry per taken week of the chosen time: skip, or its other time.
+  List<Map<String, String>> _weekEntries(RescheduleSlot slot) => [
+    for (final w in slot.takenWeeks)
+      if (_weeks[w.date] case final other?)
+        {'date': isoDate(w.date), 'choice': 'move', 'starts_at': sgWire(other)}
+      else
+        {'date': isoDate(w.date), 'choice': 'skip'},
+  ];
 
   Future<void> _send() async {
     final slot = _chosen;
@@ -97,6 +144,8 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
               'starts_at': slot.startsAtWire,
               'scope': widget.scope.wire,
               'until_on': ?widget.untilOn,
+              if (widget.scope != SeriesScope.thisLesson)
+                'weeks': _weekEntries(slot),
             },
           );
       final details = LessonDetails.fromJson(json);
@@ -108,10 +157,11 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
       if (mounted) _leave();
     } on ApiError catch (e) {
       if (e.status == 401) return;
-      _failed(messenger, e.message);
+      _failed(messenger, container, e.message);
     } on FormatException {
       _failed(
         messenger,
+        container,
         'The server sent something the app does not understand.',
       );
     }
@@ -119,18 +169,24 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
 
   /// Tells the coach what went wrong, then reads the picker and the lesson
   /// again: the time may be gone, or a request may already be waiting.
-  void _failed(ScaffoldMessengerState messenger, String message) {
+  void _failed(
+    ScaffoldMessengerState messenger,
+    ProviderContainer container,
+    String message,
+  ) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+    // The lesson may have changed under the coach (a request already waiting),
+    // also when Close was tapped while the call was on its way.
+    container.invalidate(lessonDetailsProvider(widget.lessonId));
     if (!mounted) return;
     setState(() {
       _sending = false;
       _chosen = null;
+      _weeks = const {};
     });
-    ref
-      ..invalidate(rescheduleOptionsProvider(_query))
-      ..invalidate(lessonDetailsProvider(widget.lessonId));
+    ref.invalidate(rescheduleOptionsProvider(_query));
   }
 
   @override
@@ -168,8 +224,11 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
                       scope: widget.scope,
                       day: _day,
                       chosen: _chosen,
+                      weeks: _weeks,
+                      sending: _sending,
                       onDay: (d) => setState(() => _day = d),
-                      onChoose: (s) => setState(() => _chosen = s),
+                      onChoose: _choose,
+                      onWeek: _changeWeek,
                       onPage: _openPage,
                       onRetry: () =>
                           ref.invalidate(rescheduleOptionsProvider(_query)),
@@ -190,11 +249,6 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
 }
 
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
-
-String _isoDate(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-'
-    '${d.month.toString().padLeft(2, '0')}-'
-    '${d.day.toString().padLeft(2, '0')}';
 
 class _Header extends StatelessWidget {
   const _Header({required this.onClose});
@@ -280,8 +334,11 @@ class _Picker extends ConsumerWidget {
     required this.scope,
     required this.day,
     required this.chosen,
+    required this.weeks,
+    required this.sending,
     required this.onDay,
     required this.onChoose,
+    required this.onWeek,
     required this.onPage,
     required this.onRetry,
   });
@@ -294,8 +351,11 @@ class _Picker extends ConsumerWidget {
   final SeriesScope scope;
   final DateTime? day;
   final RescheduleSlot? chosen;
+  final Map<DateTime, DateTime?> weeks;
+  final bool sending;
   final ValueChanged<DateTime> onDay;
   final ValueChanged<RescheduleSlot> onChoose;
+  final void Function(TakenWeek week, {required bool pickAnother}) onWeek;
   final void Function(DateTime first, {DateTime? day}) onPage;
   final VoidCallback onRetry;
 
@@ -354,14 +414,16 @@ class _Picker extends ConsumerWidget {
                     ),
                   ],
                 ),
-                if (options.scopeLine != null)
+                if ((chosen?.scopeLine ?? options.scopeLine) != null)
                   _ScopeLine(
                     // "This lesson only." is the sheet's answer, as drawn; the
                     // other scopes' lines say it all themselves.
                     lead: scope == SeriesScope.thisLesson
                         ? 'This lesson only.'
                         : null,
-                    line: options.scopeLine!,
+                    // An all-later change says what it comes to once a time
+                    // is chosen.
+                    line: (chosen?.scopeLine ?? options.scopeLine)!,
                   ),
               ],
             ),
@@ -390,6 +452,21 @@ class _Picker extends ConsumerWidget {
                   onChoose: onChoose,
                   onNextFree: (n) => onPage(n.date, day: n.date),
                 ),
+              if (!loading &&
+                  error == null &&
+                  chosen != null &&
+                  chosen!.takenWeeks.isNotEmpty)
+                IgnorePointer(
+                  ignoring: sending,
+                  child: TakenWeeksSection(
+                    weeks: chosen!.takenWeeks,
+                    choices: weeks,
+                    payerName: _firstName(
+                      lesson.payerName ?? lesson.learnerName,
+                    ),
+                    onChanged: onWeek,
+                  ),
+                ),
             ],
           ],
         ),
@@ -397,6 +474,8 @@ class _Picker extends ConsumerWidget {
     );
   }
 }
+
+String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
 class _ScopeLine extends StatelessWidget {
   const _ScopeLine({required this.lead, required this.line});

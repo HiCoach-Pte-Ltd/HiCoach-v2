@@ -30,10 +30,19 @@ Future<SeriesScope?> showSeriesScopeSheet(
   required SeriesSheetKind kind,
   required LessonDetails details,
 }) {
+  return showLessonSheet<SeriesScope>(
+    context,
+    (_) => _SeriesScopeSheet(kind: kind, details: details),
+  );
+}
+
+/// A bottom sheet in the app's one style (Paper, a line border, round top).
+Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
   final c = context.colors;
-  return showModalBottomSheet<SeriesScope>(
+  return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: c.paper,
     barrierColor: c.ink.withValues(alpha: 0.45),
     shape: RoundedRectangleBorder(
@@ -42,7 +51,25 @@ Future<SeriesScope?> showSeriesScopeSheet(
         top: Radius.circular(HiCoachShape.radiusLg),
       ),
     ),
-    builder: (_) => _SeriesScopeSheet(kind: kind, details: details),
+    builder: builder,
+  );
+}
+
+/// The small bar at the top of a sheet.
+class SheetGrabber extends StatelessWidget {
+  const SheetGrabber({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      width: 36,
+      height: 4,
+      margin: const EdgeInsets.only(bottom: HiCoachShape.space8),
+      decoration: BoxDecoration(
+        color: context.colors.line,
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
+      ),
+    ),
   );
 }
 
@@ -73,17 +100,7 @@ class _SeriesScopeSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space16,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: HiCoachShape.space8),
-                decoration: BoxDecoration(
-                  color: c.line,
-                  borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
-                ),
-              ),
-            ),
+            const SheetGrabber(),
             Semantics(
               header: true,
               child: Text(

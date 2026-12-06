@@ -18,14 +18,15 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/status_chip.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
+import 'reschedule_options.dart' show isoDate;
 import 'series_scope_sheet.dart';
+import 'until_picker_sheet.dart';
 
 /// What a lesson action says while its journey is built later. Keyed by the
 /// action's code; the routes `Routes.lessonLater` use it.
 String lessonLaterMessage(String action) {
   final what = switch (action) {
     'message' => 'Messaging',
-    'reschedule_series' => 'Changing a series',
     'report_weather' => 'Reporting weather',
     'cancel' => 'Cancelling a lesson',
     'waive' => 'Giving credit back',
@@ -262,10 +263,19 @@ class _Body extends ConsumerWidget {
     switch (scope) {
       case SeriesScope.thisLesson:
         context.push(Routes.reschedule(id));
-      // A period and "this and all later" are built in the next task; until
-      // then they open the coming-later screen, so no tap is dead.
-      case SeriesScope.until || SeriesScope.allLater:
-        context.push(Routes.lessonLater(id, 'reschedule_series'));
+      // A period asks which lesson it ends on first, then the picker.
+      case SeriesScope.until:
+        final until = await showUntilPicker(context, details);
+        if (until == null || !context.mounted) return;
+        context.push(
+          Routes.reschedule(
+            id,
+            scope: SeriesScope.until,
+            until: isoDate(until),
+          ),
+        );
+      case SeriesScope.allLater:
+        context.push(Routes.reschedule(id, scope: SeriesScope.allLater));
     }
   }
 }

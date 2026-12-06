@@ -92,23 +92,4 @@ void main() {
     expect(find.text('Reschedule which lessons?'), findsNothing);
     expect(find.text('Pick a new time'), findsOneWidget);
   });
-
-  for (final label in [
-    'From this lesson until…',
-    'This and all later lessons',
-  ]) {
-    testPhone('"$label" is not a dead tap: the coming-later screen opens', (
-      t,
-    ) async {
-      await pumpLesson(t);
-      await t.tap(find.text('Reschedule'));
-      await t.pumpAndSettle();
-      await t.tap(find.text(label));
-      await t.pumpAndSettle();
-      expect(find.textContaining('coming in a later update'), findsOneWidget);
-      await t.binding.handlePopRoute();
-      await t.pumpAndSettle();
-      expect(find.text("Chloe's backhand"), findsOneWidget);
-    });
-  }
 }
