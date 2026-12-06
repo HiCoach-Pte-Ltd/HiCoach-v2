@@ -121,6 +121,7 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   | Weather, before the lesson starts | "The lesson hasn't started. If weather stops it before then, cancel it for weather." with "Cancel for weather" |
   | Skip a week, done (Task 4c) | "Chloe's Sat 19 Dec lesson is skipped. Lisa Moh is told and can pick another time for that week." (the learner's name, then the payer's full name; the date the lesson falls on) |
   | Skip a week, refusals (Task 4c) | not_skippable: "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the series isn't running." / not_found: "That series isn't in your schedule." / invalid_date: "That date isn't one of the series' weeks." |
+  | Answering a request, refusals (Task 5) | not_waiting: "That request isn't waiting for an answer any more." / too_late: "The time to answer that request has passed." / time_taken: "You already have a lesson at that time." / on_holiday: "You're on holiday at that time." / not_found for a request: "That request isn't yours to answer." |
   | Lesson screen after a weather report | "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", then the waive section headed "Make an exception for Marcus" (as the Late-cancel-waive board), up to the time played |
   | After reporting weather | snackbar "Weather reported. Marcus is told." |
   | Holiday review, a series week not created yet | Card for that date with "Skipped. Nothing is charged." |
@@ -180,6 +181,11 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   `Reschedules::ApplySeriesChange` must leave already-skipped weeks alone (no move, no re-creation), with a test.
   Every `week_skipped` notification carries `reason` and `usual_date`. A repeat of any action is refused (409), as
   every `test_second_call_changes_nothing` expects; only the waiver repeats its success.
+- Task 5 (d032265, review fixes after it). Notes for later tasks: **Task 6:** two series requests are compared only at
+  each one's first time in `Coach::Requests` `also_requested_by`; compare across weeks when series competition is built.
+  **Task 10:** route `until`/`all_later` reschedule requests (Task 5's answer handles `this_lesson` only and the
+  controller filters to it); `Series::Occurrences#periods` reads the association cache, so reload the series after
+  creating a `SeriesPeriod` outside the association. **Task 7:** lapse uses the all-sides waiting-reschedules scope.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
@@ -601,7 +607,7 @@ end
   - `Requests::DeclineCompeting.call(coach_profile, starts_at:, ends_at:, except:, now:) -> [String]` (learner names told): waiting bookings (`declined` + `Cancellation` `another_booking_accepted`), waiting series requests with an occurrence overlapping in any week (`declined`), waiting reschedule requests whose new time overlaps (`declined`), lessons waiting for the student (`cancelled`, `another_booking_accepted`); `Notify` `time_taken` to each payer, with `data: {starts_at, ends_at}` (the wanted time, from which the student side shows "your other open times" with Task 9's service).
   - `Requests::AcceptBooking.new(coach_profile, lesson, now:).call -> Result(lesson:, declined_names:)`; `Requests::DeclineBooking.new(coach_profile, lesson, now:).call -> lesson` (`declined`; `Notify` `booking_declined` with the wanted time, as above).
   - `Reschedules::Answer.new(request, by:, accept:, now:).call -> lesson` for scope `this_lesson` (Task 10 adds `until` and `all_later`): accepting moves the lesson (`move_to!`); when the lesson belongs to a series, a `SeriesWeek` `moved` (reason `coach_choice`) records that week's new time, so the hold follows it; then `DeclineCompeting` on the new time. Sets `answered_at`, `answered_by`. Works for either side answering.
-  - Refusals: `not_waiting`, `too_late`, `time_taken` (a confirmed or waiting-for-student lesson overlaps), `held_by_series` (`Series::Holds.holder`; message as "Undrawn copy"), `on_holiday`.
+  - Refusals: `not_waiting`, `too_late`, `time_taken` (a confirmed lesson overlaps; a lesson link waiting for the student does not refuse: it closes, per the spec), `held_by_series` (`Series::Holds.holder`; message as "Undrawn copy"), `on_holiday`.
   - Endpoints: `POST /api/v1/coach/bookings/:id/accept|decline`, `POST /api/v1/coach/reschedule_requests/:id/accept|decline` → `200 {"requests": [...], "requests_waiting": 2, "declined_names": ["Priya Lim"]}`.
   - `GET /coach/requests` entries gain `"id"` (lesson id, series id or reschedule request id).
 
