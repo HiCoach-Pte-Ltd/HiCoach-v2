@@ -161,8 +161,9 @@ class _WaiveSectionState extends State<WaiveSection> {
           onPressed: _sending || button == null || option.minutes == given
               ? null
               : () => _waive(option),
-          // The amount already given has no button of its own in the API.
-          child: Text(button ?? 'Pick a different amount'),
+          // The amount already given has no button text from the API: it reads
+          // as the change to it, and stays off.
+          child: Text(button ?? 'Change to ${option.label}'),
         ),
       ],
     );

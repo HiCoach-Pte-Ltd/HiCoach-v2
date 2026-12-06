@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
 
 /// The answer of `GET /api/v1/coach/lessons/:id/cancellation_preview`: what
@@ -36,13 +37,25 @@ class CancellationPreview {
 typedef CancellationPreviewKey = ({String id, String reason, String scope});
 
 /// The preview for one reason; dropped when the sheet closes.
+/// A failure is shown with "Try again", not retried behind the coach's back.
 final cancellationPreviewProvider = FutureProvider.autoDispose
-    .family<CancellationPreview, CancellationPreviewKey>((ref, key) async {
-      final json = await ref
-          .watch(apiClientProvider)
-          .get(
-            '/api/v1/coach/lessons/${key.id}/cancellation_preview',
-            query: {'reason': key.reason, 'scope': key.scope},
+    .family<CancellationPreview, CancellationPreviewKey>(
+      retry: (_, _) => null,
+      (ref, key) async {
+        final json = await ref
+            .watch(apiClientProvider)
+            .get(
+              '/api/v1/coach/lessons/${key.id}/cancellation_preview',
+              query: {'reason': key.reason, 'scope': key.scope},
+            );
+        try {
+          return CancellationPreview.fromJson(json);
+        } on FormatException {
+          throw const ApiError(
+            'unexpected_response',
+            'The server sent something the app does not understand.',
+            200,
           );
-      return CancellationPreview.fromJson(json);
-    });
+        }
+      },
+    );

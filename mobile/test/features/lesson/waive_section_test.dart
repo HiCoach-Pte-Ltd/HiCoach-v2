@@ -148,7 +148,7 @@ void main() {
     expect(
       t
           .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Pick a different amount'),
+            find.widgetWithText(FilledButton, 'Change to 35 min'),
           )
           .onPressed,
       isNull,

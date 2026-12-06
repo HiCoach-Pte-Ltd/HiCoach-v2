@@ -299,4 +299,69 @@ void main() {
     );
     expect(find.textContaining('Priya is charged'), findsOneWidget);
   });
+
+  testPhone('a preview that failed shows Try again, which asks again', (
+    t,
+  ) async {
+    var calls = 0;
+    final app = await openCancelSheet(
+      t,
+      previewReply: (o) {
+        calls++;
+        return calls == 1 ? offline(o) : previewByReason(o);
+      },
+    );
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      t
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Cancel lesson'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsNothing);
+    expect(
+      find.text("Priya isn't charged. The S\$80 hold on the card is released."),
+      findsOneWidget,
+    );
+    expect(
+      app
+          .requestsTo(
+            'GET',
+            '/api/v1/coach/lessons/$priyaId/cancellation_preview',
+          )
+          .length,
+      2,
+    );
+  });
+
+  testPhone('no connection shows the app\'s own message and Try again', (
+    t,
+  ) async {
+    await openCancelSheet(t, previewReply: offline);
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testPhone('a refused preview shows the API message', (t) async {
+    await openCancelSheet(
+      t,
+      previewReply: (_) => errorReply(409, 'not_cancellable'),
+    );
+    expect(find.text('test message for not_cancellable'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+  });
 }

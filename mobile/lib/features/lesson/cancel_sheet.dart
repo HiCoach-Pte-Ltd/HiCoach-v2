@@ -172,7 +172,11 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                           ),
                       ],
                     ),
-                    _WhatHappens(preview: preview),
+                    _WhatHappens(
+                      preview: preview,
+                      onRetry: () =>
+                          ref.invalidate(cancellationPreviewProvider(_key)),
+                    ),
                   ],
                 ),
               ),
@@ -213,9 +217,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
 
 /// The "What happens" box: the API's lines for the reason chosen.
 class _WhatHappens extends StatelessWidget {
-  const _WhatHappens({required this.preview});
+  const _WhatHappens({required this.preview, required this.onRetry});
 
   final AsyncValue<CancellationPreview> preview;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -231,11 +236,15 @@ class _WhatHappens extends StatelessWidget {
       );
     } else if (lines == null) {
       final error = preview.error;
-      body = Text(
-        error is ApiError
-            ? error.message
-            : "Couldn't load what happens. Pick the reason again to retry.",
-        style: HiCoachText.label.copyWith(color: c.ink),
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            error is ApiError ? error.message : "Couldn't load what happens.",
+            style: HiCoachText.label.copyWith(color: c.ink),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Try again')),
+        ],
       );
     } else {
       body = Column(
