@@ -5,7 +5,7 @@ feature in `docs/requirements.md` to the piece of work that builds it, and marks
 when v2 replaces v1.
 
 This page is a map, not a plan. Each slice still gets its own plan, written after its open questions
-are answered. The order of slices 3 to 14 is Claude's recommendation, for Joshua to change.
+are answered. The order of slices 3 to 15 is Claude's recommendation, for Joshua to change.
 
 ## The launch line
 
@@ -33,7 +33,7 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except the i
    first; pull request #29 then shows only the app screens and the final fixes, about 11,400 lines.
 3. **A staging backend on Cloud Run and a Codemagic test build**, so Joshua can use slice 2 on a
    phone. It also proves the deploy path, the sign-in settings and the iPhone build. Joshua supplies
-   the items in the slice 1 handover's section 8; the hosting choices are open decision 12 in the spec.
+   the items in the slice 1 handover's section 8; the hosting choices are decided (spec, Decisions from the plan review).
 4. **A trial of the whole money loop in Airwallex's test environment**: one lesson link, the student's
    confirm page, the card check, a hold, a charge, the coach's earning, a payout. It is a trial to
    find out what Airwallex really does, not the payments slice. Joshua supplies Airwallex test keys
@@ -72,7 +72,8 @@ partial; the coach reporting weather; a coach holiday; penalty points recorded; 
 recorded but not sent; money and credit decisions recorded but not carried out.
 
 Follow-ups that belong with it: whatever the answers to open questions 2 to 8 change; editing or
-removing a coach holiday (decided 7 Dec: removing a future holiday restores its series weeks).
+removing a coach holiday (decided 7 Dec: removing a future holiday restores its series weeks that are
+more than 24 hours away); a reschedule request that offers several times (decided 7 Dec).
 
 ### Slice 3: lesson links and the student's confirm page
 
@@ -108,7 +109,7 @@ rises; the profile picture and showcase video; the six coach tags.
 
 The student's "my coach" home; booking from the booking page, several lessons in one go, for me or a
 child; parent accounts and children; the student rescheduling and cancelling, with the early-cancel
-wording (open decision 13); student holidays, and a coach's holiday for one student; picking another
+rule and wording (open decision 3); student holidays, and a coach's holiday for one student; picking another
 time for a skipped week; student weather reports and the coach's approval; coach no-show; the
 48-hour contest window; links that open the app, and Android's install referrer.
 
@@ -147,19 +148,24 @@ Staff sign-in with HiCoach Google accounts and 2-step verification; reading chat
 opened logged; the dispute log and contests; coaches who aren't answering; verifying coaches; promo
 codes and banners; settings.
 
-### Slice 14: the move from v1
+### Slice 14: group classes
+
+A coach creates a class with a capacity, a description and a prerequisite; students join by link or
+find it in the app; classes hidden from particular students; what happens when a class isn't full;
+paying per class or by monthly subscription. Decided 7 Dec 2026: at launch. It needs its own design
+session with Joshua first (open decision 9), and it may fit better earlier in the order once designed.
+
+### Slice 15: the move from v1
 
 The import script and its rehearsals on a copy of the live data; the Stripe card export to Airwallex;
 cards that don't transfer; coaches setting up payout accounts; account closing and the data retention
 jobs; the privacy policy and terms; new passwords and keys; the cutover night and its go or no-go
-check (open decision 11).
+check (spec, Cutover plan).
 
 ### After launch
 
 - Coach on a computer (Decided, 5 Dec 2026: a later stage; scope open).
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
-- Group classes: bookable (Decided, 7 Dec 2026), but whether at launch or after it is open
-  (open decision 15). They need their own design first.
 
 ## Things only Joshua can do, and when they are needed
 
@@ -171,4 +177,4 @@ check (open decision 11).
 | A Google Cloud project for staging, and access for the deploy | Staging |
 | Start Google's verification for the Calendar permission | Slice 9, but it takes weeks |
 | Airwallex's written confirmation of the wallet setup, and the lawyer's review | Before launch |
-| Confirm the data retention draft with the accountant or lawyer | Slice 14 |
+| Confirm the data retention draft with the accountant or lawyer | Slice 15 |
