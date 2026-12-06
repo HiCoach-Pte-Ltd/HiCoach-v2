@@ -208,6 +208,9 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   time. **Availability slice:** weekly blocks aren't checked for overlap, and a lesson must fit inside one block, so
   adjacent blocks (7–10, 10–12) don't offer 9:00 for 90 minutes. The picker treats a waiting lesson link as taken
   (the coach's own proposal can't land on it), while accepting a booking closes the link; kept as planned.
+  Review fixes 1373a8c: the picker returns ready lines (`pending_line`, slot `button`/`line`, day `hours_line`,
+  `no_free_line`, `next_free`); `from` runs to today+33 and following a next free day always opens it. **Task 17:**
+  a `current` slot has `line: null`; if the screen shows the lesson's own slot it needs a backend line (not drawn).
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
