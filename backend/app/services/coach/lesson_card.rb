@@ -56,7 +56,7 @@ module Coach
 
     def late_cancellation?
       cancellation = @lesson.cancellation
-      cancellation.present? && cancellation.inside_window && cancellation.charged?
+      cancellation.present? && cancellation.late?
     end
 
     def series

@@ -18,17 +18,29 @@ class Cancellation < ApplicationRecord
   # Credit a waiver gave back, in minutes (60 = 1 credit).
   validates :waived_minutes, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
 
-  # A student who cancels is charged, late or early. A coach-set student holiday is charged only
-  # when the lesson is inside the window; outside it the lesson is cancelled free.
-  # A coach waiver does not undo the charge: the coach keeps the money.
+  include Waivable
+
+  # Charged: a student who cancels (late or early, or the coach cancelling because the student asked),
+  # a weather cancellation, and a coach-set student holiday inside the window; outside it the lesson is
+  # cancelled free. A coach waiver does not undo the charge: the coach keeps the money.
   def charged?
-    reason == "student" || (reason == "student_holiday" && inside_window)
+    Cancellations::Rules.charged?(reason: reason, inside_window: inside_window)
   end
 
-  # The credit comes back when the student cancelled before the window,
-  # or when the coach waived a late cancellation.
-  def credit_returned?
-    return false unless charged?
-    !inside_window || waived_at.present?
+  # A late cancellation: the student's own cancellation (or a coach-set student holiday), charged
+  # because it came inside the window. A weather cancellation is charged but is not late.
+  def late?
+    inside_window && %w[student student_holiday].include?(reason)
+  end
+
+  # The credit the rules give back before any waiver (Waivable).
+  def rules_credit_back_minutes
+    Cancellations::Rules.credit_back_minutes(reason: reason, inside_window: inside_window,
+                                             lesson_minutes: lesson.duration_minutes)
+  end
+
+  # Only a charged cancellation can be waived.
+  def waivable_max_minutes
+    charged? ? super : 0
   end
 end

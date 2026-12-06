@@ -126,4 +126,9 @@ class LessonTest < ActiveSupport::TestCase
     l.reserved_credit_minutes = 1.5
     assert_not l.valid?
   end
+
+  test "a lesson's length in minutes" do
+    assert_equal 60, lessons(:priya_next_sunday).duration_minutes
+    assert_equal 90, lessons(:nov_7_ninety_minutes).duration_minutes
+  end
 end

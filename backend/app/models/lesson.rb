@@ -45,7 +45,12 @@ class Lesson < ApplicationRecord
   # What the lesson costs: the hourly rate (rate_cents is a snapshot of it) for the lesson's length,
   # in whole cents, half a cent rounded up. 60 min -> rate, 90 min -> 1.5 x rate.
   def price_cents
-    self.class.price_cents_for(rate_cents, ((ends_at - starts_at) / 60).round)
+    self.class.price_cents_for(rate_cents, duration_minutes)
+  end
+
+  # The lesson's length in whole minutes.
+  def duration_minutes
+    ((ends_at - starts_at) / 60).round
   end
 
   def self.price_cents_for(rate_cents, minutes)

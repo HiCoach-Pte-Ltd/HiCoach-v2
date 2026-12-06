@@ -16,6 +16,16 @@ module ActiveSupport
     def t(text)
       ActiveSupport::TimeZone["Asia/Singapore"].parse(text)
     end
+
+    # A confirmed one-off lesson with Daniel, for states the fixtures don't have (a 90-minute lesson,
+    # a low rate, part paid with credits). The learner pays for themselves.
+    def create_confirmed(learner:, starts_at:, ends_at:, rate_cents: 8000, reserved_credit_minutes: 0, **attributes)
+      person = learners(learner)
+      Lesson.create!({ coach_profile: coach_profiles(:daniel), sport: sports(:tennis), learner: person,
+                       payer: person.user, starts_at: starts_at, ends_at: ends_at, status: "confirmed",
+                       created_via: "student_booking", rate_cents: rate_cents, cancellation_window_hours: 24,
+                       reserved_credit_minutes: reserved_credit_minutes }.merge(attributes))
+    end
   end
 end
 

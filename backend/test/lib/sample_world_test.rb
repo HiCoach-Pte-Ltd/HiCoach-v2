@@ -218,7 +218,9 @@ class SampleWorldTest < ActiveSupport::TestCase
 
   test "a reload clears what the coach journeys record about the sample world" do
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
-    lesson = Lesson.where(coach_profile: daniel, status: "confirmed").where.not(recurring_series_id: nil).first
+    # Ravi Nair's first series lesson: two weeks later is not one of the sample's skipped holiday weeks.
+    lesson = Lesson.joins(:learner).where(coach_profile: daniel, status: "confirmed", learners: { name: "Ravi Nair" })
+                   .where.not(recurring_series_id: nil).order(:starts_at).first
     series = lesson.recurring_series
     PenaltyPoint.create!(coach_profile: daniel, lesson: lesson, reason: "cancelled_within_24_hours")
     Notify.record(user: lesson.payer, kind: "coach_holiday", lesson: lesson, series: series, holiday: daniel.coach_holidays.first)
