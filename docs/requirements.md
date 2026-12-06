@@ -70,6 +70,8 @@ Caveats:
 
 Forgotten password (Decided, 6 Dec 2026; built before the v1 import): a person with an email-and-password account can reset the password by email from the Sign in screen.
 
+Email sending (Decided, 6 Dec 2026): Amazon SES, in the Singapore region (ap-southeast-1), for every email HiCoach sends (password reset codes, the 24-hour reminder, receipts). Rails sends through SES's SMTP interface. The hicoach.app domain is verified in SES with its DKIM records, and the account is moved out of SES's sandbox before launch. The SES SMTP username and password are kept in Secret Manager, never in the code.
+
 Data retention: see `docs/data-retention.md` (draft, 6 Dec 2026, for Joshua to confirm with HiCoach's accountant or lawyer).
 
 Linking Google sign-in to an existing account (Decided, 6 Dec 2026): when someone signs in with Google and an email-and-password account already has that email, the Google sign-in joins that account automatically only when Google vouches for the inbox: a gmail.com or googlemail.com address, or a Google Workspace account (Google's `hd` claim). For any other address HiCoach asks for that account's password once, then links Google to it; if that account has no password (it was made with Apple), it is not linked and the person signs in the way they did before.
