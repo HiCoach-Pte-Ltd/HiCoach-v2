@@ -19,6 +19,7 @@
       "learner_photo_url": "https://hicoach.app/images/learners/james-wu.jpg",
       "student_note": "First lesson. I'd like to work on my serve.",
       "series": null,
+      "change": null,
       "also_requested_by": [
         "Priya Lim"
       ]
@@ -48,6 +49,7 @@
         "weekday": 3,
         "starts_on": "2026-12-16"
       },
+      "change": null,
       "also_requested_by": []
     },
     {
@@ -69,6 +71,7 @@
       "learner_photo_url": null,
       "student_note": null,
       "series": null,
+      "change": null,
       "also_requested_by": [
         "James Wu"
       ]
@@ -95,6 +98,7 @@
       "learner_photo_url": null,
       "student_note": "Family lunch came up, sorry.",
       "series": null,
+      "change": null,
       "also_requested_by": []
     }
   ]

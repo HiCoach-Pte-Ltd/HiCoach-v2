@@ -53,6 +53,19 @@ module Series
       assert_empty taken(offset_minutes: 30)   # Sat 11:30 am overlaps Chloe's own 11:00 lessons, which move too
     end
 
+    test "a week shifted to near a week later meets the series' first week after the period (review 5)" do
+      offset = SeriesPeriod::MAX_OFFSET_MINUTES - 29   # Sat 11:00 am to the next Sat 10:30 am
+      assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 2) ], taken(offset_minutes: offset)   # Sat 26 Dec: the holiday; Sat 9 Jan 11:00 am stays
+      assert_equal [ Date.new(2026, 12, 19) ], taken(offset_minutes: offset, until_on: nil)   # for good, Sat 9 Jan moves too
+    end
+
+    test "the series' own lessons that don't move with the change still take a week" do
+      SeriesWeek.create!(recurring_series: chloe, usual_starts_at: t("2027-01-02 11:00"), status: "moved", reason: "coach_choice",
+                         starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"), lesson: lessons(:chloe_jan_2))
+      lessons(:chloe_jan_2).move_to!(t("2026-12-20 09:00"), t("2026-12-20 10:00"))
+      assert_equal [ Date.new(2026, 12, 19) ], taken   # Sun 20 Dec 9:00 am is Sat 2 Jan's lesson, moved on its own, which stays
+    end
+
     test "this lesson's own week is not listed: the picker's slot shows it" do
       create_confirmed(learner: :marcus, starts_at: t("2026-12-13 09:00"), ends_at: t("2026-12-13 10:00"))
       assert_empty taken

@@ -32,6 +32,48 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [], entry("James Wu")[:also_requested_by]
   end
 
+  def now = t("2026-12-12 08:45")
+
+  # Lisa asks to move Chloe's lessons from Sat 19 Dec to Sundays 9:00 am.
+  def lisa_change(scope: "all_later", until_on: nil)
+    RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:lisa), scope: scope, until_on: until_on,
+                              new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"), created_at: now)
+  end
+
+  def marcus_sundays_request
+    RecurringSeries.create!(coach_profile: coach, sport: sports(:tennis), learner: learners(:marcus), payer: learners(:marcus).user,
+                            weekday: 7, start_minute: 9 * 60, duration_minutes: 60, starts_on: Date.new(2027, 2, 7),
+                            location_name: "Condo court, Tampines", status: "waiting_for_coach", rate_cents: 8000, created_at: now)
+  end
+
+  test "a student's series change says what it changes (review 3)" do
+    lisa_change
+    assert_equal({ scope: "all_later", until_on: nil, line: "From Sat 19 Dec, every Sun at 9:00 am." }, entry("Chloe")[:change])
+    assert_nil entry("James Wu")[:change]
+    assert_nil entry("Alex Tan")[:change]   # this lesson only
+    lessons(:chloe_dec_19).reschedule_requests.delete_all
+    lisa_change(scope: "until", until_on: Date.new(2027, 1, 2))
+    assert_equal({ scope: "until", until_on: "2027-01-02", line: "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am." },
+                 entry("Chloe")[:change])
+  end
+
+  test "a student's series change competes with a series request week by week; with a one-off booking at its first time only" do
+    lisa_change
+    marcus_sundays_request
+    assert_equal [ "Marcus Tan" ], entry("Chloe")[:also_requested_by]
+    assert_includes entry("Marcus Tan")[:also_requested_by], "Chloe"
+    create_request(learner: :priya, starts_at: t("2027-01-03 09:00"), ends_at: t("2027-01-03 10:00"))   # a later week
+    assert_equal [ "Marcus Tan" ], entry("Chloe")[:also_requested_by]
+    create_request(learner: :alex, starts_at: t("2026-12-20 09:30"), ends_at: t("2026-12-20 10:30"))   # its first new time
+    assert_equal [ "Marcus Tan", "Alex Tan" ].sort, entry("Chloe")[:also_requested_by].sort
+  end
+
+  test "a series change for a period that ends before the series request starts doesn't compete with it" do
+    lisa_change(scope: "until", until_on: Date.new(2027, 1, 30))
+    marcus_sundays_request
+    assert_equal [], entry("Chloe")[:also_requested_by]
+  end
+
   test "a reschedule request counts at its proposed new time" do
     lessons(:priya_request).update!(starts_at: t("2026-12-13 07:30"), ends_at: t("2026-12-13 08:30"))
     assert_equal [ "Priya Lim" ], entry("Alex Tan")[:also_requested_by]

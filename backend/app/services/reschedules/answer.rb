@@ -66,8 +66,8 @@ module Reschedules
     def accept_series_change(lesson)
       ::Requests::TimeCheck.refuse_unless_free!(lesson.coach_profile, @request.new_starts_at, @request.new_ends_at,
                                                 except_lesson: lesson, except_series: lesson.recurring_series)
-      @request.update!(status: "accepted", answered_at: @now, answered_by: @by)
       result = ApplySeriesChange.call(@request, now: @now)
+      @request.update!(status: "accepted", answered_at: @now, answered_by: @by)
       @declined_names = result.declined_names
       result.skipped_dates
     end

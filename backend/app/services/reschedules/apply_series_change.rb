@@ -1,8 +1,11 @@
 module Reschedules
   # Carries out an accepted series change (spec, "Changing a series for a period", decided 6 Dec
   # 2026), from the request's lesson on: to its until_on, or for good. Called by Answer, inside the
-  # coach's lock, once the request's first new time is known to be free.
+  # coach's lock, once the request's first new time is known to be free, before the request is marked
+  # accepted.
   #
+  # - Refused (held_by_series), changing nothing, when another series has come to hold a covered
+  #   week's new time since the change was sent.
   # - A SeriesPeriod records the change: its offset is the new time minus this lesson's *usual*
   #   start, so the latest period wins and periods never add up (Series::Occurrences).
   # - This lesson moves to the new time; a move of its week made on its own before gives way.
@@ -27,6 +30,9 @@ module Reschedules
         usual = lesson.series_usual_starts_at.in_time_zone
         offset = ((request.new_starts_at - usual) / 60).round
         taken = Series::TakenWeeks.new(series, from_lesson: lesson, until_on: request.until_on, now: now)
+        holder = taken.held_by(offset)
+        raise ::Requests::Refused.new("held_by_series", Copy.held_by_series(holder)) if holder
+
         choices = choices_now(request, taken, offset)
 
         SeriesWeek.where(recurring_series: series, usual_starts_at: usual, status: "moved").destroy_all

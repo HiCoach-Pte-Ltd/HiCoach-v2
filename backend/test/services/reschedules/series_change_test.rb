@@ -48,6 +48,55 @@ module Reschedules
       assert_equal t("2027-01-03 09:00"), lessons(:chloe_jan_2).reload.starts_at
     end
 
+    # Nothing else in Daniel's diary after Sun 13 Dec: no other lessons, series, busy time, and the holiday earlier.
+    def sparse_diary
+      Lesson.where(coach_profile: coach).where.not(recurring_series: chloe).where("starts_at > ?", t("2026-12-13 12:00")).update_all(status: "cancelled")
+      RecurringSeries.where(coach_profile: coach).where.not(id: chloe.id).update_all(status: "cancelled")
+      CalendarBusyBlock.delete_all
+      coach_holidays(:daniel_christmas).update!(starts_on: Date.new(2026, 12, 14), ends_on: Date.new(2026, 12, 15))
+    end
+
+    test "all later with a sparse diary still moves every created lesson (review 1)" do
+      sparse_diary
+      accept_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "all_later")
+      assert_equal [ t("2026-12-13 09:00"), t("2026-12-20 09:00"), t("2027-01-03 09:00") ], starts(:chloe_today, :chloe_dec_19, :chloe_jan_2)
+    end
+
+    # Marcus Tan, every Sunday 9:00 am from Sun 7 Feb.
+    def marcus_sundays(status: "active", **attributes)
+      RecurringSeries.create!({ coach_profile: coach, sport: sports(:tennis), learner: learners(:marcus), payer: learners(:marcus).user,
+                                weekday: 7, start_minute: 9 * 60, duration_minutes: 60, starts_on: Date.new(2027, 2, 7),
+                                location_name: "Condo court, Tampines", status: status, rate_cents: 8000 }.merge(attributes))
+    end
+
+    test "accepting is refused when another series came to hold a later week's new time (review 2)" do
+      req = propose_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "all_later")
+      marcus_sundays
+      e = assert_raises(Requests::Refused) { Answer.new(req, by: users(:lisa), accept: true, now: now).call }
+      assert_equal "held_by_series", e.code
+      assert_match "Marcus Tan's Sunday series holds this time.", e.message
+      assert_equal [ "waiting", 0, t("2026-12-12 11:00") ], [ req.reload.status, SeriesPeriod.count, lessons(:chloe_today).reload.starts_at ]
+    end
+
+    test "accepting a series request declines a waiting series change that would meet it in a later week (review 2)" do
+      req = propose_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "all_later")
+      Requests::AcceptSeries.new(coach, marcus_sundays(status: "waiting_for_coach", created_at: now), now: now).call
+      assert_equal "declined", req.reload.status
+      assert Notification.exists?(user: users(:lisa), kind: "reschedule_withdrawn")
+    end
+
+    test "a series change for a period that ends before the series request's weeks is left waiting" do
+      req = propose_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "until", until_on: Date.new(2027, 1, 30))
+      Requests::AcceptSeries.new(coach, marcus_sundays(status: "waiting_for_coach", created_at: now), now: now).call
+      assert_equal "waiting", req.reload.status
+    end
+
+    test "accepting a one-off booking at a later week's new time leaves a waiting series change: first time only" do
+      req = propose_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "all_later")
+      Requests::AcceptBooking.new(coach, create_request(learner: :marcus, starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00")), now: now).call
+      assert_equal "waiting", req.reload.status
+    end
+
     test "lessons Extend creates later land at the new time" do
       accept_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "all_later")
       made = Series::Extend.new(chloe.reload, now: t("2026-12-20 03:17")).call
@@ -216,7 +265,38 @@ module Reschedules
 
     test "another series change on the series can't be sent while one waits" do
       propose_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "all_later")
-      assert_equal "reschedule_waiting", refusal(:chloe_dec_19, starts_at: t("2026-12-20 10:00"), scope: "all_later").code
+      e = refusal(:chloe_dec_19, starts_at: t("2026-12-20 10:00"), scope: "all_later")
+      assert_equal [ "reschedule_waiting", "A change to Chloe's series is already waiting for an answer." ], [ e.code, e.message ]
+    end
+
+    test "one lesson the waiting change covers can't be moved on its own; one it doesn't cover can (review 7)" do
+      propose_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "until", until_on: Date.new(2026, 12, 19))
+      e = refusal(:chloe_dec_19, starts_at: t("2026-12-20 10:00"), scope: "this_lesson")
+      assert_equal [ "reschedule_waiting", "A change to Chloe's series is already waiting for an answer." ], [ e.code, e.message ]
+      e = assert_raises(Requests::Refused) { Coach::RescheduleOptions.new(coach, lessons(:chloe_dec_19), now: now).call }
+      assert_equal "reschedule_waiting", e.code
+      assert propose_change(:chloe_jan_2, starts_at: t("2027-01-03 10:00"), scope: "this_lesson")
+    end
+
+    test "sending many weeks' other times reads the diary once (review 9)" do
+      move = ->(date, at) { { date: date, choice: "move", starts_at: at } }
+      one = propose_queries(weeks: [ move.("2026-12-19", t("2026-12-19 17:00")) ])
+      three = propose_queries(weeks: [ move.("2026-12-19", t("2026-12-19 17:00")), move.("2027-01-02", t("2027-01-02 17:00")),
+                                       move.("2027-01-09", t("2027-01-09 17:00")) ])
+      assert_equal one + 2 * 2, three   # each more week: only its row's uniqueness check and insert
+    end
+
+    def propose_queries(weeks:)
+      RescheduleRequest.where(requested_by: users(:daniel)).destroy_all
+      Notification.delete_all
+      fresh_coach = CoachProfile.find(coach.id)
+      lesson = Lesson.find(lessons(:chloe_today).id)
+      count = 0
+      counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        Propose.new(fresh_coach, lesson, starts_at: t("2026-12-13 09:00"), scope: "all_later", weeks: weeks, now: now).call
+      end
+      count
     end
 
     test "test_second_call_changes_nothing" do

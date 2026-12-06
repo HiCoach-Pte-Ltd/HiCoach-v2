@@ -9,8 +9,8 @@ class CoachSeriesChangeApiTest < ActionDispatch::IntegrationTest
     at_now { get "/api/v1/coach/lessons/#{lessons(fixture).id}/reschedule_options", params: params, headers: auth(:daniel) }
   end
 
-  def get_week_options(fixture, **params)
-    at_now { get "/api/v1/coach/lessons/#{lessons(fixture).id}/week_options", params: params, headers: auth(:daniel) }
+  def get_week_options(fixture, scope: "all_later", **params)
+    at_now { get "/api/v1/coach/lessons/#{lessons(fixture).id}/week_options", params: { scope: scope, **params }, headers: auth(:daniel) }
   end
 
   def send_change(fixture, **body)

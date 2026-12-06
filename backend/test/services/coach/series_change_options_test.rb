@@ -14,8 +14,9 @@ module Coach
       result[:days].flat_map { _1[:slots] }.find { _1[:starts_at] == starts_at }
     end
 
-    def week_options(fixture, date:, starts_at:)
-      TakenWeekOptions.new(coach, lessons(fixture), date: Date.iso8601(date), starts_at: Time.zone.iso8601(starts_at), now: now).call
+    def week_options(fixture, date:, starts_at:, scope: "all_later", until_on: nil)
+      TakenWeekOptions.new(coach, lessons(fixture), date: Date.iso8601(date), starts_at: Time.zone.iso8601(starts_at),
+                                                    scope: scope, until_on: until_on, now: now).call
     end
 
     test "a week taken at the new time is listed, not refused" do
@@ -50,13 +51,9 @@ module Coach
       assert_equal [ "free", [ { date: "2026-12-19", line: "Mon 21 Dec is taken" } ] ], free.values_at(:state, :taken_weeks)
     end
 
-    test "a slot a week or more from this week's usual time is not offered: a period moves each week by less than a week" do
-      result = change_options(:chloe_today, scope: "all_later", from: "2026-12-14")
-      starts = result[:days].flat_map { _1[:slots] }.map { _1[:starts_at] }
-      assert_includes starts, "2026-12-19T09:00:00+08:00"
-      refute_includes starts, "2026-12-19T11:00:00+08:00"   # exactly a week later
-      assert_empty result[:days].find { _1[:date] == "2026-12-20" }[:slots]
-      assert_equal "No free times on Sun 20 Dec.", result[:days].find { _1[:date] == "2026-12-20" }[:no_free_line]
+    test "a time a week or more from this week's usual time can't be sent: a period moves each week by less than a week" do
+      refute SeriesChangeOptions.offered?(coach, lessons(:chloe_today), t("2026-12-19 09:00"), scope: "all_later", until_on: nil, now: now)
+      assert SeriesChangeOptions.offered?(coach, lessons(:chloe_today), t("2026-12-17 20:00"), scope: "all_later", until_on: nil, now: now)
     end
 
     test "the lesson's own time is current; its own series' lessons and holds don't take the new time" do
@@ -64,6 +61,45 @@ module Coach
       assert_equal "current", slot(result, "2026-12-12T11:00:00+08:00")[:state]
       assert_equal "free", slot(result, "2026-12-12T10:00:00+08:00")[:state]
       assert_equal [], slot(result, "2026-12-12T10:00:00+08:00")[:taken_weeks]
+    end
+
+    test "the series' own lessons that move with the change don't take a slot; one that stays does (review 5)" do
+      # An earlier change put Sat 19 Dec's lesson on Mon 14 Dec, 7:00 am.
+      SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 19), offset_minutes: -(5 * 24 + 4) * 60)
+      lessons(:chloe_dec_19).move_to!(t("2026-12-14 07:00"), t("2026-12-14 08:00"))
+      assert_equal "free", slot(change_options(:chloe_today, scope: "all_later", from: "2026-12-14"), "2026-12-14T07:00:00+08:00")[:state]
+      assert_equal "free", slot(change_options(:chloe_today, scope: "until", until_on: "2026-12-19", from: "2026-12-14"), "2026-12-14T07:00:00+08:00")[:state]
+      SeriesWeek.create!(recurring_series: recurring_series(:chloe_saturdays), usual_starts_at: t("2026-12-19 11:00"), status: "moved",
+                         reason: "coach_choice", starts_at: t("2026-12-14 07:00"), ends_at: t("2026-12-14 08:00"), lesson: lessons(:chloe_dec_19))
+      lessons(:chloe_today).reload
+      assert_equal [ "lesson", "Chloe" ], slot(change_options(:chloe_today, scope: "all_later", from: "2026-12-14"), "2026-12-14T07:00:00+08:00").values_at(:state, :learner_name)
+    end
+
+    test "in week options, this lesson takes nothing either: it moves with the change" do
+      SeriesWeek.create!(recurring_series: recurring_series(:chloe_saturdays), usual_starts_at: t("2026-12-12 11:00"), status: "moved",
+                         reason: "coach_choice", starts_at: t("2026-12-14 07:00"), ends_at: t("2026-12-14 08:00"), lesson: lessons(:chloe_today))
+      lessons(:chloe_today).move_to!(t("2026-12-14 07:00"), t("2026-12-14 08:00"))
+      w = week_options(:chloe_today, date: "2026-12-19", starts_at: "2026-12-13T09:00:00+08:00")
+      assert_equal "free", w[:days].first[:slots].find { _1[:starts_at] == "2026-12-14T07:00:00+08:00" }[:state]
+    end
+
+    test "a series change waiting on another lesson of the series: the picker refuses, naming the series (review 6)" do
+      Reschedules::Propose.new(coach, lessons(:chloe_today), starts_at: t("2026-12-13 09:00"), scope: "all_later", now: now).call
+      e = assert_raises(::Requests::Refused) { change_options(:chloe_dec_19, scope: "all_later", from: nil) }
+      assert_equal [ "reschedule_waiting", "A change to Chloe's series is already waiting for an answer." ], [ e.code, e.message ]
+      e = assert_raises(::Requests::Refused) { week_options(:chloe_dec_19, date: "2027-01-02", starts_at: "2026-12-20T09:00:00+08:00") }
+      assert_equal "reschedule_waiting", e.code
+    end
+
+    test "the picker pages only over the days within 6 days of the week's usual date (review 8)" do
+      assert_equal (12..18).map { "2026-12-#{_1}" }, change_options(:chloe_today, scope: "all_later", from: nil)[:days].map { _1[:date] }
+      assert_equal (13..18).map { "2026-12-#{_1}" }, change_options(:chloe_today, scope: "all_later")[:days].map { _1[:date] }
+      e = assert_raises(::Requests::Refused) { change_options(:chloe_today, scope: "all_later", from: "2026-12-19") }
+      assert_equal [ "invalid_date", "Pick a date the picker shows." ], [ e.code, e.message ]
+      assert_equal %w[2027-01-04 2027-01-05 2027-01-06 2027-01-07 2027-01-08],
+                   change_options(:chloe_jan_2, scope: "all_later", from: "2027-01-04")[:days].map { _1[:date] }
+      assert_equal "2026-12-27", change_options(:chloe_jan_2, scope: "all_later", from: "2026-12-27")[:days].first[:date]
+      assert_equal "invalid_date", assert_raises(::Requests::Refused) { change_options(:chloe_jan_2, scope: "all_later", from: "2026-12-26") }.code
     end
 
     test "the until date must be one of the series' next 26 dates; a one-off lesson has no series change" do
@@ -103,6 +139,8 @@ module Coach
       assert_equal "invalid_date", assert_raises(::Requests::Refused) { week_options(:chloe_today, date: "2026-12-12", starts_at: "2026-12-13T09:00:00+08:00") }.code
       assert_equal "invalid_date", assert_raises(::Requests::Refused) { week_options(:chloe_today, date: "2026-12-26", starts_at: "2026-12-13T09:00:00+08:00") }.code   # skipped
       assert_equal "slot_not_offered", assert_raises(::Requests::Refused) { week_options(:chloe_today, date: "2026-12-19", starts_at: "2026-12-19T11:00:00+08:00") }.code
+      assert_equal "invalid_date", assert_raises(::Requests::Refused) { week_options(:chloe_today, date: "2027-01-02", starts_at: "2026-12-13T09:00:00+08:00", scope: "until", until_on: Date.new(2026, 12, 19)) }.code
+      assert_equal "invalid_scope", assert_raises(::Requests::Refused) { week_options(:chloe_today, date: "2026-12-19", starts_at: "2026-12-13T09:00:00+08:00", scope: "this_lesson") }.code
     end
 
     private

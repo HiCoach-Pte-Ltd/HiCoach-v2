@@ -24,32 +24,12 @@ module Requests
     # series change: the weeks it moved), else every week.
     def self.for_series(coach_profile, series, except:, now:, usual_dates: nil)
       occurrences = Series::Occurrences.new(series)
-      occurrences = WeeksIn.new(occurrences, usual_dates) if usual_dates
+      occurrences = Series::WeeksIn.new(occurrences, usual_dates) if usual_dates
       decline(coach_profile, SeriesWanted.new(occurrences, now), Array(except), now)
     end
 
-    # A series' weeks limited to those whose usual date is in a range, answering what Series::Clash
-    # asks of Series::Occurrences.
-    class WeeksIn
-      def initialize(occurrences, usual_dates)
-        @occurrences = occurrences
-        @usual_dates = usual_dates
-      end
-
-      def settled_on = @occurrences.settled_on
-
-      def between(from_time, to_time)
-        @occurrences.between(from_time, to_time).select { @usual_dates.cover?(_1.usual_starts_at.in_time_zone.to_date) }
-      end
-
-      def at(starts_at, ends_at)
-        between(starts_at - 1.day, ends_at)
-          .select { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
-          .min_by { _1.status == "skipped" ? 1 : 0 }
-      end
-    end
-
-    # A single time taken.
+    # A single time taken. A waiting series change competes at its first new time only, as a one-off
+    # booking would (decided 6 Dec 2026).
     TimeWanted = Struct.new(:starts_at, :ends_at) do
       def lessons(scope)
         scope.where("starts_at < ? AND ends_at > ?", ends_at, starts_at)
@@ -73,8 +53,16 @@ module Requests
         scope.where("ends_at > ?", now).select { Series::Clash.week_at(occurrences, _1.starts_at, _1.ends_at) }
       end
 
+      # A waiting series change competes in any week it covers, as it would be once accepted; a
+      # change of one lesson at its new time.
       def reschedules(scope)
-        scope.where("new_ends_at > ?", now).select { Series::Clash.week_at(occurrences, _1.new_starts_at, _1.new_ends_at) }
+        scope.select do |request|
+          if Coach::SeriesChangeOptions::SCOPES.include?(request.scope)
+            Series::Clash.first_shared_week(occurrences, Series::Occurrences.for_change(request), from: now)
+          else
+            request.new_ends_at > now && Series::Clash.week_at(occurrences, request.new_starts_at, request.new_ends_at)
+          end
+        end
       end
 
       def week_of(other)

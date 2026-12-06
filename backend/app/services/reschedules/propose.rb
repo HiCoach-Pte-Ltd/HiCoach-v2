@@ -14,7 +14,8 @@ module Reschedules
   #
   # Refused: invalid_scope, not_reschedulable (not confirmed, or started), reschedule_waiting (a
   # request from either side already waits on the lesson, so a second call changes nothing; for a
-  # series change, also a series change waiting on another lesson of the series), invalid_date (the
+  # series change, also a series change waiting on another lesson of the series; for one lesson, a
+  # series change waiting whose weeks include it; both named), invalid_date (the
   # until date, or a week that isn't one the change covers, or a choice that is neither) and
   # slot_not_offered (the new time, or a week's other time).
   class Propose
@@ -66,35 +67,36 @@ module Reschedules
     def check_series_change
       Coach::SeriesChangeOptions.refuse_unless_series_change!(@lesson, @scope, @until_on)
       Coach::RescheduleOptions.refuse_unless_reschedulable!(@lesson, @now)
-      refuse("reschedule_waiting") if series_change_waiting?
-      offered = @starts_at && Coach::SeriesChangeOptions.offered?(@coach, @lesson, @starts_at, scope: @scope, until_on: @until_on, now: @now)
+      Coach::RescheduleOptions.refuse_if_series_change_waiting!(@lesson, covering_only: false)
+      @taken = Series::TakenWeeks.new(@lesson.recurring_series, from_lesson: @lesson, until_on: @until_on, now: @now)
+      offered = @starts_at && Coach::SeriesChangeOptions.offered?(@coach, @lesson, @starts_at, scope: @scope, until_on: @until_on, now: @now,
+                                                                                                taken_weeks: @taken)
       refuse("slot_not_offered") unless offered
 
       @choices = week_choices
     end
 
-    # A series change waiting on any lesson of the series: two waiting periods would cross.
-    def series_change_waiting?
-      RescheduleRequest.where(status: "waiting", scope: SERIES_SCOPES, lesson: @lesson.recurring_series.lessons).exists?
-    end
-
     # {usual_starts_at => {choice:, new_starts_at:, new_ends_at:}}: the weeks sent, then every other
     # taken week as skip.
+    # The other times are checked against one diary shared by all the weeks moved.
     def week_choices
-      taken = Series::TakenWeeks.new(@lesson.recurring_series, from_lesson: @lesson, until_on: @until_on, now: @now)
-      covered = taken.weeks.index_by { _1.usual_starts_at.to_date }
+      covered = @taken.weeks.index_by { _1.usual_starts_at.to_date }
       refuse("invalid_date") unless @weeks.is_a?(Array)
 
       choices = {}
+      moves = {}
       @weeks.each do |entry|
         refuse("invalid_date") unless entry.is_a?(Hash)
         entry = entry.with_indifferent_access
         week = covered[parse_date(entry[:date])]
         refuse("invalid_date") unless week && !choices.key?(week.usual_starts_at) && RescheduleRequestWeek::CHOICES.include?(entry[:choice])
 
-        choices[week.usual_starts_at] = entry[:choice] == "move" ? move(week, parse_time(entry[:starts_at])) : { choice: "skip" }
+        choices[week.usual_starts_at] = { choice: "skip" }
+        moves[week.usual_starts_at] = [ week_options(week), parse_time(entry[:starts_at]) ] if entry[:choice] == "move"
       end
-      taken.for_offset(offset).each do |date|
+      Coach::TakenWeekOptions.share_diary(@coach, moves.values.map(&:first))
+      moves.each { |usual, (options, starts_at)| choices[usual] = move(options, starts_at) }
+      @taken.for_offset(offset).each do |date|
         choices[covered.fetch(date).usual_starts_at] ||= { choice: "skip" }
       end
       choices.sort.to_h
@@ -102,8 +104,12 @@ module Reschedules
 
     def offset = Coach::SeriesChangeOptions.offset_minutes(@lesson, @starts_at)
 
-    def move(week, starts_at)
-      options = Coach::TakenWeekOptions.new(@coach, @lesson, date: week.usual_starts_at.to_date, starts_at: @starts_at, now: @now)
+    def week_options(week)
+      Coach::TakenWeekOptions.new(@coach, @lesson, date: week.usual_starts_at.to_date, starts_at: @starts_at, scope: @scope,
+                                                   until_on: @until_on, taken_weeks: @taken, now: @now)
+    end
+
+    def move(options, starts_at)
       refuse("slot_not_offered") unless options.offered?(starts_at)
 
       { choice: "move", new_starts_at: starts_at, new_ends_at: starts_at + @lesson.duration_minutes.minutes }

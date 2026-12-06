@@ -55,7 +55,17 @@ module Coach
 
       { weekday: series.weekday, start_time: format("%02d:%02d", *series.start_minute.divmod(60)),
         repeats_line: LessonDetailLines.repeats(@lesson, series),
-        until_choices: SeriesChangeOptions.until_choices(@lesson).map(&:iso8601) }
+        until_choices: until_choices(series) }
+    end
+
+    # The dates a change for a period can end on, each with what follows it (the next week's pattern).
+    def until_choices(series)
+      occurrences = Series::Occurrences.new(series)
+      name = Copy.first_name(@lesson.learner.name)
+      SeriesChangeOptions.until_choices(@lesson).map do |date|
+        back = occurrences.pattern_start((date + 7).in_time_zone + series.start_minute.minutes)
+        { date: date.iso8601, label: Copy.day(date), caption: RescheduleLines.until_caption(name, back) }
+      end
     end
 
     def latest_request
@@ -123,7 +133,8 @@ module Coach
       status = @lesson.status
       not_started = @lesson.starts_at > @now
       [
-        ("reschedule" if status == "confirmed" && not_started && @lesson.reschedule_requests.none? { _1.status == "waiting" }),
+        ("reschedule" if status == "confirmed" && not_started && @lesson.reschedule_requests.none? { _1.status == "waiting" } &&
+                         !RescheduleOptions.series_change_waiting?(@lesson, covering_only: true)),
         ("message" if status == "confirmed"),
         # No weather report can exist yet; Task 12 adds that check.
         ("report_weather" if status == "confirmed" && @lesson.ends_at > @now),

@@ -34,6 +34,12 @@ module Copy
       "Move or cancel that week's lesson first."
   end
 
+  # The refusal (reschedule_waiting) while a change to a series waits for an answer: "A change to
+  # Chloe's series is already waiting for an answer."
+  def self.series_change_waiting(series)
+    "A change to #{first_name(series.learner.name)}'s series is already waiting for an answer."
+  end
+
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
   def self.money(cents)
     dollars, rest = cents.divmod(100)

@@ -27,11 +27,41 @@ module Coach
     end
 
     # The refusals for a lesson the coach can't move now: not confirmed or started
-    # (not_reschedulable), or a reschedule request from either side waiting on it (reschedule_waiting).
+    # (not_reschedulable), a reschedule request from either side waiting on it, or a series change
+    # waiting on an earlier lesson of its series that covers its week (reschedule_waiting).
     def self.refuse_unless_reschedulable!(lesson, now)
       refuse("not_reschedulable") unless lesson.status == "confirmed" && lesson.starts_at > now
       refuse("reschedule_waiting") if lesson.reschedule_requests.exists?(status: "waiting")
+      refuse_if_series_change_waiting!(lesson, covering_only: true)
     end
+
+    # reschedule_waiting, named, while a series change waits on a lesson of the lesson's series: any
+    # (a series change can't cross another), or with covering_only, one whose weeks include this
+    # lesson's (moving it on its own would cross the change).
+    def self.refuse_if_series_change_waiting!(lesson, covering_only:)
+      return unless series_change_waiting?(lesson, covering_only: covering_only)
+
+      raise ::Requests::Refused.new("reschedule_waiting", Copy.series_change_waiting(lesson.recurring_series))
+    end
+
+    # Whether a series change waits on a lesson of the lesson's series (with covering_only, one whose
+    # weeks include this lesson's).
+    def self.series_change_waiting?(lesson, covering_only:)
+      series = lesson.recurring_series
+      return false unless series
+
+      waiting = RescheduleRequest.joins(:lesson).where(status: "waiting", scope: SeriesChangeOptions::SCOPES)
+                                 .where(lessons: { recurring_series_id: series.id }).includes(:lesson).to_a
+      waiting.select! { covers?(_1, lesson) } if covering_only
+      waiting.any?
+    end
+
+    # Whether a series change covers the lesson's week: after the change's own week, to its until date.
+    def self.covers?(request, lesson)
+      on = lesson.series_usual_starts_at.in_time_zone.to_date
+      on > request.lesson.series_usual_starts_at.in_time_zone.to_date && (request.until_on.nil? || on <= request.until_on)
+    end
+    private_class_method :covers?
 
     def self.refuse(code, message_key = code)
       raise ::Requests::Refused.new(code, Copy.refusal(message_key))
@@ -43,18 +73,19 @@ module Coach
       @lesson = lesson
       @now = now
       @today = now.in_time_zone.to_date
-      @last_date = self.class.last_date(now)
-      @from = from || @today
+      @first_date = page_first_date
+      @last_date = page_last_date
+      @from = from || @first_date
       @scope = scope.presence || "this_lesson"
     end
 
     # Raises ::Requests::Refused: invalid_scope, not_reschedulable, reschedule_waiting, invalid_date.
     def call
       refuse_unless_offered!
-      self.class.refuse("invalid_date", "picker_date") unless (@today..@last_date).cover?(@from)
+      self.class.refuse("invalid_date", "picker_date") unless (@first_date..@last_date).cover?(@from)
 
-      @diary = FreeSlots::Diary.new(@coach, from: page_start, to: @last_date, except_series: ignore_series)
-      page = page_start..(page_start + DAYS - 1)
+      @diary = FreeSlots::Diary.new(@coach, from: page_start, to: @last_date, except_series: ignore_series, except_lessons: ignore_lessons)
+      page = page_start..[ page_start + DAYS - 1, @last_date ].min
       { lesson: LessonCard.call(@lesson),
         scope: @scope,
         scope_line: scope_line,
@@ -76,7 +107,14 @@ module Coach
     # A series whose hold takes nothing in the picker: none when moving one lesson.
     def ignore_series = nil
 
-    def page_start = [ @from, @last_date - (DAYS - 1) ].min
+    # Ids of other lessons that take nothing in the picker (they move too): none when moving one lesson.
+    def ignore_lessons = []
+
+    # The first and last dates the picker shows.
+    def page_first_date = @today
+    def page_last_date = self.class.last_date(@now)
+
+    def page_start = [ [ @from, @last_date - (DAYS - 1) ].min, @first_date ].max
 
     def slots_on(date)
       @slots ||= {}

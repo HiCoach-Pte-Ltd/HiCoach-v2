@@ -8,8 +8,21 @@ module Series
     # time, or shifted by a period), moved or skipped (starts_at is then the time it would have had).
     Occurrence = Data.define(:usual_starts_at, :starts_at, :ends_at, :status)
 
-    def initialize(series)
+    # change: a waiting series change (a RescheduleRequest, scope until or all_later) to work the
+    # weeks out as if it were accepted: its period laid over the others (the latest wins), its
+    # lesson's week following the period, and its weeks to skip or move as chosen (weeks already
+    # skipped or moved on their own stay so). Use for_change to see only the weeks it covers.
+    def initialize(series, change: nil)
       @series = series
+      @change = change
+    end
+
+    # The weeks a waiting series change would give the series, limited to the weeks it covers (from
+    # its lesson's week to its until_on, or every later week).
+    def self.for_change(request)
+      lesson = request.lesson
+      first_on = lesson.series_usual_starts_at.in_time_zone.to_date
+      WeeksIn.new(new(lesson.recurring_series, change: request), first_on..request.until_on)
     end
 
     # The occurrences that start at or after from_time and before to_time, earliest first.
@@ -107,11 +120,39 @@ module Series
     end
 
     def periods
-      @periods ||= @series.series_periods.sort_by { [ _1.created_at, _1.id ] }   # uses a preloaded association
+      @periods ||= @series.series_periods.sort_by { [ _1.created_at, _1.id ] } + [ change_period ].compact   # uses a preloaded association
     end
 
     def weeks
-      @weeks ||= @series.series_weeks.index_by(&:usual_starts_at)
+      @weeks ||= begin
+        weeks = @series.series_weeks.index_by(&:usual_starts_at)
+        change_weeks(weeks) if @change
+        weeks
+      end
+    end
+
+    def change_usual = @change.lesson.series_usual_starts_at.in_time_zone
+
+    def change_period
+      return unless @change
+
+      SeriesPeriod.new(from_on: change_usual.to_date, until_on: @change.until_on,
+                       offset_minutes: ((@change.new_starts_at - change_usual) / 60).round)
+    end
+
+    # The change's own week follows its period; its choices apply to weeks still following the pattern.
+    def change_weeks(weeks)
+      weeks.delete(change_usual) if weeks[change_usual]&.status == "moved"
+      @change.reschedule_request_weeks.each do |choice|
+        next if weeks.key?(choice.usual_starts_at)
+
+        weeks[choice.usual_starts_at] =
+          if choice.choice == "move"
+            SeriesWeek.new(usual_starts_at: choice.usual_starts_at, status: "moved", starts_at: choice.new_starts_at, ends_at: choice.new_ends_at)
+          else
+            SeriesWeek.new(usual_starts_at: choice.usual_starts_at, status: "skipped")
+          end
+      end
     end
   end
 end

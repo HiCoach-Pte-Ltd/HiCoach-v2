@@ -27,6 +27,12 @@ module Coach
         "After that, back to #{Copy.weekday_plural(back_at.to_date.cwday)} at #{Copy.time(back_at)}."
     end
 
+    # Under a date a period can end on: "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+    # back_at: the first week after that date, in the pattern.
+    def self.until_caption(learner_first_name, back_at)
+      "After it, #{learner_first_name}'s lessons go back to #{Copy.weekday_plural(back_at.to_date.cwday)} at #{Copy.time(back_at)}."
+    end
+
     # A change for good, once a time is chosen: "From Sat 12 Dec, every Sun at 9:00 am."
     def self.all_later(from_on, new_starts_at)
       "From #{Copy.day(from_on)}, every #{Copy.weekday_short(new_starts_at.in_time_zone.to_date.cwday)} at #{Copy.time(new_starts_at)}."

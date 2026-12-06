@@ -82,6 +82,13 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     refute_includes d[:actions], "reschedule"
   end
 
+  test "a lesson a waiting series change covers can't be rescheduled; a later one it doesn't cover can (review 7)" do
+    RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
+                              new_ends_at: t("2026-12-13 10:00"), scope: "until", until_on: Date.new(2026, 12, 19))
+    refute_includes details(:chloe_dec_19)[:actions], "reschedule"
+    assert_includes details(:chloe_jan_2)[:actions], "reschedule"
+  end
+
   test "Alex Tan's waiting request, as asked" do
     r = details(:alex_next_sunday)[:reschedule]
     assert_equal({ id: reschedule_requests(:alex_moves_sunday).id, requested_by: "student",
@@ -124,9 +131,17 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ "This lesson only.", "The series stays on Sundays." ], details(:chloe_today).dig(:reschedule, :lines)
   end
 
-  test "the series' next 26 dates to change it until" do
+  test "the series' next 26 dates to change it until, each with what follows it (review 4)" do
     choices = details(:chloe_today).dig(:series, :until_choices)
-    assert_equal [ 26, "2026-12-19", "2027-06-12" ], [ choices.size, choices.first, choices.last ]
+    assert_equal 26, choices.size
+    assert_equal({ date: "2026-12-19", label: "Sat 19 Dec", caption: "After it, Chloe's lessons go back to Saturdays at 11:00 am." }, choices.first)
+    assert_equal "2027-06-12", choices.last[:date]
+  end
+
+  test "during an earlier change for good, the caption names that change's time" do
+    SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), offset_minutes: 22 * 60)
+    choice = details(:chloe_today).dig(:series, :until_choices).first
+    assert_equal "After it, Chloe's lessons go back to Sundays at 9:00 am.", choice[:caption]
   end
 
   test "a series change for a period names its weeks and the skipped ones" do
