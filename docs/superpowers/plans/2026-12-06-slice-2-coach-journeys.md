@@ -216,6 +216,13 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   same-time suggestion can be at :30 and is not a picker slot, so `Reschedules::Propose` must accept a time that
   `OtherTimes` (recomputed on the server) offers, not only picker slots; beyond `lessons_created_until` there is no
   lesson row for `ignore_lesson`, so the series' own week reads `series`, not `current` (neither is free).
+- Task 10 (2adc2b1, 49a2f96, review fixes after them). Calls: a series can only move to a time within 6 days of a
+  week's usual time (offsets under 7 days), so the picker shows only those days; a week not taken can still be given
+  another time, or skipped; a move whose target became taken since sending turns into a skip; one waiting series
+  change per series; a new "until" period laid over an earlier "for good" change returns to that change's time after
+  it, not the original usual time (the caption says which). Wording to check with Joshua: "If Ravi accepts, the
+  reserved credit and the card hold move with it." ("card hold" also covers card lessons more than 6 days away,
+  which have no hold yet; the approved line says the same).
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
