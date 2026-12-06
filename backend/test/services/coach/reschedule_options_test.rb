@@ -58,11 +58,69 @@ module Coach
       assert_nil result[:next_free_date]
     end
 
-    test "up to 27 days ahead; later, or before today, is invalid_date" do
+    test "from may be any offered date; the page then ends on the last offered date at the latest" do
       assert_equal "2027-01-08", options_for(:chloe_today, from: Date.new(2027, 1, 8))[:days].first[:date]
-      assert_equal "invalid_date", refusal(:chloe_today, from: Date.new(2027, 1, 9)).code
+      days = options_for(:chloe_today, from: Date.new(2027, 1, 14))[:days]   # today + 33, the last offered date
+      assert_equal (Date.new(2027, 1, 8)..Date.new(2027, 1, 14)).map(&:iso8601), days.map { _1[:date] }
+      assert_equal "invalid_date", refusal(:chloe_today, from: Date.new(2027, 1, 15)).code
       assert_equal "invalid_date", refusal(:chloe_today, from: Date.new(2026, 12, 11)).code
-      assert_equal "Pick a date from today to 4 weeks ahead.", refusal(:chloe_today, from: Date.new(2027, 1, 9)).message
+      assert_equal "Pick a date from today to 4 weeks ahead.", refusal(:chloe_today, from: Date.new(2027, 1, 15)).message
+    end
+
+    test "following next_free_date always works and shows that date" do
+      CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2027, 1, 2), ends_on: Date.new(2027, 1, 9))
+      first = options_for(:chloe_today, from: Date.new(2027, 1, 2))
+      assert_equal "2027-01-10", first[:next_free_date]
+      days = options_for(:chloe_today, from: Date.new(2027, 1, 10))[:days]
+      assert_includes days.map { _1[:date] }, "2027-01-10"
+      assert days.find { _1[:date] == "2027-01-10" }[:slots].any? { _1[:state] == "free" }
+    end
+
+    test "a lesson with a reschedule waiting is refused, as sending would be" do
+      assert_equal "reschedule_waiting", refusal(:alex_next_sunday).code
+    end
+
+    test "the sentences the picker shows come with it" do
+      result = options_for(:chloe_today, from: Date.new(2026, 12, 13))
+      assert_equal "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays at Sat 12 Dec, 11:00 am.", result[:pending_line]
+      sunday = result[:days].first
+      assert_equal "Your Sunday hours: 7:00 am – 11:00 am", sunday[:hours_line]
+      assert_equal [ [ "Send Sun 13 Dec, 7:00 am to Lisa", nil ], [ nil, "Priya Lim" ], [ "Send Sun 13 Dec, 9:00 am to Lisa", nil ], [ nil, "Alex Tan" ] ],
+                   sunday[:slots].map { _1.values_at(:button, :line) }
+      assert_nil sunday[:no_free_line]
+      assert_nil sunday[:next_free]
+      monday = result[:days][1]
+      assert_equal "Your Monday hours: 7:00 am – 10:00 am and 5:00 pm – 9:00 pm", monday[:hours_line]
+      friday = result[:days].find { _1[:date] == "2026-12-18" }
+      assert_equal [ nil, nil, nil ], friday.values_at(:hours_line, :no_free_line, :next_free)
+    end
+
+    test "a one-off lesson paid by its learner reads with the learner's first name" do
+      assert_equal "Priya gets the new time to accept. Until Priya accepts, the lesson stays at Sun 13 Dec, 8:00 am.",
+                   options_for(:priya_next_sunday)[:pending_line]
+    end
+
+    test "a held slot reads as that student's series" do
+      lesson = create_confirmed(learner: :marcus, starts_at: t("2027-01-05 17:00"), ends_at: t("2027-01-05 18:00"))
+      monday = options_for(lesson, from: Date.new(2027, 1, 4), at: t("2027-01-01 09:00"))[:days].first
+      slot = monday[:slots].find { _1[:starts_at] == "2027-01-04T19:00:00+08:00" }
+      assert_equal [ "series", "Ravi Nair's series", nil ], slot.values_at(:state, :line, :button)
+    end
+
+    test "a day with hours but no free time says so and names the next free day" do
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-13 07:00"), ends_at: t("2026-12-13 08:00"))
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-13 09:00"), ends_at: t("2026-12-13 10:00"))
+      sunday = options_for(:chloe_today, from: Date.new(2026, 12, 13))[:days].first
+      assert_equal "No free times on Sun 13 Dec.", sunday[:no_free_line]
+      assert_equal({ date: "2026-12-14", button: "Next free day: Mon 14 Dec" }, sunday[:next_free])
+    end
+
+    test "the next free day can be after the page" do
+      CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2026, 12, 28), ends_on: Date.new(2026, 12, 30))
+      days = options_for(:chloe_today, from: Date.new(2026, 12, 24))[:days]
+      assert_equal [ "No free times on Thu 24 Dec.", { date: "2026-12-31", button: "Next free day: Thu 31 Dec" } ],
+                   days.first.values_at(:no_free_line, :next_free)
+      assert_nil days.find { _1[:date] == "2026-12-25" }[:no_free_line]   # Friday, a day off
     end
 
     test "only one lesson can be rescheduled here for now" do

@@ -37,10 +37,10 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `time_taken` | Accepting: a confirmed lesson shares at least a minute with the time. A lesson link waiting for the student does not refuse it: the link closes instead |
 | 409 | `too_late` | Accepting or declining at or after the request's answer deadline (see `POST /api/v1/coach/bookings/:id/accept`) |
 | 409 | `not_reschedulable` | Rescheduling: the lesson isn't confirmed, or has started |
-| 409 | `reschedule_waiting` | Proposing a new time: a reschedule request, from either side, is already waiting on the lesson. A second call gets this and changes nothing |
+| 409 | `reschedule_waiting` | Rescheduling (the picker and proposing a new time): a reschedule request, from either side, is already waiting on the lesson. A second call gets this and changes nothing |
 | 409 | `not_skippable` | Skipping a series week: the week has started or passed, is already skipped (a second call gets this and changes nothing), its lesson is no longer open, or the series is not active |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
-| 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks; the reschedule picker: `from` is not a `YYYY-MM-DD` date from today to 27 days ahead |
+| 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks; the reschedule picker: `from` is not a `YYYY-MM-DD` date from today to 33 days ahead (the dates the picker offers) |
 | 422 | `invalid_scope` | Rescheduling: `scope` is not one this endpoint takes (for now only `this_lesson`) |
 | 422 | `slot_not_offered` | Proposing a new time: the time is not a free slot the reschedule picker offers for this lesson (taken, not on the hour, outside the weekly hours or the picker's dates, started, or where the lesson already is), or `starts_at` can't be read |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
@@ -255,7 +255,9 @@ Every sentence (`line`, `lines`, `label`, `button`) is written by the backend; t
 
 ### GET /api/v1/coach/lessons/:id/reschedule_options
 
-The reschedule picker for one of the coach's lessons. Query: `from` (a Singapore date `YYYY-MM-DD`, from today to 27 days ahead; default today) and `scope` (`this_lesson`, the default; a series change comes later). Same errors as above, `404 not_found` for a lesson that is not the signed-in coach's (or an id that is no lesson), `409 not_reschedulable`, `422 invalid_date` and `422 invalid_scope` (see Errors). Example (Sat 12 Dec 2026, 8:45 am, Chloe's lesson, `from=2026-12-13`): [`examples/coach_reschedule_options.json`](examples/coach_reschedule_options.json), exactly what the endpoint returns for the sample data, and a test checks that.
+The reschedule picker for one of the coach's lessons. Query: `from` (a Singapore date `YYYY-MM-DD`, default today) and `scope` (`this_lesson`, the default; a series change comes later). The picker offers every date from today to 33 days ahead (the last day of the page that starts 27 days ahead); `from` may be any of them, and a page never runs past the last one, so a later `from` gives the last seven days (it starts at most 27 days ahead). Following `next_free_date` or a day's `next_free.date` is therefore never refused. Same errors as above, `404 not_found` for a lesson that is not the signed-in coach's (or an id that is no lesson), `409 not_reschedulable`, `409 reschedule_waiting`, `422 invalid_date` (not a date, or not an offered date) and `422 invalid_scope` (see Errors). Example (Sat 12 Dec 2026, 8:45 am, Chloe's lesson, `from=2026-12-13`): [`examples/coach_reschedule_options.json`](examples/coach_reschedule_options.json), exactly what the endpoint returns for the sample data, and a test checks that.
+
+Every sentence (`*_line`, `line`, `button`) is written by the backend; the app shows it as given.
 
 `200`:
 
@@ -264,9 +266,10 @@ The reschedule picker for one of the coach's lessons. Query: `from` (a Singapore
 | `lesson` | The lesson card of the lesson being moved |
 | `scope` | `this_lesson` |
 | `scope_line` | For a lesson of a series, "The series stays on Saturdays at 11:00 am." (the series' usual day and time); `null` for a one-off lesson |
-| `days` | Seven days from `from`: `date`, `day_off` (no weekly hours that weekday), `hours` (the weekly hours that day, `{"starts_at", "ends_at"}`) and `slots` |
-| `days[].slots` | `{"starts_at", "ends_at", "state", "learner_name"}`: every slot that starts on the hour inside one block of hours, is as long as the lesson and has not started. `state`: `free`; `lesson` (a confirmed lesson or a lesson link waiting for the student; `learner_name` names it); `series` (a time an active series holds beyond its created lessons; `learner_name` names the series' learner, "Ravi Nair's series"); `busy` (Google Calendar busy time, while a calendar is connected); `holiday`; `current` (the lesson being moved). A request waiting for the coach takes no slot. Only `free` slots can be sent |
-| `next_free_date` | When none of the seven days has a free slot, the first later date that has one (up to the last day of the page 27 days ahead), else `null` |
+| `pending_line` | Under the picker: "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays at Sat 12 Dec, 11:00 am." ("…Until Priya accepts, the lesson stays at…" when the learner pays) |
+| `days` | Seven days: `date`, `day_off` (no weekly hours that weekday), `hours` (the weekly hours that day, `{"starts_at", "ends_at"}`), `hours_line` ("Your Sunday hours: 7:00 am – 11:00 am"; two blocks "… 7:00 am – 10:00 am and 5:00 pm – 9:00 pm"; `null` on a day off), `slots`, `no_free_line` ("No free times on Sun 13 Dec." for a day with hours and no free slot, else `null`) and `next_free` (on such a day, the next offered date with a free slot, `{"date", "button": "Next free day: Mon 14 Dec"}`, or `null`) |
+| `days[].slots` | `{"starts_at", "ends_at", "state", "learner_name", "line", "button"}`: every slot that starts on the hour inside one block of hours, is as long as the lesson and has not started. `state`: `free`; `lesson` (a confirmed lesson or a lesson link waiting for the student); `series` (a time an active series holds beyond its created lessons); `busy` (Google Calendar busy time, while a calendar is connected); `holiday`; `current` (the lesson being moved). `learner_name` names the learner of a `lesson`, `series` or `current` slot. `line` is what takes the slot, shown under it: the learner for a `lesson` ("Priya Lim"), "Ravi Nair's series" for a `series`, else `null`. `button` is the primary button for a `free` slot ("Send Sun 13 Dec, 9:00 am to Lisa"), else `null`. A request waiting for the coach takes no slot. Only `free` slots can be sent |
+| `next_free_date` | When none of the seven days has a free slot, the first later offered date that has one, else `null` |
 
 ### POST /api/v1/coach/lessons/:id/reschedule_requests
 

@@ -48,6 +48,12 @@ module Reschedules
       assert_equal 0, RescheduleRequest.where(requested_by: users(:daniel)).count
     end
 
+    test "the last date the picker offers can be sent; the day after can't" do
+      at = t("2026-12-14 08:00")   # Mon: the last offered date is Sat 16 Jan (today + 33)
+      assert_equal "slot_not_offered", refusal(:chloe_dec_19, t("2027-01-17 07:00"), at: at).code
+      assert_equal t("2027-01-16 07:00"), propose(:chloe_dec_19, t("2027-01-16 07:00"), at: at).new_starts_at
+    end
+
     test "a time a series holds is refused" do
       lesson = create_confirmed(learner: :marcus, starts_at: t("2027-01-05 17:00"), ends_at: t("2027-01-05 18:00"))
       assert_equal "slot_not_offered", refusal(lesson, t("2027-01-04 19:00"), at: t("2027-01-01 09:00")).code   # Ravi Nair's Mondays

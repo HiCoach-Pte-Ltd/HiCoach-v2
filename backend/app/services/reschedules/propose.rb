@@ -25,7 +25,6 @@ module Reschedules
       CoachLock.with(@coach) do
         @lesson.reload
         Coach::RescheduleOptions.refuse_unless_reschedulable!(@lesson, @now)
-        refuse("reschedule_waiting") if @lesson.reschedule_requests.exists?(status: "waiting")
         refuse("slot_not_offered") unless @starts_at && Coach::RescheduleOptions.offered?(@coach, @lesson, @starts_at, now: @now)
 
         ends_at = @starts_at + @lesson.duration_minutes.minutes

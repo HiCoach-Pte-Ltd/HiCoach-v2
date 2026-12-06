@@ -17,10 +17,11 @@ module Api
 
         private
 
-        # The new start, ISO 8601; nil when it can't be read (the service refuses it as slot_not_offered).
+        # The new start, ISO 8601, read as Singapore time when it has no offset; nil when it can't be read
+        # (the service refuses it as slot_not_offered).
         def starts_at_param
           value = params.require(:starts_at)
-          Time.iso8601(value).in_time_zone if value.is_a?(String)
+          Time.zone.iso8601(value) if value.is_a?(String)
         rescue ArgumentError
           nil
         end

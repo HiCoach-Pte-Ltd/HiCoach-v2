@@ -21,7 +21,7 @@ class CoachRescheduleApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a bad or out-of-range from is 422 invalid_date; another scope is 422 invalid_scope" do
-    [ "2027-01-09", "2026-12-11", "13-12-2026", "2026-02-30" ].each do |from|
+    [ "2027-01-15", "2026-12-11", "13-12-2026", "2026-02-30" ].each do |from|
       get_options(:chloe_today, from: from)
       assert_response :unprocessable_entity, from
       assert_equal "invalid_date", error_code
@@ -53,6 +53,22 @@ class CoachRescheduleApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "coach", "waiting", "2026-12-13T09:00:00+08:00" ], body["reschedule"].values_at("requested_by", "status", "new_starts_at")
     assert_equal "2026-12-12T11:00:00+08:00", body.dig("lesson", "starts_at")
     assert_matches_example "coach_lesson.json", body
+  end
+
+  test "a starts_at with no offset is Singapore time, whatever the server's zone" do
+    send_request(:chloe_today, starts_at: "2026-12-13T09:00:00")
+    assert_response :created
+    assert_equal t("2026-12-13 09:00"), RescheduleRequest.find(response.parsed_body.dig("reschedule", "id")).new_starts_at
+  end
+
+  test "following next_free_date is never refused" do
+    CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: Date.new(2027, 1, 2), ends_on: Date.new(2027, 1, 9))
+    get_options(:chloe_today, from: "2027-01-02")
+    assert_equal "2027-01-10", response.parsed_body["next_free_date"]
+    get_options(:chloe_today, from: "2027-01-10")
+    assert_response :ok
+    get_options(:chloe_today, from: "2027-01-15")
+    assert_response :unprocessable_entity
   end
 
   test "a second POST is 409 reschedule_waiting and changes nothing" do
