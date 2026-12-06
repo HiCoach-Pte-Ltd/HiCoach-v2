@@ -170,6 +170,9 @@ module Requests
       r = accept
       assert_equal [], r.skipped_dates
       assert SeriesWeek.exists?(recurring_series: sarah_koh, usual_starts_at: t("2026-12-30 19:00"), reason: "holiday")
+      told = Notification.where(user: users(:sarah_koh), kind: "week_skipped")
+      assert_equal [ [ "holiday", "2026-12-30" ] ], told.map { [ _1.data["reason"], _1.data["usual_date"] ] }
+      assert_equal sarah_koh, told.first.recurring_series
       assert_equal %w[2026-12-16 2026-12-23 2027-01-06], r.lessons.map { _1.starts_at.in_time_zone.to_date.iso8601 }
     end
 

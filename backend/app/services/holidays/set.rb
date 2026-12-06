@@ -48,7 +48,7 @@ module Holidays
     # no series cancels the same way, so the rules are one.
     def skip_or_cancel(item, holiday)
       if item.series
-        Series::SkipWeek.call(item.series, usual_starts_at: item.usual_starts_at, reason: "holiday", holiday: holiday, now: @now)
+        Series::SkipWeek.call(item.series, usual_starts_at: item.usual_starts_at, reason: "holiday", holiday: holiday, tell: false, now: @now)
       else
         Series::SkipWeek.cancel(item.lesson, holiday: holiday, now: @now)
       end
