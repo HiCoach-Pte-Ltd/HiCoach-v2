@@ -11,12 +11,12 @@ module Coach
     end
 
     # How the lesson is paid, by its state (nil when nothing is paid):
-    # - open:        "1 credit reserved from Lisa's package", "S$80 on James's card",
-    #                "1 credit reserved, S$40 on Ravi's card"
-    # - charged:     "1 credit used from Lisa's package", "S$80 charged to James's card",
-    #                "1 credit used, S$40 charged to Ravi's card"
-    # - not_charged: "1 credit back in Lisa's package", "Nothing charged to Priya's card",
-    #                "1 credit back in Ravi's package, nothing charged to the card"
+    # - open:        "1 h of credit reserved from Lisa's package", "S$80 on James's card",
+    #                "1 h of credit reserved, S$40 on Ravi's card"
+    # - charged:     "1 h of credit used from Lisa's package", "S$80 charged to James's card",
+    #                "1 h of credit used, S$40 charged to Ravi's card"
+    # - not_charged: "1 h of credit back in Lisa's package", "Nothing charged to Priya's card",
+    #                "1 h of credit back in Ravi's package, nothing charged to the card"
     def self.payment(payment, state:)
       payer = payment.payer_first_name
       credits = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
@@ -75,7 +75,7 @@ module Coach
       label = Copy.duration(minutes)
       if whole_late_cancellation
         { minutes: minutes, label: label, button: "Waive late cancellation",
-          lines: [ "#{payer} gets this lesson back as #{Copy.credit_hours(minutes)} with you, as if #{payer} had cancelled in time.",
+          lines: [ "#{payer} gets this lesson back as #{Copy.credits(minutes)} with you, as if #{payer} had cancelled in time.",
                    EARNINGS_UNCHANGED ] }
       else
         { minutes: minutes, label: label, button: "Give back #{label}",

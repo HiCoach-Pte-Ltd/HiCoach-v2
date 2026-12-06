@@ -20,19 +20,10 @@ module Copy
     rest.zero? ? text : "#{text}.#{format('%02d', rest)}"
   end
 
-  # 60 -> "1 credit", 45 -> "0.75 credit", 90 -> "1.5 credits" (1 credit = 60 minutes).
+  # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):
+  # 60 -> "1 h of credit", 45 -> "45 min of credit", 90 -> "1 h 30 min of credit".
   def self.credits(minutes)
-    "#{number(minutes)} #{plural?(minutes) ? 'credits' : 'credit'}"
-  end
-
-  # The verb form that agrees with an amount of credit: credit_verb(90, "is", "are") -> "are".
-  def self.credit_verb(minutes, singular, plural)
-    plural?(minutes) ? plural : singular
-  end
-
-  # 60 -> "1 credit hour", 90 -> "1.5 credit hours".
-  def self.credit_hours(minutes)
-    "#{number(minutes)} #{plural?(minutes) ? 'credit hours' : 'credit hour'}"
+    "#{duration(minutes)} of credit"
   end
 
   # 5 -> "5 min", 60 -> "1 h", 75 -> "1 h 15 min".
@@ -91,14 +82,5 @@ module Copy
     end
   end
 
-  # Minutes as hours, up to 2 decimals without trailing zeros: 45 -> "0.75", 90 -> "1.5".
-  def self.number(minutes)
-    (minutes / 60r).round(2).to_f.to_s.delete_suffix(".0")
-  end
-
-  def self.plural?(minutes)
-    minutes > 60 || minutes.zero?
-  end
-
-  private_class_method :single_calendar_line, :plural_calendar_line, :number, :plural?
+  private_class_method :single_calendar_line, :plural_calendar_line
 end

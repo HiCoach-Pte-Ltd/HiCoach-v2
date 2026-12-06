@@ -16,7 +16,7 @@ class PenaltyPointTest < ActiveSupport::TestCase
       assert_equal t("2026-12-12 08:45"), point.given_at
     end
     assert give_point(:alex_next_sunday, reason: "holiday_within_24_hours").persisted?
-    assert_raises(ActiveRecord::RecordInvalid) { give_point(:marcus_today, reason: "rain") }
+    assert_raises(ActiveRecord::RecordInvalid) { give_point(:marcus_today, reason: "weather") }
   end
 
   test "a coach's points" do

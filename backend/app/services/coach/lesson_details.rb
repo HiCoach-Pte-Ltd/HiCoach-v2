@@ -25,8 +25,8 @@ module Coach
         series: series,
         reschedule: reschedule,
         cancellation: cancellation,
-        # Filled by the rain reports (slice 2, Task 12); the key is here so the shape never changes.
-        rain: nil,
+        # Filled by the weather reports (slice 2, Task 12); the key is here so the shape never changes.
+        weather: nil,
         actions: actions
       }
     end
@@ -123,8 +123,8 @@ module Coach
       [
         ("reschedule" if status == "confirmed" && not_started && @lesson.reschedule_requests.none? { _1.status == "waiting" }),
         ("message" if status == "confirmed"),
-        # No rain report can exist yet; Task 12 adds that check.
-        ("report_rain" if status == "confirmed" && @lesson.ends_at > @now),
+        # No weather report can exist yet; Task 12 adds that check.
+        ("report_weather" if status == "confirmed" && @lesson.ends_at > @now),
         ("cancel" if %w[confirmed waiting_for_student].include?(status) && not_started),
         ("waive" if @cancellation&.waivable?(now: @now))
       ].compact

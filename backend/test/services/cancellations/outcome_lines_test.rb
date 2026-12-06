@@ -37,13 +37,13 @@ module Cancellations
     end
 
     test "Weather, Priya on Sun 13 Dec 8:00 am" do
-      assert_equal [ "Priya is charged S$80 and gets 1 credit hour to book with you again.",
+      assert_equal [ "Priya is charged S$80 and gets 1 h of credit to book with you again.",
                      "No penalty point: weather cancellations don't count.",
                      "The lesson leaves your Google Calendar and Priya's." ], outcome_lines(:priya_next_sunday, "coach_weather")
     end
 
     test "The student asked, before the window" do
-      assert_equal [ "Sarah is charged S$80 and gets the lesson back as 1 credit hour with you.",
+      assert_equal [ "Sarah is charged S$80 and gets the lesson back as 1 h of credit with you.",
                      "The lesson leaves your Google Calendar and Sarah's." ], outcome_lines(:sarah_chen_dec_17, "coach_student_asked")
     end
 
@@ -54,13 +54,13 @@ module Cancellations
 
     test "a lesson paid with credits, Other" do
       lessons(:priya_next_sunday).update!(reserved_credit_minutes: 60)
-      assert_equal [ "Priya isn't charged. 1 credit goes back to Priya's credits.",
+      assert_equal [ "Priya isn't charged. 1 h of credit goes back to Priya's credits.",
                      "You get 1 penalty point, because the lesson is less than 24 hours away.",
                      "The lesson leaves your Google Calendar and Priya's." ], outcome_lines(:priya_next_sunday, "coach_other")
     end
 
     test "Lisa pays for Chloe with credits" do
-      assert_equal "Lisa isn't charged. 1 credit goes back to Lisa's credits.", outcome_lines(:chloe_dec_19, "coach_other").first
+      assert_equal "Lisa isn't charged. 1 h of credit goes back to Lisa's credits.", outcome_lines(:chloe_dec_19, "coach_other").first
     end
 
     test "a card lesson whose hold is not placed yet: nothing is taken from the card" do
@@ -69,7 +69,7 @@ module Cancellations
     end
 
     test "weather more than 24 hours away has no penalty line" do
-      assert_equal [ "Sarah is charged S$80 and gets 1 credit hour to book with you again.",
+      assert_equal [ "Sarah is charged S$80 and gets 1 h of credit to book with you again.",
                      "The lesson leaves your Google Calendar and Sarah's." ], outcome_lines(:sarah_chen_dec_17, "coach_weather")
     end
 
@@ -84,29 +84,29 @@ module Cancellations
     end
 
     test "weather on a lesson paid with credits: the credit is used, one name for one thing" do
-      assert_equal "Lisa's 1 credit for the lesson is used, and Lisa gets 1 credit hour to book with you again.",
+      assert_equal "Lisa's 1 h of credit for the lesson is used, and Lisa gets 1 h of credit to book with you again.",
                    outcome_lines(:chloe_dec_19, "coach_weather").first
     end
 
     test "the student asked, on a lesson paid with credits" do
-      assert_equal "Lisa's 1 credit for the lesson is used, and Lisa gets the lesson back as 1 credit hour with you.",
+      assert_equal "Lisa's 1 h of credit for the lesson is used, and Lisa gets the lesson back as 1 h of credit with you.",
                    outcome_lines(:chloe_dec_19, "coach_student_asked").first
-      assert_equal "Lisa's 1 credit for the lesson is used: the lesson is inside your 24-hour cancellation window. " \
+      assert_equal "Lisa's 1 h of credit for the lesson is used: the lesson is inside your 24-hour cancellation window. " \
                    "You can waive some or all of it afterwards.",
                    lines_for(lessons(:chloe_today), "coach_student_asked").first
     end
 
     test "weather on a lesson paid part with credit, part by card" do
-      assert_equal "Priya's 1 credit for the lesson is used and the card is charged S$40. Priya gets 1.5 credit hours to book with you again.",
+      assert_equal "Priya's 1 h of credit for the lesson is used and the card is charged S$40. Priya gets 1 h 30 min of credit to book with you again.",
                    lines_for(part_credit_lesson, "coach_weather").first
     end
 
     test "the student asked, part credit and part card, before and inside the window" do
       l = part_credit_lesson
-      assert_equal "Priya's 1 credit for the lesson is used and the card is charged S$40. Priya gets the lesson back as 1.5 credit hours with you.",
+      assert_equal "Priya's 1 h of credit for the lesson is used and the card is charged S$40. Priya gets the lesson back as 1 h 30 min of credit with you.",
                    lines_for(l, "coach_student_asked").first
       l.update!(starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:30"))
-      assert_equal "Priya's 1 credit for the lesson is used and the card is charged S$40: the lesson is inside your 24-hour " \
+      assert_equal "Priya's 1 h of credit for the lesson is used and the card is charged S$40: the lesson is inside your 24-hour " \
                    "cancellation window. You can waive some or all of it afterwards.", lines_for(l, "coach_student_asked").first
     end
 
@@ -116,11 +116,11 @@ module Cancellations
     end
 
     test "a charge of S$0, weather: not charged, and the credit the rules give back is said" do
-      assert_equal [ "Priya isn't charged and gets 1 credit hour to book with you again." ], lines_for(free_lesson, "coach_weather")
+      assert_equal [ "Priya isn't charged and gets 1 h of credit to book with you again." ], lines_for(free_lesson, "coach_weather")
     end
 
     test "a charge of S$0, the student asked before the window: not charged, the lesson back as credit" do
-      assert_equal [ "Priya isn't charged and gets the lesson back as 1 credit hour with you." ], lines_for(free_lesson, "coach_student_asked")
+      assert_equal [ "Priya isn't charged and gets the lesson back as 1 h of credit with you." ], lines_for(free_lesson, "coach_student_asked")
     end
 
     test "a charge of S$0, the student asked inside the window: not charged, and it can still be waived" do
@@ -136,25 +136,25 @@ module Cancellations
                                                                                coach_connected: false, student_connected: false)
     end
 
-    # Marcus, Sun 13 Dec 12:00 - 1:30 pm, paid fully with 1.5 credits.
+    # Marcus, Sun 13 Dec 12:00 - 1:30 pm, paid fully with 1 h 30 min of credit.
     def ninety_minutes_of_credits
       create_confirmed(learner: :marcus, starts_at: t("2026-12-13 12:00"), ends_at: t("2026-12-13 13:30"), reserved_credit_minutes: 90)
     end
 
-    test "more than 1 credit takes a plural verb: weather" do
-      assert_equal "Marcus's 1.5 credits for the lesson are used, and Marcus gets 1.5 credit hours to book with you again.",
+    test "more than an hour of credit keeps a singular verb: weather" do
+      assert_equal "Marcus's 1 h 30 min of credit for the lesson is used, and Marcus gets 1 h 30 min of credit to book with you again.",
                    lines_for(ninety_minutes_of_credits, "coach_weather").first
     end
 
-    test "more than 1 credit takes a plural verb: Other" do
-      assert_equal [ "Marcus isn't charged. 1.5 credits go back to Marcus's credits." ], lines_for(ninety_minutes_of_credits, "coach_other")
+    test "more than an hour of credit keeps a singular verb: Other" do
+      assert_equal [ "Marcus isn't charged. 1 h 30 min of credit goes back to Marcus's credits." ], lines_for(ninety_minutes_of_credits, "coach_other")
     end
 
     test "credits and card together" do
       l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:30"), reserved_credit_minutes: 60)
       lines = Cancellations::OutcomeLines.for(lesson: l, decision: Cancellations::Rules.decide(lesson: l, kind: "coach_other", now: now),
                                               payment: Lessons::Payment.new(l, now: now), coach_connected: false, student_connected: false)
-      assert_equal [ "Marcus isn't charged. The S$40 hold on the card is released. 1 credit goes back to Marcus's credits.",
+      assert_equal [ "Marcus isn't charged. The S$40 hold on the card is released. 1 h of credit goes back to Marcus's credits.",
                      "You get 1 penalty point, because the lesson is less than 24 hours away." ], lines
     end
   end

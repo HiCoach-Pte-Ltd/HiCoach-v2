@@ -3,15 +3,14 @@ require "test_helper"
 class CopyTest < ActiveSupport::TestCase
   test "copy formats" do
     assert_equal [ "S$80", "S$96.50", "S$1,486" ], [ Copy.money(8000), Copy.money(9650), Copy.money(148_600) ]
-    assert_equal [ "1 credit", "0.75 credit", "1.5 credits" ], [ Copy.credits(60), Copy.credits(45), Copy.credits(90) ]
+    assert_equal [ "1 h of credit", "45 min of credit", "1 h 30 min of credit" ], [ Copy.credits(60), Copy.credits(45), Copy.credits(90) ]
     assert_equal [ "5 min", "35 min", "1 h", "1 h 15 min", "1 h 30 min" ], [ 5, 35, 60, 75, 90 ].map { Copy.duration(_1) }
     assert_equal "Thu 31 Dec", Copy.day(Date.new(2026, 12, 31))
   end
 
   test "more money and credit formats" do
     assert_equal [ "S$1.04", "S$0", "S$12,345.67" ], [ Copy.money(104), Copy.money(0), Copy.money(1_234_567) ]
-    assert_equal [ "2 credits", "0.5 credit" ], [ Copy.credits(120), Copy.credits(30) ]
-    assert_equal [ "1 credit hour", "1.5 credit hours", "2 credit hours" ], [ Copy.credit_hours(60), Copy.credit_hours(90), Copy.credit_hours(120) ]
+    assert_equal [ "2 h of credit", "30 min of credit", "5 min of credit" ], [ Copy.credits(120), Copy.credits(30), Copy.credits(5) ]
     assert_equal "2 h", Copy.duration(120)
   end
 
@@ -53,8 +52,8 @@ class CopyTest < ActiveSupport::TestCase
     assert_raises(KeyError) { Copy.refusal("no_such_code") }
   end
 
-  test "a verb agrees with an amount of credit" do
-    assert_equal [ "is", "is", "are", "are" ], [ 45, 60, 90, 120 ].map { Copy.credit_verb(_1, "is", "are") }
-    assert_equal "go", Copy.credit_verb(90, "goes", "go")
+  test "credit is always shown in hours and minutes, never credit hours or a verb that agrees" do
+    refute Copy.respond_to?(:credit_hours)
+    refute Copy.respond_to?(:credit_verb)
   end
 end

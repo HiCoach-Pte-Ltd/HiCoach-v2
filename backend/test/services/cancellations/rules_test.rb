@@ -35,7 +35,7 @@ module Cancellations
       assert_not Cancellations::Rules.decide(lesson: l, kind: "coach_student_asked", now: l.starts_at - 48.hours).inside_window
     end
 
-    test "weather gives the lesson's length back: 90 minutes is 1.5 credit hours" do
+    test "weather gives the lesson's length back: 90 minutes is 1 h 30 min of credit" do
       l = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 07:00"), ends_at: t("2026-12-14 08:30"))
       d = Cancellations::Rules.decide(lesson: l, kind: "coach_weather", now: now)
       assert d.charged

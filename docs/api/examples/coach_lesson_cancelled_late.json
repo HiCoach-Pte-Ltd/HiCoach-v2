@@ -147,14 +147,14 @@
           "label": "1 h",
           "button": "Waive late cancellation",
           "lines": [
-            "James gets this lesson back as 1 credit hour with you, as if James had cancelled in time.",
+            "James gets this lesson back as 1 h of credit with you, as if James had cancelled in time.",
             "Your earnings for this lesson don't change."
           ]
         }
       ]
     }
   },
-  "rain": null,
+  "weather": null,
   "actions": [
     "waive"
   ]

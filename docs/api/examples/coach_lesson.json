@@ -20,7 +20,7 @@
   "payment": {
     "credit_minutes": 60,
     "card_cents": 0,
-    "line": "1 credit reserved from Lisa's package"
+    "line": "1 h of credit reserved from Lisa's package"
   },
   "notes": {
     "private": "Unit #12-04, tell the guard it's the tennis coach",
@@ -35,11 +35,11 @@
   },
   "reschedule": null,
   "cancellation": null,
-  "rain": null,
+  "weather": null,
   "actions": [
     "reschedule",
     "message",
-    "report_rain",
+    "report_weather",
     "cancel"
   ]
 }

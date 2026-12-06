@@ -1,4 +1,4 @@
-# Waivers give credit back in steps of 5 minutes of the lesson (1/12 of a credit hour), up to the
+# Waivers give credit back in steps of 5 minutes of the lesson (1/12 of an hour of credit), up to the
 # most the rules allow (Waivable#waivable_max_minutes).
 module Waivers
   STEP_MINUTES = 5

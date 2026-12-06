@@ -1,6 +1,6 @@
 # A coach can give credit back on top of what the rules give (a waiver), in 5-minute steps, until
 # 2 weeks after the lesson's end. The total given back for a lesson never passes its length.
-# Shared by Cancellation and RainReport; the including model has `lesson`, `waived_minutes` and
+# Shared by Cancellation and WeatherReport; the including model has `lesson`, `waived_minutes` and
 # `#rules_credit_back_minutes` (the credit the rules already give back, in minutes).
 module Waivable
   extend ActiveSupport::Concern
