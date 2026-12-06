@@ -22,7 +22,7 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except the i
 | Slice 1: foundations, sign-in, Home, Schedule | Merged (pull request #28) |
 | Forgotten password | Built on the branch `claude/affectionate-lovelace-kwxnkb`, not merged |
 | Slice 2: coach journeys, backend and app screens (all 22 tasks) | Merged on 7 Dec (pull requests #30 and #29). Nobody has tapped through it on a phone yet |
-| Joshua's 7 Dec answers, built into slice 2 | Built on the branch `feature/slice-2-7dec-answers`, in a pull request waiting for Joshua to merge (slice 2 handover, section 11) |
+| Joshua's 7 Dec answers, built into slice 2 | Built on the branch `feature/slice-2-7dec-answers`, in pull request #32, waiting for Joshua to merge (slice 2 handover, section 11) |
 | Everything below slice 2 | Not planned |
 
 ## Next, in order (Decided 7 Dec 2026)

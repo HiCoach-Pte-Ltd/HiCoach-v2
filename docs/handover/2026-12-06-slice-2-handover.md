@@ -6,7 +6,7 @@ detail. Everything below was true at about 3:00 am Singapore time on Mon 7 Dec 2
 
 ## 0. Start here
 
-**Update, 7 Dec 2026 (evening):** slice 2 is merged into `main` (pull requests #30 and #29), Joshua
+**Update, later on 7 Dec 2026:** slice 2 is merged into `main` (pull requests #30 and #29), Joshua
 answered the open questions in section 6.1, and those answers are built on the branch
 `feature/slice-2-7dec-answers`. Read section 11 for what changed; where it disagrees with an earlier
 section, section 11 is right. Steps 1 and 4 below are done.
@@ -432,8 +432,9 @@ questions" and "Early cancellation is free"). This section says what was built f
 
 **How it was checked, honestly.** The work was done on Joshua's Windows PC, which cannot run the backend
 tests (no database there). The app's gate was run on the PC: `dart format` clean, `dart analyze
---fatal-infos` no issues, `flutter test` all passing. The backend's tests, code style and security scans
-were run only by GitHub Actions on the pull request. It was built in one session: no separate reviewer
+--fatal-infos` no issues, `flutter test` 325 passed. The backend's tests and security scans were run only by GitHub Actions on
+pull request #32 (965 runs, 2,818 assertions, 0 failures; code style and security scans passed; the app's
+gate passed there too). Code style (rubocop) was also run on the PC. It was built in one session: no separate reviewer
 read the code, unlike slice 2's tasks, and nobody has tapped through it on a phone.
 
 ### 11.1 What changed, by answer
