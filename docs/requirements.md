@@ -351,7 +351,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 
 ### Weather
 
-- Cancelled for weather: the card is still charged and the coach is paid; the student gets 1 credit to book with that coach again (Stated policy, re-confirmed as Decided).
+- Cancelled for weather: the card is still charged and the coach is paid; the student gets the lesson's length back as credit to book with that coach again (Stated policy, re-confirmed as Decided; "the lesson's length" replaces "1 credit", Decided 6 Dec 2026).
 - Either the coach or the student can report rain. A coach's report takes effect automatically; a student's report needs the coach's approval. If the coach does not reply, the student's report is accepted (Decided).
 - Rain during the lesson: the card is charged in full, and the student gets credit for the time not played (Decided).
 - Time played is rounded up to the next step each coach sets: 15, 20 or 30 minutes, or an hour. The default is 15 minutes (Decided). This replaces the earlier half-hour rule.
