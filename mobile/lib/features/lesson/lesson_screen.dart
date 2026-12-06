@@ -18,10 +18,12 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/status_chip.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
+import 'cancel_sheet.dart';
 import 'reschedule_options.dart' show isoDate;
 import 'series_scope_sheet.dart';
 import 'skip_week_sheet.dart';
 import 'until_picker_sheet.dart';
+import 'waive_section.dart';
 
 /// What a lesson action says while its journey is built later. Keyed by the
 /// action's code; the routes `Routes.lessonLater` use it.
@@ -29,8 +31,6 @@ String lessonLaterMessage(String action) {
   final what = switch (action) {
     'message' => 'Messaging',
     'report_weather' => 'Reporting weather',
-    'cancel' => 'Cancelling a lesson',
-    'waive' => 'Giving credit back',
     _ => 'This',
   };
   return '$what is coming in a later update.';
@@ -169,6 +169,12 @@ class _Body extends ConsumerWidget {
     final card = details.card;
     final reschedule = details.reschedule;
     final now = ref.watch(clockProvider)();
+    final cancellation = details.cancellation;
+    final waivable = details.actions.contains(LessonAction.waive);
+    // The waiver of a charged cancellation, until something is given back.
+    final openWaiver = waivable && cancellation?.waiver?.currentMinutes == null
+        ? cancellation?.waiver
+        : null;
     // The person the lesson is for (who pays, else the learner), by first name.
     final student = _firstName(card.payerName ?? card.learnerName);
     final waiting = reschedule?.status == RescheduleStatus.waiting;
@@ -193,7 +199,11 @@ class _Body extends ConsumerWidget {
       // The destructive action goes last, whatever order the API lists them.
       actions: [
         for (final a in details.actions)
-          if (a != LessonAction.cancel) _action(context, a),
+          // A charged cancellation's waiver is on the screen itself, and
+          // "Change" sits on its waived line.
+          if (a != LessonAction.cancel &&
+              !(a == LessonAction.waive && cancellation?.waiver != null))
+            _action(context, a),
         if (details.actions.contains(LessonAction.cancel))
           _action(context, LessonAction.cancel),
       ],
@@ -220,7 +230,16 @@ class _Body extends ConsumerWidget {
               now: now,
               student: student,
               waiting: waiting,
+              onChangeWaiver: waivable
+                  ? () => _changeWaiver(context, student)
+                  : null,
             ),
+            if (openWaiver != null)
+              WaiveSection(
+                lessonId: details.card.id,
+                name: student,
+                waiver: openWaiver,
+              ),
             if (reschedule != null &&
                 reschedule.status == RescheduleStatus.accepted &&
                 reschedule.lines.isNotEmpty)
@@ -254,8 +273,46 @@ class _Body extends ConsumerWidget {
           context,
           details: details,
         ),
+        LessonAction.cancel => () => _cancel(context),
+        LessonAction.waive when _waiver != null => () => _changeWaiver(
+          context,
+          _firstName(details.card.payerName ?? details.card.learnerName),
+        ),
         _ => () => context.push(Routes.lessonLater(details.card.id, a.wire)),
       },
+    );
+  }
+
+  /// What can be given back on this lesson: a charged cancellation's, else a
+  /// weather report's.
+  WaiverInfo? get _waiver =>
+      details.cancellation?.waiver ?? details.weather?.waiver;
+
+  /// A lesson of a series asks which lessons first (this one or all later);
+  /// a one-off goes straight to the reasons.
+  Future<void> _cancel(BuildContext context) async {
+    var scope = SeriesScope.thisLesson;
+    if (details.series != null) {
+      final chosen = await showSeriesScopeSheet(
+        context,
+        kind: SeriesSheetKind.cancel,
+        details: details,
+      );
+      if (chosen == null || !context.mounted) return;
+      scope = chosen;
+    }
+    await showCancelSheet(context, details, scope);
+  }
+
+  /// The amount picker, starting at what was given.
+  Future<void> _changeWaiver(BuildContext context, String name) async {
+    final waiver = _waiver;
+    if (waiver == null) return;
+    await showWaiveSheet(
+      context,
+      lessonId: details.card.id,
+      name: name,
+      waiver: waiver,
     );
   }
 
@@ -450,12 +507,16 @@ class _Facts extends StatelessWidget {
     required this.now,
     required this.student,
     required this.waiting,
+    required this.onChangeWaiver,
   });
 
   final LessonDetails details;
   final DateTime now;
   final String student;
   final bool waiting;
+
+  /// Opens the amount picker; null when the API offers no waive action.
+  final VoidCallback? onChangeWaiver;
 
   /// "James cancelled at 8:30 am today".
   String _cancelledLine(CancellationInfo c) {
@@ -544,6 +605,16 @@ class _Facts extends StatelessWidget {
             icon: Icons.undo,
             caption: 'Credit given back',
             title: waived,
+            // No label for it comes from the API: "Change" while it is allowed.
+            trailing:
+                onChangeWaiver != null &&
+                    (cancellation?.waiver ?? weather?.waiver)?.currentMinutes !=
+                        null
+                ? TextButton(
+                    onPressed: onChangeWaiver,
+                    child: const Text('Change'),
+                  )
+                : null,
           ),
       ],
     );

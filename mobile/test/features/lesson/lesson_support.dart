@@ -18,6 +18,9 @@ TestApp lessonApp(
   ResponseBody Function(RequestOptions)? proposeReply,
   ResponseBody Function(RequestOptions)? weekOptionsReply,
   ResponseBody Function(RequestOptions)? skipReply,
+  ResponseBody Function(RequestOptions)? previewReply,
+  ResponseBody Function(RequestOptions)? cancelReply,
+  ResponseBody Function(RequestOptions)? waiverReply,
 }) => TestApp(
   token: 'tok',
   now: saturdayMorning,
@@ -26,6 +29,21 @@ TestApp lessonApp(
       return optionsReply != null
           ? optionsReply(o)
           : jsonReply(200, example('coach_reschedule_options'));
+    }
+    if (o.path.endsWith('/cancellation_preview') && o.method == 'GET') {
+      return previewReply != null
+          ? previewReply(o)
+          : jsonReply(200, example('coach_cancellation_preview'));
+    }
+    if (o.path.endsWith('/cancellation') && o.method == 'POST') {
+      return cancelReply != null
+          ? cancelReply(o)
+          : errorReply(404, 'not_found');
+    }
+    if (o.path.endsWith('/waiver') && o.method == 'POST') {
+      return waiverReply != null
+          ? waiverReply(o)
+          : errorReply(404, 'not_found');
     }
     if (o.path.endsWith('/skipped_weeks') && o.method == 'POST') {
       return skipReply != null ? skipReply(o) : errorReply(404, 'not_found');
@@ -63,6 +81,9 @@ Future<TestApp> pumpLesson(
   ResponseBody Function(RequestOptions)? proposeReply,
   ResponseBody Function(RequestOptions)? weekOptionsReply,
   ResponseBody Function(RequestOptions)? skipReply,
+  ResponseBody Function(RequestOptions)? previewReply,
+  ResponseBody Function(RequestOptions)? cancelReply,
+  ResponseBody Function(RequestOptions)? waiverReply,
 }) async {
   final body = _example(example);
   change?.call(body);
@@ -73,6 +94,9 @@ Future<TestApp> pumpLesson(
     proposeReply: proposeReply,
     weekOptionsReply: weekOptionsReply,
     skipReply: skipReply,
+    previewReply: previewReply,
+    cancelReply: cancelReply,
+    waiverReply: waiverReply,
   );
   await app.pump(t);
   final id = (body['lesson'] as Map)['id'] as String;

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:hi_coach/core/models/lesson_card.dart';
 import 'package:hi_coach/features/home/home_summary.dart';
+import 'package:hi_coach/features/lesson/cancellation_preview.dart';
 import 'package:hi_coach/features/lesson/lesson_details.dart';
 import 'package:hi_coach/features/lesson/reschedule_options.dart';
 import 'package:hi_coach/features/lesson/skip_week_sheet.dart';
@@ -25,6 +26,9 @@ List<LessonCard> parseExample(String name, Object? json) {
     case 'coach_reschedule_options':
     case 'coach_series_change_options':
       return [RescheduleOptions.fromJson(body).lesson];
+    case 'coach_cancellation_preview':
+      CancellationPreview.fromJson(body);
+      return const [];
     case 'coach_series_week_skipped':
       SkippedWeek.fromJson(body);
       return const [];

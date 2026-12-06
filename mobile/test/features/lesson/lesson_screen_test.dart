@@ -93,8 +93,8 @@ void main() {
   });
 
   // Message and Report weather open the placeholder for good (Report weather
-  // until Task 20); Cancel until Task 19. Reschedule is Task 17.
-  for (final label in ['Message', 'Report weather', 'Cancel']) {
+  // until Task 20). Reschedule is Task 17, Cancel and Give credit back 19.
+  for (final label in ['Message', 'Report weather']) {
     testPhone('$label opens the coming-later screen, and back returns', (
       t,
     ) async {
@@ -195,10 +195,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text("S\$80 charged to James's card"), findsOneWidget);
-    // The API allows only waive; it opens the coming-later screen for now.
-    await t.tap(find.text('Give credit back'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('coming in a later update'), findsOneWidget);
+    // The API allows only waive: the picker is on the screen, not a button.
+    expect(find.text('Give credit back'), findsNothing);
+    expect(find.text('Make an exception for James'), findsOneWidget);
   });
 
   testPhone('weather and a waiver show the lines the API sends', (t) async {

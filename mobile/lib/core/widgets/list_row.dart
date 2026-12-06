@@ -18,6 +18,7 @@ class HcListRow extends StatelessWidget {
     required this.title,
     this.sub,
     this.onTap,
+    this.trailing,
   }) : assert(icon != null || lead != null);
 
   /// The icon drawn on an Emerald 50 square; ignored when [lead] is given.
@@ -29,6 +30,9 @@ class HcListRow extends StatelessWidget {
   final String title;
   final String? sub;
   final VoidCallback? onTap;
+
+  /// A control at the end of the row, such as a text button.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -83,6 +87,7 @@ class HcListRow extends StatelessWidget {
                   ],
                 ),
               ),
+              ?trailing,
             ],
           ),
         ),
