@@ -1,0 +1,20 @@
+require "test_helper"
+
+class WeatherTest < ActiveSupport::TestCase
+  test "test_weather_rounds_up_to_the_step" do
+    l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 13:00"), ends_at: t("2026-12-12 15:00"))
+    assert_equal [ 0, 30, 30, 45, 120 ], %w[13:00 13:20 13:30 13:35 14:50].map { Weather.played_minutes(l, stopped_at: t("2026-12-12 #{_1}"), step_minutes: 15) }
+    # the spec's example: stopped at 1:20 pm, 30 minutes played, 1.5 hours back
+    assert_equal 90, l.duration_minutes - Weather.played_minutes(l, stopped_at: t("2026-12-12 13:20"), step_minutes: 15)
+  end
+
+  test "other steps round the same way and a lesson's length is the most" do
+    l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 13:00"), ends_at: t("2026-12-12 14:30"))
+    assert_equal [ 20, 60, 90 ], [ 13, 41, 88 ].map { Weather.played_minutes(l, stopped_at: t("2026-12-12 13:00") + _1.minutes, step_minutes: 20) }
+    assert_equal 90, Weather.played_minutes(l, stopped_at: t("2026-12-12 14:25"), step_minutes: 60)
+  end
+
+  test "every coach uses the 15-minute default until the setting exists" do
+    assert_equal 15, Weather.step_minutes_for(coach_profiles(:daniel))
+  end
+end

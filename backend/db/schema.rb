@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000004) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000005) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -331,6 +331,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000004) do
     t.index ["google_uid"], name: "index_users_on_google_uid", unique: true
   end
 
+  create_table "weather_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.uuid "reported_by_id", null: false
+    t.datetime "stopped_at", null: false
+    t.integer "step_minutes", null: false
+    t.integer "played_minutes", null: false
+    t.integer "unplayed_minutes", null: false
+    t.integer "waived_minutes"
+    t.datetime "waived_at"
+    t.uuid "waived_by_id"
+    t.datetime "reported_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lesson_id"], name: "index_weather_reports_on_lesson_id", unique: true
+    t.index ["reported_by_id"], name: "index_weather_reports_on_reported_by_id"
+    t.index ["waived_by_id"], name: "index_weather_reports_on_waived_by_id"
+  end
+
   create_table "weekly_availabilities", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.integer "weekday", null: false
@@ -400,6 +418,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000004) do
   add_foreign_key "student_holidays", "coach_profiles"
   add_foreign_key "student_holidays", "learners"
   add_foreign_key "student_holidays", "users", column: "set_by_id"
+  add_foreign_key "weather_reports", "lessons"
+  add_foreign_key "weather_reports", "users", column: "reported_by_id"
+  add_foreign_key "weather_reports", "users", column: "waived_by_id"
   add_foreign_key "weekly_availabilities", "coach_profiles"
   add_foreign_key "withdrawals", "coach_profiles"
 end

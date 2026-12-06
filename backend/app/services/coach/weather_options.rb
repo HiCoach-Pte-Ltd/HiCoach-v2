@@ -1,0 +1,55 @@
+module Coach
+  # The Report-weather sheet: the times play could have stopped at (every 5 minutes from the start to
+  # now, those that leave credit to give back), each with the sentences saying what it means; before
+  # the start, the way to cancel for weather instead. Refuses (not_reportable) a lesson that is not
+  # confirmed, has ended or already has a report. Changes nothing.
+  class WeatherOptions
+    BEFORE_START = {
+      line: "The lesson hasn't started. If weather stops it before then, cancel it for weather.",
+      button: "Cancel for weather"
+    }.freeze
+
+    def initialize(coach_profile, lesson, now:)
+      @coach = coach_profile
+      @lesson = lesson
+      @now = now
+      @payment = Lessons::Payment.new(lesson, now: now)
+      @payer = @payment.payer_first_name
+      @step = Weather.step_minutes_for(coach_profile)
+    end
+
+    def call
+      Weather.check_open!(@lesson, now: @now)
+      { lesson: LessonCard.call(@lesson),
+        step_line: "Time played rounds up to the next #{@step} minutes.",
+        before_start: (BEFORE_START if @now < @lesson.starts_at),
+        stop_times: Weather.stop_times(@lesson, now: @now, step_minutes: @step).map { stop_time(_1) } }
+    end
+
+    private
+
+    def stop_time(stop)
+      label = Copy.time(stop[:stopped_at])
+      { stopped_at: LessonCard.iso(stop[:stopped_at]), label: label,
+        played_minutes: stop[:played_minutes], unplayed_minutes: stop[:unplayed_minutes],
+        button: "Report weather at #{label}",
+        lines: [ credit_line(stop), payment_line, LessonDetailLines::EARNINGS_UNCHANGED ] }
+    end
+
+    # "30 min played. Marcus gets 30 min of credit to book with you again."
+    def credit_line(stop)
+      played = stop[:played_minutes].zero? ? "Nothing played." : "#{Copy.duration(stop[:played_minutes])} played."
+      "#{played} #{@payer} gets #{Copy.credits(stop[:unplayed_minutes])} to book with you again."
+    end
+
+    # What is paid for the lesson: the card in full, the lesson's credit, or both.
+    def payment_line
+      credits = @payment.credit_minutes.positive?
+      card = @payment.card_cents.positive?
+      if credits && card then "The lesson's credit is used and #{@payer}'s card is charged in full."
+      elsif credits then "The lesson's credit is used."
+      else "#{@payer}'s card is charged in full."
+      end
+    end
+  end
+end

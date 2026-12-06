@@ -242,4 +242,51 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     lessons(:priya_next_sunday).update!(status: "waiting_for_student")
     assert_equal %w[cancel], details(:priya_next_sunday)[:actions]
   end
+
+  def report_weather(stopped_at: "2026-12-12 09:20", lesson: lessons(:marcus_today))
+    Weather::Report.new(coach, lesson, stopped_at: t(stopped_at), now: t("2026-12-12 09:25")).call
+  end
+
+  test "the lesson details show the weather line and a waiver up to the time played" do
+    report_weather
+    d = details(:marcus_today, at: t("2026-12-12 09:30"))
+    assert_equal "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", d.dig(:weather, :line)
+    assert_equal 30, d.dig(:weather, :waiver, :max_minutes)
+    assert_equal [ 5, 10, 15, 20, 25, 30 ], d.dig(:weather, :waiver, :options).map { _1[:minutes] }
+    assert_includes d[:actions], "waive"
+    assert_not_includes d[:actions], "report_weather"
+    assert_equal "confirmed", d.dig(:lesson, :status)
+  end
+
+  test "the weather hash: times, minutes, no waiver given yet" do
+    report_weather
+    w = details(:marcus_today, at: t("2026-12-12 09:30"))[:weather]
+    assert_equal({ stopped_at: "2026-12-12T09:20:00+08:00", played_minutes: 30, unplayed_minutes: 30, waived_minutes: nil, waived_at: nil,
+                   waived_line: nil }, w.except(:line, :waiver))
+    assert_equal({ max_minutes: 30, of_line: "of 30 min", current_minutes: nil }, w[:waiver].except(:options))
+  end
+
+  test "the whole amount reads as the whole lesson back, the others as credit back" do
+    report_weather
+    options = details(:marcus_today, at: t("2026-12-12 09:30")).dig(:weather, :waiver, :options)
+    assert_equal [ "Marcus gets 5 min of credit back with you.", "Your earnings for this lesson don't change." ], options.first[:lines]
+    assert_equal "Give back 5 min", options.first[:button]
+    assert_equal [ "Marcus gets the whole lesson back as credit with you.", "Your earnings for this lesson don't change." ], options.last[:lines]
+  end
+
+  test "nothing played, nothing to waive, and the line says so" do
+    report_weather(stopped_at: "2026-12-12 09:00")
+    d = details(:marcus_today, at: t("2026-12-12 09:30"))
+    assert_equal "Weather stopped play at 9:00 am: nothing played. Marcus gets 1 h of credit back.", d.dig(:weather, :line)
+    assert_nil d.dig(:weather, :waiver)
+    assert_not_includes d[:actions], "waive"
+  end
+
+  test "the waiver ends 2 weeks after the lesson" do
+    report_weather
+    assert details(:marcus_today, at: t("2026-12-26 10:00")).dig(:weather, :waiver)
+    d = details(:marcus_today, at: t("2026-12-26 10:01"))
+    assert_nil d.dig(:weather, :waiver)
+    assert_not_includes d[:actions], "waive"
+  end
 end

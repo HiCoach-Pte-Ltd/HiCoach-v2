@@ -25,8 +25,7 @@ module Coach
         series: series,
         reschedule: reschedule,
         cancellation: cancellation,
-        # Filled by the weather reports (slice 2, Task 12); the key is here so the shape never changes.
-        weather: nil,
+        weather: weather,
         actions: actions
       }
     end
@@ -109,24 +108,43 @@ module Coach
         waiver: waiver(c) }
     end
 
+    # The coach's weather report, when there is one, and the credit that can be given back on top.
+    def weather
+      report = @lesson.weather_report
+      return unless report
+
+      { stopped_at: iso(report.stopped_at),
+        played_minutes: report.played_minutes,
+        unplayed_minutes: report.unplayed_minutes,
+        line: LessonDetailLines.weather(report, payer: @payment.payer_first_name),
+        waived_minutes: report.waived_minutes,
+        waived_at: (iso(report.waived_at) if report.waived_at),
+        # The waived line comes with changing a waiver (slice 2, Task 13).
+        waived_line: nil,
+        waiver: waiver(report) }
+    end
+
     def cancelled_by(cancellation)
       return unless cancellation.cancelled_by_id
 
       cancellation.cancelled_by_id == @coach.user_id ? "coach" : "student"
     end
 
-    # The amounts the coach can give back, in 5-minute steps, while the cancellation is waivable.
-    def waiver(cancellation)
-      return unless cancellation.waivable?(now: @now)
+    # The amounts the coach can give back, in 5-minute steps, while the cancellation or the weather
+    # report (anything Waivable) is waivable.
+    def waiver(waivable)
+      return unless waivable.waivable?(now: @now)
 
-      max = cancellation.waivable_max_minutes
+      max = waivable.waivable_max_minutes
       payer = @payment.payer_first_name
+      weather = waivable.is_a?(WeatherReport)
       { max_minutes: max,
         of_line: LessonDetailLines.waiver_of(max),
-        current_minutes: cancellation.waived_minutes,
-        options: cancellation.waiver_steps.map do |minutes|
-          whole = cancellation.reason == "student" && minutes == @lesson.duration_minutes
-          LessonDetailLines.waiver_option(minutes, payer: payer, whole_late_cancellation: whole)
+        current_minutes: waivable.waived_minutes,
+        options: waivable.waiver_steps.map do |minutes|
+          LessonDetailLines.waiver_option(minutes, payer: payer,
+                                          whole_late_cancellation: !weather && waivable.reason == "student" && minutes == @lesson.duration_minutes,
+                                          whole_weather: weather && minutes == max)
         end }
     end
 
@@ -137,10 +155,9 @@ module Coach
         ("reschedule" if status == "confirmed" && not_started && @lesson.reschedule_requests.none? { _1.status == "waiting" } &&
                          !RescheduleOptions.series_change_waiting?(@lesson, covering_only: true)),
         ("message" if status == "confirmed"),
-        # No weather report can exist yet; Task 12 adds that check.
-        ("report_weather" if status == "confirmed" && @lesson.ends_at > @now),
+        ("report_weather" if status == "confirmed" && @lesson.ends_at > @now && @lesson.weather_report.nil?),
         ("cancel" if %w[confirmed waiting_for_student].include?(status) && not_started),
-        ("waive" if @cancellation&.waivable?(now: @now))
+        ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now))
       ].compact
     end
   end

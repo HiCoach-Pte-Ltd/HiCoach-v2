@@ -33,6 +33,8 @@ Rails.application.routes.draw do
           resources :reschedule_requests, only: :create, format: false, controller: "lesson_reschedule_requests"
           get :cancellation_preview, to: "cancellations#preview", format: false
           resource :cancellation, only: :create, format: false
+          resource :weather_options, only: :show, format: false
+          resource :weather_report, only: :create, format: false
         end
         resources :bookings, only: [], format: false do
           member do

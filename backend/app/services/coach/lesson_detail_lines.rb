@@ -96,14 +96,24 @@ module Coach
       "of #{Copy.duration(max_minutes)}"
     end
 
+    # "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back."
+    def self.weather(report, payer:)
+      played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
+      "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}. #{payer} gets #{Copy.credits(report.unplayed_minutes)} back."
+    end
+
     # One amount of the waiver stepper: its label, the primary button and what it means. The whole
-    # lesson of a cancellation the student asked for is worded as the Late-cancel-waive board.
-    def self.waiver_option(minutes, payer:, whole_late_cancellation:)
+    # lesson of a cancellation the student asked for is worded as the Late-cancel-waive board; the
+    # amount that gives back the whole lesson with the weather credit says so.
+    def self.waiver_option(minutes, payer:, whole_late_cancellation: false, whole_weather: false)
       label = Copy.duration(minutes)
       if whole_late_cancellation
         { minutes: minutes, label: label, button: "Waive late cancellation",
           lines: [ "#{payer} gets this lesson back as #{Copy.credits(minutes)} with you, as if #{payer} had cancelled in time.",
                    EARNINGS_UNCHANGED ] }
+      elsif whole_weather
+        { minutes: minutes, label: label, button: "Give back #{label}",
+          lines: [ "#{payer} gets the whole lesson back as credit with you.", EARNINGS_UNCHANGED ] }
       else
         { minutes: minutes, label: label, button: "Give back #{label}",
           lines: [ "#{payer} gets #{Copy.credits(minutes)} back with you.", EARNINGS_UNCHANGED ] }

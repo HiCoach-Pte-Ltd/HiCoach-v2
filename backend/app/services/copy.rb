@@ -23,7 +23,9 @@ module Copy
     "picker_date" => "Pick a date the picker shows.",
     "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked.",
     # invalid_scope, for the cancel sheet
-    "cancel_scope" => "That isn't one of the ways to cancel this lesson."
+    "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
+    "not_reportable" => "Weather can't be reported for that lesson: it isn't booked, it hasn't started, it has ended, or weather is already reported.",
+    "invalid_time" => "Weather can't be reported at that time. Pick one of the times shown."
   }.freeze
 
   def self.refusal(code)

@@ -4,7 +4,7 @@ class Notification < ApplicationRecord
   KINDS = %w[
     booking_accepted booking_declined time_taken request_expired series_accepted series_declined week_skipped
     reschedule_proposed reschedule_accepted reschedule_declined lesson_cancelled_by_coach coach_holiday
-    cancellation_waived reschedule_withdrawn
+    cancellation_waived reschedule_withdrawn weather_reported weather_waived
   ].freeze
   CHANNELS = %w[in_app push email].freeze
 
