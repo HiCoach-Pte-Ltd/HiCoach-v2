@@ -184,7 +184,7 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
 - Task 5 (d032265, review fixes after it). Notes for later tasks: **Task 6:** two series requests are compared only at
   each one's first time in `Coach::Requests` `also_requested_by`; compare across weeks when series competition is built.
   **Task 10:** route `until`/`all_later` reschedule requests (Task 5's answer handles `this_lesson` only and the
-  controller filters to it); `Series::Occurrences#periods` reads the association cache, so reload the series after
+  controller filters to it; `Coach::Requests` still lists them, so the list and the endpoint must agree); `Series::Occurrences#periods` reads the association cache, so reload the series after
   creating a `SeriesPeriod` outside the association. **Task 7:** lapse uses the all-sides waiting-reschedules scope.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.

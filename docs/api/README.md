@@ -32,7 +32,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint); a lesson, series or reschedule request that is not the signed-in coach's (including the coach's own reschedule proposal, which the student answers), or an id that is no lesson, series or request |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
 | 409 | `held_by_series` | Accepting: an active series holds the time in that week, beyond its created lessons. The message names the series: "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first." |
-| 409 | `not_waiting` | Accepting or declining: the request isn't waiting for the coach any more (answered, declined, lapsed, or its lesson is no longer open). A second call gets this and changes nothing |
+| 409 | `not_waiting` | Accepting or declining: the request isn't waiting for the coach any more (answered, declined, lapsed; for a booking, its lesson is no longer open; for a reschedule, its lesson isn't confirmed). A second call gets this and changes nothing |
 | 409 | `on_holiday` | Accepting: the time is in one of the coach's holidays (whole Singapore days) |
 | 409 | `time_taken` | Accepting: a confirmed lesson shares at least a minute with the time. A lesson link waiting for the student does not refuse it: the link closes instead |
 | 409 | `too_late` | Accepting or declining at or after the request's answer deadline (see `POST /api/v1/coach/bookings/:id/accept`) |
