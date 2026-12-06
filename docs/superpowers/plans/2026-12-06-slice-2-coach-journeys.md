@@ -56,6 +56,7 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
 1. ~~Lesson links for a held time more than 4 weeks ahead.~~ Decided: option (b), the coach can skip a future series week (Task 4c).
 2. **A lesson whose price is S$0** (a S$0 rate, or a 100% promo code later) **cancelled for weather, or by the student before the window.** The rules as written give the lesson's length back as credit and, inside the window, allow a waiver, so the cancel sheet says "Priya isn't charged and gets 1 h of credit to book with you again." **Recommended:** no: a free lesson stays free, with no credit back and nothing to waive. If Joshua agrees, `Cancellations::Rules` (and so `Waivable`) changes, not just the wording.
 3. **A series request that clashes with another active series for only a few weeks** (the other series was moved for a period onto this time). Today the whole request is refused (`held_by_series`), as the plan says. **Recommended:** keep it; the coach can accept once the period ends, or move the other series' weeks. Or the clashing weeks could be skipped like taken weeks.
+4. **A reschedule request nobody answers in time.** It lapses and the lesson stays where it is (spec), but nobody is told; accepting and declining tell the side that asked. **Recommended:** record `reschedule_lapsed` to the side that asked (the lesson, the proposed time), so the Reschedule-sent promise "If Lisa declines or doesn't answer in time, the lesson goes ahead as booked" is followed by a message saying it did.
 
 ## Calls made in this plan (open to Joshua's correction)
 
@@ -194,6 +195,10 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   a week Extend skips for a holiday declines nobody). Series-vs-series comparisons run week by week to the latest
   `settled_on` of the series involved plus 21 days, then rely on weekly repetition. Two series requests now compete
   across weeks (`Series::Clash`).
+- Task 7 (1d4d11b) done and approved. Every minute, `Requests::Lapse` lapses waiting bookings (cancelled,
+  `no_answer_from_coach`, `request_expired` to the payer), series requests (cancelled, `request_expired` with
+  `series:`) and reschedules (`lapsed`, no notification yet: open question 4), each inside its coach's lock, at exactly
+  the moment `Answering.refuse_if_late!` starts refusing.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
