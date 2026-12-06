@@ -17,6 +17,7 @@
   "scope": "this_lesson",
   "scope_line": "The series stays on Saturdays at 11:00 am.",
   "pending_line": "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays at Sat 12 Dec, 11:00 am.",
+  "length_line": "1-hour lessons",
   "days": [
     {
       "date": "2026-12-13",

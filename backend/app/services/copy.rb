@@ -20,7 +20,7 @@ module Copy
     "slot_not_offered" => "That time isn't free any more. Pick another time.",
     "invalid_scope" => "That isn't one of the ways to reschedule this lesson.",
     # invalid_date, for the reschedule picker's date
-    "picker_date" => "Pick a date from today to 4 weeks ahead."
+    "picker_date" => "Pick a date the picker shows."
   }.freeze
 
   def self.refusal(code)
@@ -51,6 +51,13 @@ module Copy
   def self.duration(minutes)
     hours, rest = minutes.divmod(60)
     [ ("#{hours} h" if hours.positive?), ("#{rest} min" if rest.positive? || hours.zero?) ].compact.join(" ")
+  end
+
+  # A lesson's length before a noun: whole hours in hours, else minutes. 60 -> "1-hour",
+  # 120 -> "2-hour", 90 -> "90-minute".
+  def self.lesson_length(minutes)
+    hours, rest = minutes.divmod(60)
+    rest.zero? ? "#{hours}-hour" : "#{minutes}-minute"
   end
 
   # "9:20 am", Singapore time.

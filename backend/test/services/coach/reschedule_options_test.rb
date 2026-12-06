@@ -64,7 +64,7 @@ module Coach
       assert_equal (Date.new(2027, 1, 8)..Date.new(2027, 1, 14)).map(&:iso8601), days.map { _1[:date] }
       assert_equal "invalid_date", refusal(:chloe_today, from: Date.new(2027, 1, 15)).code
       assert_equal "invalid_date", refusal(:chloe_today, from: Date.new(2026, 12, 11)).code
-      assert_equal "Pick a date from today to 4 weeks ahead.", refusal(:chloe_today, from: Date.new(2027, 1, 15)).message
+      assert_equal "Pick a date the picker shows.", refusal(:chloe_today, from: Date.new(2027, 1, 15)).message
     end
 
     test "following next_free_date always works and shows that date" do
@@ -93,6 +93,14 @@ module Coach
       assert_equal "Your Monday hours: 7:00 am – 10:00 am and 5:00 pm – 9:00 pm", monday[:hours_line]
       friday = result[:days].find { _1[:date] == "2026-12-18" }
       assert_equal [ nil, nil, nil ], friday.values_at(:hours_line, :no_free_line, :next_free)
+    end
+
+    test "the lesson's length for the day heading" do
+      assert_equal "1-hour lessons", options_for(:chloe_today, from: Date.new(2026, 12, 13))[:length_line]
+      ninety = create_confirmed(learner: :marcus, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"))
+      assert_equal "90-minute lessons", options_for(ninety)[:length_line]
+      two = create_confirmed(learner: :marcus, starts_at: t("2026-12-16 07:00"), ends_at: t("2026-12-16 09:00"))
+      assert_equal "2-hour lessons", options_for(two)[:length_line]
     end
 
     test "a one-off lesson paid by its learner reads with the learner's first name" do

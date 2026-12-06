@@ -60,6 +60,7 @@ module Coach
         scope: @scope,
         scope_line: RescheduleLines.scope_line(@lesson),
         pending_line: RescheduleLines.pending(@lesson),
+        length_line: RescheduleLines.length_line(@lesson),
         days: page.map { day(_1) },
         next_free_date: (next_free_after(page.last)&.iso8601 unless page.any? { free_on?(_1) }) }
     end

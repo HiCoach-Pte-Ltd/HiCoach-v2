@@ -64,4 +64,8 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal "Chloe's Saturday series holds this time. Move or cancel that week's lesson first.",
                  Copy.held_by_series(recurring_series(:chloe_saturdays))
   end
+
+  test "a lesson length as a word before a noun: whole hours in hours, else minutes" do
+    assert_equal [ "1-hour", "2-hour", "90-minute", "45-minute", "150-minute" ], [ 60, 120, 90, 45, 150 ].map { Copy.lesson_length(_1) }
+  end
 end

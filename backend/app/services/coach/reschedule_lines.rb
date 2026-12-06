@@ -21,6 +21,12 @@ module Coach
       "#{payer} gets the new time to accept. Until #{payer} accepts, #{whose} stays at #{Copy.day_time(lesson.starts_at)}."
     end
 
+    # After each day in the picker's heading ("Sun 13 Dec · 1-hour lessons"): "1-hour lessons",
+    # "90-minute lessons", "2-hour lessons".
+    def self.length_line(lesson)
+      "#{Copy.lesson_length(lesson.duration_minutes)} lessons"
+    end
+
     # The primary button for a free slot: "Send Sun 13 Dec, 9:00 am to Lisa".
     def self.send_button(starts_at, lesson)
       "Send #{Copy.day_time(starts_at)} to #{Copy.first_name(lesson.payer.name)}"
