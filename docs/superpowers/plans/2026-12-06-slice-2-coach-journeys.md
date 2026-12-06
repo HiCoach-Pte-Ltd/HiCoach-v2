@@ -309,6 +309,12 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   M" / "Set holiday" (undrawn); the Done board's calendar row is left out (the API sends no text for it); the dates
   screen counts every row ("6 lessons fall…") while the review counts the lessons it cancels ("Lessons to cancel ·
   4"); the Done "told" line always says "…when their lessons resume", even when one-offs carry on.
+- Task 22 (7ff9519; 931 backend runs, 318 mobile tests; approved). Both gates green; the journeys were walked
+  against the API (dev server and sample data), all pass; the Android emulator walk is still owed. The seed now
+  clears weather reports. Hand-over: `docs/handover/2026-12-06-slice-2-handover.md`.
+- Final whole-branch review: with fixes (0 critical, 1 important, 6 minor). Fixed: a series accepted or extended
+  over an existing coach holiday now tells the payer of each skipped week (`week_skipped`; 2f381a3, 932 backend
+  runs). The minor items are deferred in the hand-over, section 7. Slice 2 is complete; Joshua merges.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
