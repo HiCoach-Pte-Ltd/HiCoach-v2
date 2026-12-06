@@ -44,12 +44,14 @@ module Coach
       @items ||= (lesson_items + week_items).sort_by { [ _1.starts_at, _1.learner.name ] }
     end
 
-    # The requests in the dates that are declined (no point), oldest first: waiting bookings, and a
-    # student's waiting request to move one lesson into them (the lesson stays where it is). A series
-    # change is left: its weeks in the holiday are skipped weeks when it is accepted.
+    # The requests in the dates that are declined (no point), oldest first: waiting bookings and a
+    # student's waiting request to move one lesson into them (the lesson stays where it is), each when
+    # its time overlaps the dates (as TimeCheck's on_holiday does). A series change is left: its weeks in
+    # the holiday are skipped weeks when it is accepted. A request on a lesson the holiday cancels is
+    # not here: the cancellation lapses it, and it is not named.
     def declined_requests
       @declined_requests ||= (Requests.waiting_bookings(@coach).includes(:learner, :payer)
-                                      .where(starts_at: day_start...day_end).to_a + reschedules_into_dates(student: true))
+                                      .where("starts_at < ? AND ends_at > ?", day_end, day_start).to_a + reschedules_into_dates(student: true))
                              .sort_by { [ _1.created_at, _1.id ] }
     end
 
@@ -92,7 +94,8 @@ module Coach
       scope = Requests.waiting_reschedules_all_sides(@coach).where(scope: "this_lesson").includes(lesson: :learner)
                       .where("new_starts_at < ? AND new_ends_at > ?", day_end, day_start)
       scope = student ? scope.where.not(requested_by_id: @coach.user_id) : scope.where(requested_by_id: @coach.user_id)
-      scope.to_a
+      cancelled = items.filter_map(&:lesson).map(&:id)
+      scope.to_a.reject { cancelled.include?(_1.lesson_id) }
     end
 
     def day_start = @starts_on.in_time_zone

@@ -19,17 +19,19 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     travel_to(now) { post "/api/v1/coach/holidays", params: params, headers: auth(as), as: :json }
   end
 
-  # The lessons are made by Series::Extend, so their ids are new each run: the example's take the actual ones.
-  def with_actual_ids(expected, actual)
-    expected["lessons"].each_with_index { |entry, i| entry["lesson"]["id"] = actual["lessons"][i].dig("lesson", "id") }
+  # The lessons are made by Series::Extend, so their ids are new each run: the example's take the ids of the
+  # lessons found by their start times (Thu 24 Dec 6:00 pm, Sat 26 Dec 11:00 am).
+  def with_christmas_lesson_ids(expected)
+    ids = [ t("2026-12-24 18:00"), t("2026-12-26 11:00") ].map { Lesson.find_by!(starts_at: _1).id }
+    expected["lessons"].each_with_index { |entry, i| entry["lesson"]["id"] = ids[i] }
     expected
   end
 
-  test "the preview example is exactly what the endpoint returns (ids aside)" do
+  test "the preview example is exactly what the endpoint returns (the lessons' ids aside)" do
     without_the_christmas_holiday
     get_preview({ starts_on: "2026-12-24", ends_on: "2026-12-27" })
     assert_response :ok
-    assert_equal with_actual_ids(example("coach_holiday_preview.json"), response.parsed_body), response.parsed_body
+    assert_equal with_christmas_lesson_ids(example("coach_holiday_preview.json")), response.parsed_body
     assert_nil response.parsed_body["done"]
   end
 
@@ -46,7 +48,7 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     post_holiday({ starts_on: "2026-12-24", ends_on: "2026-12-27" })
     assert_response :created
     body = response.parsed_body
-    expected = with_actual_ids(example("coach_holiday_preview.json"), body)
+    expected = with_christmas_lesson_ids(example("coach_holiday_preview.json"))
     assert_equal expected.except("done"), body.except("done")
     assert_equal({ "title" => "2 lessons cancelled",
                    "lines" => [ "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa's credit is back in the package." ],

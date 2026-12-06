@@ -96,6 +96,23 @@ module Holidays
       assert_equal [ lessons(:alex_next_sunday), "2026-12-15T07:00:00+08:00" ], [ note.lesson, note.data["starts_at"] ]
     end
 
+    test "a request on a lesson the holiday cancels is lapsed by the cancellation, not declined or named" do
+      move_alex_into(t("2026-12-15 07:00"))
+      result = set("2026-12-13", "2026-12-16")   # Alex's own Sun 13 Dec lesson is cancelled too
+      assert_equal "cancelled", lessons(:alex_next_sunday).reload.status
+      assert_equal "lapsed", reschedule_requests(:alex_moves_sunday).reload.status
+      assert_equal 0, Notification.where(kind: "reschedule_declined").count
+      assert_equal "2 requests in these dates are declined: James Wu and Priya Lim.", result.dig(:requests, :line)
+    end
+
+    test "a booking that overlaps the holiday from the day before is declined, one that ends as it starts is not" do
+      across = create_request(learner: :marcus, starts_at: t("2026-12-13 23:00"), ends_at: t("2026-12-14 00:30"))
+      before = create_request(learner: :alex, starts_at: t("2026-12-13 22:00"), ends_at: t("2026-12-14 00:00"))
+      result = set("2026-12-14", "2026-12-14")
+      assert_equal [ "declined", "waiting_for_coach" ], [ across.reload.status, before.reload.status ]
+      assert_equal "1 request in these dates is declined: Marcus Tan.", result.dig(:requests, :line)
+    end
+
     test "the coach's own proposal into the holiday lapses with no notification" do
       proposal = coach_proposal(lessons(:priya_next_sunday), t("2026-12-16 09:00"))
       assert_no_difference -> { Notification.where(user: users(:priya), kind: %w[reschedule_declined reschedule_withdrawn]).count } do
