@@ -4,7 +4,7 @@ class NotificationTest < ActiveSupport::TestCase
   test "the kinds this slice records" do
     assert_equal %w[booking_accepted booking_declined time_taken request_expired series_accepted series_declined week_skipped
                     reschedule_proposed reschedule_accepted reschedule_declined lesson_cancelled_by_coach coach_holiday
-                    cancellation_waived], Notification::KINDS
+                    cancellation_waived reschedule_withdrawn], Notification::KINDS
   end
 
   test "defaults to in-app, unsent, unread, with empty data" do

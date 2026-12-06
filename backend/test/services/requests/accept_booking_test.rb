@@ -45,6 +45,12 @@ module Requests
       assert_equal "held_by_series", e.code
       assert_match "Ravi Nair's Monday series", e.message
       assert_equal "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first.", e.message
+    end
+
+    test "the refusals' wording" do
+      assert_equal "The time to answer that request has passed.", refusal(lessons(:james_wu_request), at: t("2026-12-15 17:00")).message
+      l = create_request(learner: :marcus, starts_at: t("2026-12-25 10:00"), ends_at: t("2026-12-25 11:00"))
+      assert_equal "You're on holiday at that time.", refusal(l).message
       assert_equal "waiting_for_coach", l.reload.status
     end
 
@@ -76,9 +82,13 @@ module Requests
       assert_equal "time_taken", refusal(lessons(:james_wu_request)).code
     end
 
-    test "a lesson waiting for the student at that time refuses the accept" do
-      create_confirmed(learner: :marcus, starts_at: t("2026-12-15 18:30"), ends_at: t("2026-12-15 19:30"), status: "waiting_for_student")
-      assert_equal "time_taken", refusal(lessons(:james_wu_request)).code
+    test "a lesson link waiting for the student does not refuse the accept: it closes and the student is told" do
+      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-15 18:30"), ends_at: t("2026-12-15 19:30"), status: "waiting_for_student")
+      r = accept_booking(lessons(:james_wu_request))
+      assert_equal "confirmed", lessons(:james_wu_request).reload.status
+      assert_equal [ "cancelled", "another_booking_accepted" ], [ link.reload.status, link.cancellation.reason ]
+      assert Notification.exists?(user: users(:marcus), kind: "time_taken", lesson: link)
+      assert_equal [ "Priya Lim", "Marcus Tan" ].sort, r.declined_names.sort
     end
 
     test "a cancelled lesson at that time does not refuse the accept" do

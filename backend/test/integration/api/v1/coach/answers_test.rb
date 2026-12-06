@@ -71,7 +71,16 @@ class CoachAnswersApiTest < ActionDispatch::IntegrationTest
                                     new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"))
     answer "/api/v1/coach/reschedule_requests/#{own.id}/accept"
     assert_response :not_found
+    assert_equal "That request isn't yours to answer.", response.parsed_body.dig("error", "message")
     assert_equal "waiting", own.reload.status
+  end
+
+  test "a series change from the student is not answered here yet" do
+    change = RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:lisa), scope: "all_later",
+                                       new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"))
+    answer "/api/v1/coach/reschedule_requests/#{change.id}/accept"
+    assert_response :not_found
+    assert_equal "waiting", change.reload.status
   end
 
   test "another coach's reschedule request is not found" do

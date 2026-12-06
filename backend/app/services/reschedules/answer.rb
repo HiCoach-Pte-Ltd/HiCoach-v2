@@ -4,7 +4,7 @@ module Reschedules
   # lesson's week is then recorded as moved, reason coach_choice, so the series' hold follows it)
   # and declines every other request waiting for the new time. Declining leaves the lesson where it
   # is. Either way the side that asked is told. Refused when the request isn't waiting or its lesson
-  # isn't open (a second call changes nothing), at or after its answer deadline, and, to accept,
+  # isn't confirmed (a second call changes nothing), at or after its answer deadline, and, to accept,
   # when the new time is taken, held by a series or in a holiday.
   class Answer
     # The learners whose waiting requests an accept declined (DeclineCompeting); [] until then.
@@ -27,7 +27,7 @@ module Reschedules
         raise ArgumentError, "only this_lesson requests are answered here" unless @request.scope == "this_lesson"
         raise ArgumentError, "only the other side answers a reschedule request" unless @by == answering_side(lesson)
 
-        refuse("not_waiting") unless @request.status == "waiting" && Lesson::OPEN_STATUSES.include?(lesson.status)
+        refuse("not_waiting") unless @request.status == "waiting" && lesson.status == "confirmed"
         ::Requests::Answering.refuse_if_late!(@request.answer_by, @now)
 
         @accept ? accept(lesson) : decline

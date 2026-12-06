@@ -21,7 +21,14 @@ module Coach
       RecurringSeries.where(coach_profile: coach, status: "waiting_for_coach")
     end
 
+    # Reschedule requests waiting for the coach: the ones the coach did not make.
     def self.waiting_reschedules(coach)
+      waiting_reschedules_all_sides(coach).where.not(requested_by_id: coach.user_id)
+    end
+
+    # Every waiting reschedule request on the coach's lessons, including the coach's own proposals
+    # waiting for the student.
+    def self.waiting_reschedules_all_sides(coach)
       RescheduleRequest.where(status: "waiting", lesson: Lesson.where(coach_profile: coach))
     end
 

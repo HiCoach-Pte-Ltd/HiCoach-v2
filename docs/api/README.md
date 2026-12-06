@@ -33,8 +33,8 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
 | 409 | `held_by_series` | Accepting: an active series holds the time in that week, beyond its created lessons. The message names the series: "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first." |
 | 409 | `not_waiting` | Accepting or declining: the request isn't waiting for the coach any more (answered, declined, lapsed, or its lesson is no longer open). A second call gets this and changes nothing |
-| 409 | `on_holiday` | Accepting: the time is in one of the coach's holidays |
-| 409 | `time_taken` | Accepting: a confirmed lesson, or one waiting for the student, shares at least a minute with the time |
+| 409 | `on_holiday` | Accepting: the time is in one of the coach's holidays (whole Singapore days) |
+| 409 | `time_taken` | Accepting: a confirmed lesson shares at least a minute with the time. A lesson link waiting for the student does not refuse it: the link closes instead |
 | 409 | `too_late` | Accepting or declining at or after the request's answer deadline (see `POST /api/v1/coach/bookings/:id/accept`) |
 | 409 | `not_skippable` | Skipping a series week: the week has started or passed, is already skipped (a second call gets this and changes nothing), its lesson is no longer open, or the series is not active |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
@@ -182,7 +182,7 @@ Everything waiting for the coach's answer, oldest first (by when it was asked). 
 The coach answers a booking (a `booking` request; `:id` is its `id`). No body. Same errors as above, `404 not_found` for a lesson that is not the signed-in coach's, and `409` `not_waiting`, `too_late`, and for accepting `time_taken`, `held_by_series`, `on_holiday` (see Errors).
 
 - The answer deadline: a booking made at least 1 hour before its start must be answered by 1 hour before the start; one made later, by the start. At or after it the answer is refused and the timer cancels the booking.
-- Accept: the lesson is `confirmed` and the student is told. Every other request waiting for a time that shares at least a minute with it is declined at once, with no penalty point: other bookings, series requests with any week at that time (the whole series request), reschedule requests for that new time (their lesson stays), and lessons waiting for the student. Each payer is told, with the time they wanted. Accepting is refused only by a confirmed lesson or one waiting for the student, a series hold or a holiday; Google Calendar busy time does not stop it.
+- Accept: the lesson is `confirmed` and the student is told. Every other request waiting for a time that shares at least a minute with it is declined at once, with no penalty point: other bookings, series requests with any week at that time (the whole series request), students' reschedule requests for that new time (their lesson stays), and lesson links waiting for the student (the link closes). Each payer is told the time is gone, with the time they wanted, and is named in `declined_names`. A reschedule the coach proposed for that time is withdrawn too (the lesson stays); the student is told it was withdrawn, and it is not in `declined_names`. Accepting is refused only by a confirmed lesson, a series hold or a holiday; a lesson link and Google Calendar busy time do not stop it.
 - Decline: the lesson is `declined` and the student is told, with the time they wanted.
 
 `200`: the Requests screen as it now stands, plus its count and who was told the time is taken:
@@ -195,7 +195,7 @@ The coach answers a booking (a `booking` request; `:id` is its `id`). No body. S
 
 ### POST /api/v1/coach/reschedule_requests/:id/accept, POST /api/v1/coach/reschedule_requests/:id/decline
 
-The coach answers a student's reschedule request (a `reschedule` request; `:id` is its `id`). No body. Same errors and answer as the bookings above; `404 not_found` also for a request the coach made (the student answers those). The deadline is the booking rule on the new time, and never after the lesson's current start.
+The coach answers a student's reschedule request (a `reschedule` request; `:id` is its `id`). No body. Same errors and answer as the bookings above; `404 not_found` also for a request the coach made (the student answers those) and, for now, for a series change (`scope` `until` or `all_later`). `409 not_waiting` also when the lesson is not confirmed. The deadline is the booking rule on the new time, and never after the lesson's current start.
 
 - Accept: the lesson moves to the new time (`original_starts_at` keeps where it was first booked); for a lesson of a series, that week moves and the series holds the new time for it. Requests waiting for the new time are declined as above. The student is told.
 - Decline: the lesson stays where it is. The student is told.

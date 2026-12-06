@@ -54,6 +54,14 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [], entry("Sarah Koh")[:also_requested_by]
   end
 
+  test "the coach's own reschedule proposal is not a request waiting for the coach" do
+    RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:daniel), scope: "this_lesson",
+                              new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"))
+    assert_equal 4, Coach::Requests.waiting_count(coach)
+    assert_equal 4, requests.size
+    assert_equal 2, Coach::Requests.waiting_reschedules_all_sides(coach).count
+  end
+
   test "another coach's request for the same hour is not named" do
     assert_not_includes entry("James Wu")[:also_requested_by], "Nina Park"
   end

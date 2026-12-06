@@ -1,8 +1,9 @@
 module Requests
   # Whether the coach can take a time when answering a request (plan, "Calls made"): only a
-  # confirmed or waiting-for-student lesson (time_taken), an active series' hold (held_by_series)
-  # or a coach holiday (on_holiday) refuses it. Waiting requests and Google Calendar busy time do
-  # not: the coach is choosing. Call it inside CoachLock.with.
+  # confirmed lesson (time_taken), an active series' hold (held_by_series) or a coach holiday
+  # (on_holiday) refuses it. Waiting requests, lesson links waiting for the student (they close
+  # instead: DeclineCompeting) and Google Calendar busy time do not: the coach is choosing. Call it
+  # inside CoachLock.with.
   module TimeCheck
     # Raises Requests::Refused when the time can't be taken. except_lesson: the lesson being moved,
     # which does not take its own time.
@@ -16,7 +17,7 @@ module Requests
     end
 
     def self.lesson_at?(coach_profile, starts_at, ends_at, except_lesson)
-      lessons = Lesson.where(coach_profile: coach_profile, status: %w[confirmed waiting_for_student])
+      lessons = Lesson.where(coach_profile: coach_profile, status: "confirmed")
                       .where("starts_at < ? AND ends_at > ?", ends_at, starts_at)
       lessons = lessons.where.not(id: except_lesson.id) if except_lesson
       lessons.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }

@@ -5,7 +5,9 @@ module Requests
   # (Notify time_taken), from which the student side shows the coach's other open times.
   #   a waiting booking            declined, with a Cancellation another_booking_accepted
   #   a waiting series request     declined whole, when any of its weeks overlaps the time
-  #   a waiting reschedule request declined when its new time overlaps; its lesson stays
+  #   a waiting reschedule request declined when its new time overlaps; its lesson stays. The
+  #                                coach's own proposal is withdrawn the same way, but the student is
+  #                                told reschedule_withdrawn and it is not counted as a declined request
   #   a lesson waiting for the student (a lesson link) cancelled, another_booking_accepted
   # Competing means sharing at least a minute (Overlap). Call it inside CoachLock.with.
   module DeclineCompeting
@@ -32,7 +34,7 @@ module Requests
     end
 
     def self.series(coach_profile, starts_at, ends_at, except, now)
-      Coach::Requests.waiting_series(coach_profile).includes(:learner, :payer).filter_map do |series|
+      Coach::Requests.waiting_series(coach_profile).includes(:learner, :payer, :series_periods, :series_weeks).filter_map do |series|
         next if except.include?(series)
 
         occurrence = Series::Occurrences.new(series).at(starts_at, ends_at)
@@ -46,14 +48,16 @@ module Requests
     end
 
     def self.reschedules(coach_profile, starts_at, ends_at, except, now)
-      Coach::Requests.waiting_reschedules(coach_profile)
+      Coach::Requests.waiting_reschedules_all_sides(coach_profile)
                      .where("new_starts_at < ? AND new_ends_at > ?", ends_at, starts_at)
                      .includes(lesson: %i[learner payer]).filter_map do |request|
         next if except.include?(request) || !Overlap.overlaps?(request.new_starts_at, request.new_ends_at, starts_at, ends_at)
 
         request.update!(status: "declined", answered_at: now)
-        tell(request.lesson.payer, lesson: request.lesson, starts_at: request.new_starts_at, ends_at: request.new_ends_at)
-        request.lesson.learner.name
+        coach_proposal = request.requested_by_id == coach_profile.user_id
+        tell(request.lesson.payer, lesson: request.lesson, starts_at: request.new_starts_at, ends_at: request.new_ends_at,
+                                   kind: coach_proposal ? "reschedule_withdrawn" : "time_taken")
+        request.lesson.learner.name unless coach_proposal
       end
     end
 
@@ -76,8 +80,8 @@ module Requests
       lesson.update!(status: status)
     end
 
-    def self.tell(payer, starts_at:, ends_at:, lesson: nil, series: nil)
-      Notify.record(user: payer, kind: "time_taken", lesson: lesson, series: series,
+    def self.tell(payer, starts_at:, ends_at:, lesson: nil, series: nil, kind: "time_taken")
+      Notify.record(user: payer, kind: kind, lesson: lesson, series: series,
                     data: { starts_at: starts_at.in_time_zone.iso8601, ends_at: ends_at.in_time_zone.iso8601 })
     end
 

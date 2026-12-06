@@ -123,6 +123,12 @@ module Reschedules
       assert_equal "waiting", alex_request.reload.status
     end
 
+    test "a request on a lesson waiting for the student is not answered here" do
+      lessons(:alex_next_sunday).update!(status: "waiting_for_student")
+      assert_no_difference("Notification.count") { assert_equal "not_waiting", refusal(alex_request).code }
+      assert_equal [ "waiting", t("2026-12-13 10:00") ], [ alex_request.reload.status, lessons(:alex_next_sunday).reload.starts_at ]
+    end
+
     test "test_second_call_changes_nothing" do
       answer(alex_request, accept: true)
       assert_no_difference([ "Notification.count", "SeriesWeek.count" ]) do

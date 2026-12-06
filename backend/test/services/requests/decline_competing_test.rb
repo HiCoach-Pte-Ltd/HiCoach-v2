@@ -64,5 +64,30 @@ module Requests
       decline_at(t("2026-12-15 18:00"), t("2026-12-15 19:00"))
       assert_equal "waiting_for_coach", lessons(:mei_nina_request).reload.status
     end
+
+    test "the coach's own proposal for that time is withdrawn: the student is told, and it is not a declined request" do
+      proposal = RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:daniel), scope: "this_lesson",
+                                           new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"))
+      assert_empty decline_at(t("2026-12-20 09:00"), t("2026-12-20 10:00"))
+      assert_equal "declined", proposal.reload.status
+      assert_equal t("2026-12-19 11:00"), lessons(:chloe_dec_19).reload.starts_at
+      n = Notification.find_by!(user: users(:lisa), kind: "reschedule_withdrawn")
+      assert_equal [ lessons(:chloe_dec_19), "2026-12-20T09:00:00+08:00", "2026-12-20T10:00:00+08:00" ],
+                   [ n.lesson, n.data["starts_at"], n.data["ends_at"] ]
+      refute Notification.exists?(user: users(:lisa), kind: "time_taken")
+    end
+
+    test "checking series requests does not query once per series" do
+      count_queries = lambda do |starts_at|
+        count = 0
+        counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { decline_at(starts_at, starts_at + 1.hour) }
+        count
+      end
+      count_queries.call(t("2026-12-14 07:00"))
+      before = count_queries.call(t("2026-12-14 08:00"))
+      recurring_series(:sarah_koh_wednesdays).dup.tap { _1.update!(learner: learners(:marcus), payer: users(:marcus), weekday: 4, starts_on: Date.new(2026, 12, 17)) }
+      assert_operator count_queries.call(t("2026-12-14 09:00")), :<=, before
+    end
   end
 end
