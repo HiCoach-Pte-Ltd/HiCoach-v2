@@ -23,6 +23,15 @@ module Reschedules
       @now = now
     end
 
+    # Declines the request (the lesson stays where it is) and tells the side that asked. Without the
+    # answer checks: a coach holiday declines the requests into its dates this way. Run it inside the
+    # coach's lock.
+    def self.decline!(request, by:, now:)
+      request.update!(status: "declined", answered_at: now, answered_by: by)
+      Notify.record(user: request.requested_by, kind: "reschedule_declined", lesson: request.lesson, series: request.lesson.recurring_series,
+                    data: { starts_at: request.new_starts_at.in_time_zone.iso8601, ends_at: request.new_ends_at.in_time_zone.iso8601 })
+    end
+
     # The lesson.
     def call
       lesson = @request.lesson
@@ -43,12 +52,13 @@ module Reschedules
         ::Requests::Answering.refuse_if_late!(@request.answer_by, @now)
 
         data = { starts_at: @request.new_starts_at.in_time_zone.iso8601, ends_at: @request.new_ends_at.in_time_zone.iso8601 }
-        if !@accept then decline
+        if !@accept then self.class.decline!(@request, by: @by, now: @now)
         elsif @request.scope == "this_lesson" then accept(lesson)
         else data[:skipped_dates] = accept_series_change(lesson).map(&:iso8601)
         end
-        Notify.record(user: @request.requested_by, kind: @accept ? "reschedule_accepted" : "reschedule_declined",
-                      lesson: lesson, series: lesson.recurring_series, data: data)
+        if @accept
+          Notify.record(user: @request.requested_by, kind: "reschedule_accepted", lesson: lesson, series: lesson.recurring_series, data: data)
+        end
         lesson
       end
       refuse("not_waiting") if ended
@@ -81,10 +91,6 @@ module Reschedules
       @request.update!(status: "accepted", answered_at: @now, answered_by: @by)
       @declined_names = result.declined_names
       result.skipped_dates
-    end
-
-    def decline
-      @request.update!(status: "declined", answered_at: @now, answered_by: @by)
     end
 
     def record_moved_week(lesson)

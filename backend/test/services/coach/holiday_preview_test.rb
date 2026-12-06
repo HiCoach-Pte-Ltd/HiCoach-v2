@@ -91,6 +91,15 @@ module Coach
       assert_equal({ count: 1, line: "1 request in these dates is declined: James Wu." }, p[:requests])
     end
 
+    test "a student's request to move a lesson into the dates is counted and named with the bookings, a coach proposal is not" do
+      reschedule_requests(:alex_moves_sunday).update!(new_starts_at: t("2026-12-15 07:00"), new_ends_at: t("2026-12-15 08:00"))
+      RescheduleRequest.create!(lesson: lessons(:priya_next_sunday), requested_by: coach.user, scope: "this_lesson", status: "waiting",
+                                new_starts_at: t("2026-12-16 09:00"), new_ends_at: t("2026-12-16 10:00"))
+      p = preview("2026-12-14", "2026-12-16")
+      assert_equal "3 requests in these dates are declined: James Wu, Priya Lim, and Alex Tan.", p.dig(:requests, :line)
+      assert_equal 3, p.dig(:requests, :count)
+    end
+
     test "refusals" do
       assert_equal "invalid_date", refusal { HolidayPreview.new(coach, starts_on: Date.new(2026, 12, 11), ends_on: Date.new(2026, 12, 14), now: now).call }
       assert_equal "invalid_date", refusal { HolidayPreview.new(coach, starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 14), now: now).call }

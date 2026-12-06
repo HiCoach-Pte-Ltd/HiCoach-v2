@@ -9,7 +9,8 @@ module Holidays
   # made, is cancelled as coach_holiday, with its point, and a week not made yet is never made); every
   # other confirmed or waiting-for-student lesson in the dates that has not started is cancelled
   # coach_holiday (a point when it is less than 24 hours away: one per lesson, never two); waiting
-  # bookings in the dates are declined (no point); and each payer affected is told once (Notify
+  # bookings and students' requests to move a lesson into the dates are declined (no point), the coach's own
+  # proposals into them lapse; and each payer affected is told once (Notify
   # coach_holiday). A waiting series request is left: its weeks in the holiday are skipped when it is
   # accepted (Series::Extend).
   class Set
@@ -27,7 +28,8 @@ module Holidays
         review = preview.call
         holiday = CoachHoliday.create!(coach_profile: @coach, starts_on: @starts_on, ends_on: @ends_on, set_at: @now)
 
-        preview.declined_bookings.each { ::Requests::DeclineBooking.close(_1) }
+        preview.declined_requests.each { decline(_1) }
+        preview.lapsed_proposals.each { _1.update!(status: "lapsed", updated_at: @now) }
         preview.items.each { skip_or_cancel(_1, holiday) }
         preview.student_rows.map(&:payer).uniq.each { tell(_1, preview.student_rows, holiday) }
         review.merge(done: preview.done)
@@ -35,6 +37,12 @@ module Holidays
     end
 
     private
+
+    def decline(request)
+      if request.is_a?(RescheduleRequest) then ::Reschedules::Answer.decline!(request, by: @coach.user, now: @now)
+      else ::Requests::DeclineBooking.close(request)
+      end
+    end
 
     # A series week goes through SkipWeek, which cancels its lesson and gives its point; a lesson with
     # no series cancels the same way, so the rules are one.

@@ -33,7 +33,7 @@ module Coach
       { starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601, days: (@ends_on - @starts_on).to_i + 1,
         set_at: @now.in_time_zone.iso8601,
         lessons: items.map { lesson_entry(_1) },
-        requests: { count: declined_bookings.size, line: HolidayLines.requests(declined_bookings.map { _1.learner.name }) },
+        requests: { count: declined_requests.size, line: HolidayLines.requests(declined_requests.map { learner_of(_1).name }) },
         students: student_rows.map { { name: name(_1), line: line(_1) } },
         what_happens: what_happens,
         done: nil }
@@ -44,10 +44,19 @@ module Coach
       @items ||= (lesson_items + week_items).sort_by { [ _1.starts_at, _1.learner.name ] }
     end
 
-    # The waiting bookings in the dates, oldest request first.
-    def declined_bookings
-      @declined_bookings ||= Requests.waiting_bookings(@coach).includes(:learner, :payer)
-                                     .where(starts_at: day_start...day_end).order(:created_at, :id).to_a
+    # The requests in the dates that are declined (no point), oldest first: waiting bookings, and a
+    # student's waiting request to move one lesson into them (the lesson stays where it is). A series
+    # change is left: its weeks in the holiday are skipped weeks when it is accepted.
+    def declined_requests
+      @declined_requests ||= (Requests.waiting_bookings(@coach).includes(:learner, :payer)
+                                      .where(starts_at: day_start...day_end).to_a + reschedules_into_dates(student: true))
+                             .sort_by { [ _1.created_at, _1.id ] }
+    end
+
+    # The coach's own proposals to move one lesson into the dates, still waiting for the student: they
+    # lapse, with no notification (nothing was asked of the coach, so nothing is counted).
+    def lapsed_proposals
+      @lapsed_proposals ||= reschedules_into_dates(student: false)
     end
 
     def student_rows
@@ -76,6 +85,15 @@ module Coach
     end
 
     private
+
+    def learner_of(request) = request.is_a?(RescheduleRequest) ? request.lesson.learner : request.learner
+
+    def reschedules_into_dates(student:)
+      scope = Requests.waiting_reschedules_all_sides(@coach).where(scope: "this_lesson").includes(lesson: :learner)
+                      .where("new_starts_at < ? AND new_ends_at > ?", day_end, day_start)
+      scope = student ? scope.where.not(requested_by_id: @coach.user_id) : scope.where(requested_by_id: @coach.user_id)
+      scope.to_a
+    end
 
     def day_start = @starts_on.in_time_zone
 

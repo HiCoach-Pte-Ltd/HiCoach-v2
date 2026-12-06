@@ -62,6 +62,7 @@ module Holidays
 
     test "a lesson waiting for the student is cancelled, a reschedule waiting on a cancelled lesson lapses" do
       link = create_confirmed(learner: :marcus, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:00"), status: "waiting_for_student")
+      move_alex_into(t("2026-12-20 07:00"))   # beyond the holiday: the lesson's cancellation lapses it
       set("2026-12-13", "2026-12-15")
       assert_equal "cancelled", link.reload.status
       assert_equal "lapsed", reschedule_requests(:alex_moves_sunday).reload.status
@@ -74,6 +75,42 @@ module Holidays
       assert_nil lessons(:james_wu_request).cancellation
       assert_equal "waiting_for_coach", recurring_series(:sarah_koh_wednesdays).reload.status
       assert_equal "waiting_for_coach", lessons(:mei_nina_request).reload.status, "another coach's request is not touched"
+    end
+
+    def move_alex_into(starts_at)
+      reschedule_requests(:alex_moves_sunday).update!(new_starts_at: starts_at, new_ends_at: starts_at + 1.hour)
+    end
+
+    def coach_proposal(lesson, starts_at)
+      RescheduleRequest.create!(lesson: lesson, requested_by: coach.user, new_starts_at: starts_at, new_ends_at: starts_at + 1.hour,
+                                scope: "this_lesson", status: "waiting")
+    end
+
+    test "a student's request to move a lesson into the holiday is declined and the student told, the lesson stays" do
+      move_alex_into(t("2026-12-15 07:00"))
+      set("2026-12-14", "2026-12-16")
+      request = reschedule_requests(:alex_moves_sunday).reload
+      assert_equal [ "declined", coach.user.id ], [ request.status, request.answered_by_id ]
+      assert_equal [ "confirmed", t("2026-12-13 10:00") ], [ lessons(:alex_next_sunday).reload.status, lessons(:alex_next_sunday).starts_at ]
+      note = Notification.find_by!(user: users(:alex), kind: "reschedule_declined")
+      assert_equal [ lessons(:alex_next_sunday), "2026-12-15T07:00:00+08:00" ], [ note.lesson, note.data["starts_at"] ]
+    end
+
+    test "the coach's own proposal into the holiday lapses with no notification" do
+      proposal = coach_proposal(lessons(:priya_next_sunday), t("2026-12-16 09:00"))
+      assert_no_difference -> { Notification.where(user: users(:priya), kind: %w[reschedule_declined reschedule_withdrawn]).count } do
+        set("2026-12-14", "2026-12-16")
+      end
+      assert_equal "lapsed", proposal.reload.status
+      assert_equal "confirmed", lessons(:priya_next_sunday).reload.status
+    end
+
+    test "a request moving a lesson to a time outside the holiday, and a series change, are left waiting" do
+      move_alex_into(t("2026-12-17 07:00"))
+      change = RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:lisa), scope: "all_later",
+                                         new_starts_at: t("2026-12-15 17:00"), new_ends_at: t("2026-12-15 18:00"), status: "waiting")
+      set("2026-12-14", "2026-12-16")
+      assert_equal [ "waiting", "waiting" ], [ reschedule_requests(:alex_moves_sunday).reload.status, change.reload.status ]
     end
 
     test "each payer is told once, with the dates and when lessons resume" do
