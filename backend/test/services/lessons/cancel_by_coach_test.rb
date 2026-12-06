@@ -173,5 +173,36 @@ module Lessons
         assert_equal "invalid_scope", refusal(:priya_next_sunday, "other", scope: "all_later")   # not a series lesson
       end
     end
+
+    def series_change(fixture, scope:, until_on: nil, by: users(:lisa))
+      l = lessons(fixture)
+      RescheduleRequest.create!(lesson: l, requested_by: by, scope: scope, until_on: until_on,
+                                new_starts_at: l.starts_at + 22.hours, new_ends_at: l.ends_at + 22.hours, created_at: now - 60)
+    end
+
+    test "all later lapses a waiting series change on an earlier lesson whose weeks cover it; it can't be accepted" do
+      change = series_change(:chloe_today, scope: "all_later")
+      cancel(:chloe_dec_19, "other", scope: "all_later")
+      assert_equal "lapsed", change.reload.status
+      assert_equal "not_waiting", assert_raises(::Requests::Refused) {
+        Reschedules::Answer.new(change, by: users(:daniel), accept: true, now: now).call
+      }.code
+      assert_equal t("2026-12-12 11:00"), lessons(:chloe_today).reload.starts_at
+    end
+
+    test "all later leaves an earlier lesson's one-lesson request and a period ending before its week waiting" do
+      one = series_change(:chloe_today, scope: "this_lesson")
+      period = series_change(:chloe_today, scope: "until", until_on: Date.new(2026, 12, 19))
+      covering = series_change(:chloe_today, scope: "until", until_on: Date.new(2027, 1, 2))
+      cancel(:chloe_jan_2, "other", scope: "all_later")
+      assert_equal %w[waiting waiting lapsed], [ one, period, covering ].map { _1.reload.status }
+    end
+
+    test "the details of a lesson left from an ended series show no series" do
+      cancel(:chloe_dec_19, "other", scope: "all_later")
+      d = Coach::LessonDetails.new(coach, lessons(:chloe_today).reload, now: now).call
+      assert_nil d[:series]
+      assert_equal "confirmed", d.dig(:lesson, :status)
+    end
   end
 end

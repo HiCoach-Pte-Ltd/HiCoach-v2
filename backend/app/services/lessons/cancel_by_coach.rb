@@ -12,7 +12,8 @@ module Lessons
   #
   # Refused (Requests::Refused): invalid_reason, invalid_scope (all_later on a lesson with no series),
   # not_cancellable (not confirmed or waiting for the student, or started; a second call gets this and
-  # changes nothing).
+  # changes nothing). "All later" also lapses a waiting series change on an earlier lesson that covers
+  # this lesson's week.
   class CancelByCoach
     # The cancel sheet's reasons => Cancellations::Rules kinds.
     KINDS = { "weather" => "coach_weather", "student_asked" => "coach_student_asked", "other" => "coach_other" }.freeze
@@ -63,12 +64,24 @@ module Lessons
 
         lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
         lessons.each { cancel(_1, kind) }
-        @lesson.recurring_series.update!(status: "cancelled") if @scope == "all_later"
+        end_series if @scope == "all_later"
         lessons
       end
     end
 
     private
+
+    # The series ends: it holds no more time and creates no more weeks. A series change still waiting
+    # whose weeks include this lesson's has nothing left to change, so it lapses (no notification, as
+    # Reschedules::LapseWaiting); one-lesson requests and periods ending before this week stay.
+    def end_series
+      series = @lesson.recurring_series
+      series.update!(status: "cancelled")
+      RescheduleRequest.joins(:lesson).includes(:lesson)
+                       .where(status: "waiting", scope: Coach::SeriesChangeOptions::SCOPES, lessons: { recurring_series_id: series.id })
+                       .select { Coach::RescheduleOptions.covers?(_1, @lesson) }
+                       .each { _1.update!(status: "lapsed", updated_at: @now) }
+    end
 
     def cancel(lesson, kind)
       decision = Cancellations::Rules.decide(lesson: lesson, kind: kind, now: @now)

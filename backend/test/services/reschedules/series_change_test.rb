@@ -328,5 +328,35 @@ module Reschedules
       assert_equal "time_taken", assert_raises(Requests::Refused) { Answer.new(req, by: users(:lisa), accept: true, now: now).call }.code
       assert_equal 0, SeriesPeriod.count
     end
+
+    def end_series_from(fixture)
+      Lessons::CancelByCoach.new(coach, lessons(fixture), reason: "other", scope: "all_later", now: now).call
+    end
+
+    test "a series change can't be proposed once the series has ended; this lesson only still can" do
+      end_series_from(:chloe_jan_2)
+      assert_equal "invalid_scope", refusal(:chloe_dec_19, starts_at: t("2026-12-20 09:00"), scope: "all_later").code
+      assert_equal "invalid_scope", refusal(:chloe_dec_19, starts_at: t("2026-12-20 09:00"), scope: "until", until_on: Date.new(2026, 12, 26)).code
+      assert_equal "waiting", propose_change(:chloe_dec_19, starts_at: t("2026-12-19 08:00"), scope: "this_lesson").status
+    end
+
+    test "a series change answered after the series ended lapses and is refused" do
+      request = propose_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "until", until_on: Date.new(2026, 12, 19))
+      end_series_from(:chloe_jan_2)
+      assert_equal "waiting", request.reload.status   # its weeks end before Sat 2 Jan
+      e = assert_raises(Requests::Refused) { Answer.new(request, by: users(:lisa), accept: true, now: now).call }
+      assert_equal "not_waiting", e.code
+      assert_equal "lapsed", request.reload.status
+      assert_equal t("2026-12-12 11:00"), lessons(:chloe_today).reload.starts_at
+      assert_empty SeriesPeriod.where(recurring_series: chloe)
+      refute Notification.exists?(kind: %w[reschedule_accepted reschedule_declined])
+    end
+
+    test "declining a series change after the series ended lapses it too" do
+      request = propose_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "until", until_on: Date.new(2026, 12, 19))
+      end_series_from(:chloe_jan_2)
+      assert_equal "not_waiting", assert_raises(Requests::Refused) { Answer.new(request, by: users(:lisa), accept: false, now: now).call }.code
+      assert_equal "lapsed", request.reload.status
+    end
   end
 end

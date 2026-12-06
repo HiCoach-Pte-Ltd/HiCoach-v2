@@ -73,13 +73,13 @@ module Coach
       CalendarConnection.where(user: users(:daniel)).delete_all
       assert_equal [ "2 lessons are cancelled. Sarah isn't charged; the S$80 hold on the card is released.",
                      "The lessons leave Sarah's Google Calendar." ], outcome(:sarah_chen_dec_17, "other", scope: "all_later")
-      assert_equal "1 lesson is cancelled. Sarah isn't charged; nothing is taken from the card.",
-                   outcome(:sarah_chen_dec_31, "other", scope: "all_later").first
+      assert_equal [ "1 lesson is cancelled. Sarah isn't charged; nothing is taken from the card.",
+                     "The lesson leaves Sarah's Google Calendar." ], outcome(:sarah_chen_dec_31, "other", scope: "all_later")
     end
 
     test "all later, the student asked: lessons before the window come back as credit, the one inside it can be waived" do
       assert_equal [ "3 lessons are cancelled. Lisa's 3 h of credit for the lessons is used, and Lisa gets 2 of the lessons back as 2 h of credit with you. " \
-                     "The Sat 12 Dec lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards.",
+                     "The Sat 12 Dec lesson is inside your 24-hour cancellation window. You can waive some or all of that lesson afterwards.",
                      "The lessons leave your Google Calendar and Lisa's." ], outcome(:chloe_today, "student_asked", scope: "all_later")
       assert_equal "2 lessons are cancelled. Lisa's 2 h of credit for the lessons is used, and Lisa gets the lessons back as 2 h of credit with you.",
                    outcome(:chloe_dec_19, "student_asked", scope: "all_later").first
@@ -89,7 +89,7 @@ module Coach
       l = lessons(:sarah_chen_dec_17)
       l.update!(starts_at: t("2026-12-18 00:30"), ends_at: t("2026-12-18 01:30"))
       assert_equal "2 lessons are cancelled. Sarah is charged S$160 and gets 1 of the lessons back as 1 h of credit with you. " \
-                   "The Fri 18 Dec lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards.",
+                   "The Fri 18 Dec lesson is inside your 24-hour cancellation window. You can waive some or all of that lesson afterwards.",
                    outcome(l, "student_asked", scope: "all_later", now: t("2026-12-17 08:00")).first
     end
 
@@ -102,6 +102,11 @@ module Coach
     test "a preview changes nothing" do
       assert_no_difference([ "Cancellation.count", "PenaltyPoint.count", "Notification.count" ]) { preview(:chloe_today, "other", scope: "all_later") }
       assert_equal "confirmed", lessons(:chloe_today).reload.status
+    end
+
+    test "withdrawing a lesson link waiting for the student releases no hold: none was placed" do
+      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 09:00"), status: "waiting_for_student")
+      assert_equal "Marcus isn't charged. Nothing is taken from the card.", outcome(link, "other").first
     end
   end
 end

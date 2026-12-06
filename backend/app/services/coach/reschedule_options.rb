@@ -61,7 +61,6 @@ module Coach
       on = lesson.series_usual_starts_at.in_time_zone.to_date
       on > request.lesson.series_usual_starts_at.in_time_zone.to_date && (request.until_on.nil? || on <= request.until_on)
     end
-    private_class_method :covers?
 
     def self.refuse(code, message_key = code)
       raise ::Requests::Refused.new(code, Copy.refusal(message_key))

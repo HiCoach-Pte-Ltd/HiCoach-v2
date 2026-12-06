@@ -18,8 +18,13 @@ module Cancellations
     end
 
     def lines(coach_connected:, student_connected:)
-      [ "#{count_sentence} #{money_sentence}", penalty_line,
-        Copy.lessons_calendar_line(coach_connected: coach_connected, student: (@payer if student_connected)) ].compact
+      student = (@payer if student_connected)
+      calendar = if @all.size == 1
+        Copy.calendar_line(coach_connected: coach_connected, students: [ student ].compact)
+      else
+        Copy.lessons_calendar_line(coach_connected: coach_connected, student: student)
+      end
+      [ "#{count_sentence} #{money_sentence}", penalty_line, calendar ].compact
     end
 
     private
@@ -48,13 +53,14 @@ module Cancellations
       inside, before = @all.partition { _1[1].inside_window }
       return with_credit_back(@all, "#{noun(@all)} back as #{Copy.credits(credit_back(before))} with you") if inside.empty?
 
-      window = "inside your #{inside.first[0].cancellation_window_hours}-hour cancellation window. You can waive some or all of it afterwards."
+      window = "inside your #{inside.first[0].cancellation_window_hours}-hour cancellation window."
       if before.empty?
-        "#{charge_clause(@all)}: #{noun(@all)} #{@all.size == 1 ? 'is' : 'are'} #{window}"
+        "#{charge_clause(@all)}: #{noun(@all)} #{@all.size == 1 ? 'is' : 'are'} #{window} You can waive some or all of it afterwards."
       else
         dates = inside.map { Copy.day(_1[0].starts_at) }.to_sentence
         "#{with_credit_back(@all, "#{before.size} of the lessons back as #{Copy.credits(credit_back(before))} with you")} " \
-          "The #{dates} #{inside.size == 1 ? 'lesson is' : 'lessons are'} #{window}"
+          "The #{dates} #{inside.size == 1 ? 'lesson is' : 'lessons are'} #{window} " \
+          "You can waive some or all of #{inside.size == 1 ? 'that lesson' : 'those lessons'} afterwards."
       end
     end
 

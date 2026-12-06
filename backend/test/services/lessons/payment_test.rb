@@ -37,5 +37,10 @@ module Lessons
     test "the payer is named by first name: Lisa pays for Chloe" do
       assert_equal [ "Lisa", "Priya" ], [ lessons(:chloe_today), lessons(:priya_next_sunday) ].map { Lessons::Payment.new(_1, now: now).payer_first_name }
     end
+
+    test "only a confirmed lesson has a hold: a lesson link waiting for the student has none yet" do
+      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 09:00"), status: "waiting_for_student")
+      assert_not Lessons::Payment.new(link, now: t("2026-12-12 08:45")).hold_placed?
+    end
   end
 end

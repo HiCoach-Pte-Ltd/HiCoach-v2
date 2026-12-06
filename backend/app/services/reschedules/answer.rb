@@ -9,7 +9,8 @@ module Reschedules
   #
   # A series change (scope until or all_later) is accepted the same way, on its first new time (this
   # lesson's), and then carried out by ApplySeriesChange; the side that asked is told the weeks it
-  # skipped (skipped_dates, usual dates), including any taken since it was sent.
+  # skipped (skipped_dates, usual dates), including any taken since it was sent. A series change
+  # answered after its series ended lapses, and the answer is refused (not_waiting).
   class Answer
     # The learners whose waiting requests an accept declined (DeclineCompeting); [] until then.
     attr_reader :declined_names
@@ -25,12 +26,20 @@ module Reschedules
     # The lesson.
     def call
       lesson = @request.lesson
-      CoachLock.with(lesson.coach_profile) do
+      ended = false
+      answered = CoachLock.with(lesson.coach_profile) do
         @request.reload
         lesson.reload
         raise ArgumentError, "only the other side answers a reschedule request" unless @by == answering_side(lesson)
 
         refuse("not_waiting") unless @request.status == "waiting" && lesson.status == "confirmed"
+        if @request.scope != "this_lesson" && lesson.recurring_series&.status != "active"
+          # The series has ended: the change has nothing left to change. It lapses (kept, not rolled
+          # back by the refusal), and the answer is refused below.
+          @request.update!(status: "lapsed", updated_at: @now)
+          ended = true
+          next
+        end
         ::Requests::Answering.refuse_if_late!(@request.answer_by, @now)
 
         data = { starts_at: @request.new_starts_at.in_time_zone.iso8601, ends_at: @request.new_ends_at.in_time_zone.iso8601 }
@@ -42,6 +51,8 @@ module Reschedules
                       lesson: lesson, series: lesson.recurring_series, data: data)
         lesson
       end
+      refuse("not_waiting") if ended
+      answered
     end
 
     private

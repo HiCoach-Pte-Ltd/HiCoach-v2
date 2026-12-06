@@ -21,7 +21,7 @@ module Copy
     "invalid_scope" => "That isn't one of the ways to reschedule this lesson.",
     # invalid_date, for the reschedule picker's date
     "picker_date" => "Pick a date the picker shows.",
-    "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked any more.",
+    "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked.",
     # invalid_scope, for the cancel sheet
     "cancel_scope" => "That isn't one of the ways to cancel this lesson."
   }.freeze

@@ -26,10 +26,10 @@ module Coach
       (1..UNTIL_CHOICES).map { first + 7 * _1 }
     end
 
-    # invalid_scope (not a series change, or a one-off lesson); invalid_date (until_on missing for
+    # invalid_scope (not a series change, a one-off lesson, or a series that has ended); invalid_date (until_on missing for
     # until, or not one of the until choices).
     def self.refuse_unless_series_change!(lesson, scope, until_on)
-      refuse("invalid_scope") unless SCOPES.include?(scope) && lesson.recurring_series
+      refuse("invalid_scope") unless SCOPES.include?(scope) && lesson.recurring_series&.status == "active"
       refuse("invalid_date") if scope == "until" && !until_choices(lesson).include?(until_on)
     end
 

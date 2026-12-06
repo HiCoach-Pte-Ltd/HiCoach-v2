@@ -51,7 +51,8 @@ module Coach
 
     def series
       series = @lesson.recurring_series
-      return unless series
+      # A lesson left from a series that has ended (or never started) shows no series.
+      return unless series&.status == "active"
 
       { weekday: series.weekday, start_time: format("%02d:%02d", *series.start_minute.divmod(60)),
         repeats_line: LessonDetailLines.repeats(@lesson, series),

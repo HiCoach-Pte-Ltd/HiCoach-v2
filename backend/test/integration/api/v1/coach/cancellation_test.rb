@@ -51,6 +51,7 @@ class CoachCancellationApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal "cancelled", recurring_series(:chloe_saturdays).reload.status
     assert_equal 3, Cancellation.where(lesson: recurring_series(:chloe_saturdays).lessons).count
+    assert_nil response.parsed_body["series"]
   end
 
   test "test_second_call_changes_nothing" do
@@ -76,7 +77,7 @@ class CoachCancellationApiTest < ActionDispatch::IntegrationTest
   test "a lesson that can't be cancelled is 409 not_cancellable, for the preview too" do
     get_preview(:priya_done, { reason: "other" })
     assert_response :conflict
-    assert_equal [ "not_cancellable", "That lesson can't be cancelled: it has started, or it isn't booked any more." ],
+    assert_equal [ "not_cancellable", "That lesson can't be cancelled: it has started, or it isn't booked." ],
                  response.parsed_body["error"].values_at("code", "message")
   end
 
