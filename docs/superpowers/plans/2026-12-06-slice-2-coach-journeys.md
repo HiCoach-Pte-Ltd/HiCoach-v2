@@ -199,6 +199,13 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   `no_answer_from_coach`, `request_expired` to the payer), series requests (cancelled, `request_expired` with
   `series:`) and reschedules (`lapsed`, no notification yet: open question 4), each inside its coach's lock, at exactly
   the moment `Answering.refuse_if_late!` starts refusing.
+- Task 8 (e0a2296, review fixes after it). Notes for later tasks: **Task 10:** `Coach::RescheduleLines` `scope_line`
+  names the usual weekday and time, so during a "From this lesson until…" period it must use the period's time; the
+  Reschedule-sent lines (Task 3 note) are still missing from the 201 answer and Task 10 adds them for `this_lesson`
+  too. **Calendar slice:** leave HiCoach's own lesson events out of busy blocks, or a lesson's own event blocks its
+  time. **Availability slice:** weekly blocks aren't checked for overlap, and a lesson must fit inside one block, so
+  adjacent blocks (7–10, 10–12) don't offer 9:00 for 90 minutes. The picker treats a waiting lesson link as taken
+  (the coach's own proposal can't land on it), while accepting a booking closes the link; kept as planned.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
