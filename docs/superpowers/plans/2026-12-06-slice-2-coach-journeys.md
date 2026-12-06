@@ -298,6 +298,11 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   "Couldn't load what happens." (or the API's message) and "Try again"; Riverpod 3's automatic retry is off for that
   provider (other providers keep it: decide app-wide later). The "What happens" lines share one icon: the API sends
   no line kinds, the board draws one per line.
+- Task 20 (30cb9a2; 300 mobile tests; approved). `showWeatherSheet` over the API's stop times; before the start,
+  "Cancel for weather" opens the cancel sheet for this lesson only with Weather chosen; after a report the lesson shows
+  the weather line and the inline "Make an exception for Marcus" waive section. Undrawn: the primary reads "Report
+  weather" until a time is chosen. To check: the snackbar names the learner ("Marcus is told"), though the payer is
+  the one told (a parent-paid lesson would name the child).
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
