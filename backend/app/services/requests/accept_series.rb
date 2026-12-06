@@ -5,9 +5,10 @@ module Requests
   #   - A week whose time a confirmed lesson already takes (a one-off confirmed before the series
   #     existed) is skipped, in any week ahead, not only the 4 created: the student is told
   #     (week_skipped) and the dates are returned (skipped_dates, usual dates).
-  #   - Every other request waiting for a time that shares a minute with any week from now on is
-  #     declined (DeclineCompeting.for_series), and a lesson link there closes; neither skips a week.
+  #   - A lesson link waiting for the student at a week's time closes; it does not skip the week.
   #   - A week in a coach or student holiday is skipped by Extend, as any series week is.
+  #   - Every other request waiting for a time that shares a minute with a week from now on that
+  #     still happens (not skipped, for any reason) is declined (DeclineCompeting.for_series).
   # Refused when the series isn't waiting (a second call changes nothing), at or after its first
   # lesson's answer deadline, or when another active series holds the time in any week.
   class AcceptSeries
@@ -29,9 +30,15 @@ module Requests
         @series.update!(status: "active")
         skipped = skip_taken_weeks
         confirmed = confirm_own_waiting_lessons
-        @series.reload
-        declined = DeclineCompeting.for_series(@coach, @series, except: [ @series, *@series.lessons ], now: @now)
+        # A lesson link at a week's time closes and never skips the week (Extend would count it as
+        # taken); then Extend skips the holiday weeks it creates; then the waiting requests are declined
+        # against the weeks that still happen.
+        except = [ @series, *@series.reload.lessons ]
+        links_closed = DeclineCompeting.for_series(@coach, @series, except: except, now: @now, only: %i[lesson_links])
         made = Series::Extend.new(@series, now: @now).call
+        declined = DeclineCompeting.for_series(@coach, @series.reload, except: except, now: @now,
+                                                                       only: %i[bookings series reschedules])
+        declined = (links_closed + declined).uniq
         tell_payer(skipped)
 
         Result.new(series: @series.reload, lessons: (confirmed + made).sort_by(&:starts_at),
@@ -47,17 +54,15 @@ module Requests
 
     # Another active series holds a week's time (Series::Holds: beyond its created weeks; inside
     # them, its confirmed lessons skip the week instead). Weeks are checked until every series
-    # involved has settled into its weekly pattern.
+    # involved has settled into its weekly pattern; the other series are read once.
     def refuse_if_held!
-      others = RecurringSeries.where(coach_profile: @coach, status: "active").where.not(id: @series.id)
-                              .includes(:series_periods, :series_weeks)
-      last = ([ occurrences.settled_on, @now.in_time_zone.to_date ] +
-              others.flat_map { [ Series::Occurrences.new(_1).settled_on, _1.lessons_created_until ] }.compact).max +
+      checker = Series::Holds.checker(@coach, except: @series.id)
+      last = [ occurrences.settled_on, @now.in_time_zone.to_date, checker.settled_on ].compact.max +
              Series::Clash::SETTLED_MARGIN_DAYS
       occurrences.between(@now, last.in_time_zone).each do |week|
         next if week.status == "skipped"
 
-        holder = Series::Holds.holder(@coach, week.starts_at, week.ends_at, except: @series.id)
+        holder = checker.holder(week.starts_at, week.ends_at)
         raise Refused.new("held_by_series", Copy.held_by_series(holder)) if holder
       end
     end
@@ -80,10 +85,14 @@ module Requests
       @series.lessons.waiting_for_coach.order(:starts_at).each { _1.update!(status: "confirmed") }.to_a
     end
 
+    # Told with the first week that happens (not a skipped one; nil if none does) and the weeks skipped
+    # because a lesson is there already.
     def tell_payer(skipped)
+      weeks = occurrences
+      first = weeks.between(@now, (weeks.settled_on + Series::Clash::SETTLED_MARGIN_DAYS).in_time_zone)
+                   .find { _1.status != "skipped" }
       Notify.record(user: @series.payer, kind: "series_accepted", series: @series,
-                    data: { starts_at: @series.first_starts_at.iso8601,
-                            skipped_dates: skipped.map { _1.to_date.iso8601 } })
+                    data: { starts_at: first&.starts_at&.iso8601, skipped_dates: skipped.map { _1.to_date.iso8601 } })
     end
   end
 end

@@ -114,6 +114,42 @@ module Requests
       assert_equal [ "declined", t("2026-12-13 08:00") ], [ req.reload.status, lessons(:priya_next_sunday).reload.starts_at ]
     end
 
+    test "a booking in a week skipped for Sarah Koh's own holiday is not declined" do
+      StudentHoliday.create!(learner: learners(:sarah_koh), set_by: users(:sarah_koh), starts_on: Date.new(2026, 12, 23), ends_on: Date.new(2026, 12, 23))
+      booking = create_request(learner: :marcus, starts_at: t("2026-12-23 19:00"), ends_at: t("2026-12-23 20:00"))
+      r = accept
+      assert SeriesWeek.exists?(recurring_series: sarah_koh, usual_starts_at: t("2026-12-23 19:00"), reason: "student_holiday")
+      assert_equal [ "waiting_for_coach", [] ], [ booking.reload.status, r.declined_names ]
+      assert_nil booking.cancellation
+      refute Notification.exists?(user: users(:marcus), kind: "time_taken")
+    end
+
+    test "Sarah Koh is told the first week that happens: Wed 23 Dec when Wed 16 Dec is taken" do
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-16 19:00"), ends_at: t("2026-12-16 20:00"))
+      accept
+      n = Notification.find_by!(user: users(:sarah_koh), kind: "series_accepted")
+      assert_equal [ "2026-12-23T19:00:00+08:00", [ "2026-12-16" ] ], n.data.values_at("starts_at", "skipped_dates")
+    end
+
+    test "checking other active series' holds does not query once per series or per week" do
+      count_queries = lambda do |others|
+        others.times do |i|
+          other_series(learner: :priya, status: "active", weekday: 1 + (i % 7), start_minute: 6 * 60 + i * 30,
+                       starts_on: Date.new(2027, 1, 4), lessons_created_until: nil)
+        end
+        count = 0
+        counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+          AcceptSeries.new(coach, sarah_koh, now: now).send(:refuse_if_held!)
+        end
+        count
+      end
+      few = count_queries.call(1)
+      many = count_queries.call(12)
+      assert_operator many, :<=, few
+      assert_operator many, :<=, 8
+    end
+
     test "after accepting, the Wednesday 7:00 pm is held 10 weeks out" do
       accept
       assert_equal sarah_koh, Series::Holds.holder(coach, t("2027-02-24 19:00"), t("2027-02-24 20:00"))

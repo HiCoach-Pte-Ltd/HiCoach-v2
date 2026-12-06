@@ -88,7 +88,7 @@ module Series
 
     # The first usual date: starts_on, or the first of the series' weekday after it.
     def first_usual_date
-      @first_usual_date ||= @series.starts_on + ((@series.weekday - @series.starts_on.cwday) % 7)
+      @first_usual_date ||= @series.first_usual_date
     end
 
     # How many days a period or a moved week can take an occurrence from its usual date.

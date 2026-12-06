@@ -19,10 +19,13 @@ module Requests
     end
 
     # The same for an accepted series: every request waiting for a time that shares a minute with any
-    # of the series' weeks from now on (not a skipped one) is declined. except: the series and its lessons.
-    def self.for_series(coach_profile, series, except:, now:)
-      decline(coach_profile, SeriesWanted.new(Series::Occurrences.new(series), now), Array(except), now)
+    # of the series' weeks from now on (not a skipped one, whatever the reason) is declined. except:
+    # the series and its lessons. only: the kinds to decline (KINDS), e.g. lesson links alone.
+    def self.for_series(coach_profile, series, except:, now:, only: KINDS)
+      decline(coach_profile, SeriesWanted.new(Series::Occurrences.new(series), now), Array(except), now, only)
     end
+
+    KINDS = %i[bookings series reschedules lesson_links].freeze
 
     # A single time taken.
     TimeWanted = Struct.new(:starts_at, :ends_at) do
@@ -57,13 +60,9 @@ module Requests
       end
     end
 
-    def self.decline(coach_profile, wanted, except, now)
+    def self.decline(coach_profile, wanted, except, now, only = KINDS)
       CoachLock.with(coach_profile) do
-        told = bookings(coach_profile, wanted, except, now) +
-               series(coach_profile, wanted, except, now) +
-               reschedules(coach_profile, wanted, except, now) +
-               lesson_links(coach_profile, wanted, except, now)
-        told.uniq
+        KINDS.select { only.include?(_1) }.flat_map { send(_1, coach_profile, wanted, except, now) }.uniq
       end
     end
 

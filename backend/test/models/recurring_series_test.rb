@@ -67,4 +67,13 @@ class RecurringSeriesTest < ActiveSupport::TestCase
     series.series_periods.create!(from_on: Date.new(2026, 12, 12), until_on: nil, offset_minutes: 1320)
     assert_equal 1, series.series_periods.count
   end
+
+  test "the first lesson is on the series' weekday on or after starts_on, as Occurrences has it" do
+    s = recurring_series(:sarah_koh_wednesdays)
+    s.update!(starts_on: Date.new(2026, 12, 14))   # a Monday; the series is on Wednesdays
+    assert_equal t("2026-12-16 19:00"), s.first_starts_at
+    assert_equal Series::Occurrences.new(s).between(s.starts_on.in_time_zone, (s.starts_on + 14).in_time_zone).first.starts_at,
+                 s.first_starts_at
+    assert_equal t("2026-12-16 18:00"), s.answer_by
+  end
 end

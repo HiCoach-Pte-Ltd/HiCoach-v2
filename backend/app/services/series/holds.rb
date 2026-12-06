@@ -9,19 +9,56 @@ module Series
     # The active series of the coach holding any minute of the time, or nil. except: a series (or its
     # id) to leave out.
     def self.holder(coach_profile, starts_at, ends_at, except: nil)
-      series = RecurringSeries.where(coach_profile: coach_profile, status: "active")
-      series = series.where.not(id: except) if except
-
-      series.order(:created_at, :id).find do |s|
-        held_from = s.lessons_created_until && (s.lessons_created_until + 1).in_time_zone
+      active(coach_profile, except).find do |s|
         occurrences = Occurrences.new(s)
-        overlapping = occurrences.between(starts_at - 1.day, ends_at).select do |o|
-          o.status != "skipped" && (held_from.nil? || o.starts_at >= held_from) &&
-            Overlap.overlaps?(o.starts_at, o.ends_at, starts_at, ends_at)
-        end
+        overlapping = held_weeks(s, occurrences, starts_at, ends_at)
         with_lessons = occurrences.lessons_for(overlapping)
         overlapping.any? { !with_lessons.key?(_1.usual_starts_at) }
       end
     end
+
+    # The same check for many times at once: the coach's active series, their weeks and the weeks
+    # that have lessons are read once (a fixed number of queries), then each time is checked in memory.
+    #   checker = Series::Holds.checker(coach, except: series); checker.holder(starts_at, ends_at)
+    def self.checker(coach_profile, except: nil)
+      Checker.new(active(coach_profile, except).includes(:series_periods, :series_weeks).to_a)
+    end
+
+    class Checker
+      def initialize(series_list)
+        lessons = Lesson.where(recurring_series_id: series_list.map(&:id)).where.not(series_usual_starts_at: nil)
+                        .pluck(:recurring_series_id, :series_usual_starts_at)
+                        .group_by(&:first).transform_values { |rows| rows.map(&:last).to_set }
+        @series = series_list.map { [ _1, Occurrences.new(_1), lessons.fetch(_1.id, Set.new) ] }
+      end
+
+      # The latest date any of the series changes its weekly pattern or has lessons created to, or nil.
+      def settled_on
+        @series.flat_map { |s, occurrences, _| [ occurrences.settled_on, s.lessons_created_until ] }.compact.max
+      end
+
+      def holder(starts_at, ends_at)
+        @series.find do |s, occurrences, weeks_with_lessons|
+          Holds.held_weeks(s, occurrences, starts_at, ends_at).any? { !weeks_with_lessons.include?(_1.usual_starts_at) }
+        end&.first
+      end
+    end
+
+    def self.active(coach_profile, except)
+      series = RecurringSeries.where(coach_profile: coach_profile, status: "active")
+      series = series.where.not(id: except) if except
+      series.order(:created_at, :id)
+    end
+
+    # The series' weeks, not skipped and from the day after lessons_created_until, sharing a minute with the time.
+    def self.held_weeks(series, occurrences, starts_at, ends_at)
+      held_from = series.lessons_created_until && (series.lessons_created_until + 1).in_time_zone
+      occurrences.between(starts_at - 1.day, ends_at).select do |o|
+        o.status != "skipped" && (held_from.nil? || o.starts_at >= held_from) &&
+          Overlap.overlaps?(o.starts_at, o.ends_at, starts_at, ends_at)
+      end
+    end
+
+    private_class_method :active
   end
 end
