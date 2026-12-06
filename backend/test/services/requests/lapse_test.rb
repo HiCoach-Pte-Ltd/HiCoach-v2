@@ -128,6 +128,82 @@ module Requests
       refute Notification.exists?(user: users(:james_wu), kind: "request_expired")
     end
 
+    # Another waiting series request with Daniel, made Fri 11 Dec, first lesson Wed 16 Dec 7:00 pm unless
+    # the attributes say otherwise.
+    def create_series_request(**attributes)
+      RecurringSeries.create!({ coach_profile: coach_profiles(:daniel), sport: sports(:tennis), learner: learners(:marcus),
+                                payer: users(:marcus), weekday: 3, start_minute: 1140, duration_minutes: 60,
+                                starts_on: Date.new(2026, 12, 16), status: "waiting_for_coach", rate_cents: 8000,
+                                created_at: t("2026-12-11 09:00") }.merge(attributes))
+    end
+
+    def answering_first(&answer)
+      original = CoachLock.method(:with)
+      lambda do |coach, &block|
+        answer.call # the coach's answer got the lock first
+        original.call(coach, &block)
+      end
+    end
+
+    test "a series request accepted while the timer waits for the lock is not lapsed" do
+      accept = answering_first { RecurringSeries.where(id: sarah_koh.id).update_all(status: "active") }
+      result = CoachLock.stub(:with, accept) { lapse(t("2026-12-16 18:00")) }
+      assert_equal "active", sarah_koh.reload.status
+      assert_empty result[:series]
+      refute Notification.exists?(user: users(:sarah_koh), kind: "request_expired")
+    end
+
+    test "a reschedule answered while the timer waits for the lock is not lapsed" do
+      decline = answering_first { RescheduleRequest.where(id: alex_request.id).update_all(status: "declined") }
+      result = CoachLock.stub(:with, decline) { lapse(t("2026-12-13 06:00")) }
+      assert_equal "declined", alex_request.reload.status
+      assert_empty result[:reschedules]
+    end
+
+    test "a series whose starts_on comes before its weekday lapses at its first lesson's deadline" do
+      sarah_koh.update!(starts_on: Date.new(2026, 12, 14)) # a Monday; the first lesson is still Wed 16 Dec 7:00 pm
+      lapse(t("2026-12-16 17:59"))
+      assert_equal "waiting_for_coach", sarah_koh.reload.status
+      lapse(t("2026-12-16 18:00"))
+      assert_equal "cancelled", sarah_koh.reload.status
+    end
+
+    test "a series request made inside the hour lapses at its first lesson's start" do
+      sarah_koh.update!(created_at: t("2026-12-16 18:30"))
+      lapse(t("2026-12-16 18:59"))
+      assert_equal "waiting_for_coach", sarah_koh.reload.status
+      lapse(t("2026-12-16 19:00"))
+      assert_equal "cancelled", sarah_koh.reload.status
+    end
+
+    test "waiting changes to a series, until a date and for good, lapse at the lesson's start" do
+      changes = [ { scope: "until", until_on: Date.new(2027, 1, 2) }, { scope: "all_later" } ].map do |scope|
+        RescheduleRequest.create!({ lesson: lessons(:chloe_dec_19), requested_by: users(:daniel),
+                                    new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"),
+                                    created_at: t("2026-12-12 08:00") }.merge(scope))
+      end
+      lapse(t("2026-12-19 10:59"))
+      assert_equal %w[waiting waiting], changes.map { _1.reload.status }
+      lapse(t("2026-12-19 11:00"))
+      assert_equal %w[lapsed lapsed], changes.map { _1.reload.status }
+    end
+
+    test "a series whose deadline can't be worked out is reported and the rest still lapse" do
+      bad = create_series_request(start_minute: 1200) # Wed 16 Dec 8:00 pm
+      original = Lesson.method(:answer_by_for)
+      failing = lambda do |starts_at, asked_at:|
+        raise ArgumentError, "bad series" if starts_at == t("2026-12-16 20:00")
+
+        original.call(starts_at, asked_at: asked_at)
+      end
+      Lesson.stub(:answer_by_for, failing) do
+        assert_error_reported(ArgumentError) { lapse(t("2026-12-16 18:00")) }
+      end
+      assert_equal "waiting_for_coach", bad.reload.status
+      assert_equal "cancelled", sarah_koh.reload.status
+      assert_equal "cancelled", james.reload.status
+    end
+
     test "one request that fails is reported, rolled back, and the others still lapse" do
       original = Notify.method(:record)
       failing = lambda do |**args|

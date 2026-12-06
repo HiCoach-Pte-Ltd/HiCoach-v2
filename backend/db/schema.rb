@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000003) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -236,6 +236,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000003) do
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"
     t.index ["sport_id"], name: "index_recurring_series_on_sport_id"
+    t.index ["starts_on"], name: "index_recurring_series_waiting_on_starts_on", where: "((status)::text = 'waiting_for_coach'::text)"
   end
 
   create_table "reschedule_request_weeks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -264,6 +265,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000003) do
     t.date "until_on"
     t.index ["answered_by_id"], name: "index_reschedule_requests_on_answered_by_id"
     t.index ["lesson_id"], name: "index_reschedule_requests_on_lesson_id"
+    t.index ["new_starts_at"], name: "index_reschedule_requests_waiting_on_new_starts_at", where: "((status)::text = 'waiting'::text)"
     t.index ["requested_by_id"], name: "index_reschedule_requests_on_requested_by_id"
   end
 

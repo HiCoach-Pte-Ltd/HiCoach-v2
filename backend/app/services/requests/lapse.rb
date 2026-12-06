@@ -37,8 +37,9 @@ module Requests
     end
 
     def due_series
+      # The first lesson is on or after starts_on; the exact deadline is checked per series, once locked.
       RecurringSeries.where(status: "waiting_for_coach").where("starts_on <= ?", (@now + LEAD).in_time_zone.to_date)
-                     .order(:starts_on, :id).select { due?(_1.answer_by) }
+                     .order(:starts_on, :id)
     end
 
     def due_reschedules
