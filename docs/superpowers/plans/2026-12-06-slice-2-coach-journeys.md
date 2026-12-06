@@ -105,6 +105,18 @@ Joshua answered every question in the first version of this plan. The rules are 
   | Errors from an action | the API's `message` in a snackbar, then the screen reloads |
 - **Declined chip:** the app keeps the slice 1 look (Cancelled style with a block icon) until the design for handover §7.2 is drawn.
 
+## Progress
+
+- Task 1 done (0329b50), reviewed and approved. Minor findings to pick up in the tasks that touch them:
+  inverse `has_many` for the new foreign keys (Lesson: notifications, series_weeks; CoachHoliday:
+  series_weeks, notifications; RescheduleRequest: series_periods; RecurringSeries: notifications) with a
+  chosen `dependent:` (Tasks 4 and 12); `Lesson#move_to!` raises if the record has unsaved changes (note it
+  in the comment); `CoachLock` could use the two-int advisory-lock form with a fixed namespace and a test
+  that the lock is released on commit; `PenaltyPoint` should check its coach matches the lesson's coach;
+  re-wrap the long comment at `db/seeds/sample_world.rb:3`.
+- Waiting for Joshua's answers to the 6 Dec questions before Tasks 2, 4, 9 and 11 (and the tasks that build
+  on them).
+
 ## Scope
 
 In: answering every kind of request (accept, decline, auto-decline of competing requests, the answer deadline and its timer); accepting a series, its time held in every future week, skipped weeks, and lessons created 4 weeks ahead; the lesson details screen; the coach proposing a reschedule (this lesson, for a period, or for good, with taken weeks skipped or moved); accepting or declining a student's reschedule; the coach cancelling (Weather, The student asked, Other; this lesson or this and all later); full or partial waivers; setting a coach holiday (with the short-notice rules); penalty points recorded; notifications recorded.
