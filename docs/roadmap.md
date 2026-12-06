@@ -21,33 +21,32 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except the i
 | --- | --- |
 | Slice 1: foundations, sign-in, Home, Schedule | Merged (pull request #28) |
 | Forgotten password | Built on the branch `claude/affectionate-lovelace-kwxnkb`, not merged |
-| Slice 2, backend (Tasks 1 to 14) | Tasks 1 to 11 done when last checked; 12 to 14 are being built in a cloud session |
-| Slice 2, app screens (Tasks 15 to 21) and hand-over (Task 22) | Not started |
+| Slice 2: coach journeys, backend and app screens (all 22 tasks) | Built and reviewed; draft pull request #29, not merged. Nobody has tapped through it on a phone yet |
 | Everything below slice 2 | Not planned |
 
 ## Next, in order (Decided 7 Dec 2026)
 
-1. **Answer slice 2's open questions 2 to 8 in one sitting.** Some change work already built (Task 11).
-2. **Finish slice 2's backend (Tasks 12 to 14) and merge it as its own pull request.**
-3. **A staging backend on Cloud Run and a Codemagic test build**, before slice 2's app screens, so
-   Joshua can use the app on a phone. It also proves the deploy path, the sign-in settings and the
-   iPhone build. Joshua supplies the items in the handover's section 8; the hosting choices are open
-   decision 12 in the spec.
+1. **Answer slice 2's open questions 2 to 8, and its wording list, in one sitting** (slice 2
+   handover, section 6). Each answer is then built as a small, reviewed task.
+2. **Merge slice 2 in two pieces.** The branch `feature/slice-2-backend` stops at the end of Task 14
+   (commit 3397e2b): the backend, about 13,400 added lines. Open a pull request from it and merge it
+   first; pull request #29 then shows only the app screens and the final fixes, about 11,400 lines.
+3. **A staging backend on Cloud Run and a Codemagic test build**, so Joshua can use slice 2 on a
+   phone. It also proves the deploy path, the sign-in settings and the iPhone build. Joshua supplies
+   the items in the slice 1 handover's section 8; the hosting choices are open decision 12 in the spec.
 4. **A trial of the whole money loop in Airwallex's test environment**: one lesson link, the student's
    confirm page, the card check, a hold, a charge, the coach's earning, a payout. It is a trial to
    find out what Airwallex really does, not the payments slice. Joshua supplies Airwallex test keys
    (as a secret of the cloud environment, never in the repo or in chat).
-5. **Slice 2's app screens (Tasks 15 to 21)**, as one or two pull requests, then Task 22.
-6. **Slice 3 onward**, below.
+5. **Slice 3 onward**, below.
 
 Small things to do along the way:
 
 - A set-up script for cloud sessions (Ruby 3.4.13, Flutter 3.50.1, PostgreSQL), written and tested
   inside a cloud session from the handover's "Workspace setup that worked", so a new session doesn't
   spend about 10 minutes building Ruby. Joshua adds it to the cloud environment's settings once.
-- At Task 22: move the progress notes and rulings out of the slice 2 plan into a slice 2 handover that
-  replaces the slice 1 handover, and correct the two stale lines the review found (the held-amount
-  table's "1 credit" for a weather cancellation, and password reset listed as an open question).
+- Move the progress notes and rulings that are still in the slice 2 plan into the slice 2 handover
+  (`docs/handover/2026-12-06-slice-2-handover.md`), which replaces the slice 1 handover.
 
 ## How the work is run (Decided 7 Dec 2026)
 
@@ -64,7 +63,7 @@ Accounts and roles; sign-in with email, Google and Apple, including Apple on And
 to an existing account; the coach's Home with the month's money; Schedule and the lesson lists;
 sample data; the fee calculation with the S$1.04 minimum.
 
-### Slice 2: coach journeys (being built)
+### Slice 2: coach journeys (built; pull request #29)
 
 Answering requests (accept, decline, competing requests, the answer deadline); accepting a series,
 its held time, skipped weeks, lessons created 4 weeks ahead; lesson details; the coach rescheduling
