@@ -277,6 +277,11 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   "Every Wed confirmed."; accepting a reschedule "Lesson moved."; declining one "Declined. Alex Tan is told the
   lesson stays as booked." (a student's series change uses the same). Minor, later: a failed answer doesn't refresh the
   tab badge.
+- Task 17 (caba435; 252 mobile tests; approved). `showSeriesScopeSheet` (reschedule: three options; cancel: two),
+  `RescheduleOptions`, `RescheduleScreen`, `/lessons/:id/reschedule`. Until Task 18, "From this lesson until…" and
+  "This and all later lessons" open the coming-later screen. Undrawn, to confirm: the primary reads "Pick a time"
+  until a time is chosen; a week-paging row (arrows and the week's dates) sits above the day strip; "Couldn't load
+  times.". `SeriesScope` duplicates `RescheduleScope` (merge later).
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
