@@ -223,6 +223,11 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   it, not the original usual time (the caption says which). Wording to check with Joshua: "If Ravi accepts, the
   reserved credit and the card hold move with it." ("card hold" also covers card lessons more than 6 days away,
   which have no hold yet; the approved line says the same).
+  Review fixes b36321c, approved. Later: the `held_by_series` refusal at accept reuses the picker's line, though the
+  clash is in a later week and the one accepting may be the student (student-side copy should name the week); a
+  student's one-off reschedule on a week a waiting coach series change covers can still be answered (that week then
+  counts as moved on its own and is left alone on acceptance); the requests list builds `Occurrences.for_change` per
+  waiting series change (preload if it grows); a change refused at accept stays waiting until it lapses.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
