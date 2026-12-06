@@ -38,6 +38,19 @@ module Series
       refute Notification.exists?(kind: "week_skipped")
     end
 
+    test "a coach holiday less than 24 hours before the lesson gives the coach a penalty point" do
+      holiday = CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: Date.new(2026, 12, 12), ends_on: Date.new(2026, 12, 12), set_at: now)
+      SkipWeek.call(chloe, usual_starts_at: t("2026-12-12 11:00"), reason: "holiday", holiday: holiday, now: now)
+      point = lessons(:chloe_today).reload.penalty_point
+      assert_equal [ coach_profiles(:daniel), "holiday_within_24_hours", now ], [ point.coach_profile, point.reason, point.given_at ]
+    end
+
+    test "a skipped week gives no penalty point, however close" do
+      assert_no_difference("PenaltyPoint.count") do
+        SkipWeek.call(chloe, usual_starts_at: t("2026-12-12 11:00"), reason: "taken", now: now)
+      end
+    end
+
     test "a moved week that is skipped loses its own time" do
       SeriesWeek.create!(recurring_series: chloe, usual_starts_at: t("2027-01-16 11:00"), status: "moved",
                          starts_at: t("2027-01-17 09:00"), ends_at: t("2027-01-17 10:00"), reason: "coach_choice")

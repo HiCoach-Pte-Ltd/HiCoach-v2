@@ -21,6 +21,15 @@ module Series
       assert_equal recurring_series(:ravi_mondays), Holds.holder(coach, t("2027-01-19 19:00"), t("2027-01-19 20:00"))
     end
 
+    test "a created week whose lesson was cancelled or moved is free, whatever lessons_created_until says" do
+      recurring_series(:ravi_mondays).update!(lessons_created_until: nil)
+      lessons(:ravi_nair_dec_21).update!(status: "cancelled")
+      lessons(:ravi_nair_dec_28).move_to!(t("2026-12-29 07:00"), t("2026-12-29 08:00"))
+      assert_nil Holds.holder(coach, t("2026-12-21 19:00"), t("2026-12-21 20:00"))
+      assert_nil Holds.holder(coach, t("2026-12-28 19:00"), t("2026-12-28 20:00"))
+      assert_equal recurring_series(:ravi_mondays), Holds.holder(coach, t("2027-01-04 19:00"), t("2027-01-04 20:00"))   # not created yet
+    end
+
     test "a skipped week is free" do
       SeriesWeek.create!(recurring_series: recurring_series(:ravi_mondays), usual_starts_at: t("2027-01-18 19:00"), status: "skipped", reason: "holiday")
       assert_nil Holds.holder(coach, t("2027-01-18 19:00"), t("2027-01-18 20:00"))

@@ -73,9 +73,25 @@ module Series
       assert_equal made.first, week.reload.lesson
     end
 
-    test "a period's weeks are created at the shifted time" do
+    test "a period's weeks are created at the shifted time, known by their usual start" do
       SeriesPeriod.create!(recurring_series: ravi, from_on: Date.new(2027, 1, 4), until_on: nil, offset_minutes: 24 * 60)
-      assert_equal [ t("2027-01-05 19:00") ], Extend.new(ravi, now: now).call.map(&:starts_at)
+      made = Extend.new(ravi, now: now).call
+      assert_equal [ [ t("2027-01-05 19:00"), t("2027-01-04 19:00") ] ], made.map { [ _1.starts_at, _1.series_usual_starts_at ] }
+    end
+
+    test "a cancelled lesson made during a period keeps its week when a newer period changes the time" do
+      SeriesPeriod.create!(recurring_series: ravi, from_on: Date.new(2027, 1, 4), until_on: nil, offset_minutes: 24 * 60)
+      Extend.new(ravi, now: now).call.sole.update!(status: "cancelled")
+      SeriesPeriod.create!(recurring_series: ravi, from_on: Date.new(2027, 1, 4), until_on: nil, offset_minutes: 48 * 60)
+      assert_empty Extend.new(ravi, now: t("2026-12-12 09:00")).call
+      refute Lesson.exists?(recurring_series: ravi, starts_at: t("2027-01-06 19:00"))
+    end
+
+    test "a lesson moved onto a later week's usual time takes that week; it does not stand in for it" do
+      lessons(:ravi_nair_dec_28).move_to!(t("2027-01-04 19:00"), t("2027-01-04 20:00"))
+      assert_empty Extend.new(ravi, now: now).call
+      assert SeriesWeek.exists?(recurring_series: ravi, usual_starts_at: t("2027-01-04 19:00"), status: "skipped", reason: "taken")
+      assert_equal [ "confirmed", t("2026-12-28 19:00") ], [ lessons(:ravi_nair_dec_28).reload.status, lessons(:ravi_nair_dec_28).series_usual_starts_at ]
     end
 
     test "never a second lesson for a week whose lesson was moved or cancelled" do

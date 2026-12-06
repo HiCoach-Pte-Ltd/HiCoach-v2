@@ -5,7 +5,8 @@ module Series
     # Records the skipped week. When that week's lesson exists and is still open, it is cancelled:
     # week_skipped (free, reserved credits back), or coach_holiday when a coach holiday skips it. The
     # payer is told the week's time (week_skipped), except for a coach holiday, which tells each payer
-    # once itself. Skipping a week already skipped changes nothing.
+    # once itself. A cancellation that gives the coach a penalty point (a coach holiday less than 24
+    # hours before the lesson) records it. Skipping a week already skipped changes nothing.
     def self.call(series, usual_starts_at:, reason:, holiday: nil, now:)
       CoachLock.with(series.coach_profile) do
         occurrences = Occurrences.new(series)
@@ -36,6 +37,9 @@ module Series
       Cancellation.create!(lesson: lesson, reason: decision.reason, inside_window: decision.inside_window, cancelled_at: now,
                            coach_holiday: holiday, cancelled_by: holiday && lesson.coach_profile.user)
       lesson.update!(status: "cancelled")
+      return unless decision.penalty_reason
+
+      PenaltyPoint.create!(coach_profile: lesson.coach_profile, lesson: lesson, reason: decision.penalty_reason, given_at: now)
     end
     private_class_method :cancel
   end

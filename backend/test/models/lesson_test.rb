@@ -67,6 +67,18 @@ class LessonTest < ActiveSupport::TestCase
     assert_equal 2, stale.times_rescheduled
   end
 
+  test "a series lesson keeps the usual start of its week when it moves" do
+    l = lessons(:chloe_dec_19)
+    l.move_to!(t("2026-12-20 09:00"), t("2026-12-20 10:00"))
+    assert_equal t("2026-12-19 11:00"), l.reload.series_usual_starts_at
+  end
+
+  test "one lesson per series week" do
+    assert_raises(ActiveRecord::RecordNotUnique) do
+      lessons(:chloe_jan_2).update_columns(series_usual_starts_at: lessons(:chloe_dec_19).series_usual_starts_at)
+    end
+  end
+
   test "a brand new lesson has not been rescheduled" do
     assert_equal 0, Lesson.new.times_rescheduled
   end

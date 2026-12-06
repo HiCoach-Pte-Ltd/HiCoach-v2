@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -171,10 +171,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000002) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "reserved_credit_minutes", default: 0, null: false
+    t.datetime "series_usual_starts_at"
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
     t.index ["payer_id"], name: "index_lessons_on_payer_id"
+    t.index ["recurring_series_id", "series_usual_starts_at"], name: "index_lessons_on_series_week", unique: true, where: "(series_usual_starts_at IS NOT NULL)"
     t.index ["recurring_series_id"], name: "index_lessons_on_recurring_series_id"
     t.index ["sport_id"], name: "index_lessons_on_sport_id"
     t.index ["status"], name: "index_lessons_on_status"

@@ -22,8 +22,10 @@ module Series
 
         today = @now.in_time_zone.to_date
         occurrences = Occurrences.new(@series)
-        made = occurrences.between(@now, (today + AHEAD_DAYS).in_time_zone).filter_map do |occurrence|
-          next if occurrence.status == "skipped" || occurrences.lesson_for(occurrence)
+        weeks = occurrences.between(@now, (today + AHEAD_DAYS).in_time_zone)
+        with_lessons = occurrences.lessons_for(weeks)
+        made = weeks.filter_map do |occurrence|
+          next if occurrence.status == "skipped" || with_lessons.key?(occurrence.usual_starts_at)
 
           create_or_skip(occurrence)
         end
@@ -69,7 +71,8 @@ module Series
     def create_lesson(occurrence)
       lesson = Lesson.create!(
         coach_profile_id: @series.coach_profile_id, sport_id: @series.sport_id, learner_id: @series.learner_id,
-        payer_id: @series.payer_id, recurring_series: @series, starts_at: occurrence.starts_at, ends_at: occurrence.ends_at,
+        payer_id: @series.payer_id, recurring_series: @series, series_usual_starts_at: occurrence.usual_starts_at,
+        starts_at: occurrence.starts_at, ends_at: occurrence.ends_at,
         location_name: @series.location_name, court_booker: @series.court_booker, title: @series.title,
         status: "confirmed", created_via: "series", rate_cents: @series.rate_cents,
         cancellation_window_hours: @series.cancellation_window_hours, reserved_credit_minutes: @series.reserved_credit_minutes

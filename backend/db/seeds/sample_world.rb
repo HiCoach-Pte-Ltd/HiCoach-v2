@@ -187,7 +187,8 @@ module SampleWorld
       starts = at(from)
       ends = to ? at(to) : starts + 1.hour
       Lesson.create!(coach_profile: @coach, sport: @tennis, learner: @learners[who], payer: @payers[who],
-                     recurring_series: (@series.fetch(series) if series), starts_at: starts, ends_at: ends,
+                     recurring_series: (@series.fetch(series) if series), series_usual_starts_at: (starts if series),
+                     starts_at: starts, ends_at: ends,
                      status: status, created_via: via, rate_cents: HOURLY_RATE_CENTS,
                      cancellation_window_hours: WINDOW_HOURS,
                      reserved_credit_minutes: CREDIT_SERIES.include?(series) ? CREDIT_MINUTES : 0, **more)

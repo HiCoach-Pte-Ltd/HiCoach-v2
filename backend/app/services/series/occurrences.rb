@@ -44,14 +44,17 @@ module Series
       occurrence if occurrence.usual_starts_at == usual_starts_at
     end
 
-    # The series lesson made for this week, in any status, or nil: the one its week change names,
-    # else the one at the week's time, or first booked at it, or at its usual time.
+    # The series lesson made for this week, in any status, or nil. A lesson knows its week by
+    # series_usual_starts_at, wherever it has moved since.
     def lesson_for(occurrence)
-      week = weeks[occurrence.usual_starts_at]
-      return week.lesson if week&.lesson
+      lessons_for([ occurrence ])[occurrence.usual_starts_at]
+    end
 
-      times = [ occurrence.starts_at, occurrence.usual_starts_at ]
-      lessons.find { times.include?(_1.starts_at) || times.include?(_1.original_starts_at) }
+    # The lessons made for these weeks, by usual start, in one query.
+    def lessons_for(occurrences)
+      return {} if occurrences.empty?
+
+      @series.lessons.where(series_usual_starts_at: occurrences.map(&:usual_starts_at)).index_by(&:series_usual_starts_at)
     end
 
     private
@@ -94,11 +97,7 @@ module Series
     end
 
     def weeks
-      @weeks ||= @series.series_weeks.includes(:lesson).index_by(&:usual_starts_at)
-    end
-
-    def lessons
-      @lessons ||= @series.lessons.to_a
+      @weeks ||= @series.series_weeks.index_by(&:usual_starts_at)
     end
   end
 end

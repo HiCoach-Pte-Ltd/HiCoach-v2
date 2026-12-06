@@ -4,6 +4,11 @@ class ExtendSeriesJob < ApplicationJob
 
   def perform
     now = Time.current
-    RecurringSeries.where(status: "active").find_each { Series::Extend.new(_1, now: now).call }
+    # One series that fails is reported and does not stop the others.
+    RecurringSeries.where(status: "active").find_each do |series|
+      Series::Extend.new(series, now: now).call
+    rescue StandardError => e
+      Rails.error.report(e, context: { series_id: series.id })
+    end
   end
 end

@@ -23,6 +23,13 @@ class SeriesPeriodTest < ActiveSupport::TestCase
     refute build(offset_minutes: 1.5).valid?
   end
 
+  test "a period moves a week by less than a week, so never onto another week" do
+    assert build(offset_minutes: 7 * 1440 - 1).valid?
+    assert build(offset_minutes: -(7 * 1440 - 1)).valid?
+    refute build(offset_minutes: 7 * 1440).valid?
+    refute build(offset_minutes: -7 * 1440).valid?
+  end
+
   test "the end date is after the start date" do
     refute build(until_on: Date.new(2026, 12, 12)).valid?
     refute build(until_on: Date.new(2026, 12, 5)).valid?

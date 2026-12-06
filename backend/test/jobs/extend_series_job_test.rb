@@ -1,5 +1,6 @@
 require "test_helper"
 require "fugit"
+require "minitest/mock"
 
 class ExtendSeriesJobTest < ActiveJob::TestCase
   test "extends every active series and no other" do
@@ -10,6 +11,20 @@ class ExtendSeriesJobTest < ActiveJob::TestCase
     assert Lesson.exists?(recurring_series: recurring_series(:chloe_saturdays), starts_at: t("2027-01-09 11:00"))
     assert Lesson.exists?(recurring_series: recurring_series(:sarah_chen_thursdays), starts_at: t("2027-01-07 18:00"))
     refute Lesson.exists?(recurring_series: recurring_series(:sarah_koh_wednesdays))
+  end
+
+  test "a series that fails is reported and the others are still extended" do
+    ravi = recurring_series(:ravi_mondays)
+    original = Series::Extend.method(:new)
+    failing = ->(series, now:) { series == ravi ? raise(ActiveRecord::RecordInvalid) : original.call(series, now: now) }
+    Series::Extend.stub(:new, failing) do
+      assert_error_reported(ActiveRecord::RecordInvalid) do
+        travel_to(t("2026-12-15 03:17")) { ExtendSeriesJob.perform_now }
+      end
+    end
+    refute Lesson.exists?(recurring_series: ravi, starts_at: t("2027-01-11 19:00"))
+    assert Lesson.exists?(recurring_series: recurring_series(:chloe_saturdays), starts_at: t("2027-01-09 11:00"))
+    assert Lesson.exists?(recurring_series: recurring_series(:sarah_chen_thursdays), starts_at: t("2027-01-07 18:00"))
   end
 
   test "runs daily at 3:17 am Singapore time in development and production" do

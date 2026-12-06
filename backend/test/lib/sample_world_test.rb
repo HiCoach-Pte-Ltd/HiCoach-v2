@@ -192,7 +192,8 @@ class SampleWorldTest < ActiveSupport::TestCase
     name = ->(learner) { learner.name }
     {
       lessons: Lesson.where(coach_profile: coach).includes(:learner)
-                     .map { [ name.(_1.learner), _1.starts_at.in_time_zone.iso8601, _1.reserved_credit_minutes ] }.sort,
+                     .map { [ name.(_1.learner), _1.starts_at.in_time_zone.iso8601, _1.reserved_credit_minutes,
+                            _1.series_usual_starts_at&.in_time_zone&.iso8601.to_s ] }.sort,
       series: RecurringSeries.where(coach_profile: coach).includes(:learner)
                              .map { [ name.(_1.learner), _1.rate_cents, _1.cancellation_window_hours, _1.reserved_credit_minutes,
                                       _1.lessons_created_until&.iso8601, _1.court_booker, _1.title ] }.sort_by(&:first),

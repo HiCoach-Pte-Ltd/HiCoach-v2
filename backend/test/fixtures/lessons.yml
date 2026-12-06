@@ -92,6 +92,7 @@ chloe_today:
   learner: chloe
   payer: lisa
   recurring_series: chloe_saturdays
+  series_usual_starts_at: <%= sgt.("2026-12-12 11:00") %>
   starts_at: <%= sgt.("2026-12-12 11:00") %>
   ends_at: <%= sgt.("2026-12-12 12:00") %>
   location_name: Condo court, East Coast
@@ -169,6 +170,7 @@ past_dec_<%= day %>_<%= hour %>:
   learner: <%= who %>
   payer: <%= who %>
   recurring_series: <%= series %>
+  series_usual_starts_at: <%= sgt.(at) %>
   starts_at: <%= sgt.(at) %>
   ends_at: <%= sgt.(at).+(3600) %>
   location_name: <%= place %>
@@ -185,6 +187,7 @@ chloe_dec_19:
   learner: chloe
   payer: lisa
   recurring_series: chloe_saturdays
+  series_usual_starts_at: <%= sgt.("2026-12-19 11:00") %>
   starts_at: <%= sgt.("2026-12-19 11:00") %>
   ends_at: <%= sgt.("2026-12-19 12:00") %>
   location_name: Condo court, East Coast
@@ -200,6 +203,7 @@ chloe_jan_2:
   learner: chloe
   payer: lisa
   recurring_series: chloe_saturdays
+  series_usual_starts_at: <%= sgt.("2027-01-02 11:00") %>
   starts_at: <%= sgt.("2027-01-02 11:00") %>
   ends_at: <%= sgt.("2027-01-02 12:00") %>
   location_name: Condo court, East Coast

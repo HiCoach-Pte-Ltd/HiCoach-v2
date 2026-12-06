@@ -6,7 +6,9 @@ class SeriesPeriod < ApplicationRecord
   belongs_to :reschedule_request, optional: true
 
   validates :from_on, presence: true
-  validates :offset_minutes, numericality: { only_integer: true }
+  # Less than a week either way, so a period never moves one week onto another.
+  MAX_OFFSET_MINUTES = 7 * 24 * 60 - 1
+  validates :offset_minutes, numericality: { only_integer: true, in: -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES }
   validate :until_after_from
 
   private

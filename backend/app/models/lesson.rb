@@ -34,7 +34,8 @@ class Lesson < ApplicationRecord
   scope :between, ->(from, to) { where(starts_at: from...to) }
 
   # Moves the lesson to the times the caller gives (the length is the caller's call).
-  # original_starts_at is set only the first time; every move is counted. The row is locked and
+  # original_starts_at is set only the first time; every move is counted. A series lesson keeps its
+  # series_usual_starts_at (the week it belongs to). The row is locked and
   # read again first, so two moves at once cannot both start from the same old time.
   def move_to!(new_starts_at, new_ends_at)
     with_lock do
