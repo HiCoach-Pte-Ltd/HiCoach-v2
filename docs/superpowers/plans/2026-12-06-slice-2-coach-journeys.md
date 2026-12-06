@@ -173,6 +173,13 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   a week's lesson is found by it only. `Series::SkipWeek` now creates the penalty point from the cancellation
   decision, so **Task 14 must not create points for series weeks it skips** (one point per lesson). `SeriesPeriod`
   offsets are under 7 days. The daily extend job carries on past a failing series and reports it.
+- Tasks 4b (bdc428a) and 4c (640e265, review fixes 3ab2736; 474 tests) done and approved. Notes for later tasks:
+  `Series::SkipWeek` lapses the cancelled lesson's waiting reschedule requests (with `update_all`, no notification);
+  Task 11 should lapse the same way, ideally through one shared helper. **Task 10:** a waiting series change made on
+  an earlier lesson, whose period covers a week skipped since, stays waiting; on acceptance
+  `Reschedules::ApplySeriesChange` must leave already-skipped weeks alone (no move, no re-creation), with a test.
+  Every `week_skipped` notification carries `reason` and `usual_date`. A repeat of any action is refused (409), as
+  every `test_second_call_changes_nothing` expects; only the waiver repeats its success.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
