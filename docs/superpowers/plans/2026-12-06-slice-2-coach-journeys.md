@@ -255,6 +255,14 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   names only the waiver ("Waived Sat 12 Dec: Marcus gets 30 min of credit back.") under the weather line, which also
   says 30 min back. **Tasks 19–20:** there is no backend label for the "Change" text button; show it when `actions`
   has `waive` and `waiver.current_minutes` is set.
+- Task 14 (c2d7633, 7e2feba, 4a26508; 928 tests; approved). `Coach::HolidayPreview` and `Holidays::Set` (Set rebuilds
+  the preview inside the lock and applies exactly it). Rulings: a student's waiting one-lesson reschedule request into
+  the holiday is declined and named with the bookings (by learner); the coach's own waiting proposal into it lapses
+  silently; a request on a lesson the holiday cancels lapses with the cancellation; waiting series changes are left
+  alone; waiting bookings are matched by overlap with the dates, lessons are cancelled by start time; the preview also
+  refuses `holiday_overlaps`. Undrawn wording to confirm: a self-paying student who lost only one-offs gets
+  "<First>'s lessons carry on <date>."; a holiday that cancels nothing shows the done title "No lessons cancelled".
+  Open: there is no limit on a holiday's length (occurrences are looked at one year ahead).
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
