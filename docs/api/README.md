@@ -362,6 +362,28 @@ Inside the coach's write lock: each week of an active series in the dates become
 
 Answer `201`: the preview as it was before setting, with `done`: `{"title": "2 lessons cancelled", "lines": ["Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa's credit is back in the package."], "told": "Sarah Chen and Lisa Moh have been told", "resume": "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan."}`. With no lesson cancelled the title is "No lessons cancelled" and `lines` is `[]`; `told` and `resume` are `null` when there is nobody to tell.
 
+## Notifications recorded (not delivered yet)
+
+The journeys record who is to be told what as `Notification` rows (`kind`, the person, the lesson, series or holiday, and `data`); nothing reads them over the API yet, and `sent_at` stays empty until the notifications slice delivers them by push, email or in the app. Every kind and when it is recorded:
+
+| `kind` | Who | When |
+|---|---|---|
+| `booking_accepted` | The payer | The coach accepts a booking |
+| `booking_declined` | The payer | The coach declines a booking, or a holiday declines it |
+| `time_taken` | The payer | Their waiting request lost the time to another the coach accepted (with the time they wanted) |
+| `request_expired` | The payer | A booking or series request nobody answered by its deadline |
+| `series_accepted`, `series_declined` | The payer | The coach answers a series request (`series_accepted` lists the skipped dates) |
+| `week_skipped` | The payer | A series week is skipped (taken at acceptance, a series change, or the coach skipping it), with `reason`, `usual_date` and the week's time; not for holiday weeks |
+| `reschedule_proposed` | The payer | The coach proposes a new time or a series change |
+| `reschedule_accepted`, `reschedule_declined` | Whoever asked | The other side answers a reschedule request (a holiday declining a student's request also sends `reschedule_declined`) |
+| `reschedule_withdrawn` | The payer | The coach's own waiting proposal is withdrawn because the coach accepted another request for that time |
+| `lesson_cancelled_by_coach` | The payer | The coach cancels a lesson (one per lesson, also for "This and all later lessons") |
+| `coach_holiday` | Each payer affected, once | The coach sets a holiday, with `starts_on`, `ends_on`, `resume_on` and `skipped_dates` |
+| `cancellation_waived`, `weather_waived` | The payer | The coach waives, or changes a waiver, with `minutes` and `previous_minutes` |
+| `weather_reported` | The payer | The coach reports weather, with `stopped_at`, `played_minutes` and `unplayed_minutes` |
+
+A reschedule request that lapses tells nobody yet (open question 4 in the slice 2 handover).
+
 ## Development login (sample week)
 
 In development, `bin/rails db:seed` loads the design's sample world: Daniel Reyes the coach, his students, lessons, four waiting requests, a holiday (Thu 24 - Sun 27 Dec), earnings and a withdrawal. Every date is moved by whole weeks so the sample Saturday (12 Dec 2026) becomes this week's Saturday (Singapore); weekdays and clock times stay as designed.

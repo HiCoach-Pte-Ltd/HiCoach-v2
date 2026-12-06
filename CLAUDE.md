@@ -7,9 +7,10 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
 
 ## Current work
 
-- Slice 1 (foundations, sign-in, Home, Schedule) is in progress on `feature/slice-1-foundations`.
-  Read `docs/handover/2026-12-05-slice-1-handover.md` before continuing: it lists what is done, what
-  is next, the rulings made so far and the open questions for Joshua.
+- Slice 2 (the four coach journeys) is built on `feature/slice-2-coach-journeys`. Read
+  `docs/handover/2026-12-06-slice-2-handover.md` before continuing: what is done, how it was checked, the
+  rulings, Joshua's open questions and what later slices must carry out. Slice 1 is merged; its hand-over
+  is `docs/handover/2026-12-05-slice-1-handover.md`.
 
 ## Source of truth
 

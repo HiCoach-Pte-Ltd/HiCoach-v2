@@ -241,8 +241,12 @@ class SampleWorldTest < ActiveSupport::TestCase
     request.reschedule_request_weeks.create!(usual_starts_at: lesson.starts_at + 1.week, choice: "skip")
     SeriesPeriod.create!(recurring_series: series, from_on: lesson.starts_at.to_date, offset_minutes: 1440, reschedule_request: request)
     SeriesWeek.create!(recurring_series: series, usual_starts_at: lesson.starts_at + 2.weeks, status: "skipped", reason: "taken", lesson: lesson)
+    WeatherReport.create!(lesson: lesson, reported_by: daniel.user, stopped_at: lesson.starts_at + 30.minutes, reported_at: lesson.starts_at + 35.minutes,
+                          step_minutes: 15, played_minutes: 30, unplayed_minutes: 30,
+                          waived_minutes: 15, waived_at: lesson.starts_at + 40.minutes, waived_by: daniel.user)
 
     assert_nothing_raised { SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY) }
-    assert_equal [ 0, 0, 0, 0, 2 ], [ PenaltyPoint, Notification, RescheduleRequestWeek, SeriesPeriod, SeriesWeek ].map(&:count)
+    assert_equal [ 0, 0, 0, 0, 2, 0 ],
+                 [ PenaltyPoint, Notification, RescheduleRequestWeek, SeriesPeriod, SeriesWeek, WeatherReport ].map(&:count)
   end
 end
