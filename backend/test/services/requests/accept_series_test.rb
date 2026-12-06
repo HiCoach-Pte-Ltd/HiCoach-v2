@@ -124,6 +124,16 @@ module Requests
       refute Notification.exists?(user: users(:marcus), kind: "time_taken")
     end
 
+    test "a lesson link in a week skipped for Sarah Koh's own holiday stays open" do
+      StudentHoliday.create!(learner: learners(:sarah_koh), set_by: users(:sarah_koh), starts_on: Date.new(2026, 12, 23), ends_on: Date.new(2026, 12, 23))
+      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-23 19:00"), ends_at: t("2026-12-23 20:00"),
+                              status: "waiting_for_student", created_via: "payment_link")
+      r = accept
+      assert SeriesWeek.exists?(recurring_series: sarah_koh, usual_starts_at: t("2026-12-23 19:00"), reason: "student_holiday")
+      assert_equal [ "waiting_for_student", [] ], [ link.reload.status, r.declined_names ]
+      assert_nil link.cancellation
+    end
+
     test "Sarah Koh is told the first week that happens: Wed 23 Dec when Wed 16 Dec is taken" do
       create_confirmed(learner: :marcus, starts_at: t("2026-12-16 19:00"), ends_at: t("2026-12-16 20:00"))
       accept

@@ -121,5 +121,20 @@ module Series
       assert_empty Extend.new(series, now: now).call
       assert_nil series.reload.lessons_created_until
     end
+
+    test "the daily extend still counts a lesson link as taking the week" do
+      link = create_confirmed(learner: :marcus, starts_at: t("2027-01-11 19:00"), ends_at: t("2027-01-11 20:00"),
+                              status: "waiting_for_student", created_via: "payment_link")
+      Series::Extend.new(recurring_series(:ravi_mondays), now: t("2026-12-15 03:17")).call
+      assert SeriesWeek.exists?(usual_starts_at: t("2027-01-11 19:00"), status: "skipped", reason: "taken")
+      assert_equal "waiting_for_student", link.reload.status
+    end
+
+    test "while a series is being accepted, a lesson link doesn't take the week" do
+      create_confirmed(learner: :marcus, starts_at: t("2027-01-11 19:00"), ends_at: t("2027-01-11 20:00"),
+                       status: "waiting_for_student", created_via: "payment_link")
+      made = Series::Extend.new(recurring_series(:ravi_mondays), now: t("2026-12-15 03:17"), links_take_time: false).call
+      assert made.any? { _1.starts_at == t("2027-01-11 19:00") }
+    end
   end
 end

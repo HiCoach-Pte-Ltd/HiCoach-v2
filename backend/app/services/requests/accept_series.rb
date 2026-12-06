@@ -5,10 +5,11 @@ module Requests
   #   - A week whose time a confirmed lesson already takes (a one-off confirmed before the series
   #     existed) is skipped, in any week ahead, not only the 4 created: the student is told
   #     (week_skipped) and the dates are returned (skipped_dates, usual dates).
-  #   - A lesson link waiting for the student at a week's time closes; it does not skip the week.
-  #   - A week in a coach or student holiday is skipped by Extend, as any series week is.
+  #   - A week in a coach or student holiday is skipped by Extend, as any series week is; a lesson
+  #     link waiting for the student does not skip a week.
   #   - Every other request waiting for a time that shares a minute with a week from now on that
-  #     still happens (not skipped, for any reason) is declined (DeclineCompeting.for_series).
+  #     still happens (not skipped, for any reason) is declined, and a lesson link there closes
+  #     (DeclineCompeting.for_series). One in a skipped week stays.
   # Refused when the series isn't waiting (a second call changes nothing), at or after its first
   # lesson's answer deadline, or when another active series holds the time in any week.
   class AcceptSeries
@@ -30,15 +31,11 @@ module Requests
         @series.update!(status: "active")
         skipped = skip_taken_weeks
         confirmed = confirm_own_waiting_lessons
-        # A lesson link at a week's time closes and never skips the week (Extend would count it as
-        # taken); then Extend skips the holiday weeks it creates; then the waiting requests are declined
-        # against the weeks that still happen.
-        except = [ @series, *@series.reload.lessons ]
-        links_closed = DeclineCompeting.for_series(@coach, @series, except: except, now: @now, only: %i[lesson_links])
-        made = Series::Extend.new(@series, now: @now).call
-        declined = DeclineCompeting.for_series(@coach, @series.reload, except: except, now: @now,
-                                                                       only: %i[bookings series reschedules])
-        declined = (links_closed + declined).uniq
+        # Extend skips the holiday weeks (a lesson link doesn't take a week here); then every request
+        # waiting for a week that still happens is declined, and a lesson link there closes.
+        made = Series::Extend.new(@series, now: @now, links_take_time: false).call
+        @series.reload
+        declined = DeclineCompeting.for_series(@coach, @series, except: [ @series, *@series.lessons ], now: @now)
         tell_payer(skipped)
 
         Result.new(series: @series.reload, lessons: (confirmed + made).sort_by(&:starts_at),

@@ -3,15 +3,20 @@ module Series
   # 00:00 Singapore time on today + 28 days exists as a lesson or a skipped week. A week with no
   # lesson is skipped when a coach holiday covers it (holiday), when a student holiday of the learner
   # covers it (student_holiday: the student's own, or one this coach set), or when a confirmed or
-  # waiting-for-student lesson takes its time (taken: a one-off confirmed before the series existed);
+  # waiting-for-student lesson takes its time (taken: a one-off confirmed before the series existed;
+  # links_take_time: false leaves lesson links out);
   # otherwise its lesson is created. Weeks already started are left alone. Idempotent; never a second
   # lesson for a week.
   class Extend
     AHEAD_DAYS = 28
 
-    def initialize(series, now:)
+    # links_take_time: false while the coach accepts the series: a lesson link waiting for the
+    # student then closes instead of skipping the week (Requests::AcceptSeries). The daily job keeps
+    # the default.
+    def initialize(series, now:, links_take_time: true)
       @series = series
       @now = now
+      @links_take_time = links_take_time
     end
 
     # The lessons created.
@@ -63,7 +68,8 @@ module Series
     end
 
     def taken?(occurrence)
-      Lesson.where(coach_profile_id: @series.coach_profile_id, status: %w[confirmed waiting_for_student])
+      statuses = @links_take_time ? %w[confirmed waiting_for_student] : %w[confirmed]
+      Lesson.where(coach_profile_id: @series.coach_profile_id, status: statuses)
             .where("starts_at < ? AND ends_at > ?", occurrence.ends_at, occurrence.starts_at)
             .any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, occurrence.starts_at, occurrence.ends_at) }
     end
