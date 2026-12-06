@@ -83,6 +83,13 @@ class WeekView extends StatelessWidget {
       ),
       children: [
         _Grid(data: data, today: today, mondays: mondays, onPickDay: onPickDay),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => context.push(Routes.holiday),
+            child: const Text('Set a holiday'),
+          ),
+        ),
         for (final monday in mondays) ...[
           const SizedBox(height: HiCoachShape.space20),
           _Week(data: data, monday: monday, today: today),

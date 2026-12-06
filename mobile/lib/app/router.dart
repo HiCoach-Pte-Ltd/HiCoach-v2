@@ -9,6 +9,9 @@ import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/home/coming_later_screen.dart';
+import '../features/holiday/holiday_dates_screen.dart';
+import '../features/holiday/holiday_done_screen.dart';
+import '../features/holiday/holiday_review_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/lesson/lesson_screen.dart';
 import '../features/lesson/reschedule_screen.dart';
@@ -28,6 +31,12 @@ abstract final class Routes {
   static const students = '/students';
   static const messages = '/messages';
   static const wallet = '/wallet';
+
+  /// Set a holiday: pick the dates, review, done. Open each with `push`; "Back
+  /// to schedule" leaves all three.
+  static const holiday = '/holiday';
+  static const holidayReview = '/holiday/review';
+  static const holidayDone = '/holiday/done';
 
   /// Coming-later pages for actions whose journeys are built later. Only these
   /// routes change when the journeys land. `tab` is the tab to keep lit.
@@ -132,6 +141,18 @@ GoRouter buildRouter({
         tabIndex: _tabParam(state),
         message: 'Inviting students is coming in a later update.',
       ),
+    ),
+    GoRoute(
+      path: Routes.holiday,
+      builder: (_, _) => const HolidayDatesScreen(),
+    ),
+    GoRoute(
+      path: Routes.holidayReview,
+      builder: (_, _) => const HolidayReviewScreen(),
+    ),
+    GoRoute(
+      path: Routes.holidayDone,
+      builder: (_, _) => const HolidayDoneScreen(),
     ),
     GoRoute(
       path: '/lessons/:id',

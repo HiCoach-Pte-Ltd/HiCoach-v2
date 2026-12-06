@@ -1,0 +1,222 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
+
+const _months = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// A month to tap a first and a last day on (design/canvas/project/
+/// Holiday-dates). Days are midnight UTC of the Singapore date. A day that
+/// [unavailable] gives a reason for ("past", "already a holiday") is greyed and
+/// does nothing when tapped; the reason is said to screen readers.
+class DateRangeGrid extends StatelessWidget {
+  const DateRangeGrid({
+    super.key,
+    required this.month,
+    required this.today,
+    required this.from,
+    required this.to,
+    required this.unavailable,
+    required this.onPick,
+    required this.onMonth,
+  });
+
+  /// The first day of the month shown.
+  final DateTime month;
+  final DateTime today;
+  final DateTime? from;
+  final DateTime? to;
+  final String? Function(DateTime day) unavailable;
+  final ValueChanged<DateTime> onPick;
+
+  /// -1 for the month before, 1 for the month after.
+  final ValueChanged<int> onMonth;
+
+  bool get _canGoBack =>
+      month.year > today.year ||
+      (month.year == today.year && month.month > today.month);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final lead = month.weekday - 1;
+    final length = DateTime.utc(month.year, month.month + 1, 0).day;
+    final rows = (lead + length + 6) ~/ 7;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space8,
+        HiCoachShape.space4,
+        HiCoachShape.space8,
+        HiCoachShape.space8,
+      ),
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                tooltip: 'Previous month',
+                onPressed: _canGoBack ? () => onMonth(-1) : null,
+                icon: Icon(
+                  Icons.chevron_left,
+                  color: _canGoBack ? c.ink : c.grey2,
+                ),
+              ),
+              Semantics(
+                header: true,
+                child: Text(
+                  '${_months[month.month - 1]} ${month.year}',
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Next month',
+                onPressed: () => onMonth(1),
+                icon: Icon(Icons.chevron_right, color: c.ink),
+              ),
+            ],
+          ),
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (final n in _weekdays)
+                  Expanded(
+                    child: Text(
+                      n,
+                      textAlign: TextAlign.center,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          for (var r = 0; r < rows; r++)
+            Row(
+              children: [
+                for (var col = 0; col < 7; col++)
+                  Expanded(
+                    child: _cell(context, r * 7 + col - lead + 1, length),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(BuildContext context, int dayOfMonth, int length) {
+    if (dayOfMonth < 1 || dayOfMonth > length) {
+      return const SizedBox(height: 56);
+    }
+    final day = DateTime.utc(month.year, month.month, dayOfMonth);
+    return _Cell(
+      day: day,
+      today: day == today,
+      isFrom: day == from,
+      isTo: day == to,
+      inRange:
+          from != null &&
+          to != null &&
+          !day.isBefore(from!) &&
+          !day.isAfter(to!),
+      reason: unavailable(day),
+      onTap: () => onPick(day),
+    );
+  }
+}
+
+class _Cell extends StatelessWidget {
+  const _Cell({
+    required this.day,
+    required this.today,
+    required this.isFrom,
+    required this.isTo,
+    required this.inRange,
+    required this.reason,
+    required this.onTap,
+  });
+
+  final DateTime day;
+  final bool today;
+  final bool isFrom;
+  final bool isTo;
+  final bool inRange;
+  final String? reason;
+  final VoidCallback onTap;
+
+  String get _label {
+    final date = SgFormat.day(day);
+    if (reason != null) return '$date, $reason';
+    if (isFrom && isTo) return '$date, first and last day of your holiday';
+    if (isFrom) return '$date, first day of your holiday';
+    if (isTo) return '$date, last day of your holiday';
+    if (inRange) return '$date, in your holiday';
+    if (today) return '$date, today';
+    return date;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final off = reason != null;
+    final filled = isFrom || isTo;
+    return Semantics(
+      button: true,
+      enabled: !off,
+      selected: inRange,
+      label: _label,
+      excludeSemantics: true,
+      onTap: off ? null : onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: off ? null : onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.only(top: HiCoachShape.space4),
+          color: inRange ? c.paper2 : null,
+          alignment: Alignment.topCenter,
+          child: Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: filled ? c.ink : null,
+              border: today && !filled
+                  ? Border.all(color: c.ink, width: 1.5)
+                  : null,
+            ),
+            child: Text(
+              '${day.day}',
+              style: HiCoachText.bodyStrong.copyWith(
+                color: off ? c.grey2 : (filled ? c.paper : c.ink),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

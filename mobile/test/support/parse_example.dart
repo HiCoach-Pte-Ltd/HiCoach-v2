@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:hi_coach/core/models/lesson_card.dart';
+import 'package:hi_coach/features/holiday/holiday_preview.dart';
 import 'package:hi_coach/features/home/home_summary.dart';
 import 'package:hi_coach/features/lesson/cancellation_preview.dart';
 import 'package:hi_coach/features/lesson/lesson_details.dart';
@@ -35,6 +36,8 @@ List<LessonCard> parseExample(String name, Object? json) {
     case 'coach_series_week_skipped':
       SkippedWeek.fromJson(body);
       return const [];
+    case 'coach_holiday_preview':
+      return [for (final l in HolidayPreview.fromJson(body).lessons) l.card];
     case 'coach_schedule':
     case 'coach_lessons':
       return _cards(body['lessons']);
