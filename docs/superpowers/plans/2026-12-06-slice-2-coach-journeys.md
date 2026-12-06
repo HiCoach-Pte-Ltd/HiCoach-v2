@@ -282,6 +282,15 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   "This and all later lessons" open the coming-later screen. Undrawn, to confirm: the primary reads "Pick a time"
   until a time is chosen; a week-paging row (arrows and the week's dates) sits above the day strip; "Couldn't load
   times.". `SeriesScope` duplicates `RescheduleScope` (merge later).
+- Task 18 (4d442d1, 3cef29f, b89aa2c; 931 backend, 274 mobile tests; approved). The until picker, taken weeks (skip or
+  pick another time from the week picker) and sending `scope`/`until_on`/`weeks`; `HcRadioRow`/`HcRadioList` (the
+  RadioRow component; Task 19 reuses it). Ruling (plan defect: Task 4c put "Skip a week" on a series screen no task
+  builds): lesson details `series` now has `id` and `skip_choices` (up to 12 weeks, this lesson's own first, by
+  `Coach::SeriesWeekSkip.skippable?`), and action `skip_week`; the lesson screen's "Skip a week" opens a list of those
+  weeks, then "Skip Sat 19 Dec" and the API's line. Undrawn copy to confirm: "Skip a week", "Pick a week",
+  "Skip Sat 19 Dec". "Cancel" is always last in the action bar (LessonActionBar spec); a series lesson can now show 5
+  actions, to check at phone width. Later: the picker parsers accept a missing `next_free`/`button` (the week picker
+  needs that) for the 7-day picker too; a taken week's name is read from the API's line.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
