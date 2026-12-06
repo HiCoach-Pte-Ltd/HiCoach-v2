@@ -93,8 +93,8 @@ void main() {
   });
 
   // Message and Report weather open the placeholder for good (Report weather
-  // until Task 20); Reschedule and Cancel until Tasks 17 and 19.
-  for (final label in ['Message', 'Report weather', 'Reschedule', 'Cancel']) {
+  // until Task 20); Cancel until Task 19. Reschedule is Task 17.
+  for (final label in ['Message', 'Report weather', 'Cancel']) {
     testPhone('$label opens the coming-later screen, and back returns', (
       t,
     ) async {

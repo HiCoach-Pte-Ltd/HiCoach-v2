@@ -1,0 +1,371 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show FilledButton;
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/lesson/reschedule_options.dart';
+import 'package:hi_coach/features/lesson/series_scope_sheet.dart';
+
+import '../../support/fake_api.dart';
+import 'lesson_screen_test.dart' show waiting;
+import 'lesson_support.dart';
+
+const lessonId = 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885';
+
+/// Opens the picker from Chloe's lesson: Reschedule, then "This lesson only".
+Future<TestApp> openPicker(
+  WidgetTester t, {
+  ResponseBody Function(RequestOptions)? optionsReply,
+  ResponseBody Function(RequestOptions)? proposeReply,
+}) async {
+  final app = await pumpLesson(
+    t,
+    optionsReply: optionsReply,
+    proposeReply: proposeReply,
+  );
+  await t.tap(find.text('Reschedule'));
+  await t.pumpAndSettle();
+  await t.tap(find.text('This lesson only'));
+  await t.pumpAndSettle();
+  return app;
+}
+
+/// The 201 answer: Chloe's lesson with the coach's request waiting.
+ResponseBody sentReply(RequestOptions _) {
+  final body = example('coach_lesson');
+  waiting(body);
+  body['actions'] = ['message', 'cancel'];
+  return jsonReply(201, body);
+}
+
+void main() {
+  test('the picker examples parse with takenWeeks', () {
+    final one = RescheduleOptions.fromJson(example('coach_reschedule_options'));
+    expect(one.days, hasLength(7));
+    expect(one.days.first.slots.every((s) => s.takenWeeks.isEmpty), isTrue);
+    final series = RescheduleOptions.fromJson(
+      example('coach_series_change_options'),
+    );
+    final taken = series.days.first.slots
+        .firstWhere((s) => s.takenWeeks.isNotEmpty)
+        .takenWeeks;
+    expect(taken.single.line, 'Sun 20 Dec is taken');
+  });
+
+  testPhone('Sun 13 Dec, as the Reschedule-pick board', (t) async {
+    await openPicker(t);
+    for (final s in [
+      'Pick a new time',
+      'Chloe (Lisa Moh)',
+      'Booked Sat 12 Dec, 11:00 am · Condo court, East Coast',
+      'Your Sunday hours: 7:00 am – 11:00 am',
+      'SUN 13 DEC · 1-HOUR LESSONS',
+      '7:00 am',
+      '8:00 am',
+      'Priya Lim',
+      '9:00 am',
+      '10:00 am',
+      'Alex Tan',
+      'Day off',
+      'Pick a time',
+      "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson "
+          'stays at Sat 12 Dec, 11:00 am.',
+    ]) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    expect(
+      find.textContaining(
+        'This lesson only. The series stays on Saturdays at 11:00 am.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Chosen'), findsNothing);
+  });
+
+  testPhone('taken slots and a day off are not tappable', (t) async {
+    await openPicker(t);
+    await t.tap(find.text('8:00 am'));
+    await t.tap(find.text('10:00 am'));
+    await t.pumpAndSettle();
+    expect(find.text('Chosen'), findsNothing);
+    expect(find.text('Pick a time'), findsOneWidget);
+    await t.tap(find.text('Day off'));
+    await t.pumpAndSettle();
+    expect(find.text('SUN 13 DEC · 1-HOUR LESSONS'), findsOneWidget);
+  });
+
+  testPhone('another day shows its own times and hours', (t) async {
+    await openPicker(t);
+    await t.tap(find.text('14'));
+    await t.pumpAndSettle();
+    expect(find.text('MON 14 DEC · 1-HOUR LESSONS'), findsOneWidget);
+    expect(
+      find.text('Your Monday hours: 7:00 am – 10:00 am and 5:00 pm – 9:00 pm'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a held slot reads "Ravi Nair\'s series" and is not tappable', (
+    t,
+  ) async {
+    await openPicker(
+      t,
+      optionsReply: (_) {
+        final body = example('coach_reschedule_options');
+        final slot =
+            (((body['days'] as List)[1] as Map)['slots'] as List).firstWhere(
+              (s) => (s as Map)['state'] == 'lesson',
+            ) as Map;
+        slot
+          ..['state'] = 'series'
+          ..['line'] = "Ravi Nair's series";
+        return jsonReply(200, body);
+      },
+    );
+    await t.tap(find.text('14'));
+    await t.pumpAndSettle();
+    expect(find.text("Ravi Nair's series"), findsOneWidget);
+    await t.tap(find.text("Ravi Nair's series"));
+    await t.pumpAndSettle();
+    expect(find.text('Chosen'), findsNothing);
+  });
+
+  testPhone("the lesson's own time is shown, not tappable, with no new copy", (
+    t,
+  ) async {
+    await openPicker(
+      t,
+      optionsReply: (_) {
+        final body = example('coach_reschedule_options');
+        final slot =
+            (((body['days'] as List)[0] as Map)['slots'] as List)[0] as Map;
+        slot
+          ..['state'] = 'current'
+          ..['line'] = null
+          ..['button'] = null;
+        return jsonReply(200, body);
+      },
+    );
+    await t.tap(find.text('7:00 am'));
+    await t.pumpAndSettle();
+    expect(find.text('Chosen'), findsNothing);
+    expect(find.text('Pick a time'), findsOneWidget);
+  });
+
+  testPhone('choosing 9:00 am makes the primary button "Send Sun 13 Dec, '
+      '9:00 am to Lisa"', (t) async {
+    await openPicker(t);
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsOneWidget);
+    expect(find.text('Chosen'), findsOneWidget);
+    expect(find.text('Pick a time'), findsNothing);
+    expect(
+      find.text(
+        "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson "
+        'stays at Sat 12 Dec, 11:00 am.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('sending posts and returns to the lesson showing "Request sent '
+      'to Lisa"', (t) async {
+    final app = await openPicker(t, proposeReply: sentReply);
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    await t.pumpAndSettle();
+    final post = app
+        .requestsTo(
+          'POST',
+          '/api/v1/coach/lessons/$lessonId/reschedule_requests',
+        )
+        .single;
+    expect(post.data, {
+      'starts_at': '2026-12-13T09:00:00+08:00',
+      'scope': 'this_lesson',
+    });
+    expect(find.text('Pick a new time'), findsNothing);
+    expect(find.text('Request sent to Lisa'), findsOneWidget);
+    expect(find.text("Chloe's backhand"), findsOneWidget);
+  });
+
+  testPhone('a week with no free time offers the next free day', (t) async {
+    final app = await openPicker(
+      t,
+      optionsReply: (o) {
+        final body = example('coach_reschedule_options');
+        final days = body['days'] as List;
+        if (o.queryParameters['from'] == '2026-12-14') {
+          body['days'] = days.sublist(1);
+        } else {
+          final sunday = days[0] as Map;
+          for (final s in sunday['slots'] as List) {
+            (s as Map)
+              ..['state'] = 'lesson'
+              ..['line'] = 'Priya Lim'
+              ..['button'] = null;
+          }
+          sunday
+            ..['no_free_line'] = 'No free times on Sun 13 Dec.'
+            ..['next_free'] = {
+              'date': '2026-12-14',
+              'button': 'Next free day: Mon 14 Dec',
+            };
+        }
+        return jsonReply(200, body);
+      },
+    );
+    expect(find.text('No free times on Sun 13 Dec.'), findsOneWidget);
+    await t.tap(find.text('Next free day: Mon 14 Dec'));
+    await t.pumpAndSettle();
+    expect(
+      app
+          .requestsTo(
+            'GET',
+            '/api/v1/coach/lessons/$lessonId/reschedule_options',
+          )
+          .last
+          .queryParameters['from'],
+      '2026-12-14',
+    );
+    expect(find.text('MON 14 DEC · 1-HOUR LESSONS'), findsOneWidget);
+    expect(find.text('No free times on Sun 13 Dec.'), findsNothing);
+  });
+
+  testPhone('next week asks the API from the day after the last day shown', (
+    t,
+  ) async {
+    final app = await openPicker(t);
+    await t.tap(find.byTooltip('Next week'));
+    await t.pumpAndSettle();
+    expect(
+      app
+          .requestsTo(
+            'GET',
+            '/api/v1/coach/lessons/$lessonId/reschedule_options',
+          )
+          .last
+          .queryParameters['from'],
+      '2026-12-20',
+    );
+  });
+
+  testPhone('the first request starts at today and Previous week is off', (
+    t,
+  ) async {
+    final app = await openPicker(t);
+    final first = app
+        .requestsTo('GET', '/api/v1/coach/lessons/$lessonId/reschedule_options')
+        .first;
+    expect(first.queryParameters['scope'], 'this_lesson');
+    expect(first.queryParameters.containsKey('from'), isFalse);
+  });
+
+  testPhone('button disabled while sending', (t) async {
+    final gate = Completer<void>();
+    final app = await openPicker(t, proposeReply: sentReply);
+    Iterable<RequestOptions> posts() => app.requestsTo(
+      'POST',
+      '/api/v1/coach/lessons/$lessonId/reschedule_requests',
+    );
+    // Hold the answer back: the adapter waits for [gate] before replying.
+    app.adapter.hold = gate.future;
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    await t.pump(const Duration(milliseconds: 50));
+    expect(posts(), hasLength(1));
+    final button = t.widget<FilledButton>(find.byType(FilledButton));
+    expect(button.onPressed, isNull);
+    await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    await t.pump(const Duration(milliseconds: 50));
+    expect(posts(), hasLength(1));
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(posts(), hasLength(1));
+    expect(find.text('Request sent to Lisa'), findsOneWidget);
+  });
+
+  testPhone('a refused time shows the API message, then reloads', (t) async {
+    var loads = 0;
+    final app = await openPicker(
+      t,
+      optionsReply: (_) {
+        loads++;
+        return jsonReply(200, example('coach_reschedule_options'));
+      },
+      proposeReply: (_) => errorReply(422, 'slot_not_offered'),
+    );
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for slot_not_offered'), findsOneWidget);
+    expect(loads, 2);
+    expect(find.text('Chosen'), findsNothing);
+    expect(find.text('Pick a time'), findsOneWidget);
+    expect(find.text('Pick a new time'), findsOneWidget);
+    expect(app.adapter.requests, isNotEmpty);
+  });
+
+  testPhone('a request already waiting shows the API message', (t) async {
+    await openPicker(
+      t,
+      optionsReply: (_) => errorReply(409, 'reschedule_waiting'),
+    );
+    expect(find.text('test message for reschedule_waiting'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testPhone('close returns to the lesson without sending', (t) async {
+    final app = await openPicker(t);
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(find.text("Chloe's backhand"), findsOneWidget);
+    expect(
+      app.requestsTo(
+        'POST',
+        '/api/v1/coach/lessons/$lessonId/reschedule_requests',
+      ),
+      isEmpty,
+    );
+  });
+
+  testPhone('the period route asks the API for that scope and end date', (
+    t,
+  ) async {
+    final app = await pumpLesson(t);
+    app.container
+        .read(routerProvider)
+        .push(
+          Routes.reschedule(
+            lessonId,
+            scope: SeriesScope.until,
+            until: '2027-01-02',
+          ),
+        );
+    await t.pumpAndSettle();
+    final q = app
+        .requestsTo('GET', '/api/v1/coach/lessons/$lessonId/reschedule_options')
+        .single
+        .queryParameters;
+    expect(q['scope'], 'until');
+    expect(q['until_on'], '2027-01-02');
+  });
+
+  testPhone('a period route with no end date shows the lesson instead', (
+    t,
+  ) async {
+    final app = await pumpLesson(t);
+    app.container
+        .read(routerProvider)
+        .push('/lessons/$lessonId/reschedule?scope=until');
+    await t.pumpAndSettle();
+    expect(find.text('Pick a new time'), findsNothing);
+    expect(find.text("Chloe's backhand"), findsOneWidget);
+  });
+}

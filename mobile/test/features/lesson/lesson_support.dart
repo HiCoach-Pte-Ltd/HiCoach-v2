@@ -14,10 +14,22 @@ export '../schedule/schedule_support.dart'
 TestApp lessonApp(
   Map<String, dynamic> body, {
   ResponseBody Function(RequestOptions)? lessonReply,
+  ResponseBody Function(RequestOptions)? optionsReply,
+  ResponseBody Function(RequestOptions)? proposeReply,
 }) => TestApp(
   token: 'tok',
   now: saturdayMorning,
   reply: (o) {
+    if (o.path.endsWith('/reschedule_options') && o.method == 'GET') {
+      return optionsReply != null
+          ? optionsReply(o)
+          : jsonReply(200, example('coach_reschedule_options'));
+    }
+    if (o.path.endsWith('/reschedule_requests') && o.method == 'POST') {
+      return proposeReply != null
+          ? proposeReply(o)
+          : errorReply(404, 'not_found');
+    }
     if (o.path.startsWith('/api/v1/coach/lessons/') && o.method == 'GET') {
       return lessonReply != null ? lessonReply(o) : jsonReply(200, body);
     }
@@ -37,10 +49,17 @@ Future<TestApp> pumpLesson(
   String example = 'coach_lesson',
   void Function(Map<String, dynamic> json)? change,
   ResponseBody Function(RequestOptions)? lessonReply,
+  ResponseBody Function(RequestOptions)? optionsReply,
+  ResponseBody Function(RequestOptions)? proposeReply,
 }) async {
   final body = _example(example);
   change?.call(body);
-  final app = lessonApp(body, lessonReply: lessonReply);
+  final app = lessonApp(
+    body,
+    lessonReply: lessonReply,
+    optionsReply: optionsReply,
+    proposeReply: proposeReply,
+  );
   await app.pump(t);
   final id = (body['lesson'] as Map)['id'] as String;
   app.container.read(routerProvider).push(Routes.lesson(id));

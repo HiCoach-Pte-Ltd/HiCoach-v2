@@ -18,13 +18,14 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/status_chip.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
+import 'series_scope_sheet.dart';
 
 /// What a lesson action says while its journey is built later. Keyed by the
 /// action's code; the routes `Routes.lessonLater` use it.
 String lessonLaterMessage(String action) {
   final what = switch (action) {
     'message' => 'Messaging',
-    'reschedule' => 'Rescheduling',
+    'reschedule_series' => 'Changing a series',
     'report_weather' => 'Reporting weather',
     'cancel' => 'Cancelling a lesson',
     'waive' => 'Giving credit back',
@@ -236,10 +237,36 @@ class _Body extends ConsumerWidget {
       icon: icon,
       label: label,
       danger: a == LessonAction.cancel,
-      // Until the journeys land (Tasks 17, 19, 20) every action opens the
+      // Until the journeys land (Tasks 19, 20) the other actions open the
       // coming-later screen. `push`, so Back returns to the lesson.
-      onTap: () => context.push(Routes.lessonLater(details.card.id, a.wire)),
+      onTap: a == LessonAction.reschedule
+          ? () => _reschedule(context)
+          : () => context.push(Routes.lessonLater(details.card.id, a.wire)),
     );
+  }
+
+  /// A lesson of a series asks which lessons first; a one-off goes straight to
+  /// the picker.
+  Future<void> _reschedule(BuildContext context) async {
+    final id = details.card.id;
+    if (details.series == null) {
+      context.push(Routes.reschedule(id));
+      return;
+    }
+    final scope = await showSeriesScopeSheet(
+      context,
+      kind: SeriesSheetKind.reschedule,
+      details: details,
+    );
+    if (scope == null || !context.mounted) return;
+    switch (scope) {
+      case SeriesScope.thisLesson:
+        context.push(Routes.reschedule(id));
+      // A period and "this and all later" are built in the next task; until
+      // then they open the coming-later screen, so no tap is dead.
+      case SeriesScope.until || SeriesScope.allLater:
+        context.push(Routes.lessonLater(id, 'reschedule_series'));
+    }
   }
 }
 

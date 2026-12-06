@@ -26,6 +26,8 @@ void main() {
       'coach_schedule',
       'coach_requests',
       'coach_lessons',
+      'coach_reschedule_options',
+      'coach_series_change_options',
     ]) {
       expect(
         () => parseExample(name, readExample(name)),

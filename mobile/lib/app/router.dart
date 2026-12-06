@@ -11,6 +11,8 @@ import '../features/auth/sign_in_screen.dart';
 import '../features/home/coming_later_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/lesson/lesson_screen.dart';
+import '../features/lesson/reschedule_screen.dart';
+import '../features/lesson/series_scope_sheet.dart';
 import '../features/schedule/schedule_screen.dart';
 
 abstract final class Routes {
@@ -39,6 +41,17 @@ abstract final class Routes {
   /// The coming-later page for a lesson action whose journey is built later
   /// ([action] is the API's action code, e.g. `message`). Open it with `push`.
   static String lessonLater(String id, String action) => '/lessons/$id/$action';
+
+  /// Pick a new time for a lesson. Open it with `push`; it pops back to the
+  /// lesson once the request is sent. [until] (`YYYY-MM-DD`) only goes with
+  /// [SeriesScope.until].
+  static String reschedule(
+    String id, {
+    SeriesScope scope = SeriesScope.thisLesson,
+    String? until,
+  }) =>
+      '/lessons/$id/reschedule?scope=${scope.wire}'
+      '${until == null ? '' : '&until=$until'}';
 
   static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
   static String inviteFrom(int tab) => '$invite?tab=$tab';
@@ -125,6 +138,19 @@ GoRouter buildRouter({
       builder: (_, state) => LessonScreen(id: state.pathParameters['id']!),
     ),
     GoRoute(
+      path: '/lessons/:id/reschedule',
+      // A scope this app does not know, or a period without its end date, is
+      // not a picker it can open: show the lesson.
+      redirect: (_, state) => _rescheduleScope(state) == null
+          ? Routes.lesson(state.pathParameters['id']!)
+          : null,
+      builder: (_, state) => RescheduleScreen(
+        lessonId: state.pathParameters['id']!,
+        scope: _rescheduleScope(state)!,
+        untilOn: state.uri.queryParameters['until'],
+      ),
+    ),
+    GoRoute(
       path: '/lessons/:id/:action',
       builder: (_, state) => ComingLaterScreen(
         tabIndex: 1,
@@ -137,6 +163,20 @@ GoRouter buildRouter({
     ),
   ],
 );
+
+/// The scope named by `?scope=` (this lesson when it is missing), or null when
+/// it is unknown or a period has no `until` date.
+SeriesScope? _rescheduleScope(GoRouterState state) {
+  final wire = state.uri.queryParameters['scope'];
+  final scope = wire == null
+      ? SeriesScope.thisLesson
+      : SeriesScope.values.where((s) => s.wire == wire).firstOrNull;
+  if (scope == SeriesScope.until &&
+      (state.uri.queryParameters['until'] ?? '').isEmpty) {
+    return null;
+  }
+  return scope;
+}
 
 /// The tab named by `?tab=` (0 to 4), Home when it is missing or wrong.
 int _tabParam(GoRouterState state) {
