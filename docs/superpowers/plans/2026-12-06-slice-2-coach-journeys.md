@@ -54,8 +54,8 @@ Joshua answered every question in the first version of this plan, and then the f
 The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 2026" above). The second below came up in the Task 2 review and is still open.
 
 1. ~~Lesson links for a held time more than 4 weeks ahead.~~ Decided: option (b), the coach can skip a future series week (Task 4c).
-3. **A series request that clashes with another active series for only a few weeks** (the other series was moved for a period onto this time). Today the whole request is refused (`held_by_series`), as the plan says. **Recommended:** keep it; the coach can accept once the period ends, or move the other series' weeks. Or the clashing weeks could be skipped like taken weeks.
 2. **A lesson whose price is S$0** (a S$0 rate, or a 100% promo code later) **cancelled for weather, or by the student before the window.** The rules as written give the lesson's length back as credit and, inside the window, allow a waiver, so the cancel sheet says "Priya isn't charged and gets 1 h of credit to book with you again." **Recommended:** no: a free lesson stays free, with no credit back and nothing to waive. If Joshua agrees, `Cancellations::Rules` (and so `Waivable`) changes, not just the wording.
+3. **A series request that clashes with another active series for only a few weeks** (the other series was moved for a period onto this time). Today the whole request is refused (`held_by_series`), as the plan says. **Recommended:** keep it; the coach can accept once the period ends, or move the other series' weeks. Or the clashing weeks could be skipped like taken weeks.
 
 ## Calls made in this plan (open to Joshua's correction)
 
