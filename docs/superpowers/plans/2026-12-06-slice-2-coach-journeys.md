@@ -291,6 +291,13 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   "Skip Sat 19 Dec". "Cancel" is always last in the action bar (LessonActionBar spec); a series lesson can now show 5
   actions, to check at phone width. Later: the picker parsers accept a missing `next_free`/`button` (the week picker
   needs that) for the 7-day picker too; a taken week's name is read from the API's line.
+- Task 19 (39707dc, 68f8fa7; 292 mobile tests; approved). `showCancelSheet` (reasons Weather, The student asked, Other
+  for both scopes, as the backend allows: open questions 5 and 7 are still open), `CancellationPreview`, `HcStepper`,
+  `WaiveSection` over the API's `waiver.options` (inline on a charged cancellation, a sheet from "Give credit back"
+  otherwise). The button at the amount already given reads "Change to 35 min", disabled. A preview that fails shows
+  "Couldn't load what happens." (or the API's message) and "Try again"; Riverpod 3's automatic retry is off for that
+  provider (other providers keep it: decide app-wide later). The "What happens" lines share one icon: the API sends
+  no line kinds, the board draws one per line.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
