@@ -20,6 +20,20 @@ class User {
   bool get isCoach => roles.contains('coach');
 }
 
+/// Google sign-in found an existing HiCoach login with this email that Google
+/// does not vouch for: the person enters that login's password once, and the
+/// same Google [idToken] is sent again with it. The token is only kept in
+/// memory.
+class GooglePasswordNeeded implements Exception {
+  const GooglePasswordNeeded({required this.email, required this.idToken});
+
+  final String email;
+  final String idToken;
+
+  @override
+  String toString() => 'GooglePasswordNeeded($email)';
+}
+
 sealed class SessionState {
   const SessionState();
 }
@@ -106,13 +120,32 @@ class SessionController extends Notifier<SessionState> {
     {'email': email.trim(), 'password': password},
   );
 
-  /// Returns false when the person cancelled the Google sheet.
+  /// Returns false when the person cancelled the Google sheet. Throws
+  /// [GooglePasswordNeeded] when the existing login's password is needed
+  /// first (see [linkGoogleWithPassword]); other failures throw [ApiError].
   Future<bool> signInWithGoogle() async {
     final idToken = await ref.read(socialSignInProvider).googleIdToken();
     if (idToken == null) return false;
-    await _signIn('/api/v1/sessions/google', {'id_token': idToken});
+    try {
+      await _signIn('/api/v1/sessions/google', {'id_token': idToken});
+    } on ApiError catch (e) {
+      final email = e.details['email'];
+      if (e.code == 'password_needed' && email is String) {
+        throw GooglePasswordNeeded(email: email, idToken: idToken);
+      }
+      rethrow;
+    }
     return true;
   }
+
+  /// Sends the Google token again with the existing login's password, which
+  /// links Google to it and signs in. Throws [ApiError] (`invalid_login` for a
+  /// wrong password). The password is never logged.
+  Future<void> linkGoogleWithPassword(String idToken, String password) =>
+      _signIn('/api/v1/sessions/google', {
+        'id_token': idToken,
+        'password': password,
+      });
 
   /// Returns false when the person cancelled the Apple sheet.
   Future<bool> signInWithApple() async {

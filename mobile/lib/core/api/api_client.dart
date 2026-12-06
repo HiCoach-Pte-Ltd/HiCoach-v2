@@ -91,6 +91,7 @@ class ApiClient {
           error['code'] as String,
           error['message'] as String,
           status,
+          details: error,
         );
       }
     }

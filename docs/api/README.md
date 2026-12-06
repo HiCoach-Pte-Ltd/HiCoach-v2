@@ -20,7 +20,7 @@ Every error, from every endpoint, has this shape:
 { "error": { "code": "invalid_login", "message": "Email or password is not right." } }
 ```
 
-Match on `code`; `message` is for people and can change.
+Match on `code`; `message` is for people and can change. A few errors carry one extra field inside `error`, named in the endpoint's section (for example `email` on `password_needed`).
 
 | Status | code | When |
 |---|---|---|
@@ -30,6 +30,8 @@ Match on `code`; `message` is for people and can change.
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
 | 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint) |
+| 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
+| 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from` |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
@@ -49,9 +51,23 @@ Body: `{"email": "...", "password": "..."}` (email is matched ignoring case and 
 
 ### POST /api/v1/sessions/google
 
-Body: `{"id_token": "<Google ID token>"}`
+Body: `{"id_token": "<Google ID token>", "password": "<optional>"}`
 
-`201` `{"token": "...", "user": {...}}`. The first time creates the user (no role); after that it finds them. If the Google email matches an existing email login, it is the same user. `401 invalid_token` if the token is not signed by Google, is expired, is for a different app, or has an unverified email.
+`201` `{"token": "...", "user": {...}}`. The first time creates the user (no role); after that it finds them. `401 invalid_token` if the token is not signed by Google, is expired, is for a different app, or has an unverified email.
+
+When no login has this Google account yet but an existing login has its email, Google is linked to that login (the same user from then on) only when Google vouches for the inbox: a `gmail.com` or `googlemail.com` address (any case), or a Google Workspace account (the token has an `hd` claim). Otherwise:
+
+- the existing login has no password (made with Apple): `409 sign_in_another_way`; nothing is linked, and the person signs in the way they did before;
+- no `password` sent: `409` with the account's email inside `error`; nothing is linked:
+
+  ```json
+  { "error": { "code": "password_needed", "message": "This email already has a HiCoach account. Enter its password once to sign in with Google from now on.", "email": "daniel@example.sg" } }
+  ```
+
+- `password` sent and right: Google is linked and the answer is the usual `201`; later Google sign-ins need no password;
+- `password` wrong: `401 invalid_login`, the same answer and the same check as `POST /api/v1/sessions`; nothing is linked.
+
+`password` is ignored in every other case.
 
 ### POST /api/v1/sessions/apple
 

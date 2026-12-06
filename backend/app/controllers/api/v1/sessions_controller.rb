@@ -9,6 +9,15 @@ module Api
       rescue_from Identity::ProviderUnavailable do
         render_error :service_unavailable, "provider_unavailable", "Sign-in with that provider is unavailable right now. Try again shortly."
       end
+      rescue_from Identity::SocialLogin::PasswordNeeded do |e|
+        render json: { error: { code: "password_needed",
+                                message: "This email already has a HiCoach account. Enter its password once to sign in with Google from now on.",
+                                email: e.email } }, status: :conflict
+      end
+      rescue_from Identity::SocialLogin::SignInAnotherWay do
+        render_error :conflict, "sign_in_another_way", "This email already has a HiCoach account. Sign in the way you did before."
+      end
+      rescue_from(Identity::SocialLogin::WrongPassword) { render_invalid_login }
 
       def create
         user = Identity::PasswordLogin.call(email: params[:email], password: params[:password])
@@ -18,7 +27,8 @@ module Api
       end
 
       def google
-        render_signed_in Identity::SocialLogin.google(Identity::GoogleToken.verify(params.require(:id_token)))
+        claims = Identity::GoogleToken.verify(params.require(:id_token))
+        render_signed_in Identity::SocialLogin.google(claims, password: params[:password])
       end
 
       def apple

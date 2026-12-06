@@ -295,18 +295,18 @@ compares earned so far, after the fee; the fee is rounded up to the cent per pay
    Cancelled are paged lists); Week is the default; tapping Day/Week returns to Upcoming; tapping a day in
    the four-week grid opens Day view; a holiday spanning two weeks is listed once, in its first week; Day
    view also shows that day's holiday and busy rows.
-4. Google sign-in links to an existing email-and-password account whenever Google says the email is
-   verified. Google advises relying on that only for Gmail or Workspace addresses. Keep it, limit
-   automatic linking to Gmail/Workspace, or ask for the password first?
-   Recommendation sent 6 Dec, awaiting Joshua: link automatically only for gmail.com/googlemail.com or a
-   Workspace account (Google's `hd` claim); for any other address, ask for the HiCoach password once
-   before linking.
+4. **Answered 6 Dec, built in F4.** Google links to an existing login automatically only for
+   gmail.com/googlemail.com or a Workspace account (`hd`); otherwise it asks for that login's password once
+   (`409 password_needed`); a login with no password (Apple) is not linked (`409 sign_in_another_way`).
 5. **Built in F1**: `Fees` raises 1–103 cents to the S$1.04 minimum and charges nothing (no fee) at S$0;
    a confirmed S$0 lesson adds S$0 to "expected". Open: may a coach set a S$0 price (free trial) or a price
    under S$1.04 (the student pays S$1.04, the coach receives 1 cent)? Decide before lesson creation.
 6. For the Cloud Run deploy task (before any public deploy): rate limiting on the sign-in endpoints,
    boot-time checks for the required environment variables, timeouts on Apple and Google key fetches,
    and pruning of expired sign-in tokens.
+7. Copy in no design (F4): the "Enter your HiCoach password" screen ("{email} already has a HiCoach
+   account. Enter its password once to sign in with Google from now on.", password field, "Continue");
+   a wrong password reuses "That email and password don't match."; `sign_in_another_way` shows the API's message.
 
 ## 8. What Joshua must supply (never commit these)
 

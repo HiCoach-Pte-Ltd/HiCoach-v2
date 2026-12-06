@@ -1,7 +1,10 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart'
-    show AutofillHints, FilledButton, TextField, TextInputType;
+    show AutofillHints, BackButton, FilledButton, TextField, TextInputType;
 import 'package:hi_coach/core/auth/session_controller.dart';
 
 import '../../support/fake_api.dart';
@@ -302,5 +305,179 @@ void main() {
       expect(app.adapter.requests, isEmpty);
       expect(find.text('Continue with Google'), findsOneWidget);
     });
+  });
+
+  group('Google linking to an existing account', () {
+    const neededMessage =
+        'This email already has a HiCoach account. Enter its password once '
+        'to sign in with Google from now on.';
+
+    /// Google answers password_needed without a password, else [withPassword].
+    FutureOr<ResponseBody> Function(RequestOptions) googleReply(
+      FutureOr<ResponseBody> Function() withPassword,
+    ) => (o) {
+      if (o.path != '/api/v1/sessions/google') {
+        return errorReply(404, 'not_found');
+      }
+      final body = o.data as Map<String, dynamic>;
+      if (!body.containsKey('password')) {
+        return jsonReply(409, {
+          'error': {
+            'code': 'password_needed',
+            'message': neededMessage,
+            'email': 'daniel@example.sg',
+          },
+        });
+      }
+      return withPassword();
+    };
+
+    Future<void> openPasswordScreen(WidgetTester t, TestApp app) async {
+      await app.pump(t);
+      await t.tap(find.text('Continue with Google'));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> enterPassword(WidgetTester t, String password) async {
+      await t.enterText(find.byType(TextField), password);
+      await t.pump();
+    }
+
+    FilledButton continueButton(WidgetTester t) =>
+        t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'));
+
+    testOn(
+      TargetPlatform.iOS,
+      'password_needed opens the password screen with the email',
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => jsonReply(201, sessionJson())),
+        );
+        await openPasswordScreen(t, app);
+        expect(find.text('Enter your HiCoach password'), findsOneWidget);
+        expect(
+          find.text(
+            'daniel@example.sg already has a HiCoach account. Enter its '
+            'password once to sign in with Google from now on.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Password'), findsOneWidget);
+        expect(t.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+        expect(continueButton(t).onPressed, isNull, reason: 'no password yet');
+        expect(await app.tokens.read(), isNull);
+      },
+    );
+
+    testOn(
+      TargetPlatform.iOS,
+      'Continue sends the same token with the password and signs in',
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => jsonReply(201, sessionJson())),
+        );
+        await openPasswordScreen(t, app);
+        await enterPassword(t, 'correct-horse');
+        await t.tap(find.text('Continue'));
+        await t.pumpAndSettle();
+
+        final sent = app.requestsTo('POST', '/api/v1/sessions/google').toList();
+        expect(sent.length, 2);
+        expect(sent.first.data, {'id_token': 'google-id-token'});
+        expect(sent.last.data, {
+          'id_token': 'google-id-token',
+          'password': 'correct-horse',
+        });
+        expect(await app.tokens.read(), 'new-token');
+        expect(find.text('Home'), findsOneWidget);
+      },
+    );
+
+    testOn(
+      TargetPlatform.iOS,
+      'a wrong password shows the email sign-in message and stays',
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => errorReply(401, 'invalid_login')),
+        );
+        await openPasswordScreen(t, app);
+        await enterPassword(t, 'nope');
+        await t.tap(find.text('Continue'));
+        await t.pumpAndSettle();
+
+        expect(
+          find.text("That email and password don't match."),
+          findsOneWidget,
+        );
+        expect(find.text('Enter your HiCoach password'), findsOneWidget);
+        expect(continueButton(t).onPressed, isNotNull);
+        expect(await app.tokens.read(), isNull);
+        expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
+      },
+    );
+
+    testOn(TargetPlatform.iOS, 'other errors show the generic message', (
+      t,
+    ) async {
+      final app = TestApp(reply: googleReply(() => errorReply(500, 'boom')));
+      await openPasswordScreen(t, app);
+      await enterPassword(t, 'pw');
+      await t.tap(find.text('Continue'));
+      await t.pumpAndSettle();
+      expect(find.text('Something went wrong. Try again.'), findsOneWidget);
+    });
+
+    testOn(TargetPlatform.iOS, 'Continue is disabled while sending', (t) async {
+      final answer = Completer<ResponseBody>();
+      final app = TestApp(reply: googleReply(() => answer.future));
+      await openPasswordScreen(t, app);
+      await enterPassword(t, 'correct-horse');
+      await t.tap(find.text('Continue'));
+      await t.pump();
+
+      expect(continueButton(t).onPressed, isNull);
+      expect(t.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      await t.tap(find.text('Continue'));
+      await t.pump();
+
+      answer.complete(jsonReply(201, sessionJson()));
+      await t.pumpAndSettle();
+      expect(find.text('Home'), findsOneWidget);
+      // The first Google try, then one send with the password: the tap while
+      // sending sent nothing.
+      expect(app.requestsTo('POST', '/api/v1/sessions/google').length, 2);
+    });
+
+    testOn(TargetPlatform.iOS, 'back returns to Sign in', (t) async {
+      final app = TestApp(
+        reply: googleReply(() => jsonReply(201, sessionJson())),
+      );
+      await openPasswordScreen(t, app);
+      await t.tap(find.byType(BackButton));
+      await t.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Enter your HiCoach password'), findsNothing);
+    });
+
+    testOn(
+      TargetPlatform.iOS,
+      'sign_in_another_way shows the API message on Sign in',
+      (t) async {
+        const message =
+            'This email already has a HiCoach account. Sign in the way you '
+            'did before.';
+        final app = TestApp(
+          reply: (_) => jsonReply(409, {
+            'error': {'code': 'sign_in_another_way', 'message': message},
+          }),
+        );
+        await app.pump(t);
+        await t.tap(find.text('Continue with Google'));
+        await t.pumpAndSettle();
+        expect(find.text(message), findsOneWidget);
+        expect(find.text('Enter your HiCoach password'), findsNothing);
+        expect(await app.tokens.read(), isNull);
+      },
+    );
   });
 }

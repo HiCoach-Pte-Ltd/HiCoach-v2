@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/session_controller.dart';
 import '../features/auth/email_sign_in_screen.dart';
+import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
@@ -15,6 +16,9 @@ abstract final class Routes {
   static const starting = '/starting';
   static const signIn = '/sign-in';
   static const signInEmail = '/sign-in/email';
+
+  /// Takes a [GooglePasswordNeeded] as `extra`.
+  static const signInGooglePassword = '/sign-in/google-password';
   static const holding = '/coach-setup';
   static const home = '/home';
   static const schedule = '/schedule';
@@ -37,7 +41,12 @@ abstract final class Routes {
 }
 
 /// Screens a signed-in person never sees.
-const _signedOutOnly = {Routes.starting, Routes.signIn, Routes.signInEmail};
+const _signedOutOnly = {
+  Routes.starting,
+  Routes.signIn,
+  Routes.signInEmail,
+  Routes.signInGooglePassword,
+};
 
 /// The router, driven by who is signed in: signed out goes to Sign in, a coach
 /// to Home, anyone else to the holding screen.
@@ -67,6 +76,15 @@ GoRouter buildRouter({
     GoRoute(
       path: Routes.signInEmail,
       builder: (_, _) => const EmailSignInScreen(),
+    ),
+    GoRoute(
+      path: Routes.signInGooglePassword,
+      // Without the pending Google sign-in (e.g. a restored route) there is
+      // nothing to link: show Sign in.
+      redirect: (_, state) =>
+          state.extra is GooglePasswordNeeded ? null : Routes.signIn,
+      builder: (_, state) =>
+          GooglePasswordScreen(pending: state.extra! as GooglePasswordNeeded),
     ),
     GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
     GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
@@ -111,7 +129,9 @@ String? _redirect(SessionState session, String path) {
   return switch (session) {
     Restoring() || RestoreFailed() => to(Routes.starting),
     SignedOut() =>
-      path == Routes.signIn || path == Routes.signInEmail
+      path == Routes.signIn ||
+              path == Routes.signInEmail ||
+              path == Routes.signInGooglePassword
           ? null
           : Routes.signIn,
     SignedIn(:final user) when !user.isCoach => to(Routes.holding),

@@ -53,14 +53,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     });
     final session = ref.read(sessionControllerProvider.notifier);
     String? message;
+    GooglePasswordNeeded? passwordNeeded;
     try {
       if (provider == _Provider.google) {
         await session.signInWithGoogle();
       } else {
         await session.signInWithApple();
       }
+    } on GooglePasswordNeeded catch (e) {
+      passwordNeeded = e;
     } on ApiError catch (e) {
       message = switch (e.code) {
+        'sign_in_another_way' => e.message,
         'provider_unavailable' =>
           "$name sign-in isn't available right now. Try again in a minute.",
         'invalid_token' => "$name sign-in didn't work. Try again.",
@@ -77,6 +81,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       _busy = false;
       _message = message;
     });
+    if (passwordNeeded != null) {
+      await context.push(Routes.signInGooglePassword, extra: passwordNeeded);
+    }
   }
 
   @override

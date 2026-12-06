@@ -25,7 +25,11 @@ class Identity::GoogleTokenTest < ActiveSupport::TestCase
   end
 
   test "accepts a token whose audience is one of GOOGLE_CLIENT_IDS" do
-    assert_equal({ uid: "g-123", email: "a@gmail.com", name: "A Coach" }, verify(token))
+    assert_equal({ uid: "g-123", email: "a@gmail.com", name: "A Coach", hd: nil }, verify(token))
+  end
+
+  test "returns the Google Workspace domain (hd) when the token has one" do
+    assert_equal "example.sg", verify(token("email" => "a@example.sg", "hd" => "example.sg"))[:hd]
   end
 
   test "rejects a token whose audience is not in GOOGLE_CLIENT_IDS" do
