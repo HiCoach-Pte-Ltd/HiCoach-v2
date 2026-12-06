@@ -1,0 +1,27 @@
+require "test_helper"
+require "fugit"
+require "minitest/mock"
+
+class LapseRequestsJobTest < ActiveJob::TestCase
+  test "lapses what is past its answer deadline at the time it runs" do
+    travel_to(t("2026-12-15 17:00")) { LapseRequestsJob.perform_now }
+    assert_equal "cancelled", lessons(:james_wu_request).reload.status
+    assert_equal "lapsed", reschedule_requests(:alex_moves_sunday).reload.status
+    assert_equal "waiting_for_coach", recurring_series(:sarah_koh_wednesdays).reload.status
+  end
+
+  test "a minute earlier nothing has lapsed for the 6:00 pm booking" do
+    travel_to(t("2026-12-15 16:59")) { LapseRequestsJob.perform_now }
+    assert_equal "waiting_for_coach", lessons(:james_wu_request).reload.status
+  end
+
+  test "runs every minute in development and production" do
+    config = YAML.load_file(Rails.root.join("config/recurring.yml"))
+    %w[development production].each do |env|
+      task = config.fetch(env).fetch("lapse_requests")
+      assert_equal "LapseRequestsJob", task["class"]
+      next_run = Fugit.parse(task["schedule"]).next_time(t("2026-12-15 16:59:30")).to_t
+      assert_equal t("2026-12-15 17:00"), next_run.in_time_zone
+    end
+  end
+end
