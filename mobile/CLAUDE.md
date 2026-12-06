@@ -20,7 +20,7 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   deep links, shared widgets.
 - `lib/features/<feature>/` – one folder per feature, holding its screens, widgets and
   state: `auth`, `home`, `schedule`, `coaches`, `booking`, `payments`, `credits`, `chat`, `calendar`,
-  `insights`, `parents`.
+  `insights`, `parents`, `lesson`, `holiday`.
 - `test/` – tests mirror the `lib/` structure.
 
 ## Rules

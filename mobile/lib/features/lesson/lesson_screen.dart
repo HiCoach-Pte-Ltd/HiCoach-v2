@@ -1,0 +1,637 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/format/sg_format.dart';
+import '../../core/widgets/avatar.dart';
+import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/lesson_action_bar.dart';
+import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/list_row.dart';
+import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/status_chip.dart';
+import 'lesson_controller.dart';
+import 'lesson_details.dart';
+
+/// What a lesson action says while its journey is built later. Keyed by the
+/// action's code; the routes `Routes.lessonLater` use it.
+String lessonLaterMessage(String action) {
+  final what = switch (action) {
+    'message' => 'Messaging',
+    'reschedule' => 'Rescheduling',
+    'report_weather' => 'Reporting weather',
+    'cancel' => 'Cancelling a lesson',
+    'waive' => 'Giving credit back',
+    _ => 'This',
+  };
+  return '$what is coming in a later update.';
+}
+
+/// One lesson of the coach (design/canvas/project/Lesson-details,
+/// Reschedule-sent, Reschedule-accepted and Late-cancel-waive). Shows what the
+/// API returns; the sentences about money and credit come ready-made.
+class LessonScreen extends ConsumerWidget {
+  const LessonScreen({super.key, required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final lesson = ref.watch(lessonDetailsProvider(id));
+    final details = lesson.value;
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const _Header(),
+            Expanded(
+              child: details != null
+                  ? _Body(details: details)
+                  : lesson.hasError && !_isSignOut(lesson.error)
+                  ? _Failed(
+                      onRetry: () => ref.invalidate(lessonDetailsProvider(id)),
+                    )
+                  : Center(
+                      child: CircularProgressIndicator(color: c.emerald500),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
+
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space8,
+        HiCoachShape.space4,
+        HiCoachShape.space8,
+        0,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 48,
+            child: IconButton(
+              tooltip: 'Back',
+              onPressed: () => context.canPop()
+                  ? context.pop()
+                  : context.go(Routes.schedule),
+              icon: Icon(Icons.chevron_left, color: c.ink),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              'Lesson',
+              textAlign: TextAlign.center,
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+          ),
+          const SizedBox(width: 48),
+        ],
+      ),
+    );
+  }
+}
+
+class _Failed extends StatelessWidget {
+  const _Failed({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(HiCoachShape.margin),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              "Couldn't load this lesson.",
+              textAlign: TextAlign.center,
+              style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
+            ),
+            const SizedBox(height: HiCoachShape.space16),
+            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
+
+/// "Sat 12 Dec, 11:00 am to 12:00 pm".
+String _range(DateTime start, DateTime end) {
+  final s = SgFormat.toSingapore(start);
+  final e = SgFormat.toSingapore(end);
+  final sameDay = s.year == e.year && s.month == e.month && s.day == e.day;
+  final until = sameDay
+      ? SgFormat.time(e)
+      : '${SgFormat.day(e)}, ${SgFormat.time(e)}';
+  return '${SgFormat.day(s)}, ${SgFormat.time(s)} to $until';
+}
+
+String _dayAndTime(DateTime instant) {
+  final s = SgFormat.toSingapore(instant);
+  return '${SgFormat.day(s)}, ${SgFormat.time(s)}';
+}
+
+class _Body extends ConsumerWidget {
+  const _Body({required this.details});
+
+  final LessonDetails details;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final card = details.card;
+    final reschedule = details.reschedule;
+    final now = ref.watch(clockProvider)();
+    // The person the lesson is for (who pays, else the learner), by first name.
+    final student = _firstName(card.payerName ?? card.learnerName);
+    final waiting = reschedule?.status == RescheduleStatus.waiting;
+    final sent = waiting && reschedule!.requestedBy == RescheduleBy.coach;
+    // Fresh news only: once the lesson has started the banner is old.
+    final accepted =
+        reschedule?.status == RescheduleStatus.accepted &&
+        reschedule!.requestedBy == RescheduleBy.coach &&
+        card.startsAt.isAfter(now);
+
+    final banner = sent
+        ? (Icons.send_outlined, 'Request sent to $student')
+        : accepted
+        ? (
+            Icons.check_circle_outline,
+            "$student accepted. ${_firstName(card.learnerName)}'s lesson has "
+                'moved.',
+          )
+        : null;
+
+    final actions = HcLessonActionBar(
+      actions: [for (final a in details.actions) _action(context, a)],
+    );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        HiCoachShape.space8,
+        HiCoachShape.space20,
+        HiCoachShape.space24,
+      ),
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: HiCoachShape.space16,
+          children: [
+            if (banner != null) _Banner(icon: banner.$1, text: banner.$2),
+            _Title(details: details),
+            if (!waiting) actions,
+            if (waiting) _Proposal(reschedule: reschedule!, student: student),
+            _Facts(
+              details: details,
+              now: now,
+              student: student,
+              waiting: waiting,
+            ),
+            if (reschedule != null &&
+                reschedule.status == RescheduleStatus.accepted &&
+                reschedule.lines.isNotEmpty)
+              _WhatChanged(lines: reschedule.lines),
+            if (waiting) actions,
+            _Notes(notes: details.notes, student: student),
+          ],
+        ),
+      ],
+    );
+  }
+
+  HcLessonAction _action(BuildContext context, LessonAction a) {
+    final (icon, label) = switch (a) {
+      LessonAction.reschedule => (Icons.edit_calendar_outlined, 'Reschedule'),
+      LessonAction.message => (Icons.chat_bubble_outline, 'Message'),
+      LessonAction.reportWeather => (Icons.cloud_outlined, 'Report weather'),
+      LessonAction.cancel => (Icons.cancel_outlined, 'Cancel'),
+      LessonAction.waive => (Icons.undo, 'Give credit back'),
+    };
+    return HcLessonAction(
+      icon: icon,
+      label: label,
+      danger: a == LessonAction.cancel,
+      // Until the journeys land (Tasks 17, 19, 20) every action opens the
+      // coming-later screen. `push`, so Back returns to the lesson.
+      onTap: () => context.push(Routes.lessonLater(details.card.id, a.wire)),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+          horizontal: HiCoachShape.space12,
+          vertical: 10,
+        ),
+        decoration: BoxDecoration(
+          color: c.paper2,
+          border: Border.all(color: c.line),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+        ),
+        child: Row(
+          spacing: HiCoachShape.space8,
+          children: [
+            ExcludeSemantics(child: Icon(icon, size: 18, color: c.emerald700)),
+            Expanded(
+              child: Text(
+                text,
+                style: HiCoachText.label.copyWith(color: c.ink),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title({required this.details});
+
+  final LessonDetails details;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = details.card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space8,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            details.title,
+            style: HiCoachText.title1.copyWith(color: context.colors.ink),
+          ),
+        ),
+        Wrap(
+          spacing: HiCoachShape.space12,
+          runSpacing: HiCoachShape.space8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            HcStatusChip.forLesson(card),
+            if (card.series != null)
+              HcSeriesMark(weekday: card.series!.weekday),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The new time the coach asked for (or the student asked for), as a dashed
+/// Emerald 50 card, with the backend's lines under it.
+class _Proposal extends StatelessWidget {
+  const _Proposal({required this.reschedule, required this.student});
+
+  final RescheduleInfo reschedule;
+  final String student;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final lines = reschedule.lines;
+    final byCoach = reschedule.requestedBy == RescheduleBy.coach;
+    final radius = BorderRadius.circular(HiCoachShape.radiusLg);
+    return Semantics(
+      container: true,
+      label:
+          'New time ${_range(reschedule.newStartsAt, reschedule.newEndsAt)}, '
+          'waiting for $student',
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: c.emerald50, borderRadius: radius),
+        child: CustomPaint(
+          foregroundPainter: HcDashedBorderPainter(
+            color: c.emerald700,
+            radius: radius,
+          ),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(HiCoachShape.space16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space8,
+              children: [
+                HcEyebrow(
+                  byCoach
+                      ? 'New time you asked for'
+                      : 'New time $student asked for',
+                ),
+                Row(
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.edit_calendar_outlined,
+                        size: 20,
+                        color: c.emerald700,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        _range(reschedule.newStartsAt, reschedule.newEndsAt),
+                        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                      ),
+                    ),
+                  ],
+                ),
+                for (var i = 0; i < lines.length; i++)
+                  Text(
+                    lines[i],
+                    style:
+                        (i == lines.length - 1 && lines.length > 2
+                                ? HiCoachText.caption.copyWith(color: c.grey)
+                                : HiCoachText.label.copyWith(color: c.ink))
+                            .copyWith(
+                              fontWeight: i == 0 ? FontWeight.w600 : null,
+                            ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// When, Student, Place, what happened, and Price and payment.
+class _Facts extends StatelessWidget {
+  const _Facts({
+    required this.details,
+    required this.now,
+    required this.student,
+    required this.waiting,
+  });
+
+  final LessonDetails details;
+  final DateTime now;
+  final String student;
+  final bool waiting;
+
+  /// "James cancelled at 8:30 am today".
+  String _cancelledLine(CancellationInfo c) {
+    final at = SgFormat.toSingapore(c.cancelledAt);
+    final today = SgFormat.toSingapore(now);
+    final day = DateTime.utc(at.year, at.month, at.day);
+    final days = DateTime.utc(
+      today.year,
+      today.month,
+      today.day,
+    ).difference(day).inDays;
+    final when = switch (days) {
+      0 => 'today',
+      1 => 'yesterday',
+      _ => 'on ${SgFormat.day(at)}',
+    };
+    final who = switch (c.cancelledBy) {
+      'student' => '$student cancelled',
+      'coach' => 'You cancelled',
+      _ => 'Cancelled',
+    };
+    return '$who at ${SgFormat.time(at)} $when';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final card = details.card;
+    final cancellation = details.cancellation;
+    final weather = details.weather;
+    final moved = details.originalStartsAt != null
+        ? 'Moved from ${_dayAndTime(details.originalStartsAt!)}'
+        : null;
+    final booker = switch (details.courtBooker) {
+      CourtBooker.student => '$student books the court',
+      CourtBooker.coach => 'You book the court',
+      null => null,
+    };
+    final place = card.locationName;
+    final payment = details.paymentLine;
+    final waived = cancellation?.waivedLine ?? weather?.waivedLine;
+    return HcList(
+      children: [
+        HcListRow(
+          icon: Icons.calendar_today_outlined,
+          caption: waiting ? 'Booked time' : 'When',
+          title: _range(card.startsAt, card.endsAt),
+          sub: moved,
+        ),
+        HcListRow(
+          lead: HcAvatar(name: card.learnerName, photoUrl: null),
+          caption: 'Student',
+          title: card.whoLabel,
+        ),
+        if (place != null)
+          HcListRow(
+            icon: Icons.place_outlined,
+            caption: 'Place',
+            title: place,
+            sub: booker,
+          ),
+        if (cancellation != null)
+          HcListRow(
+            icon: Icons.cancel_outlined,
+            caption: 'Cancelled',
+            title: _cancelledLine(cancellation),
+            sub:
+                cancellation.insideWindow &&
+                    cancellation.cancelledBy == 'student'
+                ? 'Inside your ${cancellation.windowHours}-hour cancellation window'
+                : null,
+          ),
+        if (weather != null)
+          HcListRow(
+            icon: Icons.cloud_outlined,
+            caption: 'Weather',
+            title: weather.line,
+          ),
+        if (payment != null)
+          HcListRow(
+            icon: Icons.account_balance_wallet_outlined,
+            caption: 'Price and payment',
+            title: payment,
+          ),
+        if (waived != null)
+          HcListRow(
+            icon: Icons.undo,
+            caption: 'Credit given back',
+            title: waived,
+          ),
+      ],
+    );
+  }
+}
+
+class _WhatChanged extends StatelessWidget {
+  const _WhatChanged({required this.lines});
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space8,
+      children: [
+        const HcEyebrow('What changed'),
+        HcList(
+          children: [
+            for (final line in lines)
+              HcListRow(icon: Icons.repeat, title: line),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Notes extends StatelessWidget {
+  const _Notes({required this.notes, required this.student});
+
+  final LessonNotes notes;
+  final String student;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[
+      if (notes.private != null)
+        _NoteRow(
+          icon: Icons.lock_outline,
+          who: 'Your private note',
+          who2: 'Only you see this',
+          text: notes.private!,
+        ),
+      if (notes.forStudent != null)
+        _NoteRow(
+          icon: Icons.chat_bubble_outline_rounded,
+          who: 'Note for $student',
+          who2: '$student sees this',
+          text: notes.forStudent!,
+        ),
+      if (notes.fromStudent != null)
+        _NoteRow(
+          icon: Icons.chat_bubble_outline,
+          who: "$student's note",
+          who2: 'From $student',
+          text: notes.fromStudent!,
+        ),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space8,
+      children: [
+        const HcEyebrow('Notes'),
+        HcList(children: rows),
+      ],
+    );
+  }
+}
+
+class _NoteRow extends StatelessWidget {
+  const _NoteRow({
+    required this.icon,
+    required this.who,
+    required this.who2,
+    required this.text,
+  });
+
+  final IconData icon;
+  final String who;
+  final String who2;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(
+          horizontal: HiCoachShape.space16,
+          vertical: HiCoachShape.space12,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: c.emerald50,
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
+              ),
+              child: ExcludeSemantics(
+                child: Icon(icon, size: 22, color: c.emerald700),
+              ),
+            ),
+            const SizedBox(width: HiCoachShape.space12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      Text(
+                        who,
+                        style: HiCoachText.caption.copyWith(
+                          color: c.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        who2,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                    ],
+                  ),
+                  Text(text, style: HiCoachText.label.copyWith(color: c.ink)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

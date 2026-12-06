@@ -89,7 +89,10 @@ class DayView extends StatelessWidget {
         ],
         for (var i = 0; i < lessons.length; i++) ...[
           if (i > 0) const SizedBox(height: HiCoachShape.space8),
-          HcLessonCard(lesson: lessons[i]),
+          HcLessonCard(
+            lesson: lessons[i],
+            onTap: () => context.push(Routes.lesson(lessons[i].id)),
+          ),
         ],
         if (lessons.isEmpty)
           Column(

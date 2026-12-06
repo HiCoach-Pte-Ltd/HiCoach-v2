@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:hi_coach/core/models/lesson_card.dart';
 import 'package:hi_coach/features/home/home_summary.dart';
+import 'package:hi_coach/features/lesson/lesson_details.dart';
 
 /// Reads `docs/api/examples/NAME.json`. Tests run from `mobile/`; CI checks out
 /// the whole repo, so the docs folder is one level up.
@@ -16,6 +17,9 @@ List<LessonCard> parseExample(String name, Object? json) {
   switch (name) {
     case 'coach_home':
       return HomeSummary.fromJson(body).lessons;
+    case 'coach_lesson':
+    case 'coach_lesson_cancelled_late':
+      return [LessonDetails.fromJson(body).card];
     case 'coach_schedule':
     case 'coach_lessons':
       return _cards(body['lessons']);

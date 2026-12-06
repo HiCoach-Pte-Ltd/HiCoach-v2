@@ -10,6 +10,7 @@ import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/home/coming_later_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/lesson/lesson_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 
 abstract final class Routes {
@@ -30,6 +31,14 @@ abstract final class Routes {
   /// routes change when the journeys land. `tab` is the tab to keep lit.
   static const lessonLink = '/lesson-link';
   static const invite = '/invite';
+
+  /// One lesson's details (Home, Schedule and Requests open it with `push`,
+  /// so Back returns to where the coach was).
+  static String lesson(String id) => '/lessons/$id';
+
+  /// The coming-later page for a lesson action whose journey is built later
+  /// ([action] is the API's action code, e.g. `message`). Open it with `push`.
+  static String lessonLater(String id, String action) => '/lessons/$id/$action';
 
   static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
   static String inviteFrom(int tab) => '$invite?tab=$tab';
@@ -109,6 +118,17 @@ GoRouter buildRouter({
       builder: (_, state) => ComingLaterScreen(
         tabIndex: _tabParam(state),
         message: 'Inviting students is coming in a later update.',
+      ),
+    ),
+    GoRoute(
+      path: '/lessons/:id',
+      builder: (_, state) => LessonScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/lessons/:id/:action',
+      builder: (_, state) => ComingLaterScreen(
+        tabIndex: 1,
+        message: lessonLaterMessage(state.pathParameters['action']!),
       ),
     ),
     GoRoute(

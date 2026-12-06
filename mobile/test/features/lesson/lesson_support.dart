@@ -1,0 +1,52 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart' show readExample;
+import '../schedule/schedule_support.dart';
+
+export '../schedule/schedule_support.dart'
+    show deepCopy, example, saturdayMorning, testPhone;
+
+/// A signed-in coach whose lesson details answer with [body], or with
+/// [lessonReply] when given. Home and the rest answer as in the schedule tests.
+TestApp lessonApp(
+  Map<String, dynamic> body, {
+  ResponseBody Function(RequestOptions)? lessonReply,
+}) => TestApp(
+  token: 'tok',
+  now: saturdayMorning,
+  reply: (o) {
+    if (o.path.startsWith('/api/v1/coach/lessons/') && o.method == 'GET') {
+      return lessonReply != null ? lessonReply(o) : jsonReply(200, body);
+    }
+    return switch (o.path) {
+      '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+      '/api/v1/coach/home' => jsonReply(200, example('coach_home')),
+      '/api/v1/coach/schedule' => jsonReply(200, example('coach_schedule')),
+      '/api/v1/coach/requests' => jsonReply(200, example('coach_requests')),
+      _ => errorReply(404, 'not_found'),
+    };
+  },
+);
+
+/// Opens the lesson details of [example] (changed by [change]) on top of Home.
+Future<TestApp> pumpLesson(
+  WidgetTester t, {
+  String example = 'coach_lesson',
+  void Function(Map<String, dynamic> json)? change,
+  ResponseBody Function(RequestOptions)? lessonReply,
+}) async {
+  final body = _example(example);
+  change?.call(body);
+  final app = lessonApp(body, lessonReply: lessonReply);
+  await app.pump(t);
+  final id = (body['lesson'] as Map)['id'] as String;
+  app.container.read(routerProvider).push(Routes.lesson(id));
+  await t.pumpAndSettle();
+  return app;
+}
+
+Map<String, dynamic> _example(String name) =>
+    deepCopy(readExample(name)) as Map<String, dynamic>;

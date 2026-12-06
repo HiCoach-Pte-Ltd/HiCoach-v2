@@ -10,6 +10,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/pressable.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/status_chip.dart';
 import 'schedule_models.dart';
@@ -528,46 +529,56 @@ class _LessonRow extends StatelessWidget {
         : SgFormat.day(day);
     final kind = StatusChipKind.forLesson(lesson);
     final place = lesson.locationName;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(
-        horizontal: HiCoachShape.space16,
-        vertical: HiCoachShape.space12,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _DateAndTime(date: date, time: SgFormat.time(start)),
-          const SizedBox(width: HiCoachShape.space12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  lesson.whoLabel,
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
-                if (place != null)
-                  Text(place, style: HiCoachText.label.copyWith(color: c.grey)),
-                if (kind != StatusChipKind.confirmed ||
-                    lesson.series != null) ...[
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: HiCoachShape.space12,
-                    runSpacing: HiCoachShape.space8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (kind != StatusChipKind.confirmed)
-                        HcStatusChip(kind: kind),
-                      if (lesson.series != null)
-                        HcSeriesMark(weekday: lesson.series!.weekday),
-                    ],
-                  ),
-                ],
-              ],
-            ),
+    return HcPressable(
+      onTap: () => context.push(Routes.lesson(lesson.id)),
+      builder: (context, pressed) => Semantics(
+        button: true,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          color: pressed ? c.emerald50 : null,
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
           ),
-        ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _DateAndTime(date: date, time: SgFormat.time(start)),
+              const SizedBox(width: HiCoachShape.space12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      lesson.whoLabel,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                    if (place != null)
+                      Text(
+                        place,
+                        style: HiCoachText.label.copyWith(color: c.grey),
+                      ),
+                    if (kind != StatusChipKind.confirmed ||
+                        lesson.series != null) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: HiCoachShape.space12,
+                        runSpacing: HiCoachShape.space8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (kind != StatusChipKind.confirmed)
+                            HcStatusChip(kind: kind),
+                          if (lesson.series != null)
+                            HcSeriesMark(weekday: lesson.series!.weekday),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
