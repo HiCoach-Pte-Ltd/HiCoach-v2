@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -178,6 +178,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
     t.index ["status"], name: "index_lessons_on_status"
   end
 
+  create_table "password_reset_codes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "code_digest", null: false
+    t.datetime "expires_at", null: false
+    t.integer "attempts", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_password_reset_codes_on_expires_at"
+    t.index ["user_id"], name: "index_password_reset_codes_on_user_id", unique: true
+  end
+
   create_table "recurring_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "sport_id", null: false
@@ -294,6 +305,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
   add_foreign_key "lessons", "recurring_series"
   add_foreign_key "lessons", "sports"
   add_foreign_key "lessons", "users", column: "payer_id"
+  add_foreign_key "password_reset_codes", "users", on_delete: :cascade
   add_foreign_key "recurring_series", "coach_profiles"
   add_foreign_key "recurring_series", "learners"
   add_foreign_key "recurring_series", "sports"

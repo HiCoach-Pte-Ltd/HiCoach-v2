@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -117,6 +118,16 @@ class _GooglePasswordScreenState extends ConsumerState<GooglePasswordScreen> {
                 FilledButton(
                   onPressed: _canSubmit ? _submit : null,
                   child: const Text('Continue'),
+                ),
+                const SizedBox(height: HiCoachShape.space12),
+                TextButton(
+                  onPressed: _submitting
+                      ? null
+                      : () => context.push(
+                          Routes.signInReset,
+                          extra: widget.pending.email,
+                        ),
+                  child: const Text('Forgot password?'),
                 ),
               ],
             ),

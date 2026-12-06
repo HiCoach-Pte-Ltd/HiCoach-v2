@@ -22,6 +22,8 @@ Rails.application.routes.draw do
         end
       end
       resource :session, only: :destroy, format: false
+      post "passwords/code", to: "passwords#code", format: false
+      post "passwords/reset", to: "passwords#reset", format: false
       resource :me, only: :show, controller: "me", format: false
       namespace :coach do
         resource :home, only: :show, format: false

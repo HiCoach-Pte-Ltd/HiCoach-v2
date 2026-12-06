@@ -305,12 +305,24 @@ compares earned so far, after the fee; the fee is rounded up to the cent per pay
 6. For the Cloud Run deploy task (before any public deploy): rate limiting on the sign-in endpoints,
    boot-time checks for the required environment variables, timeouts on Apple and Google key fetches,
    and pruning of expired sign-in tokens. The rate limit must cover `POST /api/v1/sessions/google` with a
-   `password` (it checks the same password) as well as `POST /api/v1/sessions`.
+   `password` (it checks the same password) as well as `POST /api/v1/sessions`, and both password reset
+   endpoints, `POST /api/v1/passwords/code` and `POST /api/v1/passwords/reset`, per IP and per email (the
+   code endpoint sends email, and the reset endpoint's 5-tries limit is per code, so a new code gives 5 more
+   tries). Also for deploy: production has no email provider yet (SMTP or other is Joshua's choice), so the
+   reset code cannot be sent in production until one is set up; set `MAIL_FROM` there.
 7. Copy in no design (F4): the "Enter your HiCoach password" screen ("{email} already has a HiCoach
    account. Enter its password once to sign in with Google from now on.", password field, "Continue");
    a wrong password reuses "That email and password don't match."; `sign_in_another_way` shows the API's message.
-8. Open, for Joshua: there is no "forgot password" yet, so a person on a non-Gmail address who has
-   forgotten their HiCoach password cannot link Google; they can only go back. Add password reset (and when)?
+8. **Answered 6 Dec, built in the password reset task:** a person with an email-and-password account resets
+   the password by an emailed 6-digit code (15 minutes, 5 wrong tries), from Sign in and from the
+   "Enter your HiCoach password" screen. A reset signs out every other device. Copy in no design
+   (provisional): "Forgot password?"; "Reset your password" / "Enter your email and we'll send you a code." /
+   "Send code"; "Enter your code" / "We sent a 6-digit code to {email}. It works for 15 minutes." / "Code" /
+   "New password" / "Save and sign in" / "Send a new code" / "We sent a new code."; the API's messages
+   "That code didn't work. Ask for a new one." and "Use a password of 6 to 128 characters." (the password
+   rule is Devise's configured length, 6 to 128; v2 had no password rule of its own); the email (subject
+   "Your HiCoach code", "Your HiCoach code is 123456. It works for 15 minutes. If you didn't ask for it,
+   you can ignore this email.").
 9. Open, for Joshua (asked 6 Dec): the S$1.04 price floor is checked on the hourly rate. A 30-minute lesson
    at S$1.04 an hour costs S$0.52 (charged S$1.04). Recommended: check the floor on each lesson's price at
    lesson creation. Also asked 6 Dec: raise the minimum charge to S$1.05 so the coach always receives at least

@@ -68,6 +68,8 @@ Caveats:
 
 ## Roles and features
 
+Forgotten password (Decided, 6 Dec 2026; built before the v1 import): a person with an email-and-password account can reset the password by email from the Sign in screen.
+
 Linking Google sign-in to an existing account (Decided, 6 Dec 2026): when someone signs in with Google and an email-and-password account already has that email, the Google sign-in joins that account automatically only when Google vouches for the inbox: a gmail.com or googlemail.com address, or a Google Workspace account (Google's `hd` claim). For any other address HiCoach asks for that account's password once, then links Google to it; if that account has no password (it was made with Apple), it is not linked and the person signs in the way they did before.
 
 v2 has four roles: student, coach, admin, and parent (Decided). One login can hold several roles: a coach can also book lessons as a student or as a parent, for example for their own child, on the same login (Decided, 5 Dec 2026). Parent accounts (Decided): a parent account manages one or more children. Children do not log in; everything is done from the parent's account. More than one parent can link to the same child. The parent's credits and card cover all their children's lessons, and every notification about a child goes to the parent. When two parents are linked to a child, the parent who books a lesson pays for it, with their own card and credits (Decided).

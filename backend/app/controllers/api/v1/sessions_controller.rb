@@ -46,12 +46,6 @@ module Api
 
       private
 
-      def render_signed_in(user)
-        token, payload = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil)
-        user.on_jwt_dispatch(token, payload)
-        render json: { token: token, user: user_json(user) }, status: :created
-      end
-
       def render_invalid_login
         render_error :unauthorized, "invalid_login", "Email or password is not right."
       end

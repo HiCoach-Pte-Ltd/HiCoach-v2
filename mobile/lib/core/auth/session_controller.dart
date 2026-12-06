@@ -147,6 +147,23 @@ class SessionController extends Notifier<SessionState> {
         'password': password,
       });
 
+  /// Forgotten password, step 1: asks the API to email a code. The API answers
+  /// the same whether or not the email has an account. Throws [ApiError] only
+  /// for a lost connection or a server problem.
+  Future<void> sendPasswordCode(String email) => ref
+      .read(apiClientProvider)
+      .post('/api/v1/passwords/code', body: {'email': email.trim()});
+
+  /// Forgotten password, step 2: sets the new password with the emailed code
+  /// and signs in. Throws [ApiError] (`invalid_code`, `invalid_password`).
+  /// The password is never logged.
+  Future<void> resetPassword(String email, String code, String password) =>
+      _signIn('/api/v1/passwords/reset', {
+        'email': email.trim(),
+        'code': code,
+        'password': password,
+      });
+
   /// Returns false when the person cancelled the Apple sheet.
   Future<bool> signInWithApple() async {
     final result = await ref.read(socialSignInProvider).apple();

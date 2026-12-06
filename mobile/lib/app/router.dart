@@ -6,6 +6,8 @@ import '../core/auth/session_controller.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
+import '../features/auth/reset_code_screen.dart';
+import '../features/auth/reset_password_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/home/coming_later_screen.dart';
@@ -19,6 +21,13 @@ abstract final class Routes {
 
   /// Takes a [GooglePasswordNeeded] as `extra`.
   static const signInGooglePassword = '/sign-in/google-password';
+
+  /// Forgotten password. Takes the email to fill in (a `String`) as `extra`,
+  /// or nothing.
+  static const signInReset = '/sign-in/reset';
+
+  /// Takes the email the code was sent to (a `String`) as `extra`.
+  static const signInResetCode = '/sign-in/reset/code';
   static const holding = '/coach-setup';
   static const home = '/home';
   static const schedule = '/schedule';
@@ -46,6 +55,8 @@ const _signedOutOnly = {
   Routes.signIn,
   Routes.signInEmail,
   Routes.signInGooglePassword,
+  Routes.signInReset,
+  Routes.signInResetCode,
 };
 
 /// The router, driven by who is signed in: signed out goes to Sign in, a coach
@@ -85,6 +96,18 @@ GoRouter buildRouter({
           state.extra is GooglePasswordNeeded ? null : Routes.signIn,
       builder: (_, state) =>
           GooglePasswordScreen(pending: state.extra! as GooglePasswordNeeded),
+    ),
+    GoRoute(
+      path: Routes.signInReset,
+      builder: (_, state) => ResetPasswordScreen(
+        email: state.extra is String ? state.extra! as String : null,
+      ),
+    ),
+    GoRoute(
+      path: Routes.signInResetCode,
+      // Without the email the code went to, start the reset again.
+      redirect: (_, state) => state.extra is String ? null : Routes.signInReset,
+      builder: (_, state) => ResetCodeScreen(email: state.extra! as String),
     ),
     GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
     GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
@@ -129,9 +152,7 @@ String? _redirect(SessionState session, String path) {
   return switch (session) {
     Restoring() || RestoreFailed() => to(Routes.starting),
     SignedOut() =>
-      path == Routes.signIn ||
-              path == Routes.signInEmail ||
-              path == Routes.signInGooglePassword
+      _signedOutOnly.contains(path) && path != Routes.starting
           ? null
           : Routes.signIn,
     SignedIn(:final user) when !user.isCoach => to(Routes.holding),

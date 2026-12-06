@@ -32,6 +32,8 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint) |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
+| 422 | `invalid_code` | Password reset: the code did not work (the same answer for no such account, no code, a wrong code, an expired code and a code with five wrong tries) |
+| 422 | `invalid_password` | Password reset: the new password is not 6 to 128 characters |
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from` |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
@@ -92,6 +94,26 @@ It does not verify anything, create a user or start a session. The app then sign
 ### DELETE /api/v1/session
 
 Signs out: the token stops working. `204` with no body. `401 unauthorized` without a valid token.
+
+### POST /api/v1/passwords/code
+
+Forgotten password, step 1: emails a 6-digit code. No sign-in is needed.
+
+Body: `{"email": "..."}` (matched ignoring case and spaces)
+
+Always `202` `{}`, whatever the email, so the answer never says whether an account exists. Only an account with a password gets an email (subject "Your HiCoach code"); an unknown email and an account that signs in only with Google or Apple get nothing. The code works for 15 minutes and for at most 5 wrong tries. Asking again replaces the earlier code. `400 bad_request` without `email`.
+
+### POST /api/v1/passwords/reset
+
+Forgotten password, step 2: sets the new password and signs in.
+
+Body: `{"email": "...", "code": "123456", "password": "<new password>"}`
+
+`201` `{"token": "...", "user": {...}}`, exactly like `POST /api/v1/sessions`. The code is used up, and every earlier sign-in token of the account stops working (every device is signed out). Errors:
+
+- `422 invalid_password`: the password is not 6 to 128 characters. Checked first; the code is not touched and stays usable.
+- `422 invalid_code`, message "That code didn't work. Ask for a new one.": no such account, no code, a wrong code (each one counts as a wrong try), an expired code, or a code that has had 5 wrong tries (it then fails even when right).
+- `400 bad_request` without `email` or `code`.
 
 ### GET /api/v1/me
 
@@ -199,5 +221,8 @@ Sign in as `daniel@example.sg` with that password. The seed refuses to run witho
 | `DEVISE_JWT_SECRET_KEY` | Signs the tokens. Secret Manager in production |
 | `GOOGLE_CLIENT_IDS` | Comma-separated Google OAuth client ids a Google token may be issued for |
 | `APPLE_CLIENT_IDS` | Comma-separated Apple client ids. It must hold both the app bundle id `com.app.hiCoach` (the audience of iOS tokens) and the Services ID (the audience of Android's web sign-in tokens) |
+| `MAIL_FROM` | Sender of HiCoach's emails (the password reset code). Default `HiCoach <hello@hicoach.app>` |
 
 If a client id list is empty, every token for that provider is refused.
+
+Email delivery in production is not set up yet (no email provider chosen), so production cannot send the reset code until it is.

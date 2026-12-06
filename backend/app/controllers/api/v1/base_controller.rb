@@ -42,6 +42,13 @@ module Api
         render json: { error: { code: code, message: message } }, status: status
       end
 
+      # The answer to every successful sign-in: a fresh token (added to the allowlist) and the user.
+      def render_signed_in(user)
+        token, payload = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil)
+        user.on_jwt_dispatch(token, payload)
+        render json: { token: token, user: user_json(user) }, status: :created
+      end
+
       def user_json(user)
         { id: user.id, name: user.name, roles: user.roles }
       end

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -18,7 +19,10 @@ class HcTextField extends StatelessWidget {
     this.errorText,
     this.onChanged,
     this.onSubmitted,
+    this.inputFormatters,
   });
+
+  final List<TextInputFormatter>? inputFormatters;
 
   final String label;
   final TextEditingController controller;
@@ -46,6 +50,7 @@ class HcTextField extends StatelessWidget {
           textInputAction: textInputAction,
           autofillHints: autofillHints,
           obscureText: obscureText,
+          inputFormatters: inputFormatters,
           autocorrect: false,
           enableSuggestions: !obscureText,
           smartDashesType: SmartDashesType.disabled,
