@@ -58,6 +58,15 @@ class LessonTest < ActiveSupport::TestCase
     assert_equal 90.minutes, l.ends_at - l.starts_at, "the length the caller gives is kept"
   end
 
+  test "move_to! reads the lesson as it is in the database, not a stale copy" do
+    stale = Lesson.find(lessons(:alex_next_sunday).id)
+    lessons(:alex_next_sunday).move_to!(t("2026-12-13 07:00"), t("2026-12-13 08:00"))
+    stale.move_to!(t("2026-12-14 18:00"), t("2026-12-14 19:00"))
+    stale.reload
+    assert_equal t("2026-12-13 10:00"), stale.original_starts_at
+    assert_equal 2, stale.times_rescheduled
+  end
+
   test "a brand new lesson has not been rescheduled" do
     assert_equal 0, Lesson.new.times_rescheduled
   end
@@ -96,5 +105,25 @@ class LessonTest < ActiveSupport::TestCase
     l.rate_cents = 8001
     l.ends_at = l.starts_at + 30.minutes
     assert_equal 4001, l.price_cents # 4000.5
+  end
+
+  test "Chloe's and Ravi's lessons are paid with credits; Priya's are on card" do
+    assert_equal [ 60, 60, 0 ], [ lessons(:chloe_today), lessons(:ravi_nair_dec_14), lessons(:priya_next_sunday) ].map(&:reserved_credit_minutes)
+  end
+
+  test "every lesson of Chloe's and Ravi Nair's series reserves 1 credit; no other lesson reserves any" do
+    credit = Lesson.where(recurring_series: [ recurring_series(:chloe_saturdays), recurring_series(:ravi_mondays) ])
+    assert credit.any?
+    assert_equal [ 60 ], credit.distinct.pluck(:reserved_credit_minutes)
+    assert_equal [ 0 ], Lesson.where.not(id: credit).distinct.pluck(:reserved_credit_minutes)
+  end
+
+  test "a new lesson reserves no credit, and the credit reserved is whole minutes, never below 0" do
+    l = lessons(:alex_sun)
+    assert_equal 0, Lesson.new.reserved_credit_minutes
+    l.reserved_credit_minutes = -6
+    assert_not l.valid?
+    l.reserved_credit_minutes = 1.5
+    assert_not l.valid?
   end
 end

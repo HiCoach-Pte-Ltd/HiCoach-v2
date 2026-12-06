@@ -10,6 +10,9 @@ chloe_saturdays:
   starts_on: 2026-11-07
   location_name: Condo court, East Coast
   status: active
+  rate_cents: 8000
+  reserved_credit_minutes: 60
+  lessons_created_until: 2027-01-02
 
 # Asked for, not answered yet: counts as a request waiting.
 sarah_koh_wednesdays:
@@ -24,6 +27,7 @@ sarah_koh_wednesdays:
   location_name: Condo court, Tiong Bahru
   student_note_for_coach: Looking for a regular evening slot.
   status: waiting_for_coach
+  rate_cents: 8000
   created_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-10 20:00").utc %>
 
 # Ravi Nair, every Monday 7:00 pm.
@@ -38,6 +42,9 @@ ravi_mondays:
   starts_on: 2026-12-14
   location_name: Condo court, Novena
   status: active
+  rate_cents: 8000
+  reserved_credit_minutes: 60
+  lessons_created_until: 2026-12-28
 
 # Sarah Chen, every Thursday 6:00 pm.
 sarah_chen_thursdays:
@@ -51,3 +58,5 @@ sarah_chen_thursdays:
   starts_on: 2026-12-17
   location_name: Condo court, Bukit Timah
   status: active
+  rate_cents: 8000
+  lessons_created_until: 2026-12-31

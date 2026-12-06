@@ -7,6 +7,8 @@ class RecurringSeries < ApplicationRecord
   belongs_to :learner
   belongs_to :payer, class_name: "User"
   has_many :lessons, dependent: :nullify
+  has_many :series_periods, dependent: :destroy
+  has_many :series_weeks, dependent: :destroy
 
   validates :weekday, inclusion: { in: 1..7 }
   validates :start_minute, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than: 1440 }
@@ -14,6 +16,11 @@ class RecurringSeries < ApplicationRecord
   validates :repeats, inclusion: { in: REPEATS }
   validates :status, inclusion: { in: STATUSES }
   validates :starts_on, presence: true
+  # Snapshots taken when the series is booked, copied onto each lesson it creates.
+  validates :rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :cancellation_window_hours, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :reserved_credit_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :court_booker, inclusion: { in: Lesson::COURT_BOOKERS }, allow_nil: true
 
   # A series request always says when it starts (a Singapore date).
   def first_starts_at

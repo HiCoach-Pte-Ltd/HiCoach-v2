@@ -75,11 +75,8 @@ module Coach
 
     # The other learners with a request waiting for a time that overlaps this one by at least a minute.
     def also_requested_by(entry, all)
-      all.select { _1 != entry && _1.learner != entry.learner && overlap?(_1, entry) }.map { _1.learner.name }.uniq
-    end
-
-    def overlap?(a, b)
-      a.starts_at < b.ends_at && b.starts_at < a.ends_at
+      all.select { _1 != entry && _1.learner != entry.learner && Overlap.overlaps?(_1.starts_at, _1.ends_at, entry.starts_at, entry.ends_at) }
+         .map { _1.learner.name }.uniq
     end
   end
 end

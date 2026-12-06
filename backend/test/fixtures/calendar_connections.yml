@@ -1,3 +1,20 @@
 daniel:
   user: daniel
   google_account: daniel.reyes@gmail.example
+
+# Students who have connected Google Calendar (the design draws them as connected).
+priya:
+  user: priya
+  google_account: priya.lim@gmail.example
+
+lisa:
+  user: lisa
+  google_account: lisa.moh@gmail.example
+
+sarah_chen:
+  user: sarah_chen
+  google_account: sarah.chen@gmail.example
+
+ravi_nair:
+  user: ravi_nair
+  google_account: ravi.nair@gmail.example

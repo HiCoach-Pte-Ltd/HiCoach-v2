@@ -1,0 +1,18 @@
+# A series' time shifted for a period: every usual date from from_on to until_on (no until_on: for
+# good) moves by offset_minutes (the new time minus the changed lesson's time; Sat 11:00 am to
+# Sun 9:00 am is +1320). The series' own weekday and time never change.
+class SeriesPeriod < ApplicationRecord
+  belongs_to :recurring_series
+  belongs_to :reschedule_request, optional: true
+
+  validates :from_on, presence: true
+  validates :offset_minutes, numericality: { only_integer: true }
+  validate :until_after_from
+
+  private
+
+  def until_after_from
+    return if from_on.blank? || until_on.blank?
+    errors.add(:until_on, "must be after the start date") unless until_on > from_on
+  end
+end

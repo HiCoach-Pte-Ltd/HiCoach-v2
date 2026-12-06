@@ -27,6 +27,11 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [ "Priya Lim" ], entry("James Wu")[:also_requested_by]
   end
 
+  test "requests that overlap by less than a minute do not compete" do
+    lessons(:priya_request).update!(starts_at: t("2026-12-15 19:00") - 30, ends_at: t("2026-12-15 20:00"))
+    assert_equal [], entry("James Wu")[:also_requested_by]
+  end
+
   test "a reschedule request counts at its proposed new time" do
     lessons(:priya_request).update!(starts_at: t("2026-12-13 07:30"), ends_at: t("2026-12-13 08:30"))
     assert_equal [ "Priya Lim" ], entry("Alex Tan")[:also_requested_by]

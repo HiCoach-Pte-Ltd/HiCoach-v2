@@ -1,7 +1,7 @@
 class Cancellation < ApplicationRecord
   REASONS = %w[
     student coach weather coach_no_show no_answer_from_coach no_answer_from_student
-    failed_hold series_cancelled student_holiday coach_holiday another_booking_accepted
+    failed_hold series_cancelled student_holiday coach_holiday another_booking_accepted week_skipped
   ].freeze
 
   belongs_to :lesson
@@ -15,6 +15,8 @@ class Cancellation < ApplicationRecord
   validates :reason, inclusion: { in: REASONS }
   validates :inside_window, inclusion: { in: [ true, false ] }
   validates :lesson_id, uniqueness: true
+  # Credit a waiver gave back, in minutes (60 = 1 credit).
+  validates :waived_minutes, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
 
   # A student who cancels is charged, late or early. A coach-set student holiday is charged only
   # when the lesson is inside the window; outside it the lesson is cancelled free.

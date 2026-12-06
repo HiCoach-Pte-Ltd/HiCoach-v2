@@ -90,7 +90,8 @@ class SampleWorldTest < ActiveSupport::TestCase
   test "loading twice does not duplicate anything" do
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     counts = [ User, Learner, Lesson, RecurringSeries, CoachEarning, Withdrawal, CoachHoliday, CalendarBusyBlock,
-               RescheduleRequest, Cancellation, WeeklyAvailability, CoachSport, CoachProfile, Sport ].to_h { [ _1, _1.count ] }
+               RescheduleRequest, Cancellation, WeeklyAvailability, CoachSport, CoachProfile, Sport, CalendarConnection,
+               SeriesWeek ].to_h { [ _1, _1.count ] }
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     assert_equal counts, counts.to_h { |model, _| [ model, model.count ] }
     assert_equal 1, CoachProfile.where(slug: "daniel-reyes").count
@@ -171,5 +172,63 @@ class SampleWorldTest < ActiveSupport::TestCase
     ensure
       ENV["SAMPLE_COACH_PASSWORD"] = old if old
     end
+  end
+
+  # The slice 2 facts about the sample world, in names and Singapore times (no ids), for comparing
+  # the fixtures with the seed.
+  def journey_facts
+    coach = daniel
+    name = ->(learner) { learner.name }
+    {
+      lessons: Lesson.where(coach_profile: coach).includes(:learner)
+                     .map { [ name.(_1.learner), _1.starts_at.in_time_zone.iso8601, _1.reserved_credit_minutes ] }.sort,
+      series: RecurringSeries.where(coach_profile: coach).includes(:learner)
+                             .map { [ name.(_1.learner), _1.rate_cents, _1.cancellation_window_hours, _1.reserved_credit_minutes,
+                                      _1.lessons_created_until&.iso8601, _1.court_booker, _1.title ] }.sort_by(&:first),
+      weeks: SeriesWeek.joins(:recurring_series).where(recurring_series: { coach_profile_id: coach.id }).includes(recurring_series: :learner)
+                       .map { [ name.(_1.recurring_series.learner), _1.usual_starts_at.in_time_zone.iso8601, _1.status, _1.reason,
+                                _1.coach_holiday&.starts_on&.iso8601 ] }.sort,
+      calendars: CalendarConnection.includes(:user).where(user: User.where(email: SampleWorld::EMAILS)).map { _1.user.name }.sort
+    }
+  end
+
+  test "the seed carries the same payment facts, series snapshots and calendar connections" do
+    SampleWorld.load!(anchor_saturday: Date.new(2026, 12, 12))
+    assert_equal 60, Lesson.joins(:learner).where(learners: { name: "Chloe" }).where.not(recurring_series_id: nil).first.reserved_credit_minutes
+    assert_equal 8000, RecurringSeries.joins(:learner).find_by!(learners: { name: "Sarah Koh" }).rate_cents
+    assert CalendarConnection.joins(:user).exists?(users: { name: "Priya Lim" })
+  end
+
+  test "the seed's lessons, series, skipped weeks and calendar connections equal the fixtures'" do
+    from_fixtures = journey_facts
+    assert_equal [ "Daniel Reyes", "Lisa Moh", "Priya Lim", "Ravi Nair", "Sarah Chen" ], from_fixtures[:calendars]
+    assert_equal 2, from_fixtures[:weeks].size
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    from_seed = journey_facts
+    from_fixtures.each_key { |key| assert_equal from_fixtures[key], from_seed[key], key }
+  end
+
+  test "moved to another Saturday, the series snapshots and skipped weeks move with it" do
+    SampleWorld.load!(anchor_saturday: Date.new(2027, 3, 6))
+    ravi = RecurringSeries.joins(:learner).find_by!(learners: { name: "Ravi Nair" })
+    assert_equal Date.new(2027, 3, 22), ravi.lessons_created_until
+    weeks = SeriesWeek.order(:usual_starts_at).map { _1.usual_starts_at.in_time_zone.iso8601 }
+    assert_equal [ "2027-03-18T18:00:00+08:00", "2027-03-20T11:00:00+08:00" ], weeks
+  end
+
+  test "a reload clears what the coach journeys record about the sample world" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    lesson = Lesson.where(coach_profile: daniel, status: "confirmed").where.not(recurring_series_id: nil).first
+    series = lesson.recurring_series
+    PenaltyPoint.create!(coach_profile: daniel, lesson: lesson, reason: "cancelled_within_24_hours")
+    Notify.record(user: lesson.payer, kind: "coach_holiday", lesson: lesson, series: series, holiday: daniel.coach_holidays.first)
+    request = RescheduleRequest.create!(lesson: lesson, requested_by: daniel.user, scope: "all_later",
+                                        new_starts_at: lesson.starts_at + 1.day, new_ends_at: lesson.ends_at + 1.day)
+    request.reschedule_request_weeks.create!(usual_starts_at: lesson.starts_at + 1.week, choice: "skip")
+    SeriesPeriod.create!(recurring_series: series, from_on: lesson.starts_at.to_date, offset_minutes: 1440, reschedule_request: request)
+    SeriesWeek.create!(recurring_series: series, usual_starts_at: lesson.starts_at + 2.weeks, status: "skipped", reason: "taken", lesson: lesson)
+
+    assert_nothing_raised { SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY) }
+    assert_equal [ 0, 0, 0, 0, 2 ], [ PenaltyPoint, Notification, RescheduleRequestWeek, SeriesPeriod, SeriesWeek ].map(&:count)
   end
 end

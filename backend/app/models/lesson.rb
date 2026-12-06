@@ -11,6 +11,7 @@ class Lesson < ApplicationRecord
   belongs_to :recurring_series, optional: true
   has_many :reschedule_requests, dependent: :destroy
   has_one :cancellation, dependent: :destroy
+  has_one :penalty_point, dependent: :destroy
 
   validates :starts_at, :ends_at, presence: true
   validates :status, inclusion: { in: STATUSES }
@@ -18,6 +19,8 @@ class Lesson < ApplicationRecord
   validates :court_booker, inclusion: { in: COURT_BOOKERS }, allow_nil: true
   validates :rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :cancellation_window_hours, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  # Credit reserved for the lesson, in minutes (60 = 1 credit); the card pays the rest of the price.
+  validates :reserved_credit_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validate :ends_after_start
 
   scope :upcoming, -> { where(status: OPEN_STATUSES).where("starts_at > ?", Time.current) }
@@ -28,12 +31,15 @@ class Lesson < ApplicationRecord
   scope :between, ->(from, to) { where(starts_at: from...to) }
 
   # Moves the lesson to the times the caller gives (the length is the caller's call).
-  # original_starts_at is set only the first time; every move is counted.
+  # original_starts_at is set only the first time; every move is counted. The row is locked and
+  # read again first, so two moves at once cannot both start from the same old time.
   def move_to!(new_starts_at, new_ends_at)
-    update!(starts_at: new_starts_at,
-            ends_at: new_ends_at,
-            original_starts_at: original_starts_at || starts_at,
-            times_rescheduled: times_rescheduled + 1)
+    with_lock do
+      update!(starts_at: new_starts_at,
+              ends_at: new_ends_at,
+              original_starts_at: original_starts_at || starts_at,
+              times_rescheduled: times_rescheduled + 1)
+    end
   end
 
   # What the lesson costs: the hourly rate (rate_cents is a snapshot of it) for the lesson's length,
