@@ -51,7 +51,7 @@ Run the backend on Cloud Run, the database on Cloud SQL, and drop Redis by movin
 
 | Part | Service | Why | Google list price (USD) |
 | --- | --- | --- | --- |
-| API, admin panel, student web app | Cloud Run service | Scales with traffic, down to zero when idle | Free each month: 180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests. Then $0.000024 per vCPU-second and $0.40 per million requests ([Cloud Run pricing](https://cloud.google.com/run/pricing)) |
+| API, admin panel, student web app | Cloud Run service | Scales with traffic. Production keeps one instance always on; staging goes down to zero when idle (Decided, 7 Dec 2026) | Free each month: 180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests. Then $0.000024 per vCPU-second and $0.40 per million requests ([Cloud Run pricing](https://cloud.google.com/run/pricing)) |
 | Background jobs: charging lessons, payouts, reminders, calendar sync | Cloud Run worker pool | Always-on worker with no public URL; generally available since 14 Apr 2026 ([Classmethod](https://dev.classmethod.jp/articles/cloud-run-worker-pools-ga/)) | Google's example: 1 vCPU and 512 MiB for a month, $11.61 with the free tier, $16.83 without |
 | Database | Cloud SQL for PostgreSQL | Managed backups; the machine can be resized later | Shared-core db-g1-small about $26 a month; dedicated about $30 per vCPU plus $5 per GiB of memory a month; SSD about $0.17 per GiB a month ([Bytebase](https://www.bytebase.com/blog/understanding-google-cloud-sql-pricing/), updated 22 Jul 2026) |
 | Job queue, cache, chat updates | Solid Queue, Solid Cache, Solid Cable on the same PostgreSQL | Removes Redis | No extra service. Memorystore for Redis starts at 1 GiB at $0.049 per GiB-hour, about $36 a month ([Memorystore pricing](https://cloud.google.com/memorystore/docs/redis/pricing)) |
@@ -209,7 +209,7 @@ Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 - Distance is travel distance from Google Maps, measured from the coach's location to the lesson location (Decided).
 - The surcharge is added to the lesson price, once per visit: one surcharge for each trip, however many hours the lesson runs. Each lesson in a recurring series is a separate trip (Decided).
 - Always paid by card, even when credits cover the lesson, so a student needs a saved card for these lessons even if they bought their package with PayNow (Decided). The fee applies to it.
-- The coach decides whether the surcharge is still charged when no trip happens, such as a weather cancellation or a student cancellation before the lesson. The app shows the coach's choice clearly at booking (Decided).
+- The coach decides whether the surcharge is still charged when no trip happens, such as a weather cancellation or a late cancellation by the student. The app shows the coach's choice clearly at booking (Decided). An early cancellation charges nothing, the surcharge included (Claude's reading of Joshua's "no card charge", 7 Dec 2026; his to correct).
 - The surcharge is not returned when a lesson is refunded as credits (Decided).
 - The surcharge is not fixed at booking: it changes with the location if the location changes (Decided). The coach's tiers are fixed at booking, though: if the coach changes them later, lessons already booked keep the tiers they were booked with (Decided, 5 Dec 2026). Airwallex cannot charge more than was held, so when the location changes, the app recalculates the surcharge, shows it to the student, and replaces the hold with one for the new amount (Decided).
 - Courts: students usually book the court; sometimes the coach books it (Decided). Each booking records the lesson location and who booked the court (Decided).
@@ -244,11 +244,12 @@ What happens to the held amount (Decided):
 | Weather cancellation | Charged | The lesson's length as credit to book with that coach again |
 | Weather stops the lesson | Charged in full | Credit for the time not played |
 | Coach cancels, unless for weather or at the student's request | Hold released; not charged | Nothing to pay |
-| Coach cancels at the student's request | Charged (hold not released) | See student cancellations |
+| Coach cancels at the student's request | As if the student had cancelled at that moment | See the two rows below |
 | Coach does not show up and the student cancels for that reason | Hold released; not charged | Reserved credits returned; no penalty point for the coach |
-| Student cancels, even in advance | Charged | Cancelled before the coach's window closes: the lesson back as credits (Decided) |
+| Student cancels before the coach's cancellation window closes | Hold released; not charged (Decided, 7 Dec 2026) | Reserved credits returned with their original expiry; no new credit |
+| Student cancels inside the window | Charged in full, at the moment of cancellation | Nothing, unless the coach waives it |
 
-Reserved credits that expire before the lesson are still used for it (Decided). A lesson the student cancels is charged at the moment of cancellation (Decided).
+Reserved credits that expire before the lesson are still used for it (Decided). A lesson the student cancels inside the coach's cancellation window is charged at the moment of cancellation (Decided); one cancelled before the window closes is not charged (Decided, 7 Dec 2026).
 
 Build notes from Airwallex's docs ([Place a hold on a payment method](https://www.airwallex.com/docs/payments/payment-operations/manage-payments/place-a-hold-on-a-payment-method)):
 
@@ -265,7 +266,7 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 - Coaches create packages of 10 or 20 lessons and set the hours (Stated policy). One credit is 1 hour (Decided).
 - A package discount is optional and set by the coach (Stated policy).
 - The coach sets how long credits last. The default and recommended expiry is 52 weeks (Decided).
-- Every credit's expiry runs from the date it was added to the student's account: bought in a package, or given back after an early cancellation, a weather stop or a coach refund (Decided).
+- Every credit's expiry runs from the date it was added to the student's account: bought in a package, or given back after a weather cancellation or stop, a waiver or a coach refund (Decided). An early cancellation gives no new credit since 7 Dec 2026: it is free, and reserved credits simply go back.
 - A credit given back after a credit-paid lesson is cancelled keeps its original expiry date (Decided).
 - Unused credits cannot be refunded (Decided).
 - A package can be bought through a payment link (Decided).
@@ -289,7 +290,7 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 
 Coach holidays (Decided, 5 Dec 2026): a coach can set a holiday period too. Every lesson in it is cancelled; the students are notified with the dates and when their lessons resume, and recurring series resume after the period. Coach-cancelled lessons are not charged (holds released, reserved credits returned). The coach's usual 24-hour rule applies (Decided, 5 Dec 2026): a holiday set less than 24 hours before a lesson gives the coach a penalty point for each such lesson (Decided, 5 Dec 2026), and the student a full refund in credit: the credits reserved for that lesson go back. The student never gets money back in this case. A lesson the student was paying by card has its hold released and is never charged, and that student gets no credit (Decided, 5 Dec 2026).
 
-Waiving a late cancellation (Decided, 5 Dec 2026): a coach can make an exception for a student who cancels inside the coach's cancellation window, waiving the late-cancellation rule. The student gets the lesson back as credits, as if they had cancelled in time (Decided, 5 Dec 2026).
+Waiving a late cancellation (Decided, 5 Dec 2026): a coach can make an exception for a student who cancels inside the coach's cancellation window, waiving the late-cancellation rule. The student stays charged and gets the lesson back as credits (Decided, 5 Dec 2026; "as if they had cancelled in time" removed on 7 Dec 2026, because cancelling in time is now free and gives no credit).
 
 Series cancellations and holidays (Decided): a lesson already inside the coach's cancellation window keeps the normal cancellation rules, even when it is cancelled through a series cancellation or a holiday. This stops either being used to avoid a late-cancellation charge. Lessons outside the window are cancelled free.
 
@@ -314,16 +315,15 @@ Reminders follow the same reminder schedule as booking requests (Decided; see Bo
 Student cancels:
 
 - Each coach sets their own cancellation window: how many hours before the lesson a student must cancel for a full refund. The default is 24 hours (Decided).
-- A student who cancels, even in advance, is still charged, at the moment of cancellation (Decided).
-- Cancelling before the coach's window: the card is charged and the student gets the lesson back as credits with that coach (Decided).
-- When a student cancels before the coach's window, the money charged is awarded to the coach, and the student gets the lesson back as credit with that coach (Decided, 5 Dec 2026). This applies to early cancellations only; a late cancellation keeps the rule below, unless the coach waives it.
+- Cancelling before the coach's window closes is free (Decided, 7 Dec 2026; replaces "a student who cancels, even in advance, is still charged"): any hold is released, nothing is taken from the card, and credits reserved for the lesson go back to the student with their original expiry. No new credit is given, the coach receives nothing for that lesson, and HiCoach takes no fee.
+- Cancelling inside the window: the student is charged in full, at the moment of cancellation, and gets no credit back unless the coach waives it (Decided).
 - Cancelling inside the window: the coach receives 100% of their rate (Stated policy), minus the fee for any money paid.
 
 Example with the default 24-hour window: a student who cancels 1 hour before the lesson is charged at that moment. The coach receives 100% of their rate, minus the fee on any card payment, and the student gets no credits back. A weather cancellation follows the weather rules instead.
 
 Coach cancels:
 
-- When a coach cancels, the student's hold is released and the card is not charged, unless the reason is weather or the student asked to cancel (Decided).
+- When a coach cancels, the student's hold is released and the card is not charged, unless the reason is weather or the student asked to cancel (Decided). When the student asked, the lesson is treated as the student's own cancellation at that moment: free before the coach's window closes, charged in full inside it (Decided, 7 Dec 2026).
 - More than 24 hours before: no penalty (Stated policy).
 - Less than 24 hours before: the student gets a full refund and the coach gets 1 penalty point (Stated policy).
 - At 5 penalty points the coach's profile is removed from search for 1 month. Existing students can still book them (Stated policy).
@@ -343,7 +343,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - A coach can cancel "This and all later lessons" of a series. It ends the series: every lesson from that one on is cancelled with the chosen reason, with a penalty point for each one less than 24 hours away (reason Other).
 - A weather cancellation gives back the lesson's length in credit (a 90-minute lesson gives 1 h 30 min of credit), not always 1 credit.
 - A coach can waive a late cancellation, or the charge for any cancellation where the student is still charged, until 2 weeks after the lesson's end time.
-- A waiver can be partial (Decided, 6 Dec 2026; steps and changes refined the same day): the coach chooses how much to give back, in steps of 5 minutes of the lesson (1/12 of a credit). What is given back goes to the student as credit with that coach. The total the student gets back for a lesson (credit the rules already give back, plus every waiver) can never be more than the lesson's length. So a late cancellation, or "the student asked" inside the window, can be waived up to the whole lesson; a weather cancellation, or "the student asked" before the window, already gives the whole lesson back and has nothing left to waive; weather stopping a lesson can be waived up to the time played. The coach can waive again, or change the amount given back, until 2 weeks after the lesson's end.
+- A waiver can be partial (Decided, 6 Dec 2026; steps and changes refined the same day): the coach chooses how much to give back, in steps of 5 minutes of the lesson (1/12 of a credit). What is given back goes to the student as credit with that coach. The total the student gets back for a lesson (credit the rules already give back, plus every waiver) can never be more than the lesson's length. So a late cancellation, or "the student asked" inside the window, can be waived up to the whole lesson; a weather cancellation already gives the whole lesson back and has nothing left to waive; "the student asked" before the window is not charged since 7 Dec 2026, so it has nothing to waive either; weather stopping a lesson can be waived up to the time played. The coach can waive again, or change the amount given back, until 2 weeks after the lesson's end.
 - Weather, not rain (Decided, 6 Dec 2026): the app says "weather", never "rain", because haze and the like stop lessons too. A cancellation for it is a "weather cancellation"; during a lesson the coach or student reports weather ("Report weather", "Weather stopped play at 9:20 am").
 - Amounts of credit are shown in hours and minutes (Decided, 6 Dec 2026): "1 h of credit", "1 h 30 min of credit", "35 min of credit", never as decimal credits ("1.5 credits", "0.58 credit") or "credit hours". One credit is 1 hour.
 - Skipping a future series week (Decided, 6 Dec 2026): from a series, the coach can skip any future week, including weeks more than 4 weeks ahead whose lesson isn't created yet. It is a skipped week like any other: the student is told and can pick another time for that week. This is how a coach frees a held time for a lesson link.
@@ -480,7 +480,7 @@ Package money (Decided):
 
 - Each coach chooses, per package, "Paid upfront" or "Paid per lesson".
 - Paid upfront: the package money, minus the fee, goes into the coach's wallet when the student buys the package. This suits coaches who discount packages in return for cash upfront.
-- Paid per lesson: the fee (3.4% + $1) is taken once, on the package payment. The rest is held by Airwallex and goes into the coach's wallet as each credit is used. Each credit is worth the package price minus the fee, divided by the number of credits (Decided, 4 Dec 2026). Example: a 10-credit package for $1,000 has a fee of $35, leaving $965, so each credit used puts $96.50 in the coach's wallet and a 2-hour lesson puts in $193. Using credits carries no new fee. Open: how amounts that don't divide to the cent are rounded.
+- Paid per lesson: the fee (3.4% + $1) is taken once, on the package payment. The rest is held by Airwallex and goes into the coach's wallet as each credit is used. Each credit is worth the package price minus the fee, divided by the number of credits (Decided, 4 Dec 2026). Example: a 10-credit package for $1,000 has a fee of $35, leaving $965, so each credit used puts $96.50 in the coach's wallet and a 2-hour lesson puts in $193. Using credits carries no new fee. Rounding (Decided, 7 Dec 2026): each credit's value is rounded down to the cent and the leftover cents go on the last credit (see Decisions from the plan review).
 - Only coaches who are verified, or who have completed their first package, can choose "Paid upfront" (Decided, 4 Dec 2026; was 5 packages). A package counts as completed once all its credits have been used.
 - If a coach with upfront packages leaves or is removed, they repay students' unused credits under the terms: HiCoach takes the value from the coach's wallet balance and refunds the students. This is the one exception to the no-refund rule for credits.
 - A coach cannot delete their account while any student still holds package credits with them.
@@ -538,7 +538,7 @@ Rules:
 - Penalty points have no cap for one event, for now (Decided, 7 Dec 2026): a coach who cancels five lessons at short notice in one go gets five points. The rest is unchanged and confirmed the same day: at 5 points the coach is out of search for 1 month, and points reset 14 days after the last one.
 - Removing a coach holiday that has not started yet (Decided, 7 Dec 2026): the series weeks it skipped come back, but only lessons that start more than 24 hours after the holiday is removed, so no student is put back inside a cancellation window without warning. One-off lessons the holiday cancelled stay cancelled: the coach is shown which ("1 lesson stays cancelled: Marcus, Sat 19 Dec") with a button to send that student a lesson link. Students are told which lessons are back on.
 - Proposing more than one time (Decided, 7 Dec 2026): a student who asks to reschedule can offer more than one possible time, and the coach accepts one of them or declines, so the two agree sooner. Open: how many times can be offered (Recommended: up to 3), and whether a coach who proposes a reschedule can offer several too (Recommended: yes).
-- Early cancellation is free (Decided and confirmed, 7 Dec 2026; replaces "a student who cancels, even in advance, is still charged" and the rows and lines that follow from it in Charging and credits, Cancellations and Coach journeys). A student who cancels before the coach's cancellation window closes is not charged: any hold is released, nothing is taken from the card, and credits reserved for the lesson go back to the student with their original expiry. No new credit is given, because nothing was paid. The coach receives nothing for that lesson and HiCoach takes no fee. The same applies when the coach cancels before the window because the student asked, so there is nothing to waive in either case. A cancellation inside the window is unchanged: the student is charged in full at that moment, the coach receives their rate minus the fee, and the coach can waive it. Why: most booking apps cancel free before a cutoff, and a charge for cancelling early would put new students off.
+- Early cancellation is free (Decided and confirmed, 7 Dec 2026; replaces "a student who cancels, even in advance, is still charged". Distance surcharges, Charging and credits, Lesson packages, Cancellations and Coach journeys were edited to match the same day). A student who cancels before the coach's cancellation window closes is not charged: any hold is released, nothing is taken from the card, and credits reserved for the lesson go back to the student with their original expiry. No new credit is given, because nothing was paid. The coach receives nothing for that lesson and HiCoach takes no fee. The same applies when the coach cancels before the window because the student asked, so there is nothing to waive in either case. A cancellation inside the window is unchanged: the student is charged in full at that moment, the coach receives their rate minus the fee, and the coach can waive it. Why: most booking apps cancel free before a cutoff, and a charge for cancelling early would put new students off.
   - Claude's reading, for Joshua to correct: "no card charge" includes a distance surcharge, so the coach's choice to still charge the surcharge when no trip happens now applies to weather cancellations and late cancellations only.
   - Wording (Recommended). On the booking page: "Free to cancel until 24 hours before the lesson. After that you pay S$80. Rescheduling is always free, if Daniel accepts the new time." On the cancel screen, early: "Cancel Sat 19 Dec, 10:00 am? Nothing is charged." Late: "It's less than 24 hours before the lesson, so you pay S$80 and get no credit."
 - Admin panel sign-in (Decided, 7 Dec 2026): HiCoach staff sign in with Google, limited to HiCoach's own Google accounts with 2-step verification turned on. Every chat a staff member opens is logged: who opened it, which chat, and when.
@@ -561,7 +561,7 @@ Slice 2's open questions (Decided, 7 Dec 2026; numbers as in the slice 2 handove
 
 Hosting (Decided, 7 Dec 2026):
 
-- Production keeps one Cloud Run instance always on, so the app never waits for the server to start. Staging switches off when idle. This replaces "down to zero when idle" in Google Cloud setup, for production only.
+- Production keeps one Cloud Run instance always on, so the app never waits for the server to start. Staging switches off when idle. Google Cloud setup says the same.
 - The chat connection is open only while the chat screen is showing; everywhere else new messages arrive by push. This is the cheapest way to run chat.
 - Cloud Run has a maximum number of instances, so a rush of traffic can't use up the database's connections. A connection pooler is added when traffic needs it. The real database's `max_connections` is checked when it is set up.
 

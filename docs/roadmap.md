@@ -21,25 +21,23 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except the i
 | --- | --- |
 | Slice 1: foundations, sign-in, Home, Schedule | Merged (pull request #28) |
 | Forgotten password | Built on the branch `claude/affectionate-lovelace-kwxnkb`, not merged |
-| Slice 2: coach journeys, backend and app screens (all 22 tasks) | Built and reviewed; draft pull request #29, not merged. Nobody has tapped through it on a phone yet |
+| Slice 2: coach journeys, backend and app screens (all 22 tasks) | Merged on 7 Dec (pull requests #30 and #29). Nobody has tapped through it on a phone yet |
 | Everything below slice 2 | Not planned |
 
 ## Next, in order (Decided 7 Dec 2026)
 
-1. **Answer slice 2's open questions and its wording list in one sitting** (slice 2 handover,
-   section 6). All but question 6 were answered on 7 Dec (spec, Decisions from the plan review); question 6
-   and the rest of the wording list are left, best judged on a phone once staging is up. Each answer is then built as a small, reviewed task.
-2. **Merge slice 2 in two pieces.** The branch `feature/slice-2-backend` stops at the end of Task 14
-   (commit 3397e2b): the backend, about 13,400 added lines. Open a pull request from it and merge it
-   first; pull request #29 then shows only the app screens and the final fixes, about 11,400 lines.
-3. **A staging backend on Cloud Run and a Codemagic test build**, so Joshua can use slice 2 on a
+1. **Build Joshua's 7 Dec answers into slice 2's code**, each as a small, reviewed task (the list is
+   under Slice 2 below). The biggest is early cancellation becoming free, which changes the
+   cancellation rules and the cancel sheet. Open question 6 and the rest of slice 2's wording list
+   (slice 2 handover, section 6) wait until Joshua can see the screens on a phone.
+2. **A staging backend on Cloud Run and a Codemagic test build**, so Joshua can use slice 2 on a
    phone. It also proves the deploy path, the sign-in settings and the iPhone build. Joshua supplies
    the items in the slice 1 handover's section 8; the hosting choices are decided (spec, Decisions from the plan review).
-4. **A trial of the whole money loop in Airwallex's test environment**: one lesson link, the student's
+3. **A trial of the whole money loop in Airwallex's test environment**: one lesson link, the student's
    confirm page, the card check, a hold, a charge, the coach's earning, a payout. It is a trial to
    find out what Airwallex really does, not the payments slice. Joshua supplies Airwallex test keys
    (as a secret of the cloud environment, never in the repo or in chat).
-5. **Slice 3 onward**, below.
+4. **Slice 3 onward**, below.
 
 Small things to do along the way:
 
@@ -64,7 +62,7 @@ Accounts and roles; sign-in with email, Google and Apple, including Apple on And
 to an existing account; the coach's Home with the month's money; Schedule and the lesson lists;
 sample data; the fee calculation with the S$1.04 minimum.
 
-### Slice 2: coach journeys (built; pull request #29)
+### Slice 2: coach journeys (merged)
 
 Answering requests (accept, decline, competing requests, the answer deadline); accepting a series,
 its held time, skipped weeks, lessons created 4 weeks ahead; lesson details; the coach rescheduling
