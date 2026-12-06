@@ -311,6 +311,11 @@ compares earned so far, after the fee; the fee is rounded up to the cent per pay
    a wrong password reuses "That email and password don't match."; `sign_in_another_way` shows the API's message.
 8. Open, for Joshua: there is no "forgot password" yet, so a person on a non-Gmail address who has
    forgotten their HiCoach password cannot link Google; they can only go back. Add password reset (and when)?
+9. Open, for Joshua (asked 6 Dec): the S$1.04 price floor is checked on the hourly rate. A 30-minute lesson
+   at S$1.04 an hour costs S$0.52 (charged S$1.04). Recommended: check the floor on each lesson's price at
+   lesson creation. Also asked 6 Dec: raise the minimum charge to S$1.05 so the coach always receives at least
+   1 cent (fee rounding up makes the fee the whole S$1.04); slice 2 follow-ups 6, 9 and 11 (plan); and a data
+   retention schedule (5 years for money records, housekeeping pruned, chat media 1 year).
 
 ## 8. What Joshua must supply (never commit these)
 
