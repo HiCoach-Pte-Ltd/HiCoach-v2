@@ -68,6 +68,10 @@ Caveats:
 
 ## Roles and features
 
+Forgotten password (Decided, 6 Dec 2026; built before the v1 import): a person with an email-and-password account can reset the password by email from the Sign in screen.
+
+Data retention: see `docs/data-retention.md` (draft, 6 Dec 2026, for Joshua to confirm with HiCoach's accountant or lawyer).
+
 Linking Google sign-in to an existing account (Decided, 6 Dec 2026): when someone signs in with Google and an email-and-password account already has that email, the Google sign-in joins that account automatically only when Google vouches for the inbox: a gmail.com or googlemail.com address, or a Google Workspace account (Google's `hd` claim). For any other address HiCoach asks for that account's password once, then links Google to it; if that account has no password (it was made with Apple), it is not linked and the person signs in the way they did before.
 
 v2 has four roles: student, coach, admin, and parent (Decided). One login can hold several roles: a coach can also book lessons as a student or as a parent, for example for their own child, on the same login (Decided, 5 Dec 2026). Parent accounts (Decided): a parent account manages one or more children. Children do not log in; everything is done from the parent's account. More than one parent can link to the same child. The parent's credits and card cover all their children's lessons, and every notification about a child goes to the parent. When two parents are linked to a child, the parent who books a lesson pays for it, with their own card and credits (Decided).
@@ -120,7 +124,8 @@ Fee rules:
 - When a coach refunds a lesson as credits, HiCoach's fee is not returned (Decided).
 - All amounts, including the $1, are in SGD, and all lesson times are Singapore time (Decided).
 - Minimum charge (Decided, 5 Dec 2026): any money charge is at least S$1.04. A charge that works out below S$1.04 is raised to S$1.04, so the fee never comes to more than the payment.
-- Coach prices (Decided, 6 Dec 2026): a coach can't set a price of S$0 or under S$1.04, for a lesson, an hourly rate or a package.
+- Coach prices (Decided, 6 Dec 2026; refined the same day): a coach can't set an hourly rate or a package price under S$1.04. HiCoach doesn't otherwise control prices: a lesson whose price works out under S$1.04 (for example 30 minutes at a low hourly rate) can be booked, and the minimum charge applies when it is paid. The minimum stays S$1.04 even though, with the fee rounded up, a S$1.04 charge is all fee and the coach receives S$0 (Decided, 6 Dec 2026).
+- Telling people about the minimum charge (Decided, 6 Dec 2026), only when it applies: the person paying sees that they are charged S$1.04 because HiCoach has a minimum charge; a coach who sets up a lesson whose price is under S$1.04 is told the student will be charged S$1.04.
 - Nothing to pay (Decided, 5 Dec 2026): when the amount due is S$0, for example after a 100% promo code, no payment goes through Airwallex and no fee is taken. The booking or purchase is confirmed straight away.
 
 Worked examples, at an illustrative rate of $100 an hour:
@@ -336,6 +341,10 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - A coach can cancel "This and all later lessons" of a series. It ends the series: every lesson from that one on is cancelled with the chosen reason, with a penalty point for each one less than 24 hours away (reason Other).
 - A weather cancellation gives back the lesson's length in credit (a 90-minute lesson gives 1.5 credit hours), not always 1 credit.
 - A coach can waive a late cancellation, or the charge for any cancellation where the student is still charged, until 2 weeks after the lesson's end time.
+- A waiver can be partial (Decided, 6 Dec 2026): the coach chooses how much to give back, in steps of 0.1 credit, from 0.1 up to the whole charge (for example 0.6 of a 1-credit charge). What is given back goes to the student as credit with that coach. This applies to late cancellations, weather and "the student asked" cancellations, and later to rain during a lesson.
+- An active series holds its weekly time in every future week, not only the 4 weeks whose lessons are created (Decided, 6 Dec 2026). The booking page never offers that time to anyone else. A coach who tries to send a lesson link for that time is shown whose series it is, and must move or cancel that week's series lesson first. The one exception is a one-off lesson confirmed before the series existed: that week of the series is skipped, and the student can pick another time for that week.
+- A skipped week (Decided, 6 Dec 2026): a series week that can't happen at its time is skipped. It is not charged and uses no credit. The student is told and can pick another time for that week. Holidays, the exception above and the clashes below use it.
+- Changing a series for a period (Decided, 6 Dec 2026): the series change sheet offers "This lesson only", "From this lesson until…" (with an end date; after it the series goes back to its usual day and time) and "This and all later lessons". A week that is taken at the new time does not stop the change: before sending, the picker lists those weeks ("Wed 23 Dec is taken"); each is a skipped week unless another time is picked for it.
 
 ### Weather
 
