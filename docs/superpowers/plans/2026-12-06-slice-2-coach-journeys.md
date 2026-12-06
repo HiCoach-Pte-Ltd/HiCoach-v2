@@ -249,6 +249,12 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   waiver button is "Give back 30 min". A S$0 lesson shows the card line (open question 2). **Task 13:** the lesson
   details waiver picks whole-amount wording with `is_a?(WeatherReport)`; let the waivable say it if convenient. Later:
   `Weather.check_open!` doesn't check "started" (`Weather::Report` does), so student reports must add it.
+- Task 13 (a3778ec, 21a5927; 889 tests; approved). `Waivers::Set` (`invalid_amount` 422, `not_waivable` 409; the amount
+  already given repeats its success and records nothing); `POST /api/v1/coach/lessons/:id/waiver` → 200 lesson details.
+  After any waiver every other option reads "Change to X". To confirm with Joshua: on a weather report the waived line
+  names only the waiver ("Waived Sat 12 Dec: Marcus gets 30 min of credit back.") under the weather line, which also
+  says 30 min back. **Tasks 19–20:** there is no backend label for the "Change" text button; show it when `actions`
+  has `waive` and `waiver.current_minutes` is set.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
