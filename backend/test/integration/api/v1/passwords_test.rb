@@ -97,6 +97,24 @@ class Api::V1::PasswordsTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  test "the 60 seconds count from the latest code, a replaced one included" do
+    request_code("daniel@example.sg")
+    travel 61.seconds
+    second = request_code("daniel@example.sg")
+    replaced = PasswordResetCode.find_by!(user: users(:daniel))
+    assert_in_delta Time.current, replaced.created_at, 1.second
+
+    travel 30.seconds
+    assert_no_emails do
+      perform_enqueued_jobs { post "/api/v1/passwords/code", params: { email: "daniel@example.sg" }, as: :json }
+    end
+    assert_response :accepted
+    assert_equal replaced.code_digest, replaced.reload.code_digest
+
+    reset(code: second)
+    assert_response :created
+  end
+
   test "a request within 60 seconds of the last code does nothing, with the same answer" do
     code = request_code("daniel@example.sg")
     expected = [ response.status, response.parsed_body ]

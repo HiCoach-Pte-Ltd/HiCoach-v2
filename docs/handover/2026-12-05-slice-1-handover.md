@@ -309,7 +309,9 @@ compares earned so far, after the fee; the fee is rounded up to the cent per pay
    Password reset: **in the app already**, a per-email limit on each endpoint (Rails `rate_limit`, 5 within
    15 minutes, counted in the app cache, Solid Cache in production; `429 too_many_requests`) and at most one
    new code per account per 60 seconds. **Still needed at deploy**: per-IP limits on `POST /api/v1/passwords/code`
-   and `POST /api/v1/passwords/reset` (one IP trying many emails is not caught per email).
+   and `POST /api/v1/passwords/reset` (one IP trying many emails is not caught per email). Accepted: because
+   the limit is per email, anyone who knows a person's email can block that person's reset for 15 minutes.
+   The app's "Send a new code" waits 60 seconds after each send (countdown "Send a new code in 0:42").
    The daily cleanup (per the data retention policy) must prune expired password reset codes
    (`PasswordResetCode.expired`) alongside the expired sign-in tokens.
    Production has no email provider yet (SMTP or other is Joshua's choice), so the reset code cannot be

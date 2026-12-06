@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,8 +30,36 @@ class _ResetCodeScreenState extends ConsumerState<ResetCodeScreen> {
   String? _error;
   String? _note;
 
+  /// The API makes at most one code a minute, so "Send a new code" waits 60
+  /// seconds after each send, counting from the send that opened this screen.
+  static const _resendWait = 60;
+  int _resendIn = _resendWait;
+  Timer? _resendTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startResendWait();
+  }
+
+  void _startResendWait() {
+    _resendTimer?.cancel();
+    _resendIn = _resendWait;
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() => _resendIn--);
+      if (_resendIn <= 0) timer.cancel();
+    });
+  }
+
+  String get _resendLabel {
+    if (_resendIn <= 0) return 'Send a new code';
+    final seconds = (_resendIn % 60).toString().padLeft(2, '0');
+    return 'Send a new code in ${_resendIn ~/ 60}:$seconds';
+  }
+
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _code.dispose();
     _password.dispose();
     super.dispose();
@@ -49,9 +79,14 @@ class _ResetCodeScreenState extends ConsumerState<ResetCodeScreen> {
   }
 
   Future<void> _sendNewCode() async {
-    if (_sending) return;
+    if (_sending || _resendIn > 0) return;
     final sent = await _run(() => _session.sendPasswordCode(widget.email));
-    if (sent && mounted) setState(() => _note = 'We sent a new code.');
+    if (sent && mounted) {
+      setState(() {
+        _note = 'We sent a new code.';
+        _startResendWait();
+      });
+    }
   }
 
   /// Runs [call] with the form disabled. Returns true when it worked; on an
@@ -154,8 +189,8 @@ class _ResetCodeScreenState extends ConsumerState<ResetCodeScreen> {
                 ),
                 const SizedBox(height: HiCoachShape.space12),
                 TextButton(
-                  onPressed: _sending ? null : _sendNewCode,
-                  child: const Text('Send a new code'),
+                  onPressed: _sending || _resendIn > 0 ? null : _sendNewCode,
+                  child: Text(_resendLabel),
                 ),
               ],
             ),

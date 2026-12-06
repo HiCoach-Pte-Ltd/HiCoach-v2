@@ -34,6 +34,10 @@ FutureOr<ResponseBody> Function(RequestOptions) _api({
 FilledButton _primary(WidgetTester t, String label) =>
     t.widget<FilledButton>(find.widgetWithText(FilledButton, label));
 
+/// "Send a new code", the code screen's only text button.
+TextButton _resend(WidgetTester t) =>
+    t.widget<TextButton>(find.byType(TextButton));
+
 /// A widget test run as if on iOS (Sign in shows Google and Apple).
 void _test(String name, Future<void> Function(WidgetTester) body) {
   testWidgets(name, (t) async {
@@ -192,7 +196,10 @@ void main() {
       );
       expect(find.text('Code'), findsOneWidget);
       expect(find.text('New password'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Send a new code'), findsOne);
+      expect(
+        find.widgetWithText(TextButton, 'Send a new code in 1:00'),
+        findsOne,
+      );
       final fields = t.widgetList<TextField>(find.byType(TextField)).toList();
       expect(fields[0].keyboardType, TextInputType.number);
       expect(fields[0].autofillHints, [AutofillHints.oneTimeCode]);
@@ -326,19 +333,14 @@ void main() {
       final answer = Completer<ResponseBody>();
       final app = TestApp(reply: _api(reset: () => answer.future));
       await _openCodeScreen(t, app);
+      await t.pump(const Duration(seconds: 60)); // past the resend wait
+      expect(_resend(t).onPressed, isNotNull);
       await _fillCode(t, '123456', 'new-secret-1');
       await t.tap(find.text('Save and sign in'));
       await t.pump();
 
       expect(_primary(t, 'Save and sign in').onPressed, isNull);
-      expect(
-        t
-            .widget<TextButton>(
-              find.widgetWithText(TextButton, 'Send a new code'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(_resend(t).onPressed, isNull);
       expect(t.widget<TextField>(find.byType(TextField).at(0)).enabled, false);
       await t.tap(find.text('Save and sign in'));
       await t.pump();
@@ -349,11 +351,38 @@ void main() {
       expect(find.text('Home'), findsOneWidget);
     });
 
-    _test('Send a new code posts the email again and says so', (t) async {
+    _test('Send a new code waits 60 seconds after the code was sent', (
+      t,
+    ) async {
       final app = TestApp(reply: _api());
       await _openCodeScreen(t, app);
+      expect(_resend(t).onPressed, isNull);
+      expect(find.text('Send a new code in 1:00'), findsOneWidget);
+
+      await t.pump(const Duration(seconds: 18));
+      expect(find.text('Send a new code in 0:42'), findsOneWidget);
+      expect(_resend(t).onPressed, isNull);
+      await t.tap(find.byType(TextButton));
+      await t.pump();
+      expect(app.requestsTo('POST', _codePath).length, 1);
+
+      await t.pump(const Duration(seconds: 41));
+      expect(find.text('Send a new code in 0:01'), findsOneWidget);
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Send a new code'), findsOneWidget);
+      expect(_resend(t).onPressed, isNotNull);
+    });
+
+    _test('Send a new code posts the email again, says so and waits again', (
+      t,
+    ) async {
+      final app = TestApp(reply: _api());
+      await _openCodeScreen(t, app);
+      await t.pump(const Duration(seconds: 60));
       await t.tap(find.text('Send a new code'));
       await t.pumpAndSettle();
+      expect(find.text('Send a new code in 1:00'), findsOneWidget);
+      expect(_resend(t).onPressed, isNull);
 
       final sent = app.requestsTo('POST', _codePath).toList();
       expect(sent.length, 2);
