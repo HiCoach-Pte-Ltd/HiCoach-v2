@@ -68,6 +68,8 @@ Caveats:
 
 ## Roles and features
 
+Linking Google sign-in to an existing account (Decided, 6 Dec 2026): when someone signs in with Google and an email-and-password account already has that email, the Google sign-in joins that account automatically only when Google vouches for the inbox: a gmail.com or googlemail.com address, or a Google Workspace account (Google's `hd` claim). For any other address HiCoach asks for that account's password once, then links Google to it. An existing account with no password (made with Apple) is not linked; the person signs in the way they did before.
+
 v2 has four roles: student, coach, admin, and parent (Decided). One login can hold several roles: a coach can also book lessons as a student or as a parent, for example for their own child, on the same login (Decided, 5 Dec 2026). Parent accounts (Decided): a parent account manages one or more children. Children do not log in; everything is done from the parent's account. More than one parent can link to the same child. The parent's credits and card cover all their children's lessons, and every notification about a child goes to the parent. When two parents are linked to a child, the parent who books a lesson pays for it, with their own card and credits (Decided).
 
 The features below are the ones Joshua has named for v2. Each links to its logic flow in the next sections.
@@ -118,6 +120,7 @@ Fee rules:
 - When a coach refunds a lesson as credits, HiCoach's fee is not returned (Decided).
 - All amounts, including the $1, are in SGD, and all lesson times are Singapore time (Decided).
 - Minimum charge (Decided, 5 Dec 2026): any money charge is at least S$1.04. A charge that works out below S$1.04 is raised to S$1.04, so the fee never comes to more than the payment.
+- Coach prices (Decided, 6 Dec 2026): a coach can't set a price of S$0 or under S$1.04, for a lesson, an hourly rate or a package.
 - Nothing to pay (Decided, 5 Dec 2026): when the amount due is S$0, for example after a 100% promo code, no payment goes through Airwallex and no fee is taken. The booking or purchase is confirmed straight away.
 
 Worked examples, at an illustrative rate of $100 an hour:
@@ -323,6 +326,17 @@ Coach no-show (Decided): if the coach does not show up and the student cancels f
 
 Every cancellation deletes the lesson from the coach's and the student's Google Calendar (Decided).
 
+### Coach journeys: rules decided 6 Dec 2026
+
+Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slice-2-coach-journeys.md`):
+
+- Requests waiting inside a new coach holiday are declined automatically when the holiday is set (no penalty point; the student is told). The holiday review screen names them. For a series request, only its lessons inside the holiday are skipped.
+- A one-off booking and a series request that want the same time compete like any two requests: accepting either declines the other whole, and both request cards say so beforehand.
+- A coach who cancels within 24 hours for weather or because the student asked gets no penalty point.
+- A coach can cancel "This and all later lessons" of a series. It ends the series: every lesson from that one on is cancelled with the chosen reason, with a penalty point for each one less than 24 hours away (reason Other).
+- A weather cancellation gives back the lesson's length in credit (a 90-minute lesson gives 1.5 credit hours), not always 1 credit.
+- A coach can waive a late cancellation, or the charge for any cancellation where the student is still charged, until 2 weeks after the lesson's end time.
+
 ### Weather
 
 - Cancelled for weather: the card is still charged and the coach is paid; the student gets 1 credit to book with that coach again (Stated policy, re-confirmed as Decided).
@@ -442,7 +456,7 @@ Holiday outlook (Decided, 5 Dec 2026): a calendar that shows the coach when thei
   - There is no weekly figure on Home.
   - Home keeps the best-month milestone ("December so far … of your best month"): it compares "earned so far" with the best earlier calendar month's earnings, both after the fee.
   - Wording on Home (Decided, 6 Dec 2026, Joshua asked for "month-to-date earnings and expected" money): the "earned so far" figure is labelled "Month to date"; "more booked" is a line under it, "S$762.80 expected from booked lessons", hidden at S$0; the milestone reads "December to date" and "S$1,601.88 of your best month, S$4,689.84". The app does not say "payout" here, because a payout is the Sunday transfer to the coach's bank.
-  - Fee rounding: HiCoach's fee on each payment is rounded down to the cent, in the coach's favour. Example: a 90-minute lesson at S$65 an hour costs S$97.50; 3.4% of that is S$3.315, so the fee is S$3.31 + S$1 = S$4.31 and the coach receives S$93.19.
+  - Fee rounding (Decided, 6 Dec 2026; replaces "rounded down" so HiCoach's revenue is never below what the rate predicts): HiCoach's fee on each payment is rounded up to the cent. Example: a 90-minute lesson at S$65 an hour costs S$97.50; 3.4% of that is S$3.315, so the fee is S$3.32 + S$1 = S$4.32 and the coach receives S$93.18. At the S$1.04 minimum charge the fee is S$1.04 (S$0.04 rounded up + S$1), so the coach receives S$0.
 
 Package money (Decided):
 

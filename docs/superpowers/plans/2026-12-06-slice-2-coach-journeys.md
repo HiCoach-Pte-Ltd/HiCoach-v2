@@ -14,6 +14,18 @@
 
 ## Questions for Joshua (answer before building)
 
+**Answered 6 Dec 2026:** 1, 2, 3, 4, 5, 7, 8 and 10 as recommended; 6 as recommended; 11 as recommended
+(rules recorded in `docs/requirements.md`, "Coach journeys: rules decided 6 Dec 2026"). Joshua widened three:
+
+- **6, follow-up (open):** a series is booked, and in a later week someone else wants a one-off at that time.
+- **9, widened (open):** a student changes the regular time for a period only (a school holiday) and goes
+  back afterwards; and a week that is taken at the new time must not stop the series: that week is missed or
+  moved on its own.
+- **11, widened (open):** waiving can be partial: the coach chooses how much of the charge stands (e.g. 0.6
+  of a credit), for a late cancellation, weather, or rain near the end of a lesson.
+
+Tasks 7, 8 and 9 wait for these answers; the other tasks can start.
+
 Each changes what gets built. My recommendation is first; a "yes" is enough.
 
 1. **How a lesson is paid, before payments and credits exist.** The screens say "1 credit reserved from Lisa's package", "S$80 hold on the card", "1 credit goes back". No credit, package or payment records exist yet (the data model's credit batch, credit reservation and payment come with packages and Airwallex). Options: **(a, recommended)** add one snapshot column `lessons.reserved_credit_minutes` (and the same on series) so each lesson knows its credit part; the card part is the rest of the price; whether a hold exists is worked out from the hold rule (placed 6 days before the lesson). Cancellations record the decision (charged, reserved credits returned, lesson back as credit) and the packages/payments slices carry it out; (b) build the credit batch / reservation / entry tables now, with no purchase or use, so returns are real ledger entries; (c) record nothing and show no payment lines until payments exist. (a) is the smallest that lets every designed sentence be true to the rules; (b) builds half a ledger that the packages slice would rework.
