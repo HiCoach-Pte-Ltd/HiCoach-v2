@@ -49,6 +49,17 @@ class SampleWorldTest < ActiveSupport::TestCase
     assert_equal without_ids(example("coach_requests.json")), without_ids(as_json_text(Coach::Requests.new(daniel).call))
   end
 
+  test "the lesson details drawn from the seed equal the two lesson examples, apart from ids" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    now = t("2026-12-12 08:45")
+    lessons = Lesson.where(coach_profile: daniel)
+    chloe = lessons.find_by!(starts_at: t("2026-12-12 11:00"))
+    james = lessons.find_by!(starts_at: t("2026-12-12 16:00"), status: "cancelled")
+    { chloe => "coach_lesson.json", james => "coach_lesson_cancelled_late.json" }.each do |lesson, name|
+      assert_equal without_ids(example(name)), without_ids(as_json_text(Coach::LessonDetails.new(daniel, lesson, now: now).call)), name
+    end
+  end
+
   test "moved to another Saturday, the same week, wallet and requests hold" do
     anchor = Date.new(2027, 3, 6)
     SampleWorld.load!(anchor_saturday: anchor)

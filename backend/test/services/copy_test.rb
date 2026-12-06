@@ -26,6 +26,7 @@ class CopyTest < ActiveSupport::TestCase
 
   test "weekdays run 1 (Monday) to 7 (Sunday)" do
     assert_equal [ "Mondays", "Saturdays", "Sundays" ], [ 1, 6, 7 ].map { Copy.weekday_plural(_1) }
+    assert_equal [ "Mon", "Sat", "Sun" ], [ 1, 6, 7 ].map { Copy.weekday_short(_1) }
   end
 
   test "first names" do
@@ -48,6 +49,7 @@ class CopyTest < ActiveSupport::TestCase
 
   test "refusal messages are worded here" do
     assert_equal "That isn't a reason a lesson can be cancelled for.", Copy.refusal("invalid_reason")
+    assert_equal "That lesson isn't in your schedule.", Copy.refusal("not_found")
     assert_raises(KeyError) { Copy.refusal("no_such_code") }
   end
 end

@@ -1,0 +1,60 @@
+module Coach
+  # The lesson details screen's sentences (Lesson-details, Late-cancel-waive and Reschedule-sent
+  # boards, and "Undrawn copy" in the slice 2 plan). Formats come from Copy; the app shows the lines
+  # as given.
+  module LessonDetailLines
+    EARNINGS_UNCHANGED = "Your earnings for this lesson don't change.".freeze
+
+    # "1 credit reserved from Lisa's package", "S$80 on James's card" ("S$80 charged to James's card"
+    # once a cancellation is charged), "1 credit reserved, S$40 on Ravi's card"; nil when nothing is paid.
+    def self.payment(payment, charged:)
+      payer = payment.payer_first_name
+      credits = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
+      card = "#{Copy.money(payment.card_cents)} #{charged ? 'charged to' : 'on'} #{payer}'s card" if payment.card_cents.positive?
+      if credits && card then "#{credits} reserved, #{card}"
+      elsif credits then "#{credits} reserved from #{payer}'s package"
+      else card
+      end
+    end
+
+    # "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec."
+    def self.repeats(lesson, series)
+      usual_time = lesson.starts_at.in_time_zone.beginning_of_day + series.start_minute.minutes
+      "#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(series.weekday)} " \
+        "at #{Copy.time(usual_time)}. This one is #{Copy.day(lesson.starts_at)}."
+    end
+
+    # What a reschedule request covers: one series lesson, a period, or this and all later lessons,
+    # then the weeks it skips. Nothing for a one-off lesson.
+    def self.reschedule(request, lesson, skipped_dates)
+      series = lesson.recurring_series
+      lines =
+        case request.scope
+        when "until" then [ "These weeks: #{Copy.day(lesson.starts_at)} – #{Copy.day(request.until_on)}." ]
+        when "all_later" then [ "This and all later lessons." ]
+        else series ? [ "This lesson only.", "The series stays on #{Copy.weekday_plural(series.weekday)}." ] : []
+        end
+      lines << "Skipped: #{skipped_dates.map { Copy.day(_1) }.join(', ')}." if skipped_dates.any?
+      lines
+    end
+
+    # "of 1 h", under the waiver stepper.
+    def self.waiver_of(max_minutes)
+      "of #{Copy.duration(max_minutes)}"
+    end
+
+    # One amount of the waiver stepper: its label, the primary button and what it means. The whole
+    # lesson of a cancellation the student asked for is worded as the Late-cancel-waive board.
+    def self.waiver_option(minutes, payer:, whole_late_cancellation:)
+      label = Copy.duration(minutes)
+      if whole_late_cancellation
+        { minutes: minutes, label: label, button: "Waive late cancellation",
+          lines: [ "#{payer} gets this lesson back as #{Copy.credit_hours(minutes)} with you, as if #{payer} had cancelled in time.",
+                   EARNINGS_UNCHANGED ] }
+      else
+        { minutes: minutes, label: label, button: "Give back #{label}",
+          lines: [ "#{payer} gets #{label} of credit back with you.", EARNINGS_UNCHANGED ] }
+      end
+    end
+  end
+end

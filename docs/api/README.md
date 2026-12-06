@@ -29,7 +29,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
-| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint) |
+| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint); a lesson that is not the signed-in coach's, or an id that is no lesson |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from` |
@@ -181,6 +181,30 @@ Query: `list` = `upcoming` (default), `completed` or `cancelled`; `page` (from 1
 - `cancelled`: cancelled and declined lessons, latest first.
 
 `200` `{"lessons": [lesson cards], "next_page": 2}`. `next_page` is `null` on the last page; a page past the end is an empty list.
+
+### GET /api/v1/coach/lessons/:id
+
+One of the coach's lessons, as the lesson details screen shows it. Same errors as above, and `404 not_found` for a lesson that is not the signed-in coach's (or an id that is no lesson). Examples (Sat 12 Dec 2026, 8:45 am): Chloe's lesson today, [`examples/coach_lesson.json`](examples/coach_lesson.json), and James Wong's late cancellation, [`examples/coach_lesson_cancelled_late.json`](examples/coach_lesson_cancelled_late.json). Each is exactly what the endpoint returns for the sample data, and a test checks that.
+
+Every sentence (`line`, `lines`, `label`, `button`) is written by the backend; the app shows it as given.
+
+`200`:
+
+| Field | Meaning |
+|---|---|
+| `lesson` | The lesson card |
+| `title` | The lesson's own title, or `null` |
+| `sport_name` | e.g. `Tennis` |
+| `court_booker` | Who books the court: `student`, `coach`, or `null` when not set |
+| `payment` | `credit_minutes` (credit used for the lesson, 60 = 1 credit), `card_cents` (what the card would be charged, at least S$1.04 when anything is due) and `line`: "1 credit reserved from Lisa's package", "S$80 on James's card" ("S$80 charged to James's card" once a cancellation is charged), "1 credit reserved, S$40 on Ravi's card"; `null` when nothing is paid |
+| `notes` | `private` (only the coach sees it), `for_student` (the coach's note the student sees), `from_student` (the student's note); each `null` when empty |
+| `original_starts_at` | Where the lesson was first booked, when it has moved; else `null` |
+| `series` | `null` for a one-off lesson. Otherwise `weekday` (1 = Monday .. 7 = Sunday), `start_time` (the series' usual time, `HH:MM`, Singapore) and `repeats_line` ("Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec.") |
+| `reschedule` | The latest reschedule request on the lesson, whatever its status, or `null`: `id`, `requested_by` (`coach` or `student`), `new_starts_at`, `new_ends_at`, `scope` (`this_lesson`, `until`, `all_later`), `until_on` (`YYYY-MM-DD` for `until`, else `null`), `skipped_dates` (the usual dates of the series weeks the change skips, `YYYY-MM-DD`), `status` (`waiting`, `accepted`, `declined`, `lapsed`), `answered_at` (or `null`) and `lines`: what the request covers ("This lesson only.", "The series stays on Saturdays." for one lesson of a series; "These weeks: Sat 12 Dec – Sat 2 Jan."; "This and all later lessons."; then "Skipped: Sat 26 Dec." when weeks are skipped). `[]` for a one-off lesson |
+| `cancellation` | `null` unless the lesson is cancelled. `reason` (a cancellation reason, e.g. `student`, `coach`, `weather`), `cancelled_at`, `cancelled_by` (`student`, `coach`, or `null` when nobody did, e.g. a request nobody answered), `inside_window`, `window_hours` (the lesson's cancellation window), `charged_line` ("S$80 charged to James's card"; `null` when not charged), `waived_minutes`, `waived_at` (`null` until a waiver), `waived_line` (`null` for now) and `waiver` |
+| `cancellation.waiver` | `null` unless the coach can give credit back now (a charged cancellation with something left to give, until 2 weeks after the lesson's end). `max_minutes`, `of_line` ("of 1 h", under the stepper), `current_minutes` (the amount already given, or `null`) and `options`, one per 5-minute step up to `max_minutes`: `{"minutes": 35, "label": "35 min", "button": "Give back 35 min", "lines": ["James gets 35 min of credit back with you.", "Your earnings for this lesson don't change."]}`. The whole lesson of a cancellation the student asked for reads as drawn: button "Waive late cancellation", "James gets this lesson back as 1 credit hour with you, as if James had cancelled in time." |
+| `rain` | Always `null` for now; rain reports will fill it |
+| `actions` | What the coach can do, in this order: `reschedule` (confirmed, not started, no reschedule request waiting), `message` (confirmed), `report_rain` (confirmed, not ended), `cancel` (confirmed or waiting for the student, not started), `waive` (`cancellation.waiver` is not `null`) |
 
 ## Development login (sample week)
 

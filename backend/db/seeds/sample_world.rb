@@ -200,8 +200,11 @@ module SampleWorld
       # The sample week, Mon 7 - Sun 13 Dec. Four lessons are still to come; James Wong's late
       # cancellation below is charged.
       lesson(:marcus, "2026-12-12 09:00", location_name: farrer, coach_private_note: "Bring the ball machine")
+      # Chloe's lesson as the Lesson-details board draws it.
       lesson(:chloe, "2026-12-12 11:00", series: :chloe_saturdays, via: "series", location_name: "Condo court, East Coast",
-                     coach_private_note: "Unit #12-04, tell the guard it's the tennis coach")
+                     coach_private_note: "Unit #12-04, tell the guard it's the tennis coach", title: "Chloe's backhand",
+                     coach_note_for_student: "Two-handed backhand today. Bring water.",
+                     student_note_for_coach: "Chloe has school team trials in January.", court_booker: "student")
       lesson(:priya, "2026-12-13 08:00", via: "student_booking", location_name: kallang)
       @alex_next_sunday = lesson(:alex, "2026-12-13 10:00", via: "student_booking", location_name: farrer)
       @james_wong_cancelled = lesson(:james_wong, "2026-12-12 16:00", status: "cancelled", via: "student_booking")

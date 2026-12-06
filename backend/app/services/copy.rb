@@ -5,7 +5,8 @@ module Copy
 
   # The sentence shown with each refusal code (Requests::Refused), shared by the journey services.
   REFUSALS = {
-    "invalid_reason" => "That isn't a reason a lesson can be cancelled for."
+    "invalid_reason" => "That isn't a reason a lesson can be cancelled for.",
+    "not_found" => "That lesson isn't in your schedule."
   }.freeze
 
   def self.refusal(code)
@@ -54,6 +55,11 @@ module Copy
   # 1 (Monday) to 7 (Sunday) -> "Mondays" ... "Sundays".
   def self.weekday_plural(weekday)
     "#{WEEKDAY_NAMES.fetch(weekday - 1)}s"
+  end
+
+  # 1 (Monday) to 7 (Sunday) -> "Mon" ... "Sun".
+  def self.weekday_short(weekday)
+    WEEKDAY_NAMES.fetch(weekday - 1).first(3)
   end
 
   def self.first_name(name)

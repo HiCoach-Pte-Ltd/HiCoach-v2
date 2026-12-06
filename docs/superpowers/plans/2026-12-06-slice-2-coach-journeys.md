@@ -126,6 +126,9 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   | Reschedule picker, a day with no free time | "No free times on Sun 13 Dec." with a text button "Next free day: Mon 14 Dec" |
   | Holiday entry point | Schedule, Week view, under the four-week grid: text button "Set a holiday" |
   | Errors from an action | the API's `message` in a snackbar, then the screen reloads |
+  | Lesson details, a lesson that isn't the coach's (`404 not_found`) | "That lesson isn't in your schedule." |
+  | Lesson details, payment line, part credit and part card once a cancellation is charged | "1 credit reserved, S$40 charged to Ravi's card" |
+  | Lesson details, a reschedule that skips more than one week | "Skipped: Sat 19 Dec, Sat 26 Dec." |
 - **Declined chip:** the app keeps the slice 1 look (Cancelled style with a block icon) until the design for handover §7.2 is drawn.
 
 ## Progress

@@ -96,6 +96,11 @@ chloe_today:
   ends_at: <%= sgt.("2026-12-12 12:00") %>
   location_name: Condo court, East Coast
   coach_private_note: "Unit #12-04, tell the guard it's the tennis coach"
+  # The Lesson-details board: the title, the note for Lisa and Lisa's note, and Lisa books the court.
+  title: Chloe's backhand
+  coach_note_for_student: Two-handed backhand today. Bring water.
+  student_note_for_coach: Chloe has school team trials in January.
+  court_booker: student
   status: confirmed
   created_via: series
   rate_cents: 8000

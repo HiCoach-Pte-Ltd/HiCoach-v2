@@ -27,7 +27,7 @@ Rails.application.routes.draw do
         resource :home, only: :show, format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
-        resources :lessons, only: :index, format: false
+        resources :lessons, only: %i[index show], format: false
       end
     end
   end
