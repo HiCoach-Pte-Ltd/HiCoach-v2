@@ -21,11 +21,23 @@ module Coach
       RecurringSeries.where(coach_profile: coach, status: "waiting_for_coach")
     end
 
+    # Reschedule requests waiting for the coach: the ones the coach did not make.
     def self.waiting_reschedules(coach)
+      waiting_reschedules_all_sides(coach).where.not(requested_by_id: coach.user_id)
+    end
+
+    # Every waiting reschedule request on the coach's lessons, including the coach's own proposals
+    # waiting for the student.
+    def self.waiting_reschedules_all_sides(coach)
       RescheduleRequest.where(status: "waiting", lesson: Lesson.where(coach_profile: coach))
     end
 
-    Entry = Struct.new(:kind, :made_at, :learner, :starts_at, :ends_at, :card, :note, :series, keyword_init: true)
+    # id: what the request is answered by (the lesson, the series or the reschedule request).
+    # occurrences: a series request's weeks (Series::Occurrences), or the weeks a series change would
+    # give its series, limited to those it covers (Series::Occurrences.for_change); else nil.
+    # change: what a series change changes ({scope, until_on, line}), else nil.
+    Entry = Struct.new(:kind, :id, :made_at, :learner, :starts_at, :ends_at, :card, :note, :series, :occurrences, :change,
+                       keyword_init: true)
 
     def initialize(coach_profile)
       @coach = coach_profile
@@ -42,18 +54,19 @@ module Coach
       self.class.waiting_bookings(@coach)
           .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
           .map do |lesson|
-        Entry.new(kind: "booking", made_at: lesson.created_at, learner: lesson.learner,
+        Entry.new(kind: "booking", id: lesson.id, made_at: lesson.created_at, learner: lesson.learner,
                   starts_at: lesson.starts_at, ends_at: lesson.ends_at, card: LessonCard.call(lesson),
                   note: lesson.student_note_for_coach, series: nil)
       end
     end
 
     def series_requests
-      self.class.waiting_series(@coach).includes(:learner, :payer).map do |series|
+      self.class.waiting_series(@coach).includes(:learner, :payer, :series_periods, :series_weeks).map do |series|
         card = LessonCard.for_series(series)
-        Entry.new(kind: "series", made_at: series.created_at, learner: series.learner,
+        Entry.new(kind: "series", id: series.id, made_at: series.created_at, learner: series.learner,
                   starts_at: series.first_starts_at, ends_at: series.first_starts_at + series.duration_minutes.minutes,
-                  card: card, note: series.student_note_for_coach, series: card[:series])
+                  card: card, note: series.student_note_for_coach, series: card[:series],
+                  occurrences: Series::Occurrences.new(series))
       end
     end
 
@@ -62,24 +75,58 @@ module Coach
                        .includes(lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
                        .map do |request|
         lesson = request.lesson
-        Entry.new(kind: "reschedule", made_at: request.created_at, learner: lesson.learner,
+        series_change = request.scope != "this_lesson"
+        Entry.new(kind: "reschedule", id: request.id, made_at: request.created_at, learner: lesson.learner,
                   starts_at: request.new_starts_at, ends_at: request.new_ends_at, card: LessonCard.call(lesson),
-                  note: request.student_note_for_coach, series: nil)
+                  note: request.student_note_for_coach, series: nil,
+                  occurrences: (Series::Occurrences.for_change(request) if series_change),
+                  change: (change(request) if series_change))
       end
     end
 
+    # A student's series change: its scope, until date and the line saying what it changes (the
+    # Reschedule screen's: "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am."
+    # or "From Sat 19 Dec, every Sun at 9:00 am.").
+    def change(request)
+      lesson = request.lesson
+      from_on = lesson.series_usual_starts_at.in_time_zone.to_date
+      line =
+        if request.scope == "all_later" then RescheduleLines.all_later(from_on, request.new_starts_at)
+        else
+          series = lesson.recurring_series
+          back = Series::Occurrences.new(series).pattern_start((request.until_on + 7).in_time_zone + series.start_minute.minutes)
+          RescheduleLines.period(from_on, request.until_on, back)
+        end
+      { scope: request.scope, until_on: request.until_on&.iso8601, line: line }
+    end
+
     def present(entry, all)
-      { kind: entry.kind, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
-        student_note: entry.note.presence, series: entry.series, also_requested_by: also_requested_by(entry, all) }
+      { kind: entry.kind, id: entry.id, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
+        student_note: entry.note.presence, series: entry.series, change: entry.change, also_requested_by: also_requested_by(entry, all) }
     end
 
     # The other learners with a request waiting for a time that overlaps this one by at least a minute.
+    # A series request competes in every week, not only its first (accepting either declines the other);
+    # so does a series change, week by week, with series requests (Requests::DeclineCompeting).
     def also_requested_by(entry, all)
-      all.select { _1 != entry && _1.learner != entry.learner && overlap?(_1, entry) }.map { _1.learner.name }.uniq
+      all.select { _1 != entry && _1.learner != entry.learner && compete?(_1, entry) }.map { _1.learner.name }.uniq
     end
 
-    def overlap?(a, b)
-      a.starts_at < b.ends_at && b.starts_at < a.ends_at
+    # Two series requests, or a series request and a series change, compete when any of their weeks
+    # meet (Series::Clash), from the earlier first week. A series change and a one-off request compete
+    # at the change's first new time only.
+    def compete?(a, b)
+      if a.occurrences && b.occurrences
+        return Series::Clash.first_shared_week(a.occurrences, b.occurrences, from: [ a.starts_at, b.starts_at ].min).present?
+      end
+      return Overlap.overlaps?(a.starts_at, a.ends_at, b.starts_at, b.ends_at) if !(a.occurrences || b.occurrences) || a.change || b.change
+
+      week_at?(a, b) || week_at?(b, a)
+    end
+
+    # Whether series request a has a week overlapping b's time.
+    def week_at?(a, b)
+      a.occurrences.present? && Series::Clash.week_at(a.occurrences, b.starts_at, b.ends_at).present?
     end
   end
 end

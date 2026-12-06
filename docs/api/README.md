@@ -29,10 +29,27 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
-| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint) |
+| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint); a lesson, series or reschedule request that is not the signed-in coach's (including the coach's own reschedule proposal, which the student answers), or an id that is no lesson, series or request |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
+| 409 | `held_by_series` | Accepting: an active series holds the time in that week, beyond its created lessons (for a series request, in any of its weeks; for a series change, in any later week it covers, and then nothing changes and the request keeps waiting). The message names the series: "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first." |
+| 409 | `not_waiting` | Accepting or declining: the request isn't waiting for the coach any more (answered, declined, lapsed; for a booking, its lesson is no longer open; for a reschedule, its lesson isn't confirmed; for a series change, its series has ended, and the change lapses). A second call gets this and changes nothing |
+| 409 | `on_holiday` | Accepting: the time is in one of the coach's holidays (whole Singapore days) |
+| 409 | `time_taken` | Accepting: a confirmed lesson shares at least a minute with the time. A lesson link waiting for the student does not refuse it: the link closes instead |
+| 409 | `too_late` | Accepting or declining at or after the request's answer deadline (see `POST /api/v1/coach/bookings/:id/accept`) |
+| 409 | `not_reschedulable` | Rescheduling: the lesson isn't confirmed, or has started |
+| 409 | `reschedule_waiting` | Rescheduling (the picker and proposing a new time): a reschedule request, from either side, is already waiting on the lesson; for a series change (the picker, `week_options` and proposing), also a series change waiting on another lesson of the same series; for one lesson, also a series change waiting on an earlier lesson of its series whose weeks include this one. Those two say "A change to Chloe's series is already waiting for an answer." A second call gets this and changes nothing |
+| 409 | `not_cancellable` | Cancelling (and its preview): the lesson isn't confirmed or a lesson link waiting for the student (already cancelled, declined, completed, or a request waiting for the coach), or it has started. A second call gets this and changes nothing |
+| 409 | `not_reportable` | Weather (the options and reporting): the lesson isn't confirmed, hasn't started (reporting; the options then offer cancelling for weather), has ended, or already has a weather report. A second report gets this and changes nothing |
+| 409 | `not_waivable` | Waiving: the lesson has no charged cancellation or weather report with credit left to give back, or it is more than 2 weeks past the lesson's end |
+| 409 | `not_skippable` | Skipping a series week: the week has started or passed, is already skipped (a second call gets this and changes nothing), its lesson is no longer open, or the series is not active |
+| 409 | `holiday_overlaps` | Setting a holiday (and its preview): one of the coach's holidays already shares a day with the dates. A second call for the same dates gets this and changes nothing |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
-| 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from` |
+| 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks; the reschedule picker: `from` is not a `YYYY-MM-DD` date from today to 33 days ahead (the dates the picker offers; for a series change, also within 6 days of the lesson's usual date); a series change: `until_on` is missing or is not one of the series' next 26 dates (`series.until_choices`), a week in `weeks` is not one the change covers (a later week of the series up to `until_on`, not skipped or moved on its own) or its `choice` is not `skip` or `move`, or a week option's `date` is not a week the change covers; a holiday (and its preview): `starts_on` or `ends_on` is not a `YYYY-MM-DD` date, `ends_on` is before `starts_on`, or `starts_on` is before today |
+| 422 | `invalid_reason` | Cancelling (and its preview): `reason` is not `weather`, `student_asked` or `other` |
+| 422 | `invalid_scope` | Rescheduling: `scope` is not `this_lesson`, `until` or `all_later`, or a series change (`until`, `all_later`, also its picker and week options) for a lesson that is not part of a series or whose series has ended. Cancelling (and its preview): `scope` is not `this_lesson` or `all_later`, or `all_later` for a lesson that is not part of a series or whose series has ended |
+| 422 | `invalid_amount` | Waiving: `minutes` is not one of the waiver steps (5-minute steps, never past the most that can still be given back, so the total given back never passes the lesson's length) |
+| 422 | `invalid_time` | Reporting weather: `stopped_at` is not one of the times `weather_options` offers (or can't be read as a time) |
+| 422 | `slot_not_offered` | Proposing a new time: the time is not a free slot the reschedule picker offers for this lesson and scope (taken, not on the hour, outside the weekly hours or the picker's dates, started, where the lesson already is; for a series change also more than 6 days from the lesson's usual date, or held by another series in a later week), or `starts_at` can't be read; a week's other time in `weeks` is neither a suggestion nor a free slot of that week's options |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
 | 503 | `provider_unavailable` | Google's or Apple's keys could not be fetched; try again shortly |
@@ -136,7 +153,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 }
 ```
 
-`payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
+`payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson and for a lesson of a series that has ended (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
 
 ### GET /api/v1/coach/schedule
 
@@ -163,12 +180,51 @@ Everything waiting for the coach's answer, oldest first (by when it was asked). 
 
 | Field | Meaning |
 |---|---|
+| `id` | What the request is answered by: the lesson id (`booking`), the series id (`series`) or the reschedule request id (`reschedule`) |
 | `kind` | `booking`: a lesson waiting for the coach. `series`: a repeating lesson (a series) waiting for the coach. `reschedule`: a student asking to move a lesson that is booked |
 | `lesson` | A lesson card. `booking`: the lesson asked for (`status` `waiting_for_coach`). `series`: there is no lesson yet, so this is the card of the series' first lesson: `id` is the **series** id, `status` is `waiting_for_coach`, and `series` is `{"weekday", "starts_on"}`. `reschedule`: the booked lesson as it stands, with `reschedule` giving the proposed new time |
 | `learner_photo_url` | The learner's photo, or `null` |
 | `student_note` | What the student wrote, or `null` |
 | `series` | `{"weekday": 3, "starts_on": "2026-12-16"}` for a `series` request (1 = Monday .. 7 = Sunday), else `null` |
-| `also_requested_by` | Names of the other learners with a request waiting for a time that overlaps this one by at least a minute (a reschedule counts at its proposed new time). `[]` when none |
+| `change` | For a student's series change (a `reschedule` with scope `until` or `all_later`): `{"scope": "until", "until_on": "2027-01-02", "line": "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am."}` (`all_later`: `until_on` `null`, line "From Sat 19 Dec, every Sun at 9:00 am."; dates are the weeks' usual dates). `null` otherwise |
+| `also_requested_by` | Names of the other learners with a request waiting for a time that overlaps this one by at least a minute (a reschedule counts at its proposed new time; a series request in any of its weeks, not only the first; a series change against a series request in any week it covers, against other requests at its first new time only). `[]` when none |
+
+### POST /api/v1/coach/bookings/:id/accept, POST /api/v1/coach/bookings/:id/decline
+
+The coach answers a booking (a `booking` request; `:id` is its `id`). No body. Same errors as above, `404 not_found` for a lesson that is not the signed-in coach's, and `409` `not_waiting`, `too_late`, and for accepting `time_taken`, `held_by_series`, `on_holiday` (see Errors).
+
+- The answer deadline: a booking made at least 1 hour before its start must be answered by 1 hour before the start; one made later, by the start. At or after it the answer is refused and the timer cancels the booking.
+- Accept: the lesson is `confirmed` and the student is told. Every other request waiting for a time that shares at least a minute with it is declined at once, with no penalty point: other bookings, series requests with any week at that time (the whole series request), students' reschedule requests for that new time (their lesson stays), and lesson links waiting for the student (the link closes). Each payer is told the time is gone, with the time they wanted, and is named in `declined_names`. A reschedule the coach proposed for that time is withdrawn too (the lesson stays); the student is told it was withdrawn, and it is not in `declined_names`. Accepting is refused only by a confirmed lesson, a series hold or a holiday; a lesson link and Google Calendar busy time do not stop it.
+- Decline: the lesson is `declined` and the student is told, with the time they wanted.
+
+`200`: the Requests screen as it now stands, plus its count and who was told the time is taken:
+
+```json
+{ "requests": [ "...as GET /api/v1/coach/requests..." ], "requests_waiting": 2, "declined_names": ["Priya Lim"] }
+```
+
+`declined_names` is `[]` for a decline.
+
+### POST /api/v1/coach/reschedule_requests/:id/accept, POST /api/v1/coach/reschedule_requests/:id/decline
+
+The coach answers a student's reschedule request (a `reschedule` request; `:id` is its `id`), for one lesson or a series change (`scope` `until` or `all_later`). No body. Same errors and answer as the bookings above; `404 not_found` also for a request the coach made (the student answers those). `409 not_waiting` also when the lesson is not confirmed. The deadline is the booking rule on the new time (for a series change, the new time of its first lesson), and never after the lesson's current start.
+
+- Accept: the lesson moves to the new time (`original_starts_at` keeps where it was first booked); for a lesson of a series, that week moves and the series holds the new time for it. Requests waiting for the new time are declined as above. The student is told.
+- Accept a series change: as `POST /api/v1/coach/lessons/:id/reschedule_requests` describes for the student's answer; the first new time is checked as above, and `409 held_by_series` when another series has come to hold a later week's new time (nothing changes).
+- Decline: the lesson stays where it is. The student is told.
+
+### POST /api/v1/coach/series/:id/accept, POST /api/v1/coach/series/:id/decline
+
+The coach answers a series request (a `series` request; `:id` is its `id`) once, for every week. No body. Same errors as above, `404 not_found` for a series that is not the signed-in coach's (or an id that is no series), and `409` `not_waiting`, `too_late`, and for accepting `held_by_series` (see Errors). The deadline is the booking rule on the series' first lesson.
+
+- Accept: the series is active and holds its weekly time in every future week; its lessons for the next 4 weeks are created at once, `confirmed`. A week whose time a confirmed lesson already takes (in any week ahead) is skipped, not refused: it is not charged, the student is told and can pick another time for it, and its usual date is in `skipped_dates`. A week in a holiday is skipped too, but is not listed. A lesson link waiting for the student never skips a week. Every other request waiting for a time that shares at least a minute with a week that still happens (not skipped, for any reason) is declined as for a booking (other bookings, other series requests with any week at that time, reschedule requests to that time, and lesson links, which close), and named in `declined_names`; one in a skipped week (a holiday) stays open. Refused only when another active series holds the time in one of the weeks. The student is told.
+- Decline: the series is `declined` (no lessons are made) and the student is told, with the first time they wanted.
+
+`200`: as the bookings above, plus `skipped_dates` (`YYYY-MM-DD`, Singapore; `[]` when none, and for a decline):
+
+```json
+{ "requests": [ "...as GET /api/v1/coach/requests..." ], "requests_waiting": 3, "declined_names": ["Marcus Tan"], "skipped_dates": ["2026-12-23"] }
+```
 
 ### GET /api/v1/coach/lessons
 
@@ -181,6 +237,152 @@ Query: `list` = `upcoming` (default), `completed` or `cancelled`; `page` (from 1
 - `cancelled`: cancelled and declined lessons, latest first.
 
 `200` `{"lessons": [lesson cards], "next_page": 2}`. `next_page` is `null` on the last page; a page past the end is an empty list.
+
+### GET /api/v1/coach/lessons/:id
+
+One of the coach's lessons, as the lesson details screen shows it. Same errors as above, and `404 not_found` for a lesson that is not the signed-in coach's (or an id that is no lesson). Examples (Sat 12 Dec 2026, 8:45 am): Chloe's lesson today, [`examples/coach_lesson.json`](examples/coach_lesson.json), and James Wong's late cancellation, [`examples/coach_lesson_cancelled_late.json`](examples/coach_lesson_cancelled_late.json). Each is exactly what the endpoint returns for the sample data, and a test checks that.
+
+Every sentence (`line`, `lines`, `label`, `button`) is written by the backend; the app shows it as given.
+
+`200`:
+
+| Field | Meaning |
+|---|---|
+| `lesson` | The lesson card |
+| `title` | The lesson's own title, or else "<Sport> lesson" ("Tennis lesson"); never `null` |
+| `sport_name` | e.g. `Tennis` |
+| `court_booker` | Who books the court: `student`, `coach`, or `null` when not set |
+| `payment` | `credit_minutes` (credit used for the lesson, 60 = 1 credit), `card_cents` (what the card would be charged, at least S$1.04 when anything is due) and `line`, which follows the lesson's state. Open (waiting or confirmed): "1 h of credit reserved from Lisa's package", "S$80 on James's card", "1 h of credit reserved, S$40 on Ravi's card". Charged (completed, or a charged cancellation): "1 h of credit used from Lisa's package", "S$80 charged to James's card", "1 h of credit used, S$40 charged to Ravi's card". Not charged (a free cancellation, a declined or lapsed request): "1 h of credit back in Lisa's package", "Nothing charged to Priya's card", "1 h of credit back in Ravi's package, nothing charged to the card". Credit always reads in hours and minutes: "45 min of credit", "1 h 30 min of credit". `null` when nothing is paid |
+| `notes` | `private` (only the coach sees it), `for_student` (the coach's note the student sees), `from_student` (the student's note); each `null` when empty |
+| `original_starts_at` | Where the lesson was first booked, when it has moved; else `null` |
+| `series` | `null` for a one-off lesson, and for a lesson of a series that is no longer active (ended by "This and all later lessons" from a later lesson). Otherwise `id` (the series id, which "Skip a week" posts to), `weekday` (1 = Monday .. 7 = Sunday), `start_time` (the series' usual time, `HH:MM`, Singapore), `repeats_line` ("Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec.") and `until_choices`: the series' next 26 usual dates after this lesson's, the dates a "From this lesson until…" change can end on, each `{"date": "2026-12-19", "label": "Sat 19 Dec", "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."}` (the caption names the week after it as the series has it now), and `skip_choices`: up to 12 weeks the coach can skip, each `{"date": "2026-12-19", "label": "Sat 19 Dec"}` (the week's usual date, as `POST /api/v1/coach/series/:id/skipped_weeks` takes it), this lesson's own week first when it can still be skipped, then the later weeks that can (not started, not skipped already, lesson not cancelled: the same checks as that endpoint) |
+| `reschedule` | The latest reschedule request on the lesson, whatever its status, or `null`: `id`, `requested_by` (`coach` or `student`), `new_starts_at`, `new_ends_at`, `scope` (`this_lesson`, `until`, `all_later`), `until_on` (`YYYY-MM-DD` for `until`, else `null`), `skipped_dates` (the usual dates of the series weeks the change skips, `YYYY-MM-DD`), `status` (`waiting`, `accepted`, `declined`, `lapsed`), `answered_at` (or `null`) and `lines`: what the request covers ("This lesson only.", "The series stays on Saturdays." for one lesson of a series, naming the period's day during a period; "These weeks: Sat 12 Dec – Sat 2 Jan.", from the lesson's usual date; "This and all later lessons."; then "Skipped: Sat 26 Dec." when weeks are skipped, including weeks taken after sending, once accepted). While the coach's own request waits for the student, two more lines follow (the Reschedule-sent board): "Sat 12 Dec, 11:00 am stands until Lisa answers." (a series change: "Chloe's lessons stay on Saturdays at 11:00 am until Lisa answers.") and "If Lisa declines or doesn't answer in time, the lesson goes ahead as booked. If Lisa accepts, the reserved credit moves with it." ("…the card hold moves with it." for a card lesson, "…the reserved credit and the card hold move with it." for both). Otherwise `[]` for a one-off lesson |
+| `cancellation` | `null` unless the lesson is cancelled. `reason` (a cancellation reason, e.g. `student`, `coach`, `weather`), `cancelled_at`, `cancelled_by` (`student`, `coach`, or `null` when nobody did, e.g. a request nobody answered), `inside_window`, `window_hours` (the lesson's cancellation window), `charged_line` (the charged `payment.line`, e.g. "S$80 charged to James's card"; `null` when not charged), `waived_minutes`, `waived_at` (`null` until a waiver), `waived_line` ("Waived Sat 12 Dec: James gets 35 min of credit back."; `null` until a waiver) and `waiver` |
+| `cancellation.waiver` | `null` unless the coach can give credit back now (a charged cancellation with something left to give, until 2 weeks after the lesson's end). `max_minutes`, `of_line` ("of 1 h", under the stepper), `current_minutes` (the amount already given, or `null`) and `options`, one per 5-minute step up to `max_minutes`: `{"minutes": 35, "label": "35 min", "button": "Give back 35 min", "lines": ["James gets 35 min of credit back with you.", "Your earnings for this lesson don't change."]}`. The whole lesson of a cancellation the student asked for reads as drawn: button "Waive late cancellation", "James gets this lesson back as 1 h of credit with you, as if James had cancelled in time." |
+| `weather` | `null` until the coach reports weather for the lesson. Then `stopped_at`, `played_minutes`, `unplayed_minutes`, `line` ("Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back."; "…: nothing played. Marcus gets 1 h of credit back."), `waived_minutes`, `waived_at` (`null` until a waiver), `waived_line` ("Waived Sat 12 Dec: Marcus gets 30 min of credit back."; `null` until a waiver) and `waiver`, shaped as `cancellation.waiver`, `null` unless the coach can give credit back now (something played, until 2 weeks after the lesson's end); its `max_minutes` is the time played, and the amount that gives the whole lesson back reads "Marcus gets the whole lesson back as credit with you." The lesson stays `confirmed` |
+| `actions` | What the coach can do, in this order: `reschedule` (confirmed, not started, no reschedule request waiting, and no series change waiting whose weeks include this lesson), `message` (confirmed), `report_weather` (confirmed, not ended, no weather report yet), `cancel` (confirmed or waiting for the student, not started), `waive` (`cancellation.waiver` or `weather.waiver` is not `null`), `skip_week` (the series is active and `series.skip_choices` is not empty) |
+
+### GET /api/v1/coach/lessons/:id/reschedule_options
+
+The reschedule picker for one of the coach's lessons. Query: `from` (a Singapore date `YYYY-MM-DD`, default today), `scope` (`this_lesson`, the default; `until` with `until_on`, one of `series.until_choices`; or `all_later`) and `until_on`. The picker offers every date from today to 33 days ahead (the last day of the page that starts 27 days ahead); `from` may be any of them, and a page never runs past the last one, so a later `from` gives the last seven days (it starts at most 27 days ahead). Following `next_free_date` or a day's `next_free.date` is therefore never refused. Same errors as above, `404 not_found` for a lesson that is not the signed-in coach's (or an id that is no lesson), `409 not_reschedulable`, `409 reschedule_waiting`, `422 invalid_date` (not a date, or not an offered date) and `422 invalid_scope` (see Errors). Example (Sat 12 Dec 2026, 8:45 am, Chloe's lesson, `from=2026-12-13`): [`examples/coach_reschedule_options.json`](examples/coach_reschedule_options.json), exactly what the endpoint returns for the sample data, and a test checks that.
+
+Every sentence (`*_line`, `line`, `button`) is written by the backend; the app shows it as given.
+
+`200`:
+
+| Field | Meaning |
+|---|---|
+| `lesson` | The lesson card of the lesson being moved |
+| `scope` | `this_lesson` |
+| `scope_line` | For a lesson of a series, "The series stays on Saturdays at 11:00 am." (the series' usual day and time); `null` for a one-off lesson |
+| `pending_line` | Under the picker: "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays at Sat 12 Dec, 11:00 am." ("…Until Priya accepts, the lesson stays at…" when the learner pays) |
+| `length_line` | The lesson's length for the day heading ("Sun 13 Dec · 1-hour lessons"): "1-hour lessons", "90-minute lessons", "2-hour lessons" (whole hours in hours, otherwise minutes) |
+| `days` | Seven days: `date`, `day_off` (no weekly hours that weekday), `hours` (the weekly hours that day, `{"starts_at", "ends_at"}`), `hours_line` ("Your Sunday hours: 7:00 am – 11:00 am"; two blocks "… 7:00 am – 10:00 am and 5:00 pm – 9:00 pm"; `null` on a day off), `slots`, `no_free_line` ("No free times on Sun 13 Dec." for a day with hours and no free slot, else `null`) and `next_free` (on such a day, the next offered date with a free slot, `{"date", "button": "Next free day: Mon 14 Dec"}`, or `null`) |
+| `days[].slots` | `{"starts_at", "ends_at", "state", "learner_name", "line", "button"}`: every slot that starts on the hour inside one block of hours, is as long as the lesson and has not started. `state`: `free`; `lesson` (a confirmed lesson or a lesson link waiting for the student); `series` (a time an active series holds beyond its created lessons); `busy` (Google Calendar busy time, while a calendar is connected); `holiday`; `current` (the lesson being moved, at its exact current time; every other slot ignores it, as its time is free once it moves). `learner_name` names the learner of a `lesson`, `series` or `current` slot. `line` is what takes the slot, shown under it: the learner for a `lesson` ("Priya Lim"), "Ravi Nair's series" for a `series`, else `null`. `button` is the primary button for a `free` slot ("Send Sun 13 Dec, 9:00 am to Lisa"), else `null`. A request waiting for the coach takes no slot. Only `free` slots can be sent |
+| `next_free_date` | When none of the seven days has a free slot, the first later offered date that has one, else `null` |
+
+A series change (`scope` `until` or `all_later`, decided 6 Dec 2026) changes this lesson and the series' later weeks: to `until_on` (then back to the usual time), or for good. Each later week moves by the same amount from its usual time as this lesson does from its own. Example (Sat 12 Dec 2026, 8:45 am, Chloe's lesson, `scope=until`, `until_on=2027-01-02`, `from=2026-12-13`, with a confirmed lesson of Marcus Tan's on Sun 20 Dec 9:00 am): [`examples/coach_series_change_options.json`](examples/coach_series_change_options.json), exactly what the endpoint returns, and a test checks that. Differences from `this_lesson`:
+
+- `scope_line`: "From Sat 12 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am." (`until`; the dates are the weeks' usual dates) or "This and all later lessons." (`all_later`).
+- The series' held time and its lessons that move with the change (for `all_later` every later one still following the pattern; for `until` those up to `until_on`) don't take a slot; its other lessons do (a week moved on its own, or the first week after `until_on`). This lesson is `current` at its own time.
+- The days are those within 6 days of this lesson's usual date (and from today to 33 days ahead), as a change moves each week by less than a week: the page starts at `from` (default the first of them) and stops at the last, so it can be shorter than seven days. Any other `from` is `422 invalid_date`.
+- `409 reschedule_waiting` ("A change to Chloe's series is already waiting for an answer.") while a series change waits on any lesson of the series.
+- A free slot whose new time another active series holds in a later week the change covers (beyond its created lessons) reads `series`, named, and can't be sent.
+- Every slot has `taken_weeks` (`[]` unless free): the later weeks whose new time is taken (by a confirmed lesson, a lesson link, a holiday or Google Calendar busy time), `{"date": "2026-12-19", "line": "Sun 20 Dec is taken"}`, `date` being the week's usual date and the line naming the date at the new time. They don't stop the change: each is skipped unless another time is picked for it (`week_options`). For `all_later` the weeks are checked up to the last thing in the coach's diary or the series' last created lesson. For `until`, the series' first week after `until_on` (which keeps its time) takes the new time too.
+- Every slot has `scope_line`: for `all_later`, on a free slot, "From Sat 12 Dec, every Sun at 9:00 am." (the line to show once that slot is chosen); else `null`.
+
+### GET /api/v1/coach/lessons/:id/week_options
+
+Another time for one later week of a series change. Query: `scope` (`until` with `until_on`, or `all_later`), `date` (the week's usual date) and `starts_at` (the new time chosen for the lesson, ISO 8601, which sets the week's new time). Same errors as above, `404 not_found` for a lesson that is not the signed-in coach's, `400 bad_request` without `date` or `starts_at`, `409 not_reschedulable`, `409 reschedule_waiting`, `422 invalid_scope` (not a series lesson, or `scope` isn't `until` or `all_later`), `422 invalid_date` (`until_on` as for the picker, or not a week the change covers: a later week of the series up to `until_on`, not skipped or moved on its own, whose lesson is still open) and `422 slot_not_offered` (`starts_at` can't be read, or is a week or more from the lesson's usual time).
+
+`200` `{"date": "2026-12-19", "title": "Another time for Sun 20 Dec", "suggestions": [{"starts_at", "ends_at", "label": "Sun 20 Dec, 8:00 am"}], "days": [...]}`: `suggestions` are the nearest free times on the day of the week's new time, then that clock time on the other days, all inside the Monday-to-Sunday week holding the new time; `days` are that week's seven days (`date`, `day_off`, `hours`, `hours_line`, `slots` with `line`, `no_free_line`, as the picker), where any free slot can be picked too. The series' held time and its lessons that move with the change (as the picker) take nothing.
+
+### POST /api/v1/coach/lessons/:id/reschedule_requests
+
+The coach proposes a new time for one of their lessons, or a series change from it. Body: `{"starts_at": "2026-12-13T09:00:00+08:00", "scope": "this_lesson"}`; a series change also sends `until_on` (for `until`) and `weeks`, one entry per taken week the coach decided on, `[{"date": "2026-12-19", "choice": "move", "starts_at": "2026-12-19T17:00:00+08:00"}]` (`choice` `skip` or `move`; a taken week left out is skipped; a week that isn't taken may be given another time too). Same errors as above, `404 not_found` for a lesson that is not the signed-in coach's, `400 bad_request` without `starts_at`, `409 not_reschedulable`, `409 reschedule_waiting`, `422 slot_not_offered`, `422 invalid_scope` and `422 invalid_date` (see Errors).
+
+The request waits for the student (payer), who is told (notification `reschedule_proposed`, with the new time). The lesson keeps its time until the student accepts; if the student declines, or doesn't answer by the deadline (the booking rule on the new time, and never after the lesson's current start), the lesson goes ahead as booked. Answer `201`: the lesson details as `GET /api/v1/coach/lessons/:id`, with `reschedule` showing the request (`requested_by` `coach`, `status` `waiting`, the Reschedule-sent `lines`, and for a series change `skipped_dates`, the weeks to be skipped).
+
+When the student accepts a series change: this lesson moves to the new time and each later week it covers moves to its own new time (a week moved on its own before, skipped, or whose lesson is no longer open is left alone); after `until_on` the series goes back to its time before the change, and during it the series holds only the new time. A week given another time moves there; a week to skip is skipped (not charged, the student told, notification `week_skipped`). A week taken at its new time since the change was sent, or whose other time was taken since, is skipped too and named in `skipped_dates` (decided 6 Dec 2026). Requests waiting for any of the new times are declined, as when accepting a booking. Refused with `409 held_by_series`, changing nothing, when another series has come to hold a later week's new time. The coach is told (`reschedule_accepted`, with `skipped_dates`).
+
+### GET /api/v1/coach/lessons/:id/cancellation_preview
+
+What the cancel sheet shows before the coach cancels. Query: `reason` = `weather`, `student_asked` (the student asked to cancel) or `other`; `scope` = `this_lesson` (default) or `all_later` (this and all later lessons of the lesson's series). Same errors as above, `404 not_found` for a lesson that is not the signed-in coach's, `400 bad_request` without `reason`, `409 not_cancellable`, `422 invalid_reason` and `422 invalid_scope` (see Errors). Changes nothing.
+
+Answer `200` `{"reason", "scope", "lessons_count", "outcome": [...]}`: `lessons_count` is how many lessons would be cancelled (for `all_later`, this lesson and every later week's lesson already created and not started; weeks not created yet are simply never created), and `outcome` the "What happens" sentences, shown as given: what the payer is charged or gets back, the penalty point line, and which Google Calendars the lesson leaves (only for people who have connected one). For `all_later` they are summed: "3 lessons are cancelled. Lisa isn't charged; 3 h of credit goes back to Lisa's package.", "You get 1 penalty point, for the lesson less than 24 hours away.", "The lessons leave your Google Calendar and Lisa's." Example (Sat 12 Dec 2026, 8:45 am, Priya's Sun 13 Dec lesson, `reason=other`): [`examples/coach_cancellation_preview.json`](examples/coach_cancellation_preview.json), exactly what the endpoint returns, and a test checks that.
+
+### POST /api/v1/coach/lessons/:id/cancellation
+
+The coach cancels. Body: `{"reason": "other", "scope": "this_lesson"}` (as the preview; `scope` defaults to `this_lesson`). Same errors as the preview; a second call gets `409 not_cancellable` and changes nothing.
+
+Each lesson cancelled records the decision (the payments and credits slices carry it out): `other` is cancelled free (hold released, reserved credit back) with a penalty point when the lesson is less than 24 hours away; `weather` charges the lesson and gives its length back as credit; `student_asked` follows the student cancellation rules (charged; before the window the lesson comes back as credit, inside it the coach can waive afterwards). Weather and `student_asked` never give a penalty point. A reschedule request waiting on a cancelled lesson lapses. The payer is told (notification `lesson_cancelled_by_coach`, with `reason`, `starts_at`, `ends_at` and `scope`), once per lesson. Cancelling one lesson of a series frees that week's time; the series goes on. `all_later` ends the series: it holds no more time and no more weeks are created, and a series change still waiting on an earlier lesson whose weeks include this one lapses. Once a series has ended, its lessons' details show `series: null` and only `this_lesson` reschedules are offered; a series change answered after that lapses and the answer gets `409 not_waiting`. Answer `200`: the lesson details as `GET /api/v1/coach/lessons/:id`, now with `cancellation` (`cancelled_by` `coach`).
+
+### GET /api/v1/coach/lessons/:id/weather_options
+
+The Report-weather sheet for one of the coach's lessons: the times play could have stopped at. Errors: `404 not_found` for a lesson that is not the signed-in coach's (or an id that is no lesson), `409 not_reportable` (see Errors). Changes nothing.
+
+`200`: `lesson` (the lesson card), `step_line` ("Time played rounds up to the next 15 minutes."; 15 until the coach setting exists), `before_start` and `stop_times`. `stop_times` has one entry for every 5 minutes from the lesson's start to the earlier of now and its end, keeping only times that leave credit to give back: `stopped_at`, `label` ("9:20 am"), `played_minutes` (the time since the start, rounded up to the step, never more than the lesson's length), `unplayed_minutes`, `button` ("Report weather at 9:20 am") and `lines`: what happens ("30 min played. Marcus gets 30 min of credit to book with you again." or "Nothing played. Marcus gets 1 h of credit to book with you again."; "Marcus's card is charged in full." or, for a lesson paid with credits, "The lesson's credit is used." (part credit and part card: "The lesson's credit is used and Marcus's card is charged in full."); "Your earnings for this lesson don't change."). Before the start `stop_times` is `[]` and `before_start` is `{"line": "The lesson hasn't started. If weather stops it before then, cancel it for weather.", "button": "Cancel for weather"}` (cancel with `reason` `weather`); otherwise `before_start` is `null`. Example (Sat 12 Dec 2026, 9:25 am, Marcus's 9:00 am lesson, S$80 on his card): [`examples/coach_weather_options.json`](examples/coach_weather_options.json), exactly what the endpoint returns, and a test checks that.
+
+### POST /api/v1/coach/lessons/:id/weather_report
+
+The coach reports that weather stopped the lesson. Body: `{"stopped_at": "2026-12-12T09:20:00+08:00"}`, one of the `stopped_at` values `weather_options` offers. Errors: `404 not_found` for a lesson that is not the signed-in coach's, `400 bad_request` without `stopped_at`, `409 not_reportable` (a second call gets this and changes nothing), `422 invalid_time` (see Errors).
+
+Records the report (the step used, the minutes played and not played) inside the coach's write lock. The lesson stays `confirmed`: the card is still charged in full at its end and the student gets credit for the time not played (the payments and credits slices carry that out); no penalty point and no calendar change. The payer is told (notification `weather_reported`, with `stopped_at`, `played_minutes` and `unplayed_minutes`). Answer `201`: the lesson details as `GET /api/v1/coach/lessons/:id`, now with `weather`.
+
+### POST /api/v1/coach/lessons/:id/waiver
+
+The coach gives credit back on a charged cancellation (a late cancellation, or one the student asked for) or on a weather report, or changes what was given. Body: `{"minutes": 35}`, the new total given back on top of what the rules give: one of the `waiver.options` of the lesson details. The first waiver, waiving again and changing the amount up or down are the same call, until 2 weeks after the lesson's end. Errors: `404 not_found` for a lesson that is not the signed-in coach's, `400 bad_request` without `minutes`, `409 not_waivable`, `422 invalid_amount` (a `minutes` that is not a whole number counts as that too; see Errors).
+
+Records the amount, when and by whom inside the coach's write lock; the coach's earnings do not change. The payer is told (notification `cancellation_waived` or `weather_waived`, with `minutes` and `previous_minutes`, `null` for the first waiver). Sending the amount already given answers `200` and changes nothing and tells no one. Answer `200`: the lesson details as `GET /api/v1/coach/lessons/:id`, now with `waived_minutes`, `waived_at` and `waived_line` ("Waived Sat 12 Dec: James gets 35 min of credit back.", the date of the latest change) on `cancellation` or `weather`; the `waiver` stepper stays, with `current_minutes` and a `button` of "Change to 50 min" on every option except the current one, whose `button` is `null`.
+
+### POST /api/v1/coach/series/:id/skipped_weeks
+
+The coach skips one future week of an active series, whether its lesson is created yet or not. Send `{"date": "2027-01-18"}`: the week's usual date (the series' own weekday, Singapore time, before any change of time for a period). Same errors as above, `404 not_found` for a series that is not the signed-in coach's (or an id that is no series), `400 bad_request` without `date`, `409 not_skippable` and `422 invalid_date` (see Errors).
+
+A created lesson is cancelled (reason `week_skipped`: not charged, reserved credit back), with a penalty point when it is less than 24 hours away; a week not created yet is never created, and its time is no longer held. The payer is told (notification `week_skipped`, with the week's time) and can pick another time for that week. Answer `201`, `date` (as sent) and `line`, which names the lesson by the date it falls on. Example (Sat 12 Dec 2026, 8:45 am, Ravi Nair's Mon 18 Jan week): [`examples/coach_series_week_skipped.json`](examples/coach_series_week_skipped.json), exactly what the endpoint returns, and a test checks that.
+
+### GET /api/v1/coach/holidays/preview
+
+The Holiday-review screen: what a holiday for whole Singapore days would do, before it is set. Query: `starts_on` and `ends_on`, `YYYY-MM-DD`, both days included. Errors: `400 bad_request` without a date, `409 holiday_overlaps`, `422 invalid_date` (see Errors). Changes nothing.
+
+Answer `200`: `starts_on`, `ends_on`, `days`, `set_at` (now: the 24-hour rule counts from the moment the holiday is set), and
+- `lessons`: every lesson that would be cancelled (confirmed or a lesson link waiting for the student; one that has started is not touched) and every week of an active series in the dates that has no lesson yet, earliest first: `{"lesson": LESSON_CARD, "within_24_hours", "outcome": [...]}`. A week not created yet has a card with `id` `null` and the outcome "Skipped. Nothing is charged." (it is never created and no longer held). A lesson's outcome is what its payer gets: "Sarah isn't charged. Nothing is taken from the card.", "1 h of credit goes back to Lisa's package."; when the lesson is less than 24 hours away (exactly 24 hours gives no point) "Ravi gets the lesson back as 1 h of credit." and "You get 1 penalty point."; when the holiday has lessons on both sides of that line, the others say "No penalty: more than 24 hours away."
+- `requests`: `{"count", "line"}`, the waiting bookings in the dates, and the students' waiting requests to move one lesson to a time in the dates, which are declined without a penalty point (the lesson stays where it is; named by learner, oldest request first; "2 requests in these dates are declined: James Wu and Priya Lim."; `line` is `null` when none). A waiting series request or series change is not declined: its weeks in the holiday are skipped when it is accepted. The coach's own proposals to move a lesson into the dates lapse, with no notification, and are not counted.
+- `students`: `{"name", "line"}` for each payer who will be told ("Lisa Moh, for Chloe" when someone else is the learner). `line`: "Lessons resume Thu 31 Dec." (a series lost a week; the series' first date after the holiday, "Chloe's lessons resume Sat 2 Jan." when a parent pays), "Chloe's lessons carry on Sat 19 Dec." (only one-off lessons lost; their next lesson after the holiday) or "Gets your holiday dates.".
+- `what_happens`: "No penalty: every lesson is more than 24 hours away." (only when no lesson is within 24 hours), the Google Calendar line (only for people who have connected one) and "Your hours are blocked Thu 24 – Sun 27 Dec, so no one can book them."
+- `done`: `null`.
+
+Example (Sat 12 Dec 2026, 8:45 am, Thu 24 - Sun 27 Dec, Daniel's holiday not yet set): [`examples/coach_holiday_preview.json`](examples/coach_holiday_preview.json); a test checks that the endpoint returns exactly this (the lessons' ids are made when the test runs, so it compares them with the ones returned).
+
+### POST /api/v1/coach/holidays
+
+The coach sets the holiday. Body: `{"starts_on": "2026-12-24", "ends_on": "2026-12-27"}`. Same errors as the preview; a second call for the same dates gets `409 holiday_overlaps` and changes nothing. A holiday is whole Singapore days, today or later, and cannot share a day with another of the coach's holidays; editing or removing one is not built.
+
+Inside the coach's write lock: each week of an active series in the dates becomes a skipped week (reason `holiday`, not charged; the payer is told by the one `coach_holiday` notification below, so no `week_skipped`), its lesson cancelled when it exists (reason `coach_holiday`); every other lesson in the dates that has not started is cancelled the same way (free: the hold is released, reserved credit goes back); a lesson less than 24 hours from the moment the holiday is set gives one penalty point (`holiday_within_24_hours`), one per lesson; waiting bookings in the dates are declined (notification `booking_declined`), as are students' reschedule requests into them (`reschedule_declined`), and reschedule requests waiting on a cancelled lesson lapse. Each payer affected is told once (notification `coach_holiday`, with `starts_on`, `ends_on`, `resume_on` and `skipped_dates`).
+
+Answer `201`: the preview as it was before setting, with `done`: `{"title": "2 lessons cancelled", "lines": ["Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa's credit is back in the package."], "told": "Sarah Chen and Lisa Moh have been told", "resume": "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan."}`. With no lesson cancelled the title is "No lessons cancelled" and `lines` is `[]`; `told` and `resume` are `null` when there is nobody to tell.
+
+## Notifications recorded (not delivered yet)
+
+The journeys record who is to be told what as `Notification` rows (`kind`, the person, the lesson, series or holiday, and `data`); nothing reads them over the API yet, and `sent_at` stays empty until the notifications slice delivers them by push, email or in the app. Every kind and when it is recorded:
+
+| `kind` | Who | When |
+|---|---|---|
+| `booking_accepted` | The payer | The coach accepts a booking |
+| `booking_declined` | The payer | The coach declines a booking, or a holiday declines it |
+| `time_taken` | The payer | Their waiting request lost the time to another the coach accepted (with the time they wanted) |
+| `request_expired` | The payer | A booking or series request nobody answered by its deadline |
+| `series_accepted`, `series_declined` | The payer | The coach answers a series request (`series_accepted` lists the skipped dates) |
+| `week_skipped` | The payer | A series week is skipped (taken at acceptance, a series change, or the coach skipping it, or a coach holiday that was set before the series was accepted or that a later extension reaches), with `reason`, `usual_date` and the week's time; not when a holiday is being set, which tells each payer once with `coach_holiday` |
+| `reschedule_proposed` | The payer | The coach proposes a new time or a series change |
+| `reschedule_accepted`, `reschedule_declined` | Whoever asked | The other side answers a reschedule request (a holiday declining a student's request also sends `reschedule_declined`) |
+| `reschedule_withdrawn` | The payer | The coach's own waiting proposal is withdrawn because the coach accepted another request for that time |
+| `lesson_cancelled_by_coach` | The payer | The coach cancels a lesson (one per lesson, also for "This and all later lessons") |
+| `coach_holiday` | Each payer affected, once | The coach sets a holiday, with `starts_on`, `ends_on`, `resume_on` and `skipped_dates` |
+| `cancellation_waived`, `weather_waived` | The payer | The coach waives, or changes a waiver, with `minutes` and `previous_minutes` |
+| `weather_reported` | The payer | The coach reports weather, with `stopped_at`, `played_minutes` and `unplayed_minutes` |
+
+A reschedule request that lapses tells nobody yet (open question 4 in the slice 2 handover).
 
 ## Development login (sample week)
 

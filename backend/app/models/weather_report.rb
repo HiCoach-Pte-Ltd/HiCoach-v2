@@ -1,0 +1,33 @@
+# The coach's report that weather stopped a lesson (spec, "Weather"). The lesson stays confirmed and
+# is charged in full; the student gets credit for the time not played, and the coach can give back
+# more, up to the time played (Waivable).
+class WeatherReport < ApplicationRecord
+  STEPS = [ 15, 20, 30, 60 ].freeze
+
+  belongs_to :lesson
+  belongs_to :reported_by, class_name: "User"
+  belongs_to :waived_by, class_name: "User", optional: true
+
+  validates :stopped_at, :reported_at, presence: true
+  validates :step_minutes, inclusion: { in: STEPS }
+  validates :played_minutes, :unplayed_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :lesson_id, uniqueness: true
+  # Credit a waiver gave back, in minutes (60 = 1 credit).
+  validates :waived_minutes, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validate :minutes_make_the_lesson
+
+  include Waivable
+
+  # The credit the rules give back before any waiver (Waivable): the time not played.
+  def rules_credit_back_minutes
+    unplayed_minutes
+  end
+
+  private
+
+  def minutes_make_the_lesson
+    return if lesson.blank? || played_minutes.nil? || unplayed_minutes.nil?
+
+    errors.add(:unplayed_minutes, "must make the lesson's length with the minutes played") unless played_minutes + unplayed_minutes == lesson.duration_minutes
+  end
+end

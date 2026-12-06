@@ -364,7 +364,10 @@ class _Today extends StatelessWidget {
             style: HiCoachText.caption.copyWith(color: c.grey),
           ),
           const SizedBox(height: HiCoachShape.space8),
-          HcLessonCard(lesson: next),
+          HcLessonCard(
+            lesson: next,
+            onTap: () => context.push(Routes.lesson(next.id)),
+          ),
         ] else if (lessons.isEmpty)
           HcEmptyStateCard(
             title: 'Fill your week',
@@ -377,7 +380,10 @@ class _Today extends StatelessWidget {
         else
           for (var i = 0; i < lessons.length; i++) ...[
             if (i > 0) const SizedBox(height: HiCoachShape.space8),
-            HcLessonCard(lesson: lessons[i]),
+            HcLessonCard(
+              lesson: lessons[i],
+              onTap: () => context.push(Routes.lesson(lessons[i].id)),
+            ),
           ],
       ],
     );

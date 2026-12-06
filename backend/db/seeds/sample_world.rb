@@ -1,6 +1,6 @@
 # The design's sample world as development data: Daniel Reyes, a Singapore tennis coach, his students,
-# the sample week (Mon 7 - Sun 13 Dec 2026), four requests waiting, a holiday, a busy block, earnings
-# and a withdrawal. The same world is in test/fixtures; this is a separate copy so the app can be
+# the sample week (Mon 7 - Sun 13 Dec 2026), four requests waiting, a holiday (with the series weeks
+# it skips), a busy block, calendar connections, earnings and a withdrawal. The same world is in test/fixtures; this is a separate copy so the app can be
 # run and shown. Nothing is loaded from the fixture files at runtime.
 #
 #   SampleWorld.load!(anchor_saturday: Date.new(2026, 12, 12))   # the dates exactly as designed
@@ -41,6 +41,9 @@ module SampleWorld
 
   HOURLY_RATE_CENTS = 8000
   WINDOW_HOURS = 24
+  # Chloe's and Ravi Nair's series lessons are paid with credits (1 credit each); everyone else pays by card.
+  CREDIT_SERIES = %i[chloe_saturdays ravi_mondays].freeze
+  CREDIT_MINUTES = 60
 
   def self.load!(anchor_saturday:, coach_password: nil)
     raise "The sample world is development data and must never be loaded in production." if Rails.env.production?
@@ -64,10 +67,19 @@ module SampleWorld
 
     student_holidays = StudentHoliday.where(learner_id: learner_ids).or(StudentHoliday.where(coach_profile: coach)).or(StudentHoliday.where(set_by: users))
     coach_holidays = CoachHoliday.where(coach_profile: coach)
+    # What the coach journeys record about sample lessons, series, holidays and people.
+    PenaltyPoint.where(coach_profile: coach).or(PenaltyPoint.where(lesson: lessons)).delete_all
+    WeatherReport.where(lesson: lessons).or(WeatherReport.where(reported_by: users)).or(WeatherReport.where(waived_by: users)).delete_all
+    Notification.where(user: users).or(Notification.where(lesson: lessons)).or(Notification.where(recurring_series: series))
+                .or(Notification.where(coach_holiday: coach_holidays)).delete_all
+    SeriesWeek.where(recurring_series: series).or(SeriesWeek.where(lesson: lessons)).or(SeriesWeek.where(coach_holiday: coach_holidays)).delete_all
+    requests = RescheduleRequest.where(lesson: lessons).or(RescheduleRequest.where(requested_by: users)).or(RescheduleRequest.where(answered_by: users))
+    SeriesPeriod.where(recurring_series: series).or(SeriesPeriod.where(reschedule_request: requests)).delete_all
+    RescheduleRequestWeek.where(reschedule_request: requests).delete_all
     # Cancellations and reschedule requests on sample lessons, made by sample people, or pointing at sample holidays.
     Cancellation.where(lesson: lessons).or(Cancellation.where(cancelled_by: users)).or(Cancellation.where(waived_by: users))
                 .or(Cancellation.where(student_holiday: student_holidays)).or(Cancellation.where(coach_holiday: coach_holidays)).delete_all
-    RescheduleRequest.where(lesson: lessons).or(RescheduleRequest.where(requested_by: users)).delete_all
+    requests.delete_all
     student_holidays.delete_all
     CoachEarning.where(coach_profile: coach).or(CoachEarning.where(lesson: lessons)).delete_all
     Withdrawal.where(coach_profile: coach).delete_all
@@ -131,27 +143,44 @@ module SampleWorld
         end
       end
       CalendarConnection.create!(user: @users[:daniel], google_account: "daniel.reyes@gmail.example")
+      # The students the design draws with Google Calendar connected.
+      { priya: "priya.lim", lisa: "lisa.moh", sarah_chen: "sarah.chen", ravi_nair: "ravi.nair" }.each do |key, account|
+        CalendarConnection.create!(user: @users[key], google_account: "#{account}@gmail.example")
+      end
       # Daniel's Google Calendar: busy Tue 15 Dec 7:00 - 9:00 pm.
       CalendarBusyBlock.create!(user: @users[:daniel], starts_at: at("2026-12-15 19:00"), ends_at: at("2026-12-15 21:00"))
-      CoachHoliday.create!(coach_profile: @coach, starts_on: on("2026-12-24"), ends_on: on("2026-12-27"),
-                           set_at: at("2026-12-01 09:00"))
+      @holiday = CoachHoliday.create!(coach_profile: @coach, starts_on: on("2026-12-24"), ends_on: on("2026-12-27"),
+                                      set_at: at("2026-12-01 09:00"))
     end
 
+    # An active series' lessons are created up to its last lesson below (lessons_created_until).
     def create_series
       @series = {
-        chloe_saturdays: series(:chloe, weekday: 6, minute: 11 * 60, starts_on: "2026-11-07", place: "Condo court, East Coast", status: "active"),
-        ravi_mondays: series(:ravi_nair, weekday: 1, minute: 19 * 60, starts_on: "2026-12-14", place: "Condo court, Novena", status: "active"),
-        sarah_chen_thursdays: series(:sarah_chen, weekday: 4, minute: 18 * 60, starts_on: "2026-12-17", place: "Condo court, Bukit Timah", status: "active"),
+        chloe_saturdays: series(:chloe, weekday: 6, minute: 11 * 60, starts_on: "2026-11-07", place: "Condo court, East Coast", status: "active",
+                                        created_until: "2027-01-02"),
+        ravi_mondays: series(:ravi_nair, weekday: 1, minute: 19 * 60, starts_on: "2026-12-14", place: "Condo court, Novena", status: "active",
+                                         created_until: "2026-12-28"),
+        sarah_chen_thursdays: series(:sarah_chen, weekday: 4, minute: 18 * 60, starts_on: "2026-12-17", place: "Condo court, Bukit Timah", status: "active",
+                                                  created_until: "2026-12-31"),
         # Asked for, not answered yet: counts as a request waiting.
         sarah_koh_wednesdays: series(:sarah_koh, weekday: 3, minute: 19 * 60, starts_on: "2026-12-16", place: "Condo court, Tiong Bahru",
                                                  status: "waiting_for_coach", note: "Looking for a regular evening slot.", made: "2026-12-10 20:00")
       }
+      @series.each do |key, series|
+        series.update!(reserved_credit_minutes: CREDIT_MINUTES) if CREDIT_SERIES.include?(key)
+      end
+      # Daniel's holiday skips Sarah Chen's Thursday and Chloe's Saturday inside it.
+      { sarah_chen_thursdays: "2026-12-24 18:00", chloe_saturdays: "2026-12-26 11:00" }.each do |key, usual|
+        SeriesWeek.create!(recurring_series: @series[key], usual_starts_at: at(usual), status: "skipped", reason: "holiday",
+                           coach_holiday: @holiday)
+      end
     end
 
-    def series(who, weekday:, minute:, starts_on:, place:, status:, note: nil, made: nil)
+    def series(who, weekday:, minute:, starts_on:, place:, status:, note: nil, made: nil, created_until: nil)
       RecurringSeries.create!(coach_profile: @coach, sport: @tennis, learner: @learners[who], payer: @payers[who],
                               weekday: weekday, start_minute: minute, duration_minutes: 60, starts_on: on(starts_on),
-                              location_name: place, student_note_for_coach: note, status: status,
+                              location_name: place, student_note_for_coach: note, status: status, rate_cents: HOURLY_RATE_CENTS,
+                              lessons_created_until: (on(created_until) if created_until),
                               **(made ? { created_at: at(made) } : {}))
     end
 
@@ -159,9 +188,11 @@ module SampleWorld
       starts = at(from)
       ends = to ? at(to) : starts + 1.hour
       Lesson.create!(coach_profile: @coach, sport: @tennis, learner: @learners[who], payer: @payers[who],
-                     recurring_series: (@series.fetch(series) if series), starts_at: starts, ends_at: ends,
+                     recurring_series: (@series.fetch(series) if series), series_usual_starts_at: (starts if series),
+                     starts_at: starts, ends_at: ends,
                      status: status, created_via: via, rate_cents: HOURLY_RATE_CENTS,
-                     cancellation_window_hours: WINDOW_HOURS, **more)
+                     cancellation_window_hours: WINDOW_HOURS,
+                     reserved_credit_minutes: CREDIT_SERIES.include?(series) ? CREDIT_MINUTES : 0, **more)
     end
 
     def create_lessons
@@ -171,8 +202,11 @@ module SampleWorld
       # The sample week, Mon 7 - Sun 13 Dec. Four lessons are still to come; James Wong's late
       # cancellation below is charged.
       lesson(:marcus, "2026-12-12 09:00", location_name: farrer, coach_private_note: "Bring the ball machine")
+      # Chloe's lesson as the Lesson-details board draws it.
       lesson(:chloe, "2026-12-12 11:00", series: :chloe_saturdays, via: "series", location_name: "Condo court, East Coast",
-                     coach_private_note: "Unit #12-04, tell the guard it's the tennis coach")
+                     coach_private_note: "Unit #12-04, tell the guard it's the tennis coach", title: "Chloe's backhand",
+                     coach_note_for_student: "Two-handed backhand today. Bring water.",
+                     student_note_for_coach: "Chloe has school team trials in January.", court_booker: "student")
       lesson(:priya, "2026-12-13 08:00", via: "student_booking", location_name: kallang)
       @alex_next_sunday = lesson(:alex, "2026-12-13 10:00", via: "student_booking", location_name: farrer)
       @james_wong_cancelled = lesson(:james_wong, "2026-12-12 16:00", status: "cancelled", via: "student_booking")

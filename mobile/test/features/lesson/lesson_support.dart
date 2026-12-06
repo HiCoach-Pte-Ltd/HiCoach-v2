@@ -1,0 +1,125 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart' show readExample;
+import '../schedule/schedule_support.dart';
+
+export '../schedule/schedule_support.dart'
+    show deepCopy, example, saturdayMorning, testPhone;
+
+/// A signed-in coach whose lesson details answer with [body], or with
+/// [lessonReply] when given. Home and the rest answer as in the schedule tests.
+TestApp lessonApp(
+  Map<String, dynamic> body, {
+  ResponseBody Function(RequestOptions)? lessonReply,
+  ResponseBody Function(RequestOptions)? optionsReply,
+  ResponseBody Function(RequestOptions)? proposeReply,
+  ResponseBody Function(RequestOptions)? weekOptionsReply,
+  ResponseBody Function(RequestOptions)? skipReply,
+  ResponseBody Function(RequestOptions)? previewReply,
+  ResponseBody Function(RequestOptions)? cancelReply,
+  ResponseBody Function(RequestOptions)? waiverReply,
+  ResponseBody Function(RequestOptions)? weatherOptionsReply,
+  ResponseBody Function(RequestOptions)? weatherReportReply,
+}) => TestApp(
+  token: 'tok',
+  now: saturdayMorning,
+  reply: (o) {
+    if (o.path.endsWith('/reschedule_options') && o.method == 'GET') {
+      return optionsReply != null
+          ? optionsReply(o)
+          : jsonReply(200, example('coach_reschedule_options'));
+    }
+    if (o.path.endsWith('/cancellation_preview') && o.method == 'GET') {
+      return previewReply != null
+          ? previewReply(o)
+          : jsonReply(200, example('coach_cancellation_preview'));
+    }
+    if (o.path.endsWith('/cancellation') && o.method == 'POST') {
+      return cancelReply != null
+          ? cancelReply(o)
+          : errorReply(404, 'not_found');
+    }
+    if (o.path.endsWith('/weather_options') && o.method == 'GET') {
+      return weatherOptionsReply != null
+          ? weatherOptionsReply(o)
+          : jsonReply(200, example('coach_weather_options'));
+    }
+    if (o.path.endsWith('/weather_report') && o.method == 'POST') {
+      return weatherReportReply != null
+          ? weatherReportReply(o)
+          : errorReply(404, 'not_found');
+    }
+    if (o.path.endsWith('/waiver') && o.method == 'POST') {
+      return waiverReply != null
+          ? waiverReply(o)
+          : errorReply(404, 'not_found');
+    }
+    if (o.path.endsWith('/skipped_weeks') && o.method == 'POST') {
+      return skipReply != null ? skipReply(o) : errorReply(404, 'not_found');
+    }
+    if (o.path.endsWith('/week_options') && o.method == 'GET') {
+      return weekOptionsReply != null
+          ? weekOptionsReply(o)
+          : errorReply(404, 'not_found');
+    }
+    if (o.path.endsWith('/reschedule_requests') && o.method == 'POST') {
+      return proposeReply != null
+          ? proposeReply(o)
+          : errorReply(404, 'not_found');
+    }
+    if (o.path.startsWith('/api/v1/coach/lessons/') && o.method == 'GET') {
+      return lessonReply != null ? lessonReply(o) : jsonReply(200, body);
+    }
+    return switch (o.path) {
+      '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+      '/api/v1/coach/home' => jsonReply(200, example('coach_home')),
+      '/api/v1/coach/schedule' => jsonReply(200, example('coach_schedule')),
+      '/api/v1/coach/requests' => jsonReply(200, example('coach_requests')),
+      _ => errorReply(404, 'not_found'),
+    };
+  },
+);
+
+/// Opens the lesson details of [example] (changed by [change]) on top of Home.
+Future<TestApp> pumpLesson(
+  WidgetTester t, {
+  String example = 'coach_lesson',
+  void Function(Map<String, dynamic> json)? change,
+  ResponseBody Function(RequestOptions)? lessonReply,
+  ResponseBody Function(RequestOptions)? optionsReply,
+  ResponseBody Function(RequestOptions)? proposeReply,
+  ResponseBody Function(RequestOptions)? weekOptionsReply,
+  ResponseBody Function(RequestOptions)? skipReply,
+  ResponseBody Function(RequestOptions)? previewReply,
+  ResponseBody Function(RequestOptions)? cancelReply,
+  ResponseBody Function(RequestOptions)? waiverReply,
+  ResponseBody Function(RequestOptions)? weatherOptionsReply,
+  ResponseBody Function(RequestOptions)? weatherReportReply,
+}) async {
+  final body = _example(example);
+  change?.call(body);
+  final app = lessonApp(
+    body,
+    lessonReply: lessonReply,
+    optionsReply: optionsReply,
+    proposeReply: proposeReply,
+    weekOptionsReply: weekOptionsReply,
+    skipReply: skipReply,
+    previewReply: previewReply,
+    cancelReply: cancelReply,
+    waiverReply: waiverReply,
+    weatherOptionsReply: weatherOptionsReply,
+    weatherReportReply: weatherReportReply,
+  );
+  await app.pump(t);
+  final id = (body['lesson'] as Map)['id'] as String;
+  app.container.read(routerProvider).push(Routes.lesson(id));
+  await t.pumpAndSettle();
+  return app;
+}
+
+Map<String, dynamic> _example(String name) =>
+    deepCopy(readExample(name)) as Map<String, dynamic>;

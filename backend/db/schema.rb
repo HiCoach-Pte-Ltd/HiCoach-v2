@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000005) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -60,6 +60,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
     t.datetime "cancelled_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "waived_minutes"
     t.index ["cancelled_by_id"], name: "index_cancellations_on_cancelled_by_id"
     t.index ["coach_holiday_id"], name: "index_cancellations_on_coach_holiday_id"
     t.index ["lesson_id"], name: "index_cancellations_on_lesson_id", unique: true
@@ -169,13 +170,45 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
     t.integer "cancellation_window_hours", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "reserved_credit_minutes", default: 0, null: false
+    t.datetime "series_usual_starts_at"
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
     t.index ["payer_id"], name: "index_lessons_on_payer_id"
+    t.index ["recurring_series_id", "series_usual_starts_at"], name: "index_lessons_on_series_week", unique: true, where: "(series_usual_starts_at IS NOT NULL)"
     t.index ["recurring_series_id"], name: "index_lessons_on_recurring_series_id"
     t.index ["sport_id"], name: "index_lessons_on_sport_id"
     t.index ["status"], name: "index_lessons_on_status"
+  end
+
+  create_table "notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "kind", null: false
+    t.uuid "lesson_id"
+    t.uuid "recurring_series_id"
+    t.uuid "coach_holiday_id"
+    t.jsonb "data", default: {}, null: false
+    t.string "channel", default: "in_app", null: false
+    t.datetime "sent_at"
+    t.datetime "read_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_holiday_id"], name: "index_notifications_on_coach_holiday_id"
+    t.index ["lesson_id"], name: "index_notifications_on_lesson_id"
+    t.index ["recurring_series_id"], name: "index_notifications_on_recurring_series_id"
+    t.index ["user_id"], name: "index_notifications_on_user_id"
+  end
+
+  create_table "penalty_points", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "lesson_id", null: false
+    t.string "reason", null: false
+    t.datetime "given_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_penalty_points_on_coach_profile_id"
+    t.index ["lesson_id"], name: "index_penalty_points_on_lesson_id", unique: true
   end
 
   create_table "recurring_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -193,10 +226,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
     t.date "starts_on", null: false
     t.string "location_name"
     t.text "student_note_for_coach"
+    t.integer "rate_cents", null: false
+    t.integer "cancellation_window_hours", default: 24, null: false
+    t.string "court_booker"
+    t.string "title"
+    t.integer "reserved_credit_minutes", default: 0, null: false
+    t.date "lessons_created_until"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"
     t.index ["sport_id"], name: "index_recurring_series_on_sport_id"
+    t.index ["starts_on"], name: "index_recurring_series_waiting_on_starts_on", where: "((status)::text = 'waiting_for_coach'::text)"
+  end
+
+  create_table "reschedule_request_weeks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "reschedule_request_id", null: false
+    t.datetime "usual_starts_at", null: false
+    t.string "choice", null: false
+    t.datetime "new_starts_at"
+    t.datetime "new_ends_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reschedule_request_id", "usual_starts_at"], name: "index_reschedule_request_weeks_on_request_and_week", unique: true
   end
 
   create_table "reschedule_requests", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -209,8 +260,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.text "student_note_for_coach"
+    t.datetime "answered_at"
+    t.uuid "answered_by_id"
+    t.date "until_on"
+    t.index ["answered_by_id"], name: "index_reschedule_requests_on_answered_by_id"
     t.index ["lesson_id"], name: "index_reschedule_requests_on_lesson_id"
+    t.index ["new_starts_at"], name: "index_reschedule_requests_waiting_on_new_starts_at", where: "((status)::text = 'waiting'::text)"
     t.index ["requested_by_id"], name: "index_reschedule_requests_on_requested_by_id"
+  end
+
+  create_table "series_periods", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "recurring_series_id", null: false
+    t.date "from_on", null: false
+    t.date "until_on"
+    t.integer "offset_minutes", null: false
+    t.uuid "reschedule_request_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["recurring_series_id"], name: "index_series_periods_on_recurring_series_id"
+    t.index ["reschedule_request_id"], name: "index_series_periods_on_reschedule_request_id"
+  end
+
+  create_table "series_weeks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "recurring_series_id", null: false
+    t.datetime "usual_starts_at", null: false
+    t.string "status", null: false
+    t.datetime "starts_at"
+    t.datetime "ends_at"
+    t.string "reason", null: false
+    t.uuid "lesson_id"
+    t.uuid "coach_holiday_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_holiday_id"], name: "index_series_weeks_on_coach_holiday_id"
+    t.index ["lesson_id"], name: "index_series_weeks_on_lesson_id"
+    t.index ["recurring_series_id", "usual_starts_at"], name: "index_series_weeks_on_recurring_series_id_and_usual_starts_at", unique: true
   end
 
   create_table "sports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -245,6 +329,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
     t.index ["apple_uid"], name: "index_users_on_apple_uid", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["google_uid"], name: "index_users_on_google_uid", unique: true
+  end
+
+  create_table "weather_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.uuid "reported_by_id", null: false
+    t.datetime "stopped_at", null: false
+    t.integer "step_minutes", null: false
+    t.integer "played_minutes", null: false
+    t.integer "unplayed_minutes", null: false
+    t.integer "waived_minutes"
+    t.datetime "waived_at"
+    t.uuid "waived_by_id"
+    t.datetime "reported_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lesson_id"], name: "index_weather_reports_on_lesson_id", unique: true
+    t.index ["reported_by_id"], name: "index_weather_reports_on_reported_by_id"
+    t.index ["waived_by_id"], name: "index_weather_reports_on_waived_by_id"
   end
 
   create_table "weekly_availabilities", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -294,15 +396,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
   add_foreign_key "lessons", "recurring_series"
   add_foreign_key "lessons", "sports"
   add_foreign_key "lessons", "users", column: "payer_id"
+  add_foreign_key "notifications", "coach_holidays"
+  add_foreign_key "notifications", "lessons"
+  add_foreign_key "notifications", "recurring_series"
+  add_foreign_key "notifications", "users"
+  add_foreign_key "penalty_points", "coach_profiles"
+  add_foreign_key "penalty_points", "lessons"
   add_foreign_key "recurring_series", "coach_profiles"
   add_foreign_key "recurring_series", "learners"
   add_foreign_key "recurring_series", "sports"
   add_foreign_key "recurring_series", "users", column: "payer_id"
+  add_foreign_key "reschedule_request_weeks", "reschedule_requests"
   add_foreign_key "reschedule_requests", "lessons"
+  add_foreign_key "reschedule_requests", "users", column: "answered_by_id"
   add_foreign_key "reschedule_requests", "users", column: "requested_by_id"
+  add_foreign_key "series_periods", "recurring_series"
+  add_foreign_key "series_periods", "reschedule_requests"
+  add_foreign_key "series_weeks", "coach_holidays"
+  add_foreign_key "series_weeks", "lessons"
+  add_foreign_key "series_weeks", "recurring_series"
   add_foreign_key "student_holidays", "coach_profiles"
   add_foreign_key "student_holidays", "learners"
   add_foreign_key "student_holidays", "users", column: "set_by_id"
+  add_foreign_key "weather_reports", "lessons"
+  add_foreign_key "weather_reports", "users", column: "reported_by_id"
+  add_foreign_key "weather_reports", "users", column: "waived_by_id"
   add_foreign_key "weekly_availabilities", "coach_profiles"
   add_foreign_key "withdrawals", "coach_profiles"
 end

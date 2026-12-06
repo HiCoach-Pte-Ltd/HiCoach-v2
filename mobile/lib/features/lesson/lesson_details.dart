@@ -1,0 +1,454 @@
+import '../../core/models/json_fields.dart';
+import '../../core/models/lesson_card.dart';
+
+/// Who books the court. `null` on the lesson when not set.
+enum CourtBooker {
+  student('student'),
+  coach('coach');
+
+  const CourtBooker(this.wire);
+  final String wire;
+
+  static CourtBooker fromWire(String value) {
+    for (final v in values) {
+      if (v.wire == value) return v;
+    }
+    throw FormatException('Unknown court_booker "$value"');
+  }
+}
+
+/// What the coach can do with a lesson, in the order the API sends them. A code
+/// this app does not know yet is left out (an older app on a newer API still
+/// shows the lesson).
+enum LessonAction {
+  reschedule('reschedule'),
+  message('message'),
+  reportWeather('report_weather'),
+  cancel('cancel'),
+  waive('waive'),
+  skipWeek('skip_week');
+
+  const LessonAction(this.wire);
+  final String wire;
+
+  static LessonAction? fromWire(String value) {
+    for (final v in values) {
+      if (v.wire == value) return v;
+    }
+    return null;
+  }
+}
+
+class LessonPayment {
+  const LessonPayment({
+    required this.creditMinutes,
+    required this.cardCents,
+    required this.line,
+  });
+
+  final int creditMinutes;
+  final int cardCents;
+
+  /// Ready-made by the backend ("1 h of credit reserved from Lisa's package").
+  final String? line;
+
+  factory LessonPayment.fromJson(Map<String, dynamic> json) => LessonPayment(
+    creditMinutes: jsonInt(json, 'credit_minutes'),
+    cardCents: jsonInt(json, 'card_cents'),
+    line: jsonOptString(json, 'line'),
+  );
+}
+
+class LessonNotes {
+  const LessonNotes({
+    required this.private,
+    required this.forStudent,
+    required this.fromStudent,
+  });
+
+  /// Only the coach sees it.
+  final String? private;
+
+  /// The coach's note the student sees.
+  final String? forStudent;
+  final String? fromStudent;
+
+  factory LessonNotes.fromJson(Map<String, dynamic> json) => LessonNotes(
+    private: jsonOptString(json, 'private'),
+    forStudent: jsonOptString(json, 'for_student'),
+    fromStudent: jsonOptString(json, 'from_student'),
+  );
+}
+
+class UntilChoice {
+  const UntilChoice({
+    required this.date,
+    required this.label,
+    required this.caption,
+  });
+
+  /// Midnight UTC of the Singapore date.
+  final DateTime date;
+  final String label;
+  final String caption;
+
+  factory UntilChoice.fromJson(Map<String, dynamic> json) => UntilChoice(
+    date: jsonDate(json, 'date'),
+    label: jsonString(json, 'label'),
+    caption: jsonString(json, 'caption'),
+  );
+}
+
+/// A week of the series the coach can skip.
+class SkipChoice {
+  const SkipChoice({required this.date, required this.label});
+
+  /// The week's usual date (midnight UTC of the Singapore date).
+  final DateTime date;
+
+  /// "Sat 19 Dec".
+  final String label;
+
+  factory SkipChoice.fromJson(Map<String, dynamic> json) => SkipChoice(
+    date: jsonDate(json, 'date'),
+    label: jsonString(json, 'label'),
+  );
+}
+
+/// The repeat rule of a series lesson, with the dates a series change can end
+/// on and the weeks the coach can skip.
+class LessonSeriesInfo {
+  const LessonSeriesInfo({
+    required this.id,
+    required this.weekday,
+    required this.startTime,
+    required this.repeatsLine,
+    required this.untilChoices,
+    required this.skipChoices,
+  });
+
+  /// The series id ("Skip a week" posts to it).
+  final String id;
+
+  /// 1 = Monday .. 7 = Sunday.
+  final int weekday;
+
+  /// `HH:MM`, Singapore time.
+  final String startTime;
+  final String repeatsLine;
+  final List<UntilChoice> untilChoices;
+
+  /// Up to 12 weeks that can be skipped, this lesson's own week first.
+  final List<SkipChoice> skipChoices;
+
+  factory LessonSeriesInfo.fromJson(Map<String, dynamic> json) {
+    final weekday = jsonInt(json, 'weekday');
+    if (weekday < 1 || weekday > 7) {
+      throw FormatException('series.weekday out of range: $weekday');
+    }
+    return LessonSeriesInfo(
+      id: jsonString(json, 'id'),
+      weekday: weekday,
+      startTime: jsonString(json, 'start_time'),
+      repeatsLine: jsonString(json, 'repeats_line'),
+      untilChoices: jsonList(json, 'until_choices', UntilChoice.fromJson),
+      skipChoices: jsonList(json, 'skip_choices', SkipChoice.fromJson),
+    );
+  }
+}
+
+enum RescheduleBy {
+  coach('coach'),
+  student('student');
+
+  const RescheduleBy(this.wire);
+  final String wire;
+
+  static RescheduleBy fromWire(String value) {
+    for (final v in values) {
+      if (v.wire == value) return v;
+    }
+    throw FormatException('Unknown requested_by "$value"');
+  }
+}
+
+enum RescheduleScope {
+  thisLesson('this_lesson'),
+  until('until'),
+  allLater('all_later');
+
+  const RescheduleScope(this.wire);
+  final String wire;
+
+  static RescheduleScope fromWire(String value) {
+    for (final v in values) {
+      if (v.wire == value) return v;
+    }
+    throw FormatException('Unknown reschedule scope "$value"');
+  }
+}
+
+enum RescheduleStatus {
+  waiting('waiting'),
+  accepted('accepted'),
+  declined('declined'),
+  lapsed('lapsed');
+
+  const RescheduleStatus(this.wire);
+  final String wire;
+
+  static RescheduleStatus fromWire(String value) {
+    for (final v in values) {
+      if (v.wire == value) return v;
+    }
+    throw FormatException('Unknown reschedule status "$value"');
+  }
+}
+
+/// The latest reschedule request on the lesson, whatever its status.
+class RescheduleInfo {
+  const RescheduleInfo({
+    required this.id,
+    required this.requestedBy,
+    required this.newStartsAt,
+    required this.newEndsAt,
+    required this.scope,
+    required this.untilOn,
+    required this.skippedDates,
+    required this.status,
+    required this.answeredAt,
+    required this.lines,
+  });
+
+  final String id;
+  final RescheduleBy requestedBy;
+  final DateTime newStartsAt;
+  final DateTime newEndsAt;
+  final RescheduleScope scope;
+
+  /// Midnight UTC of the Singapore date; only for scope `until`.
+  final DateTime? untilOn;
+  final List<DateTime> skippedDates;
+  final RescheduleStatus status;
+  final DateTime? answeredAt;
+
+  /// What the request covers and what happens next, written by the backend.
+  final List<String> lines;
+
+  factory RescheduleInfo.fromJson(Map<String, dynamic> json) => RescheduleInfo(
+    id: jsonString(json, 'id'),
+    requestedBy: RescheduleBy.fromWire(jsonString(json, 'requested_by')),
+    newStartsAt: jsonInstant(json, 'new_starts_at'),
+    newEndsAt: jsonInstant(json, 'new_ends_at'),
+    scope: RescheduleScope.fromWire(jsonString(json, 'scope')),
+    untilOn: jsonOptDate(json, 'until_on'),
+    skippedDates: [
+      for (final d in jsonStrings(json, 'skipped_dates'))
+        parseJsonDate(d, 'skipped_dates'),
+    ],
+    status: RescheduleStatus.fromWire(jsonString(json, 'status')),
+    answeredAt: jsonOptInstant(json, 'answered_at'),
+    lines: jsonStrings(json, 'lines'),
+  );
+}
+
+/// One step of the waiver stepper. [button] is null for the amount already
+/// given.
+class WaiverOption {
+  const WaiverOption({
+    required this.minutes,
+    required this.label,
+    required this.button,
+    required this.lines,
+  });
+
+  final int minutes;
+  final String label;
+  final String? button;
+  final List<String> lines;
+
+  factory WaiverOption.fromJson(Map<String, dynamic> json) => WaiverOption(
+    minutes: jsonInt(json, 'minutes'),
+    label: jsonString(json, 'label'),
+    button: jsonOptString(json, 'button'),
+    lines: jsonStrings(json, 'lines'),
+  );
+}
+
+/// Credit the coach can still give back, in 5-minute steps.
+class WaiverInfo {
+  const WaiverInfo({
+    required this.maxMinutes,
+    required this.ofLine,
+    required this.currentMinutes,
+    required this.options,
+  });
+
+  final int maxMinutes;
+
+  /// "of 1 h", under the stepper.
+  final String ofLine;
+
+  /// What has been given so far, or null.
+  final int? currentMinutes;
+  final List<WaiverOption> options;
+
+  factory WaiverInfo.fromJson(Map<String, dynamic> json) => WaiverInfo(
+    maxMinutes: jsonInt(json, 'max_minutes'),
+    ofLine: jsonString(json, 'of_line'),
+    currentMinutes: jsonOptInt(json, 'current_minutes'),
+    options: jsonList(json, 'options', WaiverOption.fromJson),
+  );
+}
+
+class CancellationInfo {
+  const CancellationInfo({
+    required this.reason,
+    required this.cancelledAt,
+    required this.cancelledBy,
+    required this.insideWindow,
+    required this.windowHours,
+    required this.chargedLine,
+    required this.waivedMinutes,
+    required this.waivedAt,
+    required this.waivedLine,
+    required this.waiver,
+  });
+
+  /// `student`, `coach`, `weather`, ...
+  final String reason;
+  final DateTime cancelledAt;
+
+  /// `student`, `coach`, or null when nobody did.
+  final String? cancelledBy;
+  final bool insideWindow;
+  final int windowHours;
+  final String? chargedLine;
+  final int? waivedMinutes;
+  final DateTime? waivedAt;
+  final String? waivedLine;
+  final WaiverInfo? waiver;
+
+  factory CancellationInfo.fromJson(Map<String, dynamic> json) {
+    final waiver = jsonOptMap(json, 'waiver');
+    return CancellationInfo(
+      reason: jsonString(json, 'reason'),
+      cancelledAt: jsonInstant(json, 'cancelled_at'),
+      cancelledBy: jsonOptString(json, 'cancelled_by'),
+      insideWindow: jsonBool(json, 'inside_window'),
+      windowHours: jsonInt(json, 'window_hours'),
+      chargedLine: jsonOptString(json, 'charged_line'),
+      waivedMinutes: jsonOptInt(json, 'waived_minutes'),
+      waivedAt: jsonOptInstant(json, 'waived_at'),
+      waivedLine: jsonOptString(json, 'waived_line'),
+      waiver: waiver == null ? null : WaiverInfo.fromJson(waiver),
+    );
+  }
+}
+
+/// A weather report on the lesson. The lesson stays confirmed.
+class WeatherInfo {
+  const WeatherInfo({
+    required this.stoppedAt,
+    required this.playedMinutes,
+    required this.unplayedMinutes,
+    required this.line,
+    required this.waivedMinutes,
+    required this.waivedAt,
+    required this.waivedLine,
+    required this.waiver,
+  });
+
+  final DateTime stoppedAt;
+  final int playedMinutes;
+  final int unplayedMinutes;
+  final String line;
+  final int? waivedMinutes;
+  final DateTime? waivedAt;
+  final String? waivedLine;
+  final WaiverInfo? waiver;
+
+  factory WeatherInfo.fromJson(Map<String, dynamic> json) {
+    final waiver = jsonOptMap(json, 'waiver');
+    return WeatherInfo(
+      stoppedAt: jsonInstant(json, 'stopped_at'),
+      playedMinutes: jsonInt(json, 'played_minutes'),
+      unplayedMinutes: jsonInt(json, 'unplayed_minutes'),
+      line: jsonString(json, 'line'),
+      waivedMinutes: jsonOptInt(json, 'waived_minutes'),
+      waivedAt: jsonOptInstant(json, 'waived_at'),
+      waivedLine: jsonOptString(json, 'waived_line'),
+      waiver: waiver == null ? null : WaiverInfo.fromJson(waiver),
+    );
+  }
+}
+
+/// The answer of `GET /api/v1/coach/lessons/:id` (docs/api/README.md), parsed
+/// strictly: a missing key or a wrong type is a [FormatException]. Every
+/// sentence (payment, reschedule, waiver and weather lines) is written by the
+/// backend; the app shows it as given.
+class LessonDetails {
+  const LessonDetails({
+    required this.card,
+    required this.title,
+    required this.sportName,
+    required this.courtBooker,
+    required this.payment,
+    required this.notes,
+    required this.originalStartsAt,
+    required this.series,
+    required this.reschedule,
+    required this.cancellation,
+    required this.weather,
+    required this.actions,
+  });
+
+  final LessonCard card;
+
+  /// The lesson's own title, or "Tennis lesson". Never empty.
+  final String title;
+  final String sportName;
+  final CourtBooker? courtBooker;
+  final LessonPayment? payment;
+  final LessonNotes notes;
+
+  /// Where the lesson was first booked, when it has moved.
+  final DateTime? originalStartsAt;
+  final LessonSeriesInfo? series;
+  final RescheduleInfo? reschedule;
+  final CancellationInfo? cancellation;
+  final WeatherInfo? weather;
+  final List<LessonAction> actions;
+
+  String? get paymentLine => payment?.line;
+
+  factory LessonDetails.fromJson(Map<String, dynamic> json) {
+    final courtBooker = jsonOptString(json, 'court_booker');
+    final payment = jsonOptMap(json, 'payment');
+    final series = jsonOptMap(json, 'series');
+    final reschedule = jsonOptMap(json, 'reschedule');
+    final cancellation = jsonOptMap(json, 'cancellation');
+    final weather = jsonOptMap(json, 'weather');
+    final actions = jsonStrings(json, 'actions');
+    return LessonDetails(
+      card: LessonCard.fromJson(jsonMap(json, 'lesson')),
+      title: jsonString(json, 'title'),
+      sportName: jsonString(json, 'sport_name'),
+      courtBooker: courtBooker == null
+          ? null
+          : CourtBooker.fromWire(courtBooker),
+      payment: payment == null ? null : LessonPayment.fromJson(payment),
+      notes: LessonNotes.fromJson(jsonMap(json, 'notes')),
+      originalStartsAt: jsonOptInstant(json, 'original_starts_at'),
+      series: series == null ? null : LessonSeriesInfo.fromJson(series),
+      reschedule: reschedule == null
+          ? null
+          : RescheduleInfo.fromJson(reschedule),
+      cancellation: cancellation == null
+          ? null
+          : CancellationInfo.fromJson(cancellation),
+      weather: weather == null ? null : WeatherInfo.fromJson(weather),
+      actions: [for (final a in actions) ?LessonAction.fromWire(a)],
+    );
+  }
+}

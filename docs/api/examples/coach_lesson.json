@@ -1,0 +1,229 @@
+{
+  "lesson": {
+    "id": "e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885",
+    "starts_at": "2026-12-12T11:00:00+08:00",
+    "ends_at": "2026-12-12T12:00:00+08:00",
+    "learner_name": "Chloe",
+    "payer_name": "Lisa Moh",
+    "location_name": "Condo court, East Coast",
+    "private_note": "Unit #12-04, tell the guard it's the tennis coach",
+    "status": "confirmed",
+    "late_cancellation": false,
+    "series": {
+      "weekday": 6
+    },
+    "reschedule": null
+  },
+  "title": "Chloe's backhand",
+  "sport_name": "Tennis",
+  "court_booker": "student",
+  "payment": {
+    "credit_minutes": 60,
+    "card_cents": 0,
+    "line": "1 h of credit reserved from Lisa's package"
+  },
+  "notes": {
+    "private": "Unit #12-04, tell the guard it's the tennis coach",
+    "for_student": "Two-handed backhand today. Bring water.",
+    "from_student": "Chloe has school team trials in January."
+  },
+  "original_starts_at": null,
+  "series": {
+    "id": "73bbbad9-ee0c-5fc0-8bf6-5445dcae3090",
+    "weekday": 6,
+    "start_time": "11:00",
+    "repeats_line": "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec.",
+    "until_choices": [
+      {
+        "date": "2026-12-19",
+        "label": "Sat 19 Dec",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2026-12-26",
+        "label": "Sat 26 Dec",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-01-02",
+        "label": "Sat 2 Jan",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-01-09",
+        "label": "Sat 9 Jan",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-01-16",
+        "label": "Sat 16 Jan",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-01-23",
+        "label": "Sat 23 Jan",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-01-30",
+        "label": "Sat 30 Jan",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-02-06",
+        "label": "Sat 6 Feb",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-02-13",
+        "label": "Sat 13 Feb",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-02-20",
+        "label": "Sat 20 Feb",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-02-27",
+        "label": "Sat 27 Feb",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-03-06",
+        "label": "Sat 6 Mar",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-03-13",
+        "label": "Sat 13 Mar",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-03-20",
+        "label": "Sat 20 Mar",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-03-27",
+        "label": "Sat 27 Mar",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-04-03",
+        "label": "Sat 3 Apr",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-04-10",
+        "label": "Sat 10 Apr",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-04-17",
+        "label": "Sat 17 Apr",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-04-24",
+        "label": "Sat 24 Apr",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-05-01",
+        "label": "Sat 1 May",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-05-08",
+        "label": "Sat 8 May",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-05-15",
+        "label": "Sat 15 May",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-05-22",
+        "label": "Sat 22 May",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-05-29",
+        "label": "Sat 29 May",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-06-05",
+        "label": "Sat 5 Jun",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      },
+      {
+        "date": "2027-06-12",
+        "label": "Sat 12 Jun",
+        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
+      }
+    ],
+    "skip_choices": [
+      {
+        "date": "2026-12-12",
+        "label": "Sat 12 Dec"
+      },
+      {
+        "date": "2026-12-19",
+        "label": "Sat 19 Dec"
+      },
+      {
+        "date": "2027-01-02",
+        "label": "Sat 2 Jan"
+      },
+      {
+        "date": "2027-01-09",
+        "label": "Sat 9 Jan"
+      },
+      {
+        "date": "2027-01-16",
+        "label": "Sat 16 Jan"
+      },
+      {
+        "date": "2027-01-23",
+        "label": "Sat 23 Jan"
+      },
+      {
+        "date": "2027-01-30",
+        "label": "Sat 30 Jan"
+      },
+      {
+        "date": "2027-02-06",
+        "label": "Sat 6 Feb"
+      },
+      {
+        "date": "2027-02-13",
+        "label": "Sat 13 Feb"
+      },
+      {
+        "date": "2027-02-20",
+        "label": "Sat 20 Feb"
+      },
+      {
+        "date": "2027-02-27",
+        "label": "Sat 27 Feb"
+      },
+      {
+        "date": "2027-03-06",
+        "label": "Sat 6 Mar"
+      }
+    ]
+  },
+  "reschedule": null,
+  "cancellation": null,
+  "weather": null,
+  "actions": [
+    "reschedule",
+    "message",
+    "report_weather",
+    "cancel",
+    "skip_week"
+  ]
+}

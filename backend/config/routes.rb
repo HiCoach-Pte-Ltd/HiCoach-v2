@@ -27,7 +27,38 @@ Rails.application.routes.draw do
         resource :home, only: :show, format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
-        resources :lessons, only: :index, format: false
+        resources :lessons, only: %i[index show], format: false do
+          resource :reschedule_options, only: :show, format: false
+          resource :week_options, only: :show, format: false
+          resources :reschedule_requests, only: :create, format: false, controller: "lesson_reschedule_requests"
+          get :cancellation_preview, to: "cancellations#preview", format: false
+          resource :cancellation, only: :create, format: false
+          resource :weather_options, only: :show, format: false
+          resource :weather_report, only: :create, format: false
+          resource :waiver, only: :create, format: false
+        end
+        resources :bookings, only: [], format: false do
+          member do
+            post :accept
+            post :decline
+          end
+        end
+        resources :reschedule_requests, only: [], format: false do
+          member do
+            post :accept
+            post :decline
+          end
+        end
+        resources :holidays, only: :create, format: false do
+          get :preview, on: :collection
+        end
+        resources :series, only: [], format: false do
+          member do
+            post :accept
+            post :decline
+          end
+          resources :skipped_weeks, only: :create, format: false
+        end
       end
     end
   end

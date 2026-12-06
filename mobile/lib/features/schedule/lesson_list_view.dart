@@ -45,7 +45,12 @@ class LessonListView extends StatelessWidget {
       } else {
         children.add(const SizedBox(height: HiCoachShape.space8));
       }
-      children.add(HcLessonCard(lesson: lesson));
+      children.add(
+        HcLessonCard(
+          lesson: lesson,
+          onTap: () => context.push(Routes.lesson(lesson.id)),
+        ),
+      );
     }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),

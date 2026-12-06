@@ -1,0 +1,139 @@
+# The one place the backend's wording is formatted: money, credits, durations, Singapore dates and
+# times, and the Google Calendar line. Outcome sentences are built from these by the *Lines classes.
+module Copy
+  WEEKDAY_NAMES = %w[Monday Tuesday Wednesday Thursday Friday Saturday Sunday].freeze
+
+  # The sentence shown with each refusal code (Requests::Refused), shared by the journey services.
+  REFUSALS = {
+    "invalid_date" => "That date isn't one of the series' weeks.",
+    "invalid_reason" => "That isn't a reason a lesson can be cancelled for.",
+    "not_waiting" => "That request isn't waiting for an answer any more.",
+    "on_holiday" => "You're on holiday at that time.",
+    "time_taken" => "You already have a lesson at that time.",
+    "too_late" => "The time to answer that request has passed.",
+    "not_skippable" => "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the series isn't running.",
+    "not_found" => "That lesson isn't in your schedule.",
+    "request_not_found" => "That request isn't yours to answer.",
+    "series_not_found" => "That series isn't in your schedule.",
+    "not_reschedulable" => "That lesson can't be rescheduled: it has started, or it isn't confirmed.",
+    "reschedule_waiting" => "A reschedule is already waiting for an answer on this lesson.",
+    "slot_not_offered" => "That time isn't free any more. Pick another time.",
+    "invalid_scope" => "That isn't one of the ways to reschedule this lesson.",
+    # invalid_date, for the reschedule picker's date
+    "picker_date" => "Pick a date the picker shows.",
+    "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked.",
+    # invalid_scope, for the cancel sheet
+    "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
+    "not_reportable" => "Weather can't be reported for that lesson: it isn't booked, it hasn't started, it has ended, or weather is already reported.",
+    "invalid_time" => "Weather can't be reported at that time. Pick one of the times shown.",
+    "not_waivable" => "There's nothing to waive on that lesson: it wasn't charged, nothing is left to give back, or it ended more than 2 weeks ago.",
+    "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",
+    # invalid_date, for a holiday's dates
+    "holiday_date" => "Pick a first and last day that are today or later, with the last day not before the first.",
+    "holiday_overlaps" => "You already have a holiday in those dates."
+  }.freeze
+
+  def self.refusal(code)
+    REFUSALS.fetch(code)
+  end
+
+  # The refusal for a time an active series holds (held_by_series), named by the learner and the
+  # series' weekday: "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first."
+  def self.held_by_series(series)
+    "#{series.learner.name}'s #{WEEKDAY_NAMES.fetch(series.weekday - 1)} series holds this time. " \
+      "Move or cancel that week's lesson first."
+  end
+
+  # The refusal (reschedule_waiting) while a change to a series waits for an answer: "A change to
+  # Chloe's series is already waiting for an answer."
+  def self.series_change_waiting(series)
+    "A change to #{first_name(series.learner.name)}'s series is already waiting for an answer."
+  end
+
+  # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
+  def self.money(cents)
+    dollars, rest = cents.divmod(100)
+    text = "S$#{dollars.to_fs(:delimited)}"
+    rest.zero? ? text : "#{text}.#{format('%02d', rest)}"
+  end
+
+  # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):
+  # 60 -> "1 h of credit", 45 -> "45 min of credit", 90 -> "1 h 30 min of credit".
+  def self.credits(minutes)
+    "#{duration(minutes)} of credit"
+  end
+
+  # 5 -> "5 min", 60 -> "1 h", 75 -> "1 h 15 min".
+  def self.duration(minutes)
+    hours, rest = minutes.divmod(60)
+    [ ("#{hours} h" if hours.positive?), ("#{rest} min" if rest.positive? || hours.zero?) ].compact.join(" ")
+  end
+
+  # A lesson's length before a noun: whole hours in hours, else minutes. 60 -> "1-hour",
+  # 120 -> "2-hour", 90 -> "90-minute".
+  def self.lesson_length(minutes)
+    hours, rest = minutes.divmod(60)
+    rest.zero? ? "#{hours}-hour" : "#{minutes}-minute"
+  end
+
+  # "9:20 am", Singapore time.
+  def self.time(time)
+    time.in_time_zone.strftime("%-l:%M %P")
+  end
+
+  # "Thu 31 Dec", from a date, a time or a DateTime (times in Singapore time). A Date stays the same
+  # day: Date#in_time_zone is its midnight in Singapore.
+  def self.day(date_or_time)
+    date_or_time.in_time_zone.to_date.strftime("%a %-d %b")
+  end
+
+  # "Sat 12 Dec, 11:00 am".
+  def self.day_time(time)
+    "#{day(time)}, #{time(time)}"
+  end
+
+  # 1 (Monday) to 7 (Sunday) -> "Mondays" ... "Sundays".
+  def self.weekday_plural(weekday)
+    "#{WEEKDAY_NAMES.fetch(weekday - 1)}s"
+  end
+
+  # 1 (Monday) to 7 (Sunday) -> "Mon" ... "Sun".
+  def self.weekday_short(weekday)
+    WEEKDAY_NAMES.fetch(weekday - 1).first(3)
+  end
+
+  def self.first_name(name)
+    name.to_s.split.first
+  end
+
+  # The line saying which Google Calendars the lesson leaves, or nil when nobody has connected one.
+  # students: the first names of the students whose calendars are connected.
+  def self.calendar_line(coach_connected:, students:, plural: false)
+    plural ? plural_calendar_line(coach_connected, students.any?) : single_calendar_line(coach_connected, students.first)
+  end
+
+  # The line for one student's lessons leaving the calendars (a series cancelled from a lesson on), or
+  # nil when nobody has connected one. student: the student's first name when connected, else nil.
+  def self.lessons_calendar_line(coach_connected:, student:)
+    if coach_connected && student then "The lessons leave your Google Calendar and #{student}'s."
+    elsif coach_connected then "The lessons leave your Google Calendar."
+    elsif student then "The lessons leave #{student}'s Google Calendar."
+    end
+  end
+
+  def self.single_calendar_line(coach_connected, student)
+    if coach_connected && student then "The lesson leaves your Google Calendar and #{student}'s."
+    elsif coach_connected then "The lesson leaves your Google Calendar."
+    elsif student then "The lesson leaves #{student}'s Google Calendar."
+    end
+  end
+
+  def self.plural_calendar_line(coach_connected, students)
+    if coach_connected && students then "The lessons leave your Google Calendar and your students'."
+    elsif coach_connected then "The lessons leave your Google Calendar."
+    elsif students then "The lessons leave your students' Google Calendars."
+    end
+  end
+
+  private_class_method :single_calendar_line, :plural_calendar_line
+end

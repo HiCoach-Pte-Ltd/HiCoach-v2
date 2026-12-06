@@ -9,7 +9,13 @@ import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/home/coming_later_screen.dart';
+import '../features/holiday/holiday_dates_screen.dart';
+import '../features/holiday/holiday_done_screen.dart';
+import '../features/holiday/holiday_review_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/lesson/lesson_screen.dart';
+import '../features/lesson/reschedule_screen.dart';
+import '../features/lesson/series_scope_sheet.dart';
 import '../features/schedule/schedule_screen.dart';
 
 abstract final class Routes {
@@ -26,10 +32,35 @@ abstract final class Routes {
   static const messages = '/messages';
   static const wallet = '/wallet';
 
+  /// Set a holiday: pick the dates, review, done. Open each with `push`; "Back
+  /// to schedule" leaves all three.
+  static const holiday = '/holiday';
+  static const holidayReview = '/holiday/review';
+  static const holidayDone = '/holiday/done';
+
   /// Coming-later pages for actions whose journeys are built later. Only these
   /// routes change when the journeys land. `tab` is the tab to keep lit.
   static const lessonLink = '/lesson-link';
   static const invite = '/invite';
+
+  /// One lesson's details (Home, Schedule and Requests open it with `push`,
+  /// so Back returns to where the coach was).
+  static String lesson(String id) => '/lessons/$id';
+
+  /// The coming-later page for a lesson action whose journey is built later
+  /// ([action] is the API's action code, e.g. `message`). Open it with `push`.
+  static String lessonLater(String id, String action) => '/lessons/$id/$action';
+
+  /// Pick a new time for a lesson. Open it with `push`; it pops back to the
+  /// lesson once the request is sent. [until] (`YYYY-MM-DD`) only goes with
+  /// [SeriesScope.until].
+  static String reschedule(
+    String id, {
+    SeriesScope scope = SeriesScope.thisLesson,
+    String? until,
+  }) =>
+      '/lessons/$id/reschedule?scope=${scope.wire}'
+      '${until == null ? '' : '&until=$until'}';
 
   static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
   static String inviteFrom(int tab) => '$invite?tab=$tab';
@@ -112,11 +143,61 @@ GoRouter buildRouter({
       ),
     ),
     GoRoute(
+      path: Routes.holiday,
+      builder: (_, _) => const HolidayDatesScreen(),
+    ),
+    GoRoute(
+      path: Routes.holidayReview,
+      builder: (_, _) => const HolidayReviewScreen(),
+    ),
+    GoRoute(
+      path: Routes.holidayDone,
+      builder: (_, _) => const HolidayDoneScreen(),
+    ),
+    GoRoute(
+      path: '/lessons/:id',
+      builder: (_, state) => LessonScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/lessons/:id/reschedule',
+      // A scope this app does not know, or a period without its end date, is
+      // not a picker it can open: show the lesson.
+      redirect: (_, state) => _rescheduleScope(state) == null
+          ? Routes.lesson(state.pathParameters['id']!)
+          : null,
+      builder: (_, state) => RescheduleScreen(
+        lessonId: state.pathParameters['id']!,
+        scope: _rescheduleScope(state)!,
+        untilOn: state.uri.queryParameters['until'],
+      ),
+    ),
+    GoRoute(
+      path: '/lessons/:id/:action',
+      builder: (_, state) => ComingLaterScreen(
+        tabIndex: 1,
+        message: lessonLaterMessage(state.pathParameters['action']!),
+      ),
+    ),
+    GoRoute(
       path: Routes.wallet,
       builder: (_, _) => const ComingLaterScreen(tabIndex: 4, name: 'Wallet'),
     ),
   ],
 );
+
+/// The scope named by `?scope=` (this lesson when it is missing), or null when
+/// it is unknown or a period has no `until` date.
+SeriesScope? _rescheduleScope(GoRouterState state) {
+  final wire = state.uri.queryParameters['scope'];
+  final scope = wire == null
+      ? SeriesScope.thisLesson
+      : SeriesScope.values.where((s) => s.wire == wire).firstOrNull;
+  if (scope == SeriesScope.until &&
+      (state.uri.queryParameters['until'] ?? '').isEmpty) {
+    return null;
+  }
+  return scope;
+}
 
 /// The tab named by `?tab=` (0 to 4), Home when it is missing or wrong.
 int _tabParam(GoRouterState state) {

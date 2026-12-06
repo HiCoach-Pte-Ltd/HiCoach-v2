@@ -33,6 +33,57 @@ The seed loads Daniel Reyes, a Singapore tennis coach, with his students, lesson
 - The app shows the real current time, not 8:45 am. Home's "today" is the actual day, so Saturday's two lessons (Marcus Tan 9:00, Chloe 11:00) show on Saturdays only; on other days it shows that day's lessons. To see the design exactly, run the seed and the app on a Saturday morning.
 - Reload the sample week at the start of each week, or whenever you want it reset: `bin/rails db:seed` again.
 
+### Playing the student's answer to a reschedule
+
+The student side isn't built yet. When the coach proposes a new time for a lesson in the app, play the student's answer with:
+
+```
+bin/rails "dev:answer_reschedule[LESSON_ID,accept]"
+bin/rails "dev:answer_reschedule[LESSON_ID,decline]"
+```
+
+`LESSON_ID` is the lesson's `id` (in the lesson details answer). It answers the coach's waiting request on that lesson as the payer: accept moves the lesson, decline leaves it where it is. The command refuses to run outside development. It works for a series change too (from this lesson until a date, or for good): use the id of the lesson the change was sent from.
+
+### Real time changes some outcomes
+
+The server works with the real time, not the sample's 8:45 am on Saturday. A few rules depend on how far away a lesson is, so on other days some answers differ from the designs:
+
+- **Penalty point:** cancelling with "Other" gives a point only when the lesson is less than 24 hours away. Cancel Priya Lim's Sunday 8:00 am lesson on a Saturday morning to see it; earlier in the week there is no point.
+- **Card hold:** a card lesson is held 6 days before it starts. Further away, the cancel sheet says "Nothing is taken from the card." instead of "The S$80 hold on the card is released."
+- **Series lessons created ahead:** an accepted series has lessons for the next 4 weeks counted from today. Accept Sarah Koh's Wednesday series on a Saturday and four Wednesdays appear; on a Monday only three do (the fourth is created by the daily job later in the week).
+
+### A lesson in progress, to try "Report weather"
+
+The sample week has no lesson happening right now. Make one that started 25 minutes ago (a copy of Marcus Tan's Saturday lesson):
+
+```
+bin/rails runner '
+src = Lesson.joins(:learner).where(learners: { name: "Marcus Tan" }).where(status: "confirmed").order(:starts_at).last
+start = Time.current.change(sec: 0) - 25.minutes
+start -= (start.min % 5).minutes
+lesson = src.dup
+lesson.assign_attributes(starts_at: start, ends_at: start + 1.hour, original_starts_at: nil, status: "confirmed")
+lesson.save!
+puts lesson.id'
+```
+
+It shows in today's lessons. Open it and tap "Report weather"; the times offered run from its start to now, in 5-minute steps. Afterwards "Make an exception for Marcus" gives back up to the time played. `bin/rails db:seed` removes it.
+
+### Trying the journeys with curl
+
+Every journey the app runs is a plain API call (see [README.md](README.md)), so it can be tried without the app. Sign in (section 4) and send the token:
+
+```
+TOKEN=<token from sign-in>
+curl -s http://localhost:3000/api/v1/coach/requests -H "Authorization: Bearer $TOKEN"
+curl -s -X POST http://localhost:3000/api/v1/coach/bookings/<request id>/accept -H "Authorization: Bearer $TOKEN"
+curl -s "http://localhost:3000/api/v1/coach/lessons/<lesson id>/cancellation_preview?reason=other" -H "Authorization: Bearer $TOKEN"
+curl -s -X POST http://localhost:3000/api/v1/coach/lessons/<lesson id>/waiver -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"minutes":35}'
+```
+
+What happened to the student side is only recorded: notifications are rows in the `notifications` table with `sent_at` empty (`bin/rails runner 'pp Notification.last(5)'`).
+
 ## 3. Run the app on an Android emulator
 
 From `mobile/`, with an emulator started (or a device attached):

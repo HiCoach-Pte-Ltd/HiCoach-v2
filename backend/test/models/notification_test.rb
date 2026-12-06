@@ -1,0 +1,23 @@
+require "test_helper"
+
+class NotificationTest < ActiveSupport::TestCase
+  test "the kinds this slice records" do
+    assert_equal %w[booking_accepted booking_declined time_taken request_expired series_accepted series_declined week_skipped
+                    reschedule_proposed reschedule_accepted reschedule_declined lesson_cancelled_by_coach coach_holiday
+                    cancellation_waived reschedule_withdrawn weather_reported weather_waived], Notification::KINDS
+  end
+
+  test "defaults to in-app, unsent, unread, with empty data" do
+    n = Notification.create!(user: users(:priya), kind: "booking_accepted")
+    assert_equal [ "in_app", nil, nil, {} ], [ n.channel, n.sent_at, n.read_at, n.data ]
+  end
+
+  test "the channel is in-app, push or email" do
+    assert Notification.new(user: users(:priya), kind: "booking_accepted", channel: "push").valid?
+    refute Notification.new(user: users(:priya), kind: "booking_accepted", channel: "whatsapp").valid?
+  end
+
+  test "needs a user" do
+    refute Notification.new(kind: "booking_accepted").valid?
+  end
+end

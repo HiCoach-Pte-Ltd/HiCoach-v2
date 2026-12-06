@@ -85,20 +85,28 @@ marcus_today:
   rate_cents: 8000
   cancellation_window_hours: 24
 
+# Chloe's series lessons are paid with credits from Lisa's package (1 credit each).
 chloe_today:
   coach_profile: daniel
   sport: tennis
   learner: chloe
   payer: lisa
   recurring_series: chloe_saturdays
+  series_usual_starts_at: <%= sgt.("2026-12-12 11:00") %>
   starts_at: <%= sgt.("2026-12-12 11:00") %>
   ends_at: <%= sgt.("2026-12-12 12:00") %>
   location_name: Condo court, East Coast
   coach_private_note: "Unit #12-04, tell the guard it's the tennis coach"
+  # The Lesson-details board: the title, the note for Lisa and Lisa's note, and Lisa books the court.
+  title: Chloe's backhand
+  coach_note_for_student: Two-handed backhand today. Bring water.
+  student_note_for_coach: Chloe has school team trials in January.
+  court_booker: student
   status: confirmed
   created_via: series
   rate_cents: 8000
   cancellation_window_hours: 24
+  reserved_credit_minutes: 60
 
 priya_next_sunday:
   coach_profile: daniel
@@ -150,17 +158,19 @@ past_dec_<%= day %>_<%= hour %>:
 <% end %>
 
 # Later in December, from the Schedule-week board.
-<% [ [ "ravi_nair_dec_14", "ravi_nair", "2026-12-14 19:00", "Condo court, Novena", "ravi_mondays" ],
-     [ "ravi_nair_dec_21", "ravi_nair", "2026-12-21 19:00", "Condo court, Novena", "ravi_mondays" ],
-     [ "ravi_nair_dec_28", "ravi_nair", "2026-12-28 19:00", "Condo court, Novena", "ravi_mondays" ],
-     [ "sarah_chen_dec_17", "sarah_chen", "2026-12-17 18:00", "Condo court, Bukit Timah", "sarah_chen_thursdays" ],
-     [ "sarah_chen_dec_31", "sarah_chen", "2026-12-31 18:00", "Condo court, Bukit Timah", "sarah_chen_thursdays" ] ].each do |key, who, at, place, series| %>
+# Ravi Nair's lessons are paid with credits (1 credit each); Sarah Chen's are on card.
+<% [ [ "ravi_nair_dec_14", "ravi_nair", "2026-12-14 19:00", "Condo court, Novena", "ravi_mondays", 60 ],
+     [ "ravi_nair_dec_21", "ravi_nair", "2026-12-21 19:00", "Condo court, Novena", "ravi_mondays", 60 ],
+     [ "ravi_nair_dec_28", "ravi_nair", "2026-12-28 19:00", "Condo court, Novena", "ravi_mondays", 60 ],
+     [ "sarah_chen_dec_17", "sarah_chen", "2026-12-17 18:00", "Condo court, Bukit Timah", "sarah_chen_thursdays", 0 ],
+     [ "sarah_chen_dec_31", "sarah_chen", "2026-12-31 18:00", "Condo court, Bukit Timah", "sarah_chen_thursdays", 0 ] ].each do |key, who, at, place, series, credit_minutes| %>
 <%= key %>:
   coach_profile: daniel
   sport: tennis
   learner: <%= who %>
   payer: <%= who %>
   recurring_series: <%= series %>
+  series_usual_starts_at: <%= sgt.(at) %>
   starts_at: <%= sgt.(at) %>
   ends_at: <%= sgt.(at).+(3600) %>
   location_name: <%= place %>
@@ -168,6 +178,7 @@ past_dec_<%= day %>_<%= hour %>:
   created_via: series
   rate_cents: 8000
   cancellation_window_hours: 24
+  reserved_credit_minutes: <%= credit_minutes %>
 <% end %>
 
 chloe_dec_19:
@@ -176,6 +187,7 @@ chloe_dec_19:
   learner: chloe
   payer: lisa
   recurring_series: chloe_saturdays
+  series_usual_starts_at: <%= sgt.("2026-12-19 11:00") %>
   starts_at: <%= sgt.("2026-12-19 11:00") %>
   ends_at: <%= sgt.("2026-12-19 12:00") %>
   location_name: Condo court, East Coast
@@ -183,6 +195,7 @@ chloe_dec_19:
   created_via: series
   rate_cents: 8000
   cancellation_window_hours: 24
+  reserved_credit_minutes: 60
 
 chloe_jan_2:
   coach_profile: daniel
@@ -190,6 +203,7 @@ chloe_jan_2:
   learner: chloe
   payer: lisa
   recurring_series: chloe_saturdays
+  series_usual_starts_at: <%= sgt.("2027-01-02 11:00") %>
   starts_at: <%= sgt.("2027-01-02 11:00") %>
   ends_at: <%= sgt.("2027-01-02 12:00") %>
   location_name: Condo court, East Coast
@@ -197,6 +211,7 @@ chloe_jan_2:
   created_via: series
   rate_cents: 8000
   cancellation_window_hours: 24
+  reserved_credit_minutes: 60
 
 # November, the best month: 39 one-hour lessons (Mon-Thu, 5-9 pm) at S$80 and one 90-minute lesson (S$120), plus the 28 Nov package.
 <% [ 2, 3, 4, 5, 9, 10, 11, 12, 16, 17 ].each do |day| %>
