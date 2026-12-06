@@ -241,6 +241,14 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   lesson details and the schedule card return `series: null`, and "all later" on it is refused `invalid_scope`. `Lessons::Payment#hold_placed?`
   is false unless the lesson is confirmed. "All later" records one `lesson_cancelled_by_coach` per lesson (open
   question 8). The 24-hour point is measured as a duration (`starts_at - now < 24h`).
+- Task 12 (5f870e9; 872 tests; approved, cloud session 2). `WeatherReport` (Waivable, maximum the time played);
+  `Weather.step_minutes_for` 15, `played_minutes`, `stop_times`, `check_open!`; `Coach::WeatherOptions`;
+  `Weather::Report` (`invalid_time` 422, `not_reportable` 409). Wording not in the brief, to confirm with Joshua:
+  nothing played reads "Weather stopped play at 9:00 am: nothing played. Marcus gets 1 h of credit back."; part credit
+  and part card reads "The lesson's credit is used and Marcus's card is charged in full."; the whole-amount weather
+  waiver button is "Give back 30 min". A S$0 lesson shows the card line (open question 2). **Task 13:** the lesson
+  details waiver picks whole-amount wording with `is_a?(WeatherReport)`; let the waivable say it if convenient. Later:
+  `Weather.check_open!` doesn't check "started" (`Weather::Report` does), so student reports must add it.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
