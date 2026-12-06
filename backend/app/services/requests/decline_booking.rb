@@ -15,11 +15,17 @@ module Requests
         @lesson.reload
         Answering.refuse_unless_waiting_booking!(@coach, @lesson, @now)
 
-        @lesson.update!(status: "declined")
-        Notify.record(user: @lesson.payer, kind: "booking_declined", lesson: @lesson,
-                      data: { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601 })
-        @lesson
+        self.class.close(@lesson)
       end
+    end
+
+    # Declines the booking and tells the student, without the answer checks: a coach holiday declines
+    # the bookings in its dates this way, whatever their deadline. Run it inside the coach's lock.
+    def self.close(lesson)
+      lesson.update!(status: "declined")
+      Notify.record(user: lesson.payer, kind: "booking_declined", lesson: lesson,
+                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601 })
+      lesson
     end
   end
 end

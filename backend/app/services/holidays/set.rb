@@ -1,0 +1,59 @@
+module Holidays
+  # The coach sets a holiday for whole Singapore days (spec, "Coach holidays" and "Series cancellations
+  # and holidays"), after the review (Coach::HolidayPreview, which says what each rule does and refuses
+  # as this does: invalid_date, holiday_overlaps; a second call for the same days gets holiday_overlaps
+  # and changes nothing).
+  #
+  # Inside the coach's lock: the holiday is recorded with set_at = now, the 24-hour rule's clock; each
+  # week of an active series in the dates is skipped (Series::SkipWeek, reason holiday: its lesson, when
+  # made, is cancelled as coach_holiday, with its point, and a week not made yet is never made); every
+  # other confirmed or waiting-for-student lesson in the dates that has not started is cancelled
+  # coach_holiday (a point when it is less than 24 hours away: one per lesson, never two); waiting
+  # bookings in the dates are declined (no point); and each payer affected is told once (Notify
+  # coach_holiday). A waiting series request is left: its weeks in the holiday are skipped when it is
+  # accepted (Series::Extend).
+  class Set
+    def initialize(coach_profile, starts_on:, ends_on:, now:)
+      @coach = coach_profile
+      @starts_on = starts_on
+      @ends_on = ends_on
+      @now = now
+    end
+
+    # The review as it was before setting, with done: the Holiday-done card.
+    def call
+      CoachLock.with(@coach) do
+        preview = Coach::HolidayPreview.new(@coach, starts_on: @starts_on, ends_on: @ends_on, now: @now)
+        review = preview.call
+        holiday = CoachHoliday.create!(coach_profile: @coach, starts_on: @starts_on, ends_on: @ends_on, set_at: @now)
+
+        preview.declined_bookings.each { ::Requests::DeclineBooking.close(_1) }
+        preview.items.each { skip_or_cancel(_1, holiday) }
+        preview.student_rows.map(&:payer).uniq.each { tell(_1, preview.student_rows, holiday) }
+        review.merge(done: preview.done)
+      end
+    end
+
+    private
+
+    # A series week goes through SkipWeek, which cancels its lesson and gives its point; a lesson with
+    # no series cancels the same way, so the rules are one.
+    def skip_or_cancel(item, holiday)
+      if item.series
+        Series::SkipWeek.call(item.series, usual_starts_at: item.usual_starts_at, reason: "holiday", holiday: holiday, now: @now)
+      else
+        Series::SkipWeek.cancel(item.lesson, holiday: holiday, now: @now)
+      end
+    end
+
+    # One notification per payer, whatever they lost: the dates, when lessons resume (the earliest of
+    # their learners') and the dates skipped.
+    def tell(payer, rows, holiday)
+      mine = rows.select { _1.payer == payer }
+      Notify.record(user: payer, kind: "coach_holiday", holiday: holiday,
+                    data: { starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601,
+                            resume_on: mine.filter_map(&:date).min&.iso8601,
+                            skipped_dates: mine.flat_map(&:items).map { _1.starts_at.in_time_zone.to_date.iso8601 }.uniq.sort })
+    end
+  end
+end

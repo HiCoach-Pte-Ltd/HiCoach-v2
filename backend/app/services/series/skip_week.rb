@@ -33,6 +33,10 @@ module Series
       end
     end
 
+    # Cancels one lesson as a skipped week, or, for a coach holiday, as a lesson in it (the holiday sets
+    # the 24-hour point's clock): the cancellation, the lesson's status, its waiting reschedules and the
+    # penalty point. Holidays::Set uses it for a lesson that belongs to no series too. Run it inside the
+    # coach's lock.
     def self.cancel(lesson, holiday:, now:)
       kind = holiday ? "coach_holiday" : "week_skipped"
       decision = Cancellations::Rules.decide(lesson: lesson, kind: kind, now: now, set_at: holiday&.set_at || now)
@@ -44,6 +48,5 @@ module Series
 
       PenaltyPoint.create!(coach_profile: lesson.coach_profile, lesson: lesson, reason: decision.penalty_reason, given_at: now)
     end
-    private_class_method :cancel
   end
 end

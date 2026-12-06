@@ -1,0 +1,104 @@
+require "test_helper"
+
+class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
+  def example(name) = JSON.parse(Rails.root.join("..", "docs", "api", "examples", name).read)
+  def error_code = response.parsed_body.dig("error", "code")
+  def now = t("2026-12-12 08:45")
+
+  def without_the_christmas_holiday
+    coach_holidays(:daniel_christmas).destroy!
+    SeriesWeek.delete_all
+    RecurringSeries.where(status: "active").find_each { Series::Extend.new(_1, now: now).call }
+  end
+
+  def get_preview(params, as: :daniel)
+    travel_to(now) { get "/api/v1/coach/holidays/preview", params: params, headers: auth(as) }
+  end
+
+  def post_holiday(params, as: :daniel)
+    travel_to(now) { post "/api/v1/coach/holidays", params: params, headers: auth(as), as: :json }
+  end
+
+  # The lessons are made by Series::Extend, so their ids are new each run: the example's take the actual ones.
+  def with_actual_ids(expected, actual)
+    expected["lessons"].each_with_index { |entry, i| entry["lesson"]["id"] = actual["lessons"][i].dig("lesson", "id") }
+    expected
+  end
+
+  test "the preview example is exactly what the endpoint returns (ids aside)" do
+    without_the_christmas_holiday
+    get_preview({ starts_on: "2026-12-24", ends_on: "2026-12-27" })
+    assert_response :ok
+    assert_equal with_actual_ids(example("coach_holiday_preview.json"), response.parsed_body), response.parsed_body
+    assert_nil response.parsed_body["done"]
+  end
+
+  test "the preview changes nothing" do
+    without_the_christmas_holiday
+    assert_no_difference [ "CoachHoliday.count", "SeriesWeek.count", "Notification.count" ] do
+      get_preview({ starts_on: "2026-12-24", ends_on: "2026-12-27" })
+    end
+    assert_equal [ "confirmed", "confirmed" ], Lesson.where(starts_at: [ t("2026-12-24 18:00"), t("2026-12-26 11:00") ]).pluck(:status)
+  end
+
+  test "POST sets the holiday and answers 201 with the preview and done" do
+    without_the_christmas_holiday
+    post_holiday({ starts_on: "2026-12-24", ends_on: "2026-12-27" })
+    assert_response :created
+    body = response.parsed_body
+    expected = with_actual_ids(example("coach_holiday_preview.json"), body)
+    assert_equal expected.except("done"), body.except("done")
+    assert_equal({ "title" => "2 lessons cancelled",
+                   "lines" => [ "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa's credit is back in the package." ],
+                   "told" => "Sarah Chen and Lisa Moh have been told",
+                   "resume" => "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan." }, body["done"])
+    assert CoachHoliday.exists?(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-24", ends_on: "2026-12-27")
+  end
+
+  test "test_second_call_changes_nothing" do
+    2.times { post_holiday({ starts_on: "2027-01-11", ends_on: "2027-01-12" }) }
+    assert_response :conflict
+    assert_equal "holiday_overlaps", error_code
+    assert_equal 1, CoachHoliday.where(starts_on: "2027-01-11").count
+  end
+
+  test "a holiday starting before today is refused" do
+    post_holiday({ starts_on: "2026-12-11", ends_on: "2026-12-14" })
+    assert_response :unprocessable_entity
+    assert_equal "invalid_date", error_code
+    refute CoachHoliday.exists?(starts_on: "2026-12-11")
+  end
+
+  test "dates that are not dates, or end before they start, are 422 invalid_date; missing is 400" do
+    [ { starts_on: "tomorrow", ends_on: "2026-12-14" }, { starts_on: "2026-12-14", ends_on: "2026-13-40" },
+      { starts_on: "2026-12-16", ends_on: "2026-12-14" } ].each do |params|
+      get_preview(params)
+      assert_response :unprocessable_entity, params.inspect
+      assert_equal "invalid_date", error_code
+      post_holiday(params)
+      assert_response :unprocessable_entity, params.inspect
+    end
+    get_preview({ starts_on: "2026-12-14" })
+    assert_response :bad_request
+    post_holiday({ ends_on: "2026-12-14" })
+    assert_response :bad_request
+  end
+
+  test "the preview refuses dates that overlap a holiday" do
+    get_preview({ starts_on: "2026-12-27", ends_on: "2026-12-30" })
+    assert_response :conflict
+    assert_equal "holiday_overlaps", error_code
+  end
+
+  test "a student, or no token, is refused" do
+    get_preview({ starts_on: "2027-01-11", ends_on: "2027-01-12" }, as: :lisa)
+    assert_response :forbidden
+    travel_to(now) { post "/api/v1/coach/holidays", params: { starts_on: "2027-01-11", ends_on: "2027-01-12" }, as: :json }
+    assert_response :unauthorized
+  end
+
+  test "another coach's holiday does not overlap" do
+    post_holiday({ starts_on: "2026-12-14", ends_on: "2026-12-18" })
+    assert_response :created
+  end
+end
