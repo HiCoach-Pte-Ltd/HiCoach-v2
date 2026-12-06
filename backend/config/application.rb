@@ -22,6 +22,16 @@ module Hicoach
     # in config/environments, which are processed later.
     #
     config.time_zone = "Asia/Singapore"
+
+    # Active Record encryption keys (CalendarConnection tokens) come from the environment
+    # (Secret Manager in production), never from committed files. Generate with
+    # `bin/rails db:encryption:init`. Test keys live in config/environments/test.rb.
+    config.active_record.encryption.primary_key = ENV["ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY"]
+    config.active_record.encryption.deterministic_key = ENV["ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY"]
+    config.active_record.encryption.key_derivation_salt = ENV["ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT"]
+
+    # UUID primary keys for every table.
+    config.generators { |g| g.orm :active_record, primary_key_type: :uuid }
     # config.eager_load_paths << Rails.root.join("extras")
   end
 end

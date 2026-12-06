@@ -1,20 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hi_coach/app/app.dart';
-import 'package:hi_coach/core/widgets/hicoach_logo.dart';
+
+import 'support/fake_api.dart';
 
 void main() {
-  testWidgets('welcome screen shows the brand lockup and tagline', (
+  testWidgets('a first launch with no saved sign-in shows Sign in', (
     tester,
   ) async {
-    await tester.pumpWidget(const HiCoachApp());
+    final app = TestApp(reply: (_) => errorReply(401, 'unauthorized'));
+    await app.pump(tester);
 
-    expect(find.byType(HiCoachMark), findsOneWidget);
-    expect(find.text('HiCoach'), findsOneWidget);
+    expect(find.text('HiCoach'), findsWidgets);
     expect(find.text('Coach more.'), findsOneWidget);
     expect(find.text('Chase less.'), findsOneWidget);
-    expect(
-      find.text('Run your coaching like a real business.'),
-      findsOneWidget,
-    );
+    expect(app.adapter.requests, isEmpty);
   });
 }

@@ -1,0 +1,54 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+
+/// A person's photo, or their initial on Emerald 100 when there is none (or it
+/// will not load). Decorative: the name always sits beside it.
+class HcAvatar extends StatelessWidget {
+  const HcAvatar({
+    super.key,
+    required this.name,
+    required this.photoUrl,
+    this.onDark = false,
+  });
+
+  final String? name;
+  final String? photoUrl;
+
+  /// Drawn on an Ink surface: the border is Line (dark).
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final initial = (name == null || name!.isEmpty)
+        ? ''
+        : name!.substring(0, 1).toUpperCase();
+    final fallback = Center(
+      child: Text(
+        initial,
+        style: HiCoachText.startTime.copyWith(color: c.emerald800),
+      ),
+    );
+    return ExcludeSemantics(
+      child: Container(
+        width: 40,
+        height: 40,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: c.emerald100,
+          shape: BoxShape.circle,
+          border: Border.all(color: onDark ? c.lineDark : c.line),
+        ),
+        child: photoUrl == null
+            ? fallback
+            : Image.network(
+                photoUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => fallback,
+              ),
+      ),
+    );
+  }
+}

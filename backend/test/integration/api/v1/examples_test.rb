@@ -1,0 +1,45 @@
+require "test_helper"
+require Rails.root.join("db/seeds/sample_world")
+
+# The example files in docs/api/examples are what the Flutter tests parse. Here the sample week is
+# loaded the way `bin/rails db:seed` loads it, Daniel signs in over the API with his password, and
+# each of the four coach endpoints is called at Sat 12 Dec 2026, 8:45 am. Each answer must equal its
+# example file, apart from ids and the host of photo URLs. (The per-endpoint tests check the
+# fixtures against the same files; this checks the seed.)
+class ExamplesApiTest < ActionDispatch::IntegrationTest
+  EXAMPLES = Rails.root.join("..", "docs", "api", "examples")
+  PASSWORD = "sample-only-password"
+
+  def example(name) = JSON.parse(EXAMPLES.join(name).read)
+
+  # Drops every "id", and keeps only the path of every "*photo_url".
+  def comparable(value)
+    case value
+    when Hash
+      value.except("id").to_h { |k, v| [ k, k.end_with?("photo_url") && v ? URI(v).path : comparable(v) ] }
+    when Array then value.map { comparable(_1) }
+    else value
+    end
+  end
+
+  def get_as_daniel(path, **params)
+    post "/api/v1/sessions", params: { email: SampleWorld::COACH_EMAIL, password: PASSWORD }, as: :json
+    assert_response :created
+    travel_to(t("2026-12-12 08:45")) { get path, params: params, headers: bearer(response.parsed_body.fetch("token")) }
+    assert_response :ok
+    response.parsed_body
+  end
+
+  setup { SampleWorld.load!(anchor_saturday: Date.new(2026, 12, 12), coach_password: PASSWORD) }
+
+  {
+    "coach_home.json" => "/api/v1/coach/home",
+    "coach_schedule.json" => "/api/v1/coach/schedule",
+    "coach_requests.json" => "/api/v1/coach/requests",
+    "coach_lessons.json" => "/api/v1/coach/lessons"
+  }.each do |file, path|
+    test "#{path} from the seeded sample week equals #{file}" do
+      assert_equal comparable(example(file)), comparable(get_as_daniel(path))
+    end
+  end
+end

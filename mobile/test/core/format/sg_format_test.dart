@@ -1,0 +1,59 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/format/sg_format.dart';
+
+void main() {
+  test('money', () {
+    expect(SgFormat.money(8000), 'S\$80');
+    expect(SgFormat.money(148600), 'S\$1,486');
+    expect(SgFormat.money(9650), 'S\$96.50');
+    expect(SgFormat.money(0), 'S\$0');
+    expect(SgFormat.money(5), 'S\$0.05');
+  });
+
+  test('negative money is refused', () {
+    expect(() => SgFormat.money(-1), throwsArgumentError);
+  });
+
+  test('times are Singapore time', () {
+    final utc = DateTime.utc(2026, 12, 12, 1, 0); // 9:00 am in Singapore
+    expect(SgFormat.time(SgFormat.toSingapore(utc)), '9:00 am');
+    expect(SgFormat.day(SgFormat.toSingapore(utc)), 'Sat 12 Dec');
+  });
+
+  test('12-hour edges and the date rolling over', () {
+    String t(DateTime d) => SgFormat.time(SgFormat.toSingapore(d));
+    expect(t(DateTime.utc(2026, 12, 11, 16, 0)), '12:00 am'); // midnight SG
+    expect(t(DateTime.utc(2026, 12, 12, 4, 5)), '12:05 pm');
+    expect(t(DateTime.utc(2026, 12, 12, 15, 30)), '11:30 pm');
+    // 11:30 pm UTC on the 12th is already the 13th in Singapore.
+    expect(
+      SgFormat.day(SgFormat.toSingapore(DateTime.utc(2026, 12, 12, 23, 30))),
+      'Sun 13 Dec',
+    );
+  });
+
+  test('does not depend on the device time zone', () {
+    // The same instant, as an offset string and as a device-local DateTime.
+    final fromApi = DateTime.parse('2026-12-12T09:00:00+08:00');
+    final local = fromApi.toLocal();
+    for (final d in [fromApi, local]) {
+      expect(SgFormat.time(SgFormat.toSingapore(d)), '9:00 am');
+      expect(SgFormat.day(SgFormat.toSingapore(d)), 'Sat 12 Dec');
+    }
+  });
+
+  test('length of a lesson', () {
+    expect(SgFormat.length(const Duration(minutes: 60)), '1 hr');
+    expect(SgFormat.length(const Duration(minutes: 120)), '2 hr');
+    expect(SgFormat.length(const Duration(minutes: 45)), '45 min');
+    expect(SgFormat.length(const Duration(minutes: 90)), '1 hr 30 min');
+  });
+
+  test('series label', () {
+    expect(SgFormat.everyWeekday(1), 'Every Mon');
+    expect(SgFormat.everyWeekday(6), 'Every Sat');
+    expect(SgFormat.everyWeekday(7), 'Every Sun');
+    expect(() => SgFormat.everyWeekday(0), throwsArgumentError);
+    expect(() => SgFormat.everyWeekday(8), throwsArgumentError);
+  });
+}

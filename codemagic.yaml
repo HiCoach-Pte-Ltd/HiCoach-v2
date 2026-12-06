@@ -29,6 +29,21 @@
 #      variable GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS (secure) = the
 #      service account's JSON key.
 #   d. TestFlight group named exactly "Internal Testers" in App Store Connect.
+#   e. App settings (not secret, but kept out of the repo)
+#      Team settings → Global variables and secrets → group hicoach_app_config,
+#      with these variables (see mobile/README.md for what each one is):
+#        API_BASE_URL          the backend address, e.g. https://api.hicoach.app
+#                              (the build stops if this is empty)
+#        GOOGLE_CLIENT_ID      Google web (server) OAuth client id
+#        APPLE_SERVICE_ID      Apple Services ID (Android Apple sign-in)
+#        APPLE_REDIRECT_URI    https://<api host>/api/v1/sessions/apple/callback
+#        GOOGLE_IOS_CLIENT_ID  Google iOS OAuth client id (CLIENT_ID)
+#        GOOGLE_REVERSED_CLIENT_ID  that client's REVERSED_CLIENT_ID
+#      The first four go to the app with --dart-define. The last two are
+#      Xcode build settings read by ios/Runner/Info.plist; the step
+#      "Write iOS Google sign-in settings" appends them (with GOOGLE_CLIENT_ID)
+#      to ios/Flutter/Release.xcconfig on the build machine only, so nothing
+#      real is committed.
 #
 # Cost
 #   Runs on a macOS M2 machine, which uses the plan's 500 free minutes a month.
@@ -63,6 +78,7 @@ workflows:
       # Secrets come from Codemagic, never from this repo.
       groups:
         - google_play                   # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+        - hicoach_app_config            # API_BASE_URL, GOOGLE_*, APPLE_* (see header, step e)
 
       # Android: Codemagic places the keystore on the build machine and exposes it
       # as CM_KEYSTORE_PATH etc., which android/app/build.gradle.kts reads.
@@ -81,6 +97,25 @@ workflows:
       # --- 1. Prepare --------------------------------------------------------
       - name: Install Flutter packages
         script: flutter pub get
+
+      - name: Check app settings are present
+        script: |
+          set -eu
+          if [ -z "${API_BASE_URL:-}" ]; then
+            echo "API_BASE_URL is empty. Add it to the Codemagic group hicoach_app_config (see the header of codemagic.yaml). Stopping so the app is not built without an API address." >&2
+            exit 1
+          fi
+
+      - name: Write iOS Google sign-in settings
+        script: |
+          set -eu
+          # Info.plist reads these as Xcode build settings. Appended on the build machine only.
+          {
+            echo ""
+            echo "GOOGLE_IOS_CLIENT_ID=${GOOGLE_IOS_CLIENT_ID:-}"
+            echo "GOOGLE_REVERSED_CLIENT_ID=${GOOGLE_REVERSED_CLIENT_ID:-}"
+            echo "GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}"
+          } >> ios/Flutter/Release.xcconfig
 
       - name: Apply iOS signing profiles to the Xcode project
         script: xcode-project use-profiles
@@ -114,6 +149,10 @@ workflows:
         script: |
           flutter build appbundle --release \
             --build-number="$BUILD_NUMBER" \
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+            --dart-define=APPLE_SERVICE_ID="$APPLE_SERVICE_ID" \
+            --dart-define=APPLE_REDIRECT_URI="$APPLE_REDIRECT_URI" \
             --obfuscate \
             --split-debug-info=build/debug-info/android
 
@@ -121,6 +160,10 @@ workflows:
         script: |
           flutter build ipa --release \
             --build-number="$BUILD_NUMBER" \
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+            --dart-define=APPLE_SERVICE_ID="$APPLE_SERVICE_ID" \
+            --dart-define=APPLE_REDIRECT_URI="$APPLE_REDIRECT_URI" \
             --obfuscate \
             --split-debug-info=build/debug-info/ios \
             --export-options-plist=/Users/builder/export_options.plist

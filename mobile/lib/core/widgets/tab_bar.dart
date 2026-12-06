@@ -1,0 +1,200 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import 'pressable.dart';
+
+/// The coach app's main navigation: Home, Schedule, Students, Messages and
+/// Wallet, always in that order (design/system/project/components/TabBar).
+class HcTabBar extends StatelessWidget {
+  const HcTabBar({
+    super.key,
+    required this.currentIndex,
+    required this.onSelected,
+    this.requestsWaiting = 0,
+    this.unreadMessages = 0,
+  });
+
+  static const scheduleIndex = 1;
+  static const messagesIndex = 3;
+
+  static const _tabs = [
+    ('Home', Icons.home_outlined),
+    ('Schedule', Icons.calendar_today_outlined),
+    ('Students', Icons.people_outline),
+    ('Messages', Icons.chat_bubble_outline),
+    ('Wallet', Icons.account_balance_wallet_outlined),
+  ];
+
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+
+  /// Requests waiting for the coach, badge on Schedule; hidden at zero.
+  final int requestsWaiting;
+
+  /// Unread count, badge on Messages; hidden at zero.
+  final int unreadMessages;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            HiCoachShape.space4,
+            HiCoachShape.space8,
+            HiCoachShape.space4,
+            HiCoachShape.space12,
+          ),
+          child: Row(
+            children: [
+              for (var i = 0; i < _tabs.length; i++)
+                Expanded(
+                  child: _Tab(
+                    label: _tabs[i].$1,
+                    icon: _tabs[i].$2,
+                    selected: i == currentIndex,
+                    badge: switch (i) {
+                      scheduleIndex => requestsWaiting,
+                      messagesIndex => unreadMessages,
+                      _ => 0,
+                    },
+                    badgeNoun: i == scheduleIndex
+                        ? 'requests waiting'
+                        : 'unread',
+                    onTap: () => onSelected(i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  const _Tab({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.badge,
+    required this.badgeNoun,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final int badge;
+  final String badgeNoun;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final color = selected ? c.emerald700 : c.grey;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: badge > 0 ? '$label, $badge $badgeNoun' : label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: HcPressable(
+        onTap: onTap,
+        builder: (context, pressed) => Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(
+                vertical: HiCoachShape.space4,
+                horizontal: 2,
+              ),
+              decoration: BoxDecoration(
+                color: pressed ? c.emerald50 : null,
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
+              ),
+              child: Column(
+                // Hug the icon and label: with the default max size the bar
+                // fills the whole screen in a Scaffold's bottom slot.
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 24, color: color),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: HiCoachText.caption.copyWith(
+                      color: color,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              Positioned(
+                top: -(HiCoachShape.space8 + 1),
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    key: const ValueKey('hc-tab-indicator'),
+                    width: 28,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: c.emerald700,
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (badge > 0)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Transform.translate(
+                    offset: const Offset(22, 0),
+                    child: Container(
+                      key: const ValueKey('hc-tab-badge'),
+                      constraints: const BoxConstraints(
+                        minWidth: 20,
+                        minHeight: 20,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c.emerald500,
+                        border: Border.all(color: c.paper, width: 2),
+                        borderRadius: BorderRadius.circular(
+                          HiCoachShape.radiusPill,
+                        ),
+                      ),
+                      child: Text(
+                        '$badge',
+                        textAlign: TextAlign.center,
+                        style: HiCoachText.badge.copyWith(color: c.ink),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

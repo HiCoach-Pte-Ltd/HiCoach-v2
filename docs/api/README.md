@@ -1,0 +1,203 @@
+# HiCoach API (v1)
+
+Base path: `/api/v1`. JSON in, JSON out. All times are Singapore time (Asia/Singapore), all money is SGD in integer cents.
+
+## Sending the token
+
+Sign-in returns a `token`. Send it on every other request:
+
+```
+Authorization: Bearer <token>
+```
+
+A token lasts 30 days and is valid until it expires or the user signs out (`DELETE /api/v1/session`). Each sign-in makes its own token, so signing out on one device does not sign out another. The app keeps the token in secure storage.
+
+## Errors
+
+Every error, from every endpoint, has this shape:
+
+```json
+{ "error": { "code": "invalid_login", "message": "Email or password is not right." } }
+```
+
+Match on `code`; `message` is for people and can change. A few errors carry one extra field inside `error`, named in the endpoint's section (for example `email` on `password_needed`).
+
+| Status | code | When |
+|---|---|---|
+| 400 | `bad_request` | A required parameter is missing |
+| 401 | `unauthorized` | No token, or the token is invalid, expired or signed out |
+| 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
+| 401 | `invalid_token` | The Google or Apple token failed verification |
+| 403 | `forbidden` | Signed in, but the user does not have the role this needs |
+| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint) |
+| 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
+| 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
+| 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from` |
+| 422 | `range_too_long` | The schedule range is more than 42 days |
+| 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
+| 503 | `provider_unavailable` | Google's or Apple's keys could not be fetched; try again shortly |
+
+## Endpoints
+
+The user object everywhere is `{"id": "<uuid>", "name": "...", "roles": ["coach"]}`. `roles` is a list of `student`, `coach`, `parent`, `admin`; it is empty for a brand-new Google or Apple login until the person picks a role.
+
+### POST /api/v1/sessions
+
+Email and password sign-in (existing users).
+
+Body: `{"email": "...", "password": "..."}` (email is matched ignoring case and spaces)
+
+`201` `{"token": "...", "user": {...}}`. `401 invalid_login` otherwise.
+
+### POST /api/v1/sessions/google
+
+Body: `{"id_token": "<Google ID token>", "password": "<optional>"}`
+
+`201` `{"token": "...", "user": {...}}`. The first time creates the user (no role); after that it finds them. `401 invalid_token` if the token is not signed by Google, is expired, is for a different app, or has an unverified email.
+
+When no login has this Google account yet but an existing login has its email, Google is linked to that login (the same user from then on) only when Google vouches for the inbox: a `gmail.com` or `googlemail.com` address (any case), or a Google Workspace account (the token has an `hd` claim). Otherwise:
+
+- the existing login has no password (made with Apple): `409 sign_in_another_way`; nothing is linked, and the person signs in the way they did before;
+- no `password` sent (or an empty one): `409` with the account's email inside `error`; nothing is linked:
+
+  ```json
+  { "error": { "code": "password_needed", "message": "This email already has a HiCoach account. Enter its password once to sign in with Google from now on.", "email": "daniel@example.sg" } }
+  ```
+
+- `password` sent and right: Google is linked and the answer is the usual `201`; later Google sign-ins need no password;
+- `password` wrong: `401 invalid_login`, the same answer and the same check as `POST /api/v1/sessions`; nothing is linked.
+
+`password` is ignored in every other case.
+
+### POST /api/v1/sessions/apple
+
+Body: `{"identity_token": "<Apple identity token>", "name": "optional"}`
+
+Same as Google. Apple only gives the app the person's name and email on the first sign-in, so send `name` then. A first sign-in without an email is refused (`401 invalid_token`).
+
+### POST /api/v1/sessions/apple/callback
+
+Android only. Apple's web sign-in (used because Android has no native Apple sheet) form-POSTs its result here (`application/x-www-form-urlencoded`); this URL is the Services ID's return URL in Apple Developer, and the app is built with it as `APPLE_REDIRECT_URI`. Nobody else calls it. No sign-in is needed.
+
+Apple sends some of `code`, `id_token`, `state`, `user` (the person's name, first sign-in only) and `error` (e.g. `user_cancelled_authorize`). The answer is `307` with `Cache-Control: no-store` and
+
+```
+Location: intent://callback?<those parameters, url-encoded>#Intent;package=com.app.hiCoach;scheme=signinwithapple;end
+```
+
+which makes Android open the app's callback screen. Only those five parameters are passed on, in that order, and absent ones are skipped; anything else is dropped. The values are url-encoded, so they cannot change the link. The logs hide `code`, `user` and `id_token`, and the redirect target.
+
+It does not verify anything, create a user or start a session. The app then signs in as on iOS with `POST /api/v1/sessions/apple`, which verifies the identity token.
+
+### DELETE /api/v1/session
+
+Signs out: the token stops working. `204` with no body. `401 unauthorized` without a valid token.
+
+### GET /api/v1/me
+
+The signed-in user. The app calls this on launch to restore a saved session: `200` `{"user": {...}}`, or `401 unauthorized` (go to sign-in).
+
+### GET /api/v1/coach/home
+
+The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forbidden` for any other login; `404 not_found` for a coach login that has no coach profile yet. Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_home.json`](examples/coach_home.json). A test checks the real answer has the same keys and kinds of values as that file.
+
+`200`:
+
+| Field | Meaning |
+|---|---|
+| `coach` | `first_name`, `photo_url` (may be null) |
+| `today` | `date` (Singapore date) and `lessons`: the coach's lessons that start today with status `confirmed`, `completed` or `waiting_for_student`, in start order, as lesson cards |
+| `today.next_lesson` | The coach's first lesson with status `confirmed` or `waiting_for_student` that starts on a later Singapore day than today, as a lesson card; `null` when there is none. Always sent, whether or not today has lessons. Lessons waiting for the coach, cancelled, declined and completed lessons are skipped |
+| `money.wallet_cents` | Earnings (after fees) minus withdrawals. There is no weekly figure |
+| `money.withdraw_by` | The coming Saturday 11:59 pm Singapore time (tonight when today is Saturday), ISO 8601 |
+| `money.paid_on` | The Sunday after `withdraw_by`, `YYYY-MM-DD` |
+| `month.name` | English name of the current calendar month (Singapore) |
+| `month.earned_cents` | "Earned so far": everything that reached the coach's wallet this calendar month (Singapore), by `earned_at`, after HiCoach's fee (3.4% rounded up to the cent, plus S$1, on each payment): lesson charges, cancellation charges (waived or not: the coach keeps the money), and package money as it is earned. `null` when the coach has never earned anything, so the app shows no figure instead of S$0; `0` for a coach with earlier earnings and none this month |
+| `month.booked_cents` | "More booked": confirmed lessons that start this calendar month and have not ended yet (a lesson is charged at its end time), each at what the coach would receive after the fee (until credits exist, as a card payment). Requests, lessons waiting for the student, cancelled and declined lessons do not count. `0` when there are none |
+| `month.best_month_cents` | The highest total earned (as `earned_cents`) in any earlier calendar month, `null` when no earlier month has earnings |
+| `requests_waiting` | Lessons waiting for the coach, plus series waiting for the coach, plus reschedule requests waiting |
+| `calendar_connected` | The coach has connected a Google Calendar |
+
+**Lesson card.** Every coach endpoint that lists lessons uses this shape:
+
+```json
+{
+  "id": "<uuid>",
+  "starts_at": "2026-12-12T09:00:00+08:00",
+  "ends_at": "2026-12-12T10:00:00+08:00",
+  "learner_name": "Chloe",
+  "payer_name": "Lisa Moh",
+  "location_name": "Condo court, East Coast",
+  "private_note": "Unit #12-04, tell the guard it's the tennis coach",
+  "status": "confirmed",
+  "late_cancellation": false,
+  "series": { "weekday": 6 },
+  "reschedule": { "new_starts_at": "…", "new_ends_at": "…" }
+}
+```
+
+`payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
+
+### GET /api/v1/coach/schedule
+
+The coach's Day and Week schedule. Needs the `coach` role (`403`; `404 not_found` without a coach profile).
+
+Query: `from` and `to`, Singapore dates `YYYY-MM-DD`, both included (`to` is the whole of that day). Default: this week's Monday to four weeks on (`to` = `from` + 27 days; Sunday night Singapore time is still the old week). At most 42 days: `422 range_too_long`; a bad date or `to` before `from`: `422 invalid_date`. Example (Sat 12 Dec 2026, 8:45 am, no parameters): [`examples/coach_schedule.json`](examples/coach_schedule.json). It is exactly what the endpoint returns for the sample data, and a test checks that.
+
+`200`:
+
+| Field | Meaning |
+|---|---|
+| `from`, `to` | The range actually used, `YYYY-MM-DD` |
+| `lessons` | Lesson cards for lessons that start in the range with status `confirmed`, `completed` or `waiting_for_student` (a lesson link waiting for the student; it does not block time), in start order. Cancelled and declined lessons are not listed. A confirmed lesson with a reschedule request waiting shows `reschedule` on its card |
+| `holidays` | The coach's holidays that overlap the range, whole: `{"starts_on", "ends_on"}` |
+| `busy` | The coach's Google Calendar busy time that overlaps the range: `{"starts_at", "ends_at"}`. Always `[]` when no calendar is connected |
+| `calendar_connected` | The coach has connected a Google Calendar |
+| `requests_waiting` | The number of requests on `/coach/requests` |
+
+### GET /api/v1/coach/requests
+
+Everything waiting for the coach's answer, oldest first (by when it was asked). Same errors as above. Example: [`examples/coach_requests.json`](examples/coach_requests.json).
+
+`200` `{"requests": [...]}`; each request is:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `booking`: a lesson waiting for the coach. `series`: a repeating lesson (a series) waiting for the coach. `reschedule`: a student asking to move a lesson that is booked |
+| `lesson` | A lesson card. `booking`: the lesson asked for (`status` `waiting_for_coach`). `series`: there is no lesson yet, so this is the card of the series' first lesson: `id` is the **series** id, `status` is `waiting_for_coach`, and `series` is `{"weekday", "starts_on"}`. `reschedule`: the booked lesson as it stands, with `reschedule` giving the proposed new time |
+| `learner_photo_url` | The learner's photo, or `null` |
+| `student_note` | What the student wrote, or `null` |
+| `series` | `{"weekday": 3, "starts_on": "2026-12-16"}` for a `series` request (1 = Monday .. 7 = Sunday), else `null` |
+| `also_requested_by` | Names of the other learners with a request waiting for a time that overlaps this one by at least a minute (a reschedule counts at its proposed new time). `[]` when none |
+
+### GET /api/v1/coach/lessons
+
+A list of the coach's lessons, 20 a page. Same errors as above. Example (`list=upcoming`, page 1): [`examples/coach_lessons.json`](examples/coach_lessons.json).
+
+Query: `list` = `upcoming` (default), `completed` or `cancelled`; `page` (from 1). Any other `list`: `422 invalid_list`.
+
+- `upcoming`: `confirmed` or `waiting_for_student` lessons that start now or later, soonest first.
+- `completed`: completed lessons, latest first.
+- `cancelled`: cancelled and declined lessons, latest first.
+
+`200` `{"lessons": [lesson cards], "next_page": 2}`. `next_page` is `null` on the last page; a page past the end is an empty list.
+
+## Development login (sample week)
+
+In development, `bin/rails db:seed` loads the design's sample world: Daniel Reyes the coach, his students, lessons, four waiting requests, a holiday (Thu 24 - Sun 27 Dec), earnings and a withdrawal. Every date is moved by whole weeks so the sample Saturday (12 Dec 2026) becomes this week's Saturday (Singapore); weekdays and clock times stay as designed.
+
+```
+SAMPLE_COACH_PASSWORD='choose-a-password' bin/rails db:seed
+```
+
+Sign in as `daniel@example.sg` with that password. The seed refuses to run without `SAMPLE_COACH_PASSWORD`, and running it again replaces the sample data instead of adding to it. In every other environment (test, CI, production) `db:seed` does nothing. Never put the password in a file that is committed.
+
+## Server configuration
+
+| Environment variable | Meaning |
+|---|---|
+| `DEVISE_JWT_SECRET_KEY` | Signs the tokens. Secret Manager in production |
+| `GOOGLE_CLIENT_IDS` | Comma-separated Google OAuth client ids a Google token may be issued for |
+| `APPLE_CLIENT_IDS` | Comma-separated Apple client ids. It must hold both the app bundle id `com.app.hiCoach` (the audience of iOS tokens) and the Services ID (the audience of Android's web sign-in tokens) |
+
+If a client id list is empty, every token for that provider is refused.

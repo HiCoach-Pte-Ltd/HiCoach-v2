@@ -20,11 +20,13 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
+      - "docs/api/examples/**"
   push:
     branches: [main]
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
+      - "docs/api/examples/**"
 
 # Least privilege: the job only needs to read the code.
 permissions:

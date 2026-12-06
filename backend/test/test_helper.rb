@@ -11,5 +11,77 @@ module ActiveSupport
     fixtures :all
 
     # Add more helper methods to be used by all tests here...
+
+    # Reads "YYYY-MM-DD HH:MM" as Singapore time, e.g. t("2026-12-12 09:00").
+    def t(text)
+      ActiveSupport::TimeZone["Asia/Singapore"].parse(text)
+    end
   end
+end
+
+module ApiTestHelper
+  # Signs a fixture user in with the test-only password and returns the API token.
+  def sign_in(fixture_name, password: "correct-horse")
+    post "/api/v1/sessions", params: { email: users(fixture_name).email, password: password }, as: :json
+    response.parsed_body.fetch("token")
+  end
+
+  def bearer(token)
+    { "Authorization" => "Bearer #{token}" }
+  end
+
+  # Signs a fixture user in and returns the headers to send: get "/api/v1/...", headers: auth(:daniel)
+  def auth(fixture_name)
+    bearer(sign_in(fixture_name))
+  end
+end
+
+# The shape check for docs/api/examples/*.json: the API's answer must have the same keys and the
+# same kinds of values as the example the app developers read. Ids and other values may differ.
+module ExampleMatching
+  EXAMPLES_DIR = Rails.root.join("..", "docs", "api", "examples")
+
+  def assert_matches_example(file_name, actual)
+    example = JSON.parse(EXAMPLES_DIR.join(file_name).read)
+    problems = example_mismatches(example, actual, "$")
+    assert_empty problems, "#{file_name} and the response differ:\n#{problems.join("\n")}"
+  end
+
+  private
+
+  # null in the example matches any value; any other example value needs the same kind of value.
+  # Every element of an array must match some element of the example array (an empty example
+  # array matches any array).
+  def example_mismatches(example, actual, path)
+    case example
+    when nil then []
+    when Hash
+      return [ "#{path}: expected an object, got #{actual.inspect}" ] unless actual.is_a?(Hash)
+
+      missing = example.keys - actual.keys
+      extra = actual.keys - example.keys
+      problems = missing.map { "#{path}: missing key #{_1}" } + extra.map { "#{path}: unexpected key #{_1}" }
+      problems + (example.keys & actual.keys).flat_map { |k| example_mismatches(example[k], actual[k], "#{path}.#{k}") }
+    when Array
+      return [ "#{path}: expected an array, got #{actual.inspect}" ] unless actual.is_a?(Array)
+      return [] if example.empty?
+
+      actual.each_with_index.flat_map do |element, i|
+        next [] if example.any? { example_mismatches(_1, element, "#{path}[#{i}]").empty? }
+
+        [ "#{path}[#{i}]: matches no element of the example array" ]
+      end
+    when true, false
+      [ true, false ].include?(actual) ? [] : [ "#{path}: expected true or false, got #{actual.inspect}" ]
+    when Integer, Float
+      actual.is_a?(Numeric) ? [] : [ "#{path}: expected a number, got #{actual.inspect}" ]
+    when String
+      actual.is_a?(String) ? [] : [ "#{path}: expected a string, got #{actual.inspect}" ]
+    end
+  end
+end
+
+class ActionDispatch::IntegrationTest
+  include ApiTestHelper
+  include ExampleMatching
 end

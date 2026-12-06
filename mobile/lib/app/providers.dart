@@ -1,0 +1,65 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/api/api_client.dart';
+import '../core/auth/session_controller.dart';
+import '../core/auth/social_sign_in.dart';
+import '../core/auth/token_store.dart';
+
+/// The API address, set at build time: `--dart-define=API_BASE_URL=https://...`.
+const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+final tokenStoreProvider = Provider<TokenStore>((_) => SecureTokenStore());
+
+final socialSignInProvider = Provider<SocialSignIn>(
+  (_) => PluginSocialSignIn(),
+);
+
+/// Tests replace this to fake the network, so the real client (built only
+/// here) is where a missing API address is caught, in debug builds.
+final dioProvider = Provider<Dio>((_) {
+  assert(
+    apiBaseUrl.isNotEmpty,
+    'API_BASE_URL is not set: run with --dart-define=API_BASE_URL=https://...',
+  );
+  return Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
+    ),
+  );
+});
+
+final apiClientProvider = Provider<ApiClient>((ref) {
+  return ApiClient(
+    baseUrl: apiBaseUrl,
+    tokens: ref.watch(tokenStoreProvider),
+    dio: ref.watch(dioProvider),
+    // Read lazily: the session controller itself uses this client.
+    onUnauthorized: (sent) =>
+        ref.read(sessionControllerProvider.notifier).onUnauthorized(sent),
+  );
+});
+
+/// The current instant. Screens read "now" from here (and convert with
+/// `SgFormat.toSingapore`) so tests can pin the time.
+final clockProvider = Provider<DateTime Function()>((_) => DateTime.now);
+
+/// How many requests wait for the coach, as the API last said (Home and
+/// Schedule both carry `requests_waiting`). Lives for the whole session so the
+/// Schedule tab's badge is the same on every tab; the app never counts it.
+final requestsWaitingProvider = NotifierProvider<RequestsWaiting, int>(
+  RequestsWaiting.new,
+);
+
+class RequestsWaiting extends Notifier<int> {
+  @override
+  int build() {
+    // A new sign-in starts from nothing.
+    ref.watch(sessionControllerProvider);
+    return 0;
+  }
+
+  void set(int count) => state = count;
+}

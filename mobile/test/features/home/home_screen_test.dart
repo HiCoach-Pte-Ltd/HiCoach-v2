@@ -1,0 +1,471 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hi_coach/app/app.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/features/home/home_screen.dart';
+import 'package:material_ui/material_ui.dart'
+    show
+        Size,
+        CircularProgressIndicator,
+        FilledButton,
+        FractionallySizedBox,
+        OutlinedButton,
+        TextButton,
+        ValueKey;
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+
+/// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
+final saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
+
+/// The coach_home example with dotted-path changes, e.g. `money.wallet_cents`.
+Map<String, dynamic> home([Map<String, Object?> changes = const {}]) {
+  final json = deepCopy(readExample('coach_home')) as Map<String, dynamic>;
+  changes.forEach((path, value) {
+    final keys = path.split('.');
+    var node = json;
+    for (final k in keys.take(keys.length - 1)) {
+      node = node[k] as Map<String, dynamic>;
+    }
+    node[keys.last] = value;
+  });
+  return json;
+}
+
+Object? deepCopy(Object? v) => switch (v) {
+  Map() => {for (final e in v.entries) e.key as String: deepCopy(e.value)},
+  List() => [for (final e in v) deepCopy(e)],
+  _ => v,
+};
+
+/// A signed-in coach whose Home answers with [body] (or [homeReply]).
+TestApp appWith(
+  Object? body, {
+  DateTime? now,
+  ResponseBody Function(RequestOptions)? homeReply,
+}) => TestApp(
+  token: 'tok',
+  now: now ?? saturdayMorning,
+  reply: (o) => switch (o.path) {
+    '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+    '/api/v1/coach/home' =>
+      homeReply != null ? homeReply(o) : jsonReply(200, body),
+    _ => errorReply(404, 'not_found'),
+  },
+);
+
+/// A widget test on a phone 390 wide and tall enough to lay out all of Home
+/// (a real phone scrolls).
+void testPhone(String name, Future<void> Function(WidgetTester t) body) {
+  testWidgets(name, (t) async {
+    t.view.physicalSize = const Size(390, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await body(t);
+  });
+}
+
+void main() {
+  testPhone('Home draws the example', (t) async {
+    final app = appWith(home());
+    await app.pump(t);
+    for (final s in [
+      'Saturday 12 December',
+      'Morning, Daniel',
+      '2 lessons',
+      'Marcus Tan',
+      'Chloe (Lisa Moh)',
+      'Month to date',
+      'S\$1,601.88',
+      'S\$762.80 expected from booked lessons',
+      'S\$1,486',
+      'Withdraw by 11:59 pm tonight to be paid Sun 13 Dec',
+      'December to date',
+      'S\$1,601.88 of your best month, S\$4,689.84',
+      'TODAY',
+      'MONEY COMING IN',
+      'ON YOUR WAY',
+      'Invite',
+    ]) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    expect(
+      find.text('Wallet'),
+      findsNWidgets(2),
+    ); // the figure's label and the tab
+    expect(app.requestsTo('GET', '/api/v1/coach/home'), hasLength(1));
+  });
+
+  testPhone('the Schedule tab shows 4 requests waiting and Messages none', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    await appWith(home()).pump(t);
+    expect(
+      find.bySemanticsLabel('Schedule, 4 requests waiting'),
+      findsOneWidget,
+    );
+    expect(find.text('4'), findsOneWidget);
+    expect(find.byKey(const ValueKey('hc-tab-badge')), findsOneWidget);
+    expect(find.bySemanticsLabel('Messages'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testPhone('no requests waiting shows no badge', (t) async {
+    await appWith(home({'requests_waiting': 0})).pump(t);
+    expect(find.byKey(const ValueKey('hc-tab-badge')), findsNothing);
+  });
+
+  testPhone('no S\$0 for a coach with no earnings', (t) async {
+    await appWith(
+      home({'month.earned_cents': null, 'month.best_month_cents': null}),
+    ).pump(t);
+    expect(find.textContaining('S\$0'), findsNothing);
+    expect(find.text('Month to date'), findsNothing);
+    expect(find.textContaining('expected from booked'), findsNothing);
+    expect(find.text('December to date'), findsNothing);
+    expect(find.text('ON YOUR WAY'), findsNothing);
+    expect(find.text('S\$1,486'), findsOneWidget); // the wallet stays
+    expect(find.text('Invite a student'), findsOneWidget);
+    expect(find.text('Money from lessons shows here.'), findsOneWidget);
+  });
+
+  testPhone('the expected caption is hidden when nothing is booked', (t) async {
+    await appWith(home({'month.booked_cents': 0})).pump(t);
+    expect(find.textContaining('expected from booked'), findsNothing);
+    expect(find.text('S\$1,601.88'), findsOneWidget);
+  });
+
+  testPhone('a coach with no earnings and an empty wallet has no money', (
+    t,
+  ) async {
+    await appWith(
+      home({
+        'month.earned_cents': null,
+        'month.best_month_cents': null,
+        'month.booked_cents': 0,
+        'money.wallet_cents': 0,
+      }),
+    ).pump(t);
+    expect(find.textContaining('S\$'), findsNothing);
+    expect(find.text('MONEY COMING IN'), findsOneWidget);
+    expect(find.text('Invite a student'), findsOneWidget);
+    expect(find.text('Wallet'), findsOneWidget); // the tab only
+  });
+
+  testPhone('Invite on the day-one money card opens its coming-later page', (
+    t,
+  ) async {
+    await appWith(
+      home({'month.earned_cents': null, 'month.best_month_cents': null}),
+    ).pump(t);
+    await t.tap(find.widgetWithText(TextButton, 'Invite'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Inviting students is coming in a later update.'),
+      findsOneWidget,
+    );
+    expect(find.text('Home'), findsOneWidget); // the tab bar stays
+  });
+
+  testPhone('no lessons today shows the next lesson', (t) async {
+    await appWith(home({'today.lessons': <Object?>[]})).pump(t);
+    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('Free today'), findsOneWidget);
+    expect(find.text('Next lesson · Sun 13 Dec'), findsOneWidget);
+    expect(find.text('Priya Lim'), findsOneWidget);
+    expect(find.text('No lessons today'), findsNothing);
+    expect(find.text('Fill your week'), findsNothing);
+    expect(find.textContaining('0 lessons'), findsNothing);
+  });
+
+  testPhone('no lessons today and none ahead says Fill your week', (t) async {
+    await appWith(
+      home({'today.lessons': <Object?>[], 'today.next_lesson': null}),
+    ).pump(t);
+    expect(find.text('Fill your week'), findsOneWidget);
+    expect(
+      find.text(
+        'Send a lesson link on WhatsApp. Your student confirms and pays in '
+        'HiCoach.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Next lesson'), findsNothing);
+    expect(find.text('No lessons today'), findsNothing);
+    await t.tap(find.widgetWithText(TextButton, 'Send a lesson link'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Lesson links are coming in a later update.'),
+      findsOneWidget,
+    );
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testPhone('the header Invite pill opens the invite page', (t) async {
+    await appWith(home()).pump(t);
+    await t.tap(find.bySemanticsLabel('Invite').first);
+    await t.pumpAndSettle();
+    expect(
+      find.text('Inviting students is coming in a later update.'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('one lesson says "1 lesson"', (t) async {
+    final one = (home()['today'] as Map)['lessons'] as List;
+    await appWith(
+      home({
+        'today.lessons': [one.first],
+      }),
+    ).pump(t);
+    expect(find.text('1 lesson'), findsOneWidget);
+  });
+
+  testPhone('Withdraw is a text button, not the primary', (t) async {
+    await appWith(home()).pump(t);
+    expect(find.widgetWithText(TextButton, 'Withdraw'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    final size = t.getSize(find.widgetWithText(TextButton, 'Withdraw'));
+    expect(size.height, greaterThanOrEqualTo(44));
+  });
+
+  testPhone('the Invite pill has a 44px tap target', (t) async {
+    await appWith(home()).pump(t);
+    final size = t.getSize(find.bySemanticsLabel('Invite').first);
+    expect(size.height, greaterThanOrEqualTo(44));
+    expect(size.width, greaterThanOrEqualTo(44));
+  });
+
+  testPhone('withdraw line names the day when it is not tonight', (t) async {
+    await appWith(
+      home({
+        'money.withdraw_by': '2026-12-19T23:59:00+08:00',
+        'money.paid_on': '2026-12-20',
+      }),
+    ).pump(t);
+    expect(
+      find.text('Withdraw by 11:59 pm Sat 19 Dec to be paid Sun 20 Dec'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('"tonight" follows Singapore time, not UTC', (t) async {
+    // 11:30 pm Sat in Singapore is 3:30 pm UTC: still Saturday both ways.
+    // 1:00 am Sun in Singapore is 5:00 pm Sat UTC: no longer tonight.
+    await appWith(home(), now: DateTime.utc(2026, 12, 12, 17)).pump(t);
+    expect(
+      find.text('Withdraw by 11:59 pm Sat 12 Dec to be paid Sun 13 Dec'),
+      findsOneWidget,
+    );
+  });
+
+  group('greeting by Singapore hour', () {
+    // (Singapore wall clock hour, minute, expected greeting)
+    for (final (h, m, word) in [
+      (0, 0, 'Morning'),
+      (11, 59, 'Morning'),
+      (12, 0, 'Afternoon'),
+      (17, 59, 'Afternoon'),
+      (18, 0, 'Evening'),
+      (23, 30, 'Evening'),
+    ]) {
+      testPhone('$h:$m is $word', (t) async {
+        final now = DateTime.utc(
+          2026,
+          12,
+          12,
+          h,
+          m,
+        ).subtract(const Duration(hours: 8));
+        await appWith(home(), now: now).pump(t);
+        expect(find.text('$word, Daniel'), findsOneWidget);
+      });
+    }
+
+    test('homeGreeting reads the Singapore hour', () {
+      expect(homeGreeting(DateTime.utc(2026, 12, 12, 3, 59)), 'Morning');
+      expect(homeGreeting(DateTime.utc(2026, 12, 12, 4)), 'Afternoon');
+      expect(homeGreeting(DateTime.utc(2026, 12, 12, 10)), 'Evening');
+    });
+  });
+
+  group('month milestone', () {
+    testPhone('bar fills earned over best month', (t) async {
+      await appWith(home()).pump(t);
+      final bar = t.widget<FractionallySizedBox>(
+        find.byKey(const ValueKey('milestone-bar-fill')),
+      );
+      expect(bar.widthFactor, closeTo(160188 / 468984, 1e-9));
+    });
+
+    testPhone('the bar is capped at 100%', (t) async {
+      await appWith(home({'month.earned_cents': 500000})).pump(t);
+      final bar = t.widget<FractionallySizedBox>(
+        find.byKey(const ValueKey('milestone-bar-fill')),
+      );
+      expect(bar.widthFactor, 1.0);
+    });
+
+    testPhone('no best month: no milestone', (t) async {
+      await appWith(home({'month.best_month_cents': null})).pump(t);
+      expect(find.text('December to date'), findsNothing);
+      expect(find.text('ON YOUR WAY'), findsNothing);
+      expect(find.byKey(const ValueKey('milestone-bar-fill')), findsNothing);
+      expect(find.text('S\$1,601.88'), findsOneWidget); // the stat
+    });
+
+    testPhone('never earned: no milestone', (t) async {
+      await appWith(home({'month.earned_cents': null})).pump(t);
+      expect(find.text('December to date'), findsNothing);
+      expect(find.text('ON YOUR WAY'), findsNothing);
+    });
+  });
+
+  group('loading and errors', () {
+    testPhone('shows a spinner and the tab bar while loading', (t) async {
+      final answer = Completer<ResponseBody>();
+      final app = TestApp(
+        token: 'tok',
+        now: saturdayMorning,
+        reply: (o) => o.path == '/api/v1/me'
+            ? jsonReply(200, {'user': userJson()})
+            : answer.future,
+      );
+      addTearDown(app.container.dispose);
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: app.container,
+          child: const HiCoachApp(),
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Saturday 12 December'), findsOneWidget);
+      expect(find.text('Couldn\'t load your day.'), findsNothing);
+
+      answer.complete(jsonReply(200, home()));
+      await t.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Morning, Daniel'), findsOneWidget);
+    });
+
+    testPhone('an offline start shows the error and Try again works', (
+      t,
+    ) async {
+      var online = false;
+      final app = appWith(
+        home(),
+        homeReply: (o) => online ? jsonReply(200, home()) : offline(o),
+      );
+      await app.pump(t);
+      expect(find.text('Couldn\'t load your day.'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Try again'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.text('Home'), findsOneWidget); // tab bar still there
+
+      online = true;
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.text('Couldn\'t load your day.'), findsNothing);
+      expect(find.text('Morning, Daniel'), findsOneWidget);
+    });
+
+    testPhone('a server error shows the same message', (t) async {
+      final app = appWith(
+        null,
+        homeReply: (_) => errorReply(500, 'server_error'),
+      );
+      await app.pump(t);
+      expect(find.text('Couldn\'t load your day.'), findsOneWidget);
+    });
+
+    testPhone('an answer the app cannot read shows the same message', (
+      t,
+    ) async {
+      await appWith(home({'requests_waiting': 'many'})).pump(t);
+      expect(find.text('Couldn\'t load your day.'), findsOneWidget);
+    });
+
+    testPhone('a 401 goes to Sign in with no error shown', (t) async {
+      final app = appWith(
+        null,
+        homeReply: (_) => errorReply(401, 'unauthorized'),
+      );
+      await app.pump(t);
+      expect(find.text('Couldn\'t load your day.'), findsNothing);
+      expect(find.text('Continue with Google'), findsOneWidget);
+    });
+
+    testPhone('pull to refresh loads again and shows the new answer', (
+      t,
+    ) async {
+      var wallet = 40000;
+      final app = appWith(
+        null,
+        homeReply: (_) => jsonReply(200, home({'money.wallet_cents': wallet})),
+      );
+      await app.pump(t);
+      expect(find.text('S\$400'), findsOneWidget);
+
+      wallet = 52000;
+      await t.fling(find.text('Marcus Tan'), const Offset(0, 400), 1000);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', '/api/v1/coach/home'), hasLength(2));
+      expect(find.text('S\$520'), findsOneWidget);
+    });
+
+    testPhone('a failed refresh keeps what was already on screen', (t) async {
+      var fail = false;
+      final app = appWith(
+        null,
+        homeReply: (o) => fail ? offline(o) : jsonReply(200, home()),
+      );
+      await app.pump(t);
+      fail = true;
+      await t.fling(find.text('Marcus Tan'), const Offset(0, 400), 1000);
+      await t.pumpAndSettle();
+      expect(find.text('Marcus Tan'), findsOneWidget);
+    });
+  });
+
+  group('tabs', () {
+    testPhone('Students, Messages and Wallet open a placeholder', (t) async {
+      await appWith(home()).pump(t);
+      for (final name in ['Students', 'Messages', 'Wallet']) {
+        await t.tap(find.text(name));
+        await t.pumpAndSettle();
+        expect(
+          find.text('$name is coming in a later update.'),
+          findsOneWidget,
+          reason: name,
+        );
+        expect(find.text('Home'), findsOneWidget, reason: 'tab bar on $name');
+      }
+    });
+
+    testPhone('Schedule opens /schedule', (t) async {
+      await appWith(home()).pump(t);
+      await t.tap(find.text('Schedule'));
+      await t.pumpAndSettle();
+      expect(find.text('Marcus Tan'), findsNothing);
+      // The screen's title and its tab.
+      expect(find.text('Schedule'), findsNWidgets(2));
+    });
+
+    testPhone('Home from a placeholder shows Home again', (t) async {
+      await appWith(home()).pump(t);
+      await t.tap(find.text('Students'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Home'));
+      await t.pumpAndSettle();
+      expect(find.text('Morning, Daniel'), findsOneWidget);
+    });
+  });
+}

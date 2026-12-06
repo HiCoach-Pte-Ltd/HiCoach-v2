@@ -1,0 +1,102 @@
+require "test_helper"
+
+class Coach::RequestsTest < ActiveSupport::TestCase
+  def coach = coach_profiles(:daniel)
+  def requests(for_coach: coach) = Coach::Requests.new(for_coach).call[:requests]
+  def entry(name) = requests.find { _1.dig(:lesson, :learner_name) == name }
+
+  test "four requests, oldest first by when each was made" do
+    assert_equal [ [ "booking", "James Wu" ], [ "series", "Sarah Koh" ], [ "booking", "Priya Lim" ], [ "reschedule", "Alex Tan" ] ],
+                 requests.map { [ _1[:kind], _1.dig(:lesson, :learner_name) ] }
+  end
+
+  test "the count matches the Home screen's" do
+    assert_equal 4, Coach::Requests.waiting_count(coach)
+    assert_equal 4, requests.size
+  end
+
+  test "two requests for the same time each name the other" do
+    assert_equal [ "Priya Lim" ], entry("James Wu")[:also_requested_by]
+    assert_equal [ "James Wu" ], entry("Priya Lim")[:also_requested_by]
+  end
+
+  test "requests that merely touch do not overlap" do
+    lessons(:priya_request).update!(starts_at: t("2026-12-15 19:00"), ends_at: t("2026-12-15 20:00"))
+    assert_equal [], entry("James Wu")[:also_requested_by]
+    lessons(:priya_request).update!(starts_at: t("2026-12-15 18:59"), ends_at: t("2026-12-15 19:59"))
+    assert_equal [ "Priya Lim" ], entry("James Wu")[:also_requested_by]
+  end
+
+  test "a reschedule request counts at its proposed new time" do
+    lessons(:priya_request).update!(starts_at: t("2026-12-13 07:30"), ends_at: t("2026-12-13 08:30"))
+    assert_equal [ "Priya Lim" ], entry("Alex Tan")[:also_requested_by]
+    assert_equal [ "Alex Tan" ], entry("Priya Lim")[:also_requested_by]
+  end
+
+  test "another coach's request for the same hour is not named" do
+    assert_not_includes entry("James Wu")[:also_requested_by], "Nina Park"
+  end
+
+  test "a booking entry carries the lesson card, note, photo and no series" do
+    james = entry("James Wu")
+    assert_equal Coach::LessonCard.call(lessons(:james_wu_request)), james[:lesson]
+    assert_equal "waiting_for_coach", james.dig(:lesson, :status)
+    assert_equal "First lesson. I'd like to work on my serve.", james[:student_note]
+    assert_equal "https://hicoach.app/images/learners/james-wu.jpg", james[:learner_photo_url]
+    assert_nil james[:series]
+    assert_nil entry("Priya Lim")[:learner_photo_url]
+    assert_nil entry("Priya Lim")[:student_note]
+  end
+
+  test "a series request is the series' first occurrence as a lesson card" do
+    sarah = entry("Sarah Koh")
+    series = recurring_series(:sarah_koh_wednesdays)
+    assert_equal({ id: series.id, starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00",
+                   learner_name: "Sarah Koh", payer_name: nil, location_name: "Condo court, Tiong Bahru",
+                   private_note: nil, status: "waiting_for_coach", late_cancellation: false,
+                   series: { weekday: 3, starts_on: "2026-12-16" }, reschedule: nil }, sarah[:lesson])
+    assert_equal({ weekday: 3, starts_on: "2026-12-16" }, sarah[:series])
+    assert_equal "Looking for a regular evening slot.", sarah[:student_note]
+    assert_equal "series", sarah[:kind]
+  end
+
+  test "a series request has the same keys as every other lesson card" do
+    assert_equal Coach::LessonCard.call(lessons(:james_wu_request)).keys, entry("Sarah Koh")[:lesson].keys
+  end
+
+  test "a reschedule entry is the booked lesson with its reschedule filled, and the student's note" do
+    alex = entry("Alex Tan")
+    assert_equal "reschedule", alex[:kind]
+    assert_equal lessons(:alex_next_sunday).id, alex.dig(:lesson, :id)
+    assert_equal "confirmed", alex.dig(:lesson, :status)
+    assert_equal "2026-12-13T10:00:00+08:00", alex.dig(:lesson, :starts_at)
+    assert_equal({ new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00" }, alex.dig(:lesson, :reschedule))
+    assert_equal "Family lunch came up, sorry.", alex[:student_note]
+    assert_nil alex[:series]
+  end
+
+  test "answered requests are not listed" do
+    reschedule_requests(:alex_moves_sunday).update!(status: "accepted")
+    recurring_series(:sarah_koh_wednesdays).update!(status: "active")
+    lessons(:james_wu_request).update!(status: "confirmed")
+    assert_equal [ "Priya Lim" ], requests.map { _1.dig(:lesson, :learner_name) }
+  end
+
+  test "a waiting lesson that belongs to a series request is not listed as a booking" do
+    lessons(:priya_request).update!(recurring_series: recurring_series(:sarah_koh_wednesdays))
+    assert_equal %w[booking series reschedule], requests.map { _1[:kind] }
+    assert_equal requests.size, Coach::Requests.waiting_count(coach)
+  end
+
+  test "another coach's requests never appear" do
+    assert_not_includes requests.map { _1.dig(:lesson, :learner_name) }, "Nina Park"
+    assert_equal [ "Nina Park" ], requests(for_coach: coach_profiles(:mei)).map { _1.dig(:lesson, :learner_name) }
+  end
+
+  test "listing requests does not query once per request" do
+    count = 0
+    counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
+    assert_operator count, :<=, 16
+  end
+end

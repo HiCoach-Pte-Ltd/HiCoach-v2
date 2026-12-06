@@ -1,0 +1,111 @@
+import 'dart:ui' show Tristate;
+
+import 'package:flutter/widgets.dart' show Size, ValueKey;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/theme/hicoach_theme.dart';
+import 'package:hi_coach/core/widgets/tab_bar.dart';
+import 'package:material_ui/material_ui.dart'
+    show MaterialApp, Scaffold, SizedBox;
+
+import '../../support/pump.dart';
+
+void main() {
+  testWidgets('in a Scaffold bottom slot it is bar height, not the screen', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildHiCoachTheme(),
+        home: Scaffold(
+          body: const SizedBox.expand(),
+          bottomNavigationBar: HcTabBar(currentIndex: 0, onSelected: (_) {}),
+        ),
+      ),
+    );
+    expect(t.getSize(find.byType(HcTabBar)).height, lessThan(120));
+  });
+
+  testWidgets('five tabs in the fixed order', (t) async {
+    await t.pumpWidget(wrap(HcTabBar(currentIndex: 0, onSelected: (_) {})));
+    final labels = ['Home', 'Schedule', 'Students', 'Messages', 'Wallet'];
+    for (final l in labels) {
+      expect(find.text(l), findsOneWidget);
+    }
+    final xs = [for (final l in labels) t.getTopLeft(find.text(l)).dx];
+    expect([...xs]..sort(), xs);
+  });
+
+  testWidgets('tapping a tab reports its index', (t) async {
+    int? picked;
+    await t.pumpWidget(
+      wrap(HcTabBar(currentIndex: 0, onSelected: (i) => picked = i)),
+    );
+    await t.tap(find.text('Schedule'));
+    expect(picked, 1);
+  });
+
+  testWidgets('current tab is marked selected for screen readers', (t) async {
+    await t.pumpWidget(wrap(HcTabBar(currentIndex: 1, onSelected: (_) {})));
+    Tristate selected(String label) =>
+        t.getSemantics(find.bySemanticsLabel(label)).flagsCollection.isSelected;
+    expect(selected('Schedule'), Tristate.isTrue);
+    expect(selected('Home'), Tristate.isFalse);
+  });
+
+  testWidgets('unread badge sits on Messages and is read out', (t) async {
+    await t.pumpWidget(
+      wrap(HcTabBar(currentIndex: 0, onSelected: (_) {}, unreadMessages: 3)),
+    );
+    expect(find.text('3'), findsOneWidget);
+    expect(find.bySemanticsLabel('Messages, 3 unread'), findsOneWidget);
+  });
+
+  testWidgets('no badge at zero', (t) async {
+    await t.pumpWidget(wrap(HcTabBar(currentIndex: 0, onSelected: (_) {})));
+    expect(find.text('0'), findsNothing);
+  });
+
+  testWidgets('Schedule shows the requests waiting badge and label', (t) async {
+    await t.pumpWidget(
+      wrap(
+        HcTabBar(
+          currentIndex: 0,
+          onSelected: (_) {},
+          requestsWaiting: 4,
+          unreadMessages: 2,
+        ),
+      ),
+    );
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Schedule, 4 requests waiting'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Messages, 2 unread'), findsOneWidget);
+  });
+
+  testWidgets('tab, badge and current-tab bar sizes follow the component', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      wrap(HcTabBar(currentIndex: 1, onSelected: (_) {}, requestsWaiting: 4)),
+    );
+    expect(
+      t.getSize(find.byKey(const ValueKey('hc-tab-badge'))).width,
+      greaterThanOrEqualTo(20),
+    );
+    expect(
+      t.getSize(find.byKey(const ValueKey('hc-tab-badge'))).height,
+      greaterThanOrEqualTo(20),
+    );
+    expect(
+      t.getSize(find.byKey(const ValueKey('hc-tab-indicator'))),
+      const Size(28, 3),
+    );
+    expect(
+      t.getSize(find.bySemanticsLabel('Home')).height,
+      greaterThanOrEqualTo(52),
+    );
+  });
+}

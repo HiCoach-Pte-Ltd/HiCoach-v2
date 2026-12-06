@@ -1,0 +1,115 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+
+/// Fills an empty section with a calm line, never a zero
+/// (design/system/project/components/EmptyStateCard). Emerald 50 fill, radius
+/// 20. The icon is optional, and so is the action (a good-news line has none).
+/// [row] puts the action beside the words, as the day-one Home draws the money
+/// card (design/canvas/project/Home-new-coach.dc.html).
+class HcEmptyStateCard extends StatelessWidget {
+  const HcEmptyStateCard({
+    super.key,
+    required this.title,
+    required this.text,
+    this.icon,
+    this.eyebrow,
+    this.actionLabel,
+    this.onAction,
+    this.row = false,
+  });
+
+  final IconData? icon;
+  final bool row;
+  final String? eyebrow;
+  final String title;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final hasAction = actionLabel != null && onAction != null;
+    final action = hasAction
+        ? TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(44, 44),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: Text(actionLabel!)),
+                const SizedBox(width: HiCoachShape.space4),
+                const Icon(Icons.chevron_right, size: 20),
+              ],
+            ),
+          )
+        : null;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (eyebrow != null) ...[
+          Text(
+            eyebrow!.toUpperCase(),
+            style: HiCoachText.eyebrow.copyWith(color: c.emerald800),
+          ),
+          const SizedBox(height: HiCoachShape.space4),
+        ],
+        Text(title, style: HiCoachText.title2.copyWith(color: c.ink)),
+        if (text.isNotEmpty) ...[
+          const SizedBox(height: HiCoachShape.space4),
+          Text(text, style: HiCoachText.label.copyWith(color: c.grey)),
+        ],
+      ],
+    );
+    return Semantics(
+      container: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(HiCoachShape.space20),
+        decoration: BoxDecoration(
+          color: c.emerald50,
+          border: Border.all(color: c.emerald100),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        ),
+        child: row
+            ? Row(
+                children: [
+                  Expanded(child: words),
+                  if (action != null) ...[
+                    const SizedBox(width: HiCoachShape.space12),
+                    action,
+                  ],
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (icon != null) ...[
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: c.paper,
+                        border: Border.all(color: c.emerald100),
+                        borderRadius: BorderRadius.circular(
+                          HiCoachShape.radiusMd,
+                        ),
+                      ),
+                      child: Icon(icon, size: 24, color: c.emerald700),
+                    ),
+                    const SizedBox(height: HiCoachShape.space12),
+                  ],
+                  words,
+                  ?action,
+                ],
+              ),
+      ),
+    );
+  }
+}

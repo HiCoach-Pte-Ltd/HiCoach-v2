@@ -1,0 +1,10 @@
+# Alex asks to move his Sun 13 Dec 10:00 am lesson to 7:00 am.
+alex_moves_sunday:
+  lesson: alex_next_sunday
+  requested_by: alex
+  new_starts_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-13 07:00").utc %>
+  new_ends_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-13 08:00").utc %>
+  scope: this_lesson
+  status: waiting
+  student_note_for_coach: Family lunch came up, sorry.
+  created_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-12 07:30").utc %>

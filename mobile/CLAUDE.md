@@ -19,7 +19,7 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   (Google, Apple, and email/password for existing users), push notifications,
   deep links, shared widgets.
 - `lib/features/<feature>/` – one folder per feature, holding its screens, widgets and
-  state: `auth`, `coaches`, `booking`, `payments`, `credits`, `chat`, `calendar`,
+  state: `auth`, `home`, `schedule`, `coaches`, `booking`, `payments`, `credits`, `chat`, `calendar`,
   `insights`, `parents`.
 - `test/` – tests mirror the `lib/` structure.
 

@@ -5,6 +5,12 @@ buy lesson packages (credits) and pay; coaches manage lessons, students and payo
 This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-app` and
 `hicoach-mobile` repos, which are reference only and must not be copied wholesale).
 
+## Current work
+
+- Slice 1 (foundations, sign-in, Home, Schedule) is in progress on `feature/slice-1-foundations`.
+  Read `docs/handover/2026-12-05-slice-1-handover.md` before continuing: it lists what is done, what
+  is next, the rulings made so far and the open questions for Joshua.
+
 ## Source of truth
 
 - `docs/requirements.md` is the product and technical spec. Read the relevant section

@@ -1,0 +1,160 @@
+import 'dart:ui' show PathMetric;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../models/lesson_card.dart';
+
+/// The chips of the StatusChip component. The wording is fixed so coaches
+/// learn it (design/system/project/components/StatusChip/README.md).
+enum StatusChipKind {
+  requested('Requested', Icons.inbox_outlined),
+  confirmed('Confirmed', Icons.check_circle_outline),
+  waitingForConfirmation('Waiting for confirmation', Icons.hourglass_empty),
+  rescheduleRequested('Reschedule requested', Icons.edit_calendar_outlined),
+  cancelled('Cancelled', Icons.cancel_outlined),
+  cancelledLate('Cancelled late', Icons.schedule),
+  completed('Completed', Icons.done_all),
+
+  /// Not in the design system yet; looks like Cancelled.
+  declined('Declined', Icons.block);
+
+  const StatusChipKind(this.label, this.icon);
+  final String label;
+  final IconData icon;
+
+  /// A waiting reschedule request shows on the card whatever the status.
+  static StatusChipKind forLesson(LessonCard lesson) {
+    if (lesson.reschedule != null) return rescheduleRequested;
+    switch (lesson.status) {
+      case LessonStatus.waitingForCoach:
+        return requested;
+      case LessonStatus.waitingForStudent:
+        return waitingForConfirmation;
+      case LessonStatus.confirmed:
+        return confirmed;
+      case LessonStatus.completed:
+        return completed;
+      case LessonStatus.cancelled:
+        return lesson.lateCancellation ? cancelledLate : cancelled;
+      case LessonStatus.declined:
+        return declined;
+    }
+  }
+}
+
+/// A word plus an icon, never colour alone. Wraps rather than cutting its word.
+class HcStatusChip extends StatelessWidget {
+  const HcStatusChip({super.key, required this.kind});
+
+  factory HcStatusChip.forLesson(LessonCard lesson, {Key? key}) =>
+      HcStatusChip(key: key, kind: StatusChipKind.forLesson(lesson));
+
+  final StatusChipKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // (fill, text, border, dashed border, icon) as in bundle.css .hc-chip--*
+    final (fill, textColor, border, dashed, iconColor) = switch (kind) {
+      StatusChipKind.requested => (c.ink, c.paper, c.ink, false, c.emerald400),
+      StatusChipKind.confirmed => (
+        c.emerald100,
+        c.emerald800,
+        c.emerald200,
+        false,
+        c.emerald800,
+      ),
+      StatusChipKind.waitingForConfirmation => (
+        c.paper,
+        c.grey,
+        c.grey2,
+        true,
+        c.grey,
+      ),
+      StatusChipKind.rescheduleRequested => (
+        c.emerald50,
+        c.emerald800,
+        c.emerald700,
+        true,
+        c.emerald800,
+      ),
+      StatusChipKind.cancelled ||
+      StatusChipKind.cancelledLate ||
+      StatusChipKind.declined => (c.paper, c.danger, c.danger, false, c.danger),
+      StatusChipKind.completed => (c.paper2, c.grey, c.line, false, c.grey),
+    };
+    final radius = BorderRadius.circular(HiCoachShape.radiusSm);
+
+    final content = Container(
+      constraints: const BoxConstraints(minHeight: 26),
+      padding: const EdgeInsets.fromLTRB(8, 3, 10, 3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(kind.icon, size: 14, color: iconColor),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              kind.label,
+              style: HiCoachText.caption.copyWith(
+                color: textColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: radius,
+        border: dashed ? null : Border.all(color: border),
+      ),
+      child: dashed
+          ? CustomPaint(
+              foregroundPainter: HcDashedBorderPainter(
+                color: border,
+                radius: radius,
+              ),
+              child: content,
+            )
+          : content,
+    );
+  }
+}
+
+/// A 1px dashed border (3 on, 3 off) with rounded corners.
+class HcDashedBorderPainter extends CustomPainter {
+  HcDashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final BorderRadius radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final rrect = radius.toRRect(Offset.zero & size).deflate(0.5);
+    final path = Path()..addRRect(rrect);
+    for (final PathMetric m in path.computeMetrics()) {
+      for (double d = 0; d < m.length; d += 6) {
+        canvas.drawPath(m.extractPath(d, (d + 3).clamp(0, m.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(HcDashedBorderPainter old) =>
+      old.color != color || old.radius != radius;
+}

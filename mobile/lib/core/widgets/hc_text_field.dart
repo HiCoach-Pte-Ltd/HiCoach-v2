@@ -1,0 +1,69 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+
+/// Design-system TextField: label above (14px medium), a 48px-tall box,
+/// optional error text below in Danger (never colour alone: the text says it).
+class HcTextField extends StatelessWidget {
+  const HcTextField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.keyboardType,
+    this.textInputAction,
+    this.autofillHints,
+    this.obscureText = false,
+    this.enabled = true,
+    this.errorText,
+    this.onChanged,
+    this.onSubmitted,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+  final bool obscureText;
+  final bool enabled;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          enabled: enabled,
+          keyboardType: keyboardType,
+          textInputAction: textInputAction,
+          autofillHints: autofillHints,
+          obscureText: obscureText,
+          autocorrect: false,
+          enableSuggestions: !obscureText,
+          smartDashesType: SmartDashesType.disabled,
+          smartQuotesType: SmartQuotesType.disabled,
+          style: HiCoachText.bodyText.copyWith(color: c.ink),
+          cursorColor: c.emerald700,
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
+          decoration: InputDecoration(
+            isDense: false,
+            errorText: errorText,
+            errorStyle: HiCoachText.caption.copyWith(
+              color: c.danger,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

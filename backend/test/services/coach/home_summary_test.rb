@@ -1,0 +1,205 @@
+require "test_helper"
+
+class Coach::HomeSummaryTest < ActiveSupport::TestCase
+  # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now".
+  def now = t("2026-12-12 08:45")
+  def coach = coach_profiles(:daniel)
+  def summary(at: now, for_coach: coach) = Coach::HomeSummary.new(for_coach, now: at).call
+
+  # Daniel's December at Sat 12 Dec 8:45 am, after HiCoach's fee (S$80 lesson -> S$76.28):
+  # 20 taught lessons and James Wong's late cancellation = 21 x 7628.
+  LESSON = 7_628
+
+  test "earned so far is December's earnings after the fee, James Wong's late cancellation included" do
+    assert_equal 21 * LESSON, summary.dig(:month, :earned_cents)
+  end
+
+  test "a waived late cancellation still counts: the coach keeps the money" do
+    cancellations(:james_wong_late).update!(waived_at: now, waived_by: users(:daniel))
+    assert_equal 21 * LESSON, summary.dig(:month, :earned_cents)
+  end
+
+  test "earned so far adds up earnings of every source, by the date earned" do
+    CoachEarning.create!(coach_profile: coach, amount_cents: 5_000, source: "package_credit_used", earned_at: t("2026-12-10 12:00"))
+    CoachEarning.create!(coach_profile: coach, amount_cents: 70_000, source: "package_upfront", earned_at: t("2026-12-11 12:00"))
+    assert_equal 21 * LESSON + 75_000, summary.dig(:month, :earned_cents)
+  end
+
+  test "booked counts confirmed lessons later this month at price minus the fee" do
+    # Marcus and Chloe today, Priya and Alex on Sunday, Ravi x3, Sarah Chen x2, Chloe on the 19th
+    assert_equal 10 * LESSON, summary.dig(:month, :booked_cents)
+  end
+
+  test "booked leaves out requests, lessons waiting for the student and lessons next month" do
+    assert_equal "waiting_for_coach", lessons(:james_wu_request).status
+    lessons(:james_wu_request).update!(starts_at: t("2026-12-16 18:00"), ends_at: t("2026-12-16 19:00"))
+    lessons(:priya_request).update!(starts_at: t("2026-12-16 19:00"), ends_at: t("2026-12-16 20:00"), status: "waiting_for_student")
+    assert_equal "confirmed", lessons(:chloe_jan_2).status
+    assert_equal 10 * LESSON, summary.dig(:month, :booked_cents)
+  end
+
+  test "a lesson that has ended but is still confirmed is not booked any more" do
+    assert_equal 9 * LESSON, summary(at: t("2026-12-12 10:30")).dig(:month, :booked_cents)
+  end
+
+  test "a 90-minute booked lesson counts at its price minus the fee" do
+    lessons(:marcus_today).update!(ends_at: t("2026-12-12 10:30"))
+    assert_equal 9 * LESSON + 11_492, summary.dig(:month, :booked_cents)
+  end
+
+  test "a confirmed S$0 lesson later this month adds nothing to booked" do
+    lessons(:marcus_today).update!(rate_cents: 0)
+    assert_equal 9 * LESSON, summary.dig(:month, :booked_cents)
+  end
+
+  test "next lesson is the first confirmed lesson on a later Singapore day, as a lesson card" do
+    assert_equal Coach::LessonCard.call(lessons(:priya_next_sunday)), summary.dig(:today, :next_lesson)
+    assert_equal "Priya Lim", summary.dig(:today, :next_lesson, :learner_name)
+  end
+
+  test "a lesson later today is not the next lesson" do
+    lessons(:priya_next_sunday).update!(status: "cancelled")
+    lessons(:alex_next_sunday).update!(status: "cancelled")
+    assert_equal "2026-12-14T19:00:00+08:00", summary.dig(:today, :next_lesson, :starts_at)
+    assert_includes summary.dig(:today, :lessons).map { _1[:learner_name] }, "Chloe"
+  end
+
+  test "next lesson counts a lesson waiting for the student" do
+    lessons(:priya_next_sunday).update!(status: "waiting_for_student")
+    assert_equal "waiting_for_student", summary.dig(:today, :next_lesson, :status)
+  end
+
+  test "next lesson skips lessons waiting for the coach, cancelled, declined and completed" do
+    %i[priya_next_sunday alex_next_sunday].each { lessons(_1).update!(status: "declined") }
+    lessons(:ravi_nair_dec_14).update!(status: "cancelled")
+    lessons(:james_wu_request).update!(starts_at: t("2026-12-13 07:00"), ends_at: t("2026-12-13 08:00"))
+    lessons(:sarah_chen_dec_17).update!(status: "completed")
+    assert_equal lessons(:chloe_dec_19).id, summary.dig(:today, :next_lesson, :id)
+  end
+
+  test "next lesson is null when nothing is coming, and for a new coach" do
+    Lesson.where(coach_profile: coach).where("starts_at >= ?", t("2026-12-13 00:00")).update_all(status: "cancelled")
+    assert_nil summary.dig(:today, :next_lesson)
+    assert summary[:today].key?(:next_lesson)
+    assert_nil summary(for_coach: coach_profiles(:new_coach)).dig(:today, :next_lesson)
+  end
+
+  test "next lesson is sent even when today has no lessons" do
+    s = summary(at: t("2026-12-09 12:00"))
+    assert_equal [], s.dig(:today, :lessons)
+    assert_equal "Marcus Tan", s.dig(:today, :next_lesson, :learner_name)
+  end
+
+  test "a lesson the coach cancelled earns nothing" do
+    cancellations(:james_wong_late).update!(reason: "coach", cancelled_by: users(:daniel))
+    CoachEarning.where(lesson: lessons(:james_wong_cancelled)).destroy_all
+    assert_equal 20 * LESSON, summary.dig(:month, :earned_cents)
+  end
+
+  test "month boundary: at 00:30 on Fri 1 Jan 2027 Singapore time (still 31 Dec in UTC) the month is January" do
+    CoachEarning.create!(coach_profile: coach, amount_cents: 4_000, source: "lesson_charge", earned_at: t("2027-01-01 00:10"))
+    CoachEarning.create!(coach_profile: coach, amount_cents: 900, source: "lesson_charge", earned_at: t("2026-12-31 23:50"))
+    s = summary(at: t("2027-01-01 00:30"))
+    assert_equal "January", s.dig(:month, :name)
+    assert_equal 4_000, s.dig(:month, :earned_cents)
+    assert_equal 468_984, s.dig(:month, :best_month_cents), "November is still the best"
+    CoachEarning.create!(coach_profile: coach, amount_cents: 400_000, source: "package_upfront", earned_at: t("2026-12-20 10:00"))
+    assert_equal 21 * LESSON + 900 + 400_000, summary(at: t("2027-01-01 00:30")).dig(:month, :best_month_cents), "December counts as an earlier month"
+  end
+
+  test "an existing coach with nothing this month has 0 earned, not null" do
+    assert_equal 0, summary(at: t("2027-02-04 00:30")).dig(:month, :earned_cents)
+  end
+
+  test "best month is the highest earlier month, by when the money was earned" do
+    # November: S$1,600 package + 39 x 7628 + one 90-minute 11492
+    assert_equal 160_000 + 39 * LESSON + 11_492, summary.dig(:month, :best_month_cents)
+    assert_equal 3 * LESSON, summary(at: t("2026-11-01 00:30")).dig(:month, :best_month_cents), "only October is earlier"
+  end
+
+  test "best month is null when no earlier month has earnings" do
+    assert_nil summary(at: t("2026-10-10 12:00")).dig(:month, :best_month_cents)
+  end
+
+  test "there is no weekly figure" do
+    assert_not summary[:money].key?(:this_week_cents)
+    assert_not summary[:month].key?(:so_far_cents)
+    assert_equal %i[wallet_cents withdraw_by paid_on], summary[:money].keys
+    assert_equal %i[name earned_cents booked_cents best_month_cents], summary[:month].keys
+  end
+
+  test "today lists the day's lessons in time order, Singapore day" do
+    assert_equal [ "Marcus Tan", "Chloe" ], summary.dig(:today, :lessons).map { _1[:learner_name] }
+    assert_equal "2026-12-12", summary.dig(:today, :date)
+  end
+
+  test "today leaves out cancelled lessons" do
+    assert_not_includes summary.dig(:today, :lessons).map { _1[:learner_name] }, "James Wong"
+  end
+
+  test "a lesson late on Singapore's Saturday is still today although it is Saturday morning in UTC" do
+    lessons(:marcus_today).update!(starts_at: t("2026-12-12 00:30"), ends_at: t("2026-12-12 01:30"))
+    assert_equal "Marcus Tan", summary.dig(:today, :lessons).first[:learner_name]
+  end
+
+  test "withdraw by tonight 11:59 pm, paid the next day when today is Saturday" do
+    assert_equal t("2026-12-12 23:59"), Time.zone.parse(summary.dig(:money, :withdraw_by))
+    assert_equal "2026-12-13", summary.dig(:money, :paid_on)
+    assert_equal "2026-12-12T23:59:00+08:00", summary.dig(:money, :withdraw_by)
+  end
+
+  test "on a Wednesday the withdrawal cutoff is the coming Saturday" do
+    s = summary(at: t("2026-12-09 12:00"))
+    assert_equal "2026-12-12T23:59:00+08:00", s.dig(:money, :withdraw_by)
+    assert_equal "2026-12-13", s.dig(:money, :paid_on)
+  end
+
+  test "on a Sunday the cutoff is the Saturday six days away" do
+    assert_equal "2026-12-19T23:59:00+08:00", summary(at: t("2026-12-13 09:00")).dig(:money, :withdraw_by)
+  end
+
+  test "the wallet is what was earned minus what was withdrawn" do
+    assert_equal 148_600, summary.dig(:money, :wallet_cents)
+  end
+
+  test "the month block for the sample Saturday" do
+    assert_equal({ name: "December", earned_cents: 160_188, booked_cents: 76_280, best_month_cents: 468_984 }, summary[:month])
+  end
+
+  test "requests waiting adds lesson requests, series requests and reschedule requests" do
+    assert_equal 4, summary[:requests_waiting]
+  end
+
+  test "calendar_connected follows the coach's Google connection" do
+    assert summary[:calendar_connected]
+    users(:daniel).calendar_connections.destroy_all
+    assert_not summary[:calendar_connected]
+  end
+
+  test "the coach block names the coach and has the photo" do
+    assert_equal({ first_name: "Daniel", photo_url: "https://hicoach.app/images/coaches/daniel-reyes.jpg" }, summary[:coach])
+  end
+
+  test "a new coach has no money figures" do
+    s = summary(for_coach: coach_profiles(:new_coach))
+    assert_not s[:money].key?(:this_week_cents)
+    assert_nil s.dig(:month, :earned_cents)
+    assert_nil s.dig(:month, :best_month_cents)
+    assert_equal 0, s.dig(:month, :booked_cents)
+    assert_equal 0, s.dig(:money, :wallet_cents)
+    assert_equal [], s.dig(:today, :lessons)
+    assert_equal 0, s[:requests_waiting]
+    assert_not s[:calendar_connected]
+  end
+
+  test "lesson cards carry the fields later screens need" do
+    marcus, chloe = summary.dig(:today, :lessons)
+    assert_equal({ id: lessons(:marcus_today).id, starts_at: "2026-12-12T09:00:00+08:00", ends_at: "2026-12-12T10:00:00+08:00",
+                   learner_name: "Marcus Tan", payer_name: nil, location_name: "Farrer Park Tennis Centre",
+                   private_note: "Bring the ball machine", status: "confirmed", late_cancellation: false,
+                   series: nil, reschedule: nil }, marcus)
+    assert_equal "Lisa Moh", chloe[:payer_name]
+    assert_equal "Unit #12-04, tell the guard it's the tennis coach", chloe[:private_note]
+    assert_equal({ weekday: 6 }, chloe[:series])
+  end
+end

@@ -1,0 +1,67 @@
+<% sgt = ->(text) { ActiveSupport::TimeZone["Asia/Singapore"].parse(text).utc } %>
+<%
+  # Money in Daniel's wallet, after HiCoach's fee (an S$80 lesson pays the coach 7628, a 90-minute S$120 one
+  # 11492), one row for every lesson charged before Sat 12 Dec 2026 8:45 am: 652056 earned, 503456 withdrawn
+  # = 148600. By month: October 22884, November 468984 (the best), December 160188.
+  lesson = 7628
+%>
+daniel_package:
+  coach_profile: daniel
+  amount_cents: 160000
+  source: package_upfront
+  earned_at: <%= sgt.("2026-11-28 10:00") %>
+
+# Charged when the lesson ended.
+<% [ [ "priya_done", "2026-12-01 19:00" ], [ "alex_sun", "2026-12-06 09:00" ] ].each do |key, ended| %>
+<%= key %>_earning:
+  coach_profile: daniel
+  lesson: <%= key %>
+  amount_cents: <%= lesson %>
+  source: lesson_charge
+  earned_at: <%= sgt.(ended) %>
+<% end %>
+
+<% [ [ 1, [ 17, 19, 20 ] ], [ 2, [ 7, 8, 9, 17, 18, 19, 20 ] ], [ 3, [ 17, 18, 19, 20 ] ], [ 5, [ 7, 8, 9, 10 ] ] ].each do |day, hours| %>
+<% hours.each do |hour| %>
+past_dec_<%= day %>_<%= hour %>_earning:
+  coach_profile: daniel
+  lesson: past_dec_<%= day %>_<%= hour %>
+  amount_cents: <%= lesson %>
+  source: lesson_charge
+  earned_at: <%= sgt.(format("2026-12-%02d %02d:00", day, hour + 1)) %>
+<% end %>
+<% end %>
+
+# James Wong's late cancellation at 8:30 am today: the coach keeps the money.
+james_wong_late_earning:
+  coach_profile: daniel
+  lesson: james_wong_cancelled
+  amount_cents: <%= lesson %>
+  source: cancellation_charge
+  earned_at: <%= sgt.("2026-12-12 08:30") %>
+
+<% [ 2, 3, 4, 5, 9, 10, 11, 12, 16, 17 ].each do |day| %>
+<% (17..(day == 17 ? 19 : 20)).each do |hour| %>
+nov_<%= day %>_<%= hour %>_earning:
+  coach_profile: daniel
+  lesson: nov_<%= day %>_<%= hour %>
+  amount_cents: <%= lesson %>
+  source: lesson_charge
+  earned_at: <%= sgt.(format("2026-11-%02d %02d:00", day, hour + 1)) %>
+<% end %>
+<% end %>
+nov_7_ninety_minutes_earning:
+  coach_profile: daniel
+  lesson: nov_7_ninety_minutes
+  amount_cents: 11492
+  source: lesson_charge
+  earned_at: <%= sgt.("2026-11-07 08:30") %>
+
+<% [ 17, 18, 19 ].each do |hour| %>
+oct_5_<%= hour %>_earning:
+  coach_profile: daniel
+  lesson: oct_5_<%= hour %>
+  amount_cents: <%= lesson %>
+  source: lesson_charge
+  earned_at: <%= sgt.(format("2026-10-05 %02d:00", hour + 1)) %>
+<% end %>

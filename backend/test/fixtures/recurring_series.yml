@@ -1,0 +1,53 @@
+# Chloe, every Saturday 11:00 am, paid by her mother Lisa Moh.
+chloe_saturdays:
+  coach_profile: daniel
+  sport: tennis
+  learner: chloe
+  payer: lisa
+  weekday: 6
+  start_minute: 660
+  duration_minutes: 60
+  starts_on: 2026-11-07
+  location_name: Condo court, East Coast
+  status: active
+
+# Asked for, not answered yet: counts as a request waiting.
+sarah_koh_wednesdays:
+  coach_profile: daniel
+  sport: tennis
+  learner: sarah_koh
+  payer: sarah_koh
+  weekday: 3
+  start_minute: 1140
+  duration_minutes: 60
+  starts_on: 2026-12-16
+  location_name: Condo court, Tiong Bahru
+  student_note_for_coach: Looking for a regular evening slot.
+  status: waiting_for_coach
+  created_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-10 20:00").utc %>
+
+# Ravi Nair, every Monday 7:00 pm.
+ravi_mondays:
+  coach_profile: daniel
+  sport: tennis
+  learner: ravi_nair
+  payer: ravi_nair
+  weekday: 1
+  start_minute: 1140
+  duration_minutes: 60
+  starts_on: 2026-12-14
+  location_name: Condo court, Novena
+  status: active
+
+# Sarah Chen, every Thursday 6:00 pm.
+sarah_chen_thursdays:
+  coach_profile: daniel
+  sport: tennis
+  learner: sarah_chen
+  payer: sarah_chen
+  weekday: 4
+  start_minute: 1080
+  duration_minutes: 60
+  starts_on: 2026-12-17
+  location_name: Condo court, Bukit Timah
+  status: active

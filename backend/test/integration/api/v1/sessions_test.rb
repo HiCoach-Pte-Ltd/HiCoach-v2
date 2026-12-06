@@ -1,0 +1,290 @@
+require "test_helper"
+require "minitest/mock"
+
+class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
+  test "email and password sign-in returns a token and the user" do
+    post "/api/v1/sessions", params: { email: "daniel@example.sg", password: "correct-horse" }, as: :json
+    assert_response :created
+    assert response.parsed_body["token"].present?
+    assert_equal %w[coach], response.parsed_body.dig("user", "roles")
+    assert_equal "Daniel Reyes", response.parsed_body.dig("user", "name")
+    assert_equal users(:daniel).id, response.parsed_body.dig("user", "id")
+  end
+
+  test "email is matched ignoring case and surrounding spaces" do
+    post "/api/v1/sessions", params: { email: "  Daniel@Example.SG ", password: "correct-horse" }, as: :json
+    assert_response :created
+  end
+
+  test "test_unknown_email_and_wrong_password_look_the_same" do
+    post "/api/v1/sessions", params: { email: "daniel@example.sg", password: "nope" }, as: :json
+    wrong = [ response.status, response.parsed_body ]
+    post "/api/v1/sessions", params: { email: "nobody@example.sg", password: "nope" }, as: :json
+    assert_equal wrong, [ response.status, response.parsed_body ]
+    assert_equal 401, response.status
+    assert_equal "invalid_login", response.parsed_body.dig("error", "code")
+  end
+
+  test "a login with no password (Google or Apple only) cannot sign in with any password, and looks like a wrong password" do
+    social_only = User.create!(email: "social@example.sg", name: "Social Only", google_uid: "g-9")
+    assert_nil social_only.encrypted_password
+
+    post "/api/v1/sessions", params: { email: "daniel@example.sg", password: "nope" }, as: :json
+    wrong = [ response.status, response.parsed_body ]
+
+    [ "", "nope", "correct-horse" ].each do |password|
+      post "/api/v1/sessions", params: { email: "social@example.sg", password: password }, as: :json
+      assert_equal wrong, [ response.status, response.parsed_body ], "password #{password.inspect}"
+    end
+    post "/api/v1/sessions", params: { email: "social@example.sg" }, as: :json
+    assert_equal wrong, [ response.status, response.parsed_body ], "no password at all"
+    assert_equal "invalid_login", response.parsed_body.dig("error", "code")
+  end
+
+  test "sign-out revokes the token" do
+    token = sign_in(:daniel)
+    get "/api/v1/me", headers: bearer(token)
+    assert_response :success
+
+    assert_difference("AllowlistedJwt.count", -1) do
+      delete "/api/v1/session", headers: bearer(token)
+    end
+    assert_response :no_content
+
+    get "/api/v1/me", headers: bearer(token)
+    assert_response :unauthorized
+  end
+
+  test "the .json form of the sign-out URL is not routable, so 204 never comes without revocation" do
+    token = sign_in(:daniel)
+    assert_no_difference("AllowlistedJwt.count") { delete "/api/v1/session.json", headers: bearer(token) }
+    assert_response :not_found
+    get "/api/v1/me", headers: bearer(token)
+    assert_response :success
+  end
+
+  test "every sign-out that answers 204 has revoked the token" do
+    token = sign_in(:daniel)
+    delete "/api/v1/session", headers: bearer(token), as: :json
+    assert_response :no_content
+    get "/api/v1/me", headers: bearer(token)
+    assert_response :unauthorized
+  end
+
+  test "signing out one token leaves the user's other sign-ins working" do
+    first = sign_in(:daniel)
+    second = sign_in(:daniel)
+    delete "/api/v1/session", headers: bearer(first)
+    get "/api/v1/me", headers: bearer(second)
+    assert_response :success
+  end
+
+  test "sign-out without a token is refused" do
+    delete "/api/v1/session"
+    assert_response :unauthorized
+    assert_equal "unauthorized", response.parsed_body.dig("error", "code")
+  end
+
+  test "me returns the signed-in user" do
+    get "/api/v1/me", headers: bearer(sign_in(:daniel))
+    assert_response :success
+    assert_equal({ "id" => users(:daniel).id, "name" => "Daniel Reyes", "roles" => [ "coach" ] }, response.parsed_body["user"])
+  end
+
+  test "me without a valid token is 401 in the standard error shape" do
+    get "/api/v1/me"
+    assert_response :unauthorized
+    assert_equal({ "error" => { "code" => "unauthorized", "message" => "Sign in to continue." } }, response.parsed_body)
+
+    get "/api/v1/me", headers: bearer("not-a-token")
+    assert_response :unauthorized
+    assert_equal "unauthorized", response.parsed_body.dig("error", "code")
+  end
+
+  test "a token that has expired is refused" do
+    token = sign_in(:daniel)
+    travel 31.days do
+      get "/api/v1/me", headers: bearer(token)
+      assert_response :unauthorized
+    end
+  end
+
+  test "Google sign-in creates a login with no role the first time, and finds it the next" do
+    Identity::GoogleToken.stub(:verify, { uid: "g-1", email: "new@gmail.com", name: "New Coach" }) do
+      post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json
+      assert_response :created
+      assert_equal [], response.parsed_body.dig("user", "roles")
+      assert_equal "New Coach", response.parsed_body.dig("user", "name")
+      assert_no_difference("User.count") { post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json }
+      assert_response :created
+    end
+  end
+
+  def google_sign_in(claims, params = {})
+    Identity::GoogleToken.stub(:verify, { name: "Daniel", hd: nil }.merge(claims)) do
+      post "/api/v1/sessions/google", params: { id_token: "x" }.merge(params), as: :json
+    end
+  end
+
+  def assert_signed_in_as(user)
+    assert_response :created
+    assert response.parsed_body["token"].present?
+    assert_equal user.id, response.parsed_body.dig("user", "id")
+  end
+
+  test "Google sign-in with a Gmail address joins the email login with that address" do
+    daniel = users(:daniel)
+    daniel.update!(email: "daniel@gmail.com")
+    assert_no_difference("User.count") { google_sign_in(uid: "g-2", email: "daniel@gmail.com") }
+    assert_signed_in_as daniel
+    assert_equal "g-2", daniel.reload.google_uid
+    assert daniel.valid_password?("correct-horse"), "email login still works"
+  end
+
+  test "a googlemail.com address joins too" do
+    users(:daniel).update!(email: "daniel@googlemail.com")
+    google_sign_in(uid: "g-2", email: "daniel@googlemail.com")
+    assert_signed_in_as users(:daniel)
+    assert_equal "g-2", users(:daniel).reload.google_uid
+  end
+
+  test "the Gmail domain is matched ignoring case" do
+    users(:daniel).update!(email: "daniel@gmail.com")
+    google_sign_in(uid: "g-2", email: "Daniel@Gmail.COM")
+    assert_signed_in_as users(:daniel)
+    assert_equal "g-2", users(:daniel).reload.google_uid
+  end
+
+  test "a Google Workspace account (hd claim) joins the email login with that address" do
+    google_sign_in(uid: "g-2", email: "Daniel@example.sg", hd: "example.sg")
+    assert_signed_in_as users(:daniel)
+    assert_equal "g-2", users(:daniel).reload.google_uid
+  end
+
+  test "any other address needs the account's password first and is not linked" do
+    assert_no_difference("User.count") { google_sign_in(uid: "g-2", email: "Daniel@example.sg") }
+    assert_response :conflict
+    assert_equal({ "error" => { "code" => "password_needed",
+                                "message" => "This email already has a HiCoach account. Enter its password once to sign in with Google from now on.",
+                                "email" => "daniel@example.sg" } }, response.parsed_body)
+    assert_nil users(:daniel).reload.google_uid
+  end
+
+  test "only gmail.com and googlemail.com themselves count as Gmail" do
+    %w[daniel@evilgmail.com daniel@gmail.com.evil.org daniel@mail.gmail.com daniel@gmail.com.].each_with_index do |email, i|
+      users(:daniel).update!(email: email)
+      google_sign_in(uid: "g-#{i}", email: email)
+      assert_response :conflict, email
+      assert_equal "password_needed", response.parsed_body.dig("error", "code"), email
+      assert_nil users(:daniel).reload.google_uid, email
+    end
+  end
+
+  test "a blank password counts as no password" do
+    google_sign_in({ uid: "g-2", email: "daniel@example.sg" }, password: "")
+    assert_response :conflict
+    assert_equal "password_needed", response.parsed_body.dig("error", "code")
+    assert_nil users(:daniel).reload.google_uid
+  end
+
+  test "with the right password the Google sign-in is linked and signs in" do
+    google_sign_in({ uid: "g-2", email: "daniel@example.sg" }, password: "correct-horse")
+    assert_signed_in_as users(:daniel)
+    assert_equal "g-2", users(:daniel).reload.google_uid
+
+    google_sign_in(uid: "g-2", email: "daniel@example.sg")
+    assert_signed_in_as users(:daniel)
+  end
+
+  test "a wrong password is the same answer as a wrong email-and-password login, and nothing is linked" do
+    post "/api/v1/sessions", params: { email: "daniel@example.sg", password: "nope" }, as: :json
+    wrong = [ response.status, response.parsed_body ]
+
+    google_sign_in({ uid: "g-2", email: "daniel@example.sg" }, password: "nope")
+    assert_equal wrong, [ response.status, response.parsed_body ]
+    assert_nil users(:daniel).reload.google_uid
+  end
+
+  test "the password is checked by the email-and-password login check" do
+    calls = []
+    check = ->(email:, password:) { calls << [ email, password ]; nil }
+    Identity::PasswordLogin.stub(:call, check) do
+      google_sign_in({ uid: "g-2", email: "daniel@example.sg" }, password: "correct-horse")
+    end
+    assert_equal [ [ "daniel@example.sg", "correct-horse" ] ], calls
+    assert_equal "invalid_login", response.parsed_body.dig("error", "code")
+    assert_nil users(:daniel).reload.google_uid
+  end
+
+  test "an account with no password (made with Apple) is not linked, even with a password" do
+    apple = User.create!(email: "mei@example.sg", name: "Mei", apple_uid: "a-9")
+    [ {}, { password: "anything" } ].each do |params|
+      google_sign_in({ uid: "g-3", email: "mei@example.sg" }, **params)
+      assert_response :conflict
+      assert_equal({ "error" => { "code" => "sign_in_another_way",
+                                  "message" => "This email already has a HiCoach account. Sign in the way you did before." } },
+                   response.parsed_body)
+    end
+    assert_nil apple.reload.google_uid
+  end
+
+  test "an Apple-made account with a Gmail address is linked, as Google vouches for the inbox" do
+    apple = User.create!(email: "mei@gmail.com", name: "Mei", apple_uid: "a-9")
+    google_sign_in(uid: "g-3", email: "mei@gmail.com")
+    assert_signed_in_as apple
+  end
+
+  test "a brand-new email on another domain still creates a user" do
+    assert_difference("User.count", 1) { google_sign_in(uid: "g-4", email: "new@example.sg") }
+    assert_response :created
+  end
+
+  test "a Google token that fails the check is refused" do
+    Identity::GoogleToken.stub(:verify, ->(_) { raise Identity::InvalidToken }) do
+      post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json
+      assert_response :unauthorized
+      assert_equal "invalid_token", response.parsed_body.dig("error", "code")
+    end
+  end
+
+  test "Apple sign-in creates a login with the name the app sends, and finds it the next time without an email" do
+    Identity::AppleToken.stub(:verify, { uid: "a-1", email: "relay@privaterelay.appleid.com" }) do
+      post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Mei Lim" }, as: :json
+      assert_response :created
+      assert_equal "Mei Lim", response.parsed_body.dig("user", "name")
+      assert_equal [], response.parsed_body.dig("user", "roles")
+    end
+    Identity::AppleToken.stub(:verify, { uid: "a-1", email: nil }) do
+      assert_no_difference("User.count") { post "/api/v1/sessions/apple", params: { identity_token: "x" }, as: :json }
+      assert_response :created
+    end
+  end
+
+  test "an Apple token that fails the check is refused" do
+    Identity::AppleToken.stub(:verify, ->(_) { raise Identity::InvalidToken }) do
+      post "/api/v1/sessions/apple", params: { identity_token: "x" }, as: :json
+      assert_response :unauthorized
+    end
+  end
+
+  test "a first Apple sign-in with no email is refused" do
+    Identity::AppleToken.stub(:verify, { uid: "a-2", email: nil }) do
+      assert_no_difference("User.count") { post "/api/v1/sessions/apple", params: { identity_token: "x" }, as: :json }
+      assert_response :unauthorized
+    end
+  end
+
+  test "a missing id_token is a 400 in the standard error shape" do
+    post "/api/v1/sessions/google", params: {}, as: :json
+    assert_response :bad_request
+    assert_equal "bad_request", response.parsed_body.dig("error", "code")
+  end
+
+  test "when Google's keys cannot be fetched the answer is 503, not a crash" do
+    Identity::GoogleToken.stub(:verify, ->(_) { raise Identity::ProviderUnavailable }) do
+      post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json
+      assert_response :service_unavailable
+      assert_equal "provider_unavailable", response.parsed_body.dig("error", "code")
+    end
+  end
+end

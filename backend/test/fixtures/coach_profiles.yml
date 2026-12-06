@@ -1,0 +1,14 @@
+daniel:
+  user: daniel
+  slug: daniel-reyes
+  photo_url: https://hicoach.app/images/coaches/daniel-reyes.jpg
+
+# A coach who has just signed up: no lessons, no earnings.
+new_coach:
+  user: new_coach
+  slug: ben-ong
+
+# A second working coach, with lessons of her own.
+mei:
+  user: other_coach
+  slug: mei-tan

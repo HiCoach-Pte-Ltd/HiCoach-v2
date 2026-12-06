@@ -10,8 +10,299 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 0) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_000006) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "pgcrypto"
 
+  create_table "allowlisted_jwts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "jti", null: false
+    t.string "aud"
+    t.datetime "exp", null: false
+    t.uuid "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["jti"], name: "index_allowlisted_jwts_on_jti", unique: true
+    t.index ["user_id"], name: "index_allowlisted_jwts_on_user_id"
+  end
+
+  create_table "calendar_busy_blocks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "starts_at"], name: "index_calendar_busy_blocks_on_user_id_and_starts_at"
+    t.index ["user_id"], name: "index_calendar_busy_blocks_on_user_id"
+  end
+
+  create_table "calendar_connections", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "google_account", null: false
+    t.text "access_token"
+    t.text "refresh_token"
+    t.datetime "token_expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "google_account"], name: "index_calendar_connections_on_user_id_and_google_account", unique: true
+    t.index ["user_id"], name: "index_calendar_connections_on_user_id"
+  end
+
+  create_table "cancellations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.uuid "cancelled_by_id"
+    t.string "reason", null: false
+    t.boolean "inside_window", null: false
+    t.uuid "coach_holiday_id"
+    t.uuid "student_holiday_id"
+    t.datetime "waived_at"
+    t.uuid "waived_by_id"
+    t.datetime "cancelled_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cancelled_by_id"], name: "index_cancellations_on_cancelled_by_id"
+    t.index ["coach_holiday_id"], name: "index_cancellations_on_coach_holiday_id"
+    t.index ["lesson_id"], name: "index_cancellations_on_lesson_id", unique: true
+    t.index ["student_holiday_id"], name: "index_cancellations_on_student_holiday_id"
+    t.index ["waived_by_id"], name: "index_cancellations_on_waived_by_id"
+  end
+
+  create_table "coach_earnings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "lesson_id"
+    t.uuid "withdrawal_id"
+    t.integer "amount_cents", null: false
+    t.string "source", null: false
+    t.datetime "earned_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "earned_at"], name: "index_coach_earnings_on_coach_profile_id_and_earned_at"
+    t.index ["coach_profile_id"], name: "index_coach_earnings_on_coach_profile_id"
+    t.index ["lesson_id"], name: "index_coach_earnings_on_lesson_id"
+    t.index ["withdrawal_id"], name: "index_coach_earnings_on_withdrawal_id"
+  end
+
+  create_table "coach_holidays", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.date "starts_on", null: false
+    t.date "ends_on", null: false
+    t.datetime "set_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_coach_holidays_on_coach_profile_id"
+  end
+
+  create_table "coach_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "slug", null: false
+    t.string "photo_url"
+    t.text "bio"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
+    t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true
+  end
+
+  create_table "coach_sports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "sport_id", null: false
+    t.integer "hourly_rate_cents", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "sport_id"], name: "index_coach_sports_on_coach_profile_id_and_sport_id", unique: true
+    t.index ["coach_profile_id"], name: "index_coach_sports_on_coach_profile_id"
+    t.index ["sport_id"], name: "index_coach_sports_on_sport_id"
+  end
+
+  create_table "coach_students", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "payer_id", null: false
+    t.uuid "learner_id", null: false
+    t.boolean "invited_by_coach", default: false, null: false
+    t.date "joined_on", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "payer_id", "learner_id"], name: "index_coach_students_on_coach_payer_learner", unique: true
+    t.index ["coach_profile_id"], name: "index_coach_students_on_coach_profile_id"
+    t.index ["learner_id"], name: "index_coach_students_on_learner_id"
+    t.index ["payer_id"], name: "index_coach_students_on_payer_id"
+  end
+
+  create_table "guardian_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "parent_id", null: false
+    t.uuid "learner_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["learner_id"], name: "index_guardian_links_on_learner_id"
+    t.index ["parent_id", "learner_id"], name: "index_guardian_links_on_parent_id_and_learner_id", unique: true
+    t.index ["parent_id"], name: "index_guardian_links_on_parent_id"
+  end
+
+  create_table "learners", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.uuid "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "photo_url"
+    t.index ["user_id"], name: "index_learners_on_user_id"
+  end
+
+  create_table "lessons", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "sport_id", null: false
+    t.uuid "learner_id", null: false
+    t.uuid "payer_id", null: false
+    t.uuid "recurring_series_id"
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.string "location_name"
+    t.string "court_booker"
+    t.string "title"
+    t.text "coach_private_note"
+    t.text "coach_note_for_student"
+    t.text "student_note_for_coach"
+    t.string "status", null: false
+    t.string "created_via", null: false
+    t.datetime "original_starts_at"
+    t.integer "times_rescheduled", default: 0, null: false
+    t.integer "rate_cents", null: false
+    t.integer "cancellation_window_hours", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
+    t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
+    t.index ["learner_id"], name: "index_lessons_on_learner_id"
+    t.index ["payer_id"], name: "index_lessons_on_payer_id"
+    t.index ["recurring_series_id"], name: "index_lessons_on_recurring_series_id"
+    t.index ["sport_id"], name: "index_lessons_on_sport_id"
+    t.index ["status"], name: "index_lessons_on_status"
+  end
+
+  create_table "recurring_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "sport_id", null: false
+    t.uuid "learner_id", null: false
+    t.uuid "payer_id", null: false
+    t.integer "weekday", null: false
+    t.integer "start_minute", null: false
+    t.integer "duration_minutes", null: false
+    t.string "repeats", default: "weekly", null: false
+    t.string "status", default: "waiting_for_coach", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.date "starts_on", null: false
+    t.string "location_name"
+    t.text "student_note_for_coach"
+    t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
+    t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
+    t.index ["payer_id"], name: "index_recurring_series_on_payer_id"
+    t.index ["sport_id"], name: "index_recurring_series_on_sport_id"
+  end
+
+  create_table "reschedule_requests", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.uuid "requested_by_id", null: false
+    t.datetime "new_starts_at", null: false
+    t.datetime "new_ends_at", null: false
+    t.string "scope", null: false
+    t.string "status", default: "waiting", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.text "student_note_for_coach"
+    t.index ["lesson_id"], name: "index_reschedule_requests_on_lesson_id"
+    t.index ["requested_by_id"], name: "index_reschedule_requests_on_requested_by_id"
+  end
+
+  create_table "sports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "lower((name)::text)", name: "index_sports_on_lower_name", unique: true
+  end
+
+  create_table "student_holidays", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "learner_id", null: false
+    t.date "starts_on", null: false
+    t.date "ends_on", null: false
+    t.uuid "set_by_id", null: false
+    t.uuid "coach_profile_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_student_holidays_on_coach_profile_id"
+    t.index ["learner_id"], name: "index_student_holidays_on_learner_id"
+    t.index ["set_by_id"], name: "index_student_holidays_on_set_by_id"
+  end
+
+  create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "email", null: false
+    t.string "name", null: false
+    t.string "encrypted_password"
+    t.string "google_uid"
+    t.string "apple_uid"
+    t.text "roles", default: [], null: false, array: true
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["apple_uid"], name: "index_users_on_apple_uid", unique: true
+    t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["google_uid"], name: "index_users_on_google_uid", unique: true
+  end
+
+  create_table "weekly_availabilities", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.integer "weekday", null: false
+    t.integer "start_minute", null: false
+    t.integer "end_minute", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_weekly_availabilities_on_coach_profile_id"
+  end
+
+  create_table "withdrawals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.integer "amount_cents", null: false
+    t.datetime "requested_at", null: false
+    t.date "paid_on", null: false
+    t.string "status", default: "requested", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_withdrawals_on_coach_profile_id"
+  end
+
+  add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
+  add_foreign_key "calendar_busy_blocks", "users"
+  add_foreign_key "calendar_connections", "users"
+  add_foreign_key "cancellations", "coach_holidays"
+  add_foreign_key "cancellations", "lessons"
+  add_foreign_key "cancellations", "student_holidays"
+  add_foreign_key "cancellations", "users", column: "cancelled_by_id"
+  add_foreign_key "cancellations", "users", column: "waived_by_id"
+  add_foreign_key "coach_earnings", "coach_profiles"
+  add_foreign_key "coach_earnings", "lessons"
+  add_foreign_key "coach_earnings", "withdrawals"
+  add_foreign_key "coach_holidays", "coach_profiles"
+  add_foreign_key "coach_profiles", "users"
+  add_foreign_key "coach_sports", "coach_profiles"
+  add_foreign_key "coach_sports", "sports"
+  add_foreign_key "coach_students", "coach_profiles"
+  add_foreign_key "coach_students", "learners"
+  add_foreign_key "coach_students", "users", column: "payer_id"
+  add_foreign_key "guardian_links", "learners"
+  add_foreign_key "guardian_links", "users", column: "parent_id"
+  add_foreign_key "learners", "users"
+  add_foreign_key "lessons", "coach_profiles"
+  add_foreign_key "lessons", "learners"
+  add_foreign_key "lessons", "recurring_series"
+  add_foreign_key "lessons", "sports"
+  add_foreign_key "lessons", "users", column: "payer_id"
+  add_foreign_key "recurring_series", "coach_profiles"
+  add_foreign_key "recurring_series", "learners"
+  add_foreign_key "recurring_series", "sports"
+  add_foreign_key "recurring_series", "users", column: "payer_id"
+  add_foreign_key "reschedule_requests", "lessons"
+  add_foreign_key "reschedule_requests", "users", column: "requested_by_id"
+  add_foreign_key "student_holidays", "coach_profiles"
+  add_foreign_key "student_holidays", "learners"
+  add_foreign_key "student_holidays", "users", column: "set_by_id"
+  add_foreign_key "weekly_availabilities", "coach_profiles"
+  add_foreign_key "withdrawals", "coach_profiles"
 end

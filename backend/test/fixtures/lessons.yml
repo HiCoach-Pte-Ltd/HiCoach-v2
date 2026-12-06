@@ -1,0 +1,282 @@
+<% sgt = ->(text) { ActiveSupport::TimeZone["Asia/Singapore"].parse(text).utc } %>
+alex_sun:
+  coach_profile: daniel
+  sport: tennis
+  learner: alex
+  payer: alex
+  starts_at: <%= sgt.("2026-12-06 08:00") %>
+  ends_at: <%= sgt.("2026-12-06 09:00") %>
+  location_name: Kallang Tennis Centre
+  court_booker: coach
+  status: completed
+  created_via: student_booking
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+# Waiting for the coach: James Wu's first lesson (Requests board).
+james_wu_request:
+  coach_profile: daniel
+  sport: tennis
+  learner: james_wu
+  payer: james_wu
+  starts_at: <%= sgt.("2026-12-15 18:00") %>
+  ends_at: <%= sgt.("2026-12-15 19:00") %>
+  location_name: Kallang Tennis Centre
+  student_note_for_coach: First lesson. I'd like to work on my serve.
+  status: waiting_for_coach
+  created_via: student_booking
+  rate_cents: 8000
+  cancellation_window_hours: 24
+  created_at: <%= sgt.("2026-12-09 10:00") %>
+
+# Priya Lim also asked for Tue 15 Dec 6:00 pm, after James Wu did.
+priya_request:
+  coach_profile: daniel
+  sport: tennis
+  learner: priya
+  payer: priya
+  starts_at: <%= sgt.("2026-12-15 18:00") %>
+  ends_at: <%= sgt.("2026-12-15 19:00") %>
+  location_name: Kallang Tennis Centre
+  status: waiting_for_coach
+  created_via: student_booking
+  rate_cents: 8000
+  cancellation_window_hours: 24
+  created_at: <%= sgt.("2026-12-11 09:00") %>
+
+priya_done:
+  coach_profile: daniel
+  sport: tennis
+  learner: priya
+  payer: priya
+  starts_at: <%= sgt.("2026-12-01 18:00") %>
+  ends_at: <%= sgt.("2026-12-01 19:00") %>
+  status: completed
+  created_via: chat_card
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+james_wong_cancelled:
+  coach_profile: daniel
+  sport: tennis
+  learner: james_wong
+  payer: james_wong
+  starts_at: <%= sgt.("2026-12-12 16:00") %>
+  ends_at: <%= sgt.("2026-12-12 17:00") %>
+  status: cancelled
+  created_via: student_booking
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+# ---- The sample week, Mon 7 - Sun 13 Dec 2026 (design/README.md, "The sample world") ----
+# Four lessons are still to come this week; James Wong's late cancellation above is charged (S$80 less HiCoach's fee).
+
+marcus_today:
+  coach_profile: daniel
+  sport: tennis
+  learner: marcus
+  payer: marcus
+  starts_at: <%= sgt.("2026-12-12 09:00") %>
+  ends_at: <%= sgt.("2026-12-12 10:00") %>
+  location_name: Farrer Park Tennis Centre
+  coach_private_note: Bring the ball machine
+  status: confirmed
+  created_via: chat_card
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+chloe_today:
+  coach_profile: daniel
+  sport: tennis
+  learner: chloe
+  payer: lisa
+  recurring_series: chloe_saturdays
+  starts_at: <%= sgt.("2026-12-12 11:00") %>
+  ends_at: <%= sgt.("2026-12-12 12:00") %>
+  location_name: Condo court, East Coast
+  coach_private_note: "Unit #12-04, tell the guard it's the tennis coach"
+  status: confirmed
+  created_via: series
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+priya_next_sunday:
+  coach_profile: daniel
+  sport: tennis
+  learner: priya
+  payer: priya
+  starts_at: <%= sgt.("2026-12-13 08:00") %>
+  ends_at: <%= sgt.("2026-12-13 09:00") %>
+  location_name: Kallang Tennis Centre
+  status: confirmed
+  created_via: student_booking
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+alex_next_sunday:
+  coach_profile: daniel
+  sport: tennis
+  learner: alex
+  payer: alex
+  starts_at: <%= sgt.("2026-12-13 10:00") %>
+  ends_at: <%= sgt.("2026-12-13 11:00") %>
+  location_name: Farrer Park Tennis Centre
+  status: confirmed
+  created_via: student_booking
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+# ---- Earlier and later lessons: December earned S$1,601.88 so far with S$762.80 more booked; November, the best month, S$4,689.84 ----
+# December: 20 one-hour S$80 lessons already charged on Tue 1 - Sun 6 Dec (priya_done and alex_sun above are two of
+# them, these are the other 18), each paying the coach 7628; later confirmed lessons: 4 this week and 6 after.
+# Nothing is booked on Mon 7 - Fri 11 Dec, and nothing on Thu 24 - Sun 27 Dec (Daniel's holiday).
+<% cast = [ %w[marcus marcus], %w[chloe lisa], %w[priya priya], %w[alex alex], %w[ravi_nair ravi_nair], %w[sarah_chen sarah_chen], %w[james_wong james_wong] ] %>
+<% n = 0 %>
+<% [ [ 1, [ 17, 19, 20 ] ], [ 2, [ 7, 8, 9, 17, 18, 19, 20 ] ], [ 3, [ 17, 18, 19, 20 ] ], [ 5, [ 7, 8, 9, 10 ] ] ].each do |day, hours| %>
+<% hours.each do |hour| %>
+<% learner, payer = cast[n % cast.size]; n += 1 %>
+past_dec_<%= day %>_<%= hour %>:
+  coach_profile: daniel
+  sport: tennis
+  learner: <%= learner %>
+  payer: <%= payer %>
+  starts_at: <%= sgt.(format("2026-12-%02d %02d:00", day, hour)) %>
+  ends_at: <%= sgt.(format("2026-12-%02d %02d:00", day, hour + 1)) %>
+  status: completed
+  created_via: chat_card
+  rate_cents: 8000
+  cancellation_window_hours: 24
+<% end %>
+<% end %>
+
+# Later in December, from the Schedule-week board.
+<% [ [ "ravi_nair_dec_14", "ravi_nair", "2026-12-14 19:00", "Condo court, Novena", "ravi_mondays" ],
+     [ "ravi_nair_dec_21", "ravi_nair", "2026-12-21 19:00", "Condo court, Novena", "ravi_mondays" ],
+     [ "ravi_nair_dec_28", "ravi_nair", "2026-12-28 19:00", "Condo court, Novena", "ravi_mondays" ],
+     [ "sarah_chen_dec_17", "sarah_chen", "2026-12-17 18:00", "Condo court, Bukit Timah", "sarah_chen_thursdays" ],
+     [ "sarah_chen_dec_31", "sarah_chen", "2026-12-31 18:00", "Condo court, Bukit Timah", "sarah_chen_thursdays" ] ].each do |key, who, at, place, series| %>
+<%= key %>:
+  coach_profile: daniel
+  sport: tennis
+  learner: <%= who %>
+  payer: <%= who %>
+  recurring_series: <%= series %>
+  starts_at: <%= sgt.(at) %>
+  ends_at: <%= sgt.(at).+(3600) %>
+  location_name: <%= place %>
+  status: confirmed
+  created_via: series
+  rate_cents: 8000
+  cancellation_window_hours: 24
+<% end %>
+
+chloe_dec_19:
+  coach_profile: daniel
+  sport: tennis
+  learner: chloe
+  payer: lisa
+  recurring_series: chloe_saturdays
+  starts_at: <%= sgt.("2026-12-19 11:00") %>
+  ends_at: <%= sgt.("2026-12-19 12:00") %>
+  location_name: Condo court, East Coast
+  status: confirmed
+  created_via: series
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+chloe_jan_2:
+  coach_profile: daniel
+  sport: tennis
+  learner: chloe
+  payer: lisa
+  recurring_series: chloe_saturdays
+  starts_at: <%= sgt.("2027-01-02 11:00") %>
+  ends_at: <%= sgt.("2027-01-02 12:00") %>
+  location_name: Condo court, East Coast
+  status: confirmed
+  created_via: series
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+# November, the best month: 39 one-hour lessons (Mon-Thu, 5-9 pm) at S$80 and one 90-minute lesson (S$120), plus the 28 Nov package.
+<% [ 2, 3, 4, 5, 9, 10, 11, 12, 16, 17 ].each do |day| %>
+<% (17..(day == 17 ? 19 : 20)).each do |hour| %>
+nov_<%= day %>_<%= hour %>:
+  coach_profile: daniel
+  sport: tennis
+  learner: alex
+  payer: alex
+  starts_at: <%= sgt.(format("2026-11-%02d %02d:00", day, hour)) %>
+  ends_at: <%= sgt.(format("2026-11-%02d %02d:00", day, hour + 1)) %>
+  status: completed
+  created_via: chat_card
+  rate_cents: 8000
+  cancellation_window_hours: 24
+<% end %>
+<% end %>
+nov_7_ninety_minutes:
+  coach_profile: daniel
+  sport: tennis
+  learner: marcus
+  payer: marcus
+  starts_at: <%= sgt.("2026-11-07 07:00") %>
+  ends_at: <%= sgt.("2026-11-07 08:30") %>
+  status: completed
+  created_via: chat_card
+  rate_cents: 8000
+  cancellation_window_hours: 24
+
+# October: a smaller month, so "best month" has to pick the highest.
+<% [ 17, 18, 19 ].each do |hour| %>
+oct_5_<%= hour %>:
+  coach_profile: daniel
+  sport: tennis
+  learner: alex
+  payer: alex
+  starts_at: <%= sgt.(format("2026-10-05 %02d:00", hour)) %>
+  ends_at: <%= sgt.(format("2026-10-05 %02d:00", hour + 1)) %>
+  status: completed
+  created_via: chat_card
+  rate_cents: 8000
+  cancellation_window_hours: 24
+<% end %>
+
+# ---- Another coach, Mei Tan, with lessons of her own: Daniel's screens must never show these ----
+mei_nina_confirmed:
+  coach_profile: mei
+  sport: tennis
+  learner: nina
+  payer: nina
+  starts_at: <%= sgt.("2026-12-14 10:00") %>
+  ends_at: <%= sgt.("2026-12-14 11:00") %>
+  location_name: Bishan Tennis Courts
+  status: confirmed
+  created_via: student_booking
+  rate_cents: 9000
+  cancellation_window_hours: 24
+
+mei_nina_completed:
+  coach_profile: mei
+  sport: tennis
+  learner: nina
+  payer: nina
+  starts_at: <%= sgt.("2026-12-02 10:00") %>
+  ends_at: <%= sgt.("2026-12-02 11:00") %>
+  status: completed
+  created_via: student_booking
+  rate_cents: 9000
+  cancellation_window_hours: 24
+
+# Asks for the same hour as James Wu and Priya Lim, but from another coach: not "also requested".
+mei_nina_request:
+  coach_profile: mei
+  sport: tennis
+  learner: nina
+  payer: nina
+  starts_at: <%= sgt.("2026-12-15 18:00") %>
+  ends_at: <%= sgt.("2026-12-15 19:00") %>
+  location_name: Bishan Tennis Courts
+  status: waiting_for_coach
+  created_via: student_booking
+  rate_cents: 9000
+  cancellation_window_hours: 24

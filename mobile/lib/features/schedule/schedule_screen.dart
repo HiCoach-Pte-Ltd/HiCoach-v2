@@ -1,0 +1,299 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/tab_bar.dart';
+import 'day_view.dart';
+import 'lesson_list_view.dart';
+import 'requests_view.dart';
+import 'schedule_controller.dart';
+import 'week_view.dart';
+
+enum _Show { requests, upcoming, completed, cancelled }
+
+/// The coach's Schedule: Day or Week of upcoming lessons, the requests
+/// waiting, and the Completed and Cancelled lists
+/// (design/canvas/project/Schedule-week, Schedule-day and Requests).
+class ScheduleScreen extends ConsumerStatefulWidget {
+  const ScheduleScreen({super.key});
+
+  @override
+  ConsumerState<ScheduleScreen> createState() => _ScheduleScreenState();
+}
+
+class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
+  bool _dayView = false;
+  _Show _show = _Show.upcoming;
+
+  /// The day Day view shows; null means today.
+  DateTime? _picked;
+
+  void _openDay(DateTime day) => setState(() {
+    _picked = day;
+    _dayView = true;
+    _show = _Show.upcoming;
+  });
+
+  Future<void> _reload() async {
+    try {
+      switch (_show) {
+        case _Show.requests:
+          ref.invalidate(requestsProvider);
+          await ref.read(requestsProvider.future);
+        case _Show.upcoming:
+          ref.invalidate(scheduleProvider);
+          await ref.read(scheduleProvider.future);
+        case _Show.completed:
+          await _reloadList(LessonListKind.completed);
+        case _Show.cancelled:
+          await _reloadList(LessonListKind.cancelled);
+      }
+    } on Object {
+      // The screen shows the failure (or keeps what it had).
+    }
+  }
+
+  Future<void> _reloadList(LessonListKind kind) {
+    ref.invalidate(lessonListProvider(kind));
+    return ref.read(lessonListProvider(kind).future);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final today = sgDay(ref.watch(clockProvider)());
+    final waiting = ref.watch(requestsWaitingProvider);
+    final schedule = ref.watch(scheduleProvider);
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: Column(
+        children: [
+          _Header(
+            calendarConnected: schedule.value?.calendarConnected ?? false,
+            dayView: _dayView,
+            show: _show.index,
+            requestsWaiting: waiting,
+            onView: (day) => setState(() {
+              _dayView = day;
+              _show = _Show.upcoming;
+            }),
+            onShow: (i) => setState(() => _show = _Show.values[i]),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              color: c.emerald700,
+              backgroundColor: c.paper,
+              onRefresh: _reload,
+              child: _body(today),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: HcTabBar(
+        currentIndex: HcTabBar.scheduleIndex,
+        requestsWaiting: waiting,
+        onSelected: (i) => context.go(Routes.forTab(i)),
+      ),
+    );
+  }
+
+  Widget _body(DateTime today) {
+    switch (_show) {
+      case _Show.upcoming:
+        return _Loaded(
+          value: ref.watch(scheduleProvider),
+          failure: "Couldn't load your schedule.",
+          onRetry: () => ref.invalidate(scheduleProvider),
+          builder: (data) => _dayView
+              ? DayView(
+                  data: data,
+                  day: _picked ?? today,
+                  today: today,
+                  onPickDay: (d) => setState(() => _picked = d),
+                )
+              : WeekView(data: data, today: today, onPickDay: _openDay),
+        );
+      case _Show.requests:
+        return _Loaded(
+          value: ref.watch(requestsProvider),
+          failure: "Couldn't load your requests.",
+          onRetry: () => ref.invalidate(requestsProvider),
+          builder: (requests) => RequestsView(requests: requests),
+        );
+      case _Show.completed:
+        return _list(LessonListKind.completed);
+      case _Show.cancelled:
+        return _list(LessonListKind.cancelled);
+    }
+  }
+
+  Widget _list(LessonListKind kind) => _Loaded(
+    value: ref.watch(lessonListProvider(kind)),
+    failure: "Couldn't load your lessons.",
+    onRetry: () => ref.invalidate(lessonListProvider(kind)),
+    builder: (state) => LessonListView(
+      kind: kind,
+      state: state,
+      onMore: () => ref.read(lessonListProvider(kind).notifier).loadMore(),
+    ),
+  );
+}
+
+bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
+
+/// Shows [builder] once there is data; a spinner while loading (or while a 401
+/// is being handled by the session); a message and Try again on a failure.
+class _Loaded<T> extends StatelessWidget {
+  const _Loaded({
+    required this.value,
+    required this.failure,
+    required this.onRetry,
+    required this.builder,
+  });
+
+  final AsyncValue<T> value;
+  final String failure;
+  final VoidCallback onRetry;
+  final Widget Function(T data) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = value.value;
+    if (data != null) return builder(data);
+    if (value.hasError && !_isSignOut(value.error)) {
+      final c = context.colors;
+      return LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.all(HiCoachShape.margin),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    failure,
+                    textAlign: TextAlign.center,
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
+                  const SizedBox(height: HiCoachShape.space16),
+                  OutlinedButton(
+                    onPressed: onRetry,
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Center(
+      child: CircularProgressIndicator(color: context.colors.emerald500),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.calendarConnected,
+    required this.dayView,
+    required this.show,
+    required this.requestsWaiting,
+    required this.onView,
+    required this.onShow,
+  });
+
+  final bool calendarConnected;
+  final bool dayView;
+  final int show;
+  final int requestsWaiting;
+  final ValueChanged<bool> onView;
+  final ValueChanged<int> onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        MediaQuery.paddingOf(context).top + HiCoachShape.space16,
+        HiCoachShape.space20,
+        HiCoachShape.space12,
+      ),
+      child: Column(
+        spacing: HiCoachShape.space12,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Schedule',
+                        style: HiCoachText.title1.copyWith(color: c.ink),
+                      ),
+                    ),
+                    if (calendarConnected)
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.event_available_outlined,
+                            size: 16,
+                            color: c.grey,
+                          ),
+                          const SizedBox(width: HiCoachShape.space4),
+                          Flexible(
+                            child: Text(
+                              'Google Calendar connected',
+                              style: HiCoachText.caption.copyWith(
+                                color: c.grey,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: HiCoachShape.space12),
+              SizedBox(
+                width: 144,
+                child: HcSegmentedControl(
+                  segments: const [HcSegment('Day'), HcSegment('Week')],
+                  selectedIndex: dayView ? 0 : 1,
+                  onChanged: (i) => onView(i == 0),
+                ),
+              ),
+            ],
+          ),
+          HcSegmentedControl(
+            segments: [
+              HcSegment(
+                'Requests',
+                count: requestsWaiting > 0 ? requestsWaiting : null,
+              ),
+              const HcSegment('Upcoming'),
+              const HcSegment('Completed'),
+              const HcSegment('Cancelled'),
+            ],
+            selectedIndex: show,
+            onChanged: onShow,
+          ),
+        ],
+      ),
+    );
+  }
+}

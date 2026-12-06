@@ -21,11 +21,13 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/backend.yml"
+      - "docs/api/examples/**"
   push:
     branches: [main]
     paths:
       - "backend/**"
       - ".github/workflows/backend.yml"
+      - "docs/api/examples/**"
 
 # Least privilege: the jobs only need to read the code.
 permissions:
