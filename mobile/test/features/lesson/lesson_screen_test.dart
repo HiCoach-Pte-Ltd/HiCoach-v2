@@ -92,9 +92,9 @@ void main() {
     expect(find.text('Cancel'), findsNothing);
   });
 
-  // Message and Report weather open the placeholder for good (Report weather
-  // until Task 20). Reschedule is Task 17, Cancel and Give credit back 19.
-  for (final label in ['Message', 'Report weather']) {
+  // Message opens the placeholder until its journey is built. Reschedule is
+  // Task 17, Cancel and Give credit back 19, Report weather 20.
+  for (final label in ['Message']) {
     testPhone('$label opens the coming-later screen, and back returns', (
       t,
     ) async {

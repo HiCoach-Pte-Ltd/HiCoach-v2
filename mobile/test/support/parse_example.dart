@@ -7,6 +7,7 @@ import 'package:hi_coach/features/lesson/cancellation_preview.dart';
 import 'package:hi_coach/features/lesson/lesson_details.dart';
 import 'package:hi_coach/features/lesson/reschedule_options.dart';
 import 'package:hi_coach/features/lesson/skip_week_sheet.dart';
+import 'package:hi_coach/features/lesson/weather_options.dart';
 
 /// Reads `docs/api/examples/NAME.json`. Tests run from `mobile/`; CI checks out
 /// the whole repo, so the docs folder is one level up.
@@ -29,6 +30,8 @@ List<LessonCard> parseExample(String name, Object? json) {
     case 'coach_cancellation_preview':
       CancellationPreview.fromJson(body);
       return const [];
+    case 'coach_weather_options':
+      return [WeatherOptions.fromJson(body).lesson];
     case 'coach_series_week_skipped':
       SkippedWeek.fromJson(body);
       return const [];

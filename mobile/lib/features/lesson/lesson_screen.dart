@@ -23,6 +23,7 @@ import 'reschedule_options.dart' show isoDate;
 import 'series_scope_sheet.dart';
 import 'skip_week_sheet.dart';
 import 'until_picker_sheet.dart';
+import 'weather_sheet.dart';
 import 'waive_section.dart';
 
 /// What a lesson action says while its journey is built later. Keyed by the
@@ -30,7 +31,6 @@ import 'waive_section.dart';
 String lessonLaterMessage(String action) {
   final what = switch (action) {
     'message' => 'Messaging',
-    'report_weather' => 'Reporting weather',
     _ => 'This',
   };
   return '$what is coming in a later update.';
@@ -171,9 +171,11 @@ class _Body extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final cancellation = details.cancellation;
     final waivable = details.actions.contains(LessonAction.waive);
-    // The waiver of a charged cancellation, until something is given back.
-    final openWaiver = waivable && cancellation?.waiver?.currentMinutes == null
-        ? cancellation?.waiver
+    // The waiver of a charged cancellation or a weather report, until
+    // something is given back.
+    final waiver = cancellation?.waiver ?? details.weather?.waiver;
+    final openWaiver = waivable && waiver?.currentMinutes == null
+        ? waiver
         : null;
     // The person the lesson is for (who pays, else the learner), by first name.
     final student = _firstName(card.payerName ?? card.learnerName);
@@ -199,10 +201,10 @@ class _Body extends ConsumerWidget {
       // The destructive action goes last, whatever order the API lists them.
       actions: [
         for (final a in details.actions)
-          // A charged cancellation's waiver is on the screen itself, and
-          // "Change" sits on its waived line.
+          // A waiver (charged cancellation or weather) is on the screen
+          // itself, and "Change" sits on its waived line.
           if (a != LessonAction.cancel &&
-              !(a == LessonAction.waive && cancellation?.waiver != null))
+              !(a == LessonAction.waive && waiver != null))
             _action(context, a),
         if (details.actions.contains(LessonAction.cancel))
           _action(context, LessonAction.cancel),
@@ -265,8 +267,7 @@ class _Body extends ConsumerWidget {
       icon: icon,
       label: label,
       danger: a == LessonAction.cancel,
-      // Until the journeys land (Tasks 19, 20) the other actions open the
-      // coming-later screen. `push`, so Back returns to the lesson.
+      // Message opens the coming-later screen until its journey is built. `push`, so Back returns to the lesson.
       onTap: switch (a) {
         LessonAction.reschedule => () => _reschedule(context),
         LessonAction.skipWeek => () => showSkipWeekSheet(
@@ -274,10 +275,7 @@ class _Body extends ConsumerWidget {
           details: details,
         ),
         LessonAction.cancel => () => _cancel(context),
-        LessonAction.waive when _waiver != null => () => _changeWaiver(
-          context,
-          _firstName(details.card.payerName ?? details.card.learnerName),
-        ),
+        LessonAction.reportWeather => () => showWeatherSheet(context, details),
         _ => () => context.push(Routes.lessonLater(details.card.id, a.wire)),
       },
     );

@@ -21,6 +21,8 @@ TestApp lessonApp(
   ResponseBody Function(RequestOptions)? previewReply,
   ResponseBody Function(RequestOptions)? cancelReply,
   ResponseBody Function(RequestOptions)? waiverReply,
+  ResponseBody Function(RequestOptions)? weatherOptionsReply,
+  ResponseBody Function(RequestOptions)? weatherReportReply,
 }) => TestApp(
   token: 'tok',
   now: saturdayMorning,
@@ -38,6 +40,16 @@ TestApp lessonApp(
     if (o.path.endsWith('/cancellation') && o.method == 'POST') {
       return cancelReply != null
           ? cancelReply(o)
+          : errorReply(404, 'not_found');
+    }
+    if (o.path.endsWith('/weather_options') && o.method == 'GET') {
+      return weatherOptionsReply != null
+          ? weatherOptionsReply(o)
+          : jsonReply(200, example('coach_weather_options'));
+    }
+    if (o.path.endsWith('/weather_report') && o.method == 'POST') {
+      return weatherReportReply != null
+          ? weatherReportReply(o)
           : errorReply(404, 'not_found');
     }
     if (o.path.endsWith('/waiver') && o.method == 'POST') {
@@ -84,6 +96,8 @@ Future<TestApp> pumpLesson(
   ResponseBody Function(RequestOptions)? previewReply,
   ResponseBody Function(RequestOptions)? cancelReply,
   ResponseBody Function(RequestOptions)? waiverReply,
+  ResponseBody Function(RequestOptions)? weatherOptionsReply,
+  ResponseBody Function(RequestOptions)? weatherReportReply,
 }) async {
   final body = _example(example);
   change?.call(body);
@@ -97,6 +111,8 @@ Future<TestApp> pumpLesson(
     previewReply: previewReply,
     cancelReply: cancelReply,
     waiverReply: waiverReply,
+    weatherOptionsReply: weatherOptionsReply,
+    weatherReportReply: weatherReportReply,
   );
   await app.pump(t);
   final id = (body['lesson'] as Map)['id'] as String;
