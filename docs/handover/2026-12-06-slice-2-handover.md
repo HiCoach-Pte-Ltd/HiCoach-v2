@@ -7,7 +7,7 @@ detail. Everything below was true at about 3:00 am Singapore time on Mon 7 Dec 2
 ## 0. Start here
 
 1. `git fetch && git checkout feature/slice-2-coach-journeys`. Slice 1 (pull request #28) is merged
-   into `main`; slice 2 has no pull request yet. Open it as a draft once this hand-over is pushed.
+   into `main`; slice 2 is draft pull request #29 (final review done and fixed). Joshua merges.
 2. Set up the tools (section 4) and check both gates are green before changing anything.
 3. The Android emulator walk is still owed (section 3.3). Nobody has tapped through slice 2 on a phone.
 4. Then Joshua's questions (section 6), and the next slice (section 9).
@@ -401,8 +401,8 @@ This slice decides and records; these slices make it real:
 
 ## 9. What's next
 
-1. Push this commit; open the slice 2 pull request as a draft; a final whole-branch review on the most
-   capable model, one fix wave, then mark it ready. Joshua merges; never merge yourself.
+1. Done: draft pull request #29 is open, and the final whole-branch review and its one fix wave are done.
+   Joshua marks it ready and merges; never merge yourself.
 2. The emulator walk (section 3.3).
 3. Joshua's answers to section 6, each built as a small, reviewed task.
 4. Design follow-ups: the Declined chip; the Reschedule-accepted lines; the undrawn screens listed in
