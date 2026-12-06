@@ -271,6 +271,12 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   to add later, or the board to change: Joshua). **Task 16:** the request card's `Semantics` lacks `button: true`;
   `_SoonButton` swallows taps with a `GestureDetector` until the buttons go live. Minor, later: `cancelled_by` and
   `reason` aren't strict enums; the proposal card styles lines by position.
+- Task 16 (afaa283; 220 mobile tests; approved). Accept and Decline are live on Requests. Undrawn snackbar copy to
+  confirm with Joshua: several names "Priya Lim and Marcus Tan were told the time is taken."; several skipped weeks
+  "Every Wed confirmed. Wed 23 Dec and Wed 30 Dec are skipped: you already have lessons then."; no skipped weeks
+  "Every Wed confirmed."; accepting a reschedule "Lesson moved."; declining one "Declined. Alex Tan is told the
+  lesson stays as booked." (a student's series change uses the same). Minor, later: a failed answer doesn't refresh the
+  tab badge.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
