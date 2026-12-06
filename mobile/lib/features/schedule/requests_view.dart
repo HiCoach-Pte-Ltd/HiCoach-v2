@@ -323,22 +323,28 @@ class _SoonButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
-      button: true,
-      enabled: false,
-      label: '$label, Coming soon',
-      excludeSemantics: true,
-      child: OutlinedButton(
-        onPressed: null,
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(
-            horizontal: HiCoachShape.space12,
-            vertical: HiCoachShape.space12,
+    // Absorbs the tap: a button that is off does nothing, and must not pass
+    // the tap on to the card behind it (which opens the lesson).
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {},
+      child: Semantics(
+        button: true,
+        enabled: false,
+        label: '$label, Coming soon',
+        excludeSemantics: true,
+        child: OutlinedButton(
+          onPressed: null,
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HiCoachShape.space12,
+              vertical: HiCoachShape.space12,
+            ),
+            side: BorderSide(color: accept ? c.emerald700 : c.line),
+            disabledForegroundColor: accept ? c.emerald800 : c.grey,
           ),
-          side: BorderSide(color: accept ? c.emerald700 : c.line),
-          disabledForegroundColor: accept ? c.emerald800 : c.grey,
+          child: Text(label, textAlign: TextAlign.center),
         ),
-        child: Text(label, textAlign: TextAlign.center),
       ),
     );
   }

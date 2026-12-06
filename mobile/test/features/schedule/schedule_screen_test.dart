@@ -180,11 +180,13 @@ void main() {
       expect(semantic('Accept, Coming soon'), findsNWidgets(3));
       expect(semantic('Accept every Wed, Coming soon'), findsOneWidget);
       expect(semantic('Decline, Coming soon'), findsNWidgets(4));
-      // Tapping a button that is off falls through to its card, which opens
-      // the lesson (a GET); nothing is sent to answer the request.
+      // A button that is off does nothing: no request, and still on Requests.
+      final before = app.adapter.requests.length;
       await t.tap(find.text('Decline').first, warnIfMissed: false);
+      await t.tap(find.text('Accept').first, warnIfMissed: false);
       await t.pumpAndSettle();
-      expect(app.adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+      expect(app.adapter.requests.length, before);
+      expect(find.text('Decline'), findsNWidgets(4));
       handle.dispose();
     });
 
