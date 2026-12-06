@@ -7,8 +7,9 @@ module Copy
   REFUSALS = {
     "invalid_date" => "That date isn't one of the series' weeks.",
     "invalid_reason" => "That isn't a reason a lesson can be cancelled for.",
-    "not_skippable" => "That week can't be skipped: it has started, it's already skipped, or the series has ended.",
-    "not_found" => "That lesson isn't in your schedule."
+    "not_skippable" => "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the series isn't running.",
+    "not_found" => "That lesson isn't in your schedule.",
+    "series_not_found" => "That series isn't in your schedule."
   }.freeze
 
   def self.refusal(code)

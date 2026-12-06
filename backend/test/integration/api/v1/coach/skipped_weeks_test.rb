@@ -40,7 +40,7 @@ class CoachSkippedWeeksApiTest < ActionDispatch::IntegrationTest
   test "another coach's series, or an id that is no series, is not found" do
     skip_week(:ravi_mondays, "2027-01-18", as: :other_coach)
     assert_response :not_found
-    assert_equal "not_found", error_code
+    assert_equal [ "not_found", "That series isn't in your schedule." ], response.parsed_body["error"].values_at("code", "message")
     refute SeriesWeek.exists?(usual_starts_at: t("2027-01-18 19:00"))
     [ "6f1c2b9e-0000-4000-8000-000000000000", "not-a-uuid" ].each do |id|
       skip_week(id, "2027-01-18")

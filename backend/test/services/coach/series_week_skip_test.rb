@@ -51,7 +51,8 @@ module Coach
     test "the payer is told the week's time" do
       skip(chloe, "2026-12-19")
       n = Notification.find_by!(user: users(:lisa), kind: "week_skipped")
-      assert_equal [ chloe, "2026-12-19T11:00:00+08:00" ], [ n.recurring_series, n.data["starts_at"] ]
+      assert_equal [ chloe, "2026-12-19T11:00:00+08:00", "coach", "2026-12-19" ],
+                   [ n.recurring_series, n.data["starts_at"], n.data["reason"], n.data["usual_date"] ]
     end
 
     test "test_second_call_changes_nothing" do
@@ -86,7 +87,8 @@ module Coach
     end
 
     test "refusals have their sentences" do
-      assert_equal Copy.refusal("not_skippable"), refusal(chloe, "2026-12-05").message
+      assert_equal "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the series isn't running.",
+                   refusal(chloe, "2026-12-05").message
       assert_equal Copy.refusal("invalid_date"), refusal(ravi, "2027-01-19").message
     end
   end

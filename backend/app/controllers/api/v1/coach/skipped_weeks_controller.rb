@@ -6,7 +6,7 @@ module Api
       class SkippedWeeksController < CoachController
         def create
           series = RecurringSeries.find_by(id: params[:series_id], coach_profile: coach_profile)
-          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless series
+          return render_error(:not_found, "not_found", Copy.refusal("series_not_found")) unless series
 
           render json: ::Coach::SeriesWeekSkip.new(coach_profile, series, date: params.require(:date), now: Time.current).call,
                  status: :created

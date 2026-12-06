@@ -34,7 +34,8 @@ module Series
       one_off = create_confirmed(learner: :marcus, starts_at: t("2027-01-11 19:00"), ends_at: t("2027-01-11 20:00"))
       Extend.new(ravi, now: t("2026-12-15 03:17")).call
       assert SeriesWeek.exists?(usual_starts_at: t("2027-01-11 19:00"), status: "skipped", reason: "taken")
-      assert Notification.exists?(user: users(:ravi_nair), kind: "week_skipped")
+      n = Notification.find_by!(user: users(:ravi_nair), kind: "week_skipped")
+      assert_equal [ "taken", "2027-01-11" ], n.data.values_at("reason", "usual_date")
       assert_equal "confirmed", one_off.reload.status
     end
 
@@ -57,6 +58,8 @@ module Series
                              starts_on: Date.new(2027, 1, 11), ends_on: Date.new(2027, 1, 11))
       assert_empty Extend.new(ravi, now: t("2026-12-15 03:17")).call
       assert_equal 2, SeriesWeek.where(recurring_series: ravi, status: "skipped", reason: "student_holiday").count
+      assert_equal [ [ "student_holiday", "2027-01-04" ], [ "student_holiday", "2027-01-11" ] ],
+                   Notification.where(kind: "week_skipped").map { _1.data.values_at("reason", "usual_date") }.sort
     end
 
     test "another coach's holiday for the student does not skip the week" do

@@ -17,7 +17,8 @@ module Series
       SkipWeek.call(chloe, usual_starts_at: t("2026-12-19 11:00"), reason: "taken", now: now)
       n = Notification.find_by!(user: users(:lisa), kind: "week_skipped")
       assert_equal [ lessons(:chloe_dec_19), chloe ], [ n.lesson, n.recurring_series ]
-      assert_equal({ "date" => "2026-12-19", "starts_at" => "2026-12-19T11:00:00+08:00", "ends_at" => "2026-12-19T12:00:00+08:00" }, n.data)
+      assert_equal({ "date" => "2026-12-19", "starts_at" => "2026-12-19T11:00:00+08:00", "ends_at" => "2026-12-19T12:00:00+08:00",
+                     "reason" => "taken", "usual_date" => "2026-12-19" }, n.data)
     end
 
     test "a week not created yet is recorded, and its shifted time is the one the payer is told" do
@@ -26,7 +27,27 @@ module Series
         SkipWeek.call(chloe, usual_starts_at: t("2027-01-16 11:00"), reason: "taken", now: now)
       end
       assert SeriesWeek.exists?(recurring_series: chloe, usual_starts_at: t("2027-01-16 11:00"), status: "skipped", lesson_id: nil)
-      assert_equal "2027-01-17T09:00:00+08:00", Notification.find_by!(kind: "week_skipped").data["starts_at"]
+      data = Notification.find_by!(kind: "week_skipped").data
+      assert_equal [ "2027-01-17", "2027-01-17T09:00:00+08:00", "2027-01-16" ], data.values_at("date", "starts_at", "usual_date")
+    end
+
+    def waiting_reschedule(lesson)
+      RescheduleRequest.create!(lesson: lesson, requested_by: lesson.payer, scope: "this_lesson",
+                                new_starts_at: lesson.starts_at + 1.day, new_ends_at: lesson.ends_at + 1.day)
+    end
+
+    test "a cancelled lesson's waiting reschedule request lapses; an answered one stays as it was" do
+      waiting = waiting_reschedule(lessons(:chloe_dec_19))
+      answered = waiting_reschedule(lessons(:chloe_dec_19)).tap { _1.update!(status: "declined") }
+      SkipWeek.call(chloe, usual_starts_at: t("2026-12-19 11:00"), reason: "taken", now: now)
+      assert_equal [ "lapsed", "declined" ], [ waiting.reload.status, answered.reload.status ]
+    end
+
+    test "a coach holiday's skip lapses the waiting reschedule request too" do
+      waiting = waiting_reschedule(lessons(:chloe_dec_19))
+      holiday = CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: Date.new(2026, 12, 19), ends_on: Date.new(2026, 12, 19), set_at: now)
+      SkipWeek.call(chloe, usual_starts_at: t("2026-12-19 11:00"), reason: "holiday", holiday: holiday, now: now)
+      assert_equal "lapsed", waiting.reload.status
     end
 
     test "a coach holiday cancels the lesson as coach_holiday and leaves telling the student to the holiday" do

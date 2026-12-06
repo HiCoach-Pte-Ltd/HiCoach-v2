@@ -4,8 +4,9 @@ module Series
   module SkipWeek
     # Records the skipped week. When that week's lesson exists and is still open, it is cancelled:
     # week_skipped (free, reserved credits back), or coach_holiday when a coach holiday skips it. The
-    # payer is told the week's time (week_skipped), except for a coach holiday, which tells each payer
-    # once itself. A cancellation that gives the coach a penalty point (a coach holiday less than 24
+    # payer is told the week's time, the skip's reason and the week's usual date (week_skipped), except
+    # for a coach holiday, which tells each payer once itself. A cancelled lesson's waiting reschedule
+    # request lapses. A cancellation that gives the coach a penalty point (a coach holiday less than 24
     # hours before the lesson) records it. Skipping a week already skipped changes nothing.
     def self.call(series, usual_starts_at:, reason:, holiday: nil, now:)
       CoachLock.with(series.coach_profile) do
@@ -25,7 +26,8 @@ module Series
         unless holiday
           Notify.record(user: series.payer, kind: "week_skipped", lesson: lesson, series: series,
                         data: { date: occurrence.starts_at.to_date.iso8601, starts_at: occurrence.starts_at.iso8601,
-                                ends_at: occurrence.ends_at.iso8601 })
+                                ends_at: occurrence.ends_at.iso8601, reason: reason,
+                                usual_date: occurrence.usual_starts_at.to_date.iso8601 })
         end
         week
       end
@@ -37,6 +39,7 @@ module Series
       Cancellation.create!(lesson: lesson, reason: decision.reason, inside_window: decision.inside_window, cancelled_at: now,
                            coach_holiday: holiday, cancelled_by: holiday && lesson.coach_profile.user)
       lesson.update!(status: "cancelled")
+      lesson.reschedule_requests.where(status: "waiting").update_all(status: "lapsed", updated_at: now)
       return unless decision.penalty_reason
 
       PenaltyPoint.create!(coach_profile: lesson.coach_profile, lesson: lesson, reason: decision.penalty_reason, given_at: now)
