@@ -9,6 +9,7 @@ class RecurringSeries < ApplicationRecord
   has_many :lessons, dependent: :nullify
   has_many :series_periods, dependent: :destroy
   has_many :series_weeks, dependent: :destroy
+  has_many :notifications, dependent: :nullify
 
   validates :weekday, inclusion: { in: 1..7 }
   validates :start_minute, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than: 1440 }

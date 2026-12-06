@@ -1,0 +1,83 @@
+module Series
+  # Series lessons are created 4 weeks ahead: every occurrence of an active series starting before
+  # 00:00 Singapore time on today + 28 days exists as a lesson or a skipped week. A week with no
+  # lesson is skipped when a coach holiday covers it (holiday), when a student holiday of the learner
+  # covers it (student_holiday: the student's own, or one this coach set), or when a confirmed or
+  # waiting-for-student lesson takes its time (taken: a one-off confirmed before the series existed);
+  # otherwise its lesson is created. Weeks already started are left alone. Idempotent; never a second
+  # lesson for a week.
+  class Extend
+    AHEAD_DAYS = 28
+
+    def initialize(series, now:)
+      @series = series
+      @now = now
+    end
+
+    # The lessons created.
+    def call
+      CoachLock.with(@series.coach_profile) do
+        @series.reload
+        next [] unless @series.status == "active"
+
+        today = @now.in_time_zone.to_date
+        occurrences = Occurrences.new(@series)
+        made = occurrences.between(@now, (today + AHEAD_DAYS).in_time_zone).filter_map do |occurrence|
+          next if occurrence.status == "skipped" || occurrences.lesson_for(occurrence)
+
+          create_or_skip(occurrence)
+        end
+        last_day = today + AHEAD_DAYS - 1
+        @series.update!(lessons_created_until: last_day) if @series.lessons_created_until.nil? || @series.lessons_created_until < last_day
+        made
+      end
+    end
+
+    private
+
+    # The lesson created, or nil when the week is skipped.
+    def create_or_skip(occurrence)
+      date = occurrence.starts_at.to_date
+      reason, holiday =
+        if (holiday = coach_holiday_on(date)) then [ "holiday", holiday ]
+        elsif student_holiday_on?(date) then [ "student_holiday" ]
+        elsif taken?(occurrence) then [ "taken" ]
+        end
+      return create_lesson(occurrence) unless reason
+
+      SkipWeek.call(@series, usual_starts_at: occurrence.usual_starts_at, reason: reason, holiday: holiday, now: @now)
+      nil
+    end
+
+    def coach_holiday_on(date)
+      CoachHoliday.where(coach_profile_id: @series.coach_profile_id).where("starts_on <= :d AND ends_on >= :d", d: date).first
+    end
+
+    # The learner's own holiday covers every coach; one a coach set covers only that coach.
+    def student_holiday_on?(date)
+      StudentHoliday.where(learner_id: @series.learner_id)
+                    .where("coach_profile_id IS NULL OR coach_profile_id = ?", @series.coach_profile_id)
+                    .where("starts_on <= :d AND ends_on >= :d", d: date).exists?
+    end
+
+    def taken?(occurrence)
+      Lesson.where(coach_profile_id: @series.coach_profile_id, status: %w[confirmed waiting_for_student])
+            .where("starts_at < ? AND ends_at > ?", occurrence.ends_at, occurrence.starts_at)
+            .any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, occurrence.starts_at, occurrence.ends_at) }
+    end
+
+    def create_lesson(occurrence)
+      lesson = Lesson.create!(
+        coach_profile_id: @series.coach_profile_id, sport_id: @series.sport_id, learner_id: @series.learner_id,
+        payer_id: @series.payer_id, recurring_series: @series, starts_at: occurrence.starts_at, ends_at: occurrence.ends_at,
+        location_name: @series.location_name, court_booker: @series.court_booker, title: @series.title,
+        status: "confirmed", created_via: "series", rate_cents: @series.rate_cents,
+        cancellation_window_hours: @series.cancellation_window_hours, reserved_credit_minutes: @series.reserved_credit_minutes
+      )
+      if occurrence.status == "moved"
+        SeriesWeek.find_by!(recurring_series: @series, usual_starts_at: occurrence.usual_starts_at).update!(lesson: lesson)
+      end
+      lesson
+    end
+  end
+end

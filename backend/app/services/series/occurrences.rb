@@ -1,0 +1,104 @@
+module Series
+  # A series' weekly lessons, worked out rather than stored: the usual weekday and time from
+  # starts_on; then the latest SeriesPeriod covering the usual date shifts it by its offset; then a
+  # SeriesWeek (keyed by the usual start) skips that week or moves it to its own time. Works for
+  # waiting and active series, any number of weeks ahead.
+  class Occurrences
+    # usual_starts_at: the week's usual start, which it is known by. status: normal (at the usual
+    # time, or shifted by a period), moved or skipped (starts_at is then the time it would have had).
+    Occurrence = Data.define(:usual_starts_at, :starts_at, :ends_at, :status)
+
+    def initialize(series)
+      @series = series
+    end
+
+    # The occurrences that start at or after from_time and before to_time, earliest first.
+    def between(from_time, to_time)
+      margin = max_shift_days + 1
+      first = [ from_time.in_time_zone.to_date - margin, first_usual_date ].max
+      last = to_time.in_time_zone.to_date + margin
+      return [] if first > last
+
+      offset = (first - first_usual_date) % 7
+      first += (7 - offset) % 7
+      (first..last).step(7)
+                   .map { occurrence_on(_1) }
+                   .select { _1.starts_at >= from_time && _1.starts_at < to_time }
+                   .sort_by(&:starts_at)
+    end
+
+    # The occurrence that shares at least a minute with the time (Overlap), or nil. A week that still
+    # happens comes before a skipped one.
+    def at(starts_at, ends_at)
+      between(starts_at - 1.day, ends_at)
+        .select { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
+        .min_by { _1.status == "skipped" ? 1 : 0 }
+    end
+
+    # The occurrence known by this usual start, or nil when it is not one of the series' weeks.
+    def for_usual(usual_starts_at)
+      date = usual_starts_at.in_time_zone.to_date
+      return if date < first_usual_date || (date - first_usual_date) % 7 != 0
+
+      occurrence = occurrence_on(date)
+      occurrence if occurrence.usual_starts_at == usual_starts_at
+    end
+
+    # The series lesson made for this week, in any status, or nil: the one its week change names,
+    # else the one at the week's time, or first booked at it, or at its usual time.
+    def lesson_for(occurrence)
+      week = weeks[occurrence.usual_starts_at]
+      return week.lesson if week&.lesson
+
+      times = [ occurrence.starts_at, occurrence.usual_starts_at ]
+      lessons.find { times.include?(_1.starts_at) || times.include?(_1.original_starts_at) }
+    end
+
+    private
+
+    def occurrence_on(date)
+      usual = date.in_time_zone + @series.start_minute.minutes
+      starts_at = usual + period_offset(date).minutes
+      week = weeks[usual]
+
+      if week&.status == "moved"
+        Occurrence.new(usual_starts_at: usual, starts_at: week.starts_at, ends_at: week.ends_at, status: "moved")
+      else
+        Occurrence.new(usual_starts_at: usual, starts_at: starts_at, ends_at: starts_at + @series.duration_minutes.minutes,
+                       status: week ? "skipped" : "normal")
+      end
+    end
+
+    # The latest period covering the usual date wins.
+    def period_offset(date)
+      period = periods.reverse.find { _1.from_on <= date && (_1.until_on.nil? || date <= _1.until_on) }
+      period ? period.offset_minutes : 0
+    end
+
+    # The first usual date: starts_on, or the first of the series' weekday after it.
+    def first_usual_date
+      @first_usual_date ||= @series.starts_on + ((@series.weekday - @series.starts_on.cwday) % 7)
+    end
+
+    # How many days a period or a moved week can take an occurrence from its usual date.
+    def max_shift_days
+      @max_shift_days ||= begin
+        minutes = periods.map { _1.offset_minutes.abs } +
+                  weeks.values.select { _1.status == "moved" }.map { ((_1.starts_at - _1.usual_starts_at) / 60).abs }
+        (minutes.max.to_i / 1440.0).ceil
+      end
+    end
+
+    def periods
+      @periods ||= @series.series_periods.order(:created_at, :id).to_a
+    end
+
+    def weeks
+      @weeks ||= @series.series_weeks.includes(:lesson).index_by(&:usual_starts_at)
+    end
+
+    def lessons
+      @lessons ||= @series.lessons.to_a
+    end
+  end
+end

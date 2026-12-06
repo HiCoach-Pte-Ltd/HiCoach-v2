@@ -1,0 +1,42 @@
+module Series
+  # A series week that can't happen at its time is skipped (spec, decided 6 Dec 2026): not charged,
+  # no credit used, and the student is told and can pick another time for that week.
+  module SkipWeek
+    # Records the skipped week. When that week's lesson exists and is still open, it is cancelled:
+    # week_skipped (free, reserved credits back), or coach_holiday when a coach holiday skips it. The
+    # payer is told the week's time (week_skipped), except for a coach holiday, which tells each payer
+    # once itself. Skipping a week already skipped changes nothing.
+    def self.call(series, usual_starts_at:, reason:, holiday: nil, now:)
+      CoachLock.with(series.coach_profile) do
+        occurrences = Occurrences.new(series)
+        occurrence = occurrences.for_usual(usual_starts_at)
+        raise ArgumentError, "#{usual_starts_at} is not a week of the series" unless occurrence
+
+        week = SeriesWeek.find_or_initialize_by(recurring_series: series, usual_starts_at: occurrence.usual_starts_at)
+        next week if week.persisted? && week.status == "skipped"
+
+        lesson = occurrences.lesson_for(occurrence)
+        lesson = nil unless lesson && Lesson::OPEN_STATUSES.include?(lesson.status)
+        cancel(lesson, holiday: holiday, now: now) if lesson
+
+        week.update!(status: "skipped", reason: reason, starts_at: nil, ends_at: nil,
+                     lesson: lesson || week.lesson, coach_holiday: holiday)
+        unless holiday
+          Notify.record(user: series.payer, kind: "week_skipped", lesson: lesson, series: series,
+                        data: { date: occurrence.starts_at.to_date.iso8601, starts_at: occurrence.starts_at.iso8601,
+                                ends_at: occurrence.ends_at.iso8601 })
+        end
+        week
+      end
+    end
+
+    def self.cancel(lesson, holiday:, now:)
+      kind = holiday ? "coach_holiday" : "week_skipped"
+      decision = Cancellations::Rules.decide(lesson: lesson, kind: kind, now: now, set_at: holiday&.set_at || now)
+      Cancellation.create!(lesson: lesson, reason: decision.reason, inside_window: decision.inside_window, cancelled_at: now,
+                           coach_holiday: holiday, cancelled_by: holiday && lesson.coach_profile.user)
+      lesson.update!(status: "cancelled")
+    end
+    private_class_method :cancel
+  end
+end
