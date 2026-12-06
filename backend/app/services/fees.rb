@@ -1,7 +1,7 @@
 # What a payment costs and what the coach receives. Integer cents only. The one place these rules live.
 #
 # Every method takes the amount due in cents (0 or more):
-# - S$0 due: nothing is charged, so there is no fee (a lesson fully covered by credits or a free lesson).
+# - S$0 due: nothing is charged, so there is no fee (a lesson fully covered by credits or a 100% promo code).
 # - 1 to 103 cents due: the charge is raised to the S$1.04 minimum, so the fee (S$1 flat plus 3.4%
 #   rounded up to the cent, on the charge) is never larger than the charge. At S$1.04 it is all of it.
 module Fees

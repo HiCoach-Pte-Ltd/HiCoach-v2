@@ -427,6 +427,28 @@ void main() {
       expect(find.text('Something went wrong. Try again.'), findsOneWidget);
     });
 
+    testOn(
+      TargetPlatform.iOS,
+      'an expired Google token goes back to Sign in with the Google message',
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => errorReply(401, 'invalid_token')),
+        );
+        await openPasswordScreen(t, app);
+        await enterPassword(t, 'correct-horse');
+        await t.tap(find.text('Continue'));
+        await t.pumpAndSettle();
+
+        expect(find.text('Enter your HiCoach password'), findsNothing);
+        expect(find.text('Continue with Google'), findsOneWidget);
+        expect(
+          find.text("Google sign-in didn't work. Try again."),
+          findsOneWidget,
+        );
+        expect(await app.tokens.read(), isNull);
+      },
+    );
+
     testOn(TargetPlatform.iOS, 'Continue is disabled while sending', (t) async {
       final answer = Completer<ResponseBody>();
       final app = TestApp(reply: googleReply(() => answer.future));

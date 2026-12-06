@@ -62,4 +62,37 @@ void main() {
     );
     expect(app.container.read(sessionControllerProvider), isA<SignedIn>());
   });
+
+  testWidgets(
+    'the Google password screen with no pending sign-in shows Sign in',
+    (t) async {
+      final app = TestApp(reply: (o) => _meAs(o, ['coach']));
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.signInGooglePassword);
+      await t.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Enter your HiCoach password'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a signed-in person sent to the Google password screen goes Home',
+    (t) async {
+      final app = TestApp(token: 'tok', reply: (o) => _meAs(o, ['coach']));
+      await app.pump(t);
+      app.container
+          .read(routerProvider)
+          .go(
+            Routes.signInGooglePassword,
+            extra: const GooglePasswordNeeded(
+              email: 'daniel@example.sg',
+              idToken: 'google-id-token',
+            ),
+          );
+      await t.pumpAndSettle();
+      expect(find.text('Enter your HiCoach password'), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+      expect(app.container.read(routerProvider).state.uri.path, Routes.home);
+    },
+  );
 }

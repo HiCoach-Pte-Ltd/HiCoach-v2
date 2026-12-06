@@ -29,7 +29,7 @@ module Identity
       resolve(:google_uid, claims[:uid], claims[:email], claims[:name]) do |user|
         next if google_vouches?(claims[:email], claims[:hd])
         raise SignInAnotherWay if user.encrypted_password.blank?
-        raise PasswordNeeded, user.email if password.nil?
+        raise PasswordNeeded, user.email if password.blank?
         # The same check, and the same answer, as an email-and-password sign-in.
         raise WrongPassword unless PasswordLogin.call(email: user.email, password: password) == user
       end

@@ -82,7 +82,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       _message = message;
     });
     if (passwordNeeded != null) {
-      await context.push(Routes.signInGooglePassword, extra: passwordNeeded);
+      final googleRefused = await context.push<bool>(
+        Routes.signInGooglePassword,
+        extra: passwordNeeded,
+      );
+      if (googleRefused == true && mounted) {
+        setState(() => _message = "$name sign-in didn't work. Try again.");
+      }
     }
   }
 

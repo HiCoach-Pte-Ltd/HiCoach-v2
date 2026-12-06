@@ -32,6 +32,10 @@ class Identity::GoogleTokenTest < ActiveSupport::TestCase
     assert_equal "example.sg", verify(token("email" => "a@example.sg", "hd" => "example.sg"))[:hd]
   end
 
+  test "an empty hd claim comes back as nil" do
+    assert_nil verify(token("hd" => ""))[:hd]
+  end
+
   test "rejects a token whose audience is not in GOOGLE_CLIENT_IDS" do
     assert_raises(Identity::InvalidToken) { verify(token("aud" => "someone-else.apps.googleusercontent.com")) }
   end

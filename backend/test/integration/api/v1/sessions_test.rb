@@ -170,6 +170,23 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_nil users(:daniel).reload.google_uid
   end
 
+  test "only gmail.com and googlemail.com themselves count as Gmail" do
+    %w[daniel@evilgmail.com daniel@gmail.com.evil.org daniel@mail.gmail.com daniel@gmail.com.].each_with_index do |email, i|
+      users(:daniel).update!(email: email)
+      google_sign_in(uid: "g-#{i}", email: email)
+      assert_response :conflict, email
+      assert_equal "password_needed", response.parsed_body.dig("error", "code"), email
+      assert_nil users(:daniel).reload.google_uid, email
+    end
+  end
+
+  test "a blank password counts as no password" do
+    google_sign_in({ uid: "g-2", email: "daniel@example.sg" }, password: "")
+    assert_response :conflict
+    assert_equal "password_needed", response.parsed_body.dig("error", "code")
+    assert_nil users(:daniel).reload.google_uid
+  end
+
   test "with the right password the Google sign-in is linked and signs in" do
     google_sign_in({ uid: "g-2", email: "daniel@example.sg" }, password: "correct-horse")
     assert_signed_in_as users(:daniel)

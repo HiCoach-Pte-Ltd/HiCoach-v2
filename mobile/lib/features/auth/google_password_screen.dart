@@ -11,6 +11,8 @@ import '../../core/widgets/hc_text_field.dart';
 
 /// Google sign-in matched an existing login that Google does not vouch for:
 /// the person enters that login's password once to link Google to it.
+/// Pops with `true` when the Google token itself was refused (e.g. it
+/// expired): the Google sign-in has to start again from Sign in.
 class GooglePasswordScreen extends ConsumerStatefulWidget {
   const GooglePasswordScreen({super.key, required this.pending});
 
@@ -46,6 +48,10 @@ class _GooglePasswordScreenState extends ConsumerState<GooglePasswordScreen> {
           .read(sessionControllerProvider.notifier)
           .linkGoogleWithPassword(widget.pending.idToken, _password.text);
     } on ApiError catch (e) {
+      if (e.code == 'invalid_token') {
+        if (mounted) context.pop(true);
+        return;
+      }
       error = switch (e.code) {
         // The same line as a wrong password on the email sign-in screen.
         'invalid_login' => "That email and password don't match.",

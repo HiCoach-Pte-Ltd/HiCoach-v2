@@ -58,7 +58,7 @@ Body: `{"id_token": "<Google ID token>", "password": "<optional>"}`
 When no login has this Google account yet but an existing login has its email, Google is linked to that login (the same user from then on) only when Google vouches for the inbox: a `gmail.com` or `googlemail.com` address (any case), or a Google Workspace account (the token has an `hd` claim). Otherwise:
 
 - the existing login has no password (made with Apple): `409 sign_in_another_way`; nothing is linked, and the person signs in the way they did before;
-- no `password` sent: `409` with the account's email inside `error`; nothing is linked:
+- no `password` sent (or an empty one): `409` with the account's email inside `error`; nothing is linked:
 
   ```json
   { "error": { "code": "password_needed", "message": "This email already has a HiCoach account. Enter its password once to sign in with Google from now on.", "email": "daniel@example.sg" } }
