@@ -11,16 +11,18 @@ module Coach
       @now = now
     end
 
-    # {reason:, scope:, lessons_count:, outcome: [String]}
+    # {reason:, scope:, lessons_count:, note_needed:, outcome: [String]}. reason is nil for a lesson link
+    # being withdrawn; note_needed says the coach must type a reason (Other).
     def call
-      kind = Lessons::CancelByCoach.kind_for(@reason)
       Lessons::CancelByCoach.check!(@lesson, scope: @scope, now: @now)
+      kind = Lessons::CancelByCoach.kind_for(@lesson, @reason, scope: @scope, now: @now)
       lessons = Lessons::CancelByCoach.lessons_for(@lesson, scope: @scope, now: @now)
       cancellations = lessons.map do |lesson|
         [ lesson, Cancellations::Rules.decide(lesson: lesson, kind: kind, now: @now), Lessons::Payment.new(lesson, now: @now) ]
       end
 
-      { reason: @reason, scope: @scope, lessons_count: lessons.size, outcome: outcome(cancellations) }
+      { reason: (@reason unless Lessons::CancelByCoach.withdraw?(@lesson)), scope: @scope, lessons_count: lessons.size,
+        note_needed: kind == "coach_other", outcome: outcome(cancellations) }
     end
 
     private

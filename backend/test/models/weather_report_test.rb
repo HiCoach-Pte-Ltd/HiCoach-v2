@@ -27,6 +27,15 @@ class WeatherReportTest < ActiveSupport::TestCase
     assert_equal 60, r.credit_back_minutes
   end
 
+  test "a free lesson gives no credit back and has nothing to waive" do
+    lessons(:marcus_today).update!(rate_cents: 0)
+    r = report
+    assert_equal [ 0, 0, [] ], [ r.rules_credit_back_minutes, r.waivable_max_minutes, r.waiver_steps ]
+    assert_not r.waivable?(now: t("2026-12-12 09:30"))
+    r.save!
+    assert_equal "Weather stopped play at 9:20 am: 30 min played.", Coach::LessonDetailLines.weather(r, payer: "Marcus")
+  end
+
   test "nothing played leaves nothing to waive" do
     r = report(played: 0, unplayed: 60, stopped_at: t("2026-12-12 09:00"))
     assert_not r.waivable?(now: t("2026-12-12 09:30"))

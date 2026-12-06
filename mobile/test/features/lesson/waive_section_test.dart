@@ -54,8 +54,7 @@ void main() {
       'How much to give back?',
       '1 h',
       'of 1 h',
-      'James gets this lesson back as 1 h of credit with you, as if James had '
-          'cancelled in time.',
+      'James gets this lesson back as 1 h of credit with you.',
       "Your earnings for this lesson don't change.",
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);

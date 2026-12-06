@@ -18,6 +18,12 @@ void marcus(Map<String, dynamic> j) {
   j['series'] = null;
   j['payment'] = null;
   j['actions'] = ['reschedule', 'message', 'report_weather', 'cancel'];
+  j['cancel'] = {
+    'withdraw': false,
+    'reasons': {
+      'this_lesson': ['weather', 'student_asked', 'other'],
+    },
+  };
   j['lesson'] = example('coach_weather_options')['lesson'];
 }
 
@@ -228,6 +234,56 @@ void main() {
         .single
         .queryParameters;
     expect(q, {'reason': 'weather', 'scope': 'this_lesson'});
+  });
+
+  testPhone(
+    'more than 2 hours before the start the sheet says when weather can '
+    'cancel the lesson, with no button',
+    (t) async {
+      final example0 = example('coach_weather_options')
+        ..['stop_times'] = <Object>[]
+        ..['before_start'] = {
+          'line':
+              "The lesson hasn't started. You can cancel it for weather from 2 "
+              'hours before it starts.',
+          'button': null,
+        };
+      await openWeatherSheet(t, optionsReply: (_) => jsonReply(200, example0));
+      expect(
+        find.text(
+          "The lesson hasn't started. You can cancel it for weather from 2 "
+          'hours before it starts.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Cancel for weather'), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.text('Go back'), findsOneWidget);
+    },
+  );
+
+  testPhone('the snackbar names the parent when a parent pays', (t) async {
+    final app = await pumpLesson(
+      t,
+      change: (j) {
+        marcus(j);
+        (j['lesson'] as Map<String, dynamic>)
+          ..['learner_name'] = 'Chloe'
+          ..['payer_name'] = 'Lisa Moh';
+      },
+      weatherReportReply: reportedReply,
+    );
+    await t.tap(find.text('Report weather'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('9:20 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Report weather at 9:20 am'));
+    await t.pumpAndSettle();
+    expect(find.text('Weather reported. Lisa is told.'), findsOneWidget);
+    expect(
+      app.requestsTo('POST', '/api/v1/coach/lessons/$marcusId/weather_report'),
+      hasLength(1),
+    );
   });
 
   testPhone('button disabled while sending', (t) async {

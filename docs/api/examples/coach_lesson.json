@@ -219,6 +219,19 @@
   "reschedule": null,
   "cancellation": null,
   "weather": null,
+  "cancel": {
+    "withdraw": false,
+    "reasons": {
+      "this_lesson": [
+        "student_asked",
+        "other"
+      ],
+      "all_later": [
+        "student_asked",
+        "other"
+      ]
+    }
+  },
   "actions": [
     "reschedule",
     "message",

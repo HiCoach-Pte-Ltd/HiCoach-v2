@@ -159,7 +159,7 @@ module Coach
     end
 
     test "no series change is offered once the series has ended" do
-      Lessons::CancelByCoach.new(coach, lessons(:chloe_jan_2), reason: "other", scope: "all_later", now: now).call
+      Lessons::CancelByCoach.new(coach, lessons(:chloe_jan_2), reason: "other", scope: "all_later", note: "Court closed", now: now).call
       assert_equal "invalid_scope", assert_raises(::Requests::Refused) { change_options(:chloe_dec_19, scope: "all_later", from: "2026-12-14") }.code
       assert_equal "invalid_scope", assert_raises(::Requests::Refused) {
         week_options(:chloe_dec_19, date: "2026-12-26", starts_at: "2026-12-20T09:00:00+08:00")

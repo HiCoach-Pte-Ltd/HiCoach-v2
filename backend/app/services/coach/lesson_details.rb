@@ -26,6 +26,7 @@ module Coach
         reschedule: reschedule,
         cancellation: cancellation,
         weather: weather,
+        cancel: cancel,
         actions: actions
       }
     end
@@ -124,6 +125,7 @@ module Coach
       return unless c
 
       { reason: c.reason,
+        note: c.note,
         cancelled_at: iso(c.cancelled_at),
         cancelled_by: cancelled_by(c),
         inside_window: c.inside_window,
@@ -148,6 +150,21 @@ module Coach
         waived_at: (iso(report.waived_at) if report.waived_at),
         waived_line: waived_line(report),
         waiver: waiver(report) }
+    end
+
+    # What the cancel sheet offers while the lesson can be cancelled: the reasons for this lesson only
+    # and, for a lesson of a running series, for this and all later lessons (in the sheet's order). A
+    # lesson link the student has not accepted is withdrawn with no reason (withdraw: true).
+    def cancel
+      return unless cancellable?
+
+      scopes = series ? Lessons::CancelByCoach::SCOPES : %w[this_lesson]
+      { withdraw: Lessons::CancelByCoach.withdraw?(@lesson),
+        reasons: scopes.index_with { Lessons::CancelByCoach.reasons_for(@lesson, scope: _1, now: @now) } }
+    end
+
+    def cancellable?
+      Lessons::CancelByCoach::CANCELLABLE_STATUSES.include?(@lesson.status) && @lesson.starts_at > @now
     end
 
     def cancelled_by(cancellation)
@@ -188,7 +205,7 @@ module Coach
                          !RescheduleOptions.series_change_waiting?(@lesson, covering_only: true)),
         ("message" if status == "confirmed"),
         ("report_weather" if status == "confirmed" && @lesson.ends_at > @now && @lesson.weather_report.nil?),
-        ("cancel" if %w[confirmed waiting_for_student].include?(status) && not_started),
+        ("cancel" if cancellable?),
         ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now)),
         ("skip_week" if series&.dig(:skip_choices)&.any?)
       ].compact

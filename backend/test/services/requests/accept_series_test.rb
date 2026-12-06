@@ -150,7 +150,7 @@ module Requests
         count = 0
         counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
         ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
-          AcceptSeries.new(coach, sarah_koh, now: now).send(:refuse_if_held!)
+          AcceptSeries.new(coach, sarah_koh, now: now).send(:held_weeks!)
         end
         count
       end
@@ -184,6 +184,50 @@ module Requests
         assert_equal "Marcus Tan's Wednesday series holds this time. Move or cancel that week's lesson first.", e.message
       end
       assert_equal "waiting_for_coach", sarah_koh.reload.status
+    end
+
+    # Marcus's Wednesdays 8:00 pm from 13 Jan, moved to 7:00 pm for Wed 20 Jan - Wed 3 Feb (a confirmed move).
+    def marcus_moved_onto_7pm(until_on: Date.new(2027, 2, 3))
+      other = other_series(status: "active", starts_on: Date.new(2027, 1, 13), start_minute: 20 * 60, lessons_created_until: nil)
+      SeriesPeriod.create!(recurring_series: other, from_on: Date.new(2027, 1, 20), until_on: until_on, offset_minutes: -60)
+      other
+    end
+
+    test "another series moved onto the time for a period: accepted, those weeks skipped and their dates told" do
+      marcus_moved_onto_7pm
+      r = accept
+      assert_equal [ "active", %w[2027-01-20 2027-01-27 2027-02-03] ], [ r.series.status, r.skipped_dates ]
+      assert_equal 3, SeriesWeek.where(recurring_series: sarah_koh, status: "skipped", reason: "taken").count
+      n = Notification.find_by!(user: users(:sarah_koh), kind: "series_accepted")
+      assert_equal [ "2026-12-16T19:00:00+08:00", %w[2027-01-20 2027-01-27 2027-02-03] ], n.data.values_at("starts_at", "skipped_dates")
+      assert_equal sarah_koh, Series::Holds.holder(coach, t("2027-02-10 19:00"), t("2027-02-10 20:00"))
+    end
+
+    test "the weeks skipped for the other series are never created; the week after its period is" do
+      marcus_moved_onto_7pm
+      accept
+      made = Series::Extend.new(sarah_koh.reload, now: t("2027-01-20 03:17")).call
+      assert_equal %w[2027-02-10], made.map { _1.starts_at.in_time_zone.to_date.iso8601 }
+      refute Lesson.exists?(recurring_series: sarah_koh, starts_at: [ t("2027-01-20 19:00"), t("2027-01-27 19:00"), t("2027-02-03 19:00") ])
+    end
+
+    test "another series moved onto the time for good still refuses the accept" do
+      marcus_moved_onto_7pm(until_on: nil)
+      assert_no_difference([ "Lesson.count", "SeriesWeek.count", "Notification.count" ]) do
+        assert_equal "held_by_series", refusal.code
+      end
+      assert_equal "waiting_for_coach", sarah_koh.reload.status
+    end
+
+    test "a move of the other series that is still waiting for an answer holds no time" do
+      other = other_series(status: "active", starts_on: Date.new(2026, 12, 16), start_minute: 20 * 60, lessons_created_until: nil)
+      first = Lesson.create!(coach_profile: coach, sport: sports(:tennis), learner: other.learner, payer: other.payer, recurring_series: other,
+                             series_usual_starts_at: t("2026-12-16 20:00"), starts_at: t("2026-12-16 20:00"), ends_at: t("2026-12-16 21:00"),
+                             status: "confirmed", created_via: "series", rate_cents: 8000, cancellation_window_hours: 24)
+      RescheduleRequest.create!(lesson: first, requested_by: other.payer, scope: "all_later",
+                                new_starts_at: t("2026-12-16 19:00"), new_ends_at: t("2026-12-16 20:00"))
+      r = accept
+      assert_equal [ "active", [] ], [ r.series.status, r.skipped_dates ]
     end
 
     test "an active series at another time does not refuse it" do

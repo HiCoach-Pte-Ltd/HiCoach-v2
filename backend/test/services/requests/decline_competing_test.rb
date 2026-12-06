@@ -18,6 +18,12 @@ module Requests
       assert_equal 0, PenaltyPoint.count
     end
 
+    test "the names returned are the people told: for a child's request, the parent" do
+      create_request(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-20 15:00"), ends_at: t("2026-12-20 16:00"))
+      assert_equal [ "Lisa Moh" ], decline_at(t("2026-12-20 15:00"), t("2026-12-20 16:00"))
+      assert Notification.exists?(user: users(:lisa), kind: "time_taken")
+    end
+
     test "the request accepted is left alone" do
       assert_equal [ "Priya Lim" ], decline_at(t("2026-12-15 18:00"), t("2026-12-15 19:00"), except: lessons(:james_wu_request))
       assert_equal "waiting_for_coach", lessons(:james_wu_request).reload.status

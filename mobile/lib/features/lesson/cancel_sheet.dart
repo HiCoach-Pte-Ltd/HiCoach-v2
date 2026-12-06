@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
@@ -16,18 +17,25 @@ import 'lesson_controller.dart';
 import 'lesson_details.dart';
 import 'series_scope_sheet.dart';
 
-/// The reasons the API takes today: its `reason` code and the words shown.
-const _reasons = [
-  ('weather', 'Weather'),
-  ('student_asked', 'The student asked'),
-  ('other', 'Other'),
-];
+/// The words shown for each `reason` code the API can offer.
+const _reasonLabels = {
+  'weather': 'Weather',
+  'student_asked': 'The student asked',
+  'other': 'Other',
+};
+
+/// The longest reason the API takes for Other.
+const _noteMaxLength = 300;
 
 /// "Why are you cancelling?" (design/canvas/project/Cancel-reason-sheet): the
-/// reasons, what each would do in the API's own lines, then "Cancel lesson"
-/// (destructive) and "Keep the lesson". [scope] is `thisLesson` or `allLater`.
-/// [reason] (`weather`, `student_asked` or `other`) chooses one to start with
-/// (Other when null). Answers the lesson as it now stands once cancelled
+/// reasons the API offers for this lesson and [scope] (`details.cancel`:
+/// Weather only for one lesson, from 2 hours before it starts), what each
+/// would do in the API's own lines, then "Cancel lesson" (destructive) and
+/// "Keep the lesson". Other needs a typed reason, which the student and
+/// HiCoach see. A lesson link the student has not accepted has no reasons: the
+/// sheet asks "Cancel this lesson link?" and takes it back. [scope] is
+/// `thisLesson` or `allLater`. [reason] chooses one to start with when it is
+/// offered (else Other). Answers the lesson as it now stands once cancelled
 /// (already shown on the lesson screen, with Schedule and Home read again), or
 /// null when the coach keeps it.
 Future<LessonDetails?> showCancelSheet(
@@ -62,12 +70,42 @@ class _CancelSheet extends ConsumerStatefulWidget {
 }
 
 class _CancelSheetState extends ConsumerState<_CancelSheet> {
-  late String _reason = widget.reason ?? 'other';
+  /// A lesson link the student has not accepted: no reason to pick.
+  late final bool _withdraw = widget.details.cancel?.withdraw ?? false;
+
+  /// The reasons offered, in the API's order. A lesson read before the API
+  /// said which (no `cancel`) is offered them all; the API still checks.
+  late final List<String> _offered = [
+    if (!_withdraw)
+      for (final code
+          in widget.details.cancel?.reasonsFor(widget.scope.wire) ??
+              _reasonLabels.keys)
+        if (_reasonLabels.containsKey(code)) code,
+  ];
+
+  late String? _reason = _offered.isEmpty
+      ? null
+      : _offered.contains(widget.reason)
+      ? widget.reason
+      : _offered.contains('other')
+      ? 'other'
+      : _offered.last;
+
+  final _note = TextEditingController();
 
   /// The call is on its way: every button is off until it lands.
   bool _sending = false;
 
   String get _id => widget.details.card.id;
+
+  /// Other needs the coach's own words.
+  bool get _noteNeeded => _reason == 'other';
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
 
   CancellationPreviewKey get _key =>
       (id: _id, reason: _reason, scope: widget.scope.wire);
@@ -83,7 +121,11 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
           .read(apiClientProvider)
           .post(
             '/api/v1/coach/lessons/$_id/cancellation',
-            body: {'reason': _reason, 'scope': widget.scope.wire},
+            body: {
+              'reason': ?_reason,
+              'scope': widget.scope.wire,
+              if (_noteNeeded) 'note': _note.text.trim(),
+            },
           );
       final details = LessonDetails.fromJson(json);
       container.read(lessonDetailsProvider(_id).notifier).replace(details);
@@ -126,14 +168,18 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     final card = widget.details.card;
     final start = SgFormat.toSingapore(card.startsAt);
     final preview = ref.watch(cancellationPreviewProvider(_key));
-    final ready = preview.hasValue && !preview.isLoading;
+    final ready =
+        preview.hasValue &&
+        !preview.isLoading &&
+        (!_noteNeeded || _note.text.trim().isNotEmpty);
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
+        // The typed reason stays above the keyboard.
+        padding: EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
           HiCoachShape.space20,
-          HiCoachShape.space24,
+          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -150,7 +196,9 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                     Semantics(
                       header: true,
                       child: Text(
-                        'Why are you cancelling?',
+                        _withdraw
+                            ? 'Cancel this lesson link?'
+                            : 'Why are you cancelling?',
                         style: HiCoachText.title2.copyWith(color: c.ink),
                       ),
                     ),
@@ -159,19 +207,46 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                       '${SgFormat.time(start)}',
                       style: HiCoachText.bodyText.copyWith(color: c.grey),
                     ),
-                    HcRadioList(
-                      label: 'Reason',
-                      children: [
-                        for (final (code, label) in _reasons)
-                          HcRadioRow(
-                            label: label,
-                            selected: _reason == code,
-                            onTap: _sending
-                                ? null
-                                : () => setState(() => _reason = code),
+                    if (_withdraw)
+                      Text(
+                        "${_firstName(card.payerName ?? card.learnerName)} hasn't "
+                        'accepted this lesson yet, so you can take it back.',
+                        style: HiCoachText.bodyText.copyWith(color: c.ink),
+                      ),
+                    if (_offered.isNotEmpty)
+                      HcRadioList(
+                        label: 'Reason',
+                        children: [
+                          for (final code in _offered)
+                            HcRadioRow(
+                              label: _reasonLabels[code]!,
+                              selected: _reason == code,
+                              onTap: _sending
+                                  ? null
+                                  : () => setState(() => _reason = code),
+                            ),
+                        ],
+                      ),
+                    if (_noteNeeded)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: HiCoachShape.space4,
+                        children: [
+                          HcTextField(
+                            label: 'What is the reason?',
+                            controller: _note,
+                            enabled: !_sending,
+                            maxLength: _noteMaxLength,
+                            textCapitalization: TextCapitalization.sentences,
+                            textInputAction: TextInputAction.done,
+                            onChanged: (_) => setState(() {}),
                           ),
-                      ],
-                    ),
+                          Text(
+                            'Your student and HiCoach see this.',
+                            style: HiCoachText.caption.copyWith(color: c.grey),
+                          ),
+                        ],
+                      ),
                     _WhatHappens(
                       preview: preview,
                       onRetry: () =>
@@ -198,13 +273,15 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                       width: 1.5,
                     ),
                   ),
-                  child: const Text('Cancel lesson'),
+                  child: Text(
+                    _withdraw ? 'Cancel lesson link' : 'Cancel lesson',
+                  ),
                 ),
                 TextButton(
                   onPressed: _sending
                       ? null
                       : () => Navigator.of(context).pop(),
-                  child: const Text('Keep the lesson'),
+                  child: Text(_withdraw ? 'Keep the link' : 'Keep the lesson'),
                 ),
               ],
             ),
@@ -214,6 +291,8 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     );
   }
 }
+
+String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
 /// The "What happens" box: the API's lines for the reason chosen.
 class _WhatHappens extends StatelessWidget {

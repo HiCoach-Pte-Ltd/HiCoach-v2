@@ -26,10 +26,24 @@ class CancellationTest < ActiveSupport::TestCase
     assert_equal 60, c.credit_back_minutes
   end
 
-  test "an early student cancellation is charged and gives the lesson back" do
+  test "an early student cancellation is free: not charged, no new credit" do
     c = build("student", inside_window: false)
-    assert c.charged?
-    assert_equal 60, c.credit_back_minutes
+    assert_not c.charged?
+    assert_equal 0, c.credit_back_minutes
+  end
+
+  test "a cancelled free lesson is never charged, gives no credit back and has nothing to waive" do
+    lessons(:alex_sun).update!(rate_cents: 0)
+    [ build("weather", inside_window: true), build("student", inside_window: true) ].each do |c|
+      assert_not c.charged?, c.reason
+      assert_equal [ 0, 0 ], [ c.credit_back_minutes, c.waivable_max_minutes ], c.reason
+    end
+  end
+
+  test "the coach's typed reason is kept as a note" do
+    c = build("coach", inside_window: true, note: "The court is closed")
+    assert c.valid?
+    assert_equal "The court is closed", c.note
   end
 
   test "a coach-set student holiday inside the window is charged like the student cancelling late" do
@@ -136,7 +150,7 @@ class CancellationTest < ActiveSupport::TestCase
     assert_not build("student", inside_window: true, waived_minutes: 36).valid?
     assert_not build("student", inside_window: true, waived_minutes: 65).valid?
     assert build("student", inside_window: true, waived_minutes: 60).valid?
-    # An early student cancellation already gives the whole lesson back: nothing left to waive.
+    # An early student cancellation is free: nothing charged, so nothing to waive.
     assert_not build("student", inside_window: false, waived_minutes: 36).valid?
     assert_not build("weather", inside_window: true, waived_minutes: 5).valid?
     assert_not build("coach", inside_window: true, waived_minutes: 5).valid?

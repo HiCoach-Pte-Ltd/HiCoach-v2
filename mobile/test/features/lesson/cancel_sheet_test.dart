@@ -21,6 +21,13 @@ void priya(Map<String, dynamic> j) {
   j['series'] = null;
   j['payment'] = null;
   j['actions'] = ['reschedule', 'message', 'report_weather', 'cancel'];
+  // Close enough to its start for Weather to be offered.
+  j['cancel'] = {
+    'withdraw': false,
+    'reasons': {
+      'this_lesson': ['weather', 'student_asked', 'other'],
+    },
+  };
   (j['lesson'] as Map<String, dynamic>)
     ..['learner_name'] = 'Priya Lim'
     ..['payer_name'] = null
@@ -35,11 +42,13 @@ ResponseBody cancelledReply(RequestOptions _) {
   final body = example('coach_lesson_cancelled_late');
   priya(body);
   body['actions'] = <String>[];
+  body['cancel'] = null;
   (body['lesson'] as Map<String, dynamic>)
     ..['status'] = 'cancelled'
     ..['late_cancellation'] = false;
   body['cancellation'] = {
     'reason': 'coach',
+    'note': 'The court is closed',
     'cancelled_at': '2026-12-12T08:45:00+08:00',
     'cancelled_by': 'coach',
     'inside_window': false,
@@ -58,6 +67,7 @@ ResponseBody previewByReason(RequestOptions o) {
   final body = example('coach_cancellation_preview');
   final reason = o.queryParameters['reason'];
   body['reason'] = reason;
+  body['note_needed'] = reason == 'other';
   if (reason == 'weather') {
     body['outcome'] = [
       'Priya is charged S\$80 and gets 1 h of credit back with you.',
@@ -89,6 +99,15 @@ Future<TestApp> openCancelSheet(
   return app;
 }
 
+/// Other needs a typed reason before "Cancel lesson" works.
+Future<void> typeReason(WidgetTester t) async {
+  await t.enterText(find.byType(TextField), 'The court is closed');
+  await t.pump();
+}
+
+OutlinedButton cancelButton(WidgetTester t, [String label = 'Cancel lesson']) =>
+    t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, label));
+
 void main() {
   test('the cancellation preview example parses', () {
     parseExample(
@@ -99,6 +118,7 @@ void main() {
       example('coach_cancellation_preview'),
     );
     expect(p.reason, 'other');
+    expect(p.noteNeeded, isTrue);
     expect(p.lessonsCount, 1);
     expect(p.outcome, hasLength(3));
   });
@@ -111,6 +131,8 @@ void main() {
       'Weather',
       'The student asked',
       'Other',
+      'What is the reason?',
+      'Your student and HiCoach see this.',
       'WHAT HAPPENS',
       "Priya isn't charged. The S\$80 hold on the card is released.",
       'You get 1 penalty point, because the lesson is less than 24 hours away.',
@@ -166,17 +188,115 @@ void main() {
     );
   });
 
+  testPhone('Other needs a typed reason before Cancel lesson works', (t) async {
+    final app = await openCancelSheet(t);
+    expect(cancelButton(t).onPressed, isNull);
+    await t.enterText(find.byType(TextField), '   ');
+    await t.pump();
+    expect(cancelButton(t).onPressed, isNull);
+    await typeReason(t);
+    expect(cancelButton(t).onPressed, isNotNull);
+    // The other reasons need no typed reason, and show no field.
+    await t.tap(find.text('The student asked'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(cancelButton(t).onPressed, isNotNull);
+    await t.tap(find.text('Cancel lesson'));
+    await t.pumpAndSettle();
+    expect(
+      app
+          .requestsTo('POST', '/api/v1/coach/lessons/$priyaId/cancellation')
+          .single
+          .data,
+      {'reason': 'student_asked', 'scope': 'this_lesson'},
+    );
+  });
+
+  testPhone('only the reasons the API offers are shown', (t) async {
+    await openCancelSheet(
+      t,
+      change: (j) => j['cancel'] = {
+        'withdraw': false,
+        'reasons': {
+          'this_lesson': ['student_asked', 'other'],
+        },
+      },
+    );
+    expect(find.text('Weather'), findsNothing);
+    expect(find.text('The student asked'), findsOneWidget);
+    expect(find.text('Other'), findsOneWidget);
+  });
+
+  testPhone('a lesson link not accepted is taken back with no reason', (
+    t,
+  ) async {
+    final app = await openCancelSheet(
+      t,
+      change: (j) {
+        j['cancel'] = {
+          'withdraw': true,
+          'reasons': {'this_lesson': <String>[]},
+        };
+      },
+      previewReply: (o) => jsonReply(200, {
+        'reason': null,
+        'scope': 'this_lesson',
+        'lessons_count': 1,
+        'note_needed': false,
+        'outcome': ["Priya isn't charged. Nothing is taken from the card."],
+      }),
+    );
+    for (final s in [
+      'Cancel this lesson link?',
+      "Priya hasn't accepted this lesson yet, so you can take it back.",
+      "Priya isn't charged. Nothing is taken from the card.",
+      'Cancel lesson link',
+      'Keep the link',
+    ]) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    for (final s in ['Why are you cancelling?', 'Weather', 'Other']) {
+      expect(find.text(s), findsNothing, reason: s);
+    }
+    expect(find.byType(TextField), findsNothing);
+    expect(
+      app
+          .requestsTo(
+            'GET',
+            '/api/v1/coach/lessons/$priyaId/cancellation_preview',
+          )
+          .single
+          .queryParameters,
+      {'scope': 'this_lesson'},
+    );
+    await t.tap(find.text('Cancel lesson link'));
+    await t.pumpAndSettle();
+    expect(
+      app
+          .requestsTo('POST', '/api/v1/coach/lessons/$priyaId/cancellation')
+          .single
+          .data,
+      {'scope': 'this_lesson'},
+    );
+  });
+
   testPhone('Cancel lesson posts and the lesson shows Cancelled', (t) async {
     final app = await openCancelSheet(t);
+    await typeReason(t);
     await t.tap(find.text('Cancel lesson'));
     await t.pumpAndSettle();
     final post = app
         .requestsTo('POST', '/api/v1/coach/lessons/$priyaId/cancellation')
         .single;
-    expect(post.data, {'reason': 'other', 'scope': 'this_lesson'});
+    expect(post.data, {
+      'reason': 'other',
+      'scope': 'this_lesson',
+      'note': 'The court is closed',
+    });
     expect(find.text('Why are you cancelling?'), findsNothing);
     expect(find.text('Cancelled'), findsWidgets);
     expect(find.text('You cancelled at 8:45 am today'), findsOneWidget);
+    expect(find.text('Your reason: The court is closed'), findsOneWidget);
     // Back on Home, it is read again.
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
@@ -197,6 +317,7 @@ void main() {
   testPhone('Cancel lesson is disabled while sending', (t) async {
     final gate = Completer<void>();
     final app = await openCancelSheet(t);
+    await typeReason(t);
     app.adapter.hold = gate.future;
     await t.tap(find.text('Cancel lesson'));
     await t.pump();
@@ -222,6 +343,7 @@ void main() {
       t,
       cancelReply: (_) => errorReply(409, 'not_cancellable'),
     );
+    await typeReason(t);
     await t.tap(find.text('Cancel lesson'));
     await t.pumpAndSettle();
     expect(find.text('test message for not_cancellable'), findsOneWidget);
@@ -243,6 +365,8 @@ void main() {
     await t.tap(find.text('This and all later lessons'));
     await t.pumpAndSettle();
     expect(find.text('Why are you cancelling?'), findsOneWidget);
+    // Weather cancels one lesson, never a series.
+    expect(find.text('Weather'), findsNothing);
     expect(
       app
           .requestsTo(
@@ -253,6 +377,7 @@ void main() {
           .queryParameters['scope'],
       'all_later',
     );
+    await typeReason(t);
     await t.tap(find.text('Cancel lesson'));
     await t.pumpAndSettle();
     expect(
@@ -260,7 +385,7 @@ void main() {
           .requestsTo('POST', '/api/v1/coach/lessons/$priyaId/cancellation')
           .single
           .data,
-      {'reason': 'other', 'scope': 'all_later'},
+      {'reason': 'other', 'scope': 'all_later', 'note': 'The court is closed'},
     );
   });
 

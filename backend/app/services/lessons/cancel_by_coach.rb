@@ -1,28 +1,61 @@
 module Lessons
-  # The coach cancels a lesson (spec, "Cancellations: Coach cancels" and "Coach journeys: rules decided
-  # 6 Dec 2026"), for weather, because the student asked, or for another reason; this lesson only, or,
-  # for a series lesson, this and all later lessons, which ends the series.
+  # The coach cancels a lesson (spec, "Cancellations: Coach cancels", "Coach journeys: rules decided
+  # 6 Dec 2026" and "Decisions from the plan review, 7 Dec 2026"), for weather, because the student
+  # asked, or for another reason; this lesson only, or, for a series lesson, this and all later
+  # lessons, which ends the series.
   #
   # Each lesson cancelled gets a Cancellation with the decision of Cancellations::Rules (cancelled by
   # the coach), a penalty point when the rules give one (reason Other, less than 24 hours away: one per
-  # lesson), its waiting reschedule requests lapsed, and a lesson_cancelled_by_coach notification to
-  # the payer. Cancelling one series lesson frees that week: its lesson row decides, so nothing else
-  # is recorded. "All later" cancels every open lesson of the series from this lesson's week on that
-  # has not started, and sets the series cancelled, so it holds no time and creates no more weeks.
+  # lesson) and its waiting reschedule requests lapsed. The payer gets one lesson_cancelled_by_coach
+  # notification, listing every lesson cancelled. Cancelling one series lesson frees that week: its
+  # lesson row decides, so nothing else is recorded. "All later" cancels every open lesson of the series
+  # from this lesson's week on that has not started, and sets the series cancelled, so it holds no time
+  # and creates no more weeks.
   #
-  # Refused (Requests::Refused): invalid_reason, invalid_scope (all_later on a lesson with no active series),
-  # not_cancellable (not confirmed or waiting for the student, or started; a second call gets this and
-  # changes nothing). "All later" also lapses a waiting series change on an earlier lesson that covers
-  # this lesson's week.
+  # Reasons (CancelByCoach.reasons_for): Weather cancels one lesson only, and only from 2 hours before
+  # it starts. Other needs a typed note, which the student and HiCoach see. A lesson link the student
+  # has not accepted (waiting_for_student) is withdrawn instead: no reason, no charge, no penalty point.
+  #
+  # Refused (Requests::Refused): invalid_reason (not a reason this lesson and scope can be cancelled
+  # for now), reason_needed (Other with no note), invalid_scope (all_later on a lesson with no active
+  # series), not_cancellable (not confirmed or waiting for the student, or started; a second call gets
+  # this and changes nothing). "All later" also lapses a waiting series change on an earlier lesson
+  # that covers this lesson's week.
   class CancelByCoach
     # The cancel sheet's reasons => Cancellations::Rules kinds.
     KINDS = { "weather" => "coach_weather", "student_asked" => "coach_student_asked", "other" => "coach_other" }.freeze
+    WITHDRAW_KIND = "link_withdrawn".freeze
     SCOPES = %w[this_lesson all_later].freeze
     CANCELLABLE_STATUSES = %w[confirmed waiting_for_student].freeze
+    NOTE_MAX_LENGTH = 300
 
-    # The Rules kind for a reason, or invalid_reason.
-    def self.kind_for(reason)
-      KINDS.fetch(reason.to_s) { raise ::Requests::Refused.new("invalid_reason", Copy.refusal("invalid_reason")) }
+    # A lesson link the student has not accepted is withdrawn, not cancelled for a reason.
+    def self.withdraw?(lesson)
+      lesson.status == "waiting_for_student"
+    end
+
+    # The reasons the cancel sheet offers for this lesson and scope, in the sheet's order: none for a
+    # link being withdrawn; Weather only for one lesson, from 2 hours before it starts.
+    def self.reasons_for(lesson, scope:, now:)
+      return [] if withdraw?(lesson)
+
+      weather = scope == "this_lesson" && Cancellations::Rules.weather_open?(lesson, now: now)
+      [ ("weather" if weather), "student_asked", "other" ].compact
+    end
+
+    # The Rules kind for a reason on this lesson and scope, or invalid_reason with the sentence that
+    # says why. A link being withdrawn takes no reason: whatever is sent is ignored.
+    def self.kind_for(lesson, reason, scope:, now:)
+      return WITHDRAW_KIND if withdraw?(lesson)
+
+      reason = reason.to_s
+      return KINDS.fetch(reason) if reasons_for(lesson, scope: scope, now: now).include?(reason)
+
+      message = if reason != "weather" then "invalid_reason"
+      elsif scope == "all_later" then "weather_all_later"
+      else "weather_too_early"
+      end
+      raise ::Requests::Refused.new("invalid_reason", Copy.refusal(message))
     end
 
     # Checks the scope and that the lesson can be cancelled now; refuses otherwise.
@@ -47,29 +80,41 @@ module Lessons
       [ lesson, *later ]
     end
 
-    def initialize(coach_profile, lesson, reason:, scope:, now:)
+    def initialize(coach_profile, lesson, reason:, scope:, now:, note: nil)
       @coach = coach_profile
       @lesson = lesson
       @reason = reason.to_s
       @scope = scope.to_s
+      @note = note.to_s.squish.presence
       @now = now
     end
 
     # The lessons cancelled.
     def call
-      kind = self.class.kind_for(@reason)
       CoachLock.with(@coach) do
         @lesson.reload
         self.class.check!(@lesson, scope: @scope, now: @now)
+        kind = self.class.kind_for(@lesson, @reason, scope: @scope, now: @now)
+        note = note_for(kind)
 
         lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
-        lessons.each { cancel(_1, kind) }
+        decisions = lessons.map { cancel(_1, kind, note) }
         end_series if @scope == "all_later"
+        notify(lessons, decisions.first, kind, note)
         lessons
       end
     end
 
     private
+
+    # Other needs the coach's own words, so the student and HiCoach know why; no other reason keeps a note.
+    def note_for(kind)
+      return unless kind == "coach_other"
+      raise ::Requests::Refused.new("reason_needed", Copy.refusal("reason_needed")) unless @note
+      raise ::Requests::Refused.new("reason_needed", Copy.refusal("reason_too_long")) if @note.length > NOTE_MAX_LENGTH
+
+      @note
+    end
 
     # The series ends: it holds no more time and creates no more weeks. A series change still waiting
     # whose weeks include this lesson's has nothing left to change, so it lapses (no notification, as
@@ -83,18 +128,28 @@ module Lessons
                        .each { _1.update!(status: "lapsed", updated_at: @now) }
     end
 
-    def cancel(lesson, kind)
+    # The decision recorded.
+    def cancel(lesson, kind, note)
       decision = Cancellations::Rules.decide(lesson: lesson, kind: kind, now: @now)
       Cancellation.create!(lesson: lesson, reason: decision.reason, inside_window: decision.inside_window,
-                           cancelled_at: @now, cancelled_by: @coach.user)
+                           cancelled_at: @now, cancelled_by: @coach.user, note: note)
       lesson.update!(status: "cancelled")
       Reschedules::LapseWaiting.for_lesson(lesson, now: @now)
       if decision.penalty_reason
         PenaltyPoint.create!(coach_profile: @coach, lesson: lesson, reason: decision.penalty_reason, given_at: @now)
       end
-      Notify.record(user: lesson.payer, kind: "lesson_cancelled_by_coach", lesson: lesson, series: lesson.recurring_series,
-                    data: { reason: decision.reason, starts_at: lesson.starts_at.in_time_zone.iso8601,
-                            ends_at: lesson.ends_at.in_time_zone.iso8601, scope: @scope })
+      decision
+    end
+
+    # One notification to the payer, on the lesson the coach cancelled from, listing every lesson
+    # cancelled (one for "this lesson", several for "all later"), with the coach's note when there is one.
+    def notify(lessons, decision, kind, note)
+      data = { reason: decision.reason, starts_at: @lesson.starts_at.in_time_zone.iso8601,
+               ends_at: @lesson.ends_at.in_time_zone.iso8601, scope: @scope,
+               lessons: lessons.map { { starts_at: _1.starts_at.in_time_zone.iso8601, ends_at: _1.ends_at.in_time_zone.iso8601 } } }
+      data[:note] = note if note
+      data[:link_withdrawn] = true if kind == WITHDRAW_KIND
+      Notify.record(user: @lesson.payer, kind: "lesson_cancelled_by_coach", lesson: @lesson, series: @lesson.recurring_series, data: data)
     end
   end
 end

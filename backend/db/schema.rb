@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000005) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -61,6 +61,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000005) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "waived_minutes"
+    t.text "note"
     t.index ["cancelled_by_id"], name: "index_cancellations_on_cancelled_by_id"
     t.index ["coach_holiday_id"], name: "index_cancellations_on_coach_holiday_id"
     t.index ["lesson_id"], name: "index_cancellations_on_lesson_id", unique: true

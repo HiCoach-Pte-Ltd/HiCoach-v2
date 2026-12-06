@@ -28,9 +28,8 @@ module Cancellations
       when "weather"
         with_credit_back("#{Copy.credits(@decision.credit_back_minutes)} to book with you again")
       when "student"
-        if !@decision.inside_window
-          with_credit_back("the lesson back as #{Copy.credits(@decision.credit_back_minutes)} with you")
-        elsif waivable?
+        # Charged only inside the window; before it the cancellation is free (not_charged_line).
+        if waivable?
           "#{charge_clause}: the lesson is inside your #{@lesson.cancellation_window_hours}-hour " \
             "cancellation window. You can waive some or all of it afterwards."
         else

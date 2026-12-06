@@ -8,14 +8,17 @@ module Lessons
     def coach = coach_profiles(:daniel)
     def chloe = recurring_series(:chloe_saturdays)
 
-    def cancel(fixture, reason, scope: "this_lesson", now: self.now)
+    # Other needs a typed reason: "Court closed" unless the test says otherwise.
+    def cancel(fixture, reason, scope: "this_lesson", now: self.now, note: ("Court closed" if reason == "other"))
       lesson = fixture.is_a?(Symbol) ? lessons(fixture) : fixture
-      CancelByCoach.new(coach, lesson, reason: reason, scope: scope, now: now).call
+      CancelByCoach.new(coach, lesson, reason: reason, scope: scope, now: now, note: note).call
     end
 
-    def refusal(fixture, reason, scope: "this_lesson", now: self.now)
-      assert_raises(::Requests::Refused) { cancel(fixture, reason, scope: scope, now: now) }.code
+    def refused(fixture, reason, **options)
+      assert_raises(::Requests::Refused) { cancel(fixture, reason, **options) }
     end
+
+    def refusal(fixture, reason, **options) = refused(fixture, reason, **options).code
 
     def free?(starts_at)
       date = starts_at.to_date
@@ -37,7 +40,28 @@ module Lessons
       n = Notification.find_by!(kind: "lesson_cancelled_by_coach")
       assert_equal [ users(:lisa), lessons(:chloe_today), chloe ], [ n.user, n.lesson, n.recurring_series ]
       assert_equal({ "reason" => "coach", "starts_at" => "2026-12-12T11:00:00+08:00", "ends_at" => "2026-12-12T12:00:00+08:00",
-                     "scope" => "this_lesson" }, n.data)
+                     "scope" => "this_lesson", "note" => "Court closed",
+                     "lessons" => [ { "starts_at" => "2026-12-12T11:00:00+08:00", "ends_at" => "2026-12-12T12:00:00+08:00" } ] }, n.data)
+    end
+
+    test "Other needs a typed reason, kept on the cancellation for the student and HiCoach" do
+      assert_no_difference([ "Cancellation.count", "Notification.count", "PenaltyPoint.count" ]) do
+        [ nil, "", "   " ].each do |blank|
+          r = refused(:priya_next_sunday, "other", note: blank)
+          assert_equal [ "reason_needed", "Type the reason, so your student and HiCoach know why." ], [ r.code, r.message ]
+        end
+        long = refused(:priya_next_sunday, "other", note: "a" * 301)
+        assert_equal [ "reason_needed", "Keep the reason to 300 characters." ], [ long.code, long.message ]
+      end
+      cancel(:priya_next_sunday, "other", note: "  My car broke   down.\n ")
+      assert_equal "My car broke down.", lessons(:priya_next_sunday).reload.cancellation.note
+      assert_equal "My car broke down.", Notification.find_by!(kind: "lesson_cancelled_by_coach").data["note"]
+    end
+
+    test "only Other keeps a note" do
+      cancel(:priya_next_sunday, "student_asked", note: "She has a cold")
+      assert_nil lessons(:priya_next_sunday).reload.cancellation.note
+      assert_not Notification.find_by!(kind: "lesson_cancelled_by_coach").data.key?("note")
     end
 
     test "test_penalty_boundary: exactly 24 hours away gives no point; a minute less gives one" do
@@ -55,16 +79,34 @@ module Lessons
     end
 
     test "weather and the student asked, within 24 hours: charged, no penalty point" do
-      cancel(:priya_next_sunday, "weather"); cancel(:marcus_today, "student_asked")
+      cancel(:marcus_today, "weather"); cancel(:priya_next_sunday, "student_asked")
       assert_equal 0, coach.penalty_points.count
-      assert_equal [ "weather", true ], lessons(:priya_next_sunday).reload.cancellation.then { [ _1.reason, _1.charged? ] }
-      assert_equal [ "student", true, true ], lessons(:marcus_today).reload.cancellation.then { [ _1.reason, _1.charged?, _1.inside_window ] }
+      assert_equal [ "weather", true, 60 ], lessons(:marcus_today).reload.cancellation.then { [ _1.reason, _1.charged?, _1.credit_back_minutes ] }
+      assert_equal [ "student", true, true ], lessons(:priya_next_sunday).reload.cancellation.then { [ _1.reason, _1.charged?, _1.inside_window ] }
     end
 
-    test "the student asked before the window: charged, the lesson back as credit, outside the window" do
+    test "the student asked before the window: cancelled free, nothing to waive" do
       cancel(:sarah_chen_dec_17, "student_asked")
       c = lessons(:sarah_chen_dec_17).reload.cancellation
-      assert_equal [ "student", false, true, 60 ], [ c.reason, c.inside_window, c.charged?, c.credit_back_minutes ]
+      assert_equal [ "student", false, false, 0, 0 ], [ c.reason, c.inside_window, c.charged?, c.credit_back_minutes, c.waivable_max_minutes ]
+    end
+
+    test "weather can be the reason only from 2 hours before the lesson" do
+      l = lessons(:priya_next_sunday)
+      assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
+        r = refused(l, "weather", now: l.starts_at - 2.hours - 60)
+        assert_equal [ "invalid_reason", "A lesson can be cancelled for weather from 2 hours before it starts." ], [ r.code, r.message ]
+      end
+      cancel(l, "weather", now: l.starts_at - 2.hours)
+      assert_equal "weather", l.reload.cancellation.reason
+    end
+
+    test "the reasons offered: weather only for one lesson close to its start; none for a link not accepted" do
+      assert_equal %w[weather student_asked other], CancelByCoach.reasons_for(lessons(:chloe_today), scope: "this_lesson", now: t("2026-12-12 09:00"))
+      assert_equal %w[student_asked other], CancelByCoach.reasons_for(lessons(:chloe_today), scope: "this_lesson", now: now)
+      assert_equal %w[student_asked other], CancelByCoach.reasons_for(lessons(:chloe_today), scope: "all_later", now: t("2026-12-12 09:00"))
+      lessons(:chloe_today).update!(status: "waiting_for_student")
+      assert_equal [], CancelByCoach.reasons_for(lessons(:chloe_today), scope: "this_lesson", now: t("2026-12-12 09:00"))
     end
 
     test "24 hours is counted in Singapore time across midnight" do
@@ -80,8 +122,14 @@ module Lessons
       assert_equal [ 1, "cancelled" ], [ coach.penalty_points.count, chloe.reload.status ]
       assert_equal lessons(:chloe_today), coach.penalty_points.sole.lesson
       assert_nil Series::Holds.holder(coach, t("2027-02-13 11:00"), t("2027-02-13 12:00"))
-      assert_equal 3, Notification.where(kind: "lesson_cancelled_by_coach", user: users(:lisa)).count
-      assert_equal [ "all_later" ], Notification.where(kind: "lesson_cancelled_by_coach").map { _1.data["scope"] }.uniq
+    end
+
+    test "all later tells the payer once, listing every lesson cancelled" do
+      cancel(:chloe_today, "other", scope: "all_later")
+      n = Notification.where(kind: "lesson_cancelled_by_coach").sole
+      assert_equal [ users(:lisa), lessons(:chloe_today), chloe, "all_later" ], [ n.user, n.lesson, n.recurring_series, n.data["scope"] ]
+      assert_equal [ "2026-12-12T11:00:00+08:00", "2026-12-19T11:00:00+08:00", "2027-01-02T11:00:00+08:00" ], n.data["lessons"].map { _1["starts_at"] }
+      assert_equal "2027-01-02T12:00:00+08:00", n.data["lessons"].last["ends_at"]
     end
 
     test "all later: weeks beyond the created ones are never created" do
@@ -96,10 +144,12 @@ module Lessons
       assert_equal [ lessons(:chloe_today), lessons(:chloe_dec_19) ].sort_by(&:id), coach.penalty_points.map(&:lesson).sort_by(&:id)
     end
 
-    test "all later for weather: every lesson cancelled for weather, no point" do
-      cancel(:chloe_today, "weather", scope: "all_later")
-      assert_equal %w[weather weather weather], [ lessons(:chloe_today), lessons(:chloe_dec_19), lessons(:chloe_jan_2) ].map { _1.reload.cancellation.reason }
-      assert_equal 0, coach.penalty_points.count
+    test "weather cancels one lesson, never a series: all later for weather is refused" do
+      assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
+        r = refused(:chloe_today, "weather", scope: "all_later", now: t("2026-12-12 10:00"))
+        assert_equal [ "invalid_reason", "Weather cancels one lesson, not a series. Pick another reason, or cancel this lesson only." ], [ r.code, r.message ]
+      end
+      assert_equal "active", chloe.reload.status
     end
 
     test "all later from a later lesson leaves the earlier ones alone" do
@@ -136,16 +186,34 @@ module Lessons
       assert_equal "lapsed", waiting.reload.status
     end
 
-    test "a lesson link waiting for the student can be withdrawn" do
-      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-15 08:00"), ends_at: t("2026-12-15 09:00"), status: "waiting_for_student")
-      cancel(link, "other")
-      assert_equal [ "cancelled", "coach" ], [ link.reload.status, link.cancellation.reason ]
+    test "a lesson link the student hasn't accepted is withdrawn: no reason, no charge, no penalty point" do
+      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:00"), status: "waiting_for_student")
+      cancel(link, nil)
+      c = link.reload.cancellation
+      assert_equal [ "cancelled", "coach", false, nil, 0 ], [ link.status, c.reason, c.charged?, c.note, c.waivable_max_minutes ]
+      assert_equal 0, coach.penalty_points.count
+      n = Notification.find_by!(kind: "lesson_cancelled_by_coach")
+      assert_equal [ users(:marcus), true ], [ n.user, n.data["link_withdrawn"] ]
+    end
+
+    test "withdrawing a link ignores whatever reason is sent" do
+      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:00"), status: "waiting_for_student")
+      cancel(link, "other", note: nil)
+      assert_equal [ "cancelled", nil ], [ link.reload.status, link.cancellation.note ]
+      assert_equal 0, coach.penalty_points.count
     end
 
     test "a part credit, part card lesson cancelled for weather keeps both payments and gives the length back" do
       l = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 07:00"), ends_at: t("2026-12-14 08:30"), reserved_credit_minutes: 60)
-      cancel(l, "weather")
+      cancel(l, "weather", now: l.starts_at - 1.hour)
       assert_equal [ true, 90 ], [ l.reload.cancellation.charged?, l.cancellation.credit_back_minutes ]
+    end
+
+    test "a free lesson cancelled for weather: not charged, no credit back, nothing to waive" do
+      l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:00"), rate_cents: 0)
+      cancel(l, "weather", now: l.starts_at - 1.hour)
+      c = l.reload.cancellation
+      assert_equal [ "weather", false, 0, 0 ], [ c.reason, c.charged?, c.credit_back_minutes, c.waivable_max_minutes ]
     end
 
     test "test_second_call_changes_nothing" do

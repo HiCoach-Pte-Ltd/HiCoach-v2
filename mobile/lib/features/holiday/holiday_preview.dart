@@ -98,6 +98,7 @@ class HolidayPreview {
     required this.endsOn,
     required this.days,
     required this.setAt,
+    required this.warning,
     required this.lessons,
     required this.requests,
     required this.students,
@@ -112,6 +113,11 @@ class HolidayPreview {
 
   /// The instant the 24-hour rule counts from (now).
   final DateTime setAt;
+
+  /// For a holiday longer than one month, a sentence with its length to show
+  /// before the coach confirms ("This holiday is 3 months long. Is that
+  /// right?"); else null.
+  final String? warning;
   final List<HolidayLesson> lessons;
   final HolidayRequests requests;
   final List<HolidayStudent> students;
@@ -125,6 +131,7 @@ class HolidayPreview {
       endsOn: jsonDate(json, 'ends_on'),
       days: jsonInt(json, 'days'),
       setAt: jsonInstant(json, 'set_at'),
+      warning: jsonOptString(json, 'warning'),
       lessons: jsonList(json, 'lessons', HolidayLesson.fromJson),
       requests: HolidayRequests.fromJson(jsonMap(json, 'requests')),
       students: jsonList(json, 'students', HolidayStudent.fromJson),

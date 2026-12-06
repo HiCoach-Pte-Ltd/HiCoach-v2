@@ -52,12 +52,13 @@ class BeforeStart {
   /// for weather."
   final String line;
 
-  /// "Cancel for weather".
-  final String button;
+  /// "Cancel for weather"; null more than 2 hours before the start, when the
+  /// lesson can't be cancelled for weather yet (the line says so).
+  final String? button;
 
   factory BeforeStart.fromJson(Map<String, dynamic> json) => BeforeStart(
     line: jsonString(json, 'line'),
-    button: jsonString(json, 'button'),
+    button: jsonOptString(json, 'button'),
   );
 }
 

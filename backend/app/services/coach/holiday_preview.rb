@@ -4,7 +4,10 @@ module Coach
   # rules decided 6 Dec 2026"). Changes nothing; Holidays::Set applies what it plans.
   #   lessons   every lesson that would be cancelled (confirmed, or a lesson link waiting for the student,
   #             not started) and every week of an active series with no lesson yet, which would be
-  #             skipped (a card with id null), earliest first
+  #             skipped (a card with id null), earliest first. A lesson or week that overlaps the dates
+  #             at all is in them: one that runs past midnight into the first day too (spec, 7 Dec 2026)
+  #   warning   a sentence with the holiday's length when it is longer than one month, in case the
+  #             dates were a slip; there is no maximum length
   #   requests  the waiting bookings in the dates, which are declined (no point); a series request is
   #             not declined: only its weeks in the holiday are skipped, when it is accepted
   #   students  each payer's row (named for the learner when a parent pays) and when lessons resume
@@ -32,6 +35,7 @@ module Coach
       validate!
       { starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601, days: (@ends_on - @starts_on).to_i + 1,
         set_at: @now.in_time_zone.iso8601,
+        warning: HolidayLines.long_warning(@starts_on, @ends_on),
         lessons: items.map { lesson_entry(_1) },
         requests: { count: declined_requests.size, line: HolidayLines.requests(declined_requests.map { learner_of(_1).name }) },
         students: student_rows.map { { name: name(_1), line: line(_1) } },
@@ -70,8 +74,9 @@ module Coach
     # The Holiday-done card for the lessons cancelled.
     def done
       cancelled = items.select(&:lesson)
+      payers = Copy.line_names(cancelled.map { _1.payer.name })
       HolidayLines.done(
-        lessons: cancelled.map { [ _1.learner.name, _1.payment.payer_first_name, _1.starts_at, _1.payment ] },
+        lessons: cancelled.map { [ _1.learner.name, payers[_1.payer.name], _1.starts_at, _1.payment ] },
         told: student_rows.map { _1.payer.name }.uniq,
         resumes: student_rows.select(&:date).map { [ _1.learner.name, _1.date ] }
       )
@@ -103,12 +108,13 @@ module Coach
     # The start of the day after the last, so the whole of the last day is in.
     def day_end = (@ends_on + 1).in_time_zone
 
-    # Nothing that has started is touched, even on the first day.
-    def from = [ day_start, @now ].max
+    # Nothing that has started is touched, even on the first day. A series week that starts the evening
+    # before and runs past midnight overlaps the first day, so the search starts a day early.
+    def from = [ day_start - 1.day, @now ].max
 
     def lesson_items
       lessons = Lesson.where(coach_profile: @coach, status: %w[confirmed waiting_for_student])
-                      .where(starts_at: day_start...day_end).where("starts_at > ?", @now)
+                      .where("starts_at < ? AND ends_at > ?", day_end, day_start).where("starts_at > ?", @now)
                       .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
       lessons.map do |lesson|
         series = lesson.recurring_series if lesson.recurring_series&.status == "active"
@@ -124,7 +130,8 @@ module Coach
     def week_items
       RecurringSeries.where(coach_profile: @coach, status: "active").includes(:learner, :payer, :series_periods, :series_weeks).flat_map do |series|
         occurrences = Series::Occurrences.new(series)
-        weeks = occurrences.between(from, day_end).reject { _1.status == "skipped" || _1.starts_at <= @now }
+        weeks = occurrences.between(from, day_end).select { _1.ends_at > day_start }
+                           .reject { _1.status == "skipped" || _1.starts_at <= @now }
         made = occurrences.lessons_for(weeks)
         weeks.reject { made.key?(_1.usual_starts_at) }.map do |week|
           Item.new(series: series, learner: series.learner, payer: series.payer, starts_at: week.starts_at, ends_at: week.ends_at,

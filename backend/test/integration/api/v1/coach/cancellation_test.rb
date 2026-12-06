@@ -26,15 +26,17 @@ class CoachCancellationApiTest < ActionDispatch::IntegrationTest
   end
 
   test "the scope defaults to this lesson" do
-    get_preview(:priya_next_sunday, { reason: "weather" })
+    get_preview(:priya_next_sunday, { reason: "student_asked" })
     assert_equal [ "this_lesson", 1 ], response.parsed_body.values_at("scope", "lessons_count")
   end
 
   test "POST cancels and answers 200 with the lesson details" do
-    post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson" })
+    post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson", note: "The court is closed" })
     assert_response :ok
     body = response.parsed_body
     assert_equal [ "cancelled", "coach", "coach" ], [ body.dig("lesson", "status"), body.dig("cancellation", "reason"), body.dig("cancellation", "cancelled_by") ]
+    assert_equal "The court is closed", body.dig("cancellation", "note")
+    assert_nil body["cancel"]
     assert_equal "Nothing charged to Priya's card", body.dig("payment", "line")
     assert_equal [], body["actions"]
   end
@@ -47,7 +49,7 @@ class CoachCancellationApiTest < ActionDispatch::IntegrationTest
   end
 
   test "all later on Chloe's series" do
-    post_cancel(:chloe_today, { reason: "other", scope: "all_later" })
+    post_cancel(:chloe_today, { reason: "other", scope: "all_later", note: "Moving overseas" })
     assert_response :ok
     assert_equal "cancelled", recurring_series(:chloe_saturdays).reload.status
     assert_equal 3, Cancellation.where(lesson: recurring_series(:chloe_saturdays).lessons).count
@@ -55,23 +57,46 @@ class CoachCancellationApiTest < ActionDispatch::IntegrationTest
   end
 
   test "test_second_call_changes_nothing" do
-    2.times { post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson" }) }
+    2.times { post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson", note: "The court is closed" }) }
     assert_response :conflict
     assert_equal "not_cancellable", error_code
     assert_equal [ 1, 1, 1 ], [ Cancellation.where(lesson: lessons(:priya_next_sunday)).count, coach.penalty_points.count,
                                 Notification.where(kind: "lesson_cancelled_by_coach").count ]
   end
 
-  test "an unknown reason or scope is 422; no reason is 400" do
+  test "an unknown or missing reason, or an unknown scope, is 422" do
     post_cancel(:priya_next_sunday, { reason: "rain" })
     assert_response :unprocessable_entity
     assert_equal [ "invalid_reason", "That isn't a reason a lesson can be cancelled for." ], response.parsed_body["error"].values_at("code", "message")
-    post_cancel(:priya_next_sunday, { reason: "other", scope: "all_later" })
+    post_cancel(:priya_next_sunday, { reason: "other", scope: "all_later", note: "The court is closed" })
     assert_response :unprocessable_entity
     assert_equal [ "invalid_scope", "That isn't one of the ways to cancel this lesson." ], response.parsed_body["error"].values_at("code", "message")
     get_preview(:priya_next_sunday, { scope: "this_lesson" })
-    assert_response :bad_request
+    assert_response :unprocessable_entity
+    assert_equal "invalid_reason", error_code
     assert_equal "confirmed", lessons(:priya_next_sunday).reload.status
+  end
+
+  test "Other with no typed reason is 422 reason_needed; weather too early is 422 with its own sentence" do
+    post_cancel(:priya_next_sunday, { reason: "other" })
+    assert_response :unprocessable_entity
+    assert_equal [ "reason_needed", "Type the reason, so your student and HiCoach know why." ], response.parsed_body["error"].values_at("code", "message")
+    post_cancel(:priya_next_sunday, { reason: "weather" })
+    assert_response :unprocessable_entity
+    assert_equal [ "invalid_reason", "A lesson can be cancelled for weather from 2 hours before it starts." ],
+                 response.parsed_body["error"].values_at("code", "message")
+    assert_equal "confirmed", lessons(:priya_next_sunday).reload.status
+  end
+
+  test "a lesson link the student hasn't accepted is withdrawn with no reason" do
+    lessons(:priya_next_sunday).update!(status: "waiting_for_student")
+    get_preview(:priya_next_sunday, {})
+    assert_response :ok
+    assert_equal [ nil, false ], response.parsed_body.values_at("reason", "note_needed")
+    post_cancel(:priya_next_sunday, {})
+    assert_response :ok
+    assert_equal "cancelled", response.parsed_body.dig("lesson", "status")
+    assert_equal 0, coach.penalty_points.count
   end
 
   test "a lesson that can't be cancelled is 409 not_cancellable, for the preview too" do
@@ -82,7 +107,7 @@ class CoachCancellationApiTest < ActionDispatch::IntegrationTest
   end
 
   test "another coach's lesson, or an id that is no lesson, is not found" do
-    post_cancel(:mei_nina_confirmed, { reason: "other" })
+    post_cancel(:mei_nina_confirmed, { reason: "other", note: "The court is closed" })
     assert_response :not_found
     assert_equal "confirmed", lessons(:mei_nina_confirmed).reload.status
     get_preview(:mei_nina_confirmed, { reason: "other" })

@@ -11,11 +11,16 @@ class CancellationPreview {
     required this.reason,
     required this.scope,
     required this.lessonsCount,
+    required this.noteNeeded,
     required this.outcome,
   });
 
-  final String reason;
+  /// Null for a lesson link being withdrawn, which takes no reason.
+  final String? reason;
   final String scope;
+
+  /// The coach must type a reason before cancelling (Other).
+  final bool noteNeeded;
 
   /// How many lessons would be cancelled.
   final int lessonsCount;
@@ -25,16 +30,17 @@ class CancellationPreview {
 
   factory CancellationPreview.fromJson(Map<String, dynamic> json) =>
       CancellationPreview(
-        reason: jsonString(json, 'reason'),
+        reason: jsonOptString(json, 'reason'),
         scope: jsonString(json, 'scope'),
         lessonsCount: jsonInt(json, 'lessons_count'),
+        noteNeeded: jsonBool(json, 'note_needed'),
         outcome: jsonStrings(json, 'outcome'),
       );
 }
 
-/// Which preview: a lesson, a reason (`weather`, `student_asked`, `other`) and
-/// a scope (`this_lesson`, `all_later`).
-typedef CancellationPreviewKey = ({String id, String reason, String scope});
+/// Which preview: a lesson, a reason (`weather`, `student_asked`, `other`; null
+/// for a lesson link being withdrawn) and a scope (`this_lesson`, `all_later`).
+typedef CancellationPreviewKey = ({String id, String? reason, String scope});
 
 /// The preview for one reason; dropped when the sheet closes.
 /// A failure is shown with "Try again", not retried behind the coach's back.
@@ -46,7 +52,7 @@ final cancellationPreviewProvider = FutureProvider.autoDispose
             .watch(apiClientProvider)
             .get(
               '/api/v1/coach/lessons/${key.id}/cancellation_preview',
-              query: {'reason': key.reason, 'scope': key.scope},
+              query: {'reason': ?key.reason, 'scope': key.scope},
             );
         try {
           return CancellationPreview.fromJson(json);

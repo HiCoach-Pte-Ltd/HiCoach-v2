@@ -54,8 +54,31 @@ module Cancellations
       assert_equal [ false, nil ], [ d.reserved_credits_returned, d.penalty_reason ]
     end
 
-    test "the student asked, before the window: the lesson back as credit" do
-      assert_equal 60, decide(:sarah_chen_dec_17, "coach_student_asked").credit_back_minutes
+    test "the student asked, before the window: free. Not charged, reserved credits back, no new credit" do
+      d = decide(:sarah_chen_dec_17, "coach_student_asked")
+      assert_equal [ "student", false, false, true, 0 ], [ d.reason, d.inside_window, d.charged, d.reserved_credits_returned, d.credit_back_minutes ]
+      assert_nil d.penalty_reason
+    end
+
+    test "a free lesson is never charged and gives no credit back, for weather or a late cancellation" do
+      lessons(:priya_next_sunday).update!(rate_cents: 0)
+      %w[coach_weather coach_student_asked coach_other].each do |kind|
+        d = decide(:priya_next_sunday, kind)
+        assert_equal [ false, true, 0 ], [ d.charged, d.reserved_credits_returned, d.credit_back_minutes ], kind
+      end
+    end
+
+    test "a lesson link taken back before the student accepts: no charge, no penalty point, however close" do
+      d = decide(:priya_next_sunday, "link_withdrawn")
+      assert_equal [ "coach", false, true, 0, nil ], [ d.reason, d.charged, d.reserved_credits_returned, d.credit_back_minutes, d.penalty_reason ]
+      assert d.within_24_hours
+    end
+
+    test "weather opens 2 hours before the lesson starts" do
+      l = lessons(:priya_next_sunday)
+      assert Cancellations::Rules.weather_open?(l, now: l.starts_at - 2.hours)
+      assert Cancellations::Rules.weather_open?(l, now: l.starts_at - 5.minutes)
+      assert_not Cancellations::Rules.weather_open?(l, now: l.starts_at - 2.hours - 60)
     end
 
     test "a skipped week is never charged and gives reserved credits back" do
@@ -82,9 +105,10 @@ module Cancellations
     end
 
     test "the credit the rules give back for a recorded cancellation" do
-      assert_equal [ 60, 0, 60, 0, 0, 0 ],
-                   [ [ "weather", true ], [ "student", true ], [ "student", false ], [ "student_holiday", true ], [ "coach", true ], [ "week_skipped", false ] ]
-                     .map { |reason, inside| Cancellations::Rules.credit_back_minutes(reason: reason, inside_window: inside, lesson_minutes: 60) }
+      assert_equal [ 60, 0, 0, 0, 0 ],
+                   %w[weather student student_holiday coach week_skipped]
+                     .map { |reason| Cancellations::Rules.credit_back_minutes(reason: reason, lesson_minutes: 60) }
+      assert_equal 0, Cancellations::Rules.credit_back_minutes(reason: "weather", lesson_minutes: 60, free: true)
     end
   end
 end

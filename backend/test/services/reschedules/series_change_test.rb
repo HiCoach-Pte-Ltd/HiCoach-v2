@@ -330,7 +330,7 @@ module Reschedules
     end
 
     def end_series_from(fixture)
-      Lessons::CancelByCoach.new(coach, lessons(fixture), reason: "other", scope: "all_later", now: now).call
+      Lessons::CancelByCoach.new(coach, lessons(fixture), reason: "other", scope: "all_later", note: "Court closed", now: now).call
     end
 
     test "a series change can't be proposed once the series has ended; this lesson only still can" do

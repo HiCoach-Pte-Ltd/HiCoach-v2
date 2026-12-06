@@ -18,9 +18,15 @@ class WeatherReport < ApplicationRecord
 
   include Waivable
 
-  # The credit the rules give back before any waiver (Waivable): the time not played.
+  # The credit the rules give back before any waiver (Waivable): the time not played. A free lesson
+  # gives nothing back (spec, 7 Dec 2026).
   def rules_credit_back_minutes
-    unplayed_minutes
+    Cancellations::Rules.free?(lesson) ? 0 : unplayed_minutes
+  end
+
+  # Nothing to waive on a free lesson.
+  def waivable_max_minutes
+    Cancellations::Rules.free?(lesson) ? 0 : super
   end
 
   private
