@@ -60,7 +60,9 @@ module Coach
     end
 
     def series
-      { weekday: @lesson.recurring_series.weekday } if @lesson.recurring_series
+      # A lesson left from a series that has ended shows no series, as its details.
+      series = @lesson.recurring_series
+      { weekday: series.weekday } if series&.status == "active"
     end
 
     # The proposed new time while a request is waiting for an answer.

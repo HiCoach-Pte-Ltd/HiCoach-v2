@@ -234,11 +234,11 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   student's one-off reschedule on a week a waiting coach series change covers can still be answered (that week then
   counts as moved on its own and is left alone on acceptance); the requests list builds `Occurrences.for_change` per
   waiting series change (preload if it grows); a change refused at accept stays waiting until it lapses.
-- Task 11 (31e49bb, review fixes 1e394d4; 835 tests; re-review pending). "This and all later lessons" cancels the
+- Task 11 (31e49bb, review fixes 1e394d4 and a last fix after them; 837 tests; approved). "This and all later lessons" cancels the
   later created lessons and ends the series (`cancelled`), lapsing (no notification) every waiting series change on
   the series whose weeks cover the cancelled lesson. An ended series (any status but `active`) offers no series
   change (`invalid_scope`), a waiting series change answered after it ended is lapsed and refused `not_waiting`, and
-  lesson details returns `series: null` (the schedule card keeps its small weekday field). `Lessons::Payment#hold_placed?`
+  lesson details and the schedule card return `series: null`, and "all later" on it is refused `invalid_scope`. `Lessons::Payment#hold_placed?`
   is false unless the lesson is confirmed. "All later" records one `lesson_cancelled_by_coach` per lesson (open
   question 8). The 24-hour point is measured as a duration (`starts_at - now < 24h`).
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open

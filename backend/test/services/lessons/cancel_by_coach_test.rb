@@ -204,5 +204,23 @@ module Lessons
       assert_nil d[:series]
       assert_equal "confirmed", d.dig(:lesson, :status)
     end
+
+    test "a lesson left from an ended series can be cancelled on its own, not with all later" do
+      cancel(:chloe_dec_19, "other", scope: "all_later")
+      assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
+        assert_equal "invalid_scope", refusal(:chloe_today, "other", scope: "all_later")
+      end
+      assert_equal "invalid_scope", assert_raises(::Requests::Refused) {
+        Lessons::CancelByCoach.check!(lessons(:chloe_today).reload, scope: "all_later", now: now)
+      }.code
+      cancel(:chloe_today, "other")
+      assert_equal "cancelled", lessons(:chloe_today).reload.status
+    end
+
+    test "the schedule card of a lesson left from an ended series shows no series" do
+      assert_not_nil Coach::LessonCard.new(lessons(:chloe_today)).call[:series]
+      cancel(:chloe_dec_19, "other", scope: "all_later")
+      assert_nil Coach::LessonCard.new(lessons(:chloe_today).reload).call[:series]
+    end
   end
 end

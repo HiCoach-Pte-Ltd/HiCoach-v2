@@ -43,7 +43,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks; the reschedule picker: `from` is not a `YYYY-MM-DD` date from today to 33 days ahead (the dates the picker offers; for a series change, also within 6 days of the lesson's usual date); a series change: `until_on` is missing or is not one of the series' next 26 dates (`series.until_choices`), a week in `weeks` is not one the change covers (a later week of the series up to `until_on`, not skipped or moved on its own) or its `choice` is not `skip` or `move`, or a week option's `date` is not a week the change covers |
 | 422 | `invalid_reason` | Cancelling (and its preview): `reason` is not `weather`, `student_asked` or `other` |
-| 422 | `invalid_scope` | Rescheduling: `scope` is not `this_lesson`, `until` or `all_later`, or a series change (`until`, `all_later`, also its picker and week options) for a lesson that is not part of a series or whose series has ended. Cancelling (and its preview): `scope` is not `this_lesson` or `all_later`, or `all_later` for a lesson that is not part of a series |
+| 422 | `invalid_scope` | Rescheduling: `scope` is not `this_lesson`, `until` or `all_later`, or a series change (`until`, `all_later`, also its picker and week options) for a lesson that is not part of a series or whose series has ended. Cancelling (and its preview): `scope` is not `this_lesson` or `all_later`, or `all_later` for a lesson that is not part of a series or whose series has ended |
 | 422 | `slot_not_offered` | Proposing a new time: the time is not a free slot the reschedule picker offers for this lesson and scope (taken, not on the hour, outside the weekly hours or the picker's dates, started, where the lesson already is; for a series change also more than 6 days from the lesson's usual date, or held by another series in a later week), or `starts_at` can't be read; a week's other time in `weeks` is neither a suggestion nor a free slot of that week's options |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
@@ -148,7 +148,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 }
 ```
 
-`payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
+`payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson and for a lesson of a series that has ended (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
 
 ### GET /api/v1/coach/schedule
 

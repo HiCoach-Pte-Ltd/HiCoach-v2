@@ -10,7 +10,7 @@ module Lessons
   # is recorded. "All later" cancels every open lesson of the series from this lesson's week on that
   # has not started, and sets the series cancelled, so it holds no time and creates no more weeks.
   #
-  # Refused (Requests::Refused): invalid_reason, invalid_scope (all_later on a lesson with no series),
+  # Refused (Requests::Refused): invalid_reason, invalid_scope (all_later on a lesson with no active series),
   # not_cancellable (not confirmed or waiting for the student, or started; a second call gets this and
   # changes nothing). "All later" also lapses a waiting series change on an earlier lesson that covers
   # this lesson's week.
@@ -27,7 +27,7 @@ module Lessons
 
     # Checks the scope and that the lesson can be cancelled now; refuses otherwise.
     def self.check!(lesson, scope:, now:)
-      unless SCOPES.include?(scope) && (scope == "this_lesson" || lesson.recurring_series)
+      unless SCOPES.include?(scope) && (scope == "this_lesson" || lesson.recurring_series&.status == "active")
         raise ::Requests::Refused.new("invalid_scope", Copy.refusal("cancel_scope"))
       end
       return if CANCELLABLE_STATUSES.include?(lesson.status) && lesson.starts_at > now
