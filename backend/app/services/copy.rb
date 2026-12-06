@@ -3,6 +3,15 @@
 module Copy
   WEEKDAY_NAMES = %w[Monday Tuesday Wednesday Thursday Friday Saturday Sunday].freeze
 
+  # The sentence shown with each refusal code (Requests::Refused), shared by the journey services.
+  REFUSALS = {
+    "invalid_reason" => "That isn't a reason a lesson can be cancelled for."
+  }.freeze
+
+  def self.refusal(code)
+    REFUSALS.fetch(code)
+  end
+
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
   def self.money(cents)
     dollars, rest = cents.divmod(100)
@@ -31,10 +40,10 @@ module Copy
     time.in_time_zone.strftime("%-l:%M %P")
   end
 
-  # "Thu 31 Dec", from a date or a time (Singapore time).
+  # "Thu 31 Dec", from a date, a time or a DateTime (times in Singapore time). A Date stays the same
+  # day: Date#in_time_zone is its midnight in Singapore.
   def self.day(date_or_time)
-    date = date_or_time.is_a?(Date) ? date_or_time : date_or_time.in_time_zone.to_date
-    date.strftime("%a %-d %b")
+    date_or_time.in_time_zone.to_date.strftime("%a %-d %b")
   end
 
   # "Sat 12 Dec, 11:00 am".

@@ -127,8 +127,18 @@ class CancellationTest < ActiveSupport::TestCase
 
   test "a waiver records the minutes given back, whole and above 0" do
     assert_nil cancellations(:james_wong_late).waived_minutes
-    assert build("student", waived_minutes: 36).valid?
+    assert build("student", inside_window: true, waived_minutes: 35).valid?
     assert_not build("student", waived_minutes: 0).valid?
-    assert_not build("student", waived_minutes: 1.5).valid?
+    assert_not build("student", inside_window: true, waived_minutes: 1.5).valid?
+  end
+
+  test "a waiver is one of the waiver steps: 5-minute steps, never past the most allowed" do
+    assert_not build("student", inside_window: true, waived_minutes: 36).valid?
+    assert_not build("student", inside_window: true, waived_minutes: 65).valid?
+    assert build("student", inside_window: true, waived_minutes: 60).valid?
+    # An early student cancellation already gives the whole lesson back: nothing left to waive.
+    assert_not build("student", inside_window: false, waived_minutes: 36).valid?
+    assert_not build("weather", inside_window: true, waived_minutes: 5).valid?
+    assert_not build("coach", inside_window: true, waived_minutes: 5).valid?
   end
 end

@@ -23,7 +23,8 @@ module Lessons
       Fees.charge_cents(Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes))
     end
 
-    # The card is held 6 days before the lesson (or at booking when closer than that).
+    # The card is held 6 days before the lesson (or at booking when closer than that). Only meaningful
+    # for a lesson still to come: for a past lesson it says true, but by then the card has been charged.
     def hold_placed?
       card_cents.positive? && lesson.starts_at <= @now + HOLD_DAYS_BEFORE.days
     end

@@ -22,20 +22,39 @@ module Cancellations
     private
 
     def money_line
-      return not_charged_line unless @decision.charged
+      return not_charged_line unless @decision.charged && charge_clause
 
       case @decision.reason
       when "weather"
-        "#{@payer} is charged #{charged_amount} and gets #{Copy.credit_hours(@decision.credit_back_minutes)} to book with you again."
+        with_credit_back("#{Copy.credit_hours(@decision.credit_back_minutes)} to book with you again")
       when "student"
         if @decision.inside_window
-          "#{@payer} is charged #{charged_amount}: the lesson is inside your #{@lesson.cancellation_window_hours}-hour " \
+          "#{charge_clause}: the lesson is inside your #{@lesson.cancellation_window_hours}-hour " \
             "cancellation window. You can waive some or all of it afterwards."
         else
-          "#{@payer} is charged #{charged_amount} and gets the lesson back as #{Copy.credit_hours(@decision.credit_back_minutes)} with you."
+          with_credit_back("the lesson back as #{Copy.credit_hours(@decision.credit_back_minutes)} with you")
         end
       else
-        "#{@payer} is charged #{charged_amount}."
+        "#{charge_clause}."
+      end
+    end
+
+    # What the charge uses: "Priya is charged S$80", "Lisa's 1 credit for the lesson is used", or
+    # "Priya's 1 credit for the lesson is used and the card is charged S$40"; nil when it comes to S$0.
+    def charge_clause
+      credits = "#{@payer}'s #{Copy.credits(@payment.credit_minutes)} for the lesson is used" if @payment.credit_minutes.positive?
+      card = Copy.money(@payment.card_cents) if @payment.card_cents.positive?
+      if credits && card then "#{credits} and the card is charged #{card}"
+      elsif credits then credits
+      elsif card then "#{@payer} is charged #{card}"
+      end
+    end
+
+    # The charge, then what the payer gets back, worded so one sentence never has two "and"s.
+    def with_credit_back(gets)
+      if @payment.credit_minutes.zero? then "#{charge_clause} and gets #{gets}."
+      elsif @payment.card_cents.zero? then "#{charge_clause}, and #{@payer} gets #{gets}."
+      else "#{charge_clause}. #{@payer} gets #{gets}."
       end
     end
 
@@ -47,12 +66,6 @@ module Cancellations
       end
       parts << "#{Copy.credits(@payment.credit_minutes)} goes back to #{@payer}'s credits." if @payment.credit_minutes.positive?
       parts.join(" ")
-    end
-
-    # "S$80", "1 credit", or "1 credit and S$30".
-    def charged_amount
-      [ (Copy.credits(@payment.credit_minutes) if @payment.credit_minutes.positive?),
-        (Copy.money(@payment.card_cents) if @payment.card_cents.positive?) ].compact.join(" and ")
     end
 
     def penalty_line

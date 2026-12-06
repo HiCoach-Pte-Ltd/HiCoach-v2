@@ -7,6 +7,11 @@ module Waivable
 
   WAIVABLE_FOR = 14.days
 
+  included do
+    # A waiver is one of the waiver steps: 5-minute steps, never past the most allowed.
+    validate :waived_minutes_is_a_step, if: -> { waived_minutes.present? }
+  end
+
   # What the student gets back in credit: the rules' amount plus the waiver.
   def credit_back_minutes
     rules_credit_back_minutes + waived_minutes.to_i
@@ -23,5 +28,11 @@ module Waivable
 
   def waiver_steps
     Waivers.steps(waivable_max_minutes)
+  end
+
+  private
+
+  def waived_minutes_is_a_step
+    errors.add(:waived_minutes, "must be one of the waiver steps") unless waiver_steps.include?(waived_minutes)
   end
 end

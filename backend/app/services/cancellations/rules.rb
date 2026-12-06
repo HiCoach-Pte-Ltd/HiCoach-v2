@@ -24,7 +24,7 @@ module Cancellations
     # now: when the cancellation happens. set_at: when a holiday was set (the 24-hour rule counts from
     # then); for every other kind it is now.
     def self.decide(lesson:, kind:, now:, set_at: now)
-      reason = KINDS.fetch(kind) { raise Requests::Refused.new("invalid_reason", "That isn't a reason a lesson can be cancelled for.") }
+      reason = KINDS.fetch(kind) { raise Requests::Refused.new("invalid_reason", Copy.refusal("invalid_reason")) }
       inside_window = lesson.starts_at - now < lesson.cancellation_window_hours.hours
       within_24_hours = lesson.starts_at - set_at < PENALTY_HOURS.hours
       charged = charged?(reason: reason, inside_window: inside_window)

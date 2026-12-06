@@ -73,8 +73,47 @@ module Cancellations
                      "The lesson leaves your Google Calendar and Sarah's." ], outcome_lines(:sarah_chen_dec_17, "coach_weather")
     end
 
-    test "a lesson paid with credits is charged its credit for weather" do
-      assert_equal "Lisa is charged 1 credit and gets 1 credit hour to book with you again.", outcome_lines(:chloe_dec_19, "coach_weather").first
+    def lines_for(lesson, kind)
+      Cancellations::OutcomeLines.for(lesson: lesson, decision: Cancellations::Rules.decide(lesson: lesson, kind: kind, now: now),
+                                      payment: Lessons::Payment.new(lesson, now: now), coach_connected: false, student_connected: false)
+    end
+
+    # Priya, Sun 13 Dec 12:00 - 1:30 pm: 1 credit reserved, S$40 on the card.
+    def part_credit_lesson
+      create_confirmed(learner: :priya, starts_at: t("2026-12-13 12:00"), ends_at: t("2026-12-13 13:30"), reserved_credit_minutes: 60)
+    end
+
+    test "weather on a lesson paid with credits: the credit is used, one name for one thing" do
+      assert_equal "Lisa's 1 credit for the lesson is used, and Lisa gets 1 credit hour to book with you again.",
+                   outcome_lines(:chloe_dec_19, "coach_weather").first
+    end
+
+    test "the student asked, on a lesson paid with credits" do
+      assert_equal "Lisa's 1 credit for the lesson is used, and Lisa gets the lesson back as 1 credit hour with you.",
+                   outcome_lines(:chloe_dec_19, "coach_student_asked").first
+      assert_equal "Lisa's 1 credit for the lesson is used: the lesson is inside your 24-hour cancellation window. " \
+                   "You can waive some or all of it afterwards.",
+                   lines_for(lessons(:chloe_today), "coach_student_asked").first
+    end
+
+    test "weather on a lesson paid part with credit, part by card" do
+      assert_equal "Priya's 1 credit for the lesson is used and the card is charged S$40. Priya gets 1.5 credit hours to book with you again.",
+                   lines_for(part_credit_lesson, "coach_weather").first
+    end
+
+    test "the student asked, part credit and part card, before and inside the window" do
+      l = part_credit_lesson
+      assert_equal "Priya's 1 credit for the lesson is used and the card is charged S$40. Priya gets the lesson back as 1.5 credit hours with you.",
+                   lines_for(l, "coach_student_asked").first
+      l.update!(starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:30"))
+      assert_equal "Priya's 1 credit for the lesson is used and the card is charged S$40: the lesson is inside your 24-hour " \
+                   "cancellation window. You can waive some or all of it afterwards.", lines_for(l, "coach_student_asked").first
+    end
+
+    test "a charge of S$0 reads as not charged" do
+      l = create_confirmed(learner: :priya, starts_at: t("2026-12-13 12:00"), ends_at: t("2026-12-13 13:00"), rate_cents: 0)
+      assert_equal [ "Priya isn't charged." ], lines_for(l, "coach_weather")
+      assert_equal "Priya isn't charged.", lines_for(l, "coach_student_asked").first
     end
 
     test "credits and card together" do

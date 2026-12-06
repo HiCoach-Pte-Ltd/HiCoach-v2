@@ -21,6 +21,7 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal "Sat 12 Dec, 11:00 am", Copy.day_time(t("2026-12-12 11:00"))
     assert_equal "12:15 am", Copy.time(t("2026-12-28 00:15"))
     assert_equal "Sun 13 Dec", Copy.day(Time.utc(2026, 12, 12, 16, 30))
+    assert_equal "Sun 13 Dec", Copy.day(DateTime.new(2026, 12, 12, 16, 30)) # 12:30 am on Sunday in Singapore
   end
 
   test "weekdays run 1 (Monday) to 7 (Sunday)" do
@@ -43,5 +44,10 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal "The lessons leave your Google Calendar.", Copy.calendar_line(coach_connected: true, students: [], plural: true)
     assert_equal "The lessons leave your students' Google Calendars.", Copy.calendar_line(coach_connected: false, students: [ "Priya", "Lisa" ], plural: true)
     assert_nil Copy.calendar_line(coach_connected: false, students: [], plural: true)
+  end
+
+  test "refusal messages are worded here" do
+    assert_equal "That isn't a reason a lesson can be cancelled for.", Copy.refusal("invalid_reason")
+    assert_raises(KeyError) { Copy.refusal("no_such_code") }
   end
 end
