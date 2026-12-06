@@ -79,7 +79,7 @@ module Coach
                    EARNINGS_UNCHANGED ] }
       else
         { minutes: minutes, label: label, button: "Give back #{label}",
-          lines: [ "#{payer} gets #{label} of credit back with you.", EARNINGS_UNCHANGED ] }
+          lines: [ "#{payer} gets #{Copy.credits(minutes)} back with you.", EARNINGS_UNCHANGED ] }
       end
     end
   end

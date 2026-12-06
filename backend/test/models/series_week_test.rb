@@ -27,7 +27,7 @@ class SeriesWeekTest < ActiveSupport::TestCase
   end
 
   test "status and reason only accept their listed values" do
-    %w[holiday student_holiday taken coach_choice].each { assert build(reason: _1).valid?, _1 }
+    %w[holiday student_holiday taken coach_choice coach].each { assert build(reason: _1).valid?, _1 }
     refute build(reason: "weather").valid?
     refute build(status: "cancelled").valid?
   end

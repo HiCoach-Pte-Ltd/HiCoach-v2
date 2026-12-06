@@ -5,7 +5,9 @@ module Copy
 
   # The sentence shown with each refusal code (Requests::Refused), shared by the journey services.
   REFUSALS = {
+    "invalid_date" => "That date isn't one of the series' weeks.",
     "invalid_reason" => "That isn't a reason a lesson can be cancelled for.",
+    "not_skippable" => "That week can't be skipped: it has started, it's already skipped, or the series has ended.",
     "not_found" => "That lesson isn't in your schedule."
   }.freeze
 

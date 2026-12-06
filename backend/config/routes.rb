@@ -28,6 +28,9 @@ Rails.application.routes.draw do
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
         resources :lessons, only: %i[index show], format: false
+        resources :series, only: [], format: false do
+          resources :skipped_weeks, only: :create, format: false
+        end
       end
     end
   end

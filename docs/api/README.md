@@ -29,10 +29,11 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
-| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint); a lesson that is not the signed-in coach's, or an id that is no lesson |
+| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint); a lesson or series that is not the signed-in coach's, or an id that is no lesson or series |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
+| 409 | `not_skippable` | Skipping a series week: the week has started or passed, is already skipped (a second call gets this and changes nothing), its lesson is no longer open, or the series is not active |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
-| 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from` |
+| 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
 | 503 | `provider_unavailable` | Google's or Apple's keys could not be fetched; try again shortly |
@@ -205,6 +206,12 @@ Every sentence (`line`, `lines`, `label`, `button`) is written by the backend; t
 | `cancellation.waiver` | `null` unless the coach can give credit back now (a charged cancellation with something left to give, until 2 weeks after the lesson's end). `max_minutes`, `of_line` ("of 1 h", under the stepper), `current_minutes` (the amount already given, or `null`) and `options`, one per 5-minute step up to `max_minutes`: `{"minutes": 35, "label": "35 min", "button": "Give back 35 min", "lines": ["James gets 35 min of credit back with you.", "Your earnings for this lesson don't change."]}`. The whole lesson of a cancellation the student asked for reads as drawn: button "Waive late cancellation", "James gets this lesson back as 1 h of credit with you, as if James had cancelled in time." |
 | `weather` | Always `null` for now; weather reports will fill it |
 | `actions` | What the coach can do, in this order: `reschedule` (confirmed, not started, no reschedule request waiting), `message` (confirmed), `report_weather` (confirmed, not ended), `cancel` (confirmed or waiting for the student, not started), `waive` (`cancellation.waiver` is not `null`) |
+
+### POST /api/v1/coach/series/:id/skipped_weeks
+
+The coach skips one future week of an active series, whether its lesson is created yet or not. Send `{"date": "2027-01-18"}`: the week's usual date (the series' own weekday, Singapore time, before any change of time for a period). Same errors as above, `404 not_found` for a series that is not the signed-in coach's (or an id that is no series), `400 bad_request` without `date`, `409 not_skippable` and `422 invalid_date` (see Errors).
+
+A created lesson is cancelled (reason `week_skipped`: not charged, reserved credit back), with a penalty point when it is less than 24 hours away; a week not created yet is never created, and its time is no longer held. The payer is told (notification `week_skipped`, with the week's time) and can pick another time for that week. Answer `201`, `date` (as sent) and `line`, which names the lesson by the date it falls on. Example (Sat 12 Dec 2026, 8:45 am, Ravi Nair's Mon 18 Jan week): [`examples/coach_series_week_skipped.json`](examples/coach_series_week_skipped.json), exactly what the endpoint returns, and a test checks that.
 
 ## Development login (sample week)
 

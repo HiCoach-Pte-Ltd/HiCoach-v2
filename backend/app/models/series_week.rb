@@ -2,7 +2,8 @@
 # Keyed by the week's usual start (before any period change), one per series week.
 class SeriesWeek < ApplicationRecord
   STATUSES = %w[skipped moved].freeze
-  REASONS = %w[holiday student_holiday taken coach_choice].freeze
+  # coach: the coach skipped the week from the series.
+  REASONS = %w[holiday student_holiday taken coach_choice coach].freeze
 
   belongs_to :recurring_series
   belongs_to :lesson, optional: true          # the lesson cancelled or created for this week
