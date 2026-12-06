@@ -13,6 +13,11 @@ class CoachSportTest < ActiveSupport::TestCase
     assert_not CoachSport.new(hourly_rate_cents: 80.5).valid?
   end
 
+  test "the hourly rate can't be under the S$1.04 minimum charge" do
+    assert CoachSport.new(hourly_rate_cents: 103).tap(&:valid?).errors.of_kind?(:hourly_rate_cents, :greater_than_or_equal_to)
+    assert_not CoachSport.new(hourly_rate_cents: 104).tap(&:valid?).errors.include?(:hourly_rate_cents)
+  end
+
   test "a coach teaches a sport once" do
     profile = coach_profiles(:daniel)
     sport = sports(:tennis)

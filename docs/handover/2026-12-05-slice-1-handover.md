@@ -136,7 +136,7 @@ Backend:
   lessons starting this month that have not ended, each at price minus the fee (0 when none); best
   month = highest earlier Singapore month of earnings (null when none). No weekly figure
   (`money.this_week_cents` removed). The fee is `Fees.fee_cents` in `backend/app/services/fees.rb`:
-  3.4% rounded down to the cent, plus S$1. R6/R8 below are history.
+  3.4% rounded up to the cent (6 Dec; was down), plus S$1. R6/R8 below are history.
 - **R6/R8 (as built on 5 Dec, replaced by task 0a) "This week" and "December so far"** (`Coach::HomeSummary`): computed from lessons at full
   lesson price (gross) — lessons in the window with status confirmed or completed, plus lessons
   whose `Cancellation#charged?` is true (waived or not). Week = Mon–Sun containing now (Singapore);
@@ -275,7 +275,7 @@ price minus the fee on the full price.
 **7.1 The Home money figure: answered 6 Dec** (spec, Wallet section, "Home's money figure"; built
 in task 0a): Home shows "earned so far" (charged money, after the fee) and "more booked" (confirmed
 lessons later this month at expected payout); no weekly figure; the best-month milestone stays and
-compares earned so far, after the fee; the fee is rounded down to the cent per payment.
+compares earned so far, after the fee; the fee is rounded up to the cent per payment (changed 6 Dec).
 
 **7.2** The look of the Declined status chip (section 6).
 
