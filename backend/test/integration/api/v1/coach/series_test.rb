@@ -1,0 +1,56 @@
+require "test_helper"
+
+class CoachSeriesApiTest < ActionDispatch::IntegrationTest
+  def error_code = response.parsed_body.dig("error", "code")
+  def sarah_koh = recurring_series(:sarah_koh_wednesdays)
+
+  def answer(path, as: :daniel, at: t("2026-12-12 08:45"))
+    travel_to(at) { post path, headers: auth(as), as: :json }
+  end
+
+  test "POST accept returns the refreshed requests, who was told and the weeks skipped" do
+    create_confirmed(learner: :marcus, starts_at: t("2026-12-23 19:00"), ends_at: t("2026-12-23 20:00"))
+    far = create_request(learner: :marcus, starts_at: t("2027-02-24 19:00"), ends_at: t("2027-02-24 20:00"))
+    answer "/api/v1/coach/series/#{sarah_koh.id}/accept"
+    assert_response :ok
+    body = response.parsed_body
+    assert_equal [ [ "Marcus Tan" ], 3, [ "2026-12-23" ] ], body.values_at("declined_names", "requests_waiting", "skipped_dates")
+    assert_not_includes body["requests"].map { _1["id"] }, sarah_koh.id
+    assert_equal [ "active", "declined" ], [ sarah_koh.reload.status, far.reload.status ]
+  end
+
+  test "POST decline on a series" do
+    answer "/api/v1/coach/series/#{sarah_koh.id}/decline"
+    assert_response :ok
+    assert_equal [ [], 3, [] ], response.parsed_body.values_at("declined_names", "requests_waiting", "skipped_dates")
+    assert_equal "declined", sarah_koh.reload.status
+  end
+
+  test "another coach's series, or an id that is no series, is not found" do
+    other = sarah_koh.dup.tap { _1.update!(coach_profile: coach_profiles(:mei)) }
+    answer "/api/v1/coach/series/#{other.id}/accept"
+    assert_response :not_found
+    assert_equal({ "code" => "not_found", "message" => "That request isn't yours to answer." }, response.parsed_body["error"])
+    answer "/api/v1/coach/series/#{SecureRandom.uuid}/decline"
+    assert_response :not_found
+    assert_equal "waiting_for_coach", other.reload.status
+  end
+
+  test "a second accept is a 409 not_waiting and changes nothing" do
+    answer "/api/v1/coach/series/#{sarah_koh.id}/accept"
+    assert_no_difference([ "Lesson.count", "Notification.count" ]) { answer "/api/v1/coach/series/#{sarah_koh.id}/accept" }
+    assert_response :conflict
+    assert_equal "not_waiting", error_code
+  end
+
+  test "too late is a 409" do
+    answer "/api/v1/coach/series/#{sarah_koh.id}/accept", at: t("2026-12-16 18:00")
+    assert_response :conflict
+    assert_equal "too_late", error_code
+  end
+
+  test "a student cannot answer" do
+    answer "/api/v1/coach/series/#{sarah_koh.id}/accept", as: :lisa
+    assert_response :forbidden
+  end
+end

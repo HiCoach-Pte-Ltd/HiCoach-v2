@@ -1,0 +1,136 @@
+module Coach
+  # The lesson details screen's sentences (Lesson-details, Late-cancel-waive and Reschedule-sent
+  # boards, and "Undrawn copy" in the slice 2 plan). Formats come from Copy; the app shows the lines
+  # as given.
+  module LessonDetailLines
+    EARNINGS_UNCHANGED = "Your earnings for this lesson don't change.".freeze
+
+    # The lesson's own title, or "Tennis lesson".
+    def self.title(lesson)
+      lesson.title.presence || "#{lesson.sport.name} lesson"
+    end
+
+    # How the lesson is paid, by its state (nil when nothing is paid):
+    # - open:        "1 h of credit reserved from Lisa's package", "S$80 on James's card",
+    #                "1 h of credit reserved, S$40 on Ravi's card"
+    # - charged:     "1 h of credit used from Lisa's package", "S$80 charged to James's card",
+    #                "1 h of credit used, S$40 charged to Ravi's card"
+    # - not_charged: "1 h of credit back in Lisa's package", "Nothing charged to Priya's card",
+    #                "1 h of credit back in Ravi's package, nothing charged to the card"
+    def self.payment(payment, state:)
+      payer = payment.payer_first_name
+      credits = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
+      card = Copy.money(payment.card_cents) if payment.card_cents.positive?
+      return unless credits || card
+
+      case state
+      when :open then paid_line(credits, card, payer, credit_verb: "reserved", card_part: "#{card} on #{payer}'s card")
+      when :charged then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} charged to #{payer}'s card")
+      when :not_charged
+        if credits && card then "#{credits} back in #{payer}'s package, nothing charged to the card"
+        elsif credits then "#{credits} back in #{payer}'s package"
+        else "Nothing charged to #{payer}'s card"
+        end
+      else raise ArgumentError, "unknown payment state #{state.inspect}"
+      end
+    end
+
+    def self.paid_line(credits, card, payer, credit_verb:, card_part:)
+      if credits && card then "#{credits} #{credit_verb}, #{card_part}"
+      elsif credits then "#{credits} #{credit_verb} from #{payer}'s package"
+      else card_part
+      end
+    end
+    private_class_method :paid_line
+
+    # "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec."
+    def self.repeats(lesson, series)
+      usual_time = lesson.starts_at.in_time_zone.beginning_of_day + series.start_minute.minutes
+      "#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(series.weekday)} " \
+        "at #{Copy.time(usual_time)}. This one is #{Copy.day(lesson.starts_at)}."
+    end
+
+    # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
+    # Saturdays.", the day the week's pattern has, during a period the period's), a period ("These
+    # weeks: Sat 12 Dec – Sat 2 Jan.", from this lesson's usual date, which a move doesn't change) or
+    # this and all later lessons, then the weeks it skips (usual dates). Nothing for a one-off lesson.
+    # While the coach's request waits for the student, the rest of the Reschedule-sent wording: what
+    # stands until the student answers, and what happens either way (waiting_for_student).
+    def self.reschedule(request, lesson, skipped_dates, payment:, waiting_for_student:)
+      pattern = RescheduleLines.pattern_start(lesson)
+      lines =
+        case request.scope
+        when "until" then [ "These weeks: #{Copy.day(lesson.series_usual_starts_at)} – #{Copy.day(request.until_on)}." ]
+        when "all_later" then [ RescheduleLines::ALL_LATER ]
+        else pattern ? [ "This lesson only.", "The series stays on #{Copy.weekday_plural(pattern.to_date.cwday)}." ] : []
+        end
+      lines << "Skipped: #{skipped_dates.map { Copy.day(_1) }.join(', ')}." if skipped_dates.any?
+      lines.concat(waiting_lines(request, lesson, pattern, payment)) if waiting_for_student
+      lines
+    end
+
+    # "Sat 12 Dec, 11:00 am stands until Lisa answers." (a series change: "Chloe's lessons stay on
+    # Saturdays at 11:00 am until Lisa answers."), then "If Lisa declines or doesn't answer in time, the
+    # lesson goes ahead as booked. If Lisa accepts, the reserved credit moves with it." (a card lesson:
+    # "…the card hold moves with it."; both: "…the reserved credit and the card hold move with it.").
+    def self.waiting_lines(request, lesson, pattern, payment)
+      payer = payment.payer_first_name
+      stands =
+        if request.scope == "this_lesson" then "#{Copy.day_time(lesson.starts_at)} stands until #{payer} answers."
+        else
+          "#{Copy.first_name(lesson.learner.name)}'s lessons stay on #{Copy.weekday_plural(pattern.to_date.cwday)} " \
+            "at #{Copy.time(pattern)} until #{payer} answers."
+        end
+      moves =
+        if payment.credit_minutes.positive? && payment.card_cents.positive? then "the reserved credit and the card hold move with it"
+        elsif payment.credit_minutes.positive? then "the reserved credit moves with it"
+        elsif payment.card_cents.positive? then "the card hold moves with it"
+        end
+      either = "If #{payer} declines or doesn't answer in time, the lesson goes ahead as booked."
+      [ stands, moves ? "#{either} If #{payer} accepts, #{moves}." : either ]
+    end
+    private_class_method :waiting_lines
+
+    # "of 1 h", under the waiver stepper.
+    def self.waiver_of(max_minutes)
+      "of #{Copy.duration(max_minutes)}"
+    end
+
+    # "Waived Sat 12 Dec: James gets 35 min of credit back." (the date of the latest change).
+    def self.waived(waived_at, minutes, payer:)
+      "Waived #{Copy.day(waived_at)}: #{payer} gets #{Copy.credits(minutes)} back."
+    end
+
+    # "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back."
+    def self.weather(report, payer:)
+      played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
+      "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}. #{payer} gets #{Copy.credits(report.unplayed_minutes)} back."
+    end
+
+    # One amount of the waiver stepper: its label, the primary button and what it means. The whole
+    # lesson of a cancellation the student asked for is worded as the Late-cancel-waive board; the
+    # amount that gives back the whole lesson with the weather credit says so.
+    # Once an amount is given the stepper changes it: that amount has no button, the others "Change to".
+    def self.waiver_option(minutes, payer:, current_minutes: nil, whole_late_cancellation: false, whole_weather: false)
+      label = Copy.duration(minutes)
+      change = current_minutes ? { button: (minutes == current_minutes ? nil : "Change to #{label}") } : {}
+      option = waiver_option_lines(minutes, label, payer: payer, whole_late_cancellation: whole_late_cancellation, whole_weather: whole_weather)
+      option.merge(change)
+    end
+
+    def self.waiver_option_lines(minutes, label, payer:, whole_late_cancellation:, whole_weather:)
+      if whole_late_cancellation
+        { minutes: minutes, label: label, button: "Waive late cancellation",
+          lines: [ "#{payer} gets this lesson back as #{Copy.credits(minutes)} with you, as if #{payer} had cancelled in time.",
+                   EARNINGS_UNCHANGED ] }
+      elsif whole_weather
+        { minutes: minutes, label: label, button: "Give back #{label}",
+          lines: [ "#{payer} gets the whole lesson back as credit with you.", EARNINGS_UNCHANGED ] }
+      else
+        { minutes: minutes, label: label, button: "Give back #{label}",
+          lines: [ "#{payer} gets #{Copy.credits(minutes)} back with you.", EARNINGS_UNCHANGED ] }
+      end
+    end
+    private_class_method :waiver_option_lines
+  end
+end

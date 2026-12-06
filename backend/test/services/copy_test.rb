@@ -1,0 +1,78 @@
+require "test_helper"
+
+class CopyTest < ActiveSupport::TestCase
+  test "copy formats" do
+    assert_equal [ "S$80", "S$96.50", "S$1,486" ], [ Copy.money(8000), Copy.money(9650), Copy.money(148_600) ]
+    assert_equal [ "1 h of credit", "45 min of credit", "1 h 30 min of credit" ], [ Copy.credits(60), Copy.credits(45), Copy.credits(90) ]
+    assert_equal [ "5 min", "35 min", "1 h", "1 h 15 min", "1 h 30 min" ], [ 5, 35, 60, 75, 90 ].map { Copy.duration(_1) }
+    assert_equal "Thu 31 Dec", Copy.day(Date.new(2026, 12, 31))
+  end
+
+  test "more money and credit formats" do
+    assert_equal [ "S$1.04", "S$0", "S$12,345.67" ], [ Copy.money(104), Copy.money(0), Copy.money(1_234_567) ]
+    assert_equal [ "2 h of credit", "30 min of credit", "5 min of credit" ], [ Copy.credits(120), Copy.credits(30), Copy.credits(5) ]
+    assert_equal "2 h", Copy.duration(120)
+  end
+
+  test "times and days are Singapore time" do
+    utc = Time.utc(2026, 12, 12, 1, 20) # 9:20 am in Singapore
+    assert_equal [ "9:20 am", "Sat 12 Dec", "Sat 12 Dec, 9:20 am" ], [ Copy.time(utc), Copy.day(utc), Copy.day_time(utc) ]
+    assert_equal "Sat 12 Dec, 11:00 am", Copy.day_time(t("2026-12-12 11:00"))
+    assert_equal "12:15 am", Copy.time(t("2026-12-28 00:15"))
+    assert_equal "Sun 13 Dec", Copy.day(Time.utc(2026, 12, 12, 16, 30))
+    assert_equal "Sun 13 Dec", Copy.day(DateTime.new(2026, 12, 12, 16, 30)) # 12:30 am on Sunday in Singapore
+  end
+
+  test "weekdays run 1 (Monday) to 7 (Sunday)" do
+    assert_equal [ "Mondays", "Saturdays", "Sundays" ], [ 1, 6, 7 ].map { Copy.weekday_plural(_1) }
+    assert_equal [ "Mon", "Sat", "Sun" ], [ 1, 6, 7 ].map { Copy.weekday_short(_1) }
+  end
+
+  test "first names" do
+    assert_equal [ "Priya", "Chloe" ], [ Copy.first_name("Priya Lim"), Copy.first_name("Chloe") ]
+  end
+
+  test "the calendar line for one lesson" do
+    assert_equal "The lesson leaves your Google Calendar and Priya's.", Copy.calendar_line(coach_connected: true, students: [ "Priya" ])
+    assert_equal "The lesson leaves your Google Calendar.", Copy.calendar_line(coach_connected: true, students: [])
+    assert_equal "The lesson leaves Priya's Google Calendar.", Copy.calendar_line(coach_connected: false, students: [ "Priya" ])
+    assert_nil Copy.calendar_line(coach_connected: false, students: [])
+  end
+
+  test "the calendar line for several lessons" do
+    assert_equal "The lessons leave your Google Calendar and your students'.", Copy.calendar_line(coach_connected: true, students: [ "Priya" ], plural: true)
+    assert_equal "The lessons leave your Google Calendar.", Copy.calendar_line(coach_connected: true, students: [], plural: true)
+    assert_equal "The lessons leave your students' Google Calendars.", Copy.calendar_line(coach_connected: false, students: [ "Priya", "Lisa" ], plural: true)
+    assert_nil Copy.calendar_line(coach_connected: false, students: [], plural: true)
+  end
+
+  test "the calendar line for one student's lessons (a series cancelled from a lesson on)" do
+    assert_equal "The lessons leave your Google Calendar and Lisa's.", Copy.lessons_calendar_line(coach_connected: true, student: "Lisa")
+    assert_equal "The lessons leave your Google Calendar.", Copy.lessons_calendar_line(coach_connected: true, student: nil)
+    assert_equal "The lessons leave Lisa's Google Calendar.", Copy.lessons_calendar_line(coach_connected: false, student: "Lisa")
+    assert_nil Copy.lessons_calendar_line(coach_connected: false, student: nil)
+  end
+
+  test "refusal messages are worded here" do
+    assert_equal "That isn't a reason a lesson can be cancelled for.", Copy.refusal("invalid_reason")
+    assert_equal "That lesson isn't in your schedule.", Copy.refusal("not_found")
+    assert_raises(KeyError) { Copy.refusal("no_such_code") }
+    assert_equal "You already have a lesson at that time.", Copy.refusal("time_taken")
+  end
+
+  test "credit is always shown in hours and minutes, never credit hours or a verb that agrees" do
+    refute Copy.respond_to?(:credit_hours)
+    refute Copy.respond_to?(:credit_verb)
+  end
+
+  test "the held-time refusal names the learner and the series' weekday" do
+    assert_equal "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first.",
+                 Copy.held_by_series(recurring_series(:ravi_mondays))
+    assert_equal "Chloe's Saturday series holds this time. Move or cancel that week's lesson first.",
+                 Copy.held_by_series(recurring_series(:chloe_saturdays))
+  end
+
+  test "a lesson length as a word before a noun: whole hours in hours, else minutes" do
+    assert_equal [ "1-hour", "2-hour", "90-minute", "45-minute", "150-minute" ], [ 60, 120, 90, 45, 150 ].map { Copy.lesson_length(_1) }
+  end
+end

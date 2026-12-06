@@ -1,0 +1,100 @@
+require "test_helper"
+
+class CoachCancellationApiTest < ActionDispatch::IntegrationTest
+  def example(name) = Rails.root.join("..", "docs", "api", "examples", name)
+  def error_code = response.parsed_body.dig("error", "code")
+  def coach = coach_profiles(:daniel)
+
+  def get_preview(fixture, params, as: :daniel)
+    id = fixture.is_a?(Symbol) ? lessons(fixture).id : fixture
+    travel_to(t("2026-12-12 08:45")) do
+      get "/api/v1/coach/lessons/#{id}/cancellation_preview", params: params, headers: auth(as)
+    end
+  end
+
+  def post_cancel(fixture, params, as: :daniel)
+    id = fixture.is_a?(Symbol) ? lessons(fixture).id : fixture
+    travel_to(t("2026-12-12 08:45")) do
+      post "/api/v1/coach/lessons/#{id}/cancellation", params: params, headers: auth(as), as: :json
+    end
+  end
+
+  test "the preview example is exactly what the endpoint returns" do
+    get_preview(:priya_next_sunday, { reason: "other", scope: "this_lesson" })
+    assert_response :ok
+    assert_equal JSON.parse(File.read(example("coach_cancellation_preview.json"))), response.parsed_body
+  end
+
+  test "the scope defaults to this lesson" do
+    get_preview(:priya_next_sunday, { reason: "weather" })
+    assert_equal [ "this_lesson", 1 ], response.parsed_body.values_at("scope", "lessons_count")
+  end
+
+  test "POST cancels and answers 200 with the lesson details" do
+    post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson" })
+    assert_response :ok
+    body = response.parsed_body
+    assert_equal [ "cancelled", "coach", "coach" ], [ body.dig("lesson", "status"), body.dig("cancellation", "reason"), body.dig("cancellation", "cancelled_by") ]
+    assert_equal "Nothing charged to Priya's card", body.dig("payment", "line")
+    assert_equal [], body["actions"]
+  end
+
+  test "the student asked inside the window: the lesson details offer a waiver" do
+    post_cancel(:priya_next_sunday, { reason: "student_asked" })
+    assert_response :ok
+    assert_equal [ "waive" ], response.parsed_body["actions"]
+    assert_equal 60, response.parsed_body.dig("cancellation", "waiver", "max_minutes")
+  end
+
+  test "all later on Chloe's series" do
+    post_cancel(:chloe_today, { reason: "other", scope: "all_later" })
+    assert_response :ok
+    assert_equal "cancelled", recurring_series(:chloe_saturdays).reload.status
+    assert_equal 3, Cancellation.where(lesson: recurring_series(:chloe_saturdays).lessons).count
+    assert_nil response.parsed_body["series"]
+  end
+
+  test "test_second_call_changes_nothing" do
+    2.times { post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson" }) }
+    assert_response :conflict
+    assert_equal "not_cancellable", error_code
+    assert_equal [ 1, 1, 1 ], [ Cancellation.where(lesson: lessons(:priya_next_sunday)).count, coach.penalty_points.count,
+                                Notification.where(kind: "lesson_cancelled_by_coach").count ]
+  end
+
+  test "an unknown reason or scope is 422; no reason is 400" do
+    post_cancel(:priya_next_sunday, { reason: "rain" })
+    assert_response :unprocessable_entity
+    assert_equal [ "invalid_reason", "That isn't a reason a lesson can be cancelled for." ], response.parsed_body["error"].values_at("code", "message")
+    post_cancel(:priya_next_sunday, { reason: "other", scope: "all_later" })
+    assert_response :unprocessable_entity
+    assert_equal [ "invalid_scope", "That isn't one of the ways to cancel this lesson." ], response.parsed_body["error"].values_at("code", "message")
+    get_preview(:priya_next_sunday, { scope: "this_lesson" })
+    assert_response :bad_request
+    assert_equal "confirmed", lessons(:priya_next_sunday).reload.status
+  end
+
+  test "a lesson that can't be cancelled is 409 not_cancellable, for the preview too" do
+    get_preview(:priya_done, { reason: "other" })
+    assert_response :conflict
+    assert_equal [ "not_cancellable", "That lesson can't be cancelled: it has started, or it isn't booked." ],
+                 response.parsed_body["error"].values_at("code", "message")
+  end
+
+  test "another coach's lesson, or an id that is no lesson, is not found" do
+    post_cancel(:mei_nina_confirmed, { reason: "other" })
+    assert_response :not_found
+    assert_equal "confirmed", lessons(:mei_nina_confirmed).reload.status
+    get_preview(:mei_nina_confirmed, { reason: "other" })
+    assert_response :not_found
+    post_cancel("not-a-uuid", { reason: "other" })
+    assert_response :not_found
+  end
+
+  test "403 without the coach role, 401 without a token" do
+    post_cancel(:priya_next_sunday, { reason: "other" }, as: :lisa)
+    assert_response :forbidden
+    post "/api/v1/coach/lessons/#{lessons(:priya_next_sunday).id}/cancellation", params: { reason: "other" }, as: :json
+    assert_response :unauthorized
+  end
+end

@@ -27,10 +27,98 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [ "Priya Lim" ], entry("James Wu")[:also_requested_by]
   end
 
+  test "requests that overlap by less than a minute do not compete" do
+    lessons(:priya_request).update!(starts_at: t("2026-12-15 19:00") - 30, ends_at: t("2026-12-15 20:00"))
+    assert_equal [], entry("James Wu")[:also_requested_by]
+  end
+
+  def now = t("2026-12-12 08:45")
+
+  # Lisa asks to move Chloe's lessons from Sat 19 Dec to Sundays 9:00 am.
+  def lisa_change(scope: "all_later", until_on: nil)
+    RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:lisa), scope: scope, until_on: until_on,
+                              new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"), created_at: now)
+  end
+
+  def marcus_sundays_request
+    RecurringSeries.create!(coach_profile: coach, sport: sports(:tennis), learner: learners(:marcus), payer: learners(:marcus).user,
+                            weekday: 7, start_minute: 9 * 60, duration_minutes: 60, starts_on: Date.new(2027, 2, 7),
+                            location_name: "Condo court, Tampines", status: "waiting_for_coach", rate_cents: 8000, created_at: now)
+  end
+
+  test "a student's series change says what it changes (review 3)" do
+    lisa_change
+    assert_equal({ scope: "all_later", until_on: nil, line: "From Sat 19 Dec, every Sun at 9:00 am." }, entry("Chloe")[:change])
+    assert_nil entry("James Wu")[:change]
+    assert_nil entry("Alex Tan")[:change]   # this lesson only
+    lessons(:chloe_dec_19).reschedule_requests.delete_all
+    lisa_change(scope: "until", until_on: Date.new(2027, 1, 2))
+    assert_equal({ scope: "until", until_on: "2027-01-02", line: "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am." },
+                 entry("Chloe")[:change])
+  end
+
+  test "a student's series change competes with a series request week by week; with a one-off booking at its first time only" do
+    lisa_change
+    marcus_sundays_request
+    assert_equal [ "Marcus Tan" ], entry("Chloe")[:also_requested_by]
+    assert_includes entry("Marcus Tan")[:also_requested_by], "Chloe"
+    create_request(learner: :priya, starts_at: t("2027-01-03 09:00"), ends_at: t("2027-01-03 10:00"))   # a later week
+    assert_equal [ "Marcus Tan" ], entry("Chloe")[:also_requested_by]
+    create_request(learner: :alex, starts_at: t("2026-12-20 09:30"), ends_at: t("2026-12-20 10:30"))   # its first new time
+    assert_equal [ "Marcus Tan", "Alex Tan" ].sort, entry("Chloe")[:also_requested_by].sort
+  end
+
+  test "a series change for a period that ends before the series request starts doesn't compete with it" do
+    lisa_change(scope: "until", until_on: Date.new(2027, 1, 30))
+    marcus_sundays_request
+    assert_equal [], entry("Chloe")[:also_requested_by]
+  end
+
   test "a reschedule request counts at its proposed new time" do
     lessons(:priya_request).update!(starts_at: t("2026-12-13 07:30"), ends_at: t("2026-12-13 08:30"))
     assert_equal [ "Priya Lim" ], entry("Alex Tan")[:also_requested_by]
     assert_equal [ "Alex Tan" ], entry("Priya Lim")[:also_requested_by]
+  end
+
+  test "each entry carries the id to answer it by: the lesson, the series or the reschedule request" do
+    assert_equal [ lessons(:james_wu_request).id, recurring_series(:sarah_koh_wednesdays).id,
+                   lessons(:priya_request).id, reschedule_requests(:alex_moves_sunday).id ], requests.map { _1[:id] }
+  end
+
+  test "a series request competes with a request for its time in any week, not only the first" do
+    create_request(learner: :marcus, starts_at: t("2027-02-03 19:30"), ends_at: t("2027-02-03 20:30"))
+    assert_equal [ "Marcus Tan" ], entry("Sarah Koh")[:also_requested_by]
+    assert_equal [ "Sarah Koh" ], entry("Marcus Tan")[:also_requested_by]
+  end
+
+  test "two series requests compete in a later week even when neither's first time meets the other" do
+    SeriesWeek.create!(recurring_series: recurring_series(:sarah_koh_wednesdays), usual_starts_at: t("2026-12-23 19:00"),
+                       status: "skipped", reason: "holiday")
+    recurring_series(:sarah_koh_wednesdays).dup.tap do
+      _1.update!(learner: learners(:marcus), payer: users(:marcus), starts_on: Date.new(2026, 12, 23), start_minute: 19 * 60 + 30)
+    end
+    assert_equal [ "Marcus Tan" ], entry("Sarah Koh")[:also_requested_by]
+    assert_equal [ "Sarah Koh" ], entry("Marcus Tan")[:also_requested_by]
+  end
+
+  test "two series requests on different days do not compete" do
+    recurring_series(:sarah_koh_wednesdays).dup.tap do
+      _1.update!(learner: learners(:marcus), payer: users(:marcus), weekday: 4, starts_on: Date.new(2026, 12, 17))
+    end
+    assert_equal [], entry("Sarah Koh")[:also_requested_by]
+  end
+
+  test "a request before the series request starts does not compete with it" do
+    create_request(learner: :marcus, starts_at: t("2026-12-09 19:00"), ends_at: t("2026-12-09 20:00"))
+    assert_equal [], entry("Sarah Koh")[:also_requested_by]
+  end
+
+  test "the coach's own reschedule proposal is not a request waiting for the coach" do
+    RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:daniel), scope: "this_lesson",
+                              new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"))
+    assert_equal 4, Coach::Requests.waiting_count(coach)
+    assert_equal 4, requests.size
+    assert_equal 2, Coach::Requests.waiting_reschedules_all_sides(coach).count
   end
 
   test "another coach's request for the same hour is not named" do
@@ -83,7 +171,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
   end
 
   test "a waiting lesson that belongs to a series request is not listed as a booking" do
-    lessons(:priya_request).update!(recurring_series: recurring_series(:sarah_koh_wednesdays))
+    lessons(:priya_request).update!(recurring_series: recurring_series(:sarah_koh_wednesdays),
+                                    series_usual_starts_at: lessons(:priya_request).starts_at)
     assert_equal %w[booking series reschedule], requests.map { _1[:kind] }
     assert_equal requests.size, Coach::Requests.waiting_count(coach)
   end
@@ -97,6 +186,18 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     count = 0
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
-    assert_operator count, :<=, 16
+    assert_operator count, :<=, 18
+  end
+
+  test "another series request adds no query" do
+    count_queries = lambda do
+      count = 0
+      counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
+      count
+    end
+    before = count_queries.call
+    recurring_series(:sarah_koh_wednesdays).dup.tap { _1.update!(learner: learners(:marcus), payer: users(:marcus), weekday: 4, starts_on: Date.new(2026, 12, 17)) }
+    assert_operator count_queries.call, :<=, before
   end
 end

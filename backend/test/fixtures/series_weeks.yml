@@ -1,0 +1,15 @@
+<% sgt = ->(text) { ActiveSupport::TimeZone["Asia/Singapore"].parse(text).utc } %>
+# Daniel's holiday, Thu 24 - Sun 27 Dec 2026, skips the series weeks inside it.
+sarah_chen_dec_24_holiday:
+  recurring_series: sarah_chen_thursdays
+  usual_starts_at: <%= sgt.("2026-12-24 18:00") %>
+  status: skipped
+  reason: holiday
+  coach_holiday: daniel_christmas
+
+chloe_dec_26_holiday:
+  recurring_series: chloe_saturdays
+  usual_starts_at: <%= sgt.("2026-12-26 11:00") %>
+  status: skipped
+  reason: holiday
+  coach_holiday: daniel_christmas

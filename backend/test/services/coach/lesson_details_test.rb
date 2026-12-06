@@ -1,0 +1,292 @@
+require "test_helper"
+
+class Coach::LessonDetailsTest < ActiveSupport::TestCase
+  # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now".
+  def now = t("2026-12-12 08:45")
+  def coach = coach_profiles(:daniel)
+  def details(fixture, at: now) = Coach::LessonDetails.new(coach, fixture.is_a?(Lesson) ? fixture : lessons(fixture), now: at).call
+
+  test "Chloe's lesson, as the Lesson-details board" do
+    d = details(:chloe_today)
+    assert_equal [ "Chloe's backhand", "1 h of credit reserved from Lisa's package" ], [ d[:title], d.dig(:payment, :line) ]
+    assert_equal %w[reschedule message report_weather cancel], d[:actions]
+  end
+
+  test "Chloe's lesson: sport, court, notes, series line and payment figures" do
+    d = details(:chloe_today)
+    assert_equal [ "Tennis", "student" ], [ d[:sport_name], d[:court_booker] ]
+    assert_equal({ credit_minutes: 60, card_cents: 0, line: "1 h of credit reserved from Lisa's package" }, d[:payment])
+    assert_equal({ private: "Unit #12-04, tell the guard it's the tennis coach",
+                   for_student: "Two-handed backhand today. Bring water.",
+                   from_student: "Chloe has school team trials in January." }, d[:notes])
+    assert_equal({ weekday: 6, start_time: "11:00",
+                   repeats_line: "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." }, d[:series].except(:until_choices))
+    assert_equal Coach::LessonCard.call(lessons(:chloe_today)), d[:lesson]
+    assert_nil d[:original_starts_at]
+    assert_equal [ nil, nil, nil ], d.values_at(:reschedule, :cancellation, :weather)
+  end
+
+  test "James Wong's late cancellation offers twelve 5-minute amounts, the last as drawn" do
+    d = details(:james_wong_cancelled)
+    assert_equal "S$80 charged to James's card", d.dig(:cancellation, :charged_line)
+    waiver = d.dig(:cancellation, :waiver)
+    assert_equal [ 12, "of 1 h", nil ], [ waiver[:options].size, waiver[:of_line], waiver[:current_minutes] ]
+    assert_equal [ "35 min", "Give back 35 min" ], waiver[:options][6].values_at(:label, :button)
+    assert_equal "Waive late cancellation", waiver[:options].last[:button]
+    assert_equal %w[waive], d[:actions]
+  end
+
+  test "James Wong's waiver lines: a part as time of credit, the whole lesson as drawn" do
+    waiver = details(:james_wong_cancelled).dig(:cancellation, :waiver)
+    assert_equal 60, waiver[:max_minutes]
+    assert_equal({ minutes: 35, label: "35 min", button: "Give back 35 min",
+                   lines: [ "James gets 35 min of credit back with you.", "Your earnings for this lesson don't change." ] },
+                 waiver[:options][6])
+    assert_equal [ "James gets this lesson back as 1 h of credit with you, as if James had cancelled in time.",
+                   "Your earnings for this lesson don't change." ], waiver[:options].last[:lines]
+  end
+
+  test "James Wong's cancellation: who, when, the window and the payment" do
+    c = details(:james_wong_cancelled)[:cancellation]
+    assert_equal [ "student", "2026-12-12T08:30:00+08:00", "student", true, 24 ],
+                 c.values_at(:reason, :cancelled_at, :cancelled_by, :inside_window, :window_hours)
+    assert_equal [ nil, nil, nil ], c.values_at(:waived_minutes, :waived_at, :waived_line)
+    assert_equal({ credit_minutes: 0, card_cents: 8000, line: "S$80 charged to James's card" }, details(:james_wong_cancelled)[:payment])
+  end
+
+  test "a waiver already given is the current amount" do
+    cancellations(:james_wong_late).update!(waived_minutes: 35, waived_at: now, waived_by: users(:daniel))
+    c = details(:james_wong_cancelled)[:cancellation]
+    assert_equal [ 35, "2026-12-12T08:45:00+08:00", 35 ], [ c[:waived_minutes], c[:waived_at], c.dig(:waiver, :current_minutes) ]
+  end
+
+  test "no waiver and no waive action 2 weeks after the lesson's end" do
+    d = details(:james_wong_cancelled, at: lessons(:james_wong_cancelled).ends_at + 14.days + 60)
+    assert_nil d.dig(:cancellation, :waiver)
+    assert_empty d[:actions]
+  end
+
+  test "a cancellation that isn't charged has no charged line and no waiver" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(status: "cancelled")
+    Cancellation.create!(lesson: lesson, cancelled_by: users(:daniel), reason: "coach", inside_window: true)
+    d = details(lesson)
+    assert_equal [ "coach", nil, nil ], d[:cancellation].values_at(:cancelled_by, :charged_line, :waiver)
+    assert_equal "Nothing charged to Priya's card", d.dig(:payment, :line)
+    assert_empty d[:actions]
+  end
+
+  test "a lesson with a waiting reschedule cannot be rescheduled again" do
+    d = details(:alex_next_sunday)
+    assert_equal "student", d.dig(:reschedule, :requested_by)
+    refute_includes d[:actions], "reschedule"
+  end
+
+  test "a lesson a waiting series change covers can't be rescheduled; a later one it doesn't cover can (review 7)" do
+    RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
+                              new_ends_at: t("2026-12-13 10:00"), scope: "until", until_on: Date.new(2026, 12, 19))
+    refute_includes details(:chloe_dec_19)[:actions], "reschedule"
+    assert_includes details(:chloe_jan_2)[:actions], "reschedule"
+  end
+
+  test "Alex Tan's waiting request, as asked" do
+    r = details(:alex_next_sunday)[:reschedule]
+    assert_equal({ id: reschedule_requests(:alex_moves_sunday).id, requested_by: "student",
+                   new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00",
+                   scope: "this_lesson", until_on: nil, skipped_dates: [], status: "waiting", answered_at: nil, lines: [] }, r)
+  end
+
+  test "a coach request for one series lesson says the series stays" do
+    RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
+                              new_ends_at: t("2026-12-13 10:00"), scope: "this_lesson")
+    r = details(:chloe_today)[:reschedule]
+    assert_equal [ "coach", [ "This lesson only.", "The series stays on Saturdays.",
+                              "Sat 12 Dec, 11:00 am stands until Lisa answers.",
+                              "If Lisa declines or doesn't answer in time, the lesson goes ahead as booked. If Lisa accepts, the reserved credit moves with it." ] ],
+                 r.values_at(:requested_by, :lines)
+  end
+
+  test "a coach request for a card lesson: the card hold moves with it; part credit and part card, both do" do
+    RescheduleRequest.create!(lesson: lessons(:priya_next_sunday), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
+                              new_ends_at: t("2026-12-13 10:00"), scope: "this_lesson")
+    assert_equal [ "Sun 13 Dec, 8:00 am stands until Priya answers.",
+                   "If Priya declines or doesn't answer in time, the lesson goes ahead as booked. If Priya accepts, the card hold moves with it." ],
+                 details(:priya_next_sunday).dig(:reschedule, :lines)
+    lessons(:priya_next_sunday).update!(reserved_credit_minutes: 30)
+    assert_equal "If Priya declines or doesn't answer in time, the lesson goes ahead as booked. If Priya accepts, the reserved credit and the card hold move with it.",
+                 details(:priya_next_sunday).dig(:reschedule, :lines).last
+  end
+
+  test "once answered, the request's lines no longer say what stands" do
+    request = RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
+                                        new_ends_at: t("2026-12-13 10:00"), scope: "this_lesson")
+    request.update!(status: "declined", answered_at: now, answered_by: users(:lisa))
+    assert_equal [ "This lesson only.", "The series stays on Saturdays." ], details(:chloe_today).dig(:reschedule, :lines)
+  end
+
+  test "during a period, one lesson's move says the series stays on the period's day" do
+    SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), until_on: Date.new(2027, 1, 2), offset_minutes: 22 * 60)
+    RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:lisa), new_starts_at: t("2026-12-13 10:00"),
+                              new_ends_at: t("2026-12-13 11:00"), scope: "this_lesson")
+    assert_equal [ "This lesson only.", "The series stays on Sundays." ], details(:chloe_today).dig(:reschedule, :lines)
+  end
+
+  test "the series' next 26 dates to change it until, each with what follows it (review 4)" do
+    choices = details(:chloe_today).dig(:series, :until_choices)
+    assert_equal 26, choices.size
+    assert_equal({ date: "2026-12-19", label: "Sat 19 Dec", caption: "After it, Chloe's lessons go back to Saturdays at 11:00 am." }, choices.first)
+    assert_equal "2027-06-12", choices.last[:date]
+  end
+
+  test "during an earlier change for good, the caption names that change's time" do
+    SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), offset_minutes: 22 * 60)
+    choice = details(:chloe_today).dig(:series, :until_choices).first
+    assert_equal "After it, Chloe's lessons go back to Sundays at 9:00 am.", choice[:caption]
+  end
+
+  test "a series change for a period names its weeks and the skipped ones" do
+    request = RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
+                                        new_ends_at: t("2026-12-13 10:00"), scope: "until", until_on: Date.new(2027, 1, 2))
+    request.reschedule_request_weeks.create!(usual_starts_at: t("2026-12-26 11:00"), choice: "skip")
+    request.reschedule_request_weeks.create!(usual_starts_at: t("2026-12-19 11:00"), choice: "move",
+                                             new_starts_at: t("2026-12-19 17:00"), new_ends_at: t("2026-12-19 18:00"))
+    r = details(:chloe_today)[:reschedule]
+    assert_equal [ "2027-01-02", [ "2026-12-26" ] ], r.values_at(:until_on, :skipped_dates)
+    assert_equal [ "These weeks: Sat 12 Dec – Sat 2 Jan.", "Skipped: Sat 26 Dec.",
+                   "Chloe's lessons stay on Saturdays at 11:00 am until Lisa answers.",
+                   "If Lisa declines or doesn't answer in time, the lesson goes ahead as booked. If Lisa accepts, the reserved credit moves with it." ], r[:lines]
+    lessons(:chloe_today).move_to!(t("2026-12-13 09:00"), t("2026-12-13 10:00"))   # accepted: the weeks start from the usual date
+    request.update!(status: "accepted", answered_at: now, answered_by: users(:lisa))
+    assert_equal [ "These weeks: Sat 12 Dec – Sat 2 Jan.", "Skipped: Sat 26 Dec." ], details(:chloe_today).dig(:reschedule, :lines)
+  end
+
+  test "a change to all later lessons" do
+    RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
+                              new_ends_at: t("2026-12-13 10:00"), scope: "all_later")
+    assert_equal "This and all later lessons.", details(:chloe_today).dig(:reschedule, :lines).first
+  end
+
+  test "the latest request is shown, whatever its status" do
+    request = reschedule_requests(:alex_moves_sunday)
+    request.update!(status: "declined", answered_at: t("2026-12-12 08:00"), answered_by: users(:daniel))
+    d = details(:alex_next_sunday)
+    assert_equal [ "declined", "2026-12-12T08:00:00+08:00" ], d[:reschedule].values_at(:status, :answered_at)
+    assert_includes d[:actions], "reschedule"
+  end
+
+  test "a moved lesson says where it was" do
+    lessons(:chloe_today).move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"))
+    assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
+  end
+
+  test "payment lines: a card lesson, and part credit and part card" do
+    assert_equal "S$80 on Priya's card", details(:priya_next_sunday).dig(:payment, :line)
+    ravi = create_confirmed(learner: :ravi_nair, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"), reserved_credit_minutes: 60)
+    assert_equal({ credit_minutes: 60, card_cents: 4000, line: "1 h of credit reserved, S$40 on Ravi's card" }, details(ravi)[:payment])
+  end
+
+  # The line follows the lesson's state: open, charged (completed or a charged cancellation), or not
+  # charged (a free cancellation, a declined or lapsed request).
+  def payment_line(lesson, status: nil, cancellation: nil)
+    lesson.update!(status: status) if status
+    Cancellation.create!(lesson: lesson, reason: cancellation, inside_window: true) if cancellation
+    details(lesson).dig(:payment, :line)
+  end
+
+  def part_credit_lesson
+    create_confirmed(learner: :ravi_nair, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"), reserved_credit_minutes: 60)
+  end
+
+  test "charged: a completed lesson, by card, by credit and by both" do
+    assert_equal "S$80 charged to Priya's card", payment_line(lessons(:priya_next_sunday), status: "completed")
+    assert_equal "1 h of credit used from Lisa's package", payment_line(lessons(:chloe_today), status: "completed")
+    assert_equal "1 h of credit used, S$40 charged to Ravi's card", payment_line(part_credit_lesson, status: "completed")
+  end
+
+  test "charged: a credit lesson cancelled for weather" do
+    assert_equal "1 h of credit used from Lisa's package", payment_line(lessons(:chloe_today), status: "cancelled", cancellation: "weather")
+    assert_equal "1 h of credit used from Lisa's package", details(:chloe_today).dig(:cancellation, :charged_line)
+  end
+
+  test "not charged: a free cancellation, a declined and a lapsed request" do
+    assert_equal "1 h of credit back in Lisa's package", payment_line(lessons(:chloe_today), status: "cancelled", cancellation: "coach")
+    assert_equal "1 h of credit back in Ravi's package, nothing charged to the card", payment_line(part_credit_lesson, status: "declined")
+    assert_equal "Nothing charged to Priya's card", payment_line(lessons(:priya_request), status: "cancelled", cancellation: "no_answer_from_coach")
+  end
+
+  test "more than an hour of credit reads in hours and minutes" do
+    two = create_confirmed(learner: :marcus, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"), reserved_credit_minutes: 90)
+    assert_equal "1 h 30 min of credit reserved from Marcus's package", payment_line(two)
+    assert_equal "1 h 30 min of credit used from Marcus's package", payment_line(two, status: "completed")
+    two.update!(status: "declined")
+    assert_equal "1 h 30 min of credit back in Marcus's package", payment_line(two)
+  end
+
+  test "a lesson without a title of its own is a <sport> lesson" do
+    assert_equal "Tennis lesson", details(:james_wong_cancelled)[:title]
+    lessons(:chloe_today).update!(title: " ")
+    assert_equal "Tennis lesson", details(:chloe_today)[:title]
+  end
+
+  test "a one-off lesson has no series" do
+    assert_nil details(:priya_next_sunday)[:series]
+  end
+
+  test "Ravi Nair's series line" do
+    assert_equal "Ravi's lesson repeats every Mon at 7:00 pm. This one is Mon 14 Dec.", details(:ravi_nair_dec_14).dig(:series, :repeats_line)
+  end
+
+  test "actions follow the lesson's state and the clock" do
+    assert_equal %w[message report_weather], details(:chloe_today, at: t("2026-12-12 11:30"))[:actions]
+    assert_equal %w[message], details(:chloe_today, at: t("2026-12-12 12:00"))[:actions]
+    lessons(:priya_next_sunday).update!(status: "waiting_for_student")
+    assert_equal %w[cancel], details(:priya_next_sunday)[:actions]
+  end
+
+  def report_weather(stopped_at: "2026-12-12 09:20", lesson: lessons(:marcus_today))
+    Weather::Report.new(coach, lesson, stopped_at: t(stopped_at), now: t("2026-12-12 09:25")).call
+  end
+
+  test "the lesson details show the weather line and a waiver up to the time played" do
+    report_weather
+    d = details(:marcus_today, at: t("2026-12-12 09:30"))
+    assert_equal "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", d.dig(:weather, :line)
+    assert_equal 30, d.dig(:weather, :waiver, :max_minutes)
+    assert_equal [ 5, 10, 15, 20, 25, 30 ], d.dig(:weather, :waiver, :options).map { _1[:minutes] }
+    assert_includes d[:actions], "waive"
+    assert_not_includes d[:actions], "report_weather"
+    assert_equal "confirmed", d.dig(:lesson, :status)
+  end
+
+  test "the weather hash: times, minutes, no waiver given yet" do
+    report_weather
+    w = details(:marcus_today, at: t("2026-12-12 09:30"))[:weather]
+    assert_equal({ stopped_at: "2026-12-12T09:20:00+08:00", played_minutes: 30, unplayed_minutes: 30, waived_minutes: nil, waived_at: nil,
+                   waived_line: nil }, w.except(:line, :waiver))
+    assert_equal({ max_minutes: 30, of_line: "of 30 min", current_minutes: nil }, w[:waiver].except(:options))
+  end
+
+  test "the whole amount reads as the whole lesson back, the others as credit back" do
+    report_weather
+    options = details(:marcus_today, at: t("2026-12-12 09:30")).dig(:weather, :waiver, :options)
+    assert_equal [ "Marcus gets 5 min of credit back with you.", "Your earnings for this lesson don't change." ], options.first[:lines]
+    assert_equal "Give back 5 min", options.first[:button]
+    assert_equal [ "Marcus gets the whole lesson back as credit with you.", "Your earnings for this lesson don't change." ], options.last[:lines]
+  end
+
+  test "nothing played, nothing to waive, and the line says so" do
+    report_weather(stopped_at: "2026-12-12 09:00")
+    d = details(:marcus_today, at: t("2026-12-12 09:30"))
+    assert_equal "Weather stopped play at 9:00 am: nothing played. Marcus gets 1 h of credit back.", d.dig(:weather, :line)
+    assert_nil d.dig(:weather, :waiver)
+    assert_not_includes d[:actions], "waive"
+  end
+
+  test "the waiver ends 2 weeks after the lesson" do
+    report_weather
+    assert details(:marcus_today, at: t("2026-12-26 10:00")).dig(:weather, :waiver)
+    d = details(:marcus_today, at: t("2026-12-26 10:01"))
+    assert_nil d.dig(:weather, :waiver)
+    assert_not_includes d[:actions], "waive"
+  end
+end

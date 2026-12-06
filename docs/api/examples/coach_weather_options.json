@@ -1,0 +1,91 @@
+{
+  "lesson": {
+    "id": "ce730386-0718-54ed-9b83-1bb9c7193159",
+    "starts_at": "2026-12-12T09:00:00+08:00",
+    "ends_at": "2026-12-12T10:00:00+08:00",
+    "learner_name": "Marcus Tan",
+    "payer_name": null,
+    "location_name": "Farrer Park Tennis Centre",
+    "private_note": "Bring the ball machine",
+    "status": "confirmed",
+    "late_cancellation": false,
+    "series": null,
+    "reschedule": null
+  },
+  "step_line": "Time played rounds up to the next 15 minutes.",
+  "before_start": null,
+  "stop_times": [
+    {
+      "stopped_at": "2026-12-12T09:00:00+08:00",
+      "label": "9:00 am",
+      "played_minutes": 0,
+      "unplayed_minutes": 60,
+      "button": "Report weather at 9:00 am",
+      "lines": [
+        "Nothing played. Marcus gets 1 h of credit to book with you again.",
+        "Marcus's card is charged in full.",
+        "Your earnings for this lesson don't change."
+      ]
+    },
+    {
+      "stopped_at": "2026-12-12T09:05:00+08:00",
+      "label": "9:05 am",
+      "played_minutes": 15,
+      "unplayed_minutes": 45,
+      "button": "Report weather at 9:05 am",
+      "lines": [
+        "15 min played. Marcus gets 45 min of credit to book with you again.",
+        "Marcus's card is charged in full.",
+        "Your earnings for this lesson don't change."
+      ]
+    },
+    {
+      "stopped_at": "2026-12-12T09:10:00+08:00",
+      "label": "9:10 am",
+      "played_minutes": 15,
+      "unplayed_minutes": 45,
+      "button": "Report weather at 9:10 am",
+      "lines": [
+        "15 min played. Marcus gets 45 min of credit to book with you again.",
+        "Marcus's card is charged in full.",
+        "Your earnings for this lesson don't change."
+      ]
+    },
+    {
+      "stopped_at": "2026-12-12T09:15:00+08:00",
+      "label": "9:15 am",
+      "played_minutes": 15,
+      "unplayed_minutes": 45,
+      "button": "Report weather at 9:15 am",
+      "lines": [
+        "15 min played. Marcus gets 45 min of credit to book with you again.",
+        "Marcus's card is charged in full.",
+        "Your earnings for this lesson don't change."
+      ]
+    },
+    {
+      "stopped_at": "2026-12-12T09:20:00+08:00",
+      "label": "9:20 am",
+      "played_minutes": 30,
+      "unplayed_minutes": 30,
+      "button": "Report weather at 9:20 am",
+      "lines": [
+        "30 min played. Marcus gets 30 min of credit to book with you again.",
+        "Marcus's card is charged in full.",
+        "Your earnings for this lesson don't change."
+      ]
+    },
+    {
+      "stopped_at": "2026-12-12T09:25:00+08:00",
+      "label": "9:25 am",
+      "played_minutes": 30,
+      "unplayed_minutes": 30,
+      "button": "Report weather at 9:25 am",
+      "lines": [
+        "30 min played. Marcus gets 30 min of credit to book with you again.",
+        "Marcus's card is charged in full.",
+        "Your earnings for this lesson don't change."
+      ]
+    }
+  ]
+}

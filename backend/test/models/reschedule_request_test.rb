@@ -23,4 +23,20 @@ class RescheduleRequestTest < ActiveSupport::TestCase
     %w[waiting accepted declined lapsed].each { |s| assert build(status: s).valid?, s }
     assert_not build(status: "maybe").valid?
   end
+
+  test "the scopes are this lesson, until a date, and all later" do
+    assert_equal %w[this_lesson until all_later], RescheduleRequest::SCOPES
+  end
+
+  test "an until request names its last date; the others have none" do
+    assert build(scope: "until", until_on: Date.new(2027, 1, 2)).valid?
+    assert_not build(scope: "until").valid?
+    assert_not build(scope: "this_lesson", until_on: Date.new(2027, 1, 2)).valid?
+  end
+
+  test "records who answered and when" do
+    request = reschedule_requests(:alex_moves_sunday)
+    request.update!(status: "accepted", answered_by: users(:daniel), answered_at: t("2026-12-12 08:50"))
+    assert_equal [ users(:daniel), t("2026-12-12 08:50") ], [ request.reload.answered_by, request.answered_at ]
+  end
 end

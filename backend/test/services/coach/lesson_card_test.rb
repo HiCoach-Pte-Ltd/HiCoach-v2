@@ -7,7 +7,7 @@ class Coach::LessonCardTest < ActiveSupport::TestCase
     assert_equal "cancelled", card[:status]
   end
 
-  test "a cancellation inside the window that is not charged is not a late cancellation" do
+  test "a weather cancellation inside the window is charged, but is not a late cancellation" do
     cancellations(:james_wong_late).update!(reason: "weather")
     assert_not Coach::LessonCard.call(lessons(:james_wong_cancelled))[:late_cancellation]
   end

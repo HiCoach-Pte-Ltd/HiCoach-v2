@@ -68,6 +68,12 @@ Caveats:
 
 ## Roles and features
 
+Forgotten password (Decided, 6 Dec 2026; built before the v1 import): a person with an email-and-password account can reset the password by email from the Sign in screen.
+
+Email sending (Decided, 6 Dec 2026): Amazon SES, in the Singapore region (ap-southeast-1), for every email HiCoach sends (password reset codes, the 24-hour reminder, receipts). Rails sends through SES's SMTP interface. The hicoach.app domain is verified in SES with its DKIM records, and the account is moved out of SES's sandbox before launch. The SES SMTP username and password are kept in Secret Manager, never in the code.
+
+Data retention: see `docs/data-retention.md` (draft, 6 Dec 2026, for Joshua to confirm with HiCoach's accountant or lawyer).
+
 Linking Google sign-in to an existing account (Decided, 6 Dec 2026): when someone signs in with Google and an email-and-password account already has that email, the Google sign-in joins that account automatically only when Google vouches for the inbox: a gmail.com or googlemail.com address, or a Google Workspace account (Google's `hd` claim). For any other address HiCoach asks for that account's password once, then links Google to it; if that account has no password (it was made with Apple), it is not linked and the person signs in the way they did before.
 
 v2 has four roles: student, coach, admin, and parent (Decided). One login can hold several roles: a coach can also book lessons as a student or as a parent, for example for their own child, on the same login (Decided, 5 Dec 2026). Parent accounts (Decided): a parent account manages one or more children. Children do not log in; everything is done from the parent's account. More than one parent can link to the same child. The parent's credits and card cover all their children's lessons, and every notification about a child goes to the parent. When two parents are linked to a child, the parent who books a lesson pays for it, with their own card and credits (Decided).
@@ -94,10 +100,10 @@ The features below are the ones Joshua has named for v2. Each links to its logic
 | Student web app | At hicoach.app/explore, in the style of Mindbody's explore page. It opens straight onto a selection of coaches, and anyone can browse and search without signing in. Clicking the search box shows sports: tennis at launch, and more as coaches add them. After picking a sport, students can narrow the results with v1's six coach tags: Balls Provided, Kid-Friendly, Trial Class, Group Lessons, Court Provided, Court Booking Required (coaches tag themselves). Students can book and pay for lessons and buy packages on the web, the same as in the mobile app, signing in with Google or Apple when they book or pay. Payment links open here too, straight onto the booking confirmation page with that coach, one click from paying and confirming. | Decided |
 | Coach on a computer | Coaches will also get a computer version of HiCoach in the browser, in addition to the mobile app. It comes at a later stage, after the mobile app; at launch, coaches use the mobile app only (Joshua, 5 Dec 2026). What it covers and when it is built is not decided yet | Decided (timing open) |
 | Multiple sports | HiCoach covers more than tennis. A coach can teach several sports, each with its own hourly rate and its own packages. Coaches can add a new sport, which then appears in search. Credits are held per coach and per sport: credits from a tennis package are used only for tennis with that coach. | Decided |
-| Coach insights | Earnings, cancellations and rain-outs, month by month; a holiday outlook calendar showing when students will be away and the income lost | Decided |
+| Coach insights | Earnings, cancellations and weather stops, month by month; a holiday outlook calendar showing when students will be away and the income lost | Decided |
 | Cancellation policy and penalty points | Each coach sets the student cancellation window; 24-hour rule for coach cancellations; 5 coach penalty points remove the profile from search for 1 month | Stated policy |
 | Coach no-show | If the student cancels because the coach did not show up, once the coach confirms, the authorisation is cancelled and the card is not charged | Decided |
-| Weather protection | Rain before or during a lesson is handled with credits; time played is rounded to the coach's chosen step (default 15 minutes). Coach or student can report rain; a student's report needs the coach's approval | Stated policy / Decided |
+| Weather protection | Bad weather (rain, haze and the like) before or during a lesson is handled with credits; time played is rounded to the coach's chosen step (default 15 minutes). Coach or student can report weather; a student's report needs the coach's approval | Stated policy / Decided |
 | Card and PayNow payments | Students pay by card, earning card points, or with Apple Pay or Google Pay wherever they pay (Decided, 4 Dec 2026). PayNow is offered for package purchases only | Stated policy / Decided |
 | Coach earnings and payouts | Coaches are paid on time and can track their earnings | Stated policy |
 | Disputes | No GPS or in-app check-in; HiCoach mediates disputes on evidence | Stated policy |
@@ -120,7 +126,8 @@ Fee rules:
 - When a coach refunds a lesson as credits, HiCoach's fee is not returned (Decided).
 - All amounts, including the $1, are in SGD, and all lesson times are Singapore time (Decided).
 - Minimum charge (Decided, 5 Dec 2026): any money charge is at least S$1.04. A charge that works out below S$1.04 is raised to S$1.04, so the fee never comes to more than the payment.
-- Coach prices (Decided, 6 Dec 2026): a coach can't set a price of S$0 or under S$1.04, for a lesson, an hourly rate or a package.
+- Coach prices (Decided, 6 Dec 2026; refined the same day): a coach can't set an hourly rate or a package price under S$1.04. HiCoach doesn't otherwise control prices: a lesson whose price works out under S$1.04 (for example 30 minutes at a low hourly rate) can be booked, and the minimum charge applies when it is paid. The minimum stays S$1.04 even though, with the fee rounded up, a S$1.04 charge is all fee and the coach receives S$0 (Decided, 6 Dec 2026).
+- Telling people about the minimum charge (Decided, 6 Dec 2026), only when it applies: the person paying sees that they are charged S$1.04 because HiCoach has a minimum charge; a coach who sets up a lesson whose price is under S$1.04 is told the student will be charged S$1.04.
 - Nothing to pay (Decided, 5 Dec 2026): when the amount due is S$0, for example after a 100% promo code, no payment goes through Airwallex and no fee is taken. The booking or purchase is confirmed straight away.
 
 Worked examples, at an illustrative rate of $100 an hour:
@@ -176,11 +183,11 @@ Unanswered and short-notice bookings:
 
 Notifications (Decided): only at critical times.
 
-- Things waiting on someone's answer (booking requests, coach-created lessons waiting for the student, reschedule requests, students' rain reports) follow this schedule:
+- Things waiting on someone's answer (booking requests, coach-created lessons waiting for the student, reschedule requests, students' weather reports) follow this schedule:
   - At once: a push notification. For the coach, the alarm-style pop-up also shows every time they open the app until they answer. Snooze hides it for 30 minutes.
   - Then a reminder every 4 hours between 8am and 10pm Singapore time, plus reminders 24 hours and 3 hours before the lesson. The 24-hour reminder also goes by email.
   - In the last 3 hours before the lesson: a reminder every 30 minutes, ignoring quiet hours.
-  - Rain reports, which are made close to the lesson: a reminder every 10 minutes until the coach answers or the lesson ends.
+  - Weather reports, which are made close to the lesson: a reminder every 10 minutes until the coach answers or the lesson ends.
 - Lesson reminder for students: a normal notification a day before the coach's cancellation window closes, saying the lesson is coming up and to cancel in the app if they can't make it. With a 1-day window, it arrives 2 days before the lesson.
 - Daily briefing for coaches: an alarm-style screen listing tomorrow's classes, dismissed with a swipe. Sent at 8pm the evening before (Decided).
 - Channels: push, in-app and email. No WhatsApp at launch, since its business messages cost money for each message.
@@ -202,7 +209,7 @@ Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 - Distance is travel distance from Google Maps, measured from the coach's location to the lesson location (Decided).
 - The surcharge is added to the lesson price, once per visit: one surcharge for each trip, however many hours the lesson runs. Each lesson in a recurring series is a separate trip (Decided).
 - Always paid by card, even when credits cover the lesson, so a student needs a saved card for these lessons even if they bought their package with PayNow (Decided). The fee applies to it.
-- The coach decides whether the surcharge is still charged when no trip happens, such as a rain cancellation or a student cancellation before the lesson. The app shows the coach's choice clearly at booking (Decided).
+- The coach decides whether the surcharge is still charged when no trip happens, such as a weather cancellation or a student cancellation before the lesson. The app shows the coach's choice clearly at booking (Decided).
 - The surcharge is not returned when a lesson is refunded as credits (Decided).
 - The surcharge is not fixed at booking: it changes with the location if the location changes (Decided). The coach's tiers are fixed at booking, though: if the coach changes them later, lessons already booked keep the tiers they were booked with (Decided, 5 Dec 2026). Airwallex cannot charge more than was held, so when the location changes, the app recalculates the surcharge, shows it to the student, and replaces the hold with one for the new amount (Decided).
 - Courts: students usually book the court; sometimes the coach books it (Decided). Each booking records the lesson location and who booked the court (Decided).
@@ -216,11 +223,11 @@ Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 4. The card is checked at booking without holding any money, so a bad card is caught straight away. The amount is held 6 days before the lesson; a lesson booked closer than that is held at booking (Decided).
 5. If the hold fails, the lesson is cancelled immediately (Decided).
 6. The lesson counts as completed at its end time. The app decides then whether to deduct credits or charge the card: the reserved credits, then credits the student bought after booking, then the card for the rest (Decided).
-7. Reports that change the charge, such as a coach no-show or rain, must be made before the lesson's end time (Decided). After that, a disagreement goes through the contest window (see Reports and contests).
+7. Reports that change the charge, such as a coach no-show or weather, must be made before the lesson's end time (Decided). After that, a disagreement goes through the contest window (see Reports and contests).
 8. A student who does not turn up is charged in full (Stated policy, re-confirmed as Decided).
 9. Credits belong to the login that pays: the adult student, or the parent who bought them. They are held per coach and per sport. With two parents, each parent's credits are separate and only used when that parent books (Decided, 5 Dec 2026).
 10. When a payer has several batches of credits with a coach, the batch expiring soonest is used first (Decided, 5 Dec 2026).
-11. Coach settings are fixed at booking, like the rate: if a coach changes their cancellation window, rain step or distance tiers, lessons already booked keep the settings they were booked with (Decided, 5 Dec 2026).
+11. Coach settings are fixed at booking, like the rate: if a coach changes their cancellation window, weather step or distance tiers, lessons already booked keep the settings they were booked with (Decided, 5 Dec 2026).
 9. The card part is a money transaction, so the fee applies.
 
 Example: a student with 1 credit books two one-hour lessons. The first reserves the credit, leaving 0 available. The second goes on the card.
@@ -234,8 +241,8 @@ What happens to the held amount (Decided):
 | Situation | Card | Student gets |
 | --- | --- | --- |
 | Lesson completed | Charged for the part credits don't cover | Nothing extra |
-| Cancelled for rain or weather | Charged | 1 credit to book with that coach again |
-| Rain during the lesson | Charged in full | Credit for the time not played |
+| Weather cancellation | Charged | 1 credit to book with that coach again |
+| Weather stops the lesson | Charged in full | Credit for the time not played |
 | Coach cancels, unless for weather or at the student's request | Hold released; not charged | Nothing to pay |
 | Coach cancels at the student's request | Charged (hold not released) | See student cancellations |
 | Coach does not show up and the student cancels for that reason | Hold released; not charged | Reserved credits returned; no penalty point for the coach |
@@ -258,7 +265,7 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 - Coaches create packages of 10 or 20 lessons and set the hours (Stated policy). One credit is 1 hour (Decided).
 - A package discount is optional and set by the coach (Stated policy).
 - The coach sets how long credits last. The default and recommended expiry is 52 weeks (Decided).
-- Every credit's expiry runs from the date it was added to the student's account: bought in a package, or given back after an early cancellation, a rain-out or a coach refund (Decided).
+- Every credit's expiry runs from the date it was added to the student's account: bought in a package, or given back after an early cancellation, a weather stop or a coach refund (Decided).
 - A credit given back after a credit-paid lesson is cancelled keeps its original expiry date (Decided).
 - Unused credits cannot be refunded (Decided).
 - A package can be bought through a payment link (Decided).
@@ -280,7 +287,7 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 - How far ahead lessons are created (Decided): 4 weeks, on a rolling basis. Students and coaches see a month ahead, enough to plan holidays, and a weekly series reserves at most 4 credits at a time.
 - Current app: lessons repeat weekly and each is created 14 days ahead. The series is cancelled after 3 failed payments.
 
-Coach holidays (Decided, 5 Dec 2026): a coach can set a holiday period too. Every lesson in it is cancelled; the students are notified with the dates and when their lessons resume, and recurring series resume after the period. Coach-cancelled lessons are not charged (holds released, reserved credits returned). The coach's usual 24-hour rule applies (Decided, 5 Dec 2026): a holiday set less than 24 hours before a lesson gives the coach a penalty point for each such lesson (Decided, 5 Dec 2026), and the student a full refund in credit hours: the credits reserved for that lesson go back. The student never gets money back in this case. A lesson the student was paying by card has its hold released and is never charged, and that student gets no credit hour (Decided, 5 Dec 2026).
+Coach holidays (Decided, 5 Dec 2026): a coach can set a holiday period too. Every lesson in it is cancelled; the students are notified with the dates and when their lessons resume, and recurring series resume after the period. Coach-cancelled lessons are not charged (holds released, reserved credits returned). The coach's usual 24-hour rule applies (Decided, 5 Dec 2026): a holiday set less than 24 hours before a lesson gives the coach a penalty point for each such lesson (Decided, 5 Dec 2026), and the student a full refund in credit: the credits reserved for that lesson go back. The student never gets money back in this case. A lesson the student was paying by card has its hold released and is never charged, and that student gets no credit (Decided, 5 Dec 2026).
 
 Waiving a late cancellation (Decided, 5 Dec 2026): a coach can make an exception for a student who cancels inside the coach's cancellation window, waiving the late-cancellation rule. The student gets the lesson back as credits, as if they had cancelled in time (Decided, 5 Dec 2026).
 
@@ -309,10 +316,10 @@ Student cancels:
 - Each coach sets their own cancellation window: how many hours before the lesson a student must cancel for a full refund. The default is 24 hours (Decided).
 - A student who cancels, even in advance, is still charged, at the moment of cancellation (Decided).
 - Cancelling before the coach's window: the card is charged and the student gets the lesson back as credits with that coach (Decided).
-- When a student cancels before the coach's window, the money charged is awarded to the coach, and the student gets the lesson back as credit hours with that coach (Decided, 5 Dec 2026). This applies to early cancellations only; a late cancellation keeps the rule below, unless the coach waives it.
+- When a student cancels before the coach's window, the money charged is awarded to the coach, and the student gets the lesson back as credit with that coach (Decided, 5 Dec 2026). This applies to early cancellations only; a late cancellation keeps the rule below, unless the coach waives it.
 - Cancelling inside the window: the coach receives 100% of their rate (Stated policy), minus the fee for any money paid.
 
-Example with the default 24-hour window: a student who cancels 1 hour before the lesson is charged at that moment. The coach receives 100% of their rate, minus the fee on any card payment, and the student gets no credits back. A rain cancellation follows the weather rules instead.
+Example with the default 24-hour window: a student who cancels 1 hour before the lesson is charged at that moment. The coach receives 100% of their rate, minus the fee on any card payment, and the student gets no credits back. A weather cancellation follows the weather rules instead.
 
 Coach cancels:
 
@@ -334,25 +341,36 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - A one-off booking and a series request that want the same time compete like any two requests: accepting either declines the other whole, and both request cards say so beforehand.
 - A coach who cancels within 24 hours for weather or because the student asked gets no penalty point.
 - A coach can cancel "This and all later lessons" of a series. It ends the series: every lesson from that one on is cancelled with the chosen reason, with a penalty point for each one less than 24 hours away (reason Other).
-- A weather cancellation gives back the lesson's length in credit (a 90-minute lesson gives 1.5 credit hours), not always 1 credit.
+- A weather cancellation gives back the lesson's length in credit (a 90-minute lesson gives 1 h 30 min of credit), not always 1 credit.
 - A coach can waive a late cancellation, or the charge for any cancellation where the student is still charged, until 2 weeks after the lesson's end time.
+- A waiver can be partial (Decided, 6 Dec 2026; steps and changes refined the same day): the coach chooses how much to give back, in steps of 5 minutes of the lesson (1/12 of a credit). What is given back goes to the student as credit with that coach. The total the student gets back for a lesson (credit the rules already give back, plus every waiver) can never be more than the lesson's length. So a late cancellation, or "the student asked" inside the window, can be waived up to the whole lesson; a weather cancellation, or "the student asked" before the window, already gives the whole lesson back and has nothing left to waive; weather stopping a lesson can be waived up to the time played. The coach can waive again, or change the amount given back, until 2 weeks after the lesson's end.
+- Weather, not rain (Decided, 6 Dec 2026): the app says "weather", never "rain", because haze and the like stop lessons too. A cancellation for it is a "weather cancellation"; during a lesson the coach or student reports weather ("Report weather", "Weather stopped play at 9:20 am").
+- Amounts of credit are shown in hours and minutes (Decided, 6 Dec 2026): "1 h of credit", "1 h 30 min of credit", "35 min of credit", never as decimal credits ("1.5 credits", "0.58 credit") or "credit hours". One credit is 1 hour.
+- Skipping a future series week (Decided, 6 Dec 2026): from a series, the coach can skip any future week, including weeks more than 4 weeks ahead whose lesson isn't created yet. It is a skipped week like any other: the student is told and can pick another time for that week. This is how a coach frees a held time for a lesson link.
+- During a "From this lesson until…" period the series holds its new time, and its usual time is free for others; after the period it holds the usual time again (Decided, 6 Dec 2026).
+- A week that becomes taken after a series change is sent, but before the student accepts it, is skipped when the change is accepted, like the weeks listed at sending; the notification names it (Decided, 6 Dec 2026).
+- Suggesting another time (Decided, 6 Dec 2026): when someone can't have the time they wanted (a skipped week, a declined request, a time taken by another booking), HiCoach suggests alternatives: the nearest free times on the same day, and the same time on other days. The coach's or student's picker shows these first.
+- An active series holds its weekly time in every future week, not only the 4 weeks whose lessons are created (Decided, 6 Dec 2026). The booking page never offers that time to anyone else. A coach who tries to send a lesson link for that time is shown whose series it is, and must move or cancel that week's series lesson first. The one exception is a one-off lesson confirmed before the series existed: that week of the series is skipped, and the student can pick another time for that week.
+- A skipped week (Decided, 6 Dec 2026): a series week that can't happen at its time is skipped. It is not charged and uses no credit. The student is told and can pick another time for that week. Holidays, the exception above and the clashes below use it.
+- Changing a series for a period (Decided, 6 Dec 2026): the series change sheet offers "This lesson only", "From this lesson until…" (with an end date; after it the series goes back to its usual day and time) and "This and all later lessons". A week that is taken at the new time does not stop the change: before sending, the picker lists those weeks ("Wed 23 Dec is taken"); each is a skipped week unless another time is picked for it.
 
 ### Weather
 
-- Cancelled for weather: the card is still charged and the coach is paid; the student gets 1 credit to book with that coach again (Stated policy, re-confirmed as Decided).
-- Either the coach or the student can report rain. A coach's report takes effect automatically; a student's report needs the coach's approval. If the coach does not reply, the student's report is accepted (Decided).
-- Rain during the lesson: the card is charged in full, and the student gets credit for the time not played (Decided).
+- Cancelled for weather: the card is still charged and the coach is paid; the student gets the lesson's length back as credit to book with that coach again (Stated policy, re-confirmed as Decided; "the lesson's length" replaces "1 credit", Decided 6 Dec 2026).
+- Either the coach or the student can report weather that stops a lesson (rain, haze and the like). A coach's report takes effect automatically; a student's report needs the coach's approval. If the coach does not reply, the student's report is accepted (Decided).
+- Weather stops the lesson: the card is charged in full, and the student gets credit for the time not played (Decided).
 - Time played is rounded up to the next step each coach sets: 15, 20 or 30 minutes, or an hour. The default is 15 minutes (Decided). This replaces the earlier half-hour rule.
-- Example with the default: a 1pm to 3pm lesson stopped by rain at 1:20pm counts 30 minutes played; the student is credited 1.5 hours.
-- Rain-outs are counted month by month in coach insights (Decided).
+- Example with the default: a 1pm to 3pm lesson stopped by weather at 1:20pm counts 30 minutes played; the student is credited 1 h 30 min.
+- Weather stops are counted month by month in coach insights (Decided).
+- Weather reports by the coach, with the credit for time not played worked out automatically, are built with the coach journeys (slice 2, 6 Dec 2026); student reports and the coach's approval come with the student side.
 
 ### Reports and contests
 
-- Reports that change the charge, such as a coach no-show or rain, must be made before the lesson's end time, when the charge runs (Decided).
-- A student's rain report that the coach does not answer is accepted (Decided).
-- The coach gets the same alarm-style pop-up for a student's rain report as for a booking (Decided).
-- Students can report rain only from 1.5 hours before the lesson until it ends (Decided).
-- Contest window (Decided): for 48 hours after the lesson's end time, either side can contest a report or cancellation reason they disagree with, such as a coach's rain report or a coach cancelling "at the student's request". HiCoach then mediates on the evidence.
+- Reports that change the charge, such as a coach no-show or weather, must be made before the lesson's end time, when the charge runs (Decided).
+- A student's weather report that the coach does not answer is accepted (Decided).
+- The coach gets the same alarm-style pop-up for a student's weather report as for a booking (Decided).
+- Students can report weather only from 1.5 hours before the lesson until it ends (Decided).
+- Contest window (Decided): for 48 hours after the lesson's end time, either side can contest a report or cancellation reason they disagree with, such as a coach's weather report or a coach cancelling "at the student's request". HiCoach then mediates on the evidence.
 - A coach's earnings for a lesson are paid out only after its contest window closes (Decided).
 
 ### Promo codes
@@ -429,7 +447,7 @@ Either the coach or the student can start a booking in chat (Decided). The coach
 
 Shows each coach, month by month (Decided):
 
-- Earnings, cancellations and rain-outs.
+- Earnings, cancellations and weather stops.
 - Hours taught.
 - How full their schedule is, as a percentage of their available hours that were booked.
 - Students who haven't booked in 30 days (Decided): a list showing each student's last lesson date, with a button that opens the chat with that student, so the coach can message them, send a payment link or offer a package. This replaces a rebooking-rate figure, which gave the coach nothing to act on.

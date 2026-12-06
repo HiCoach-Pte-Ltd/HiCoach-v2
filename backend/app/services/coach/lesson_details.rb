@@ -1,0 +1,168 @@
+module Coach
+  # One lesson as the coach's lesson details screen shows it: the lesson card, the details around it,
+  # its latest reschedule request, its cancellation with any waiver, and what the coach can do next.
+  # Times are ISO 8601 Singapore time; sentences come from LessonDetailLines.
+  class LessonDetails
+    def initialize(coach_profile, lesson, now: Time.current)
+      @coach = coach_profile
+      @lesson = lesson
+      @now = now
+      @payment = Lessons::Payment.new(lesson, now: now)
+      @cancellation = lesson.cancellation
+    end
+
+    def call
+      {
+        lesson: LessonCard.call(@lesson),
+        title: LessonDetailLines.title(@lesson),
+        sport_name: @lesson.sport.name,
+        court_booker: @lesson.court_booker,
+        payment: payment,
+        notes: { private: @lesson.coach_private_note.presence,
+                 for_student: @lesson.coach_note_for_student.presence,
+                 from_student: @lesson.student_note_for_coach.presence },
+        original_starts_at: (iso(@lesson.original_starts_at) if @lesson.original_starts_at),
+        series: series,
+        reschedule: reschedule,
+        cancellation: cancellation,
+        weather: weather,
+        actions: actions
+      }
+    end
+
+    private
+
+    def iso(time) = LessonCard.iso(time)
+
+    # Open (waiting or confirmed), charged (completed, or a charged cancellation), or not charged (a
+    # free cancellation, a declined or lapsed request).
+    def payment_state
+      if @lesson.status == "completed" || @cancellation&.charged? then :charged
+      elsif %w[cancelled declined].include?(@lesson.status) then :not_charged
+      else :open
+      end
+    end
+
+    def payment
+      { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
+        line: LessonDetailLines.payment(@payment, state: payment_state) }
+    end
+
+    def series
+      series = @lesson.recurring_series
+      # A lesson left from a series that has ended (or never started) shows no series.
+      return unless series&.status == "active"
+
+      { weekday: series.weekday, start_time: format("%02d:%02d", *series.start_minute.divmod(60)),
+        repeats_line: LessonDetailLines.repeats(@lesson, series),
+        until_choices: until_choices(series) }
+    end
+
+    # The dates a change for a period can end on, each with what follows it (the next week's pattern).
+    def until_choices(series)
+      occurrences = Series::Occurrences.new(series)
+      name = Copy.first_name(@lesson.learner.name)
+      SeriesChangeOptions.until_choices(@lesson).map do |date|
+        back = occurrences.pattern_start((date + 7).in_time_zone + series.start_minute.minutes)
+        { date: date.iso8601, label: Copy.day(date), caption: RescheduleLines.until_caption(name, back) }
+      end
+    end
+
+    def latest_request
+      @latest_request ||= @lesson.reschedule_requests.max_by(&:created_at)
+    end
+
+    def reschedule
+      request = latest_request
+      return unless request
+
+      skipped = request.reschedule_request_weeks.select { _1.choice == "skip" }
+                       .map { _1.usual_starts_at.in_time_zone.to_date }.sort
+      { id: request.id,
+        requested_by: request.requested_by_id == @coach.user_id ? "coach" : "student",
+        new_starts_at: iso(request.new_starts_at),
+        new_ends_at: iso(request.new_ends_at),
+        scope: request.scope,
+        until_on: request.until_on&.iso8601,
+        skipped_dates: skipped.map(&:iso8601),
+        status: request.status,
+        answered_at: (iso(request.answered_at) if request.answered_at),
+        lines: LessonDetailLines.reschedule(request, @lesson, skipped, payment: @payment,
+                                            waiting_for_student: request.status == "waiting" && request.requested_by_id == @coach.user_id) }
+    end
+
+    def cancellation
+      c = @cancellation
+      return unless c
+
+      { reason: c.reason,
+        cancelled_at: iso(c.cancelled_at),
+        cancelled_by: cancelled_by(c),
+        inside_window: c.inside_window,
+        window_hours: @lesson.cancellation_window_hours,
+        charged_line: (LessonDetailLines.payment(@payment, state: :charged) if c.charged?),
+        waived_minutes: c.waived_minutes,
+        waived_at: (iso(c.waived_at) if c.waived_at),
+        waived_line: waived_line(c),
+        waiver: waiver(c) }
+    end
+
+    # The coach's weather report, when there is one, and the credit that can be given back on top.
+    def weather
+      report = @lesson.weather_report
+      return unless report
+
+      { stopped_at: iso(report.stopped_at),
+        played_minutes: report.played_minutes,
+        unplayed_minutes: report.unplayed_minutes,
+        line: LessonDetailLines.weather(report, payer: @payment.payer_first_name),
+        waived_minutes: report.waived_minutes,
+        waived_at: (iso(report.waived_at) if report.waived_at),
+        waived_line: waived_line(report),
+        waiver: waiver(report) }
+    end
+
+    def cancelled_by(cancellation)
+      return unless cancellation.cancelled_by_id
+
+      cancellation.cancelled_by_id == @coach.user_id ? "coach" : "student"
+    end
+
+    def waived_line(waivable)
+      return unless waivable.waived_minutes
+
+      LessonDetailLines.waived(waivable.waived_at, waivable.waived_minutes, payer: @payment.payer_first_name)
+    end
+
+    # The amounts the coach can give back, in 5-minute steps, while the cancellation or the weather
+    # report (anything Waivable) is waivable.
+    def waiver(waivable)
+      return unless waivable.waivable?(now: @now)
+
+      max = waivable.waivable_max_minutes
+      payer = @payment.payer_first_name
+      weather = waivable.is_a?(WeatherReport)
+      { max_minutes: max,
+        of_line: LessonDetailLines.waiver_of(max),
+        current_minutes: waivable.waived_minutes,
+        options: waivable.waiver_steps.map do |minutes|
+          LessonDetailLines.waiver_option(minutes, payer: payer, current_minutes: waivable.waived_minutes,
+                                          whole_late_cancellation: !weather && waivable.reason == "student" && minutes == @lesson.duration_minutes,
+                                          whole_weather: weather && minutes == max)
+        end }
+    end
+
+    def actions
+      status = @lesson.status
+      not_started = @lesson.starts_at > @now
+      [
+        ("reschedule" if status == "confirmed" && not_started && @lesson.reschedule_requests.none? { _1.status == "waiting" } &&
+                         !RescheduleOptions.series_change_waiting?(@lesson, covering_only: true)),
+        ("message" if status == "confirmed"),
+        ("report_weather" if status == "confirmed" && @lesson.ends_at > @now && @lesson.weather_report.nil?),
+        ("cancel" if %w[confirmed waiting_for_student].include?(status) && not_started),
+        ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now))
+      ].compact
+    end
+  end
+end

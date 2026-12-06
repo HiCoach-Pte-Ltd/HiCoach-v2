@@ -33,6 +33,17 @@ The seed loads Daniel Reyes, a Singapore tennis coach, with his students, lesson
 - The app shows the real current time, not 8:45 am. Home's "today" is the actual day, so Saturday's two lessons (Marcus Tan 9:00, Chloe 11:00) show on Saturdays only; on other days it shows that day's lessons. To see the design exactly, run the seed and the app on a Saturday morning.
 - Reload the sample week at the start of each week, or whenever you want it reset: `bin/rails db:seed` again.
 
+### Playing the student's answer to a reschedule
+
+The student side isn't built yet. When the coach proposes a new time for a lesson in the app, play the student's answer with:
+
+```
+bin/rails "dev:answer_reschedule[LESSON_ID,accept]"
+bin/rails "dev:answer_reschedule[LESSON_ID,decline]"
+```
+
+`LESSON_ID` is the lesson's `id` (in the lesson details answer). It answers the coach's waiting request on that lesson as the payer: accept moves the lesson, decline leaves it where it is. The command refuses to run outside development.
+
 ## 3. Run the app on an Android emulator
 
 From `mobile/`, with an emulator started (or a device attached):
