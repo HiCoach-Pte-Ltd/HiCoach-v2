@@ -129,7 +129,13 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   | Holiday entry point | Schedule, Week view, under the four-week grid: text button "Set a holiday" |
   | Errors from an action | the API's `message` in a snackbar, then the screen reloads |
   | Lesson details, a lesson that isn't the coach's (`404 not_found`) | "That lesson isn't in your schedule." |
-  | Lesson details, payment line, part credit and part card once a cancellation is charged | "1 credit reserved, S$40 charged to Ravi's card" |
+  | Lesson details, payment line, charged (completed, or a charged cancellation) | "1 credit used from Lisa's package" / "S$80 charged to James's card" (drawn) / "1 credit used, S$40 charged to Ravi's card"; also the cancellation's `charged_line` |
+  | Lesson details, payment line, not charged (a free cancellation, a declined or lapsed request) | "1 credit back in Lisa's package" / "Nothing charged to Priya's card" / "1 credit back in Ravi's package, nothing charged to the card" |
+  | Lesson details, payment line, open, part credit and part card | "1 credit reserved, S$40 on Ravi's card" (more than 1 credit: "1.5 credits reserved from Marcus's package") |
+  | Lesson details, a lesson with no title of its own | "Tennis lesson" ("<Sport> lesson"), as the Late-cancel-waive board |
+  | Lesson details, the series line uses the learner's first name | "Ravi's lesson repeats every Mon at 7:00 pm. This one is Mon 14 Dec." (as the board's "Chloe's lesson…"; other lines name the full name, e.g. "Ravi Nair's series"). Joshua: first name or full name? |
+  | Reschedule-sent, a card lesson (Task 10) | "If Priya accepts, the card hold moves with it." |
+  | Reschedule-sent, a period or all-later change (Task 10) | "Chloe's lessons stay on Saturdays at 11:00 am until Lisa answers." |
   | Lesson details, a reschedule that skips more than one week | "Skipped: Sat 19 Dec, Sat 26 Dec." |
 - **Declined chip:** the app keeps the slice 1 look (Cancelled style with a block icon) until the design for handover §7.2 is drawn.
 
@@ -144,6 +150,18 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   re-wrap the long comment at `db/seeds/sample_world.rb:3`.
 - Joshua answered the follow-up questions on 6 Dec (spec commit 1d268f0), so Tasks 2 to 22 are unblocked. The one
   open question (lesson links beyond 4 weeks) belongs to the lesson-link slice and blocks nothing here.
+- Task 3 done (1d9e63a, review fixes after it). Notes for later tasks:
+  - **Task 10's reschedule lines:** while the request is the coach's and waiting, lesson details `reschedule.lines`
+    also returns the rest of the Reschedule-sent wording: "Sat 12 Dec, 11:00 am stands until Lisa answers." and
+    "If Lisa declines or doesn't answer in time, the lesson goes ahead as booked. If Lisa accepts, the reserved credit
+    moves with it." (a card lesson: "If Priya accepts, the card hold moves with it."; a period or all-later change: "Chloe's
+    lessons stay on Saturdays at 11:00 am until Lisa answers." in place of the "stands" line; see "Undrawn copy").
+  - **"These weeks: …"** must start from the period's first usual date (`SeriesPeriod.from_on`, or before acceptance
+    `lesson.original_starts_at || lesson.starts_at`), not the lesson's current date, which changes once the lesson
+    moves. Task 10 or 11 fixes it.
+  - Minor: `requested_by` and `cancelled_by` read "coach" when the coach is also the payer on the same login; compare
+    with `lesson.payer_id` first, when convenient.
+  - The waiver maximum is worked out once, `Waivers.max_minutes`, used by `Waivable` and `Cancellations::OutcomeLines`.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (rain reports, backend) and Task 20 (report
   rain, app) are new; the old Tasks 9, 10, 11, 12, 13–17, 18 and 19 are now 10, 11, 13, 14, 15–19, 21 and 22.
 

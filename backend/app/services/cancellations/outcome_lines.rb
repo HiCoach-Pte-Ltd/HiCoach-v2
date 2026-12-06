@@ -63,9 +63,9 @@ module Cancellations
       end
     end
 
-    # Whether a waiver could still give something back (the same sum as Waivable#waivable_max_minutes).
+    # Whether a waiver could still give something back (Waivers.max_minutes, as Waivable uses).
     def waivable?
-      @lesson.duration_minutes - @decision.credit_back_minutes > 0
+      Waivers.max_minutes(lesson_minutes: @lesson.duration_minutes, credit_back_minutes: @decision.credit_back_minutes).positive?
     end
 
     # "Priya isn't charged." then what happens to the card and to the reserved credits.

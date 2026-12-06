@@ -21,7 +21,7 @@ module Waivable
 
   # The most the waiver can be. It does not shrink after a waiver, so the amount can be changed.
   def waivable_max_minutes
-    [ lesson.duration_minutes - rules_credit_back_minutes, 0 ].max
+    Waivers.max_minutes(lesson_minutes: lesson.duration_minutes, credit_back_minutes: rules_credit_back_minutes)
   end
 
   def waivable?(now:)

@@ -72,7 +72,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     Cancellation.create!(lesson: lesson, cancelled_by: users(:daniel), reason: "coach", inside_window: true)
     d = details(lesson)
     assert_equal [ "coach", nil, nil ], d[:cancellation].values_at(:cancelled_by, :charged_line, :waiver)
-    assert_equal "S$80 on Priya's card", d.dig(:payment, :line)
+    assert_equal "Nothing charged to Priya's card", d.dig(:payment, :line)
     assert_empty d[:actions]
   end
 
@@ -130,6 +130,49 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "S$80 on Priya's card", details(:priya_next_sunday).dig(:payment, :line)
     ravi = create_confirmed(learner: :ravi_nair, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"), reserved_credit_minutes: 60)
     assert_equal({ credit_minutes: 60, card_cents: 4000, line: "1 credit reserved, S$40 on Ravi's card" }, details(ravi)[:payment])
+  end
+
+  # The line follows the lesson's state: open, charged (completed or a charged cancellation), or not
+  # charged (a free cancellation, a declined or lapsed request).
+  def payment_line(lesson, status: nil, cancellation: nil)
+    lesson.update!(status: status) if status
+    Cancellation.create!(lesson: lesson, reason: cancellation, inside_window: true) if cancellation
+    details(lesson).dig(:payment, :line)
+  end
+
+  def part_credit_lesson
+    create_confirmed(learner: :ravi_nair, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"), reserved_credit_minutes: 60)
+  end
+
+  test "charged: a completed lesson, by card, by credit and by both" do
+    assert_equal "S$80 charged to Priya's card", payment_line(lessons(:priya_next_sunday), status: "completed")
+    assert_equal "1 credit used from Lisa's package", payment_line(lessons(:chloe_today), status: "completed")
+    assert_equal "1 credit used, S$40 charged to Ravi's card", payment_line(part_credit_lesson, status: "completed")
+  end
+
+  test "charged: a credit lesson cancelled for weather" do
+    assert_equal "1 credit used from Lisa's package", payment_line(lessons(:chloe_today), status: "cancelled", cancellation: "weather")
+    assert_equal "1 credit used from Lisa's package", details(:chloe_today).dig(:cancellation, :charged_line)
+  end
+
+  test "not charged: a free cancellation, a declined and a lapsed request" do
+    assert_equal "1 credit back in Lisa's package", payment_line(lessons(:chloe_today), status: "cancelled", cancellation: "coach")
+    assert_equal "1 credit back in Ravi's package, nothing charged to the card", payment_line(part_credit_lesson, status: "declined")
+    assert_equal "Nothing charged to Priya's card", payment_line(lessons(:priya_request), status: "cancelled", cancellation: "no_answer_from_coach")
+  end
+
+  test "more than 1 credit reads as credits" do
+    two = create_confirmed(learner: :marcus, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"), reserved_credit_minutes: 90)
+    assert_equal "1.5 credits reserved from Marcus's package", payment_line(two)
+    assert_equal "1.5 credits used from Marcus's package", payment_line(two, status: "completed")
+    two.update!(status: "declined")
+    assert_equal "1.5 credits back in Marcus's package", payment_line(two)
+  end
+
+  test "a lesson without a title of its own is a <sport> lesson" do
+    assert_equal "Tennis lesson", details(:james_wong_cancelled)[:title]
+    lessons(:chloe_today).update!(title: " ")
+    assert_equal "Tennis lesson", details(:chloe_today)[:title]
   end
 
   test "a one-off lesson has no series" do

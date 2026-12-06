@@ -5,17 +5,43 @@ module Coach
   module LessonDetailLines
     EARNINGS_UNCHANGED = "Your earnings for this lesson don't change.".freeze
 
-    # "1 credit reserved from Lisa's package", "S$80 on James's card" ("S$80 charged to James's card"
-    # once a cancellation is charged), "1 credit reserved, S$40 on Ravi's card"; nil when nothing is paid.
-    def self.payment(payment, charged:)
+    # The lesson's own title, or "Tennis lesson".
+    def self.title(lesson)
+      lesson.title.presence || "#{lesson.sport.name} lesson"
+    end
+
+    # How the lesson is paid, by its state (nil when nothing is paid):
+    # - open:        "1 credit reserved from Lisa's package", "S$80 on James's card",
+    #                "1 credit reserved, S$40 on Ravi's card"
+    # - charged:     "1 credit used from Lisa's package", "S$80 charged to James's card",
+    #                "1 credit used, S$40 charged to Ravi's card"
+    # - not_charged: "1 credit back in Lisa's package", "Nothing charged to Priya's card",
+    #                "1 credit back in Ravi's package, nothing charged to the card"
+    def self.payment(payment, state:)
       payer = payment.payer_first_name
       credits = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
-      card = "#{Copy.money(payment.card_cents)} #{charged ? 'charged to' : 'on'} #{payer}'s card" if payment.card_cents.positive?
-      if credits && card then "#{credits} reserved, #{card}"
-      elsif credits then "#{credits} reserved from #{payer}'s package"
-      else card
+      card = Copy.money(payment.card_cents) if payment.card_cents.positive?
+      return unless credits || card
+
+      case state
+      when :open then paid_line(credits, card, payer, credit_verb: "reserved", card_part: "#{card} on #{payer}'s card")
+      when :charged then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} charged to #{payer}'s card")
+      when :not_charged
+        if credits && card then "#{credits} back in #{payer}'s package, nothing charged to the card"
+        elsif credits then "#{credits} back in #{payer}'s package"
+        else "Nothing charged to #{payer}'s card"
+        end
+      else raise ArgumentError, "unknown payment state #{state.inspect}"
       end
     end
+
+    def self.paid_line(credits, card, payer, credit_verb:, card_part:)
+      if credits && card then "#{credits} #{credit_verb}, #{card_part}"
+      elsif credits then "#{credits} #{credit_verb} from #{payer}'s package"
+      else card_part
+      end
+    end
+    private_class_method :paid_line
 
     # "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec."
     def self.repeats(lesson, series)

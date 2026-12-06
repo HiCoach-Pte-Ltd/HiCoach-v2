@@ -15,4 +15,8 @@ class WaiversTest < ActiveSupport::TestCase
   test "nothing to waive has no steps" do
     assert_equal [], Waivers.steps(0)
   end
+
+  test "the most a waiver can give: the lesson's length less what the rules give back, never below 0" do
+    assert_equal [ 60, 30, 0, 0 ], [ [ 60, 0 ], [ 60, 30 ], [ 60, 60 ], [ 45, 90 ] ].map { |len, back| Waivers.max_minutes(lesson_minutes: len, credit_back_minutes: back) }
+  end
 end

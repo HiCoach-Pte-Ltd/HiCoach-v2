@@ -14,7 +14,7 @@ module Coach
     def call
       {
         lesson: LessonCard.call(@lesson),
-        title: @lesson.title.presence,
+        title: LessonDetailLines.title(@lesson),
         sport_name: @lesson.sport.name,
         court_booker: @lesson.court_booker,
         payment: payment,
@@ -35,11 +35,18 @@ module Coach
 
     def iso(time) = LessonCard.iso(time)
 
-    def charged? = @cancellation.present? && @cancellation.charged?
+    # Open (waiting or confirmed), charged (completed, or a charged cancellation), or not charged (a
+    # free cancellation, a declined or lapsed request).
+    def payment_state
+      if @lesson.status == "completed" || @cancellation&.charged? then :charged
+      elsif %w[cancelled declined].include?(@lesson.status) then :not_charged
+      else :open
+      end
+    end
 
     def payment
       { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
-        line: LessonDetailLines.payment(@payment, charged: charged?) }
+        line: LessonDetailLines.payment(@payment, state: payment_state) }
     end
 
     def series
@@ -81,7 +88,7 @@ module Coach
         cancelled_by: cancelled_by(c),
         inside_window: c.inside_window,
         window_hours: @lesson.cancellation_window_hours,
-        charged_line: (LessonDetailLines.payment(@payment, charged: true) if c.charged?),
+        charged_line: (LessonDetailLines.payment(@payment, state: :charged) if c.charged?),
         waived_minutes: c.waived_minutes,
         waived_at: (iso(c.waived_at) if c.waived_at),
         # The waived line comes with changing a waiver (slice 2, Task 13).
