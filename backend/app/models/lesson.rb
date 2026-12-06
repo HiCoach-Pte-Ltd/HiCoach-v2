@@ -24,6 +24,8 @@ class Lesson < ApplicationRecord
   validates :cancellation_window_hours, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   # Credit reserved for the lesson, in minutes (60 = 1 credit); the card pays the rest of the price.
   validates :reserved_credit_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  # A series lesson knows which week of its series it is (the week's usual start).
+  validates :series_usual_starts_at, presence: true, if: :recurring_series_id?
   validate :ends_after_start
 
   scope :upcoming, -> { where(status: OPEN_STATUSES).where("starts_at > ?", Time.current) }

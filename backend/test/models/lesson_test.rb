@@ -73,6 +73,13 @@ class LessonTest < ActiveSupport::TestCase
     assert_equal t("2026-12-19 11:00"), l.reload.series_usual_starts_at
   end
 
+  test "a series lesson says which week of the series it is; a one-off doesn't need to" do
+    l = lessons(:chloe_dec_19)
+    l.series_usual_starts_at = nil
+    refute l.valid?
+    assert lessons(:priya_next_sunday).valid?
+  end
+
   test "one lesson per series week" do
     assert_raises(ActiveRecord::RecordNotUnique) do
       lessons(:chloe_jan_2).update_columns(series_usual_starts_at: lessons(:chloe_dec_19).series_usual_starts_at)

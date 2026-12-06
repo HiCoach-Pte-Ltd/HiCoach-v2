@@ -88,7 +88,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
   end
 
   test "a waiting lesson that belongs to a series request is not listed as a booking" do
-    lessons(:priya_request).update!(recurring_series: recurring_series(:sarah_koh_wednesdays))
+    lessons(:priya_request).update!(recurring_series: recurring_series(:sarah_koh_wednesdays),
+                                    series_usual_starts_at: lessons(:priya_request).starts_at)
     assert_equal %w[booking series reschedule], requests.map { _1[:kind] }
     assert_equal requests.size, Coach::Requests.waiting_count(coach)
   end

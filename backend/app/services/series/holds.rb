@@ -2,9 +2,9 @@ module Series
   # Time an active series holds beyond the weeks whose lessons exist: its weekly time in every
   # future week (spec, decided 6 Dec 2026). Up to lessons_created_until each week is its Lesson row,
   # so a week whose lesson was moved, cancelled or skipped is free there; any week that has a lesson
-  # is free whatever lessons_created_until says, and with none set nothing is created yet. During a period the series
-  # holds only its shifted time, and its usual time is free; a moved week holds its own time; a
-  # skipped week holds nothing.
+  # is free whatever lessons_created_until says, and with none set nothing is created yet. During a
+  # period the series holds only its shifted time, and its usual time is free; a moved week holds
+  # its own time; a skipped week holds nothing.
   module Holds
     # The active series of the coach holding any minute of the time, or nil. except: a series (or its
     # id) to leave out.
