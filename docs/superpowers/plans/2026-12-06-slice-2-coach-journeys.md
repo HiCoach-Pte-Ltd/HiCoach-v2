@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A coach can answer requests (accept or decline bookings, series and reschedules), open a lesson, reschedule it (one lesson, for a period, or for good), cancel it (with a full or partial waiver that can be changed later), report rain during it, and set a holiday, with every rule decided in the Rails services and the Flutter app showing what the API returns.
+**Goal:** A coach can answer requests (accept or decline bookings, series and reschedules), open a lesson, reschedule it (one lesson, for a period, or for good), cancel it (with a full or partial waiver that can be changed later), report weather during it, and set a holiday, with every rule decided in the Rails services and the Flutter app showing what the API returns.
 
-**Architecture:** Each journey is one or two services in `backend/app/services/` that run inside a per-coach database lock, change lesson and series records, and record what follows from the change (penalty points, skipped weeks, notifications to send, the charge and credit decision on the `Cancellation` or `RainReport`). When a time can't be had, one service suggests others (the nearest free times that day, then the same time on other days). A series is worked out as a list of weekly occurrences (its usual time, shifted by any period change, with per-week skips or moves); an active series holds those times in every future week, and only the next 4 weeks exist as `Lesson` rows. Read endpoints return previews whose outcome sentences are written by the backend, so the rules and their wording live in one place. The app adds a lesson details screen, the reschedule, series change, cancel, report rain and holiday flows, and live Accept / Decline on Requests. Payments, credit ledgers, push and email delivery and Google Calendar writes stay out; what each journey decides about them is recorded so the later slices can carry it out.
+**Architecture:** Each journey is one or two services in `backend/app/services/` that run inside a per-coach database lock, change lesson and series records, and record what follows from the change (penalty points, skipped weeks, notifications to send, the charge and credit decision on the `Cancellation` or `WeatherReport`). When a time can't be had, one service suggests others (the nearest free times that day, then the same time on other days). A series is worked out as a list of weekly occurrences (its usual time, shifted by any period change, with per-week skips or moves); an active series holds those times in every future week, and only the next 4 weeks exist as `Lesson` rows. Read endpoints return previews whose outcome sentences are written by the backend, so the rules and their wording live in one place. The app adds a lesson details screen, the reschedule, series change, cancel, report weather and holiday flows, and live Accept / Decline on Requests. Payments, credit ledgers, push and email delivery and Google Calendar writes stay out; what each journey decides about them is recorded so the later slices can carry it out.
 
 **Tech Stack:** as slice 1: Rails 8.1, Ruby 3.4.13, PostgreSQL 16, Solid Queue, minitest; Flutter 3.50.1, go_router, flutter_riverpod, dio, intl.
 
@@ -27,11 +27,14 @@ Joshua answered every question in the first version of this plan, and then the f
 - **A coach can cancel "This and all later lessons"**: it ends the series, with a point for each lesson less than 24 hours away (reason Other).
 - **Changing a series:** "This lesson only", "From this lesson until…" (then back to the usual time) and "This and all later lessons". A week taken at the new time doesn't stop the change: the picker lists it, and it is skipped unless another time is picked for it.
 - **Weather** gives the lesson's length back in credit.
-- **Waivers can be partial, repeated and changed**, in steps of 5 minutes of the lesson (1/12 of a credit hour), given back as credit with that coach. The total given back for a lesson (the credit the rules already give, plus the waiver) is never more than the lesson's length: a late cancellation, or "the student asked" inside the window, can be waived up to the whole lesson; weather, or "the student asked" before the window, has nothing left to waive; rain during a lesson can be waived up to the time played. The coach can waive again, or change the amount, until 2 weeks after the lesson's end.
+- **Waivers can be partial, repeated and changed**, in steps of 5 minutes of the lesson (1/12 of a credit), given back as credit with that coach. The total given back for a lesson (the credit the rules already give, plus the waiver) is never more than the lesson's length: a late cancellation, or "the student asked" inside the window, can be waived up to the whole lesson; weather, or "the student asked" before the window, has nothing left to waive; weather stopping a lesson can be waived up to the time played. The coach can waive again, or change the amount, until 2 weeks after the lesson's end.
 - **During a "From this lesson until…" period** the series holds only its new time, and its usual time is free for others; after the period it holds the usual time again.
 - **A week taken after a series change is sent**, but before the student accepts it, is skipped on acceptance like the weeks listed at sending; the notification names it.
 - **Suggesting another time:** when someone can't have the time they wanted (a skipped week, a declined request, a time taken by another booking), HiCoach suggests the nearest free times on the same day, then the same time on other days, and the picker shows these first. For a taken week in a series change the suggestions stay in that Monday-to-Sunday week, and the coach can still pick any free time of the lesson's length in that week.
-- **The coach's "Report rain" is built in this slice.** A coach's report takes effect at once: the card is charged in full and the student gets credit for the time not played, with time played rounded up to the coach's step (15, 20, 30 or 60 minutes; default 15). Student reports and the coach's approval come with the student side.
+- **The coach's "Report weather" is built in this slice.** A coach's report takes effect at once: the card is charged in full and the student gets credit for the time not played, with time played rounded up to the coach's step (15, 20, 30 or 60 minutes; default 15). Student reports and the coach's approval come with the student side.
+- **Weather, not rain** (decided later on 6 Dec): the app says "weather" (rain, haze and the like): "weather cancellation", "Report weather", "Weather stopped play at 9:20 am". Code names follow (`WeatherReport`, `Weather::Report`, `report_weather`, lesson details `weather`).
+- **Credit is shown in hours and minutes** (decided later on 6 Dec): "1 h of credit", "45 min of credit", "1 h 30 min of credit"; never decimal credits or "credit hours". Task 4b changes what Tasks 2 and 3 built.
+- **The coach can skip a future series week** (open question 1, option (b), decided later on 6 Dec), including weeks beyond the 4 created ones; it frees the held time for a lesson link. Task 4c builds it.
 - **The S$1.04 minimum charge stays.** In this slice it matters only where an amount on a card is shown (Task 2: `Lessons::Payment#card_cents` uses `Fees.charge_cents`); telling the payer about the minimum is payments work.
 
 ### Wording changes (approved)
@@ -48,10 +51,10 @@ Joshua answered every question in the first version of this plan, and then the f
 
 ## Open questions (do not block slice 2)
 
-The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 2026" above), except the first; Joshua has asked for an explanation first. The second came up in the Task 2 review.
+The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 2026" above). The second below came up in the Task 2 review and is still open.
 
-1. **Lesson links for a held time more than 4 weeks ahead.** The rule says to move or cancel that week's series lesson first, but lessons beyond 4 weeks are not created yet, so there is nothing to move. This affects the lesson-link slice, not this one: this slice builds the hold check and its message. **Recommended:** the coach can't send the link until that week's lesson exists (the refusal says when: "Ravi Nair's Mon 18 Jan lesson can be moved from Mon 21 Dec."). Or (b) the coach can skip a future series week from the series screen.
-2. **A lesson whose price is S$0** (a S$0 rate, or a 100% promo code later) **cancelled for weather, or by the student before the window.** The rules as written give the lesson's length back as credit and, inside the window, allow a waiver, so the cancel sheet says "Priya isn't charged and gets 1 credit hour to book with you again." **Recommended:** no: a free lesson stays free, with no credit back and nothing to waive. If Joshua agrees, `Cancellations::Rules` (and so `Waivable`) changes, not just the wording.
+1. ~~Lesson links for a held time more than 4 weeks ahead.~~ Decided: option (b), the coach can skip a future series week (Task 4c).
+2. **A lesson whose price is S$0** (a S$0 rate, or a 100% promo code later) **cancelled for weather, or by the student before the window.** The rules as written give the lesson's length back as credit and, inside the window, allow a waiver, so the cancel sheet says "Priya isn't charged and gets 1 h of credit to book with you again." **Recommended:** no: a free lesson stays free, with no credit back and nothing to waive. If Joshua agrees, `Cancellations::Rules` (and so `Waivable`) changes, not just the wording.
 
 ## Calls made in this plan (open to Joshua's correction)
 
@@ -78,31 +81,28 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
 - **A development-only command plays the student's answer** to a coach's reschedule request (`bin/rails "dev:answer_reschedule[LESSON_ID,accept]"`). It refuses to run outside development.
 - **Calendar sample data:** the fixtures and the seed add calendar connections for Priya Lim, Lisa Moh, Sarah Chen and Ravi Nair (the design draws them as connected). Board-specific states that would change the sample's figures are built inside the tests that need them, not in the fixtures.
 - **Suggested other times** (one service, `Suggestions::OtherTimes`, Task 9): up to 3 free times on the wanted day, nearest to the wanted start first (the earlier on a tie), then the wanted clock time on each other day of the allowed range where it is free, nearest day first, up to 6. Same-day candidates are the picker's on-the-hour slots; same-time candidates are at the wanted minute. The wanted time itself is never suggested. In this slice the service feeds the taken-week picker of a series change (range: that Monday-to-Sunday week). The declined, time-taken and skipped-week notifications record the wanted time, so the student side can show "your other open times" from the same service when it is built; suggestions are not stored, because they go stale.
-- **Waiver amounts and rain credit are shown as time of credit** ("5 min", "35 min", "1 h", "1 h 15 min"), with "of 1 h" under the stepper, because 5-minute steps don't make readable credit decimals (5 minutes is 0.083 credit). The approved whole-lesson wording ("1 credit hour") stays where it is drawn.
-- **Credit amounts that aren't tenths** (45 minutes is 0.75 credit, 5 minutes is 0.083) show as credits to 2 decimals for now ("0.75 credit", "0.08 credit"). Joshua may prefer them shown as time ("45 min of credit"), as waivers and rain credit are.
-- **Waiving again and changing a waiver are one action:** the coach sets the total given back. The stepper starts at the amount already given (or the whole amount the first time) and can go up or down between 5 minutes and the most allowed, until 2 weeks after the lesson's end. Lowering is allowed; removing a waiver entirely is not offered (the lowest is 5 min). Once credits exist, lowering can't go below what the student has already used of the waived credit: noted for the credits slice, nothing to enforce now. Only the current total is stored (`waived_minutes`, `waived_at` of the latest change, `waived_by`); each change is a notification row with the previous and new amounts. The same amount again changes nothing.
-- **The most a coach can waive** = the lesson's length minus the credit the rules already give back. A maximum that is not a multiple of 5 is the last step (lesson lengths are multiples of 5, so this is a safeguard).
-- **Rain reports by the coach:** offered on a confirmed lesson from its start until its end (spec: a report that changes the charge is made before the end), once per lesson. The coach picks when rain stopped play from 5-minute times between the start and now, and only times that leave some credit to give back are offered. Time played rounds up to 15 minutes: no rain-step setting is added, because nothing in this slice lets a coach change it; `Rain.step_minutes_for(coach)` returns the default and is the one place the settings slice changes. The lesson stays confirmed; no penalty point; no calendar change; the card (or the lesson's credit) is used in full and the time not played is recorded as credit with the coach on a `RainReport`, which the credits slice carries out. A report can't be corrected in this slice (the student's contest comes later; the coach can give more back with a waiver). Before the start, "Report rain" (drawn on the lesson screen) explains and offers "Cancel for weather", which opens the cancel sheet with Weather chosen. Rain-outs for insights are counted from `RainReport` in a later slice.
+- **Waiver steppers show time** ("5 min", "35 min", "1 h", "1 h 15 min") with "of 1 h" under them; every other amount of credit says "… of credit" (decided 6 Dec).
+- **Weather reports by the coach:** offered on a confirmed lesson from its start until its end (spec: a report that changes the charge is made before the end), once per lesson. The coach picks when weather stopped play from 5-minute times between the start and now, and only times that leave some credit to give back are offered. Time played rounds up to 15 minutes: no weather-step setting is added, because nothing in this slice lets a coach change it; `Weather.step_minutes_for(coach)` returns the default and is the one place the settings slice changes. The lesson stays confirmed; no penalty point; no calendar change; the card (or the lesson's credit) is used in full and the time not played is recorded as credit with the coach on a `WeatherReport`, which the credits slice carries out. A report can't be corrected in this slice (the student's contest comes later; the coach can give more back with a waiver). Before the start, "Report weather" (drawn on the lesson screen) explains and offers "Cancel for weather", which opens the cancel sheet with Weather chosen. Weather stops for insights are counted from `WeatherReport` in a later slice.
 - **The spec's Weather section still says a weather cancellation gives "1 credit"**; the decided rule (the lesson's length) is the later one and says it replaces that, so this plan follows it.
 - **The cancel sheet for a series lesson** offers "This lesson only" and "This and all later lessons"; cancelling for a period is a holiday for one student, which is a later slice.
 - **Undrawn copy**, proposed (please check):
 
   | Where | Copy |
   |---|---|
-  | Cancel sheet, Weather (Priya, Sun 13 Dec 8:00 am) | "Priya is charged S$80 and gets 1 credit hour to book with you again." / "No penalty point: weather cancellations don't count." / calendar line |
-  | Cancel sheet, The student asked, before the window | "Priya is charged S$80 and gets the lesson back as 1 credit hour with you." / calendar line |
+  | Cancel sheet, Weather (Priya, Sun 13 Dec 8:00 am) | "Priya is charged S$80 and gets 1 h of credit to book with you again." / "No penalty point: weather cancellations don't count." / calendar line |
+  | Cancel sheet, The student asked, before the window | "Priya is charged S$80 and gets the lesson back as 1 h of credit with you." / calendar line |
   | Cancel sheet, The student asked, inside the window | "Priya is charged S$80: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards." / calendar line |
-  | Cancel sheet, a lesson paid with credits, Other | "Priya isn't charged. 1 credit goes back to Priya's credits." |
+  | Cancel sheet, a lesson paid with credits, Other | "Priya isn't charged. 1 h of credit goes back to Priya's credits." |
   | Cancel sheet, a card lesson not held yet (more than 6 days away), Other | "Sarah isn't charged. Nothing is taken from the card." (the approved Holiday-review wording) |
-  | Cancel sheet, part credit and part card, cancelled free | "Marcus isn't charged. The S$40 hold on the card is released. 1 credit goes back to Marcus's credits." |
-  | Cancel sheet, Weather, a lesson paid with credits | "Lisa's 1 credit for the lesson is used, and Lisa gets 1 credit hour to book with you again." |
-  | Cancel sheet, Weather, part credit and part card | "Priya's 1 credit for the lesson is used and the card is charged S$40. Priya gets 1.5 credit hours to book with you again." |
-  | Cancel sheet, The student asked, credits (or part credit and part card) | before the window: "Lisa's 1 credit for the lesson is used, and Lisa gets the lesson back as 1 credit hour with you." / "Priya's 1 credit for the lesson is used and the card is charged S$40. Priya gets the lesson back as 1.5 credit hours with you."; inside it: "Lisa's 1 credit for the lesson is used: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards." |
-  | Cancel sheet, any other charged cancellation (fallback; no journey in this slice reaches it) | "Priya is charged S$80." (credits: "Lisa's 1 credit for the lesson is used.") |
-  | Cancel sheet, a charge that comes to S$0 (no credit, nothing on the card; see open question 2) | Weather: "Priya isn't charged and gets 1 credit hour to book with you again." / The student asked, before the window: "Priya isn't charged and gets the lesson back as 1 credit hour with you." / inside the window: "Priya isn't charged: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards." (just "Priya isn't charged." if nothing could be waived) / any other charged reason: "Priya isn't charged." |
-  | Cancel sheet, more than 1 credit | the verb agrees: "Marcus's 1.5 credits for the lesson are used, and Marcus gets 1.5 credit hours to book with you again." / "Marcus isn't charged. 1.5 credits go back to Marcus's credits." |
+  | Cancel sheet, part credit and part card, cancelled free | "Marcus isn't charged. The S$40 hold on the card is released. 1 h of credit goes back to Marcus's credits." |
+  | Cancel sheet, Weather, a lesson paid with credits | "Lisa's 1 h of credit for the lesson is used, and Lisa gets 1 h of credit to book with you again." |
+  | Cancel sheet, Weather, part credit and part card | "Priya's 1 h of credit for the lesson is used and the card is charged S$40. Priya gets 1 h 30 min of credit to book with you again." |
+  | Cancel sheet, The student asked, credits (or part credit and part card) | before the window: "Lisa's 1 h of credit for the lesson is used, and Lisa gets the lesson back as 1 h of credit with you." / "Priya's 1 h of credit for the lesson is used and the card is charged S$40. Priya gets the lesson back as 1 h 30 min of credit with you."; inside it: "Lisa's 1 h of credit for the lesson is used: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards." |
+  | Cancel sheet, any other charged cancellation (fallback; no journey in this slice reaches it) | "Priya is charged S$80." (credits: "Lisa's 1 h of credit for the lesson is used.") |
+  | Cancel sheet, a charge that comes to S$0 (no credit, nothing on the card; see open question 2) | Weather: "Priya isn't charged and gets 1 h of credit to book with you again." / The student asked, before the window: "Priya isn't charged and gets the lesson back as 1 h of credit with you." / inside the window: "Priya isn't charged: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards." (just "Priya isn't charged." if nothing could be waived) / any other charged reason: "Priya isn't charged." |
+  | Cancel sheet, more than 1 credit | "Marcus's 1 h 30 min of credit for the lesson is used, and Marcus gets 1 h 30 min of credit to book with you again." / "Marcus isn't charged. 1 h 30 min of credit goes back to Marcus's credits." |
   | Cancel sheet, Weather, penalty line | "No penalty point: weather cancellations don't count." only when the lesson is less than 24 hours away (no point would apply otherwise); "The student asked" has no penalty line |
-  | Credit amounts | `Copy.credits` / `Copy.credit_hours` show up to 2 decimals, singular up to 1: "0.75 credit", "1 credit hour", "1.5 credit hours"; 5 minutes would read "0.08 credit" (see "Calls made") |
+  | Credit amounts | `Copy.credits`: "45 min of credit", "1 h of credit", "1 h 30 min of credit" (decided 6 Dec) |
   | Cancel sheet, title for a series lesson | "Cancel which lessons?" with "This lesson only" / "This and all later lessons" |
   | Series sheet, the period option | "From this lesson until…" |
   | Period end picker | Title "Until which lesson?"; rows "Sat 19 Dec", "Sat 26 Dec", …; caption "After it, Chloe's lessons go back to Saturdays at 11:00 am." |
@@ -117,10 +117,10 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   | Waiver amount picker | Title "How much to give back?"; a stepper "35 min" with "of 1 h" under it, in 5-minute steps; line "James gets 35 min of credit back with you." (whole amount of a cancellation the student asked for: the board's line); "Your earnings for this lesson don't change."; primary "Give back 35 min" (whole amount of a late cancellation: "Waive late cancellation", as drawn) |
   | Changing a waiver | The same picker, starting at the amount given; primary "Change to 50 min", disabled at the amount already given |
   | Lesson screen after a waiver | "Waived Sat 12 Dec: James gets 35 min of credit back." (the date of the latest change) with a text button "Change" while the 2 weeks last |
-  | Rain sheet | Title "When did rain stop play?"; "Marcus Tan · Sat 12 Dec, 9:00 am"; caption "Time played rounds up to the next 15 minutes."; a list of times "9:00 am", "9:05 am", …; for the chosen time "30 min played. Marcus gets 30 min of credit to book with you again." (nothing played: "Nothing played. Marcus gets 1 h of credit to book with you again."), "Marcus's card is charged in full." (credits: "The lesson's credit is used."), "Your earnings for this lesson don't change."; primary "Report rain at 9:20 am"; "Go back" |
-  | Rain, before the lesson starts | "The lesson hasn't started. If rain stops it before then, cancel it for weather." with "Cancel for weather" |
-  | Lesson screen after a rain report | "Rain stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", then the waive section headed "Make an exception for Marcus" (as the Late-cancel-waive board), up to the time played |
-  | After reporting rain | snackbar "Rain reported. Marcus is told." |
+  | Weather sheet | Title "When did weather stop play?"; "Marcus Tan · Sat 12 Dec, 9:00 am"; caption "Time played rounds up to the next 15 minutes."; a list of times "9:00 am", "9:05 am", …; for the chosen time "30 min played. Marcus gets 30 min of credit to book with you again." (nothing played: "Nothing played. Marcus gets 1 h of credit to book with you again."), "Marcus's card is charged in full." (credits: "The lesson's credit is used."), "Your earnings for this lesson don't change."; primary "Report weather at 9:20 am"; "Go back" |
+  | Weather, before the lesson starts | "The lesson hasn't started. If weather stops it before then, cancel it for weather." with "Cancel for weather" |
+  | Lesson screen after a weather report | "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", then the waive section headed "Make an exception for Marcus" (as the Late-cancel-waive board), up to the time played |
+  | After reporting weather | snackbar "Weather reported. Marcus is told." |
   | Holiday review, a series week not created yet | Card for that date with "Skipped. Nothing is charged." |
   | Requests, after Accept | "Lesson confirmed." — or "Lesson confirmed. Priya Lim was told the time is taken." |
   | Requests, after accepting a series with a skipped week | "Every Wed confirmed. Wed 23 Dec is skipped: you already have a lesson then." |
@@ -129,9 +129,9 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   | Holiday entry point | Schedule, Week view, under the four-week grid: text button "Set a holiday" |
   | Errors from an action | the API's `message` in a snackbar, then the screen reloads |
   | Lesson details, a lesson that isn't the coach's (`404 not_found`) | "That lesson isn't in your schedule." |
-  | Lesson details, payment line, charged (completed, or a charged cancellation) | "1 credit used from Lisa's package" / "S$80 charged to James's card" (drawn) / "1 credit used, S$40 charged to Ravi's card"; also the cancellation's `charged_line` |
-  | Lesson details, payment line, not charged (a free cancellation, a declined or lapsed request) | "1 credit back in Lisa's package" / "Nothing charged to Priya's card" / "1 credit back in Ravi's package, nothing charged to the card" |
-  | Lesson details, payment line, open, part credit and part card | "1 credit reserved, S$40 on Ravi's card" (more than 1 credit: "1.5 credits reserved from Marcus's package") |
+  | Lesson details, payment line, charged (completed, or a charged cancellation) | "1 h of credit used from Lisa's package" / "S$80 charged to James's card" (drawn) / "1 h of credit used, S$40 charged to Ravi's card"; also the cancellation's `charged_line` |
+  | Lesson details, payment line, not charged (a free cancellation, a declined or lapsed request) | "1 h of credit back in Lisa's package" / "Nothing charged to Priya's card" / "1 h of credit back in Ravi's package, nothing charged to the card" |
+  | Lesson details, payment line, open, part credit and part card | "1 h of credit reserved, S$40 on Ravi's card" (more than 1 credit: "1 h 30 min of credit reserved from Marcus's package") |
   | Lesson details, a lesson with no title of its own | "Tennis lesson" ("<Sport> lesson"), as the Late-cancel-waive board |
   | Lesson details, the series line uses the learner's first name | "Ravi's lesson repeats every Mon at 7:00 pm. This one is Mon 14 Dec." (as the board's "Chloe's lesson…"; other lines name the full name, e.g. "Ravi Nair's series"). Joshua: first name or full name? |
   | Reschedule-sent, a card lesson (Task 10) | "If Priya accepts, the card hold moves with it." |
@@ -162,29 +162,35 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   - Minor: `requested_by` and `cancelled_by` read "coach" when the coach is also the payer on the same login; compare
     with `lesson.payer_id` first, when convenient.
   - The waiver maximum is worked out once, `Waivers.max_minutes`, used by `Waivable` and `Cancellations::OutcomeLines`.
-- Renumbered in this update: Task 9 (suggested other times), Task 12 (rain reports, backend) and Task 20 (report
-  rain, app) are new; the old Tasks 9, 10, 11, 12, 13–17, 18 and 19 are now 10, 11, 13, 14, 15–19, 21 and 22.
+- Task 4 done (9dfb512; 444 backend tests). Notes for later tasks: overlapping periods, the one created last wins,
+  and offsets apply to the usual time (Task 10 works out a new offset from the usual time); `Series::SkipWeek` creates
+  no penalty points (Task 14 and Task 4c create them); a holiday skip sends no `week_skipped` notification (the
+  holiday tells each payer once); `Extend` doesn't copy the series request's note.
+- Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
+  question 1. Tasks 4b and 4c are added for them.
+- Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
+  weather, app) are new; the old Tasks 9, 10, 11, 12, 13–17, 18 and 19 are now 10, 11, 13, 14, 15–19, 21 and 22.
 
 ## Scope
 
-In: answering every kind of request (accept, decline, auto-decline of competing requests, the answer deadline and its timer); accepting a series, its time held in every future week, skipped weeks, and lessons created 4 weeks ahead; the lesson details screen; the coach proposing a reschedule (this lesson, for a period, or for good, with taken weeks skipped or moved); accepting or declining a student's reschedule; the coach cancelling (Weather, The student asked, Other; this lesson or this and all later); full or partial waivers, waived again or changed within 2 weeks; the coach reporting rain during a lesson, with the credit for time not played worked out and recorded; suggested other times for a taken week; setting a coach holiday (with the short-notice rules); penalty points recorded; notifications recorded.
+In: answering every kind of request (accept, decline, auto-decline of competing requests, the answer deadline and its timer); accepting a series, its time held in every future week, skipped weeks, and lessons created 4 weeks ahead; the lesson details screen; the coach proposing a reschedule (this lesson, for a period, or for good, with taken weeks skipped or moved); accepting or declining a student's reschedule; the coach cancelling (Weather, The student asked, Other; this lesson or this and all later); full or partial waivers, waived again or changed within 2 weeks; the coach reporting weather during a lesson, with the credit for time not played worked out and recorded; suggested other times for a taken week; setting a coach holiday (with the short-notice rules); penalty points recorded; notifications recorded.
 
-Out, and left to later slices: card checks, holds, charges and refunds (Airwallex); credit batches, reservations and package money; notification delivery, reminders, the alarm pop-up and the daily briefing; Google Calendar reads and writes; student rain reports and the coach's approval, a rain-step setting, rain-outs in insights, coach no-show, contests; Message (chat; coming-later screen); lesson links (journey 2) and the booking page, which will reuse this slice's series-hold check; editing notes, title or place; a holiday for one student; removing or editing a holiday; search hiding at 5 points; the student side of every journey, including picking another time for a skipped week.
+Out, and left to later slices: card checks, holds, charges and refunds (Airwallex); credit batches, reservations and package money; notification delivery, reminders, the alarm pop-up and the daily briefing; Google Calendar reads and writes; student weather reports and the coach's approval, a weather-step setting, weather stops in insights, coach no-show, contests; Message (chat; coming-later screen); lesson links (journey 2) and the booking page, which will reuse this slice's series-hold check; editing notes, title or place; a holiday for one student; removing or editing a holiday; search hiding at 5 points; the student side of every journey, including picking another time for a skipped week.
 
 ### How the journeys end while the student side does not exist
 
 - **Coach reschedules or changes a series:** ends at "Request sent to Lisa" (Reschedule-sent). The lesson keeps its time until the student answers, which only the development command can do. When the request lapses, the lesson goes ahead as booked.
 - **Coach answers a student's reschedule** (Alex Tan) and **accepts or declines bookings and series:** complete in this slice; the student is "told" by a recorded notification only.
-- **Coach cancels, waives, reports rain and sets a holiday:** complete; the money and credit effects are recorded decisions.
+- **Coach cancels, waives, reports weather and sets a holiday:** complete; the money and credit effects are recorded decisions.
 
 Untestable end to end until later slices: a student accepting or declining a coach's reschedule or series change (service-tested and playable through the development command only); a student picking another time for a skipped week, or seeing "your other open times"; anyone receiving a notification; calendar events moving or disappearing; any hold released, card charged or credit returned for real; the alarm pop-up for requests; lesson links refused at a held time.
 
 ## Global Constraints
 
 - All times are Singapore time (Asia/Singapore, UTC+8, no daylight saving); stored in UTC; "day", "week" (Monday to Sunday), "today", "within 24 hours" and holiday dates are worked out in Singapore time.
-- All money is SGD in integer cents, shown `S$80`, `S$1,486`, `S$96.50`. A card amount shown is what would be charged (`Fees.charge_cents`, so at least S$1.04). Credits are stored as minutes (1 credit = 60 minutes) and shown `1 credit`, `0.75 credit`, `1.5 credits`; waiver amounts and rain credit are shown as time: `5 min`, `35 min`, `1 h`, `1 h 15 min`.
+- All money is SGD in integer cents, shown `S$80`, `S$1,486`, `S$96.50`. A card amount shown is what would be charged (`Fees.charge_cents`, so at least S$1.04). Credits are stored as minutes (1 credit = 60 minutes) and always shown in hours and minutes (decided 6 Dec): `1 h of credit`, `45 min of credit`, `1 h 30 min of credit`; waiver steppers show `5 min`, `35 min`, `1 h`, `1 h 15 min`.
 - Business rules (who is charged, what goes back, penalty points, what is free, what is held, what competes, what is skipped) live only in `backend/app/services/`; controllers call services; the app never works them out.
-- The spec's numbers: coach answers at least 1 hour before the lesson (short-notice bookings: by the start); coach cancellation penalty when less than 24 hours before; 1 point per lesson; student cancellation window from the lesson's `cancellation_window_hours` snapshot (default 24); series lessons created 4 weeks ahead and held indefinitely; holds placed 6 days before the lesson; waivers in steps of 5 minutes, never taking the total given back past the lesson's length, changeable until 2 weeks after the lesson's end; rain: time played rounded up to 15 minutes, reported before the lesson's end.
+- The spec's numbers: coach answers at least 1 hour before the lesson (short-notice bookings: by the start); coach cancellation penalty when less than 24 hours before; 1 point per lesson; student cancellation window from the lesson's `cancellation_window_hours` snapshot (default 24); series lessons created 4 weeks ahead and held indefinitely; holds placed 6 days before the lesson; waivers in steps of 5 minutes, never taking the total given back past the lesson's length, changeable until 2 weeks after the lesson's end; weather: time played rounded up to 15 minutes, reported before the lesson's end.
 - Screens follow `docs/brand.md` and `design/system/project/tokens.json`: tokens only, never hex in widgets; primary buttons are Ink text on Emerald 500; one primary button per screen; nothing under the 12px caption; copy says "lesson"; sentence case; no exclamation marks; No dead ends; no he / she.
 - A screen names Google Calendar only for the people who have connected one.
 - The example files in `docs/api/examples/` are the contract: the backend asserts each one exactly against the sample data; the app parses each with its real model classes.
@@ -198,8 +204,8 @@ Untestable end to end until later slices: a student accepting or declining a coa
 2. **Competing times that only touch or overlap by seconds** do not decline each other; a partial overlap does — Task 1 `Overlap` tests, Task 5 `test_touching_requests_do_not_compete`.
 3. **A series time held beyond the 4 created weeks:** Ravi Nair's Monday 7:00 pm is not free on Mon 18 Jan although no lesson exists yet, and is free in a week whose lesson was moved or cancelled — Task 4 `test_holds_beyond_created_weeks`, `test_moved_week_is_free`.
 4. **Holiday edges in Singapore time:** a lesson at 11:30 pm on the last holiday day is cancelled, one at 12:15 am the next day is not, a lesson already started is not, and the series week after the holiday is still created — Task 14 `test_holiday_edges_in_singapore_time`, Task 4 `test_extend_skips_holiday_weeks`.
-5. **A double tap or a retry** (Accept, Cancel, Waive, Report rain, Set holiday, Send a series change) changes nothing the second time — Tasks 5, 10, 11, 12, 13, 14 `test_second_call_changes_nothing`; the app disables each action button while its call is in flight — Tasks 16–21 `button disabled while sending`.
-6. **Rain and waiver arithmetic:** time played rounds up to the step (a 1:00–3:00 pm lesson stopped at 1:20 pm counts 30 minutes played; at 1:35 pm, 45), and the total given back never passes the lesson's length — Task 12 `test_rain_rounds_up_to_the_step`, Task 13 `test_total_back_never_exceeds_lesson`.
+5. **A double tap or a retry** (Accept, Cancel, Waive, Report weather, Set holiday, Send a series change) changes nothing the second time — Tasks 5, 10, 11, 12, 13, 14 `test_second_call_changes_nothing`; the app disables each action button while its call is in flight — Tasks 16–21 `button disabled while sending`.
+6. **Weather and waiver arithmetic:** time played rounds up to the step (a 1:00–3:00 pm lesson stopped at 1:20 pm counts 30 minutes played; at 1:35 pm, 45), and the total given back never passes the lesson's length — Task 12 `test_weather_rounds_up_to_the_step`, Task 13 `test_total_back_never_exceeds_lesson`.
 
 ---
 
@@ -299,9 +305,9 @@ Plus: the existing Requests tests stay green with `Overlap`; the four existing e
     | another_booking_accepted, no_answer_from_coach | same | no | yes | 0 | none |
 
   - `Waivers.steps(max_minutes) -> [Integer]` = 5, 10, … up to the maximum, with the maximum itself last when it is not a multiple of 5; `Waivers::STEP_MINUTES = 5`.
-  - `Waivable` (a model concern, shared by `Cancellation` and Task 12's `RainReport`; needs `lesson`, `waived_minutes` and `#rules_credit_back_minutes`): `#credit_back_minutes` = the rules' credit back plus `waived_minutes`; `#waivable_max_minutes` = the lesson's length minus the rules' credit back (decided: the total back never passes the lesson's length), and it stays the same after a waiver, so the amount can be changed; `#waivable?(now:)` = `waivable_max_minutes` > 0 and `now` within 2 weeks of the lesson's end; `#waiver_steps` = `Waivers.steps(waivable_max_minutes)`.
+  - `Waivable` (a model concern, shared by `Cancellation` and Task 12's `WeatherReport`; needs `lesson`, `waived_minutes` and `#rules_credit_back_minutes`): `#credit_back_minutes` = the rules' credit back plus `waived_minutes`; `#waivable_max_minutes` = the lesson's length minus the rules' credit back (decided: the total back never passes the lesson's length), and it stays the same after a waiver, so the amount can be changed; `#waivable?(now:)` = `waivable_max_minutes` > 0 and `now` within 2 weeks of the lesson's end; `#waiver_steps` = `Waivers.steps(waivable_max_minutes)`.
   - `Cancellation#charged?` true for `student`, `weather`, and `student_holiday` inside the window. `Cancellation` includes `Waivable` (`#rules_credit_back_minutes` from `Cancellations::Rules`; not waivable when not charged): a late cancellation, or "the student asked" inside the window, can be waived up to the whole lesson; weather and "the student asked" before the window have nothing left to waive.
-  - `Copy.money(cents)`, `Copy.credits(minutes)` (`1 credit`, `0.75 credit`, `1.5 credits`), `Copy.credit_hours(minutes)` (`1 credit hour`, `1.5 credit hours`), `Copy.duration(minutes)` (`5 min`, `35 min`, `1 h`, `1 h 15 min`), `Copy.time(time)` (`9:20 am`), `Copy.day(date_or_time)` (`Thu 31 Dec`), `Copy.day_time(time)` (`Sat 12 Dec, 11:00 am`), `Copy.weekday_plural(weekday)` (`Saturdays`), `Copy.first_name(name)`, `Copy.calendar_line(coach_connected:, students:, plural: false)` — singular: "The lesson leaves your Google Calendar and Priya's." / "The lesson leaves your Google Calendar." / "The lesson leaves Priya's Google Calendar." / nil; plural: "The lessons leave your Google Calendar and your students'." / "The lessons leave your Google Calendar." / "The lessons leave your students' Google Calendars." / nil.
+  - `Copy.money(cents)`, `Copy.credits(minutes)` (`1 h of credit`, `45 min of credit`, `1 h 30 min of credit`; decided 6 Dec: credit is always shown in hours and minutes, so `Copy.credit_hours` and `Copy.credit_verb` go in Task 4b), `Copy.duration(minutes)` (`5 min`, `35 min`, `1 h`, `1 h 15 min`), `Copy.time(time)` (`9:20 am`), `Copy.day(date_or_time)` (`Thu 31 Dec`), `Copy.day_time(time)` (`Sat 12 Dec, 11:00 am`), `Copy.weekday_plural(weekday)` (`Saturdays`), `Copy.first_name(name)`, `Copy.calendar_line(coach_connected:, students:, plural: false)` — singular: "The lesson leaves your Google Calendar and Priya's." / "The lesson leaves your Google Calendar." / "The lesson leaves Priya's Google Calendar." / nil; plural: "The lessons leave your Google Calendar and your students'." / "The lessons leave your Google Calendar." / "The lessons leave your students' Google Calendars." / nil.
   - `Cancellations::OutcomeLines.for(lesson:, decision:, payment:, coach_connected:, student_connected:) -> [String]`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -317,7 +323,7 @@ test "test_penalty_boundary" do
   assert_nil Cancellations::Rules.decide(lesson: l, kind: "coach_other", now: l.starts_at - 24.hours).penalty_reason
   assert_equal "cancelled_within_24_hours", Cancellations::Rules.decide(lesson: l, kind: "coach_other", now: l.starts_at - 24.hours + 60).penalty_reason
 end
-test "weather gives the lesson's length back: 90 minutes is 1.5 credit hours" do
+test "weather gives the lesson's length back: 90 minutes is 1 h 30 min of credit" do
   l = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 07:00"), ends_at: t("2026-12-14 08:30"))
   d = Cancellations::Rules.decide(lesson: l, kind: "coach_weather", now: now)
   assert d.charged; assert_equal 90, d.credit_back_minutes; assert_nil d.penalty_reason
@@ -381,7 +387,7 @@ test "an uncharged cancellation is not waivable" do
 end
 test "copy formats" do
   assert_equal ["S$80", "S$96.50", "S$1,486"], [Copy.money(8000), Copy.money(9650), Copy.money(148_600)]
-  assert_equal ["1 credit", "0.75 credit", "1.5 credits"], [Copy.credits(60), Copy.credits(45), Copy.credits(90)]
+  assert_equal ["1 h of credit", "45 min of credit", "1 h 30 min of credit"], [Copy.credits(60), Copy.credits(45), Copy.credits(90)]
   assert_equal ["5 min", "35 min", "1 h", "1 h 15 min", "1 h 30 min"], [5, 35, 60, 75, 90].map { Copy.duration(_1) }
   assert_equal "Thu 31 Dec", Copy.day(Date.new(2026, 12, 31))
 end
@@ -411,7 +417,7 @@ Plus a test for each cancel-sheet row of "Undrawn copy" (Weather; The student as
   "title": "Chloe's backhand",
   "sport_name": "Tennis",
   "court_booker": "student",
-  "payment": { "credit_minutes": 60, "card_cents": 0, "line": "1 credit reserved from Lisa's package" },
+  "payment": { "credit_minutes": 60, "card_cents": 0, "line": "1 h of credit reserved from Lisa's package" },
   "notes": { "private": "Unit #12-04, tell the guard it's the tennis coach",
              "for_student": "Two-handed backhand today. Bring water.",
              "from_student": "Chloe has school team trials in January." },
@@ -419,24 +425,24 @@ Plus a test for each cancel-sheet row of "Undrawn copy" (Weather; The student as
   "series": { "weekday": 6, "start_time": "11:00", "repeats_line": "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." },
   "reschedule": null,
   "cancellation": null,
-  "rain": null,
-  "actions": ["reschedule", "message", "report_rain", "cancel"]
+  "weather": null,
+  "actions": ["reschedule", "message", "report_weather", "cancel"]
 }
 ```
 
   - `reschedule` (latest request, any status, null when none): `{"id", "requested_by": "coach"|"student", "new_starts_at", "new_ends_at", "scope": "this_lesson"|"until"|"all_later", "until_on", "skipped_dates": ["2026-12-26"], "status", "answered_at", "lines": [...]}` — `lines` carries the Reschedule-sent wording for a series change ("These weeks: …", "Skipped: …").
-  - `cancellation`: `{"reason", "cancelled_at", "cancelled_by": "student"|"coach"|null, "inside_window", "window_hours", "charged_line", "waived_minutes", "waived_at", "waived_line", "waiver"}`. `waiver` is null unless waivable: `{"max_minutes": 60, "of_line": "of 1 h", "current_minutes": null, "options": [{"minutes": 5, "label": "5 min", "button": "Give back 5 min", "lines": ["James gets 5 min of credit back with you.", "Your earnings for this lesson don't change."]}, …, {"minutes": 60, "label": "1 h", "button": "Waive late cancellation", "lines": ["James gets this lesson back as 1 credit hour with you, as if James had cancelled in time.", "Your earnings for this lesson don't change."]}]}` (the whole-lesson line and button as drawn, for a cancellation with reason `student`). Once a waiver exists (Task 13), `current_minutes` is its amount, each option's `button` is "Change to 50 min", and the option at the current amount has `button: null`. For `james_wong_cancelled`: `charged_line` "S$80 charged to James's card".
-  - `rain`: null until Task 12 fills it (the key is in the example from the start, so the contract does not change shape later).
-  - `payment.line`: credits only → "1 credit reserved from Lisa's package"; card only → "S$80 on James's card" while open, "S$80 charged to James's card" when the cancellation is charged; both → "1 credit reserved, S$30 on Ravi's card".
-  - `actions`: `reschedule` (confirmed, not started, no waiting reschedule), `cancel` (confirmed or waiting_for_student, not started), `waive` (waivable, including after a waiver, to change it), `message` (confirmed), `report_rain` (confirmed, not ended, no rain report yet; before the start Task 12's sheet offers "Cancel for weather").
+  - `cancellation`: `{"reason", "cancelled_at", "cancelled_by": "student"|"coach"|null, "inside_window", "window_hours", "charged_line", "waived_minutes", "waived_at", "waived_line", "waiver"}`. `waiver` is null unless waivable: `{"max_minutes": 60, "of_line": "of 1 h", "current_minutes": null, "options": [{"minutes": 5, "label": "5 min", "button": "Give back 5 min", "lines": ["James gets 5 min of credit back with you.", "Your earnings for this lesson don't change."]}, …, {"minutes": 60, "label": "1 h", "button": "Waive late cancellation", "lines": ["James gets this lesson back as 1 h of credit with you, as if James had cancelled in time.", "Your earnings for this lesson don't change."]}]}` (the whole-lesson line and button as drawn, for a cancellation with reason `student`). Once a waiver exists (Task 13), `current_minutes` is its amount, each option's `button` is "Change to 50 min", and the option at the current amount has `button: null`. For `james_wong_cancelled`: `charged_line` "S$80 charged to James's card".
+  - `weather`: null until Task 12 fills it (the key is in the example from the start, so the contract does not change shape later).
+  - `payment.line`: credits only → "1 h of credit reserved from Lisa's package"; card only → "S$80 on James's card" while open, "S$80 charged to James's card" when the cancellation is charged; both → "1 h of credit reserved, S$30 on Ravi's card".
+  - `actions`: `reschedule` (confirmed, not started, no waiting reschedule), `cancel` (confirmed or waiting_for_student, not started), `waive` (waivable, including after a waiver, to change it), `message` (confirmed), `report_weather` (confirmed, not ended, no weather report yet; before the start Task 12's sheet offers "Cancel for weather").
 
 - [ ] **Step 1: Write the failing tests**
 
 ```ruby
 test "Chloe's lesson, as the Lesson-details board" do
   d = Coach::LessonDetails.new(coach, lessons(:chloe_today), now: now).call
-  assert_equal ["Chloe's backhand", "1 credit reserved from Lisa's package"], [d[:title], d.dig(:payment, :line)]
-  assert_equal %w[reschedule message report_rain cancel], d[:actions]
+  assert_equal ["Chloe's backhand", "1 h of credit reserved from Lisa's package"], [d[:title], d.dig(:payment, :line)]
+  assert_equal %w[reschedule message report_weather cancel], d[:actions]
 end
 test "James Wong's late cancellation offers twelve 5-minute amounts, the last as drawn" do
   d = Coach::LessonDetails.new(coach, lessons(:james_wong_cancelled), now: now).call
@@ -543,6 +549,29 @@ end
 - [ ] **Step 3: Implement** the four services and the job (each series' writes inside `CoachLock.with`).
 - [ ] **Step 4: Run the tests.** Expected: PASS. `bin/ci` (`coach_schedule.json` unchanged: the fixtures already hold the created weeks).
 - [ ] **Step 5: Commit.** `git commit -m "Backend: series occurrences, held time and skipped weeks"`
+
+### Task 4b: Weather and credit wording in what is built (decided 6 Dec, after Tasks 2 and 3)
+
+**Files:**
+- Modify: `backend/app/services/copy.rb`, `backend/app/services/cancellations/outcome_lines.rb`, `backend/app/services/coach/lesson_detail_lines.rb`, `backend/app/services/coach/lesson_details.rb`, `backend/app/models/concerns/waivable.rb` (comment), `docs/api/README.md`, `docs/api/examples/coach_lesson*.json`
+- Test: the tests of those files
+
+- `Copy.credits(minutes)` → `"#{Copy.duration(minutes)} of credit"` ("45 min of credit", "1 h of credit", "1 h 30 min of credit"). Remove `Copy.credit_hours` and `Copy.credit_verb`: "… of credit" is singular, so verbs are always singular ("is used", "goes back").
+- Every line that said "1 credit hour", "1.5 credit hours", "1 credit", "1.5 credits" or "0.75 credit" now says "1 h of credit", "1 h 30 min of credit", "45 min of credit". Examples: "Priya is charged S$80 and gets 1 h of credit to book with you again."; "Lisa's 1 h of credit for the lesson is used, and Lisa gets the lesson back as 1 h of credit with you."; "Marcus isn't charged. 1 h 30 min of credit goes back to Marcus's credits."; payment lines "1 h of credit reserved from Lisa's package", "1 h of credit used, S$40 charged to Ravi's card", "1 h of credit back in Lisa's package"; the waiver's whole-lesson line "James gets this lesson back as 1 h of credit with you, as if James had cancelled in time."
+- Lesson details: key `rain` → `weather`; action `report_rain` → `report_weather`; comments say weather. Update the README rows and both example files.
+- No behaviour changes; the cancellation reason value `weather` is already right.
+- [ ] Change the tests' expected wording first, see them fail, change the code, `bin/ci`, commit "Backend: credit shown in hours and minutes; rain becomes weather".
+
+### Task 4c: The coach skips a future series week (decided 6 Dec, open question 1 (b))
+
+**Files:**
+- Create: `backend/app/services/coach/series_week_skip.rb` (or a controller action calling Task 4's `Series::SkipWeek`), `docs/api/examples/coach_series_week_skipped.json`
+- Modify: routes, a coach series controller, `docs/api/README.md`
+- Test: service and integration tests
+
+- `POST /api/v1/coach/series/:id/skipped_weeks` `{date}` (the week's usual date, Singapore time) → `201` `{"date", "line": "Ravi Nair's Mon 18 Jan lesson is skipped. Ravi Nair is told and can pick another time for that week."}`. Inside `CoachLock.with`; calls `Series::SkipWeek` with reason `coach` (add the reason if Task 4 lacks it). Works for any future week of an active series, created or not: a created lesson is cancelled with reason `other`, with the usual 24-hour penalty point rule (so skipping a week less than 24 hours away gives a point, as cancelling it would; Task 4's `SkipWeek` creates no points, so this service creates the `PenaltyPoint`); a week not created yet is recorded so `Series::Extend` never creates it and `Series::Holds` no longer holds it. `Notify` `series_week_skipped` to the payer. Refusals: `409 not_skippable` (past, already skipped, series ended), `422 invalid_date` (not a week of this series). A second call changes nothing.
+- The app's series screen (Task 18) gets "Skip a week": a list of the next 12 usual dates, then a confirm sheet with the line above.
+- Tests: `test_skip_beyond_created_weeks_frees_the_hold` (Mon 18 Jan is held, then free after the skip, and `Series::Extend` doesn't create it); `test_skip_created_week_cancels_lesson`; `test_skip_within_24_hours_gives_a_point`; `test_second_call_changes_nothing`.
 
 ### Task 5: Answering bookings and reschedule requests for one lesson
 
@@ -944,7 +973,7 @@ Plus the example test (`coach_series_change_options.json`: `chloe_today`, `scope
 - Consumes: Task 2 (`Rules`, `OutcomeLines`), Tasks 1, 3, 4.
 - Produces:
   - Reasons `weather`, `student_asked`, `other` (→ kinds `coach_weather`, `coach_student_asked`, `coach_other`); scopes `this_lesson`, `all_later` (series lessons only).
-  - `Coach::CancellationPreview.new(coach_profile, lesson, reason:, scope:, now:).call` → `GET /api/v1/coach/lessons/:id/cancellation_preview?reason=other&scope=this_lesson` → `{"reason", "scope", "lessons_count", "outcome": [lines]}`; for `all_later` the lines are summed ("3 lessons are cancelled. Lisa isn't charged; 3 credits go back to Lisa's package." and "You get 1 penalty point, for the lesson less than 24 hours away." when any).
+  - `Coach::CancellationPreview.new(coach_profile, lesson, reason:, scope:, now:).call` → `GET /api/v1/coach/lessons/:id/cancellation_preview?reason=other&scope=this_lesson` → `{"reason", "scope", "lessons_count", "outcome": [lines]}`; for `all_later` the lines are summed ("3 lessons are cancelled. Lisa isn't charged; 3 h of credit goes back to Lisa's package." and "You get 1 penalty point, for the lesson less than 24 hours away." when any).
   - `Lessons::CancelByCoach.new(coach_profile, lesson, reason:, scope:, now:).call -> [Lesson]` — per lesson: `Cancellation` (reason, `cancelled_by` the coach, `inside_window`), `cancelled`, a `PenaltyPoint` when the decision says, a waiting reschedule request → `lapsed`, `Notify` `lesson_cancelled_by_coach`; `this_lesson` on a series lesson frees that week (the lesson row decides; nothing else is recorded); `all_later` sets the series `cancelled`, so it holds nothing more. `POST /api/v1/coach/lessons/:id/cancellation` `{reason, scope}` → `200` lesson details. Refusals: `invalid_reason`, `invalid_scope`, `not_cancellable`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -993,19 +1022,19 @@ end
 - [ ] **Step 4: Run the tests.** Expected: PASS. `bin/ci`.
 - [ ] **Step 5: Commit.** `git commit -m "Backend: the coach cancels a lesson"`
 
-### Task 12: The coach reports rain
+### Task 12: The coach reports weather
 
 **Files:**
-- Create: migration `create_rain_reports`; `backend/app/models/rain_report.rb`; `backend/app/services/rain.rb`, `backend/app/services/rain/report.rb`, `backend/app/services/coach/rain_options.rb`; `docs/api/examples/coach_rain_options.json`
-- Modify: `backend/app/models/lesson.rb` (`has_one :rain_report, dependent: :destroy`), `backend/app/models/notification.rb` (kinds `rain_reported`, `rain_waived`), `backend/app/services/requests/refused.rb` (`invalid_time` is a 422), `backend/app/services/coach/lesson_details.rb` (`rain`, `report_rain`), controllers and routes, `docs/api/README.md`
-- Test: `backend/test/models/rain_report_test.rb`, `backend/test/services/rain_test.rb`, `backend/test/services/rain/report_test.rb`, `backend/test/services/coach/rain_options_test.rb`, `backend/test/integration/api/v1/coach/rain_test.rb`
+- Create: migration `create_weather_reports`; `backend/app/models/weather_report.rb`; `backend/app/services/weather.rb`, `backend/app/services/weather/report.rb`, `backend/app/services/coach/weather_options.rb`; `docs/api/examples/coach_weather_options.json`
+- Modify: `backend/app/models/lesson.rb` (`has_one :weather_report, dependent: :destroy`), `backend/app/models/notification.rb` (kinds `weather_reported`, `weather_waived`), `backend/app/services/requests/refused.rb` (`invalid_time` is a 422), `backend/app/services/coach/lesson_details.rb` (`weather`, `report_weather`), controllers and routes, `docs/api/README.md`
+- Test: `backend/test/models/weather_report_test.rb`, `backend/test/services/weather_test.rb`, `backend/test/services/weather/report_test.rb`, `backend/test/services/coach/weather_options_test.rb`, `backend/test/integration/api/v1/coach/weather_test.rb`
 
 **Interfaces:**
 - Consumes: Task 2 (`Waivable`, `Copy`, `Lessons::Payment`), Task 3 (lesson details), Task 1 (`CoachLock`, `Notify`).
 - Produces:
-  - `rain_reports`: `lesson` (unique), `reported_by` (user), `stopped_at`, `step_minutes`, `played_minutes`, `unplayed_minutes`, `waived_minutes`, `waived_at`, `waived_by` (user), `reported_at`. `RainReport` includes `Waivable` with `#rules_credit_back_minutes` = `unplayed_minutes`, so the most a coach can waive is the time played.
-  - `Rain.step_minutes_for(coach_profile) -> 15` — the spec's default; the setting (15, 20, 30 or 60) comes with coach settings, and this is the only method that changes then. `Rain.played_minutes(lesson, stopped_at:, step_minutes:)` = the minutes from the start to `stopped_at`, rounded up to the step, at most the lesson's length.
-  - `Coach::RainOptions.new(coach_profile, lesson, now:).call` → `GET /api/v1/coach/lessons/:id/rain_options` (`marcus_today`, S$80 on card, at Sat 12 Dec 9:25 am):
+  - `weather_reports`: `lesson` (unique), `reported_by` (user), `stopped_at`, `step_minutes`, `played_minutes`, `unplayed_minutes`, `waived_minutes`, `waived_at`, `waived_by` (user), `reported_at`. `WeatherReport` includes `Waivable` with `#rules_credit_back_minutes` = `unplayed_minutes`, so the most a coach can waive is the time played.
+  - `Weather.step_minutes_for(coach_profile) -> 15` — the spec's default; the setting (15, 20, 30 or 60) comes with coach settings, and this is the only method that changes then. `Weather.played_minutes(lesson, stopped_at:, step_minutes:)` = the minutes from the start to `stopped_at`, rounded up to the step, at most the lesson's length.
+  - `Coach::WeatherOptions.new(coach_profile, lesson, now:).call` → `GET /api/v1/coach/lessons/:id/weather_options` (`marcus_today`, S$80 on card, at Sat 12 Dec 9:25 am):
 
 ```json
 {
@@ -1014,72 +1043,72 @@ end
   "before_start": null,
   "stop_times": [
     { "stopped_at": "2026-12-12T09:00:00+08:00", "label": "9:00 am", "played_minutes": 0, "unplayed_minutes": 60,
-      "button": "Report rain at 9:00 am",
+      "button": "Report weather at 9:00 am",
       "lines": ["Nothing played. Marcus gets 1 h of credit to book with you again.", "Marcus's card is charged in full.", "Your earnings for this lesson don't change."] },
     { "stopped_at": "2026-12-12T09:20:00+08:00", "label": "9:20 am", "played_minutes": 30, "unplayed_minutes": 30,
-      "button": "Report rain at 9:20 am",
+      "button": "Report weather at 9:20 am",
       "lines": ["30 min played. Marcus gets 30 min of credit to book with you again.", "Marcus's card is charged in full.", "Your earnings for this lesson don't change."] }
   ]
 }
 ```
 
-  (the example has all six times, 9:00 to 9:25 am). Stop times are every 5 minutes from the start to the earlier of `now` and the end, keeping only those that leave credit to give back. A lesson paid with credits says "The lesson's credit is used." instead of the card line. Before the start: `stop_times: []` and `before_start: {"line": "The lesson hasn't started. If rain stops it before then, cancel it for weather.", "button": "Cancel for weather"}`.
-  - `Rain::Report.new(coach_profile, lesson, stopped_at:, now:).call -> RainReport` (inside `CoachLock.with`) — `stopped_at` must be one of the stop times (`422 invalid_time`); records the report with the step used; the lesson stays `confirmed`; no penalty point, no calendar change; `Notify` `rain_reported` to the payer with `data: {stopped_at, played_minutes, unplayed_minutes}`. `POST /api/v1/coach/lessons/:id/rain_report` `{stopped_at}` → `201` lesson details. Refusals: `not_reportable` (not confirmed, not started, ended, already reported).
-  - Lesson details `rain`: `{"stopped_at", "played_minutes", "unplayed_minutes", "line": "Rain stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", "waived_minutes", "waived_at", "waived_line", "waiver"}` (`waiver` as Task 3's, its maximum the time played; whole-amount lines say "Marcus gets the whole lesson back as credit with you."). `report_rain` is no longer offered once reported; `waive` is while the rain report is waivable.
+  (the example has all six times, 9:00 to 9:25 am). Stop times are every 5 minutes from the start to the earlier of `now` and the end, keeping only those that leave credit to give back. A lesson paid with credits says "The lesson's credit is used." instead of the card line. Before the start: `stop_times: []` and `before_start: {"line": "The lesson hasn't started. If weather stops it before then, cancel it for weather.", "button": "Cancel for weather"}`.
+  - `Weather::Report.new(coach_profile, lesson, stopped_at:, now:).call -> WeatherReport` (inside `CoachLock.with`) — `stopped_at` must be one of the stop times (`422 invalid_time`); records the report with the step used; the lesson stays `confirmed`; no penalty point, no calendar change; `Notify` `weather_reported` to the payer with `data: {stopped_at, played_minutes, unplayed_minutes}`. `POST /api/v1/coach/lessons/:id/weather_report` `{stopped_at}` → `201` lesson details. Refusals: `not_reportable` (not confirmed, not started, ended, already reported).
+  - Lesson details `weather`: `{"stopped_at", "played_minutes", "unplayed_minutes", "line": "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", "waived_minutes", "waived_at", "waived_line", "waiver"}` (`waiver` as Task 3's, its maximum the time played; whole-amount lines say "Marcus gets the whole lesson back as credit with you."). `report_weather` is no longer offered once reported; `waive` is while the weather report is waivable.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```ruby
-test "test_rain_rounds_up_to_the_step" do
+test "test_weather_rounds_up_to_the_step" do
   l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 13:00"), ends_at: t("2026-12-12 15:00"))
-  assert_equal [0, 30, 30, 45, 120], %w[13:00 13:20 13:30 13:35 14:50].map { Rain.played_minutes(l, stopped_at: t("2026-12-12 #{_1}"), step_minutes: 15) }
+  assert_equal [0, 30, 30, 45, 120], %w[13:00 13:20 13:30 13:35 14:50].map { Weather.played_minutes(l, stopped_at: t("2026-12-12 #{_1}"), step_minutes: 15) }
   # the spec's example: stopped at 1:20 pm, 30 minutes played, 1.5 hours back
 end
 test "every coach uses the 15-minute default until the setting exists" do
-  assert_equal 15, Rain.step_minutes_for(coach)
+  assert_equal 15, Weather.step_minutes_for(coach)
 end
 test "a stop time that would give nothing back is not offered" do
-  assert_equal "9:45 am", rain_options(:marcus_today, now: t("2026-12-12 09:59"))[:stop_times].last[:label]
+  assert_equal "9:45 am", weather_options(:marcus_today, now: t("2026-12-12 09:59"))[:stop_times].last[:label]
 end
 test "before the start there are no stop times, and a way to cancel for weather" do
-  o = rain_options(:priya_next_sunday, now: now)
+  o = weather_options(:priya_next_sunday, now: now)
   assert_equal [[], "Cancel for weather"], [o[:stop_times], o.dig(:before_start, :button)]
 end
 test "reporting records the decision and tells Marcus; the lesson stays confirmed" do
-  r = Rain::Report.new(coach, lessons(:marcus_today), stopped_at: t("2026-12-12 09:20"), now: t("2026-12-12 09:25")).call
+  r = Weather::Report.new(coach, lessons(:marcus_today), stopped_at: t("2026-12-12 09:20"), now: t("2026-12-12 09:25")).call
   assert_equal [30, 30, 15], [r.played_minutes, r.unplayed_minutes, r.step_minutes]
   assert_equal "confirmed", lessons(:marcus_today).reload.status
-  assert Notification.exists?(user: users(:marcus), kind: "rain_reported")
+  assert Notification.exists?(user: users(:marcus), kind: "weather_reported")
   assert_equal 0, coach.penalty_points.count
 end
 test "a time not offered is refused" do
-  assert_equal "invalid_time", assert_raises(Requests::Refused) { Rain::Report.new(coach, lessons(:marcus_today), stopped_at: t("2026-12-12 09:22"), now: t("2026-12-12 09:25")).call }.code
+  assert_equal "invalid_time", assert_raises(Requests::Refused) { Weather::Report.new(coach, lessons(:marcus_today), stopped_at: t("2026-12-12 09:22"), now: t("2026-12-12 09:25")).call }.code
 end
 test "after the lesson's end nothing can be reported" do
-  assert_equal "not_reportable", assert_raises(Requests::Refused) { Rain::Report.new(coach, lessons(:marcus_today), stopped_at: t("2026-12-12 09:20"), now: t("2026-12-12 10:00")).call }.code
+  assert_equal "not_reportable", assert_raises(Requests::Refused) { Weather::Report.new(coach, lessons(:marcus_today), stopped_at: t("2026-12-12 09:20"), now: t("2026-12-12 10:00")).call }.code
 end
-test "the lesson details show the rain line and a waiver up to the time played" do
-  Rain::Report.new(coach, lessons(:marcus_today), stopped_at: t("2026-12-12 09:20"), now: t("2026-12-12 09:25")).call
+test "the lesson details show the weather line and a waiver up to the time played" do
+  Weather::Report.new(coach, lessons(:marcus_today), stopped_at: t("2026-12-12 09:20"), now: t("2026-12-12 09:25")).call
   d = Coach::LessonDetails.new(coach, lessons(:marcus_today), now: t("2026-12-12 09:30")).call
-  assert_equal "Rain stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", d.dig(:rain, :line)
-  assert_equal 30, d.dig(:rain, :waiver, :max_minutes)
-  assert_includes d[:actions], "waive"; refute_includes d[:actions], "report_rain"
+  assert_equal "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", d.dig(:weather, :line)
+  assert_equal 30, d.dig(:weather, :waiver, :max_minutes)
+  assert_includes d[:actions], "waive"; refute_includes d[:actions], "report_weather"
 end
 test "test_second_call_changes_nothing" do
   travel_to(t("2026-12-12 09:25")) do
-    2.times { post "/api/v1/coach/lessons/#{lessons(:marcus_today).id}/rain_report", params: { stopped_at: "2026-12-12T09:20:00+08:00" }, headers: auth(:daniel), as: :json }
+    2.times { post "/api/v1/coach/lessons/#{lessons(:marcus_today).id}/weather_report", params: { stopped_at: "2026-12-12T09:20:00+08:00" }, headers: auth(:daniel), as: :json }
   end
   assert_response :conflict
-  assert_equal [1, 1], [RainReport.count, Notification.where(kind: "rain_reported").count]
+  assert_equal [1, 1], [WeatherReport.count, Notification.where(kind: "weather_reported").count]
 end
 ```
 
-Plus the example test (exact equality with `coach_rain_options.json`, `marcus_today` at 9:25 am).
+Plus the example test (exact equality with `coach_weather_options.json`, `marcus_today` at 9:25 am).
 
 - [ ] **Step 2: Run and see them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement** the migration, model, services, endpoints, example and README.
 - [ ] **Step 4: Run the tests.** Expected: PASS. `bin/ci`.
-- [ ] **Step 5: Commit.** `git commit -m "Backend: the coach reports rain"`
+- [ ] **Step 5: Commit.** `git commit -m "Backend: the coach reports weather"`
 
 ### Task 13: Waivers, in full or in part, and changing them
 
@@ -1089,8 +1118,8 @@ Plus the example test (exact equality with `coach_rain_options.json`, `marcus_to
 - Test: `backend/test/services/waivers/set_test.rb`, `backend/test/integration/api/v1/coach/waiver_test.rb`
 
 **Interfaces:**
-- Consumes: `Waivable` (Task 2) on `Cancellation` and `RainReport` (Task 12), lesson details (Task 3).
-- Produces: `Waivers::Set.new(coach_profile, lesson, minutes:, now:).call -> Cancellation | RainReport` (inside `CoachLock.with`) — takes the lesson's cancellation, or its rain report; `minutes` is the new total given back and must be one of `waiver_steps` (`422 invalid_amount`), so waiving again and changing the amount, up or down, are the same call; sets `waived_minutes`, `waived_at`, `waived_by`; `Notify` `cancellation_waived` or `rain_waived` with `data: {minutes, previous_minutes}`; the amount already given changes nothing and records nothing. `POST /api/v1/coach/lessons/:id/waiver` `{minutes}` → `200` lesson details. `409 not_waivable` when not waivable (not charged, nothing left to waive, past 2 weeks after the end). Lesson details: `waived_line` "Waived Sat 12 Dec: James gets 35 min of credit back." (the date of the latest change).
+- Consumes: `Waivable` (Task 2) on `Cancellation` and `WeatherReport` (Task 12), lesson details (Task 3).
+- Produces: `Waivers::Set.new(coach_profile, lesson, minutes:, now:).call -> Cancellation | WeatherReport` (inside `CoachLock.with`) — takes the lesson's cancellation, or its weather report; `minutes` is the new total given back and must be one of `waiver_steps` (`422 invalid_amount`), so waiving again and changing the amount, up or down, are the same call; sets `waived_minutes`, `waived_at`, `waived_by`; `Notify` `cancellation_waived` or `weather_waived` with `data: {minutes, previous_minutes}`; the amount already given changes nothing and records nothing. `POST /api/v1/coach/lessons/:id/waiver` `{minutes}` → `200` lesson details. `409 not_waivable` when not waivable (not charged, nothing left to waive, past 2 weeks after the end). Lesson details: `waived_line` "Waived Sat 12 Dec: James gets 35 min of credit back." (the date of the latest change).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1117,11 +1146,11 @@ test "the coach can waive again or change the amount, up or down" do
   assert_equal [50, 10], Notification.where(kind: "cancellation_waived").order(:created_at).last.data.values_at("previous_minutes", "minutes")
 end
 test "test_total_back_never_exceeds_lesson" do
-  Rain::Report.new(coach, lessons(:marcus_today), stopped_at: t("2026-12-12 09:20"), now: t("2026-12-12 09:25")).call
+  Weather::Report.new(coach, lessons(:marcus_today), stopped_at: t("2026-12-12 09:20"), now: t("2026-12-12 09:25")).call
   assert_equal "invalid_amount", waive_error(:marcus_today, 35, now: t("2026-12-12 09:30"))   # only 30 min were played
   waive(:marcus_today, 30, now: t("2026-12-12 09:30"))
-  assert_equal 60, lessons(:marcus_today).rain_report.reload.credit_back_minutes
-  assert Notification.exists?(user: users(:marcus), kind: "rain_waived")
+  assert_equal 60, lessons(:marcus_today).weather_report.reload.credit_back_minutes
+  assert Notification.exists?(user: users(:marcus), kind: "weather_waived")
 end
 test "no change after 2 weeks past the lesson's end" do
   assert_equal "not_waivable", waive_error(:james_wong_cancelled, 35, now: lessons(:james_wong_cancelled).ends_at + 14.days + 60)
@@ -1165,7 +1194,7 @@ end
     { "lesson": "LESSON_CARD (Sarah Chen, Thu 24 Dec 6:00 pm)", "within_24_hours": false,
       "outcome": ["Sarah isn't charged. Nothing is taken from the card."] },
     { "lesson": "LESSON_CARD (Chloe, Sat 26 Dec 11:00 am)", "within_24_hours": false,
-      "outcome": ["1 credit goes back to Lisa's package."] }
+      "outcome": ["1 h of credit goes back to Lisa's package."] }
   ],
   "requests": { "count": 0, "line": null },
   "students": [
@@ -1181,7 +1210,7 @@ end
 }
 ```
 
-  `lessons` holds every lesson and every series week in the dates; a series week not created yet has a card with `id: null` and the outcome "Skipped. Nothing is charged.". Within 24 hours: "Ravi gets the lesson back as 1 credit hour." and "You get 1 penalty point."; when the holiday has lessons on both sides of the line, the others get "No penalty: more than 24 hours away." and `what_happens` has no penalty line. `requests` counts and names the requests declined ("2 requests in these dates are declined: James Wu and Priya Lim.").
+  `lessons` holds every lesson and every series week in the dates; a series week not created yet has a card with `id: null` and the outcome "Skipped. Nothing is charged.". Within 24 hours: "Ravi gets the lesson back as 1 h of credit." and "You get 1 penalty point."; when the holiday has lessons on both sides of the line, the others get "No penalty: more than 24 hours away." and `what_happens` has no penalty line. `requests` counts and names the requests declined ("2 requests in these dates are declined: James Wu and Priya Lim.").
   - `Holidays::Set.new(coach_profile, starts_on:, ends_on:, now:).call -> Hash` — creates `CoachHoliday`; each series week in the dates → `Series::SkipWeek` reason `holiday` with the holiday (its lesson, when created, cancelled as `coach_holiday`); each other `confirmed` or `waiting_for_student` lesson in the dates, not started → cancelled `coach_holiday`; a `PenaltyPoint` for each cancelled lesson within 24 hours; waiting requests in the dates declined, a series request only skipping its weeks in the holiday when it is later accepted (Task 4 already does that); `Notify` `coach_holiday` once per payer with `data: {starts_on, ends_on, resume_on, skipped_dates}`. `POST /api/v1/coach/holidays` `{starts_on, ends_on}` → `201` the preview shape with `done`: `{"title": "2 lessons cancelled", "lines": ["Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa's credit is back in the package."], "told": "Sarah Chen and Lisa Moh have been told", "resume": "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan."}`.
   - Refusals: `invalid_date` (bad date, end before start, start before today), `holiday_overlaps`.
 
@@ -1197,8 +1226,8 @@ end
 test "the short-notice board: set Sun 13 Dec 8:00 pm for Mon 14 - Wed 16 Dec" do
   create_confirmed(learner: :chloe, payer: :lisa, starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"), reserved_credit_minutes: 60)
   p = preview("2026-12-14", "2026-12-16", now: t("2026-12-13 20:00"))
-  assert_equal ["Ravi gets the lesson back as 1 credit hour.", "You get 1 penalty point."], p[:lessons].first[:outcome]
-  assert_equal ["1 credit goes back to Lisa's package.", "No penalty: more than 24 hours away."], p[:lessons].last[:outcome]
+  assert_equal ["Ravi gets the lesson back as 1 h of credit.", "You get 1 penalty point."], p[:lessons].first[:outcome]
+  assert_equal ["1 h of credit goes back to Lisa's package.", "No penalty: more than 24 hours away."], p[:lessons].last[:outcome]
   assert_equal ["Lessons resume Mon 21 Dec.", "Chloe's lessons carry on Sat 19 Dec."], p[:students].map { _1[:line] }
   assert_equal "2 requests in these dates are declined: James Wu and Priya Lim.", p.dig(:requests, :line)
 end
@@ -1255,7 +1284,7 @@ Plus the example test (`coach_holiday_preview.json`, the 24–27 Dec state above
 
 **Interfaces:**
 - Consumes: `GET /api/v1/coach/lessons/:id` (Task 3).
-- Produces: `LessonDetails.fromJson` (strict) with `card`, `title`, `sportName`, `courtBooker`, `paymentLine`, `notes`, `originalStartsAt`, `series` (`weekday`, `startTime`, `repeatsLine`, `untilChoices`), `reschedule` (`RescheduleInfo`: `id`, `requestedBy`, `newStartsAt`, `newEndsAt`, `scope`, `untilOn`, `skippedDates`, `status`, `lines`), `cancellation` (`CancellationInfo` with `waivedLine` and `waiver`), `rain` (`RainInfo`: `line`, `waivedLine`, `waiver`), where `waiver` is a `WaiverInfo` (`maxMinutes`, `ofLine`, `currentMinutes`, `options` [`minutes`, `label`, `button` (nullable), `lines`]), `actions`. `lessonDetailsProvider.family(String id)`. `LessonScreen(id:)`.
+- Produces: `LessonDetails.fromJson` (strict) with `card`, `title`, `sportName`, `courtBooker`, `paymentLine`, `notes`, `originalStartsAt`, `series` (`weekday`, `startTime`, `repeatsLine`, `untilChoices`), `reschedule` (`RescheduleInfo`: `id`, `requestedBy`, `newStartsAt`, `newEndsAt`, `scope`, `untilOn`, `skippedDates`, `status`, `lines`), `cancellation` (`CancellationInfo` with `waivedLine` and `waiver`), `weather` (`WeatherInfo`: `line`, `waivedLine`, `waiver`), where `waiver` is a `WaiverInfo` (`maxMinutes`, `ofLine`, `currentMinutes`, `options` [`minutes`, `label`, `button` (nullable), `lines`]), `actions`. `lessonDetailsProvider.family(String id)`. `LessonScreen(id:)`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1263,13 +1292,13 @@ Plus the example test (`coach_holiday_preview.json`, the 24–27 Dec state above
 testWidgets('Chloe\'s lesson, as the Lesson-details board', (t) async {
   await pumpLesson(t, example: 'coach_lesson');
   for (final s in ["Chloe's backhand", 'Sat 12 Dec, 11:00 am to 12:00 pm', 'Chloe (Lisa Moh)', 'Lisa books the court',
-                   "1 credit reserved from Lisa's package", 'Only you see this', 'Reschedule', 'Message', 'Report rain', 'Cancel']) {
+                   "1 h of credit reserved from Lisa's package", 'Only you see this', 'Reschedule', 'Message', 'Report weather', 'Cancel']) {
     expect(find.text(s), findsOneWidget);
   }
 });
 testWidgets('no custom title shows "Tennis lesson"', (t) async {});
 testWidgets('only the actions the API allows are shown', (t) async {});
-testWidgets('Message opens the coming-later screen (Report rain too, until Task 20)', (t) async {});
+testWidgets('Message opens the coming-later screen (Report weather too, until Task 20)', (t) async {});
 testWidgets('a coach request waiting shows "Request sent to Lisa", the new time and the request\'s lines', (t) async {});
 testWidgets('accepted: "Lisa accepted. Chloe\'s lesson has moved." and "Moved from Sat 12 Dec, 11:00 am"', (t) async {});
 testWidgets('tapping a lesson card on Schedule opens its details', (t) async {});
@@ -1360,7 +1389,7 @@ testWidgets('button disabled while sending', (t) async {});
 ### Task 18: Change a series on the app (for a period or for good)
 
 **Files:**
-- Create: `mobile/lib/features/lesson/{until_picker_sheet,taken_weeks_section,week_picker_sheet}.dart`
+- Create: `mobile/lib/features/lesson/{until_picker_sheet,taken_weeks_section,week_picker_sheet,skip_week_sheet}.dart` (the last for Task 4c's "Skip a week")
 - Modify: `mobile/lib/features/lesson/reschedule_screen.dart`, `mobile/test/support/parse_example.dart`
 - Test: `mobile/test/features/lesson/series_change_test.dart`
 
@@ -1411,7 +1440,7 @@ test('the series change example parses', () {
 
 **Interfaces:**
 - Consumes: Tasks 11 and 13 endpoints, `showSeriesScopeSheet` (Task 17).
-- Produces: `showCancelSheet(context, LessonDetails, SeriesScope, {String? reason}) -> Future<LessonDetails?>` (`reason` preselects one, for Task 20's "Cancel for weather"); `CancellationPreview.fromJson`; `WaiveSection(lessonId:, name:, waiver:)` (a stepper over the API's `waiver.options`, starting at `currentMinutes` or the last option; it never works out an amount), used for cancellations here and for rain in Task 20.
+- Produces: `showCancelSheet(context, LessonDetails, SeriesScope, {String? reason}) -> Future<LessonDetails?>` (`reason` preselects one, for Task 20's "Cancel for weather"); `CancellationPreview.fromJson`; `WaiveSection(lessonId:, name:, waiver:)` (a stepper over the API's `waiver.options`, starting at `currentMinutes` or the last option; it never works out an amount), used for cancellations here and for weather in Task 20.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1442,42 +1471,42 @@ testWidgets('button disabled while sending', (t) async {});
 - [ ] **Step 4: Run the mobile gate.** Expected: PASS.
 - [ ] **Step 5: Commit.** `git commit -m "App: cancel a lesson; full, partial and changeable waivers"`
 
-### Task 20: Report rain on the app
+### Task 20: Report weather on the app
 
 **Files:**
-- Create: `mobile/lib/features/lesson/{rain_options,rain_sheet}.dart`
-- Modify: `mobile/lib/features/lesson/lesson_screen.dart` ("Report rain" opens the sheet instead of the coming-later screen; the rain line and the waive section on a rain-affected lesson), `mobile/test/support/parse_example.dart`
-- Test: `mobile/test/features/lesson/rain_sheet_test.dart`, `mobile/test/features/lesson/lesson_screen_test.dart`
+- Create: `mobile/lib/features/lesson/{weather_options,weather_sheet}.dart`
+- Modify: `mobile/lib/features/lesson/lesson_screen.dart` ("Report weather" opens the sheet instead of the coming-later screen; the weather line and the waive section on a weather-stopped lesson), `mobile/test/support/parse_example.dart`
+- Test: `mobile/test/features/lesson/weather_sheet_test.dart`, `mobile/test/features/lesson/lesson_screen_test.dart`
 
 **Interfaces:**
 - Consumes: Task 12 endpoints; `WaiveSection` and `showCancelSheet` (Task 19).
-- Produces: `RainOptions.fromJson`; `showRainSheet(context, LessonDetails) -> Future<LessonDetails?>`.
+- Produces: `WeatherOptions.fromJson`; `showWeatherSheet(context, LessonDetails) -> Future<LessonDetails?>`.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```dart
-testWidgets('Report rain opens "When did rain stop play?" with the API\'s times', (t) async {
-  // "When did rain stop play?", "Marcus Tan · Sat 12 Dec, 9:00 am", "Time played rounds up to the next 15 minutes.",
+testWidgets('Report weather opens "When did weather stop play?" with the API\'s times', (t) async {
+  // "When did weather stop play?", "Marcus Tan · Sat 12 Dec, 9:00 am", "Time played rounds up to the next 15 minutes.",
   // "9:00 am" … "9:25 am"
 });
-testWidgets('choosing 9:20 am shows its lines and "Report rain at 9:20 am"', (t) async {
+testWidgets('choosing 9:20 am shows its lines and "Report weather at 9:20 am"', (t) async {
   // "30 min played. Marcus gets 30 min of credit to book with you again.", "Marcus's card is charged in full.",
   // "Your earnings for this lesson don't change."
 });
-testWidgets('reporting posts stopped_at; the lesson shows the rain line and "Make an exception for Marcus"', (t) async {
-  // snackbar "Rain reported. Marcus is told."; "Rain stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back."
+testWidgets('reporting posts stopped_at; the lesson shows the weather line and "Make an exception for Marcus"', (t) async {
+  // snackbar "Weather reported. Marcus is told."; "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back."
 });
 testWidgets('before the start the sheet offers "Cancel for weather", which opens the cancel sheet with Weather chosen', (t) async {});
 testWidgets('button disabled while sending', (t) async {});
-test('the rain example parses', () {
-  parseExample('coach_rain_options', readExample('coach_rain_options'));
+test('the weather example parses', () {
+  parseExample('coach_weather_options', readExample('coach_weather_options'));
 });
 ```
 
 - [ ] **Step 2: Run and see them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement** with the BottomSheet, RadioRow and Button components; none of this is drawn, so follow the "Undrawn copy" rows exactly.
 - [ ] **Step 4: Run the mobile gate.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git commit -m "App: report rain"`
+- [ ] **Step 5: Commit.** `git commit -m "App: report weather"`
 
 ### Task 21: Holiday on the app
 
@@ -1526,6 +1555,6 @@ testWidgets('button disabled while sending', (t) async {});
 - Consumes: everything above.
 
 - [ ] **Step 1: Run both gates.** `cd backend && bin/ci`; `cd mobile && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos && flutter test`. Expected: all green.
-- [ ] **Step 2: Walk the journeys** against `bin/rails db:seed` data on an Android emulator: accept James Wu (Priya's card disappears); accept Sarah Koh's series (four Wednesdays appear); reschedule Chloe to Sun 13 Dec 9:00 am, then `bin/rails "dev:answer_reschedule[<id>,accept]"` and see the accepted banner; change Ravi's series until a date with a taken week, skip one and move one, and accept it with the command; cancel Priya (Other) and see the point; waive 35 min of James Wong's charge, then change it to 50 min; report rain on a lesson in progress (create one starting a few minutes ago in `bin/rails console`) and waive part of the time played; set a holiday on dates with lessons and with series weeks beyond 4 weeks. Note anything that does not match the boards or the "Undrawn copy".
-- [ ] **Step 3: Write the slice 2 handover:** what was built, the rulings made while building, deferred findings, and what later slices must carry out from the recorded decisions (charges and credits per `Cancellation`, waived credit, notifications with `sent_at` null, calendar sync from lesson state, search hiding from `PenaltyPoint`, lesson links and the booking page using `Series::Holds`, students picking another time for skipped weeks and seeing "your other open times" from `Suggestions::OtherTimes`, rain credit from `RainReport` and rain-outs in insights, the rain-step setting behind `Rain.step_minutes_for`, and the rule that lowering a waiver can't go below the credit already used).
+- [ ] **Step 2: Walk the journeys** against `bin/rails db:seed` data on an Android emulator: accept James Wu (Priya's card disappears); accept Sarah Koh's series (four Wednesdays appear); reschedule Chloe to Sun 13 Dec 9:00 am, then `bin/rails "dev:answer_reschedule[<id>,accept]"` and see the accepted banner; change Ravi's series until a date with a taken week, skip one and move one, and accept it with the command; cancel Priya (Other) and see the point; waive 35 min of James Wong's charge, then change it to 50 min; report weather on a lesson in progress (create one starting a few minutes ago in `bin/rails console`) and waive part of the time played; set a holiday on dates with lessons and with series weeks beyond 4 weeks. Note anything that does not match the boards or the "Undrawn copy".
+- [ ] **Step 3: Write the slice 2 handover:** what was built, the rulings made while building, deferred findings, and what later slices must carry out from the recorded decisions (charges and credits per `Cancellation`, waived credit, notifications with `sent_at` null, calendar sync from lesson state, search hiding from `PenaltyPoint`, lesson links and the booking page using `Series::Holds`, students picking another time for skipped weeks and seeing "your other open times" from `Suggestions::OtherTimes`, weather credit from `WeatherReport` and weather stops in insights, the weather-step setting behind `Weather.step_minutes_for`, and the rule that lowering a waiver can't go below the credit already used).
 - [ ] **Step 4: Commit.** `git commit -m "Slice 2: end-to-end check and hand-over"`
