@@ -48,6 +48,17 @@ class Lesson < ApplicationRecord
     end
   end
 
+  # When the coach must have answered a booking (spec, "Booking a lesson"): 1 hour before the
+  # start, or by the start for a booking made less than 1 hour before it.
+  def answer_by
+    self.class.answer_by_for(starts_at, asked_at: created_at)
+  end
+
+  # The answer deadline for a request made at asked_at for a time starting at starts_at.
+  def self.answer_by_for(starts_at, asked_at:)
+    asked_at > starts_at - 1.hour ? starts_at : starts_at - 1.hour
+  end
+
   # What the lesson costs: the hourly rate (rate_cents is a snapshot of it) for the lesson's length,
   # in whole cents, half a cent rounded up. 60 min -> rate, 90 min -> 1.5 x rate.
   def price_cents

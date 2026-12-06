@@ -11,6 +11,14 @@ module Api
 
         attr_reader :coach_profile
 
+        # The answer to accepting or declining a request: the Requests screen as it now stands, its
+        # count, and the learners whose requests were declined because the coach took their time.
+        def render_requests_after_answer(declined_names)
+          render json: ::Coach::Requests.new(coach_profile).call.merge(
+            requests_waiting: ::Coach::Requests.waiting_count(coach_profile), declined_names: declined_names
+          )
+        end
+
         def require_coach_profile!
           @coach_profile = current_user.coach_profile
           render_error(:not_found, "not_found", "Finish setting up your coach profile first.") unless @coach_profile

@@ -1,0 +1,88 @@
+require "test_helper"
+
+class CoachAnswersApiTest < ActionDispatch::IntegrationTest
+  def error_code = response.parsed_body.dig("error", "code")
+
+  def answer(path, as: :daniel, at: t("2026-12-12 08:45"))
+    travel_to(at) { post path, headers: auth(as), as: :json }
+  end
+
+  test "POST accept returns the refreshed requests and who was told" do
+    answer "/api/v1/coach/bookings/#{lessons(:james_wu_request).id}/accept"
+    assert_response :ok
+    assert_equal [ [ "Priya Lim" ], 2 ], response.parsed_body.values_at("declined_names", "requests_waiting")
+    assert_equal [ recurring_series(:sarah_koh_wednesdays).id, reschedule_requests(:alex_moves_sunday).id ],
+                 response.parsed_body["requests"].map { _1["id"] }
+    assert_equal "confirmed", lessons(:james_wu_request).reload.status
+  end
+
+  test "POST decline on a booking" do
+    answer "/api/v1/coach/bookings/#{lessons(:james_wu_request).id}/decline"
+    assert_response :ok
+    assert_equal [ [], 3 ], response.parsed_body.values_at("declined_names", "requests_waiting")
+    assert_equal "declined", lessons(:james_wu_request).reload.status
+  end
+
+  test "another coach's booking is not found" do
+    answer "/api/v1/coach/bookings/#{lessons(:mei_nina_request).id}/accept"
+    assert_response :not_found
+    assert_equal "not_found", error_code
+  end
+
+  test "a refusal is a 409 with the API's message" do
+    l = create_request(learner: :marcus, starts_at: t("2027-01-18 19:00"), ends_at: t("2027-01-18 20:00"))
+    answer "/api/v1/coach/bookings/#{l.id}/accept"
+    assert_response :conflict
+    assert_equal({ "code" => "held_by_series",
+                   "message" => "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first." },
+                 response.parsed_body["error"])
+  end
+
+  test "a second accept is refused and changes nothing" do
+    answer "/api/v1/coach/bookings/#{lessons(:james_wu_request).id}/accept"
+    assert_no_difference([ "Notification.count", "Cancellation.count" ]) do
+      answer "/api/v1/coach/bookings/#{lessons(:james_wu_request).id}/accept"
+    end
+    assert_response :conflict
+    assert_equal "not_waiting", error_code
+  end
+
+  test "too late is a 409" do
+    answer "/api/v1/coach/bookings/#{lessons(:james_wu_request).id}/accept", at: t("2026-12-15 17:00")
+    assert_response :conflict
+    assert_equal "too_late", error_code
+  end
+
+  test "POST accept on Alex Tan's reschedule moves the lesson" do
+    answer "/api/v1/coach/reschedule_requests/#{reschedule_requests(:alex_moves_sunday).id}/accept"
+    assert_response :ok
+    assert_equal [ [], 3 ], response.parsed_body.values_at("declined_names", "requests_waiting")
+    assert_equal t("2026-12-13 07:00"), lessons(:alex_next_sunday).reload.starts_at
+  end
+
+  test "POST decline on Alex Tan's reschedule" do
+    answer "/api/v1/coach/reschedule_requests/#{reschedule_requests(:alex_moves_sunday).id}/decline"
+    assert_response :ok
+    assert_equal "declined", reschedule_requests(:alex_moves_sunday).reload.status
+  end
+
+  test "the coach's own proposal is not the coach's to answer" do
+    own = RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:daniel), scope: "this_lesson",
+                                    new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"))
+    answer "/api/v1/coach/reschedule_requests/#{own.id}/accept"
+    assert_response :not_found
+    assert_equal "waiting", own.reload.status
+  end
+
+  test "another coach's reschedule request is not found" do
+    answer "/api/v1/coach/reschedule_requests/#{reschedule_requests(:alex_moves_sunday).id}/accept", as: :other_coach
+    assert_response :not_found
+  end
+
+  test "403 without the coach role, 401 without a token" do
+    answer "/api/v1/coach/bookings/#{lessons(:james_wu_request).id}/accept", as: :lisa
+    assert_response :forbidden
+    post "/api/v1/coach/bookings/#{lessons(:james_wu_request).id}/accept"
+    assert_response :unauthorized
+  end
+end

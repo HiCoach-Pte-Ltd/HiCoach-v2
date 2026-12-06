@@ -25,7 +25,10 @@ module Coach
       RescheduleRequest.where(status: "waiting", lesson: Lesson.where(coach_profile: coach))
     end
 
-    Entry = Struct.new(:kind, :made_at, :learner, :starts_at, :ends_at, :card, :note, :series, keyword_init: true)
+    # id: what the request is answered by (the lesson, the series or the reschedule request).
+    # occurrences: a series request's weeks (Series::Occurrences), else nil.
+    Entry = Struct.new(:kind, :id, :made_at, :learner, :starts_at, :ends_at, :card, :note, :series, :occurrences,
+                       keyword_init: true)
 
     def initialize(coach_profile)
       @coach = coach_profile
@@ -42,18 +45,19 @@ module Coach
       self.class.waiting_bookings(@coach)
           .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
           .map do |lesson|
-        Entry.new(kind: "booking", made_at: lesson.created_at, learner: lesson.learner,
+        Entry.new(kind: "booking", id: lesson.id, made_at: lesson.created_at, learner: lesson.learner,
                   starts_at: lesson.starts_at, ends_at: lesson.ends_at, card: LessonCard.call(lesson),
                   note: lesson.student_note_for_coach, series: nil)
       end
     end
 
     def series_requests
-      self.class.waiting_series(@coach).includes(:learner, :payer).map do |series|
+      self.class.waiting_series(@coach).includes(:learner, :payer, :series_periods, :series_weeks).map do |series|
         card = LessonCard.for_series(series)
-        Entry.new(kind: "series", made_at: series.created_at, learner: series.learner,
+        Entry.new(kind: "series", id: series.id, made_at: series.created_at, learner: series.learner,
                   starts_at: series.first_starts_at, ends_at: series.first_starts_at + series.duration_minutes.minutes,
-                  card: card, note: series.student_note_for_coach, series: card[:series])
+                  card: card, note: series.student_note_for_coach, series: card[:series],
+                  occurrences: Series::Occurrences.new(series))
       end
     end
 
@@ -62,21 +66,35 @@ module Coach
                        .includes(lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
                        .map do |request|
         lesson = request.lesson
-        Entry.new(kind: "reschedule", made_at: request.created_at, learner: lesson.learner,
+        Entry.new(kind: "reschedule", id: request.id, made_at: request.created_at, learner: lesson.learner,
                   starts_at: request.new_starts_at, ends_at: request.new_ends_at, card: LessonCard.call(lesson),
                   note: request.student_note_for_coach, series: nil)
       end
     end
 
     def present(entry, all)
-      { kind: entry.kind, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
+      { kind: entry.kind, id: entry.id, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
         student_note: entry.note.presence, series: entry.series, also_requested_by: also_requested_by(entry, all) }
     end
 
     # The other learners with a request waiting for a time that overlaps this one by at least a minute.
+    # A series request competes in every week, not only its first (accepting either declines the other).
     def also_requested_by(entry, all)
-      all.select { _1 != entry && _1.learner != entry.learner && Overlap.overlaps?(_1.starts_at, _1.ends_at, entry.starts_at, entry.ends_at) }
-         .map { _1.learner.name }.uniq
+      all.select { _1 != entry && _1.learner != entry.learner && compete?(_1, entry) }.map { _1.learner.name }.uniq
+    end
+
+    def compete?(a, b)
+      return Overlap.overlaps?(a.starts_at, a.ends_at, b.starts_at, b.ends_at) unless a.occurrences || b.occurrences
+
+      week_at?(a, b) || week_at?(b, a)
+    end
+
+    # Whether series request a has a week overlapping b's (first) time.
+    def week_at?(a, b)
+      return false unless a.occurrences
+
+      occurrence = a.occurrences.at(b.starts_at, b.ends_at)
+      occurrence.present? && occurrence.status != "skipped"
     end
   end
 end

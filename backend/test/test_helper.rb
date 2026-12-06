@@ -26,6 +26,12 @@ module ActiveSupport
                        created_via: "student_booking", rate_cents: rate_cents, cancellation_window_hours: 24,
                        reserved_credit_minutes: reserved_credit_minutes }.merge(attributes))
     end
+
+    # A booking waiting for Daniel's answer, asked for on Fri 11 Dec unless created_at says otherwise.
+    def create_request(learner:, starts_at:, ends_at:, created_at: t("2026-12-11 09:00"), **attributes)
+      create_confirmed(learner: learner, starts_at: starts_at, ends_at: ends_at, status: "waiting_for_coach",
+                       created_at: created_at, **attributes)
+    end
   end
 end
 

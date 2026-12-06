@@ -29,8 +29,13 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
-| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint); a lesson or series that is not the signed-in coach's, or an id that is no lesson or series |
+| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint); a lesson, series or reschedule request that is not the signed-in coach's (including the coach's own reschedule proposal, which the student answers), or an id that is no lesson, series or request |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
+| 409 | `held_by_series` | Accepting: an active series holds the time in that week, beyond its created lessons. The message names the series: "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first." |
+| 409 | `not_waiting` | Accepting or declining: the request isn't waiting for the coach any more (answered, declined, lapsed, or its lesson is no longer open). A second call gets this and changes nothing |
+| 409 | `on_holiday` | Accepting: the time is in one of the coach's holidays |
+| 409 | `time_taken` | Accepting: a confirmed lesson, or one waiting for the student, shares at least a minute with the time |
+| 409 | `too_late` | Accepting or declining at or after the request's answer deadline (see `POST /api/v1/coach/bookings/:id/accept`) |
 | 409 | `not_skippable` | Skipping a series week: the week has started or passed, is already skipped (a second call gets this and changes nothing), its lesson is no longer open, or the series is not active |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks |
@@ -164,12 +169,36 @@ Everything waiting for the coach's answer, oldest first (by when it was asked). 
 
 | Field | Meaning |
 |---|---|
+| `id` | What the request is answered by: the lesson id (`booking`), the series id (`series`) or the reschedule request id (`reschedule`) |
 | `kind` | `booking`: a lesson waiting for the coach. `series`: a repeating lesson (a series) waiting for the coach. `reschedule`: a student asking to move a lesson that is booked |
 | `lesson` | A lesson card. `booking`: the lesson asked for (`status` `waiting_for_coach`). `series`: there is no lesson yet, so this is the card of the series' first lesson: `id` is the **series** id, `status` is `waiting_for_coach`, and `series` is `{"weekday", "starts_on"}`. `reschedule`: the booked lesson as it stands, with `reschedule` giving the proposed new time |
 | `learner_photo_url` | The learner's photo, or `null` |
 | `student_note` | What the student wrote, or `null` |
 | `series` | `{"weekday": 3, "starts_on": "2026-12-16"}` for a `series` request (1 = Monday .. 7 = Sunday), else `null` |
-| `also_requested_by` | Names of the other learners with a request waiting for a time that overlaps this one by at least a minute (a reschedule counts at its proposed new time). `[]` when none |
+| `also_requested_by` | Names of the other learners with a request waiting for a time that overlaps this one by at least a minute (a reschedule counts at its proposed new time; a series request in any of its weeks, not only the first). `[]` when none |
+
+### POST /api/v1/coach/bookings/:id/accept, POST /api/v1/coach/bookings/:id/decline
+
+The coach answers a booking (a `booking` request; `:id` is its `id`). No body. Same errors as above, `404 not_found` for a lesson that is not the signed-in coach's, and `409` `not_waiting`, `too_late`, and for accepting `time_taken`, `held_by_series`, `on_holiday` (see Errors).
+
+- The answer deadline: a booking made at least 1 hour before its start must be answered by 1 hour before the start; one made later, by the start. At or after it the answer is refused and the timer cancels the booking.
+- Accept: the lesson is `confirmed` and the student is told. Every other request waiting for a time that shares at least a minute with it is declined at once, with no penalty point: other bookings, series requests with any week at that time (the whole series request), reschedule requests for that new time (their lesson stays), and lessons waiting for the student. Each payer is told, with the time they wanted. Accepting is refused only by a confirmed lesson or one waiting for the student, a series hold or a holiday; Google Calendar busy time does not stop it.
+- Decline: the lesson is `declined` and the student is told, with the time they wanted.
+
+`200`: the Requests screen as it now stands, plus its count and who was told the time is taken:
+
+```json
+{ "requests": [ "...as GET /api/v1/coach/requests..." ], "requests_waiting": 2, "declined_names": ["Priya Lim"] }
+```
+
+`declined_names` is `[]` for a decline.
+
+### POST /api/v1/coach/reschedule_requests/:id/accept, POST /api/v1/coach/reschedule_requests/:id/decline
+
+The coach answers a student's reschedule request (a `reschedule` request; `:id` is its `id`). No body. Same errors and answer as the bookings above; `404 not_found` also for a request the coach made (the student answers those). The deadline is the booking rule on the new time, and never after the lesson's current start.
+
+- Accept: the lesson moves to the new time (`original_starts_at` keeps where it was first booked); for a lesson of a series, that week moves and the series holds the new time for it. Requests waiting for the new time are declined as above. The student is told.
+- Decline: the lesson stays where it is. The student is told.
 
 ### GET /api/v1/coach/lessons
 

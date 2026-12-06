@@ -2,6 +2,7 @@
   "requests": [
     {
       "kind": "booking",
+      "id": "4e57bce6-9a07-5033-b826-857ac6b2bae0",
       "lesson": {
         "id": "4e57bce6-9a07-5033-b826-857ac6b2bae0",
         "starts_at": "2026-12-15T18:00:00+08:00",
@@ -24,6 +25,7 @@
     },
     {
       "kind": "series",
+      "id": "d82fd466-45a4-5316-8b08-96c2273c5fd9",
       "lesson": {
         "id": "d82fd466-45a4-5316-8b08-96c2273c5fd9",
         "starts_at": "2026-12-16T19:00:00+08:00",
@@ -50,6 +52,7 @@
     },
     {
       "kind": "booking",
+      "id": "65f4daea-ee97-5616-84a2-7b1364575a57",
       "lesson": {
         "id": "65f4daea-ee97-5616-84a2-7b1364575a57",
         "starts_at": "2026-12-15T18:00:00+08:00",
@@ -72,6 +75,7 @@
     },
     {
       "kind": "reschedule",
+      "id": "a19a212a-dd10-5b4b-9252-7be6ad361a2e",
       "lesson": {
         "id": "df0841bf-69e3-525c-a312-a76dcf418ea5",
         "starts_at": "2026-12-13T10:00:00+08:00",

@@ -38,6 +38,22 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [ "Alex Tan" ], entry("Priya Lim")[:also_requested_by]
   end
 
+  test "each entry carries the id to answer it by: the lesson, the series or the reschedule request" do
+    assert_equal [ lessons(:james_wu_request).id, recurring_series(:sarah_koh_wednesdays).id,
+                   lessons(:priya_request).id, reschedule_requests(:alex_moves_sunday).id ], requests.map { _1[:id] }
+  end
+
+  test "a series request competes with a request for its time in any week, not only the first" do
+    create_request(learner: :marcus, starts_at: t("2027-02-03 19:30"), ends_at: t("2027-02-03 20:30"))
+    assert_equal [ "Marcus Tan" ], entry("Sarah Koh")[:also_requested_by]
+    assert_equal [ "Sarah Koh" ], entry("Marcus Tan")[:also_requested_by]
+  end
+
+  test "a request before the series request starts does not compete with it" do
+    create_request(learner: :marcus, starts_at: t("2026-12-09 19:00"), ends_at: t("2026-12-09 20:00"))
+    assert_equal [], entry("Sarah Koh")[:also_requested_by]
+  end
+
   test "another coach's request for the same hour is not named" do
     assert_not_includes entry("James Wu")[:also_requested_by], "Nina Park"
   end
@@ -103,6 +119,18 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     count = 0
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
-    assert_operator count, :<=, 16
+    assert_operator count, :<=, 18
+  end
+
+  test "another series request adds no query" do
+    count_queries = lambda do
+      count = 0
+      counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
+      count
+    end
+    before = count_queries.call
+    recurring_series(:sarah_koh_wednesdays).dup.tap { _1.update!(learner: learners(:marcus), payer: users(:marcus), weekday: 4, starts_on: Date.new(2026, 12, 17)) }
+    assert_operator count_queries.call, :<=, before
   end
 end

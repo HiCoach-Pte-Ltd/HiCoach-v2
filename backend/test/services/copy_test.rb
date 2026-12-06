@@ -50,10 +50,18 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal "That isn't a reason a lesson can be cancelled for.", Copy.refusal("invalid_reason")
     assert_equal "That lesson isn't in your schedule.", Copy.refusal("not_found")
     assert_raises(KeyError) { Copy.refusal("no_such_code") }
+    assert_equal "You already have a lesson at that time.", Copy.refusal("time_taken")
   end
 
   test "credit is always shown in hours and minutes, never credit hours or a verb that agrees" do
     refute Copy.respond_to?(:credit_hours)
     refute Copy.respond_to?(:credit_verb)
+  end
+
+  test "the held-time refusal names the learner and the series' weekday" do
+    assert_equal "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first.",
+                 Copy.held_by_series(recurring_series(:ravi_mondays))
+    assert_equal "Chloe's Saturday series holds this time. Move or cancel that week's lesson first.",
+                 Copy.held_by_series(recurring_series(:chloe_saturdays))
   end
 end

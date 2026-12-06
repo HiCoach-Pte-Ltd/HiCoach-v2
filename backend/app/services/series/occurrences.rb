@@ -93,7 +93,7 @@ module Series
     end
 
     def periods
-      @periods ||= @series.series_periods.order(:created_at, :id).to_a
+      @periods ||= @series.series_periods.sort_by { [ _1.created_at, _1.id ] }   # uses a preloaded association
     end
 
     def weeks

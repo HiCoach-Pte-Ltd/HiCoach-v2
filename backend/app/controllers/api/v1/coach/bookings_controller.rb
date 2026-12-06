@@ -1,0 +1,32 @@
+module Api
+  module V1
+    module Coach
+      # The coach accepts or declines a booking. Another coach's lesson, or an id that is no lesson,
+      # is not found; a lesson that isn't waiting for the coach is refused (409 not_waiting).
+      class BookingsController < CoachController
+        before_action :find_lesson
+
+        def accept
+          result = ::Requests::AcceptBooking.new(coach_profile, @lesson, now: Time.current).call
+          render_requests_after_answer(result.declined_names)
+        rescue ::Requests::Refused => e
+          render_error e.http_status, e.code, e.message
+        end
+
+        def decline
+          ::Requests::DeclineBooking.new(coach_profile, @lesson, now: Time.current).call
+          render_requests_after_answer([])
+        rescue ::Requests::Refused => e
+          render_error e.http_status, e.code, e.message
+        end
+
+        private
+
+        def find_lesson
+          @lesson = Lesson.find_by(id: params[:id], coach_profile: coach_profile)
+          render_error(:not_found, "not_found", Copy.refusal("not_found")) unless @lesson
+        end
+      end
+    end
+  end
+end

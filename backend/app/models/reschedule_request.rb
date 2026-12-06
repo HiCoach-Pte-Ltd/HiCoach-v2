@@ -15,6 +15,12 @@ class RescheduleRequest < ApplicationRecord
   validate :ends_after_start
   validate :until_on_only_for_until
 
+  # When the other side must have answered: the booking rule on the new time (1 hour before it, or
+  # by it when asked less than 1 hour before it), and never after the lesson's current start.
+  def answer_by
+    [ Lesson.answer_by_for(new_starts_at, asked_at: created_at), lesson.starts_at ].min
+  end
+
   private
 
   def ends_after_start
