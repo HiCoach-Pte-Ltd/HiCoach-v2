@@ -17,6 +17,41 @@ recurring jobs, services, production database setup, the app's packages).
 the Cloud SQL connection limit come from public pages that disagree slightly; confirm them before
 relying on them. Legal points are flags for a lawyer, not legal advice.
 
+## Joshua's answers, 7 Dec 2026
+
+The decisions are recorded in `docs/requirements.md` ("Decisions from the plan review, 7 Dec 2026",
+"Group classes" and "Open decisions") and the order of work in `docs/roadmap.md`. The text below this
+section is the review as written, before the answers.
+
+| # | Answer | State |
+|---|---|---|
+| 1 | Airwallex told Joshua 2.9% + S$0.50 for Singapore cards; he is confirming. At that price HiCoach keeps 0.5% + S$0.50 of a card payment (S$0.90 on S$80), more than the table below shows | Recorded; other prices open |
+| 2 | Yes, run the Airwallex trial | On the roadmap |
+| 3 | Yes, staging and a test build before slice 2's app screens | On the roadmap |
+| 4 | Yes, write the roadmap | Done: `docs/roadmap.md` |
+| 5 | Yes, split slice 2 | On the roadmap |
+| 6 | Yes: available and pending; withdrawals take available money only | Decided |
+| 7 | The lesson is cancelled and the student gets no credit; rebooking is not blocked | Decided; whether the charge is retried is open |
+| 8 | No grace: a failed hold cancels the lesson at once | Decided (unchanged) |
+| 9 | The coach gets the money for expired credits | Decided; rounding still open |
+| 10 | A coach can't leave while they have obligations; students get back per-lesson package money still held; the admin panel shows coaches who aren't answering | Decided; the upfront shortfall is open |
+| 11 | Bookable group classes, with capacity, links or joining in the app, pay per class or by monthly subscription | Decided in outline; needs its own design |
+| 12 | No cap for now | Decided |
+| 13 | Removing a future holiday restores its series weeks | Decided; one-off lessons open (Joshua asked for an example) |
+| 14 | Joshua asked what a cutover rollback is | Open |
+| 15 | Not for now | Decided |
+| 16 | Yes | Decided |
+| 17 | Yes, PayNow first, all on one screen | Decided |
+| 18 | Joshua asked for pros, cons and alternatives | Open |
+| 19 | Yes | On the roadmap |
+| 20 | Yes | On the roadmap |
+| 21 | Yes, move progress notes to the handover | At Task 22 |
+| 22 | None wait: all seven are essential | Decided |
+| 23 | Joshua asked for the wording and examples | Open |
+| 25 | Yes, as long as it adds no cost (it doesn't: the copy is on the phone) | Decided |
+| 26 | Yes | Decided |
+| 27 | Yes | "Open decisions" fixed; the other two at Task 22, on the slice 2 branch |
+
 ## Summary
 
 | # | Finding | Why it matters |

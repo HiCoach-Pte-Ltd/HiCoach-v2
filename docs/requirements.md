@@ -484,6 +484,60 @@ Chargebacks:
 
 There is no GPS or in-app check-in. HiCoach mediates disputes and decides on the evidence.
 
+### Decisions from the plan review, 7 Dec 2026
+
+Joshua's answers to the questions in `docs/reviews/2026-12-07-plan-review.md`. Where a rule here differs from an earlier one, this one applies.
+
+Money:
+
+- Airwallex's price for a card payment (Stated by Joshua, 7 Dec 2026, from what Airwallex told him; he is confirming it still holds): 2.9% + S$0.50 on each payment with a Singapore-issued card. Not known yet (Open): the price for cards issued outside Singapore and for PayNow, and any fee for a hold that is released, the zero-amount card check, a payout or a chargeback.
+- What HiCoach keeps at that price is its fee minus Airwallex's: 0.5% + S$0.50 of each Singapore card payment, before chargebacks, HiCoach-paid promo codes and running costs.
+
+  | Payment (Singapore card) | HiCoach's fee | Airwallex takes | HiCoach keeps |
+  | --- | --- | --- | --- |
+  | S$80 lesson | S$3.72 | S$2.82 | S$0.90 |
+  | S$100 lesson | S$4.40 | S$3.40 | S$1.00 |
+  | S$1,000 package | S$35.00 | S$29.50 | S$5.50 |
+  | Lesson paid with credits | S$0 | S$0 | S$0 (the fee was taken on the package) |
+
+- The wallet shows two amounts, available and pending, and a withdrawal takes only what is available (Decided, 7 Dec 2026). Money earned from a lesson, a lesson charge or a cancellation charge, is pending until that lesson's 48-hour contest window closes, then available; the pending amount shows the date it becomes available, for example "S$160 available from Mon 14 Dec". Upfront package money has no contest window, so it is available as soon as it reaches the wallet (Recommended; for Joshua to confirm).
+- A cancellation charge that fails (Decided, 7 Dec 2026). A student who cancels more than 6 days ahead has no hold yet, so the charge made at cancellation can fail. Then the lesson is still cancelled, the student gets no credit, and the student is not stopped from booking again. Open: whether the charge is tried again later, and whether the student gets the credit if it then succeeds.
+- A failed hold cancels the lesson immediately, with no grace period (Decided; confirmed again 7 Dec 2026). The two exceptions already decided stay: a 3-D Secure request at the 6-day hold, and cards that don't transfer at cutover.
+- Expired credits on a "Paid per lesson" package (Decided, 7 Dec 2026): when the credits expire unused, the money still held for them goes into the coach's wallet. How amounts that don't divide to the cent are rounded is still Open.
+- PayNow at package checkout (Decided, 7 Dec 2026): PayNow is shown first, with card and Apple Pay or Google Pay on the same screen under it.
+- Legal review (Decided, 7 Dec 2026): for now the lawyer's review stays as it is, the wallet setup. Package credit terms, the early-cancellation charge and coach-exit refunds are not added to it.
+
+A coach who leaves:
+
+- A coach can't delete their account or leave HiCoach while they still have obligations (Decided, 7 Dec 2026). Unused package credits held by their students already count (Payouts and earnings). What else counts is Open; Recommended: upcoming confirmed lessons, and a wallet balance below zero.
+- When a coach with "Paid per lesson" packages does leave or is removed, each student gets back the money still held for their unused credits: each credit's value, the part that was going to the coach (Decided, 7 Dec 2026). HiCoach's fee on the package is not returned.
+- Still Open: who covers students when HiCoach removes a coach whose wallet holds less than the value of unused credits on "Paid upfront" packages.
+- The admin panel shows coaches who have not been answering messages or lesson requests, so HiCoach can act (Decided, 7 Dec 2026). How long without an answer puts a coach on the list is Open.
+
+Rules:
+
+- Penalty points have no cap for one event, for now (Decided, 7 Dec 2026): a coach who cancels five lessons at short notice in one go gets five points.
+- Removing a coach holiday that has not started yet restores the series weeks it skipped (Decided, 7 Dec 2026). What happens to one-off lessons the holiday cancelled is Open.
+- Admin panel sign-in (Decided, 7 Dec 2026): HiCoach staff sign in with Google, limited to HiCoach's own Google accounts with 2-step verification turned on. Every chat a staff member opens is logged: who opened it, which chat, and when.
+- What v2 has at launch (Decided, 7 Dec 2026): Apple Calendar sync, the holiday outlook calendar, coach promo codes, the booking card in chat, coaches adding a new sport, the showcase video and students seeing their own Google Calendar on the booking page are all essential and are built before v2 replaces v1. `docs/roadmap.md` lists every feature and when it is built.
+
+The app:
+
+- No signal (Decided, 7 Dec 2026): the app keeps the last loaded Home and Schedule on the phone. With no connection it shows them read-only, marked "Last updated 8:45 am"; every action still needs a connection. The copy lives on the phone only, so it adds no running cost.
+- Notifications (Decided, 7 Dec 2026): before the notification work is planned, check what iPhone and Android allow (breaking through Focus and silent mode, how often an app may notify). Users get a small notification settings screen; what it lets them change is Open until that check is done.
+
+### Group classes (Decided, 7 Dec 2026; details Open)
+
+Group lessons are bookable, not only a tag on a coach's profile. What Joshua decided:
+
+- A coach creates a group class with a capacity, a description and any prerequisite.
+- Students join in two ways: the coach sends a link to each student, who confirms separately; or students find the class in the app and join while there is space.
+- The coach can hide a group class from particular students.
+- The coach decides what happens when a class is not full, for example whether a 2-person class that only 1 student joins is charged as a private lesson.
+- Paying: packages don't fit group classes. A student either pays per class, or pays a monthly subscription and signs up for that month's classes.
+
+Open, to be designed with Joshua before any of it is planned: whether group classes are in v2 at launch or follow it (v1 has only the tag); the price per student and the choices a coach has for a class that isn't full; what a subscription includes (every class, or a number of classes) and what happens to classes not taken; how a subscription is charged each month, and HiCoach's fee on it; cancelling, weather and no-shows for one student and for the whole class, when there are no credits to give back; a waiting list; parents booking for children; and whether a class repeats weekly like a series.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
@@ -566,8 +620,26 @@ Finding the Android key, step by step:
 
 ## Open decisions
 
-1 item is still open: the new Android upload key, valid from 3 Dec 2026.
+Updated 7 Dec 2026. Each item is Joshua's to decide; the slice that builds it can't be planned until it is.
 
 | # | Item | Where |
 | --- | --- | --- |
 | 1 | Android: Play App Signing is on (confirmed). Upload key reset requested on 1 Dec 2026, valid from 3 Dec 2026 at 12:49 AM. Still to do: back up the new keystore and password in a password manager, load it into Codemagic's code signing settings, and remove the old keystore from the repo at cutover | Building the apps from Windows |
+| 2 | Airwallex's prices: confirm 2.9% + S$0.50 for Singapore cards; get the price for cards issued outside Singapore and for PayNow, and any fee for a released hold, the zero-amount card check, a payout and a chargeback | Decisions from the plan review |
+| 3 | "Paid per lesson" packages: how a credit's value is rounded when it doesn't divide to the cent. Recommended: round each credit down and put the leftover cents on the last credit | Payouts and earnings |
+| 4 | Wallet: is upfront package money available to withdraw as soon as the package is bought? Recommended: yes | Decisions from the plan review |
+| 5 | A cancellation charge that fails: is it tried again, and does the student get the credit if it then succeeds? | Decisions from the plan review |
+| 6 | What counts as an obligation that stops a coach leaving, besides students' unused credits. Recommended: upcoming confirmed lessons and a wallet balance below zero | Decisions from the plan review |
+| 7 | Who covers students when HiCoach removes a coach whose wallet holds less than the unused credits on "Paid upfront" packages | Decisions from the plan review |
+| 8 | Unresponsive coaches in the admin panel: how long without an answer puts a coach on the list | Decisions from the plan review |
+| 9 | Removing a holiday that has not started: what happens to the one-off lessons it cancelled. Recommended: they stay cancelled, the coach is shown which, and can send each student a lesson link | Decisions from the plan review |
+| 10 | Penalty points: the spec removes a coach from search for 1 month at 5 points, and points reset 14 days after the last one. On 7 Dec Joshua said "the penalty is only for 14 days". Is the removal from search 14 days, or did he mean the reset? | Cancellations |
+| 11 | Cutover: a go or no-go check before v2 is released in the stores, and the rule for problems found after release | Cutover plan |
+| 12 | Hosting: one always-on Cloud Run instance, chat connections open only on the chat screen, and a cap on instances to protect the database | Google Cloud setup |
+| 13 | The wording that tells a student, before they confirm, that cancelling early charges the card and gives credit | Cancellations |
+| 14 | What the notification settings screen lets users change | Decisions from the plan review |
+| 15 | Group classes: at launch or after it, and the open points listed under Group classes | Group classes |
+| 16 | Slice 2's open questions 2 to 8 | `docs/superpowers/plans/2026-12-06-slice-2-coach-journeys.md` |
+| 17 | The look of the Declined status chip | Handover, section 7.2 |
+| 18 | Coach on a computer: what it covers and when it is built | Roles and features |
+| 19 | The data retention schedule is a draft for Joshua to confirm with HiCoach's accountant or lawyer | `docs/data-retention.md` |
