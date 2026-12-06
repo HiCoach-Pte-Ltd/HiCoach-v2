@@ -27,8 +27,8 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except the i
 ## Next, in order (Decided 7 Dec 2026)
 
 1. **Answer slice 2's open questions and its wording list in one sitting** (slice 2 handover,
-   section 6). Questions 3, 4 and 5 were answered on 7 Dec (spec, Decisions from the plan review);
-   2, 6, 7 and 8 and the wording list are left. Each answer is then built as a small, reviewed task.
+   section 6). All but question 6 were answered on 7 Dec (spec, Decisions from the plan review); question 6
+   and the rest of the wording list are left, best judged on a phone once staging is up. Each answer is then built as a small, reviewed task.
 2. **Merge slice 2 in two pieces.** The branch `feature/slice-2-backend` stops at the end of Task 14
    (commit 3397e2b): the backend, about 13,400 added lines. Open a pull request from it and merge it
    first; pull request #29 then shows only the app screens and the final fixes, about 11,400 lines.
@@ -72,7 +72,11 @@ one lesson or changing a series; suggested other times; the coach cancelling; wa
 partial; the coach reporting weather; a coach holiday; penalty points recorded; notifications
 recorded but not sent; money and credit decisions recorded but not carried out.
 
-Follow-ups that belong with it: whatever the answers to open questions 2 to 8 change; editing or
+Follow-ups that belong with it: the 7 Dec answers (early cancellation is free; a free lesson gives no
+credit; a clashing series is accepted with its clashing weeks skipped; a lapsed reschedule tells the
+side that asked; withdrawing an unaccepted link; weather for one lesson only, within 2 hours; a typed
+reason for "Other"; one notification for "all later"; the long-holiday warning; overlap with a
+holiday; who a "told" line names); editing or
 removing a coach holiday (decided 7 Dec: removing a future holiday restores its series weeks that are
 more than 24 hours away); a reschedule request that offers several times (decided 7 Dec).
 
@@ -110,7 +114,7 @@ rises; the profile picture and showcase video; the six coach tags.
 
 The student's "my coach" home; booking from the booking page, several lessons in one go, for me or a
 child; parent accounts and children; the student rescheduling and cancelling, with the early-cancel
-rule and wording (open decision 3); student holidays, and a coach's holiday for one student; picking another
+wording (decided 7 Dec: cancelling early is free); student holidays, and a coach's holiday for one student; picking another
 time for a skipped week; student weather reports and the coach's approval; coach no-show; the
 48-hour contest window; links that open the app, and Android's install referrer.
 
@@ -154,7 +158,7 @@ codes and banners; settings.
 A coach creates a class with a capacity, a description and a prerequisite; students join by link or
 find it in the app; classes hidden from particular students; what happens when a class isn't full;
 paying per class or by monthly subscription. Decided 7 Dec 2026: at launch. It needs its own design
-session with Joshua first (open decision 9), and it may fit better earlier in the order once designed.
+session with Joshua first (open decision 8), and it may fit better earlier in the order once designed.
 
 ### Slice 15: the move from v1
 
