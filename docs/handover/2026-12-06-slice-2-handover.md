@@ -310,8 +310,10 @@ build, in order. "Cost if wrong" is the work to change it.
 - Walk findings W1 to W4 (section 3.2): two payers with the same first name; the comma before "and";
   series change lines naming usual dates and leaving out moved weeks; a self-paying student named twice.
 - From slice 1, still open: the look of the Declined status chip (the app uses the Cancelled look with a
-  block icon). The slice 1 hand-over's section 7.3, item 9 (price floor per lesson, S$1.05 minimum, data
-  retention) was asked on 6 Dec; check there whether it has been answered.
+  block icon). The slice 1 hand-over's section 7.3, item 9 asked three things on 6 Dec. The spec now answers
+  two of them (`docs/requirements.md`, "Coach prices", decided 6 Dec): a lesson priced under S$1.04 can be
+  booked and the minimum charge applies when it is paid, and the minimum stays S$1.04. Still open from it:
+  the data retention schedule, and the plan's follow-ups 6, 9 and 11.
 
 ## 7. Deferred findings (minor; fix when the area is next touched)
 
