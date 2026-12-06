@@ -25,7 +25,8 @@ enum LessonAction {
   message('message'),
   reportWeather('report_weather'),
   cancel('cancel'),
-  waive('waive');
+  waive('waive'),
+  skipWeek('skip_week');
 
   const LessonAction(this.wire);
   final String wire;
@@ -98,15 +99,36 @@ class UntilChoice {
   );
 }
 
+/// A week of the series the coach can skip.
+class SkipChoice {
+  const SkipChoice({required this.date, required this.label});
+
+  /// The week's usual date (midnight UTC of the Singapore date).
+  final DateTime date;
+
+  /// "Sat 19 Dec".
+  final String label;
+
+  factory SkipChoice.fromJson(Map<String, dynamic> json) => SkipChoice(
+    date: jsonDate(json, 'date'),
+    label: jsonString(json, 'label'),
+  );
+}
+
 /// The repeat rule of a series lesson, with the dates a series change can end
-/// on.
+/// on and the weeks the coach can skip.
 class LessonSeriesInfo {
   const LessonSeriesInfo({
+    required this.id,
     required this.weekday,
     required this.startTime,
     required this.repeatsLine,
     required this.untilChoices,
+    required this.skipChoices,
   });
+
+  /// The series id ("Skip a week" posts to it).
+  final String id;
 
   /// 1 = Monday .. 7 = Sunday.
   final int weekday;
@@ -116,16 +138,21 @@ class LessonSeriesInfo {
   final String repeatsLine;
   final List<UntilChoice> untilChoices;
 
+  /// Up to 12 weeks that can be skipped, this lesson's own week first.
+  final List<SkipChoice> skipChoices;
+
   factory LessonSeriesInfo.fromJson(Map<String, dynamic> json) {
     final weekday = jsonInt(json, 'weekday');
     if (weekday < 1 || weekday > 7) {
       throw FormatException('series.weekday out of range: $weekday');
     }
     return LessonSeriesInfo(
+      id: jsonString(json, 'id'),
       weekday: weekday,
       startTime: jsonString(json, 'start_time'),
       repeatsLine: jsonString(json, 'repeats_line'),
       untilChoices: jsonList(json, 'until_choices', UntilChoice.fromJson),
+      skipChoices: jsonList(json, 'skip_choices', SkipChoice.fromJson),
     );
   }
 }

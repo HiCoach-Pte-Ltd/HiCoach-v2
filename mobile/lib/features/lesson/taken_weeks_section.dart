@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/radio_row.dart';
 import 'reschedule_options.dart';
 
 /// The name of a taken week from the API's line: "Sun 20 Dec is taken" is
@@ -83,89 +84,29 @@ class _Week extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space8),
-      decoration: BoxDecoration(
-        color: c.paper2,
-        border: Border.all(color: c.line),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: HiCoachShape.space16,
-              vertical: HiCoachShape.space4,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space8,
+      children: [
+        Text(week.line, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+        HcRadioList(
+          label: week.line,
+          children: [
+            HcRadioRow(
+              label: 'Skip this week',
+              selected: moved == null,
+              onTap: () => onChanged(false),
             ),
-            child: Text(
-              week.line,
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            HcRadioRow(
+              label: moved == null
+                  ? 'Pick another time'
+                  : movedLine(week, moved!),
+              selected: moved != null,
+              onTap: () => onChanged(true),
             ),
-          ),
-          _Option(
-            label: 'Skip this week',
-            selected: moved == null,
-            onTap: () => onChanged(false),
-          ),
-          _Option(
-            label: moved == null
-                ? 'Pick another time'
-                : movedLine(week, moved!),
-            selected: moved != null,
-            onTap: () => onChanged(true),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Option extends StatelessWidget {
-  const _Option({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Semantics(
-      button: true,
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: HiCoachShape.space16),
-          child: Row(
-            spacing: HiCoachShape.space12,
-            children: [
-              ExcludeSemantics(
-                child: Icon(
-                  selected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  size: 22,
-                  color: selected ? c.emerald700 : c.grey,
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  label,
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
-      ),
+      ],
     );
   }
 }

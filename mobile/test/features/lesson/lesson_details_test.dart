@@ -29,6 +29,7 @@ void main() {
     expect(d.notes.fromStudent, contains('school team trials'));
     expect(d.originalStartsAt, isNull);
     final s = d.series!;
+    expect(s.id, '73bbbad9-ee0c-5fc0-8bf6-5445dcae3090');
     expect(s.weekday, 6);
     expect(s.startTime, '11:00');
     expect(s.repeatsLine, contains('repeats every Sat at 11:00 am'));
@@ -36,6 +37,9 @@ void main() {
     expect(s.untilChoices.first.date, DateTime.utc(2026, 12, 19));
     expect(s.untilChoices.first.label, 'Sat 19 Dec');
     expect(s.untilChoices.first.caption, startsWith('After it, Chloe'));
+    expect(s.skipChoices, hasLength(12));
+    expect(s.skipChoices.first.date, DateTime.utc(2026, 12, 12));
+    expect(s.skipChoices.first.label, 'Sat 12 Dec');
     expect(d.reschedule, isNull);
     expect(d.cancellation, isNull);
     expect(d.weather, isNull);
@@ -44,6 +48,7 @@ void main() {
       LessonAction.message,
       LessonAction.reportWeather,
       LessonAction.cancel,
+      LessonAction.skipWeek,
     ]);
   });
 
@@ -175,6 +180,13 @@ void main() {
     expectBad((j) => (j['notes'] as Map).remove('private'));
     expectBad((j) => (j['payment'] as Map)['credit_minutes'] = '60');
     expectBad((j) => (j['series'] as Map).remove('until_choices'));
+    expectBad((j) => (j['series'] as Map).remove('skip_choices'));
+    expectBad((j) => (j['series'] as Map).remove('id'));
+    expectBad(
+      (j) => (j['series'] as Map)['skip_choices'] = [
+        {'date': 'x'},
+      ],
+    );
     expectBad((j) => (j['lesson'] as Map).remove('id'));
     expectBad((j) => j['original_starts_at'] = 'yesterday');
   });

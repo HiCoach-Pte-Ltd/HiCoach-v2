@@ -20,6 +20,7 @@ import 'lesson_controller.dart';
 import 'lesson_details.dart';
 import 'reschedule_options.dart' show isoDate;
 import 'series_scope_sheet.dart';
+import 'skip_week_sheet.dart';
 import 'until_picker_sheet.dart';
 
 /// What a lesson action says while its journey is built later. Keyed by the
@@ -189,7 +190,13 @@ class _Body extends ConsumerWidget {
         : null;
 
     final actions = HcLessonActionBar(
-      actions: [for (final a in details.actions) _action(context, a)],
+      // The destructive action goes last, whatever order the API lists them.
+      actions: [
+        for (final a in details.actions)
+          if (a != LessonAction.cancel) _action(context, a),
+        if (details.actions.contains(LessonAction.cancel))
+          _action(context, LessonAction.cancel),
+      ],
     );
 
     return ListView(
@@ -233,6 +240,7 @@ class _Body extends ConsumerWidget {
       LessonAction.reportWeather => (Icons.cloud_outlined, 'Report weather'),
       LessonAction.cancel => (Icons.cancel_outlined, 'Cancel'),
       LessonAction.waive => (Icons.undo, 'Give credit back'),
+      LessonAction.skipWeek => (Icons.event_busy_outlined, 'Skip a week'),
     };
     return HcLessonAction(
       icon: icon,
@@ -240,9 +248,14 @@ class _Body extends ConsumerWidget {
       danger: a == LessonAction.cancel,
       // Until the journeys land (Tasks 19, 20) the other actions open the
       // coming-later screen. `push`, so Back returns to the lesson.
-      onTap: a == LessonAction.reschedule
-          ? () => _reschedule(context)
-          : () => context.push(Routes.lessonLater(details.card.id, a.wire)),
+      onTap: switch (a) {
+        LessonAction.reschedule => () => _reschedule(context),
+        LessonAction.skipWeek => () => showSkipWeekSheet(
+          context,
+          details: details,
+        ),
+        _ => () => context.push(Routes.lessonLater(details.card.id, a.wire)),
+      },
     );
   }
 

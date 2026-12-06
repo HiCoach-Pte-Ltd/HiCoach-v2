@@ -1,10 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hi_coach/app/theme/hicoach_theme.dart';
-import 'package:hi_coach/features/lesson/lesson_details.dart';
 import 'package:hi_coach/features/lesson/skip_week_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -205,12 +202,10 @@ void main() {
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
-    Finder selected(String label) => find.descendant(
-      of: find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
-      matching: find.byIcon(Icons.radio_button_checked),
-    );
-    expect(selected('Skip this week'), findsOneWidget);
-    expect(selected('Pick another time'), findsNothing);
+    FontWeight? weight(String label) =>
+        t.widget<Text>(find.text(label)).style?.fontWeight;
+    expect(weight('Skip this week'), FontWeight.w600);
+    expect(weight('Pick another time'), FontWeight.w400);
     // Another time has no taken week: nothing is listed.
     await t.tap(find.text('7:00 am'));
     await t.pumpAndSettle();
@@ -441,121 +436,106 @@ void main() {
   });
 
   group('Skip a week', () {
-    final details = LessonDetails.fromJson(example('coach_lesson'));
+    const seriesId = '73bbbad9-ee0c-5fc0-8bf6-5445dcae3090';
+    const path = '/api/v1/coach/series/$seriesId/skipped_weeks';
+    const done =
+        "Chloe's Sat 19 Dec lesson is skipped. Lisa Moh is told and can pick "
+        'another time for that week.';
 
-    Future<(TestApp, List<bool?>)> open(
-      WidgetTester t,
-      ResponseBody Function(RequestOptions) reply,
-    ) async {
-      final app = TestApp(
-        token: 'tok',
-        now: saturdayMorning,
-        reply: (o) => o.path.endsWith('/skipped_weeks')
-            ? reply(o)
-            : errorReply(404, 'not_found'),
-      );
-      addTearDown(app.container.dispose);
-      final answers = <bool?>[];
-      await t.pumpWidget(
-        UncontrolledProviderScope(
-          container: app.container,
-          child: MaterialApp(
-            theme: buildHiCoachTheme(),
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => TextButton(
-                  onPressed: () async => answers.add(
-                    await showSkipWeekSheet(
-                      context,
-                      seriesId: 'series-1',
-                      details: details,
-                    ),
-                  ),
-                  child: const Text('Open'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await t.tap(find.text('Open'));
+    Future<TestApp> open(
+      WidgetTester t, {
+      ResponseBody Function(RequestOptions)? skipReply,
+    }) async {
+      final app = await pumpLesson(t, skipReply: skipReply);
+      await t.tap(find.text('Skip a week'));
       await t.pumpAndSettle();
-      return (app, answers);
+      return app;
     }
 
-    testPhone('lists the next twelve dates; skipping posts the usual date and '
-        "shows the API's line", (t) async {
-      final (app, answers) = await open(
+    testPhone('the lesson offers the action only when the API does', (t) async {
+      await pumpLesson(
         t,
-        (_) => jsonReply(201, {
-          'date': '2026-12-19',
-          'line':
-              "Chloe's Sat 19 Dec lesson is skipped. Lisa Moh is told and can "
-              'pick another time for that week.',
-        }),
+        change: (j) => (j['actions'] as List).remove('skip_week'),
       );
+      expect(find.text('Skip a week'), findsNothing);
+    });
+
+    testPhone('lists the API\'s weeks; the button waits for a choice', (
+      t,
+    ) async {
+      await open(t);
+      expect(find.text('Sat 12 Dec'), findsOneWidget);
       expect(find.text('Sat 19 Dec'), findsOneWidget);
+      expect(find.text('Sat 26 Dec'), findsNothing);
       expect(find.text('Sat 6 Mar'), findsOneWidget);
-      expect(find.text('Sat 13 Mar'), findsNothing);
+      expect(
+        t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      expect(find.text('Pick a week'), findsOneWidget);
+      await t.tap(find.text('Sat 19 Dec'));
+      await t.pumpAndSettle();
+      expect(find.text('Skip Sat 19 Dec'), findsOneWidget);
+      expect(
+        t.widget<Text>(find.text('Sat 19 Dec')).style?.fontWeight,
+        FontWeight.w600,
+      );
+    });
+
+    testPhone('skipping posts the usual date, shows the API line and reloads '
+        'the lesson', (t) async {
+      final app = await open(
+        t,
+        skipReply: (_) => jsonReply(201, {'date': '2026-12-19', 'line': done}),
+      );
       await t.tap(find.text('Sat 19 Dec'));
       await t.pumpAndSettle();
       await t.tap(find.text('Skip Sat 19 Dec'));
       await t.pumpAndSettle();
-      final post = app
-          .requestsTo('POST', '/api/v1/coach/series/series-1/skipped_weeks')
-          .single;
-      expect(post.data, {'date': '2026-12-19'});
+      expect(app.requestsTo('POST', path).single.data, {'date': '2026-12-19'});
+      expect(find.text(done), findsOneWidget);
+      expect(find.text('Pick a week'), findsNothing);
       expect(
-        find.text(
-          "Chloe's Sat 19 Dec lesson is skipped. Lisa Moh is told and can "
-          'pick another time for that week.',
-        ),
-        findsOneWidget,
+        app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
+        hasLength(2),
       );
-      expect(answers, [true]);
-      expect(find.text('Skip a week'), findsNothing);
     });
 
     testPhone("a refusal shows the API's message and keeps the sheet", (
       t,
     ) async {
-      final (_, answers) = await open(
-        t,
-        (_) => errorReply(409, 'not_skippable'),
-      );
+      await open(t, skipReply: (_) => errorReply(409, 'not_skippable'));
       await t.tap(find.text('Sat 19 Dec'));
       await t.pumpAndSettle();
       await t.tap(find.text('Skip Sat 19 Dec'));
       await t.pumpAndSettle();
       expect(find.text('test message for not_skippable'), findsOneWidget);
-      expect(find.text('Skip a week'), findsOneWidget);
-      expect(answers, isEmpty);
+      expect(find.text('Skip Sat 19 Dec'), findsOneWidget);
     });
 
     testPhone('button disabled while sending', (t) async {
       final gate = Completer<void>();
-      final (app, _) = await open(
+      final app = await open(
         t,
-        (_) => jsonReply(201, {'date': '2026-12-19', 'line': 'Skipped.'}),
+        skipReply: (_) =>
+            jsonReply(201, {'date': '2026-12-19', 'line': 'Skipped.'}),
       );
-      Iterable<RequestOptions> posts() =>
-          app.requestsTo('POST', '/api/v1/coach/series/series-1/skipped_weeks');
       await t.tap(find.text('Sat 19 Dec'));
       await t.pumpAndSettle();
       app.adapter.hold = gate.future;
       await t.tap(find.text('Skip Sat 19 Dec'));
       await t.pump(const Duration(milliseconds: 50));
-      expect(posts(), hasLength(1));
+      expect(app.requestsTo('POST', path), hasLength(1));
       expect(
         t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
       await t.tap(find.text('Skip Sat 19 Dec'), warnIfMissed: false);
       await t.pump(const Duration(milliseconds: 50));
-      expect(posts(), hasLength(1));
+      expect(app.requestsTo('POST', path), hasLength(1));
       gate.complete();
       await t.pumpAndSettle();
-      expect(posts(), hasLength(1));
+      expect(app.requestsTo('POST', path), hasLength(1));
     });
   });
 }

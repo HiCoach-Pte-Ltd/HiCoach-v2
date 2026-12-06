@@ -7,17 +7,13 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
-import '../../core/widgets/list_row.dart';
-import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/radio_row.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
 import 'reschedule_options.dart';
 import 'series_scope_sheet.dart';
-
-/// How many of the series' next dates "Skip a week" lists (Task 4c).
-const skipWeekChoices = 12;
 
 /// The answer of `POST /api/v1/coach/series/:id/skipped_weeks`.
 class SkippedWeek {
@@ -34,24 +30,19 @@ class SkippedWeek {
       SkippedWeek(date: jsonDate(json, 'date'), line: jsonString(json, 'line'));
 }
 
-/// "Skip a week" for a series: a list of its next usual dates (the dates the
-/// lesson's `series.until_choices` carries, [skipWeekChoices] of them), then
-/// one button to skip the one chosen. The API's line tells the coach it is
-/// done; a refusal shows the API's message. Answers true once a week is
-/// skipped. [lessonId], when given, is the lesson screen to reload.
+/// "Skip a week" for a series: the weeks the API offers in `skip_choices`
+/// (this lesson's own week first), then one button to skip the one chosen.
+/// The API's line tells the coach it is done and the lesson is read again; a
+/// refusal shows the API's message. Answers true once a week is skipped.
 Future<bool?> showSkipWeekSheet(
   BuildContext context, {
-  required String seriesId,
   required LessonDetails details,
-  String? lessonId,
 }) => showLessonSheet<bool>(
   context,
   (_) => _SkipWeekSheet(
-    seriesId: seriesId,
-    lessonId: lessonId,
-    dates: (details.series?.untilChoices ?? const <UntilChoice>[])
-        .take(skipWeekChoices)
-        .toList(),
+    seriesId: details.series!.id,
+    lessonId: details.card.id,
+    weeks: details.series!.skipChoices,
   ),
 );
 
@@ -59,19 +50,19 @@ class _SkipWeekSheet extends StatefulWidget {
   const _SkipWeekSheet({
     required this.seriesId,
     required this.lessonId,
-    required this.dates,
+    required this.weeks,
   });
 
   final String seriesId;
-  final String? lessonId;
-  final List<UntilChoice> dates;
+  final String lessonId;
+  final List<SkipChoice> weeks;
 
   @override
   State<_SkipWeekSheet> createState() => _SkipWeekSheetState();
 }
 
 class _SkipWeekSheetState extends State<_SkipWeekSheet> {
-  UntilChoice? _chosen;
+  SkipChoice? _chosen;
 
   /// The call is on its way: the button is off until it lands.
   bool _sending = false;
@@ -96,9 +87,7 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
       container
         ..invalidate(scheduleProvider)
         ..invalidate(homeControllerProvider);
-      if (widget.lessonId != null) {
-        container.invalidate(lessonDetailsProvider(widget.lessonId!));
-      }
+      container.invalidate(lessonDetailsProvider(widget.lessonId));
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(done.line)));
@@ -148,20 +137,16 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
             ),
             Flexible(
               child: SingleChildScrollView(
-                child: HcList(
+                child: HcRadioList(
+                  label: 'Weeks to skip',
                   children: [
-                    for (final d in widget.dates)
-                      Semantics(
+                    for (final d in widget.weeks)
+                      HcRadioRow(
+                        label: d.label,
                         selected: chosen == d,
-                        child: HcListRow(
-                          icon: chosen == d
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_unchecked,
-                          title: d.label,
-                          onTap: _sending
-                              ? null
-                              : () => setState(() => _chosen = d),
-                        ),
+                        onTap: _sending
+                            ? null
+                            : () => setState(() => _chosen = d),
                       ),
                   ],
                 ),

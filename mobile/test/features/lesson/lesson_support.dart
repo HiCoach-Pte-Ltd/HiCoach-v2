@@ -17,6 +17,7 @@ TestApp lessonApp(
   ResponseBody Function(RequestOptions)? optionsReply,
   ResponseBody Function(RequestOptions)? proposeReply,
   ResponseBody Function(RequestOptions)? weekOptionsReply,
+  ResponseBody Function(RequestOptions)? skipReply,
 }) => TestApp(
   token: 'tok',
   now: saturdayMorning,
@@ -25,6 +26,9 @@ TestApp lessonApp(
       return optionsReply != null
           ? optionsReply(o)
           : jsonReply(200, example('coach_reschedule_options'));
+    }
+    if (o.path.endsWith('/skipped_weeks') && o.method == 'POST') {
+      return skipReply != null ? skipReply(o) : errorReply(404, 'not_found');
     }
     if (o.path.endsWith('/week_options') && o.method == 'GET') {
       return weekOptionsReply != null
@@ -58,6 +62,7 @@ Future<TestApp> pumpLesson(
   ResponseBody Function(RequestOptions)? optionsReply,
   ResponseBody Function(RequestOptions)? proposeReply,
   ResponseBody Function(RequestOptions)? weekOptionsReply,
+  ResponseBody Function(RequestOptions)? skipReply,
 }) async {
   final body = _example(example);
   change?.call(body);
@@ -67,6 +72,7 @@ Future<TestApp> pumpLesson(
     optionsReply: optionsReply,
     proposeReply: proposeReply,
     weekOptionsReply: weekOptionsReply,
+    skipReply: skipReply,
   );
   await app.pump(t);
   final id = (body['lesson'] as Map)['id'] as String;
