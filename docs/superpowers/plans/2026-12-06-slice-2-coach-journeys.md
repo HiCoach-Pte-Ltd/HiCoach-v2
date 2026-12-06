@@ -303,6 +303,12 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   the weather line and the inline "Make an exception for Marcus" waive section. Undrawn: the primary reads "Report
   weather" until a time is chosen. To check: the snackbar names the learner ("Marcus is told"), though the payer is
   the one told (a parent-paid lesson would name the child).
+- Task 21 (c5864be, d158a0d; 318 mobile tests; approved after 1 fix round). Holiday dates, review and Done screens
+  over the API's preview and set. The review reads the preview again when it opens, so a penalty point can't arrive
+  unseen; Back is blocked while sending. To check with Joshua: a holiday with only skipped weeks shows "Weeks skipped ·
+  M" / "Set holiday" (undrawn); the Done board's calendar row is left out (the API sends no text for it); the dates
+  screen counts every row ("6 lessons fall…") while the review counts the lessons it cancels ("Lessons to cancel ·
+  4"); the Done "told" line always says "…when their lessons resume", even when one-offs carry on.
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
