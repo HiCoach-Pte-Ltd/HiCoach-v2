@@ -211,6 +211,11 @@ The six questions raised by the 6 Dec rules are answered (see "Decided 6 Dec 202
   Review fixes 1373a8c: the picker returns ready lines (`pending_line`, slot `button`/`line`, day `hours_line`,
   `no_free_line`, `next_free`); `from` runs to today+33 and following a next free day always opens it. **Task 17:**
   a `current` slot has `line: null`; if the screen shows the lesson's own slot it needs a backend line (not drawn).
+- Task 9 (9b73ce8, 5cf045b) done and approved. `Suggestions::OtherTimes` gives up to 3 on-the-hour free times on
+  the wanted day, then the wanted clock time on up to 6 other days, from one `FreeSlots::Diary`. **Task 10:** a
+  same-time suggestion can be at :30 and is not a picker slot, so `Reschedules::Propose` must accept a time that
+  `OtherTimes` (recomputed on the server) offers, not only picker slots; beyond `lessons_created_until` there is no
+  lesson row for `ignore_lesson`, so the series' own week reads `series`, not `current` (neither is free).
 - Joshua decided later on 6 Dec: "weather" instead of "rain", credit in hours and minutes, and option (b) for open
   question 1. Tasks 4b and 4c are added for them.
 - Renumbered in this update: Task 9 (suggested other times), Task 12 (weather reports, backend) and Task 20 (report
