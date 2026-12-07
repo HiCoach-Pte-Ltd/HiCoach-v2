@@ -83,12 +83,12 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
     final m = _view.value;
     final zoom = m.getMaxScaleOnAxis();
     final t = m.getTranslation();
-    final size = (side / zoom / fit).round().clamp(
-      1,
-      math.min(image.width, image.height),
-    );
-    final x = (-t.x / zoom / fit).round().clamp(0, image.width - size);
-    final y = (-t.y / zoom / fit).round().clamp(0, image.height - size);
+    final size = (side / zoom / fit)
+        .round()
+        .clamp(1, math.min(image.width, image.height))
+        .toInt();
+    final x = (-t.x / zoom / fit).round().clamp(0, image.width - size).toInt();
+    final y = (-t.y / zoom / fit).round().clamp(0, image.height - size).toInt();
     var square = img.copyCrop(image, x: x, y: y, width: size, height: size);
     if (size > _sentSide) {
       square = img.copyResize(square, width: _sentSide, height: _sentSide);

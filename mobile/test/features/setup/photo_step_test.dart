@@ -62,12 +62,11 @@ Map<String, dynamic> media({bool photo = false, bool video = false}) {
 class MediaApp {
   MediaApp({
     required MediaPicker picker,
-    bool photo = false,
-    bool video = false,
+    this.photo = false,
+    this.video = false,
     ResponseBody Function(RequestOptions)? storageReply,
     ResponseBody Function(RequestOptions)? uploadsReply,
-  }) : _photo = photo,
-       _video = video {
+  }) {
     app = TestApp(
       token: 'tok',
       now: _saturdayMorning,
@@ -97,14 +96,16 @@ class MediaApp {
   }
 
   late final TestApp app;
-  bool _photo;
-  bool _video;
 
-  ResponseBody _now() => jsonReply(200, media(photo: _photo, video: _video));
+  /// Whether the photo and the video are added, as the API now says.
+  bool photo;
+  bool video;
+
+  ResponseBody _now() => jsonReply(200, media(photo: photo, video: video));
 
   ResponseBody _set({bool? photo, bool? video}) {
-    _photo = photo ?? _photo;
-    _video = video ?? _video;
+    this.photo = photo ?? this.photo;
+    this.video = video ?? this.video;
     return _now();
   }
 
