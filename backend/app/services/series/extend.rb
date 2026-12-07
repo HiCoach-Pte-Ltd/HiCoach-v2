@@ -6,7 +6,8 @@ module Series
   # waiting-for-student lesson takes its time (taken: a one-off confirmed before the series existed;
   # links_take_time: false leaves lesson links out);
   # otherwise its lesson is created. Weeks already started are left alone. Idempotent; never a second
-  # lesson for a week.
+  # lesson for a week. A lesson starting once a planned price rise has started takes the new rate,
+  # and a rise that has started becomes the series' rate.
   class Extend
     AHEAD_DAYS = 28
 
@@ -24,6 +25,8 @@ module Series
       CoachLock.with(@series.coach_profile) do
         @series.reload
         next [] unless @series.status == "active"
+
+        @series.settle_rate!(@now)
 
         today = @now.in_time_zone.to_date
         occurrences = Occurrences.new(@series)
@@ -76,7 +79,7 @@ module Series
         payer_id: @series.payer_id, recurring_series: @series, series_usual_starts_at: occurrence.usual_starts_at,
         starts_at: occurrence.starts_at, ends_at: occurrence.ends_at,
         location_name: @series.location_name, court_booker: @series.court_booker, title: @series.title,
-        status: "confirmed", created_via: "series", rate_cents: @series.rate_cents,
+        status: "confirmed", created_via: "series", rate_cents: @series.rate_for(occurrence.starts_at),
         cancellation_window_hours: @series.cancellation_window_hours, cancellation_night_before_minute: @series.cancellation_night_before_minute,
         weather_step_minutes: @series.weather_step_minutes, reserved_credit_minutes: @series.reserved_credit_minutes
       )

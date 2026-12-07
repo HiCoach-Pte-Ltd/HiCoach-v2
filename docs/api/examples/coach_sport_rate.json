@@ -1,0 +1,12 @@
+{
+  "sports": [
+    { "id": "6f1d2c3a-0c55-4a8e-9d1e-2b7c5a9e1f01", "sport_id": "1b0e6a52-7d4c-4e21-a7a5-3f2d9c8b6e10", "name": "Tennis",
+      "hourly_rate_cents": 9000, "rate_label": "S$90 an hour" }
+  ],
+  "choices": [],
+  "lines": [
+    "Tennis is now S$90 an hour for new bookings.",
+    "3 recurring classes go up to S$90 an hour from Sun 27 Dec. Their students have been told.",
+    "2 one-off lessons already booked keep their price. Their students are told the new rate is for new bookings."
+  ]
+}

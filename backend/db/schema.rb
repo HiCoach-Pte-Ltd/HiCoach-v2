@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000005) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000006) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -264,6 +264,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000005) do
     t.index ["lesson_id"], name: "index_penalty_points_on_lesson_id", unique: true
   end
 
+  create_table "price_changes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "sport_id", null: false
+    t.integer "rate_cents", null: false
+    t.integer "previous_rate_cents"
+    t.string "applies_to", null: false
+    t.datetime "rises_from"
+    t.datetime "cancelled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_price_changes_on_coach_profile_id"
+    t.index ["sport_id"], name: "index_price_changes_on_sport_id"
+  end
+
   create_table "recurring_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "sport_id", null: false
@@ -287,9 +301,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000005) do
     t.date "lessons_created_until"
     t.integer "cancellation_night_before_minute"
     t.integer "weather_step_minutes", default: 15, null: false
+    t.integer "next_rate_cents"
+    t.datetime "next_rate_from"
+    t.uuid "price_change_id"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"
+    t.index ["price_change_id"], name: "index_recurring_series_on_price_change_id"
     t.index ["sport_id"], name: "index_recurring_series_on_sport_id"
     t.index ["starts_on"], name: "index_recurring_series_waiting_on_starts_on", where: "((status)::text = 'waiting_for_coach'::text)"
   end
@@ -472,8 +490,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000005) do
   add_foreign_key "notifications", "users"
   add_foreign_key "penalty_points", "coach_profiles"
   add_foreign_key "penalty_points", "lessons"
+  add_foreign_key "price_changes", "coach_profiles"
+  add_foreign_key "price_changes", "sports"
   add_foreign_key "recurring_series", "coach_profiles"
   add_foreign_key "recurring_series", "learners"
+  add_foreign_key "recurring_series", "price_changes"
   add_foreign_key "recurring_series", "sports"
   add_foreign_key "recurring_series", "users", column: "payer_id"
   add_foreign_key "reschedule_request_times", "reschedule_requests"

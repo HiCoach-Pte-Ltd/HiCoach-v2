@@ -5,8 +5,8 @@ module Coach
   # and move a coach's listing to another sport, from the admin panel.
   #
   # A sport added in the set-up path waits for its rate until the Rate step (hourly_rate_cents nil);
-  # a lesson link can't be sent for it until then (rate_needed). Changing a rate reaches only lessons
-  # booked afterwards: the rate is fixed at booking.
+  # a lesson link can't be sent for it until then (rate_needed). Setting a rate, and the recurring
+  # classes a new one reaches, is Prices::Change.
   class Sports
     NAME_LENGTH = (2..40)
     NAME_FORMAT = /\A[\p{L}\p{N}][\p{L}\p{N} '&-]*\z/
@@ -27,14 +27,6 @@ module Coach
     def add!(sport_id: nil, name: nil)
       sport = sport_id.present? ? Sport.find_by(id: sport_id.to_s) || refuse("sport_unknown") : sport_named(name)
       CoachLock.with(@coach) { @coach.coach_sports.find_or_create_by!(sport: sport) }
-      call
-    end
-
-    # The hourly rate, in cents, for one of the coach's sports (id: the coach sport's id). Returns call.
-    def set_rate!(id, cents)
-      coach_sport = find(id)
-      cents = cents.is_a?(Integer) ? cents : Integer(cents.to_s, 10, exception: false)
-      refuse("invalid_rate") unless cents && coach_sport.update(hourly_rate_cents: cents)
       call
     end
 

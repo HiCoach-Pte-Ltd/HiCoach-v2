@@ -73,7 +73,10 @@ module Copy
     # Coach set-up (slice 6)
     "sport_unknown" => "That sport isn't on HiCoach's list.",
     "sport_name" => "Type the sport's name, 2 to 40 letters.",
-    "invalid_rate" => "Set a rate from S$1.04 to S$1,000 an hour."
+    "invalid_rate" => "Set a rate from S$1.04 to S$1,000 an hour.",
+    "price_applies_to" => "Pick who the new price is for.",
+    "price_series" => "Pick the recurring classes the new price is for.",
+    "not_planned" => "That rise has already started or been called off."
   }.freeze
 
   def self.refusal(code)
@@ -88,6 +91,11 @@ module Copy
   # A lesson link for a sport without its rate yet (rate_needed).
   def self.rate_needed(sport_name)
     "Set your hourly rate for #{sport_name} first."
+  end
+
+  # A rise's start date sooner than 14 days after the students are told (rise_date).
+  def self.rise_date(earliest_on)
+    "Pick a start from #{day(earliest_on)}, at least 14 days after your students are told."
   end
 
   # More times than the coach's reschedule limit allows (too_many_times).

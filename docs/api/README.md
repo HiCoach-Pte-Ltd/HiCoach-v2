@@ -46,6 +46,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `holiday_overlaps` | Setting a holiday (and its preview): one of the coach's holidays already shares a day with the dates. A second call for the same dates gets this and changes nothing |
 | 409 | `not_editable` | Editing a lesson's details: the lesson has ended, or isn't confirmed or a lesson link waiting for the student |
 | 409 | `rate_needed` | A lesson link (and its check) for a sport whose hourly rate isn't set yet: "Set your hourly rate for Tennis first." |
+| 409 | `not_planned` | Calling off a price rise that has started or was already called off |
 | 409 | `sport_in_use` | Removing a sport with lessons still to come, or a series waiting or active: "You have Tennis lessons still to come. Cancel them, or let them finish, first." |
 | 409 | `address_taken` | Changing the booking page address: another coach has it, or had it (old addresses keep forwarding and are never given to anyone else) |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
@@ -73,6 +74,9 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `sport_name` | Adding a sport by `name`: not 2 to 40 letters, numbers, spaces, hyphens, apostrophes or `&`, starting with a letter or number |
 | 422 | `sport_unknown` | Adding a sport by `sport_id`: no such sport |
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
+| 422 | `price_applies_to` | A new rate's `applies_to` isn't `new_bookings`, `all_series` or `some_series` |
+| 422 | `price_series` | `some_series` with no `series_ids`, or one that isn't the coach's running recurring class for that sport |
+| 422 | `rise_date` | A rise's `starts_on` sooner than the earliest day: "Pick a start from Sun 27 Dec, at least 14 days after your students are told." |
 | 422 | `too_many_times` | Proposing a reschedule with more times than the coach's setting allows (`reschedule_times_limit`; with reschedules off, the coach can still offer one): "Offer up to 2 times." or "Offer one new time." |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
@@ -525,7 +529,15 @@ The weekly hours (design Setup-hours). `200`, example `docs/api/examples/coach_w
 
 ### GET /api/v1/coach/sports, POST /api/v1/coach/sports, PATCH /api/v1/coach/sports/:id, DELETE /api/v1/coach/sports/:id
 
-The sports the coach teaches (spec, "Multiple sports"). `200`, example `docs/api/examples/coach_sports.json`: `sports`, in the order added, each `{id (the coach's sport), sport_id, name, hourly_rate_cents, rate_label}` (`null` rate while it waits for the Rate step), and `choices`, HiCoach's other sports. POST `{"sport_id": "..."}` adds one from the list, or `{"name": "pickleball"}` one typed in: an existing sport of that name, whatever its case, or a new one that joins the list for every coach at once ("Pickleball"); `201`, already taught changes nothing (`422 sport_unknown`, `422 sport_name`). PATCH `{"hourly_rate_cents": 9000}` sets the rate for lessons booked from then on (`422 invalid_rate`). DELETE stops teaching it (`409 sport_in_use`). Each answers the same shape; an id that isn't one of the coach's sports is `404 not_found`.
+The sports the coach teaches (spec, "Multiple sports"). `200`, example `docs/api/examples/coach_sports.json`: `sports`, in the order added, each `{id (the coach's sport), sport_id, name, hourly_rate_cents, rate_label}` (`null` rate while it waits for the Rate step), and `choices`, HiCoach's other sports. POST `{"sport_id": "..."}` adds one from the list, or `{"name": "pickleball"}` one typed in: an existing sport of that name, whatever its case, or a new one that joins the list for every coach at once ("Pickleball"); `201`, already taught changes nothing (`422 sport_unknown`, `422 sport_name`). PATCH sets a new rate (below). DELETE stops teaching it (`409 sport_in_use`). Each answers the same shape; an id that isn't one of the coach's sports is `404 not_found`.
+
+### New rates and price rises: GET /api/v1/coach/sports/:id/price_change, PATCH /api/v1/coach/sports/:id, GET /api/v1/coach/price_changes, DELETE /api/v1/coach/price_changes/:id
+
+A new hourly rate (spec, "Recurring lessons" and "Coach set-up, 7 Dec 2026"). It is for new bookings at once. The coach also picks the recurring classes it reaches: none (`new_bookings`), all (`all_series`) or some (`some_series` with `series_ids`). Against each class's own rate it is a rise, a drop or no change: a rise starts on `starts_on` (`"YYYY-MM-DD"`, Singapore; the earliest, and the default, is the first whole day 14 days or more after today), and the class's booked lessons from that day take it, as do the ones made later; a drop reaches the class's lessons not yet held at once. One-off lessons already booked or asked for, and lesson links already sent, keep their price. A new change for a class replaces the rise planned for it. Setting a sport's first rate (the Rate step) reaches nothing else.
+
+- GET `price_change?hourly_rate_cents=9000[&starts_on=...]`: the price sheet before anything changes. `200`, example `docs/api/examples/coach_price_change.json`: the rates, `earliest_rise_on` (the date picker's first day), `rises_from_on`, the three `choices`, the coach's running recurring classes for the sport, each with `change` (`rise`, `drop` or `same`), its `line` and the rise already planned for it (`planned_line`, or `null`), and `lines` for the sheet. `422 invalid_rate`, `422 rise_date`.
+- PATCH `{"hourly_rate_cents": 9000, "applies_to": "some_series", "series_ids": ["..."], "starts_on": "2027-01-04"}` (only the rate is needed): `200`, the sports as above plus `lines` saying what changed, example `docs/api/examples/coach_sport_rate.json`. `422 invalid_rate`, `422 price_applies_to`, `422 price_series`, `422 rise_date`.
+- GET `price_changes`: the rises told to students that haven't started, soonest first. `200`, example `docs/api/examples/coach_price_changes.json`. DELETE calls one off: its classes keep their rate and their students are told; the rate for new bookings stays (set it again to change it). It answers the list, or `409 not_planned`, or `404 not_found`.
 
 ## Student pages (not API)
 
@@ -559,6 +571,10 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `cancellation_waived`, `weather_waived` | The payer | The coach waives, or changes a waiver, with `minutes` and `previous_minutes` |
 | `link_confirmed` | The coach | The student confirmed a lesson link, with `starts_at`, `learner_name` and `payer_name` (the series for a series link) |
 | `link_taken` | The coach | A lesson link closed because the coach accepted another booking for the time, with `starts_at`, `ends_at` and `learner_name` |
+| `price_rise` | The payer | A new rate rises their recurring class (the series), with `rate_cents`, `previous_rate_cents` and `starts_on` |
+| `price_drop` | The payer | A new rate lowers their recurring class from its next lesson, with `rate_cents` and `previous_rate_cents` |
+| `price_rise_cancelled` | The payer | A rise planned for their recurring class is called off, or replaced by a change that leaves its rate as it is, with `rate_cents` (kept) and `cancelled_rate_cents` |
+| `rate_rise_for_new_bookings` | The payer | The coach raised a sport's rate while the payer has one-off lessons booked or asked for, which keep their price: `sport_id`, `rate_cents`, `previous_rate_cents` and `lessons` (`lesson_id`, `starts_at`, `rate_cents`) |
 | `weather_reported` | The payer | The coach reports weather, with `stopped_at`, `played_minutes` and `unplayed_minutes` |
 
 A reschedule request that lapses at its deadline tells the side that asked (`reschedule_lapsed`, decided 7 Dec 2026). One that lapses because its lesson was cancelled tells nobody on its own: the cancellation's notification covers it.

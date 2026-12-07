@@ -1,0 +1,94 @@
+module Prices
+  # What a new hourly rate for one of the coach's sports would do, before anything changes (spec,
+  # "Recurring lessons" and "Coach set-up, 7 Dec 2026"). The rate is for new bookings at once. The
+  # coach picks the recurring classes it also reaches: all, some or none (applies_to). For each
+  # class it is a rise, a drop or no change against that class's own rate: a rise starts on the
+  # earliest day 14 days or more after the students are told, or on a later day the coach picks
+  # (starts_on); a drop reaches the class's next lesson at once. One-off lessons already booked, and
+  # lesson links already sent, keep their price.
+  #
+  # params: hourly_rate_cents, and applies_to, series_ids (for some_series) and starts_on
+  # ("YYYY-MM-DD"). Any of them that isn't allowed raises Requests::Refused.
+  class Plan
+    KINDS = { 1 => "rise", -1 => "drop", 0 => "same" }.freeze
+
+    attr_reader :coach_sport, :rate_cents, :applies_to, :earliest_rise_on, :rises_from
+
+    def initialize(coach_profile, coach_sport, params, now:)
+      @coach = coach_profile
+      @coach_sport = coach_sport
+      @now = now
+      @rate_cents = read_rate(params[:hourly_rate_cents])
+      @applies_to = params[:applies_to].presence&.to_s || "new_bookings"
+      refuse("price_applies_to") unless PriceChange::APPLIES_TO.include?(@applies_to)
+      @earliest_rise_on = PriceChange.earliest_rise_on(now)
+      @rises_from = read_starts_on(params[:starts_on]).in_time_zone
+      @chosen_ids = @applies_to == "some_series" ? read_series_ids(params[:series_ids]) : []
+    end
+
+    def previous_rate_cents = @coach_sport.hourly_rate_cents
+
+    def sport_name = @coach_sport.sport.name
+
+    # A rise for new bookings, which the students of one-off lessons already booked are told of.
+    def rise_for_new_bookings?
+      previous_rate_cents.present? && rate_cents > previous_rate_cents
+    end
+
+    # The coach's running recurring classes for the sport, by weekday and time.
+    def series
+      @series ||= RecurringSeries.where(coach_profile: @coach, sport_id: @coach_sport.sport_id, status: "active")
+                                 .includes(:learner, :payer).order(:weekday, :start_minute, :created_at).to_a
+    end
+
+    # The recurring classes the change reaches.
+    def chosen
+      case applies_to
+      when "all_series" then series
+      when "some_series" then series.select { @chosen_ids.include?(_1.id) }
+      else []
+      end
+    end
+
+    # "rise", "drop" or "same": the new rate against the series' own rate.
+    def kind(series)
+      KINDS.fetch(rate_cents <=> series.rate_cents)
+    end
+
+    # One-off lessons still to come, booked or asked for: they keep their price.
+    def one_off_lessons
+      @one_off_lessons ||= Lesson.where(coach_profile: @coach, sport_id: @coach_sport.sport_id, recurring_series_id: nil,
+                                        status: %w[waiting_for_coach confirmed])
+                                 .where("starts_at > ?", @now).includes(:payer).order(:starts_at).to_a
+    end
+
+    private
+
+    def read_rate(value)
+      cents = value.is_a?(Integer) ? value : Integer(value.to_s, 10, exception: false)
+      refuse("invalid_rate") unless cents && (Fees::MINIMUM_CHARGE_CENTS..CoachSport::MAX_RATE_CENTS).cover?(cents)
+      cents
+    end
+
+    def read_starts_on(value)
+      return earliest_rise_on if value.blank?
+
+      date = Date.iso8601(value.to_s)
+      raise Date::Error if date < earliest_rise_on
+
+      date
+    rescue Date::Error
+      raise ::Requests::Refused.new("rise_date", Copy.rise_date(earliest_rise_on))
+    end
+
+    def read_series_ids(value)
+      ids = Array(value).map(&:to_s).uniq
+      refuse("price_series") if ids.empty? || (ids - series.map(&:id)).any?
+      ids
+    end
+
+    def refuse(code)
+      raise ::Requests::Refused.new(code, Copy.refusal(code))
+    end
+  end
+end

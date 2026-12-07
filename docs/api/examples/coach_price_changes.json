@@ -1,0 +1,9 @@
+{
+  "price_changes": [
+    { "id": "8d3f1b72-5e6a-4c7b-9d8e-1f2a3b4c5d60", "sport": "Tennis", "hourly_rate_cents": 9000,
+      "rate_label": "S$90 an hour", "starts_on": "2026-12-27", "line": "A rise to S$90 an hour starts on Sun 27 Dec.",
+      "series": [
+        { "id": "0b9e7c51-2d4f-4a6b-8c1d-3e5f7a9b1c02", "student": "Ravi", "when": "Mondays at 7:00 pm" }
+      ] }
+  ]
+}

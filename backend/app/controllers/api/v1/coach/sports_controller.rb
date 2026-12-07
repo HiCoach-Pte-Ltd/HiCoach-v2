@@ -1,8 +1,9 @@
 module Api
   module V1
     module Coach
-      # The sports the coach teaches and their rates, and adding a sport (Coach::Sports). An id that
-      # isn't one of the coach's sports is not found.
+      # The sports the coach teaches and their rates, and adding a sport (Coach::Sports); a new rate,
+      # previewed first, and the recurring classes it reaches (Prices::Preview, Prices::Change). An id
+      # that isn't one of the coach's sports is not found.
       class SportsController < CoachController
         rescue_from ::Requests::Refused do |e|
           e.code == "not_found" ? render_error(:not_found, e.code, e.message) : render_error(e.http_status, e.code, e.message)
@@ -18,9 +19,18 @@ module Api
           render json: sports.add!(sport_id: params[:sport_id], name: params[:name]), status: :created
         end
 
-        # PATCH /api/v1/coach/sports/:id {hourly_rate_cents}
+        # GET /api/v1/coach/sports/:id/price_change?hourly_rate_cents=9000[&starts_on=2026-12-30]
+        def price_change
+          coach_sport = coach_profile.coach_sports.includes(:sport).find_by(id: params[:id].to_s)
+          return render_error(:not_found, "not_found", "That isn't one of your sports.") unless coach_sport
+
+          render json: ::Prices::Preview.new(coach_profile, coach_sport, params, now: Time.current).call
+        end
+
+        # PATCH /api/v1/coach/sports/:id {hourly_rate_cents, applies_to, series_ids, starts_on}
         def update
-          render json: sports.set_rate!(params[:id], params.require(:hourly_rate_cents))
+          lines = ::Prices::Change.new(coach_profile, params[:id], params, now: Time.current).call
+          render json: sports.call.merge(lines: lines)
         end
 
         # DELETE /api/v1/coach/sports/:id
