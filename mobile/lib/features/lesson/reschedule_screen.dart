@@ -56,7 +56,19 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
 
   /// The day whose times are shown; null is the first day with hours.
   DateTime? _day;
+
+  /// A series change: the one time chosen.
   RescheduleSlot? _chosen;
+
+  /// Moving this lesson only: every time picked so far, in the order picked;
+  /// the student picks one of them (decided 7 Dec 2026). Kept from page to
+  /// page, so times on different weeks can be offered together.
+  List<RescheduleSlot> _picked = const [];
+
+  bool get _several => widget.scope == SeriesScope.thisLesson;
+
+  /// What Send sends: the times picked, or the one chosen.
+  List<RescheduleSlot> get _toSend => _several ? _picked : [?_chosen];
 
   /// What to do with each taken week of the chosen time (a series change):
   /// by the week's usual date, its other time, or null to skip it. A week with
@@ -90,6 +102,16 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
   });
 
   void _choose(RescheduleSlot slot) => setState(() {
+    if (_several) {
+      final had = _picked.any((p) => p.startsAt == slot.startsAt);
+      _picked = had
+          ? [
+              for (final p in _picked)
+                if (p.startsAt != slot.startsAt) p,
+            ]
+          : [..._picked, slot];
+      return;
+    }
     if (_chosen?.startsAt != slot.startsAt) _weeks = const {};
     _chosen = slot;
   });
@@ -127,8 +149,10 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
   ];
 
   Future<void> _send() async {
-    final slot = _chosen;
-    if (slot == null || _sending) return;
+    final slots = [..._toSend]
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    if (slots.isEmpty || _sending) return;
+    final slot = slots.first;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
     final id = widget.lessonId;
@@ -141,7 +165,10 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
           .post(
             '/api/v1/coach/lessons/$id/reschedule_requests',
             body: {
-              'starts_at': slot.startsAtWire,
+              if (slots.length > 1)
+                'times': [for (final s in slots) s.startsAtWire]
+              else
+                'starts_at': slot.startsAtWire,
               'scope': widget.scope.wire,
               'until_on': ?widget.untilOn,
               if (widget.scope != SeriesScope.thisLesson)
@@ -184,6 +211,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
     setState(() {
       _sending = false;
       _chosen = null;
+      _picked = const [];
       _weeks = const {};
     });
     ref.invalidate(rescheduleOptionsProvider(_query));
@@ -223,7 +251,8 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
                       error: page.hasError && !signedOut ? page.error : null,
                       scope: widget.scope,
                       day: _day,
-                      chosen: _chosen,
+                      chosen: _several ? _picked.lastOrNull : _chosen,
+                      chosenStarts: {for (final s in _toSend) s.startsAt},
                       weeks: _weeks,
                       sending: _sending,
                       onDay: (d) => setState(() => _day = d),
@@ -237,14 +266,37 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
             if (options != null)
               _Footer(
                 pendingLine: options.pendingLine,
-                button: _chosen?.button ?? 'Pick a time',
+                pickedLine: _picked.length > 1
+                    ? _pickedLine(
+                        options.lesson.payerName ?? options.lesson.learnerName,
+                      )
+                    : null,
+                button: switch (_toSend) {
+                  [] => 'Pick a time',
+                  [final one] => one.button ?? 'Pick a time',
+                  final many => 'Send ${many.length} times',
+                },
                 // Send is off until a time is chosen and while one is sent.
-                onSend: _chosen == null || _sending ? null : _send,
+                onSend: _toSend.isEmpty || _sending ? null : _send,
               ),
           ],
         ),
       ),
     );
+  }
+
+  /// "Lisa picks one: Sun 13 Dec, 9:00 am · Wed 16 Dec, 7:00 am".
+  String _pickedLine(String payer) {
+    final times = [..._picked]
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    final labels = [
+      for (final t in times)
+        () {
+          final at = SgFormat.toSingapore(t.startsAt);
+          return '${SgFormat.day(at)}, ${SgFormat.time(at)}';
+        }(),
+    ];
+    return '${_firstName(payer)} picks one: ${labels.join(' · ')}';
   }
 }
 
@@ -334,6 +386,7 @@ class _Picker extends ConsumerWidget {
     required this.scope,
     required this.day,
     required this.chosen,
+    required this.chosenStarts,
     required this.weeks,
     required this.sending,
     required this.onDay,
@@ -351,6 +404,9 @@ class _Picker extends ConsumerWidget {
   final SeriesScope scope;
   final DateTime? day;
   final RescheduleSlot? chosen;
+
+  /// The starts of every time chosen (several when moving this lesson only).
+  final Set<DateTime> chosenStarts;
   final Map<DateTime, DateTime?> weeks;
   final bool sending;
   final ValueChanged<DateTime> onDay;
@@ -402,6 +458,13 @@ class _Picker extends ConsumerWidget {
                     style: HiCoachText.title1.copyWith(color: c.ink),
                   ),
                 ),
+                if (scope == SeriesScope.thisLesson)
+                  Text(
+                    'Pick one time, or several for '
+                    '${_firstName(lesson.payerName ?? lesson.learnerName)} '
+                    'to choose from.',
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
                 HcList(
                   children: [
                     HcListRow(
@@ -448,7 +511,7 @@ class _Picker extends ConsumerWidget {
                 _Times(
                   options: options,
                   day: shown,
-                  chosen: chosen,
+                  chosenStarts: chosenStarts,
                   onChoose: onChoose,
                   onNextFree: (n) => onPage(n.date, day: n.date),
                 ),
@@ -599,14 +662,14 @@ class _Times extends StatelessWidget {
   const _Times({
     required this.options,
     required this.day,
-    required this.chosen,
+    required this.chosenStarts,
     required this.onChoose,
     required this.onNextFree,
   });
 
   final RescheduleOptions options;
   final PickerDay day;
-  final RescheduleSlot? chosen;
+  final Set<DateTime> chosenStarts;
   final ValueChanged<RescheduleSlot> onChoose;
   final ValueChanged<NextFreeDay> onNextFree;
 
@@ -667,7 +730,7 @@ class _Times extends StatelessWidget {
                       child: j < slots.length
                           ? _Slot(
                               slot: slots[j],
-                              chosen: chosen?.startsAt == slots[j].startsAt,
+                              chosen: chosenStarts.contains(slots[j].startsAt),
                               onChoose: onChoose,
                             )
                           : const SizedBox.shrink(),
@@ -713,11 +776,15 @@ class _Slot extends StatelessWidget {
 class _Footer extends StatelessWidget {
   const _Footer({
     required this.pendingLine,
+    required this.pickedLine,
     required this.button,
     required this.onSend,
   });
 
   final String pendingLine;
+
+  /// The times picked, when there are several.
+  final String? pickedLine;
   final String button;
   final VoidCallback? onSend;
 
@@ -765,6 +832,14 @@ class _Footer extends StatelessWidget {
               ],
             ),
           ),
+          if (pickedLine != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                pickedLine!,
+                style: HiCoachText.label.copyWith(color: c.ink),
+              ),
+            ),
           FilledButton(onPressed: onSend, child: Text(button)),
         ],
       ),

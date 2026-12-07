@@ -18,7 +18,7 @@ class CoachSeveralTimesApiTest < ActionDispatch::IntegrationTest
     reschedule = response.parsed_body["reschedule"]
     assert_equal "2026-12-13T09:00:00+08:00", reschedule["new_starts_at"]
     assert_equal [ "Sun 13 Dec, 9:00 am", "Wed 16 Dec, 7:00 am" ], reschedule["times"].map { _1["label"] }
-    assert_includes reschedule["lines"], "You offered 2 times: Sun 13 Dec, 9:00 am; Wed 16 Dec, 7:00 am. Lisa picks one."
+    assert_includes reschedule["lines"], "Lisa picks one of the 2 times you offered."
   end
 
   test "several times for a series change is 422 one_time_for_series; an unreadable time is 422 slot_not_offered" do

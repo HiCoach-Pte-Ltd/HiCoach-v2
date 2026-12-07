@@ -139,14 +139,16 @@ module Reschedules
       propose(:chloe_today, [ t("2026-12-13 09:00"), t("2026-12-16 07:00") ])
       details = Coach::LessonDetails.new(coach, lessons(:chloe_today).reload, now: now).call
       assert_equal [ "Sun 13 Dec, 9:00 am", "Wed 16 Dec, 7:00 am" ], details[:reschedule][:times].map { _1[:label] }
-      assert_includes details[:reschedule][:lines], "You offered 2 times: Sun 13 Dec, 9:00 am; Wed 16 Dec, 7:00 am. Lisa picks one."
+      assert_includes details[:reschedule][:lines], "Lisa picks one of the 2 times you offered."
     end
 
     test "a holiday over one of the times keeps the request; over all of them, declines it" do
-      r = alex_offers(t("2026-12-13 07:00"), t("2026-12-16 07:00"))
+      # Alex's lesson is on Sun 13 Dec; a holiday over that day cancels the lesson itself, so these
+      # holidays start the day after.
+      r = alex_offers(t("2026-12-14 07:00"), t("2026-12-16 07:00"))
       preview = Coach::HolidayPreview.new(coach, starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 16), now: now)
       assert_not_includes preview.send(:declined_requests), r
-      both = Coach::HolidayPreview.new(coach, starts_on: Date.new(2026, 12, 13), ends_on: Date.new(2026, 12, 16), now: now)
+      both = Coach::HolidayPreview.new(coach, starts_on: Date.new(2026, 12, 14), ends_on: Date.new(2026, 12, 16), now: now)
       assert_includes both.send(:declined_requests), r
     end
   end

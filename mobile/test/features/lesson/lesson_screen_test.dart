@@ -36,6 +36,30 @@ void waiting(Map<String, dynamic> j, {String by = 'coach'}) {
 }
 
 void main() {
+  testPhone('a waiting request with several times lists them all', (t) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        waiting(j);
+        (j['reschedule'] as Map)['times'] = [
+          {
+            'starts_at': '2026-12-13T09:00:00+08:00',
+            'ends_at': '2026-12-13T10:00:00+08:00',
+            'label': 'Sun 13 Dec, 9:00 am',
+          },
+          {
+            'starts_at': '2026-12-16T07:00:00+08:00',
+            'ends_at': '2026-12-16T08:00:00+08:00',
+            'label': 'Wed 16 Dec, 7:00 am',
+          },
+        ];
+      },
+    );
+    expect(find.text('TIMES YOU OFFERED'), findsOneWidget);
+    expect(find.textContaining('Sun 13 Dec, 9:00 am'), findsWidgets);
+    expect(find.textContaining('Wed 16 Dec, 7:00 am'), findsWidgets);
+  });
+
   testPhone("Chloe's lesson, as the Lesson-details board", (t) async {
     await pumpLesson(t);
     for (final s in [

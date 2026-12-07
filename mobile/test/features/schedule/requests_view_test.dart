@@ -234,6 +234,99 @@ void main() {
     );
   });
 
+  group('Alex Tan offers three times', () {
+    Map<String, dynamic> offered() {
+      final body = example('coach_requests');
+      final alex = (body['requests'] as List).cast<Map>().singleWhere(
+        (r) => r['id'] == alexRequest,
+      );
+      alex['times'] = [
+        {
+          'starts_at': '2026-12-13T07:00:00+08:00',
+          'ends_at': '2026-12-13T08:00:00+08:00',
+          'label': 'Sun 13 Dec, 7:00 am',
+          'free': true,
+          'line': null,
+        },
+        {
+          'starts_at': '2026-12-13T08:00:00+08:00',
+          'ends_at': '2026-12-13T09:00:00+08:00',
+          'label': 'Sun 13 Dec, 8:00 am',
+          'free': false,
+          'line': 'No longer free',
+        },
+        {
+          'starts_at': '2026-12-16T07:00:00+08:00',
+          'ends_at': '2026-12-16T08:00:00+08:00',
+          'label': 'Wed 16 Dec, 7:00 am',
+          'free': true,
+          'line': null,
+        },
+      ];
+      return body;
+    }
+
+    VoidCallback? accept(WidgetTester t) =>
+        t.widget<OutlinedButton>(buttonOn('Alex Tan', 'Accept')).onPressed;
+
+    testPhone('the card lists them; Accept waits for a pick', (t) async {
+      final app = scheduleApp(requests: offered());
+      await openRequests(t, app);
+      for (final s in [
+        'Pick one of the times Alex offered · 1 hr',
+        'Sun 13 Dec, 7:00 am',
+        'Sun 13 Dec, 8:00 am',
+        'No longer free',
+        'Wed 16 Dec, 7:00 am',
+      ]) {
+        expect(find.text(s), findsOneWidget, reason: s);
+      }
+      expect(accept(t), isNull);
+    });
+
+    testPhone('a time no longer free cannot be picked', (t) async {
+      final app = scheduleApp(requests: offered());
+      await openRequests(t, app);
+      await t.tap(find.text('Sun 13 Dec, 8:00 am'));
+      await t.pumpAndSettle();
+      expect(accept(t), isNull);
+    });
+
+    testPhone('Accept sends the time picked', (t) async {
+      final app = scheduleApp(
+        requests: offered(),
+        answerReply: (_) => answered({alexRequest}),
+      );
+      await openRequests(t, app);
+      await t.tap(find.text('Wed 16 Dec, 7:00 am'));
+      await t.pumpAndSettle();
+      expect(accept(t), isNotNull);
+      await t.tap(buttonOn('Alex Tan', 'Accept'));
+      await t.pumpAndSettle();
+      final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
+      expect(
+        post.path,
+        '/api/v1/coach/reschedule_requests/$alexRequest/accept',
+      );
+      expect(post.data, {'starts_at': '2026-12-16T07:00:00+08:00'});
+    });
+
+    testPhone('Decline needs no pick', (t) async {
+      final app = scheduleApp(
+        requests: offered(),
+        answerReply: (_) => answered({alexRequest}),
+      );
+      await openRequests(t, app);
+      await t.tap(buttonOn('Alex Tan', 'Decline'));
+      await t.pumpAndSettle();
+      final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
+      expect(
+        post.path,
+        '/api/v1/coach/reschedule_requests/$alexRequest/decline',
+      );
+    });
+  });
+
   testPhone('a held-time refusal shows the API message, then reloads', (
     t,
   ) async {

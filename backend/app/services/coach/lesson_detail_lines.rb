@@ -70,10 +70,9 @@ module Coach
       lines
     end
 
-    # "You offered 3 times: Tue 15 Dec, 6:00 pm; Wed 16 Dec, 6:00 pm; Thu 17 Dec, 6:00 pm. Lisa picks one."
+    # "Lisa picks one of the 3 times you offered." (the times themselves are in reschedule.times)
     def self.offered_line(request, payment)
-      times = request.times
-      "You offered #{times.size} times: #{times.map { Copy.day_time(_1.starts_at) }.join('; ')}. #{payment.payer_first_name} picks one."
+      "#{payment.payer_first_name} picks one of the #{request.times.size} times you offered."
     end
     private_class_method :offered_line
 

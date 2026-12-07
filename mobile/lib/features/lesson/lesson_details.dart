@@ -218,6 +218,7 @@ class RescheduleInfo {
     required this.status,
     required this.answeredAt,
     required this.lines,
+    this.times,
   });
 
   final String id;
@@ -235,6 +236,10 @@ class RescheduleInfo {
   /// What the request covers and what happens next, written by the backend.
   final List<String> lines;
 
+  /// Every time it offered, when it offered several (one lesson only); null
+  /// for one time.
+  final List<({DateTime startsAt, DateTime endsAt, String label})>? times;
+
   factory RescheduleInfo.fromJson(Map<String, dynamic> json) => RescheduleInfo(
     id: jsonString(json, 'id'),
     requestedBy: RescheduleBy.fromWire(jsonString(json, 'requested_by')),
@@ -249,6 +254,23 @@ class RescheduleInfo {
     status: RescheduleStatus.fromWire(jsonString(json, 'status')),
     answeredAt: jsonOptInstant(json, 'answered_at'),
     lines: jsonStrings(json, 'lines'),
+    times: switch (json['times']) {
+      null => null,
+      final List<dynamic> list => [
+        for (final t in list)
+          if (t is Map<String, dynamic>)
+            (
+              startsAt: jsonInstant(t, 'starts_at'),
+              endsAt: jsonInstant(t, 'ends_at'),
+              label: jsonString(t, 'label'),
+            )
+          else
+            throw FormatException('"times" entries must be objects, got $t'),
+      ],
+      final other => throw FormatException(
+        '"times" must be a list or null, got $other',
+      ),
+    },
   );
 }
 

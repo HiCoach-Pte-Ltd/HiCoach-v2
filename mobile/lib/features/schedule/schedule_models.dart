@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
+import '../lesson/reschedule_options.dart' show sgWire;
 
 /// A holiday, whole: both dates are midnight UTC of the Singapore date (read
 /// year, month and day directly).
@@ -101,6 +102,7 @@ class CoachRequest {
     required this.studentNote,
     required this.series,
     required this.alsoRequestedBy,
+    this.times,
   });
 
   /// What the request is answered by: the lesson id (booking), the series id
@@ -114,6 +116,10 @@ class CoachRequest {
 
   /// Names of other learners waiting for an overlapping time.
   final List<String> alsoRequestedBy;
+
+  /// The times a reschedule request offers when it offers several (the coach
+  /// picks one); null for one time and for every other kind.
+  final List<OfferedTime>? times;
 
   factory CoachRequest.fromJson(Map<String, dynamic> json) {
     final lesson = json['lesson'];
@@ -138,11 +144,55 @@ class CoachRequest {
           ? null
           : LessonSeries.fromJson(series as Map<String, dynamic>),
       alsoRequestedBy: List<String>.from(also),
+      times: switch (json['times']) {
+        null => null,
+        final List<dynamic> list => [
+          for (final t in list)
+            if (t is Map<String, dynamic>)
+              OfferedTime.fromJson(t)
+            else
+              throw FormatException('"times" entries must be objects, got $t'),
+        ],
+        final other => throw FormatException(
+          '"times" must be a list or null, got $other',
+        ),
+      },
     );
   }
 
   static List<CoachRequest> listFromJson(Map<String, dynamic> json) =>
       _list(json, 'requests', CoachRequest.fromJson);
+}
+
+/// One of the times a reschedule request offers. [free] is false, with [line]
+/// "No longer free", for one that can't be picked any more.
+class OfferedTime {
+  const OfferedTime({
+    required this.startsAt,
+    required this.endsAt,
+    required this.label,
+    required this.free,
+    required this.line,
+  });
+
+  final DateTime startsAt;
+  final DateTime endsAt;
+
+  /// "Sun 13 Dec, 7:00 am".
+  final String label;
+  final bool free;
+  final String? line;
+
+  /// The time as the API takes it back.
+  String get startsAtWire => sgWire(startsAt);
+
+  factory OfferedTime.fromJson(Map<String, dynamic> json) => OfferedTime(
+    startsAt: _instant(json, 'starts_at'),
+    endsAt: _instant(json, 'ends_at'),
+    label: _string(json, 'label'),
+    free: _bool(json, 'free'),
+    line: _optString(json, 'line'),
+  );
 }
 
 /// The answer to accepting or declining a request: the Requests screen as it

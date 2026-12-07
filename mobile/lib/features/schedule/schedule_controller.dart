@@ -46,9 +46,11 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
   /// answer's, the Schedule tab badge takes the answer's count and the
   /// schedule is read again (an accepted lesson appears in it). On an error
   /// the list is read again.
+  /// [startsAt]: the time picked, for a reschedule request offering several.
   Future<AnswerResult> answer(
     CoachRequest request, {
     required bool accept,
+    OfferedTime? startsAt,
   }) async {
     final folder = switch (request.kind) {
       CoachRequestKind.booking => 'bookings',
@@ -59,7 +61,12 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .post('/api/v1/coach/$folder/${request.id}/$verb');
+          .post(
+            '/api/v1/coach/$folder/${request.id}/$verb',
+            body: accept && startsAt != null
+                ? {'starts_at': startsAt.startsAtWire}
+                : null,
+          );
       final result = RequestAnswer.fromJson(json);
       if (ref.mounted) {
         state = AsyncData(result.requests);

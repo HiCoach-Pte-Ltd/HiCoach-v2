@@ -33,14 +33,22 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
   /// so a double tap sends once.
   bool _sending = false;
 
+  /// The time picked on each request that offers several, by request id.
+  final Map<String, OfferedTime> _picked = {};
+
   Future<void> _answer(CoachRequest request, {required bool accept}) async {
     if (_sending) return;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
     final result = await ref
         .read(requestsProvider.notifier)
-        .answer(request, accept: accept);
-    if (mounted) setState(() => _sending = false);
+        .answer(request, accept: accept, startsAt: _picked[request.id]);
+    if (mounted) {
+      setState(() {
+        _sending = false;
+        _picked.remove(request.id);
+      });
+    }
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(result.message)));
@@ -73,6 +81,8 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
               key: ValueKey(requests[i].id),
               request: requests[i],
               sending: _sending,
+              picked: _picked[requests[i].id],
+              onPick: (t) => setState(() => _picked[requests[i].id] = t),
               onAnswer: (accept) => _answer(requests[i], accept: accept),
             ),
           ],
@@ -88,11 +98,17 @@ class _RequestCard extends StatelessWidget {
     super.key,
     required this.request,
     required this.sending,
+    required this.picked,
+    required this.onPick,
     required this.onAnswer,
   });
 
   final CoachRequest request;
   final bool sending;
+
+  /// The time picked, when the request offers several; null until one is.
+  final OfferedTime? picked;
+  final ValueChanged<OfferedTime> onPick;
   final void Function(bool accept) onAnswer;
 
   String get _ariaKind => switch (request.kind) {
@@ -196,7 +212,28 @@ class _RequestCard extends StatelessWidget {
                       '$length',
                 ),
               if (place != null) _Line(icon: Icons.place_outlined, text: place),
-              if (reschedule != null) ...[
+              if (reschedule != null && request.times != null) ...[
+                _Times(
+                  booked: '${SgFormat.day(start)}, ${SgFormat.time(start)}',
+                  fresh: null,
+                ),
+                Text(
+                  'Pick one of the times ${_firstName(lesson.learnerName)} '
+                  'offered · $length',
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
+                for (final t in request.times!)
+                  _TimeOption(
+                    time: t,
+                    selected: picked?.startsAt == t.startsAt,
+                    enabled: !sending,
+                    onPick: () => onPick(t),
+                  ),
+                Text(
+                  'The ${SgFormat.time(start)} lesson stands unless you accept.',
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
+              ] else if (reschedule != null) ...[
                 _Times(
                   booked: '${SgFormat.day(start)}, ${SgFormat.time(start)}',
                   fresh: () {
@@ -261,7 +298,10 @@ class _RequestCard extends StatelessWidget {
                     flex: 16,
                     child: _AnswerButton(
                       sending: sending,
-                      onPressed: () => onAnswer(true),
+                      // A request offering several times waits for a pick.
+                      onPressed: request.times != null && picked == null
+                          ? null
+                          : () => onAnswer(true),
                       label: series == null
                           ? 'Accept'
                           : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
@@ -303,12 +343,94 @@ class _Line extends StatelessWidget {
   }
 }
 
-/// "Booked" (struck through) and "New time".
+/// One time a reschedule request offers, to pick before accepting. One that
+/// can't be picked any more says so ("No longer free") and takes no tap.
+class _TimeOption extends StatelessWidget {
+  const _TimeOption({
+    required this.time,
+    required this.selected,
+    required this.enabled,
+    required this.onPick,
+  });
+
+  final OfferedTime time;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final free = time.free;
+    final radius = BorderRadius.circular(HiCoachShape.radiusMd);
+    final row = Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space12,
+        vertical: HiCoachShape.space8,
+      ),
+      decoration: BoxDecoration(
+        color: selected ? c.emerald50 : c.paper,
+        border: Border.all(color: selected ? c.emerald700 : c.line),
+        borderRadius: radius,
+      ),
+      child: Row(
+        spacing: HiCoachShape.space8,
+        children: [
+          ExcludeSemantics(
+            child: Icon(
+              selected ? Icons.radio_button_checked : Icons.radio_button_off,
+              size: 20,
+              color: !free
+                  ? c.grey2
+                  : selected
+                  ? c.emerald700
+                  : c.grey,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              time.label,
+              style: HiCoachText.label.copyWith(
+                color: free ? c.ink : c.grey,
+                fontWeight: selected ? FontWeight.w600 : null,
+                decoration: free ? null : TextDecoration.lineThrough,
+              ),
+            ),
+          ),
+          if (time.line != null)
+            Text(
+              time.line!,
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+        ],
+      ),
+    );
+    return Semantics(
+      button: free,
+      selected: selected,
+      enabled: free && enabled,
+      label: time.line == null ? time.label : '${time.label}, ${time.line}',
+      excludeSemantics: true,
+      // A time that takes no tap still keeps it from the card behind it,
+      // which opens the lesson.
+      child: GestureDetector(
+        key: ValueKey('offered-${time.startsAtWire}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: free && enabled ? onPick : () {},
+        child: row,
+      ),
+    );
+  }
+}
+
+/// "Booked" (struck through) and "New time" (none when the coach picks one of
+/// several).
 class _Times extends StatelessWidget {
   const _Times({required this.booked, required this.fresh});
 
   final String booked;
-  final String fresh;
+  final String? fresh;
 
   @override
   Widget build(BuildContext context) {
@@ -334,21 +456,22 @@ class _Times extends StatelessWidget {
             ),
           ],
         ),
-        TableRow(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(right: HiCoachShape.space12),
-              child: Text('New time', style: caption),
-            ),
-            Text(
-              fresh,
-              style: HiCoachText.label.copyWith(
-                color: c.ink,
-                fontWeight: FontWeight.w600,
+        if (fresh case final fresh?)
+          TableRow(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: HiCoachShape.space12),
+                child: Text('New time', style: caption),
               ),
-            ),
-          ],
-        ),
+              Text(
+                fresh,
+                style: HiCoachText.label.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -367,7 +490,9 @@ class _AnswerButton extends StatelessWidget {
   final String label;
   final bool accept;
   final bool sending;
-  final VoidCallback onPressed;
+
+  /// Null keeps the button off (a time still to pick).
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -386,7 +511,7 @@ class _AnswerButton extends StatelessWidget {
     );
     // A button that is off has no tap of its own, so the tap would fall
     // through to the card and open the lesson: absorb it.
-    return sending
+    return sending || onPressed == null
         ? GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {},
