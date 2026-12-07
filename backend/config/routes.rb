@@ -46,6 +46,12 @@ Rails.application.routes.draw do
         resources :lesson_links, only: :create, format: false do
           get :check, on: :collection
         end
+        resources :group_classes, only: %i[index create show], format: false do
+          collection do
+            get :defaults
+            get :check
+          end
+        end
         resource :booking_page, only: %i[show update], format: false
         resources :invited_students, only: %i[index create destroy], format: false do
           post :sent, on: :member

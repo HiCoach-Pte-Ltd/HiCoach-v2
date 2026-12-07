@@ -1,0 +1,44 @@
+# A class several students join through one link (spec, "Group classes", answers of 8 Dec 2026):
+# anyone with the link can join while there is space, and each student confirms separately. The
+# coach's time is held only once one student has joined. rates is the coach's hourly rate per
+# student by class size (GroupClasses::Rates), with a rate for every size from min_students to
+# capacity.
+class GroupClass < ApplicationRecord
+  include LinkCode
+
+  # How many students a class can take.
+  CAPACITIES = (2..30)
+  STATUSES = %w[open cancelled].freeze
+
+  belongs_to :coach_profile
+  belongs_to :sport
+  has_many :places, class_name: "GroupClassPlace", dependent: :destroy
+
+  validates :starts_at, :ends_at, :location_name, presence: true
+  validates :capacity, inclusion: { in: CAPACITIES }
+  validates :min_students, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
+  validates :status, inclusion: { in: STATUSES }
+  validate :minimum_fits, :ends_after_it_starts
+
+  def url = WebAddress.url("g/#{display_code}")
+
+  # The class's own title, or "Tennis group class".
+  def shown_title = title.presence || "#{sport.name} group class"
+
+  def duration_minutes = ((ends_at - starts_at) / 60).round
+
+  # How many students have joined.
+  def joined = places.confirmed.count
+
+  def rate_card = GroupClasses::Rates.new(rates)
+
+  private
+
+  def minimum_fits
+    errors.add(:min_students, "can't be more than the class takes") if min_students && capacity && min_students > capacity
+  end
+
+  def ends_after_it_starts
+    errors.add(:ends_at, "must be after the start") if starts_at && ends_at && ends_at <= starts_at
+  end
+end

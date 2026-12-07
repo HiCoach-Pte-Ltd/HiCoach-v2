@@ -1,0 +1,176 @@
+require "test_helper"
+
+# The coach's group class endpoints (spec, "Group classes", answers of 8 Dec 2026), end to end.
+class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
+  def coach = coach_profiles(:daniel)
+  def error_code = response.parsed_body.dig("error", "code")
+  def at_sample_time(&) = travel_to(t("2026-12-12 08:45"), &)
+
+  setup do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+  end
+
+  # A 90-minute class on Wed 16 Dec for up to 4, needing 2: S$100 for one, S$60 each for two, S$50
+  # each for three, S$55 each for four.
+  def class_body(**overrides)
+    { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, location_name: "Kallang Tennis Centre",
+      capacity: 4, min_students: 2, title: "Beginners' clinic", description: "Grips, rallying and serving.",
+      prerequisite: "Bring a racket.",
+      rates: [ { students: 1, hourly_rate_cents: 10_000 }, { students: 2, hourly_rate_cents: 6000 },
+               { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }.merge(overrides)
+  end
+
+  def create_class(**overrides)
+    at_sample_time { post "/api/v1/coach/group_classes", params: class_body(**overrides), headers: auth(:daniel), as: :json }
+  end
+
+  test "creating a class answers 201 with its details, each size's price and what to share" do
+    create_class
+    assert_response :created
+    assert_matches_example "coach_group_class.json", response.parsed_body
+    body = response.parsed_body["group_class"]
+    assert_equal [ "Beginners' clinic", "Tennis", "2026-12-16T08:00:00+08:00", "2026-12-16T09:30:00+08:00", "open" ],
+                 body.values_at("title", "sport_name", "starts_at", "ends_at", "status")
+    assert_equal [ 4, 2, 0, "0 of 4 joined" ], body.values_at("capacity", "min_students", "joined", "joined_line")
+    assert_equal [ "Other students can still book this time until the first student joins.",
+                   "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is charged." ],
+                 body["lines"]
+    assert_equal [ [ "2 students", "S$60", "S$90" ], [ "3 students", "S$50", "S$75" ], [ "4 students", "S$55", "S$82.50" ] ],
+                 body["rates"].map { _1.values_at("label", "hourly_rate", "price") }
+    assert_equal [ [ 2, 6000, 9000 ], [ 3, 5000, 7500 ], [ 4, 5500, 8250 ] ],
+                 body["rates"].map { _1.values_at("students", "hourly_rate_cents", "price_cents") }
+
+    link = body["link"]
+    assert_match %r{\Ahttps://hicoach\.app/g/[0-9A-Z]{5}-[0-9A-Z]{5}\z}, link["url"]
+    assert_equal "Beginners' clinic with Daniel Reyes", link["heading"]
+    assert_equal "Hi, I'm running a group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis Centre, " \
+                 "for up to 4 students. See the details and join here: #{link['shown']}", link["message"]
+
+    group_class = GroupClass.find(body["id"])
+    assert_equal({ "1" => 10_000, "2" => 6000, "3" => 5000, "4" => 5500 }, group_class.rates)
+    assert_equal group_class, GroupClass.find_by_code(link["code"].downcase)
+  end
+
+  test "left unsaid: the title is the sport's, one student is enough, and the class takes the largest size with a rate" do
+    create_class(title: nil, min_students: nil, capacity: nil,
+                 rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 }, { students: 3, hourly_rate_cents: 4500 } ])
+    assert_response :created
+    body = response.parsed_body["group_class"]
+    assert_equal [ "Tennis group class", 1, 3 ], body.values_at("title", "min_students", "capacity")
+    assert_equal [ "Other students can still book this time until the first student joins." ], body["lines"]
+    assert_equal [ "1 student", "2 students", "3 students" ], body["rates"].pluck("label")
+    assert body.dig("link", "message").start_with?("Hi, I'm running a tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis Centre")
+  end
+
+  test "the class's details and the list of classes show it, and count who has joined" do
+    create_class
+    id = response.parsed_body.dig("group_class", "id")
+    GroupClassPlace.create!(group_class_id: id, learner: learners(:chloe), payer: users(:lisa))
+
+    at_sample_time { get "/api/v1/coach/group_classes/#{id}", headers: auth(:daniel) }
+    assert_response :ok
+    body = response.parsed_body["group_class"]
+    assert_equal [ 1, "1 of 4 joined" ], body.values_at("joined", "joined_line")
+    assert_equal 1, body["lines"].size
+
+    at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
+    assert_response :ok
+    assert_equal [ id ], response.parsed_body["group_classes"].pluck("id")
+
+    travel_to(t("2026-12-16 09:30")) { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
+    assert_equal [], response.parsed_body["group_classes"]
+  end
+
+  test "another coach's class, or an id that is no class, is not found" do
+    create_class
+    id = response.parsed_body.dig("group_class", "id")
+    at_sample_time { get "/api/v1/coach/group_classes/#{id}", headers: auth(:other_coach) }
+    assert_response :not_found
+    at_sample_time { get "/api/v1/coach/group_classes/#{SecureRandom.uuid}", headers: auth(:daniel) }
+    assert_response :not_found
+  end
+
+  test "a new class starts with the sport's rate for one student, then with the last class's rates and size" do
+    at_sample_time { get "/api/v1/coach/group_classes/defaults", headers: auth(:daniel) }
+    assert_response :ok
+    assert_equal({ "sport_id" => sports(:tennis).id, "capacity" => nil, "min_students" => 1,
+                   "rates" => [ { "students" => 1, "hourly_rate_cents" => 8000 } ] }, response.parsed_body)
+
+    create_class
+    at_sample_time { get "/api/v1/coach/group_classes/defaults", params: { sport_id: sports(:tennis).id }, headers: auth(:daniel) }
+    assert_response :ok
+    body = response.parsed_body
+    assert_equal [ 4, 2 ], body.values_at("capacity", "min_students")
+    assert_equal [ [ 1, 10_000 ], [ 2, 6000 ], [ 3, 5000 ], [ 4, 5500 ] ], body["rates"].map { _1.values_at("students", "hourly_rate_cents") }
+
+    at_sample_time { get "/api/v1/coach/group_classes/defaults", params: { sport_id: SecureRandom.uuid }, headers: auth(:daniel) }
+    assert_response :unprocessable_entity
+    assert_equal "link_sport", error_code
+  end
+
+  test "checking a time answers what stops it and what only warns" do
+    at_sample_time do
+      get "/api/v1/coach/group_classes/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90 }, headers: auth(:daniel)
+    end
+    assert_response :ok
+    assert_equal({ "refusal" => nil, "warnings" => [] }, response.parsed_body)
+
+    at_sample_time do
+      get "/api/v1/coach/group_classes/check", params: { starts_at: "2026-12-16T13:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
+    end
+    assert_equal [ "Outside your weekly hours." ], response.parsed_body["warnings"]
+
+    at_sample_time do
+      get "/api/v1/coach/group_classes/check", params: { starts_at: lessons(:chloe_today).starts_at.iso8601, duration_minutes: 60 },
+                                               headers: auth(:daniel)
+    end
+    assert_response :ok
+    assert_equal "time_taken", response.parsed_body.dig("refusal", "code")
+
+    at_sample_time do
+      get "/api/v1/coach/group_classes/check", params: { starts_at: "2026-12-16T08:15:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
+    end
+    assert_response :unprocessable_entity
+    assert_equal "link_time", error_code
+  end
+
+  test "a class for a time a confirmed lesson takes is refused with 409, and nothing is made" do
+    create_class(starts_at: lessons(:chloe_today).starts_at.iso8601, duration_minutes: 60)
+    assert_response :conflict
+    assert_equal "time_taken", error_code
+    assert_equal 0, GroupClass.count
+  end
+
+  test "what isn't allowed is refused with 422 and the sentence to show" do
+    { { location_name: " " } => "class_place",
+      { capacity: 1 } => "class_capacity",
+      { capacity: 31 } => "class_capacity",
+      { min_students: 5 } => "class_minimum",
+      { capacity: 5 } => "class_rates",
+      { min_students: 0 } => "class_minimum",
+      { rates: [] } => "class_rates",
+      { rates: nil } => "class_rates",
+      { rates: [ { students: 3, hourly_rate_cents: 5000 } ] } => "class_rates",
+      { rates: [ { students: 2, hourly_rate_cents: 103 } ] } => "class_rates",
+      { rates: [ { students: 2, hourly_rate_cents: 100_001 } ] } => "class_rates",
+      { rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 2, hourly_rate_cents: 5000 } ] } => "class_rates",
+      { rates: [ { students: 31, hourly_rate_cents: 6000 }, { students: 2, hourly_rate_cents: 5000 } ] } => "class_rates",
+      { description: "a" * 601 } => "class_text",
+      { title: "a" * 61 } => "class_text",
+      { duration_minutes: 45 } => "link_length",
+      { starts_at: "2026-12-12T08:00:00+08:00" } => "link_time" }.each do |change, code|
+      create_class(**change)
+      assert_response :unprocessable_entity, "#{change.inspect} should be refused"
+      assert_equal [ code, Copy.refusal(code) ], [ error_code, response.parsed_body.dig("error", "message") ], change.inspect
+    end
+    assert_equal 0, GroupClass.count
+  end
+
+  test "a rate for a bigger class than this one takes is kept and not shown" do
+    create_class(capacity: 3, rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 },
+                                       { students: 5, hourly_rate_cents: 4000 } ])
+    assert_response :created
+    assert_equal [ "2 students", "3 students" ], response.parsed_body.dig("group_class", "rates").pluck("label")
+    assert_equal %w[2 3 5], GroupClass.sole.rates.keys
+  end
+end

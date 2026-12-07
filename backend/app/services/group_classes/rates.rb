@@ -1,0 +1,67 @@
+module GroupClasses
+  # The coach's hourly rate per student by how many are in the class (spec, "Group classes", answers
+  # of 8 Dec 2026): S$100 for one, S$60 each for two, S$50 each for three. The largest size with a
+  # rate is the most a class takes, and a class needs a rate for every size it can run at.
+  # Kept on the class as {"1" => 10000, "2" => 6000}.
+  class Rates
+    RATE_CENTS = (Fees::MINIMUM_CHARGE_CENTS..CoachSport::MAX_RATE_CENTS)
+    SIZES = (1..GroupClass::CAPACITIES.max)
+
+    # From a request: [{students: 2, hourly_rate_cents: 6000}, ...]. Raises Requests::Refused
+    # (class_rates) unless every row is a class size from 1 to 30 with a rate from S$1.04 to S$1,000
+    # and no size is there twice.
+    def self.read(given)
+      rows = given.is_a?(Array) ? given : []
+      by_size = rows.filter_map { |row| [ whole(row[:students]), whole(row[:hourly_rate_cents]) ] if row.respond_to?(:key?) }.to_h
+      fine = rows.any? && by_size.size == rows.size &&
+             by_size.all? { |size, cents| size && SIZES.cover?(size) && cents && RATE_CENTS.cover?(cents) }
+      refuse unless fine
+
+      new(by_size)
+    end
+
+    def self.refuse
+      raise Requests::Refused.new("class_rates", Copy.refusal("class_rates"))
+    end
+
+    def self.whole(value)
+      value.is_a?(Integer) ? value : Integer(value.to_s, 10, exception: false)
+    end
+    private_class_method :whole
+
+    # by_size: {1 => 10000} or, as stored, {"1" => 10000}.
+    def initialize(by_size)
+      @by_size = by_size.transform_keys(&:to_i).sort.to_h
+    end
+
+    # As stored on the class.
+    def to_h = @by_size.transform_keys(&:to_s)
+
+    # As the coach typed them: [{students: 1, hourly_rate_cents: 10000}, ...].
+    def typed = @by_size.map { |students, cents| { students: students, hourly_rate_cents: cents } }
+
+    # The largest class size with a rate: the most a class can take.
+    def largest = @by_size.keys.last
+
+    # Raises Requests::Refused (class_rates) unless every size the class can run at has a rate.
+    def refuse_unless_set!(from:, up_to:)
+      self.class.refuse unless (from..up_to).all? { @by_size.key?(_1) }
+    end
+
+    # The hourly rate each student pays in a class of this many.
+    def for(students) = @by_size.fetch(students)
+
+    # What each student pays by class size, for the sizes the class can run at:
+    #   { students: 4, label: "4 students", hourly_rate_cents: 5500, hourly_rate: "S$55",
+    #     price_cents: 8250, price: "S$82.50" }
+    # price is one student's price for a class of this length.
+    def rows(from:, up_to:, minutes:)
+      (from..up_to).map do |students|
+        cents = self.for(students)
+        price_cents = Lesson.price_cents_for(cents, minutes)
+        { students: students, label: students == 1 ? "1 student" : "#{students} students", hourly_rate_cents: cents,
+          hourly_rate: Copy.money(cents), price_cents: price_cents, price: Copy.money(price_cents) }
+      end
+    end
+  end
+end

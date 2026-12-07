@@ -52,6 +52,13 @@ module Copy
     "link_student" => "Pick one of your students, or New student.",
     "link_place" => "Type the place, or leave it to the student.",
     "link_court" => "Choose who books the court.",
+    # Creating a group class
+    "class_capacity" => "Set how many students the class takes, from 2 to 30.",
+    "class_minimum" => "Set the fewest students the class needs, from 1 to the number it takes.",
+    "class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from the fewest students " \
+                     "the class needs to the most it takes.",
+    "class_place" => "Type where the class is.",
+    "class_text" => "Keep the title to 60 characters, the place to 120, the description to 600 and the prerequisite to 300.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
     "calendar_busy" => "Your Google Calendar is busy then.",
