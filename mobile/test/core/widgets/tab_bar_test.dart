@@ -60,6 +60,24 @@ void main() {
     expect(find.bySemanticsLabel('Messages, 3 unread'), findsOneWidget);
   });
 
+  // The badge filled the whole tab's width on a phone (7 Dec 2026).
+  testWidgets('a badge is a small pill, not the width of the tab', (t) async {
+    await t.pumpWidget(
+      wrap(
+        HcTabBar(
+          currentIndex: 0,
+          onSelected: (_) {},
+          requestsWaiting: 3,
+          unreadMessages: 12,
+        ),
+      ),
+    );
+    for (final badge in find.byKey(const ValueKey('hc-tab-badge')).evaluate()) {
+      expect(badge.size!.width, lessThan(40));
+    }
+    expect(find.byKey(const ValueKey('hc-tab-badge')), findsNWidgets(2));
+  });
+
   testWidgets('no badge at zero', (t) async {
     await t.pumpWidget(wrap(HcTabBar(currentIndex: 0, onSelected: (_) {})));
     expect(find.text('0'), findsNothing);

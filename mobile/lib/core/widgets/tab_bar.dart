@@ -175,7 +175,6 @@ class _Tab extends StatelessWidget {
                         minHeight: 20,
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 3),
-                      alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: c.emerald500,
                         border: Border.all(color: c.paper, width: 2),
@@ -183,10 +182,17 @@ class _Tab extends StatelessWidget {
                           HiCoachShape.radiusPill,
                         ),
                       ),
-                      child: Text(
-                        '$badge',
-                        textAlign: TextAlign.center,
-                        style: HiCoachText.badge.copyWith(color: c.ink),
+                      // Width and height factors keep the pill to its number:
+                      // a Container's own alignment would stretch it to the
+                      // whole tab.
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          '$badge',
+                          textAlign: TextAlign.center,
+                          style: HiCoachText.badge.copyWith(color: c.ink),
+                        ),
                       ),
                     ),
                   ),

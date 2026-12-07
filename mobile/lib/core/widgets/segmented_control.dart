@@ -107,14 +107,21 @@ class _Segment extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: HiCoachShape.space4,
             children: [
-              Text(
-                segment.label,
-                textAlign: TextAlign.center,
-                style: HiCoachText.label.copyWith(
-                  color: !segment.enabled
-                      ? c.grey2
-                      : (selected || pressed ? c.ink : c.grey),
-                  fontWeight: FontWeight.w600,
+              // A label never breaks mid-word; on a narrow phone it shrinks a
+              // little instead ("Completed" in four segments).
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  segment.label,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: HiCoachText.label.copyWith(
+                    color: !segment.enabled
+                        ? c.grey2
+                        : (selected || pressed ? c.ink : c.grey),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               if (segment.count != null)
@@ -124,16 +131,23 @@ class _Segment extends StatelessWidget {
                     minHeight: 20,
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: c.emerald500,
                     borderRadius: BorderRadius.circular(
                       HiCoachShape.radiusPill,
                     ),
                   ),
-                  child: Text(
-                    '${segment.count}',
-                    style: HiCoachText.badge.copyWith(color: c.ink, height: 1),
+                  // Sized to the number, as the tab bar's badge.
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(
+                      '${segment.count}',
+                      style: HiCoachText.badge.copyWith(
+                        color: c.ink,
+                        height: 1,
+                      ),
+                    ),
                   ),
                 ),
             ],
