@@ -186,6 +186,30 @@ Map<String, dynamic> sentBody(TestApp app, String method, String path) =>
     app.requestsTo(method, path).single.data as Map<String, dynamic>;
 
 void main() {
+  group('the New lesson button', () {
+    testPhone('floats on Home and opens New lesson', (t) async {
+      final app = linksApp();
+      await app.pump(t);
+      expect(find.text('Morning, Daniel'), findsOneWidget);
+      await t.tap(find.widgetWithText(FloatingActionButton, 'New lesson'));
+      await t.pumpAndSettle();
+      expect(find.text('Send a lesson link'), findsOneWidget);
+    });
+
+    testPhone('floats on Schedule too; Back goes back to Schedule', (t) async {
+      final app = linksApp();
+      await app.pump(t);
+      await t.tap(find.text('Schedule'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FloatingActionButton, 'New lesson'));
+      await t.pumpAndSettle();
+      expect(find.text('Send a lesson link'), findsOneWidget);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text('Schedule'), findsNWidgets(2)); // title and tab
+    });
+  });
+
   group('New lesson', () {
     testPhone('sends the link and opens Share the link', (t) async {
       final sharing = FakeSharing();

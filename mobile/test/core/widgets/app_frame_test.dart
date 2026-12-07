@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/app_frame.dart';
-import 'package:material_ui/material_ui.dart' show Size, ValueKey;
+import 'package:material_ui/material_ui.dart'
+    show FilledButton, FloatingActionButton, OutlinedButton, Size, ValueKey;
 
 import '../../features/home/home_screen_test.dart' show appWith, home;
 import '../../support/fake_api.dart';
@@ -68,6 +69,22 @@ void main() {
     await appWith(home()).pump(t);
     expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
     expect(find.byKey(const ValueKey('hc-tab-badge')), findsOneWidget);
+    // And the floating New lesson button.
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+  });
+
+  testWidgets('on a computer New lesson is in the menu, not floating', (
+    t,
+  ) async {
+    await window(t, 1280);
+    await appWith(home()).pump(t);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'New lesson'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Invite'), findsOneWidget);
+    await t.tap(find.text('New lesson'));
+    await t.pumpAndSettle();
+    expect(t.getSize(find.byKey(const ValueKey('wide-main'))).width, 560);
+    expect(find.byKey(const ValueKey('side-menu-0')), findsOneWidget);
   });
 
   testWidgets('sign-in has no menu, even on a computer', (t) async {

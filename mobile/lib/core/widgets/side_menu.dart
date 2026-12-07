@@ -8,13 +8,14 @@ import 'pressable.dart';
 import 'tab_bar.dart';
 
 /// The coach app's main navigation on a computer: the bottom tabs as a dark
-/// menu down the left side, with Invite at the bottom (docs/requirements.md,
-/// "Coach in the browser").
+/// menu down the left side, with New lesson and Invite at the bottom
+/// (docs/requirements.md, "Coach in the browser").
 class HcSideMenu extends StatelessWidget {
   const HcSideMenu({
     super.key,
     required this.currentIndex,
     required this.onSelected,
+    required this.onNewLesson,
     required this.onInvite,
     this.requestsWaiting = 0,
     this.unreadMessages = 0,
@@ -25,6 +26,7 @@ class HcSideMenu extends StatelessWidget {
   /// The tab shown as current; null when none is.
   final int? currentIndex;
   final ValueChanged<int> onSelected;
+  final VoidCallback onNewLesson;
   final VoidCallback onInvite;
   final int requestsWaiting;
   final int unreadMessages;
@@ -84,11 +86,25 @@ class HcSideMenu extends StatelessWidget {
                 ],
                 const Spacer(),
                 FilledButton.icon(
+                  onPressed: onNewLesson,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('New lesson'),
+                  style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    textStyle: HiCoachText.label.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: HiCoachShape.space8),
+                OutlinedButton.icon(
                   onPressed: onInvite,
                   icon: const Icon(Icons.person_add_alt_outlined, size: 18),
                   label: const Text('Invite'),
-                  style: FilledButton.styleFrom(
+                  style: OutlinedButton.styleFrom(
                     shape: const StadiumBorder(),
+                    foregroundColor: c.paper,
+                    side: BorderSide(color: c.lineDark),
                     textStyle: HiCoachText.label.copyWith(
                       fontWeight: FontWeight.w600,
                     ),

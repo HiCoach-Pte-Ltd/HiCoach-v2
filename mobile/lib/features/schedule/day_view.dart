@@ -10,6 +10,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
 import 'schedule_models.dart';
 import 'week_view.dart';
@@ -54,7 +55,7 @@ class DayView extends StatelessWidget {
         HiCoachShape.space20,
         0,
         HiCoachShape.space20,
-        HiCoachShape.space20,
+        HiCoachShape.space20 + NewLessonButton.clearance,
       ),
       children: [
         _Strip(
