@@ -7,6 +7,12 @@ module Copy
   REFUSALS = {
     "invalid_date" => "That date isn't one of the series' weeks.",
     "invalid_reason" => "That isn't a reason a lesson can be cancelled for.",
+    # invalid_reason, for Weather
+    "weather_all_later" => "Weather cancels one lesson, not a series. Pick another reason, or cancel this lesson only.",
+    "weather_too_early" => "A lesson can be cancelled for weather from 2 hours before it starts.",
+    "reason_needed" => "Type the reason, so your student and HiCoach know why.",
+    # reason_needed, for a reason that is too long
+    "reason_too_long" => "Keep the reason to 300 characters.",
     "not_waiting" => "That request isn't waiting for an answer any more.",
     "on_holiday" => "You're on holiday at that time.",
     "time_taken" => "You already have a lesson at that time.",
@@ -100,6 +106,14 @@ module Copy
   # 1 (Monday) to 7 (Sunday) -> "Mon" ... "Sun".
   def self.weekday_short(weekday)
     WEEKDAY_NAMES.fetch(weekday - 1).first(3)
+  end
+
+  # How a line that names several people says each one: by first name, or by full name for people who
+  # share a first name (spec, 7 Dec 2026): { "Sarah Koh" => "Sarah Koh", "Sarah Chen" => "Sarah Chen",
+  # "Lisa Moh" => "Lisa" }.
+  def self.line_names(full_names)
+    shared = full_names.uniq.group_by { first_name(_1) }.select { |_, names| names.size > 1 }.keys
+    full_names.uniq.to_h { [ _1, shared.include?(first_name(_1)) ? _1 : first_name(_1) ] }
   end
 
   def self.first_name(name)

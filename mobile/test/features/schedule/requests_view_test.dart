@@ -185,6 +185,25 @@ void main() {
     );
   });
 
+  testPhone('Decline names the parent when a parent pays', (t) async {
+    final body = example('coach_requests');
+    (((body['requests'] as List).first as Map<String, dynamic>)['lesson']
+          as Map<String, dynamic>)
+      ..['learner_name'] = 'Chloe'
+      ..['payer_name'] = 'Lisa Moh';
+    final app = scheduleApp(
+      requests: body,
+      answerReply: (_) => answered({james}),
+    );
+    await openRequests(t, app);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
+    await t.pumpAndSettle();
+    expect(
+      find.text('Declined. Lisa Moh is told and shown your other open times.'),
+      findsOneWidget,
+    );
+  });
+
   testPhone("Decline on Alex Tan's reschedule posts to reschedule_requests", (
     t,
   ) async {

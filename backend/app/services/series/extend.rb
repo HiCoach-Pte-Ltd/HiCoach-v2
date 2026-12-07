@@ -1,7 +1,7 @@
 module Series
   # Series lessons are created 4 weeks ahead: every occurrence of an active series starting before
   # 00:00 Singapore time on today + 28 days exists as a lesson or a skipped week. A week with no
-  # lesson is skipped when a coach holiday covers it (holiday), when a student holiday of the learner
+  # lesson is skipped when a coach holiday overlaps it at all (holiday), when a student holiday of the learner
   # covers it (student_holiday: the student's own, or one this coach set), or when a confirmed or
   # waiting-for-student lesson takes its time (taken: a one-off confirmed before the series existed;
   # links_take_time: false leaves lesson links out);
@@ -46,7 +46,7 @@ module Series
     def create_or_skip(occurrence)
       date = occurrence.starts_at.to_date
       reason, holiday =
-        if (holiday = coach_holiday_on(date)) then [ "holiday", holiday ]
+        if (holiday = CoachHoliday.overlapping(@series.coach_profile_id, occurrence.starts_at, occurrence.ends_at)) then [ "holiday", holiday ]
         elsif student_holiday_on?(date) then [ "student_holiday" ]
         elsif taken?(occurrence) then [ "taken" ]
         end
@@ -54,10 +54,6 @@ module Series
 
       SkipWeek.call(@series, usual_starts_at: occurrence.usual_starts_at, reason: reason, holiday: holiday, now: @now)
       nil
-    end
-
-    def coach_holiday_on(date)
-      CoachHoliday.where(coach_profile_id: @series.coach_profile_id).where("starts_on <= :d AND ends_on >= :d", d: date).first
     end
 
     # The learner's own holiday covers every coach; one a coach set covers only that coach.

@@ -6,6 +6,11 @@ detail. Everything below was true at about 3:00 am Singapore time on Mon 7 Dec 2
 
 ## 0. Start here
 
+**Update, later on 7 Dec 2026:** slice 2 is merged into `main` (pull requests #30 and #29), Joshua
+answered the open questions in section 6.1, and those answers are built on the branch
+`feature/slice-2-7dec-answers`. Read section 11 for what changed; where it disagrees with an earlier
+section, section 11 is right. Steps 1 and 4 below are done.
+
 1. `git fetch && git checkout feature/slice-2-coach-journeys`. Slice 1 (pull request #28) is merged
    into `main`; slice 2 is draft pull request #29 (final review done and fixed). Joshua merges.
 2. Set up the tools (section 4) and check both gates are green before changing anything.
@@ -259,6 +264,10 @@ build, in order. "Cost if wrong" is the work to change it.
 
 ### 6.1 Open questions carried from the plan (none blocks anything built)
 
+**All answered by Joshua on 7 Dec 2026 and built (section 11).** Question 3's recommendation was not
+taken: the request is accepted with the clashing weeks skipped. Question 6's answer is "credits". The
+questions are kept below as they were asked.
+
 2. **A lesson whose price is S$0, cancelled for weather or by the student before the window.** As built,
    the student gets the lesson's length back as credit and a waiver is possible ("Priya isn't charged and
    gets 1 h of credit to book with you again."). Recommended: a free lesson stays free, with no credit back
@@ -288,26 +297,19 @@ build, in order. "Cost if wrong" is the work to change it.
   also covers card lessons more than 6 days away, which have no hold yet.)
 - Weather: rulings 3, 4, 5 and 7 above (nothing played; part credit and part card; "Give back 30 min";
   the waived line naming only the extra, so the screen shows 30 min twice for a total of 60).
-- After reporting weather the snackbar says "Weather reported. Marcus is told." It names the learner, but
-  the payer is the one told (for a child, the parent).
-- Holiday: is a maximum length wanted? (There is none; lessons are looked at one year ahead, so a
-  mistyped end year such as 2036 would skip years of weeks. The review suggests a cap of one year.) Ruling 10's
+- Answered 7 Dec and built: the weather and decline snackbars name the payer (for a child, the parent).
+- Holiday: answered 7 Dec and built: no maximum, and a warning for anything over one month. Ruling 10's
   "carry on" line and "No lessons cancelled". The dates screen counts every row ("6 lessons fall…") while
   the review counts lessons it cancels ("Lessons to cancel · 4"). The Done "told" line always says "…when
   their lessons resume", even when one-off lessons carry on. "Weeks skipped · 3" / "Set holiday" for a
   holiday with only skipped weeks. Should the Done screen have the calendar row (the API would send it)?
-- A lesson that runs past midnight into a holiday's first day (for example 11:30 pm to 12:30 am the night
-  before): the holiday review leaves it booked, but a waiting booking at the same time is declined. Which
-  rule do you want? The review suggests treating any overlap with the holiday's days as inside it.
-- Weather with "This and all later lessons" is question 7 above; the review agrees with the recommendation.
-- The decline snackbar ("Declined. Chloe is told...") names the learner, but the payer is the one told. It
-  follows the weather snackbar wording above, once you answer.
+- Answered 7 Dec and built: a lesson that overlaps a holiday at all is inside it.
 - Requests snackbars (ruling 14). Reschedule picker: "Pick a time", the week-paging row, "Couldn't load
   times.", and "Day off" for a day without hours.
 - Skip a week: "Skip a week", "Pick a week", "Skip Sat 19 Dec".
 - The Reschedule-accepted board's three lines the API doesn't send (ruling 13): add them, or redraw?
 - The cancel sheet's "What happens" icons (ruling 20).
-- Walk findings W1 to W4 (section 3.2): two payers with the same first name; the comma before "and";
+- Walk findings W2 to W4 (section 3.2; W1, two payers with the same first name, is fixed): the comma before "and";
   series change lines naming usual dates and leaving out moved weeks; a self-paying student named twice.
 - From slice 1, still open: the look of the Declined status chip (the app uses the Cancelled look with a
   block icon). The slice 1 hand-over's section 7.3, item 9 asked three things on 6 Dec. The spec now answers
@@ -404,7 +406,7 @@ This slice decides and records; these slices make it real:
 1. Done: draft pull request #29 is open, and the final whole-branch review and its one fix wave are done.
    Joshua marks it ready and merges; never merge yourself.
 2. The emulator walk (section 3.3).
-3. Joshua's answers to section 6, each built as a small, reviewed task.
+3. Done for section 6.1 (section 11). Section 6.2's wording waits for Joshua to see it on a phone.
 4. Design follow-ups: the Declined chip; the Reschedule-accepted lines; the undrawn screens listed in
    section 6.2.
 5. The next slice. Its plan is written with superpowers `writing-plans`, and Joshua reviews it before
@@ -422,3 +424,74 @@ This slice decides and records; these slices make it real:
 - App: `mobile/lib/features/lesson/` (lesson screen, reschedule, series change, skip a week, cancel,
   waive, weather), `mobile/lib/features/schedule/` (Requests), `mobile/lib/features/holiday/`, and shared
   widgets in `mobile/lib/core/widgets/`.
+
+## 11. The 7 Dec answers, built (branch `feature/slice-2-7dec-answers`)
+
+Joshua answered section 6.1 on 7 Dec 2026 (recorded in `docs/requirements.md`, "Slice 2's open
+questions" and "Early cancellation is free"). This section says what was built for each answer.
+
+**How it was checked, honestly.** The work was done on Joshua's Windows PC, which cannot run the backend
+tests (no database there). The app's gate was run on the PC: `dart format` clean, `dart analyze
+--fatal-infos` no issues, `flutter test` 325 passed. The backend's tests and security scans were run only by GitHub Actions on
+pull request #32 (965 runs, 2,818 assertions, 0 failures; code style and security scans passed; the app's
+gate passed there too). Code style (rubocop) was also run on the PC. It was built in one session: no separate reviewer
+read the code, unlike slice 2's tasks, and nobody has tapped through it on a phone.
+
+### 11.1 What changed, by answer
+
+| Answer (7 Dec) | What the code does now |
+|---|---|
+| Early cancellation is free | A student's cancellation before the window closes, or the coach cancelling for "The student asked" before it, charges nothing: the hold is released, reserved credit goes back, no new credit is given, and there is nothing to waive. Inside the window it is charged as before and can be waived. `Cancellations::Rules` holds the rule in one place |
+| A free (S$0) lesson stays free | Cancelled or stopped for weather, it gives no credit back and offers no waiver. Weather lines say "The lesson is free, so no credit comes back." |
+| A series request that clashes for a few weeks | Accepting it skips the weeks another series holds only for a while (a move the other side accepted) and lists their dates in `skipped_dates`. It is still refused (`held_by_series`) when the other series holds the time for good. A move still waiting for an answer holds nothing |
+| A reschedule request nobody answers | When it lapses, the side that asked gets a `reschedule_lapsed` notification saying the lesson stays as booked |
+| Cancelling a lesson link not accepted yet | It is withdrawn: no reason asked, no charge, no penalty point. The lesson details say `cancel.withdraw`, and the sheet reads "Cancel this lesson link?" |
+| Weather is for one lesson, within 2 hours | "Weather" is offered only for this lesson, and only from 2 hours before its start. Lesson details send the reasons allowed (`cancel.reasons`), and the sheet shows only those. The weather report screen has no cancel button before then |
+| "Other" needs a typed reason | The coach types it (up to 300 characters). It is stored on the cancellation (`note`), sent in the student's notification and shown on lesson details. The admin panel will read the same field when it is built |
+| One message for "all later" | Ending a series records one `lesson_cancelled_by_coach` notification listing the cancelled lessons, not one each |
+| Holiday length | No maximum. A holiday longer than one month shows a warning with its length on the review screen before the coach confirms |
+| A lesson overlapping a holiday | Any overlap counts, including a lesson that runs past midnight into the first day. Booking checks, the holiday review and the weekly creation of series lessons all use the same check |
+| Who a "told" line names | The payer (for a child's lesson, the parent) in the weather and decline snackbars and the decline list. When two people in one line share a first name, full names are used ("Sarah Koh and Sarah Chen aren't charged"). This fixes walk finding W1 |
+| "Credits", not "package" | The cancel sheet says "goes back to Lisa's credits" for one lesson and for all later lessons |
+
+The API reference (`docs/api/README.md`) and its examples describe every change. One database change:
+cancellations gain a `note` column (migration `20261207000001`).
+
+### 11.2 Left as it was (each is a small follow-up, none decided otherwise)
+
+- "Package" is still the word on the lesson details payment lines and the holiday lines ("Lisa's credit is
+  back in the package"). Only the cancel sheet was asked about.
+- A request's "also asked for this time" line still names learners (`also_requested_by`), with "is told"
+  in the app. It follows the payer rule when that screen is next touched.
+- The coach's list of free times still treats a holiday by date, not by overlap. A lesson suggested for
+  late on the evening before a holiday could run past midnight into it; booking it is refused correctly.
+- The weather report's notification is unchanged.
+- Walk findings W2 to W4 (section 3.2).
+- Not built, though decided the same day: editing or removing a coach holiday, and a reschedule request
+  that offers several times. Payments are a later slice: nothing here charges a card or moves a credit;
+  the decisions are recorded, as in the rest of slice 2.
+
+### 11.3 New wording to check on a phone (each provisional, each cheap to change)
+
+- Cancel sheet, "Other": the field "What is the reason?" with "Your student and HiCoach see this." under
+  it. Lesson details then show "Your reason: Court closed".
+- Cancel sheet, a link not accepted yet: "Cancel this lesson link?", "Lisa hasn't accepted this lesson
+  yet, so you can take it back.", and the buttons "Cancel lesson link" and "Keep the link".
+- Cancel sheet, "all later" when only some lessons are inside the window: the charged lessons are named
+  by date, then "The other 2 lessons aren't charged; 2 h of credit goes back to Lisa's credits."
+- Refusals: "Weather cancels one lesson, not a series. Pick another reason, or cancel this lesson only.";
+  "A lesson can be cancelled for weather from 2 hours before it starts."; "Type the reason, so your student
+  and HiCoach know why."; "Keep the reason to 300 characters."
+- Weather report, too early: "The lesson hasn't started. You can cancel it for weather from 2 hours before
+  it starts."
+- Weather report, a free lesson: "30 min played. The lesson is free, so no credit comes back." and "Marcus
+  isn't charged."
+- Holiday warning: "This holiday is 3 months long. Is that right?" or, when it is not a whole number of
+  months, "This holiday is more than 1 month long (41 days). Is that right?"
+
+### 11.4 Still open for Joshua
+
+- Joshua's "confirmed" on 7 Dec covered two readings: weather only within 2 hours of the lesson, and "no
+  card charge" including the distance surcharge. It was not clear whether it also confirmed Airwallex's
+  price of 2.9% + S$0.50, so that stays open (`docs/requirements.md`, Open decisions, item 2). It matters
+  only when payments are built.

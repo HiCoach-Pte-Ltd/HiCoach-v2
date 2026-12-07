@@ -80,9 +80,10 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
 
   /// The sentence for the snackbar, put together from the answer's data only.
   String _said(CoachRequest request, bool accept, RequestAnswer a) {
-    final name = request.lesson.learnerName;
     final series = request.series;
     if (!accept) {
+      // The person told is the payer: for a child's lesson, the parent.
+      final name = request.lesson.payerName ?? request.lesson.learnerName;
       return switch (request.kind) {
         CoachRequestKind.reschedule =>
           'Declined. $name is told the lesson stays as booked.',

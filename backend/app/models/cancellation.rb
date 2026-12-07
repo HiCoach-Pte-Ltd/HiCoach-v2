@@ -20,11 +20,12 @@ class Cancellation < ApplicationRecord
 
   include Waivable
 
-  # Charged: a student who cancels (late or early, or the coach cancelling because the student asked),
-  # a weather cancellation, and a coach-set student holiday inside the window; outside it the lesson is
-  # cancelled free. A coach waiver does not undo the charge: the coach keeps the money.
+  # Charged: a weather cancellation, and a student's cancellation inside the window (their own, the
+  # coach cancelling because the student asked, or a coach-set student holiday). Before the window, and
+  # for a free lesson, the lesson is cancelled free. A coach waiver does not undo the charge: the coach
+  # keeps the money.
   def charged?
-    Cancellations::Rules.charged?(reason: reason, inside_window: inside_window)
+    Cancellations::Rules.charged?(reason: reason, inside_window: inside_window, free: Cancellations::Rules.free?(lesson))
   end
 
   # A late cancellation: the student's own cancellation (or a coach-set student holiday), charged
@@ -35,8 +36,8 @@ class Cancellation < ApplicationRecord
 
   # The credit the rules give back before any waiver (Waivable).
   def rules_credit_back_minutes
-    Cancellations::Rules.credit_back_minutes(reason: reason, inside_window: inside_window,
-                                             lesson_minutes: lesson.duration_minutes)
+    Cancellations::Rules.credit_back_minutes(reason: reason, lesson_minutes: lesson.duration_minutes,
+                                             free: Cancellations::Rules.free?(lesson))
   end
 
   # Only a charged cancellation can be waived.

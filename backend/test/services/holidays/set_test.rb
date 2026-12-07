@@ -39,6 +39,22 @@ module Holidays
       assert_equal [ "cancelled", "confirmed" ], [ late.reload.status, after.reload.status ]
     end
 
+    test "a lesson that runs past midnight into the holiday's first day is inside it; one that ends as it starts is not" do
+      across = create_confirmed(learner: :marcus, starts_at: t("2026-12-13 23:30"), ends_at: t("2026-12-14 00:30"))
+      before = create_confirmed(learner: :alex, starts_at: t("2026-12-13 22:00"), ends_at: t("2026-12-14 00:00"))
+      result = set("2026-12-14", "2026-12-14")
+      assert_equal [ "cancelled", "coach_holiday", "confirmed" ], [ across.reload.status, across.cancellation.reason, before.reload.status ]
+      assert_includes result[:lessons].map { _1.dig(:lesson, :starts_at) }, "2026-12-13T23:30:00+08:00"
+      assert_equal 1, Notification.where(user: users(:marcus), kind: "coach_holiday").count
+    end
+
+    test "the done line uses full names for payers who share a first name" do
+      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-17 07:00"), ends_at: t("2026-12-17 08:00"))
+      result = set("2026-12-17", "2026-12-17")
+      assert_equal [ "Sarah Koh on Thu 17 Dec and Sarah Chen on Thu 17 Dec. Sarah Koh and Sarah Chen aren't charged." ], result[:done][:lines]
+      assert_equal "Sarah Koh and Sarah Chen have been told", result[:done][:told]
+    end
+
     test "a lesson that has started is not cancelled, one still to come today is" do
       started = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 08:00"), ends_at: t("2026-12-12 09:00"))
       set("2026-12-12", "2026-12-12")

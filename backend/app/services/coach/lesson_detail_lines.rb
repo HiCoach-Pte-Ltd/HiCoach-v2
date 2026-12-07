@@ -101,10 +101,13 @@ module Coach
       "Waived #{Copy.day(waived_at)}: #{payer} gets #{Copy.credits(minutes)} back."
     end
 
-    # "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back."
+    # "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back." A free lesson
+    # gives no credit back, so its line stops after what was played.
     def self.weather(report, payer:)
       played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
-      "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}. #{payer} gets #{Copy.credits(report.unplayed_minutes)} back."
+      line = "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}."
+      back = report.rules_credit_back_minutes
+      back.positive? ? "#{line} #{payer} gets #{Copy.credits(back)} back." : line
     end
 
     # One amount of the waiver stepper: its label, the primary button and what it means. The whole
@@ -121,8 +124,7 @@ module Coach
     def self.waiver_option_lines(minutes, label, payer:, whole_late_cancellation:, whole_weather:)
       if whole_late_cancellation
         { minutes: minutes, label: label, button: "Waive late cancellation",
-          lines: [ "#{payer} gets this lesson back as #{Copy.credits(minutes)} with you, as if #{payer} had cancelled in time.",
-                   EARNINGS_UNCHANGED ] }
+          lines: [ "#{payer} gets this lesson back as #{Copy.credits(minutes)} with you.", EARNINGS_UNCHANGED ] }
       elsif whole_weather
         { minutes: minutes, label: label, button: "Give back #{label}",
           lines: [ "#{payer} gets the whole lesson back as credit with you.", EARNINGS_UNCHANGED ] }

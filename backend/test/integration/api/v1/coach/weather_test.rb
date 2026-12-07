@@ -20,9 +20,13 @@ class CoachWeatherApiTest < ActionDispatch::IntegrationTest
   end
 
   test "before the start the options offer cancelling for weather" do
-    get_options(:priya_next_sunday)
+    get_options(:priya_next_sunday, at: "2026-12-13 06:30")
     assert_response :ok
     assert_equal [ [], "Cancel for weather" ], [ response.parsed_body["stop_times"], response.parsed_body.dig("before_start", "button") ]
+    get_options(:priya_next_sunday)
+    assert_response :ok
+    assert_equal [ nil, "The lesson hasn't started. You can cancel it for weather from 2 hours before it starts." ],
+                 response.parsed_body["before_start"].values_at("button", "line")
   end
 
   test "POST reports weather and answers 201 with the lesson details" do

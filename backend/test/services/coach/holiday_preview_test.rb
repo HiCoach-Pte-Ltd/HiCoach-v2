@@ -31,6 +31,7 @@ module Coach
                      "The lessons leave your Google Calendar and your students'.",
                      "Your hours are blocked Thu 24 – Sun 27 Dec, so no one can book them." ], p[:what_happens]
       assert_equal [ 4, "2026-12-12T08:45:00+08:00", { count: 0, line: nil }, nil ], p.values_at(:days, :set_at, :requests, :done)
+      assert_nil p.fetch(:warning)
     end
 
     test "the short-notice board: set Sun 13 Dec 8:00 pm for Mon 14 - Wed 16 Dec" do
@@ -72,6 +73,21 @@ module Coach
       create_confirmed(learner: :marcus, starts_at: t("2026-12-30 07:00"), ends_at: t("2026-12-30 08:00"))
       p = preview("2026-12-14", "2026-12-14")
       assert_equal "Marcus's lessons carry on Wed 30 Dec.", p[:students].find { _1[:name] == "Marcus Tan" }[:line]
+    end
+
+    test "a holiday longer than one month says its length, in case the dates were a slip; there is no maximum" do
+      assert_nil preview("2027-03-01", "2027-03-31")[:warning], "exactly one month"
+      assert_equal "This holiday is more than 1 month long (32 days). Is that right?", preview("2027-03-01", "2027-04-01")[:warning]
+      assert_equal "This holiday is 3 months long. Is that right?", preview("2027-03-01", "2027-05-31")[:warning]
+      assert_equal "This holiday is more than 2 months long (75 days). Is that right?", preview("2027-03-01", "2027-05-14")[:warning]
+      assert_equal "This holiday is more than 12 months long (381 days). Is that right?", preview("2027-03-01", "2028-03-15")[:warning]
+    end
+
+    test "a lesson that overlaps the dates from the night before is listed; one that ends as they start is not" do
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-13 23:30"), ends_at: t("2026-12-14 00:30"))
+      create_confirmed(learner: :alex, starts_at: t("2026-12-13 22:00"), ends_at: t("2026-12-14 00:00"))
+      p = preview("2026-12-14", "2026-12-14")
+      assert_equal [ "2026-12-13T23:30:00+08:00", "2026-12-14T19:00:00+08:00" ], p[:lessons].map { _1.dig(:lesson, :starts_at) }
     end
 
     test "a lesson that has started is left out" do

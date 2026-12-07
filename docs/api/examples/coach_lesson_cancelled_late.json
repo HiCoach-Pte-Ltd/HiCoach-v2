@@ -30,6 +30,7 @@
   "reschedule": null,
   "cancellation": {
     "reason": "student",
+    "note": null,
     "cancelled_at": "2026-12-12T08:30:00+08:00",
     "cancelled_by": "student",
     "inside_window": true,
@@ -147,7 +148,7 @@
           "label": "1 h",
           "button": "Waive late cancellation",
           "lines": [
-            "James gets this lesson back as 1 h of credit with you, as if James had cancelled in time.",
+            "James gets this lesson back as 1 h of credit with you.",
             "Your earnings for this lesson don't change."
           ]
         }
@@ -155,6 +156,7 @@
     }
   },
   "weather": null,
+  "cancel": null,
   "actions": [
     "waive"
   ]

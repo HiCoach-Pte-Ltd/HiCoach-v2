@@ -40,10 +40,23 @@ module Coach
       assert_equal "The lesson's credit is used and Marcus's card is charged in full.", weather_options(l)[:stop_times].last[:lines][1]
     end
 
-    test "before the start there are no stop times, and a way to cancel for weather" do
-      o = weather_options(:priya_next_sunday, now: now)
+    test "within 2 hours of the start there are no stop times, and a way to cancel for weather" do
+      o = weather_options(:priya_next_sunday, now: t("2026-12-13 06:00"))
       assert_equal [ [], "Cancel for weather", "The lesson hasn't started. If weather stops it before then, cancel it for weather." ],
                    [ o[:stop_times], o.dig(:before_start, :button), o.dig(:before_start, :line) ]
+    end
+
+    test "more than 2 hours before the start, weather can't cancel the lesson yet: a line and no button" do
+      o = weather_options(:priya_next_sunday, now: now)
+      assert_equal [ [], nil, "The lesson hasn't started. You can cancel it for weather from 2 hours before it starts." ],
+                   [ o[:stop_times], o.dig(:before_start, :button), o.dig(:before_start, :line) ]
+      assert o[:before_start].key?(:button)
+    end
+
+    test "a free lesson: no credit comes back and nobody is charged" do
+      l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 09:00"), ends_at: t("2026-12-12 10:00"), rate_cents: 0)
+      assert_equal [ "30 min played. The lesson is free, so no credit comes back.", "Marcus isn't charged.",
+                     "Your earnings for this lesson don't change." ], weather_options(l)[:stop_times].last[:lines]
     end
 
     test "a lesson that cannot be reported is refused" do

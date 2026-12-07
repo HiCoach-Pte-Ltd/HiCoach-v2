@@ -43,7 +43,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal({ minutes: 35, label: "35 min", button: "Give back 35 min",
                    lines: [ "James gets 35 min of credit back with you.", "Your earnings for this lesson don't change." ] },
                  waiver[:options][6])
-    assert_equal [ "James gets this lesson back as 1 h of credit with you, as if James had cancelled in time.",
+    assert_equal [ "James gets this lesson back as 1 h of credit with you.",
                    "Your earnings for this lesson don't change." ], waiver[:options].last[:lines]
   end
 
@@ -75,6 +75,34 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ "coach", nil, nil ], d[:cancellation].values_at(:cancelled_by, :charged_line, :waiver)
     assert_equal "Nothing charged to Priya's card", d.dig(:payment, :line)
     assert_empty d[:actions]
+  end
+
+  test "what the cancel sheet offers: weather from 2 hours before the start, and for one lesson only" do
+    assert_equal({ withdraw: false, reasons: { "this_lesson" => %w[student_asked other], "all_later" => %w[student_asked other] } },
+                 details(:chloe_today)[:cancel])
+    close = details(:chloe_today, at: t("2026-12-12 09:00"))[:cancel]
+    assert_equal [ %w[weather student_asked other], %w[student_asked other] ], close[:reasons].values_at("this_lesson", "all_later")
+    assert_equal({ withdraw: false, reasons: { "this_lesson" => %w[student_asked other] } }, details(:priya_next_sunday)[:cancel])
+  end
+
+  test "nothing to offer once the lesson can't be cancelled" do
+    assert_nil details(:james_wong_cancelled)[:cancel]
+    assert_nil details(:marcus_today, at: t("2026-12-12 09:00"))[:cancel]
+  end
+
+  test "a lesson link the student hasn't accepted is withdrawn: no reasons to pick" do
+    lessons(:priya_next_sunday).update!(status: "waiting_for_student")
+    d = details(:priya_next_sunday)
+    assert_equal({ withdraw: true, reasons: { "this_lesson" => [] } }, d[:cancel])
+    assert_includes d[:actions], "cancel"
+  end
+
+  test "the coach's typed reason is shown with the cancellation" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(status: "cancelled")
+    Cancellation.create!(lesson: lesson, cancelled_by: users(:daniel), reason: "coach", inside_window: true, note: "The court is closed")
+    assert_equal "The court is closed", details(lesson).dig(:cancellation, :note)
+    assert_nil details(:james_wong_cancelled).dig(:cancellation, :note)
   end
 
   test "a lesson with a waiting reschedule cannot be rescheduled again" do

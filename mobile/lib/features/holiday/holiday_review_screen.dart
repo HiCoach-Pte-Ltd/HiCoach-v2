@@ -234,6 +234,34 @@ class _Review extends StatelessWidget {
                 ),
             ],
           ),
+          // A holiday longer than a month: its length, in case of a slip.
+          if (preview.warning case final warning?)
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: HiCoachShape.space16,
+                vertical: HiCoachShape.space12,
+              ),
+              decoration: BoxDecoration(
+                color: c.paper2,
+                border: Border.all(color: c.danger),
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: HiCoachShape.space8,
+                children: [
+                  ExcludeSemantics(
+                    child: Icon(Icons.error_outline, size: 20, color: c.danger),
+                  ),
+                  Expanded(
+                    child: Text(
+                      warning,
+                      style: HiCoachText.label.copyWith(color: c.ink),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (preview.lessons.isEmpty)
             const HcEmptyStateCard(
               title: 'No lessons fall in these dates.',

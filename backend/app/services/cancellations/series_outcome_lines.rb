@@ -3,7 +3,7 @@ module Cancellations
   # cancelled, what the payer is charged or gets back summed over them, the penalty points and the
   # calendar line. Same rules and sentence shapes as OutcomeLines (one lesson); the summed wording is
   # the slice 2 plan's ("3 lessons are cancelled. Lisa isn't charged; 3 h of credit goes back to Lisa's
-  # package." / "You get 1 penalty point, for the lesson less than 24 hours away."), the rest follows it.
+  # credits." / "You get 1 penalty point, for the lesson less than 24 hours away."), the rest follows it.
   class SeriesOutcomeLines
     # cancellations: [[Lesson, Rules::Decision, Lessons::Payment]], one per lesson, earliest first,
     # all for the same reason and payer.
@@ -39,28 +39,27 @@ module Cancellations
     def credit_back(group) = decisions(group).sum(&:credit_back_minutes)
 
     def money_sentence
-      return not_charged_sentence unless @all.first[1].charged
+      charged = @all.select { _1[1].charged }
+      return not_charged_sentence(@all) if charged.empty?
 
       case @reason
       when "weather" then with_credit_back(@all, "#{Copy.credits(credit_back(@all))} to book with you again")
-      when "student" then student_asked_sentence
+      when "student" then student_asked_sentence(charged, @all - charged)
       else "#{charge_clause(@all)}."
       end
     end
 
-    # Lessons before the window come back as credit; any inside it are charged and can be waived.
-    def student_asked_sentence
-      inside, before = @all.partition { _1[1].inside_window }
-      return with_credit_back(@all, "#{noun(@all)} back as #{Copy.credits(credit_back(before))} with you") if inside.empty?
-
+    # Lessons inside the window are charged and can be waived; the ones before it are cancelled free.
+    def student_asked_sentence(inside, before)
       window = "inside your #{inside.first[0].cancellation_window_hours}-hour cancellation window."
       if before.empty?
-        "#{charge_clause(@all)}: #{noun(@all)} #{@all.size == 1 ? 'is' : 'are'} #{window} You can waive some or all of it afterwards."
+        "#{charge_clause(inside)}: #{noun(inside)} #{inside.size == 1 ? 'is' : 'are'} #{window} You can waive some or all of it afterwards."
       else
         dates = inside.map { Copy.day(_1[0].starts_at) }.to_sentence
-        "#{with_credit_back(@all, "#{before.size} of the lessons back as #{Copy.credits(credit_back(before))} with you")} " \
-          "The #{dates} #{inside.size == 1 ? 'lesson is' : 'lessons are'} #{window} " \
-          "You can waive some or all of #{inside.size == 1 ? 'that lesson' : 'those lessons'} afterwards."
+        others = before.size == 1 ? "The other lesson isn't charged" : "The other #{before.size} lessons aren't charged"
+        "#{charge_clause(inside)}: the #{dates} #{inside.size == 1 ? 'lesson is' : 'lessons are'} #{window} " \
+          "You can waive some or all of #{inside.size == 1 ? 'that lesson' : 'those lessons'} afterwards. " \
+          "#{not_charged_sentence(before, others)}"
       end
     end
 
@@ -88,17 +87,17 @@ module Cancellations
     end
 
     # "Lisa isn't charged; the S$80 hold on the card is released and 3 h of credit goes back to Lisa's
-    # package." Lessons not held yet need no words beside a released hold.
-    def not_charged_sentence
-      held = payments(@all).select(&:hold_placed?).sum(&:card_cents)
-      card = payments(@all).sum(&:card_cents)
-      credit_minutes = payments(@all).sum(&:credit_minutes)
+    # credits." Lessons not held yet need no words beside a released hold.
+    def not_charged_sentence(group, subject = "#{@payer} isn't charged")
+      held = payments(group).select(&:hold_placed?).sum(&:card_cents)
+      card = payments(group).sum(&:card_cents)
+      credit_minutes = payments(group).sum(&:credit_minutes)
       parts = []
       if held.positive? then parts << "the #{Copy.money(held)} hold on the card is released"
       elsif card.positive? then parts << "nothing is taken from the card"
       end
-      parts << "#{Copy.credits(credit_minutes)} goes back to #{@payer}'s package" if credit_minutes.positive?
-      parts.empty? ? "#{@payer} isn't charged." : "#{@payer} isn't charged; #{parts.join(' and ')}."
+      parts << "#{Copy.credits(credit_minutes)} goes back to #{@payer}'s credits" if credit_minutes.positive?
+      parts.empty? ? "#{subject}." : "#{subject}; #{parts.join(' and ')}."
     end
 
     def penalty_line

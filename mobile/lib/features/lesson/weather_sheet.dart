@@ -72,7 +72,9 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final container = ProviderScope.containerOf(context);
-    final learner = _firstName(widget.details.card.learnerName);
+    // The person told is the payer: for a child's lesson, the parent.
+    final card = widget.details.card;
+    final told = _firstName(card.payerName ?? card.learnerName);
     try {
       final json = await container
           .read(apiClientProvider)
@@ -89,7 +91,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text('Weather reported. $learner is told.')),
+          SnackBar(content: Text('Weather reported. $told is told.')),
         );
       navigator.pop(details);
     } on ApiError catch (e) {
@@ -191,15 +193,19 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: HiCoachShape.space4,
               children: [
-                if (data?.beforeStart case final before?)
-                  FilledButton(
-                    onPressed: _sending
-                        ? null
-                        : () =>
-                              Navigator.of(context).pop(const _CancelInstead()),
-                    child: Text(before.button),
-                  )
-                else if (data != null)
+                if (data?.beforeStart case final before?) ...[
+                  // No button more than 2 hours before the start: the line
+                  // above says when weather can cancel the lesson.
+                  if (before.button case final button?)
+                    FilledButton(
+                      onPressed: _sending
+                          ? null
+                          : () =>
+                                Navigator.of(context)
+                                    .pop(const _CancelInstead()),
+                      child: Text(button),
+                    ),
+                ] else if (data != null)
                   FilledButton(
                     onPressed: chosen == null || _sending
                         ? null

@@ -15,7 +15,7 @@ module Coach
     def outcome(...) = preview(...)[:outcome]
 
     test "the Cancel-reason-sheet board: Priya, Other" do
-      assert_equal({ reason: "other", scope: "this_lesson", lessons_count: 1,
+      assert_equal({ reason: "other", scope: "this_lesson", lessons_count: 1, note_needed: true,
                      outcome: [ "Priya isn't charged. The S$80 hold on the card is released.",
                                 "You get 1 penalty point, because the lesson is less than 24 hours away.",
                                 "The lesson leaves your Google Calendar and Priya's." ] }, preview(:priya_next_sunday, "other"))
@@ -24,7 +24,8 @@ module Coach
     test "Weather and The student asked, for Priya" do
       assert_equal [ "Priya is charged S$80 and gets 1 h of credit to book with you again.",
                      "No penalty point: weather cancellations don't count.",
-                     "The lesson leaves your Google Calendar and Priya's." ], outcome(:priya_next_sunday, "weather")
+                     "The lesson leaves your Google Calendar and Priya's." ], outcome(:priya_next_sunday, "weather", now: t("2026-12-13 06:00"))
+      assert_not preview(:priya_next_sunday, "student_asked")[:note_needed]
       assert_equal [ "Priya is charged S$80: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards.",
                      "The lesson leaves your Google Calendar and Priya's." ], outcome(:priya_next_sunday, "student_asked")
     end
@@ -40,15 +41,28 @@ module Coach
                      "The lesson leaves your Google Calendar." ], outcome(l, "other")
     end
 
-    test "a S$0 lesson cancelled for weather is not charged and still gets the length back (open question 2)" do
+    test "a free lesson cancelled for weather is not charged and gets no credit back" do
       lessons(:priya_next_sunday).update!(rate_cents: 0)
-      assert_equal "Priya isn't charged and gets 1 h of credit to book with you again.", outcome(:priya_next_sunday, "weather").first
+      assert_equal "Priya isn't charged.", outcome(:priya_next_sunday, "weather", now: t("2026-12-13 06:00")).first
+    end
+
+    test "the student asked before the window: cancelled free" do
+      assert_equal [ "Sarah isn't charged. The S$80 hold on the card is released.", "The lesson leaves your Google Calendar and Sarah's." ],
+                   outcome(:sarah_chen_dec_17, "student_asked")
+    end
+
+    test "weather before 2 hours ahead, or for all later lessons, is refused with the sentence that says why" do
+      early = assert_raises(::Requests::Refused) { preview(:priya_next_sunday, "weather") }
+      assert_equal [ "invalid_reason", "A lesson can be cancelled for weather from 2 hours before it starts." ], [ early.code, early.message ]
+      series = assert_raises(::Requests::Refused) { preview(:chloe_today, "weather", scope: "all_later", now: t("2026-12-12 10:00")) }
+      assert_equal [ "invalid_reason", "Weather cancels one lesson, not a series. Pick another reason, or cancel this lesson only." ],
+                   [ series.code, series.message ]
     end
 
     test "all later on Chloe's series, Other: the lines are summed" do
       p = preview(:chloe_today, "other", scope: "all_later")
       assert_equal [ "all_later", 3 ], p.values_at(:scope, :lessons_count)
-      assert_equal [ "3 lessons are cancelled. Lisa isn't charged; 3 h of credit goes back to Lisa's package.",
+      assert_equal [ "3 lessons are cancelled. Lisa isn't charged; 3 h of credit goes back to Lisa's credits.",
                      "You get 1 penalty point, for the lesson less than 24 hours away.",
                      "The lessons leave your Google Calendar and Lisa's." ], p[:outcome]
     end
@@ -59,14 +73,8 @@ module Coach
     end
 
     test "all later with nothing less than 24 hours away has no penalty line" do
-      assert_equal [ "2 lessons are cancelled. Lisa isn't charged; 2 h of credit goes back to Lisa's package.",
+      assert_equal [ "2 lessons are cancelled. Lisa isn't charged; 2 h of credit goes back to Lisa's credits.",
                      "The lessons leave your Google Calendar and Lisa's." ], outcome(:chloe_dec_19, "other", scope: "all_later")
-    end
-
-    test "all later for weather on Chloe's series" do
-      assert_equal [ "3 lessons are cancelled. Lisa's 3 h of credit for the lessons is used, and Lisa gets 3 h of credit to book with you again.",
-                     "No penalty point: weather cancellations don't count.",
-                     "The lessons leave your Google Calendar and Lisa's." ], outcome(:chloe_today, "weather", scope: "all_later")
     end
 
     test "all later on a card series: one hold released, the later lessons not held yet" do
@@ -77,19 +85,20 @@ module Coach
                      "The lesson leaves Sarah's Google Calendar." ], outcome(:sarah_chen_dec_31, "other", scope: "all_later")
     end
 
-    test "all later, the student asked: lessons before the window come back as credit, the one inside it can be waived" do
-      assert_equal [ "3 lessons are cancelled. Lisa's 3 h of credit for the lessons is used, and Lisa gets 2 of the lessons back as 2 h of credit with you. " \
-                     "The Sat 12 Dec lesson is inside your 24-hour cancellation window. You can waive some or all of that lesson afterwards.",
+    test "all later, the student asked: the lesson inside the window is charged and can be waived, the ones before it are free" do
+      assert_equal [ "3 lessons are cancelled. Lisa's 1 h of credit for the lesson is used: the Sat 12 Dec lesson is inside your 24-hour " \
+                     "cancellation window. You can waive some or all of that lesson afterwards. The other 2 lessons aren't charged; " \
+                     "2 h of credit goes back to Lisa's credits.",
                      "The lessons leave your Google Calendar and Lisa's." ], outcome(:chloe_today, "student_asked", scope: "all_later")
-      assert_equal "2 lessons are cancelled. Lisa's 2 h of credit for the lessons is used, and Lisa gets the lessons back as 2 h of credit with you.",
+      assert_equal "2 lessons are cancelled. Lisa isn't charged; 2 h of credit goes back to Lisa's credits.",
                    outcome(:chloe_dec_19, "student_asked", scope: "all_later").first
     end
 
     test "all later, the student asked, a card series: the inside lesson is named by its Singapore date" do
       l = lessons(:sarah_chen_dec_17)
       l.update!(starts_at: t("2026-12-18 00:30"), ends_at: t("2026-12-18 01:30"))
-      assert_equal "2 lessons are cancelled. Sarah is charged S$160 and gets 1 of the lessons back as 1 h of credit with you. " \
-                   "The Fri 18 Dec lesson is inside your 24-hour cancellation window. You can waive some or all of that lesson afterwards.",
+      assert_equal "2 lessons are cancelled. Sarah is charged S$80: the Fri 18 Dec lesson is inside your 24-hour cancellation window. " \
+                   "You can waive some or all of that lesson afterwards. The other lesson isn't charged; nothing is taken from the card.",
                    outcome(l, "student_asked", scope: "all_later", now: t("2026-12-17 08:00")).first
     end
 
@@ -104,9 +113,11 @@ module Coach
       assert_equal "confirmed", lessons(:chloe_today).reload.status
     end
 
-    test "withdrawing a lesson link waiting for the student releases no hold: none was placed" do
-      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 09:00"), status: "waiting_for_student")
-      assert_equal "Marcus isn't charged. Nothing is taken from the card.", outcome(link, "other").first
+    test "withdrawing a lesson link the student hasn't accepted: no reason, no hold to release, no penalty point" do
+      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:00"), status: "waiting_for_student")
+      assert_equal({ reason: nil, scope: "this_lesson", lessons_count: 1, note_needed: false,
+                     outcome: [ "Marcus isn't charged. Nothing is taken from the card.", "The lesson leaves your Google Calendar." ] },
+                   preview(link, nil))
     end
   end
 end

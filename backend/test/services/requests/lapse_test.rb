@@ -35,6 +35,23 @@ module Requests
       assert_equal [ "confirmed", nil, 0 ], [ l.status, l.original_starts_at, l.times_rescheduled ]
     end
 
+    test "the side that asked is told the reschedule got no answer, with the time asked for and the lesson's own time" do
+      assert_no_difference("Notification.count") { lapse(t("2026-12-13 05:59")) }
+      lapse(t("2026-12-13 06:00"))
+      n = Notification.find_by!(kind: "reschedule_lapsed")
+      assert_equal [ alex_request.requested_by, lessons(:alex_next_sunday) ], [ n.user, n.lesson ]
+      assert_equal({ "starts_at" => alex_request.new_starts_at.in_time_zone.iso8601, "ends_at" => alex_request.new_ends_at.in_time_zone.iso8601,
+                     "lesson_starts_at" => "2026-12-13T10:00:00+08:00", "scope" => "this_lesson" }, n.data)
+    end
+
+    test "the coach is told when their own proposal gets no answer" do
+      RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:daniel), scope: "this_lesson",
+                                new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"), created_at: t("2026-12-12 08:00"))
+      lapse(t("2026-12-19 11:00"))
+      n = Notification.where(kind: "reschedule_lapsed", user: users(:daniel)).sole
+      assert_equal [ lessons(:chloe_dec_19), recurring_series(:chloe_saturdays) ], [ n.lesson, n.recurring_series ]
+    end
+
     test "James Wu is told his request expired, with the time he wanted; the cancellation is free" do
       lapse(t("2026-12-15 17:00"))
       n = Notification.find_by!(user: users(:james_wu), kind: "request_expired")

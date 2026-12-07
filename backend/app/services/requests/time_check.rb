@@ -25,9 +25,7 @@ module Requests
 
     # A holiday covers whole Singapore days, from 00:00 on starts_on to 00:00 after ends_on.
     def self.holiday_at?(coach_profile, starts_at, ends_at)
-      CoachHoliday.where(coach_profile: coach_profile)
-                  .where("starts_on <= ? AND ends_on >= ?", ends_at.in_time_zone.to_date, starts_at.in_time_zone.to_date)
-                  .any? { Overlap.overlaps?(_1.starts_on.in_time_zone, (_1.ends_on + 1).in_time_zone, starts_at, ends_at) }
+      CoachHoliday.overlapping(coach_profile.id, starts_at, ends_at).present?
     end
 
     def self.refuse(code)

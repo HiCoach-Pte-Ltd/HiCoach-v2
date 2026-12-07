@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -18,6 +19,8 @@ class HcTextField extends StatelessWidget {
     this.errorText,
     this.onChanged,
     this.onSubmitted,
+    this.maxLength,
+    this.textCapitalization = TextCapitalization.none,
   });
 
   final String label;
@@ -30,6 +33,10 @@ class HcTextField extends StatelessWidget {
   final String? errorText;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+
+  /// The most characters the field takes; typing stops there (no counter).
+  final int? maxLength;
+  final TextCapitalization textCapitalization;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +57,10 @@ class HcTextField extends StatelessWidget {
           enableSuggestions: !obscureText,
           smartDashesType: SmartDashesType.disabled,
           smartQuotesType: SmartQuotesType.disabled,
+          textCapitalization: textCapitalization,
+          inputFormatters: [
+            if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
+          ],
           style: HiCoachText.bodyText.copyWith(color: c.ink),
           cursorColor: c.emerald700,
           onChanged: onChanged,

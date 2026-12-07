@@ -13,7 +13,8 @@ module Requests
   module DeclineCompeting
     # except: the request being accepted (a Lesson, RecurringSeries or RescheduleRequest), or a list
     # of records to leave alone (an accepted reschedule request and the lesson it moves).
-    # Returns the names of the learners whose requests were declined, each once.
+    # Returns the names of the people told their request was declined (the payers: for a child's
+    # lesson, the parent), each once.
     def self.call(coach_profile, starts_at:, ends_at:, except:, now:)
       decline(coach_profile, TimeWanted.new(starts_at, ends_at), Array(except), now)
     end
@@ -84,7 +85,7 @@ module Requests
       overlapping(Coach::Requests.waiting_bookings(coach_profile), wanted, except).map do |lesson|
         close(lesson, "declined", now)
         tell(lesson.payer, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at)
-        lesson.learner.name
+        lesson.payer.name
       end
     end
 
@@ -98,7 +99,7 @@ module Requests
         series.update!(status: "declined")
         series.lessons.waiting_for_coach.each { close(_1, "declined", now) }
         tell(series.payer, series: series, starts_at: occurrence.starts_at, ends_at: occurrence.ends_at)
-        series.learner.name
+        series.payer.name
       end
     end
 
@@ -111,7 +112,7 @@ module Requests
         coach_proposal = request.requested_by_id == coach_profile.user_id
         tell(request.lesson.payer, lesson: request.lesson, starts_at: request.new_starts_at, ends_at: request.new_ends_at,
                                    kind: coach_proposal ? "reschedule_withdrawn" : "time_taken")
-        request.lesson.learner.name unless coach_proposal
+        request.lesson.payer.name unless coach_proposal
       end
     end
 
@@ -119,7 +120,7 @@ module Requests
       overlapping(Lesson.where(coach_profile: coach_profile, status: "waiting_for_student"), wanted, except).map do |lesson|
         close(lesson, "cancelled", now)
         tell(lesson.payer, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at)
-        lesson.learner.name
+        lesson.payer.name
       end
     end
 

@@ -43,7 +43,7 @@ module Cancellations
     end
 
     test "The student asked, before the window" do
-      assert_equal [ "Sarah is charged S$80 and gets the lesson back as 1 h of credit with you.",
+      assert_equal [ "Sarah isn't charged. The S$80 hold on the card is released.",
                      "The lesson leaves your Google Calendar and Sarah's." ], outcome_lines(:sarah_chen_dec_17, "coach_student_asked")
     end
 
@@ -89,8 +89,7 @@ module Cancellations
     end
 
     test "the student asked, on a lesson paid with credits" do
-      assert_equal "Lisa's 1 h of credit for the lesson is used, and Lisa gets the lesson back as 1 h of credit with you.",
-                   outcome_lines(:chloe_dec_19, "coach_student_asked").first
+      assert_equal "Lisa isn't charged. 1 h of credit goes back to Lisa's credits.", outcome_lines(:chloe_dec_19, "coach_student_asked").first
       assert_equal "Lisa's 1 h of credit for the lesson is used: the lesson is inside your 24-hour cancellation window. " \
                    "You can waive some or all of it afterwards.",
                    lines_for(lessons(:chloe_today), "coach_student_asked").first
@@ -103,7 +102,7 @@ module Cancellations
 
     test "the student asked, part credit and part card, before and inside the window" do
       l = part_credit_lesson
-      assert_equal "Priya's 1 h of credit for the lesson is used and the card is charged S$40. Priya gets the lesson back as 1 h 30 min of credit with you.",
+      assert_equal "Priya isn't charged. The S$40 hold on the card is released. 1 h of credit goes back to Priya's credits.",
                    lines_for(l, "coach_student_asked").first
       l.update!(starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:30"))
       assert_equal "Priya's 1 h of credit for the lesson is used and the card is charged S$40: the lesson is inside your 24-hour " \
@@ -115,17 +114,15 @@ module Cancellations
       create_confirmed(learner: :priya, starts_at: starts_at, ends_at: starts_at + 1.hour, rate_cents: 0)
     end
 
-    test "a charge of S$0, weather: not charged, and the credit the rules give back is said" do
-      assert_equal [ "Priya isn't charged and gets 1 h of credit to book with you again." ], lines_for(free_lesson, "coach_weather")
+    test "a free lesson, weather: not charged and no credit comes back" do
+      assert_equal [ "Priya isn't charged." ], lines_for(free_lesson, "coach_weather")
+      assert_equal [ "Priya isn't charged.", "No penalty point: weather cancellations don't count." ],
+                   lines_for(free_lesson(starts_at: t("2026-12-12 18:00")), "coach_weather")
     end
 
-    test "a charge of S$0, the student asked before the window: not charged, the lesson back as credit" do
-      assert_equal [ "Priya isn't charged and gets the lesson back as 1 h of credit with you." ], lines_for(free_lesson, "coach_student_asked")
-    end
-
-    test "a charge of S$0, the student asked inside the window: not charged, and it can still be waived" do
-      assert_equal [ "Priya isn't charged: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards." ],
-                   lines_for(free_lesson(starts_at: t("2026-12-12 18:00")), "coach_student_asked")
+    test "a free lesson, the student asked, before or inside the window: not charged, nothing to waive" do
+      assert_equal [ "Priya isn't charged." ], lines_for(free_lesson, "coach_student_asked")
+      assert_equal [ "Priya isn't charged." ], lines_for(free_lesson(starts_at: t("2026-12-12 18:00")), "coach_student_asked")
     end
 
     test "a charge of S$0 for a reason the cancel sheet doesn't offer: just not charged" do

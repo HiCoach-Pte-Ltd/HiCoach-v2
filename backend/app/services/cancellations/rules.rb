@@ -13,6 +13,8 @@ module Cancellations
       "coach_other" => "coach",
       "coach_weather" => "weather",
       "coach_student_asked" => "student",
+      # A lesson link the student has not accepted, taken back: nothing was agreed, so nothing follows.
+      "link_withdrawn" => "coach",
       "coach_holiday" => "coach_holiday",
       "week_skipped" => "week_skipped",
       "another_booking_accepted" => "another_booking_accepted",
@@ -20,6 +22,8 @@ module Cancellations
     }.freeze
 
     PENALTY_HOURS = 24
+    # A coach can cancel for weather only from this long before the lesson starts (spec, 7 Dec 2026).
+    WEATHER_HOURS_BEFORE = 2
 
     # now: when the cancellation happens. set_at: when a holiday was set (the 24-hour rule counts from
     # then); for every other kind it is now.
@@ -27,30 +31,40 @@ module Cancellations
       reason = KINDS.fetch(kind) { raise Requests::Refused.new("invalid_reason", Copy.refusal("invalid_reason")) }
       inside_window = lesson.starts_at - now < lesson.cancellation_window_hours.hours
       within_24_hours = lesson.starts_at - set_at < PENALTY_HOURS.hours
-      charged = charged?(reason: reason, inside_window: inside_window)
+      free = free?(lesson)
+      charged = charged?(reason: reason, inside_window: inside_window, free: free)
 
       Decision.new(reason: reason, inside_window: inside_window, within_24_hours: within_24_hours, charged: charged,
                    reserved_credits_returned: !charged,
-                   credit_back_minutes: credit_back_minutes(reason: reason, inside_window: inside_window,
-                                                            lesson_minutes: lesson.duration_minutes),
+                   credit_back_minutes: credit_back_minutes(reason: reason, lesson_minutes: lesson.duration_minutes, free: free),
                    penalty_reason: penalty_reason(kind, within_24_hours))
     end
 
-    # The student is charged when they cancel (the coach cancelling because the student asked counts),
-    # when the coach cancels for weather, and for a coach-set student holiday inside the window.
-    # Everything else is cancelled free: holds released, reserved credits returned.
-    def self.charged?(reason:, inside_window:)
-      %w[student weather].include?(reason) || (reason == "student_holiday" && inside_window)
+    # A lesson whose price is S$0 stays free: never charged, no credit back, nothing to waive (spec,
+    # 7 Dec 2026).
+    def self.free?(lesson)
+      lesson.price_cents.zero?
+    end
+
+    # Whether a coach can cancel this lesson for weather now: only from 2 hours before it starts.
+    def self.weather_open?(lesson, now:)
+      lesson.starts_at - now <= WEATHER_HOURS_BEFORE.hours
+    end
+
+    # The student is charged when the coach cancels for weather, and when the student cancels inside
+    # the coach's cancellation window (the coach cancelling because the student asked counts, and so
+    # does a coach-set student holiday). A cancellation before the window is free since 7 Dec 2026, like
+    # everything else: holds released, reserved credits returned. A free lesson is never charged.
+    def self.charged?(reason:, inside_window:, free: false)
+      return false if free
+
+      reason == "weather" || (inside_window && %w[student student_holiday].include?(reason))
     end
 
     # The credit given back for a charged cancellation, before any waiver: weather gives the lesson's
-    # length back; a student cancellation before the window gives the lesson back; nothing else does.
-    def self.credit_back_minutes(reason:, inside_window:, lesson_minutes:)
-      case reason
-      when "weather" then lesson_minutes
-      when "student" then inside_window ? 0 : lesson_minutes
-      else 0
-      end
+    # length back; nothing else does (a free lesson gets nothing back).
+    def self.credit_back_minutes(reason:, lesson_minutes:, free: false)
+      reason == "weather" && !free ? lesson_minutes : 0
     end
 
     def self.penalty_reason(kind, within_24_hours)

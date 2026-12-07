@@ -360,6 +360,21 @@ void main() {
     },
   );
 
+  testPhone('a holiday longer than a month shows its length before the coach '
+      'sets it', (t) async {
+    const warning =
+        'This holiday is more than 1 month long (41 days). Is that right?';
+    await openReview(
+      t,
+      previewReply: (_) => jsonReply(
+        200,
+        example('coach_holiday_preview')..['warning'] = warning,
+      ),
+    );
+    expect(find.text(warning), findsOneWidget);
+    expect(find.text('Review your holiday'), findsOneWidget);
+  });
+
   testPhone('a series week not created yet shows its date with "Skipped. '
       'Nothing is charged." and is not tappable', (t) async {
     final body = example('coach_holiday_preview');

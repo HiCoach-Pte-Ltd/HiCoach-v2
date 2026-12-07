@@ -301,9 +301,36 @@ class WaiverInfo {
   );
 }
 
+/// What the cancel sheet offers while the lesson can be cancelled.
+class CancelInfo {
+  const CancelInfo({required this.withdraw, required this.reasons});
+
+  /// A lesson link the student has not accepted: it is taken back with no
+  /// reason, no charge and no penalty point.
+  final bool withdraw;
+
+  /// The reason codes offered (`weather`, `student_asked`, `other`), in the
+  /// sheet's order, for each scope the lesson has (`this_lesson`, `all_later`).
+  final Map<String, List<String>> reasons;
+
+  /// The reasons for one scope; none when the scope is not offered.
+  List<String> reasonsFor(String scope) => reasons[scope] ?? const [];
+
+  factory CancelInfo.fromJson(Map<String, dynamic> json) {
+    final reasons = jsonMap(json, 'reasons');
+    return CancelInfo(
+      withdraw: jsonBool(json, 'withdraw'),
+      reasons: {
+        for (final scope in reasons.keys) scope: jsonStrings(reasons, scope),
+      },
+    );
+  }
+}
+
 class CancellationInfo {
   const CancellationInfo({
     required this.reason,
+    required this.note,
     required this.cancelledAt,
     required this.cancelledBy,
     required this.insideWindow,
@@ -317,6 +344,9 @@ class CancellationInfo {
 
   /// `student`, `coach`, `weather`, ...
   final String reason;
+
+  /// The reason the coach typed when cancelling with Other, else null.
+  final String? note;
   final DateTime cancelledAt;
 
   /// `student`, `coach`, or null when nobody did.
@@ -333,6 +363,7 @@ class CancellationInfo {
     final waiver = jsonOptMap(json, 'waiver');
     return CancellationInfo(
       reason: jsonString(json, 'reason'),
+      note: jsonOptString(json, 'note'),
       cancelledAt: jsonInstant(json, 'cancelled_at'),
       cancelledBy: jsonOptString(json, 'cancelled_by'),
       insideWindow: jsonBool(json, 'inside_window'),
@@ -400,6 +431,7 @@ class LessonDetails {
     required this.reschedule,
     required this.cancellation,
     required this.weather,
+    required this.cancel,
     required this.actions,
   });
 
@@ -418,6 +450,9 @@ class LessonDetails {
   final RescheduleInfo? reschedule;
   final CancellationInfo? cancellation;
   final WeatherInfo? weather;
+
+  /// Null unless the lesson can be cancelled now.
+  final CancelInfo? cancel;
   final List<LessonAction> actions;
 
   String? get paymentLine => payment?.line;
@@ -429,6 +464,7 @@ class LessonDetails {
     final reschedule = jsonOptMap(json, 'reschedule');
     final cancellation = jsonOptMap(json, 'cancellation');
     final weather = jsonOptMap(json, 'weather');
+    final cancel = jsonOptMap(json, 'cancel');
     final actions = jsonStrings(json, 'actions');
     return LessonDetails(
       card: LessonCard.fromJson(jsonMap(json, 'lesson')),
@@ -448,6 +484,7 @@ class LessonDetails {
           ? null
           : CancellationInfo.fromJson(cancellation),
       weather: weather == null ? null : WeatherInfo.fromJson(weather),
+      cancel: cancel == null ? null : CancelInfo.fromJson(cancel),
       actions: [for (final a in actions) ?LessonAction.fromWire(a)],
     );
   }

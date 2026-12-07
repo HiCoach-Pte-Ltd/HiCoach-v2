@@ -10,8 +10,12 @@ module Requests
   #   - Every other request waiting for a time that shares a minute with a week from now on that
   #     still happens (not skipped, for any reason) is declined, and a lesson link there closes
   #     (DeclineCompeting.for_series). One in a skipped week stays.
+  #   - A week whose time another active series holds for a while only, because that series was
+  #     moved onto it for a period or for one week (a confirmed move; a move still waiting holds
+  #     nothing), is skipped the same way, and its date is in skipped_dates too (spec, 7 Dec 2026).
   # Refused when the series isn't waiting (a second call changes nothing), at or after its first
-  # lesson's answer deadline, or when another active series holds the time in any week.
+  # lesson's answer deadline, or when another active series holds the time for good (the two weekly
+  # times still meet once every series is back in its weekly pattern).
   class AcceptSeries
     Result = Data.define(:series, :lessons, :skipped_dates, :declined_names)
 
@@ -26,10 +30,10 @@ module Requests
         @series.reload
         Answering.refuse("not_waiting") unless Coach::Requests.waiting_series(@coach).exists?(id: @series.id)
         Answering.refuse_if_late!(@series.answer_by, @now)
-        refuse_if_held!
+        held = held_weeks!
 
         @series.update!(status: "active")
-        skipped = skip_taken_weeks
+        skipped = (skip_weeks(held) + skip_taken_weeks).uniq.sort
         confirmed = confirm_own_waiting_lessons
         # Extend skips the holiday weeks (a lesson link doesn't take a week here); then every request
         # waiting for a week that still happens is declined, and a lesson link there closes.
@@ -49,19 +53,35 @@ module Requests
       Series::Occurrences.new(@series)
     end
 
-    # Another active series holds a week's time (Series::Holds: beyond its created weeks; inside
-    # them, its confirmed lessons skip the week instead). Weeks are checked until every series
-    # involved has settled into its weekly pattern; the other series are read once.
-    def refuse_if_held!
+    # A period or a moved week can put a week up to this many days after its usual date, so the weekly
+    # patterns are all back to normal from this long after the last change (SeriesPeriod::MAX_OFFSET_MINUTES).
+    PATTERN_BACK_DAYS = 8
+
+    # The weeks whose time another active series holds (Series::Holds: beyond its created weeks; inside
+    # them, its confirmed lessons skip the week instead). Weeks are checked until every series involved
+    # has settled into its weekly pattern; the other series are read once. A week still held once every
+    # pattern is back to normal is held for good: the request is refused, naming the series. Otherwise
+    # the weeks held on the way there (the other series moved for a period, or for one week) are
+    # returned, to be skipped.
+    def held_weeks!
       checker = Series::Holds.checker(@coach, except: @series.id)
-      last = [ occurrences.settled_on, @now.in_time_zone.to_date, checker.settled_on ].compact.max +
-             Series::Clash::SETTLED_MARGIN_DAYS
-      occurrences.between(@now, last.in_time_zone).each do |week|
-        next if week.status == "skipped"
+      settled = [ occurrences.settled_on, @now.in_time_zone.to_date, checker.settled_on ].compact.max
+      for_good_from = (settled + PATTERN_BACK_DAYS).in_time_zone
+      last = settled + Series::Clash::SETTLED_MARGIN_DAYS
+      occurrences.between(@now, last.in_time_zone).select do |week|
+        next false if week.status == "skipped"
 
         holder = checker.holder(week.starts_at, week.ends_at)
-        raise Refused.new("held_by_series", Copy.held_by_series(holder)) if holder
+        raise Refused.new("held_by_series", Copy.held_by_series(holder)) if holder && week.starts_at >= for_good_from
+        holder
       end
+    end
+
+    # Skips the weeks another series holds for a while; returns their usual starts.
+    def skip_weeks(weeks)
+      weeks.each { Series::SkipWeek.call(@series, usual_starts_at: _1.usual_starts_at, reason: "taken", now: @now) }
+      @series.reload
+      weeks.map(&:usual_starts_at)
     end
 
     # The usual starts of the weeks skipped because a confirmed lesson is at their time.
@@ -82,8 +102,8 @@ module Requests
       @series.lessons.waiting_for_coach.order(:starts_at).each { _1.update!(status: "confirmed") }.to_a
     end
 
-    # Told with the first week that happens (not a skipped one; nil if none does) and the weeks skipped
-    # because a lesson is there already.
+    # Told with the first week that happens (not a skipped one; nil if none does) and the dates of the
+    # weeks skipped because a lesson, or another series for a while, is there already.
     def tell_payer(skipped)
       weeks = occurrences
       first = weeks.between(@now, (weeks.settled_on + Series::Clash::SETTLED_MARGIN_DAYS).in_time_zone)

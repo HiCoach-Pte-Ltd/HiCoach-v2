@@ -30,6 +30,21 @@ module Coach
     end
     private_class_method :credit_only
 
+    # A holiday longer than one month says its length before the coach confirms, in case the dates were
+    # a slip (spec, 7 Dec 2026; there is no maximum): "This holiday is 3 months long. Is that right?",
+    # or, when it is not a whole number of months, "This holiday is more than 1 month long (41 days). Is
+    # that right?". nil for a holiday of one month or less.
+    def self.long_warning(starts_on, ends_on)
+      day_after = ends_on + 1
+      return if day_after <= starts_on.next_month
+
+      months = (1..).find { starts_on.next_month(_1 + 1) > day_after }
+      length = if starts_on.next_month(months) == day_after then "#{months} months long"
+      else "more than #{months == 1 ? '1 month' : "#{months} months"} long (#{(day_after - starts_on).to_i} days)"
+      end
+      "This holiday is #{length}. Is that right?"
+    end
+
     # "2 requests in these dates are declined: James Wu and Priya Lim."; nil for none.
     def self.requests(names)
       return if names.empty?
@@ -62,7 +77,8 @@ module Coach
 
     # The Holiday-done card: title, lines (who lost which lesson, and what that means for the
     # payers), who was told, and when each learner's lessons resume.
-    # lessons: [[learner_name, payer_first_name, starts_at, Lessons::Payment]] cancelled, earliest first.
+    # lessons: [[learner_name, payer's name as the lines say it (Copy.line_names), starts_at,
+    # Lessons::Payment]] cancelled, earliest first.
     # told: the payers' names. resumes: [[learner_name, date]].
     def self.done(lessons:, told:, resumes:)
       { title: lessons.empty? ? "No lessons cancelled" : "#{lessons.size == 1 ? '1 lesson' : "#{lessons.size} lessons"} cancelled",
@@ -77,14 +93,15 @@ module Coach
     end
     private_class_method :who
 
-    # "Sarah isn't charged; Lisa's credit is back in the package"
+    # "Sarah isn't charged; Lisa's credit is back in the package"; payers who aren't charged share one
+    # clause: "Sarah Koh and Sarah Chen aren't charged".
     def self.payers(lessons)
-      lessons.group_by { _1[1] }.flat_map do |payer, group|
-        payments = group.map(&:last)
-        credit = payments.any? { _1.credit_minutes.positive? }
-        card = payments.any? { _1.card_cents.positive? }
-        [ ("#{payer} isn't charged" unless credit && !card), ("#{payer}'s credit is back in the package" if credit) ].compact
-      end.join("; ")
+      by_payer = lessons.group_by { _1[1] }.transform_values { |group| group.map(&:last) }
+      with_credit = by_payer.select { |_, payments| payments.any? { _1.credit_minutes.positive? } }.keys
+      credit_only = with_credit.select { |payer| by_payer[payer].none? { _1.card_cents.positive? } }
+      not_charged = by_payer.keys - credit_only
+      [ ("#{not_charged.to_sentence} #{not_charged.size == 1 ? "isn't" : "aren't"} charged" if not_charged.any?),
+        *with_credit.map { "#{_1}'s credit is back in the package" } ].compact.join("; ")
     end
     private_class_method :payers
   end
