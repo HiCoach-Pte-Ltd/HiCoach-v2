@@ -95,6 +95,8 @@ module Lessons
         @lesson.reload
         self.class.check!(@lesson, scope: @scope, now: @now)
         kind = self.class.kind_for(@lesson, @reason, scope: @scope, now: @now)
+        return withdraw_link if kind == WITHDRAW_KIND
+
         note = note_for(kind)
 
         lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
@@ -106,6 +108,13 @@ module Lessons
     end
 
     private
+
+    # A link taken back closes whole: a series link with every week it has waiting (LessonLinks::Close).
+    def withdraw_link
+      lessons = LessonLinks::Close.call(@lesson, kind: WITHDRAW_KIND, now: @now, by: @coach.user)
+      notify(lessons, Cancellations::Rules.decide(lesson: @lesson, kind: WITHDRAW_KIND, now: @now), WITHDRAW_KIND, nil)
+      lessons
+    end
 
     # Other needs the coach's own words, so the student and HiCoach know why; no other reason keeps a note.
     def note_for(kind)
@@ -149,6 +158,9 @@ module Lessons
                lessons: lessons.map { { starts_at: _1.starts_at.in_time_zone.iso8601, ends_at: _1.ends_at.in_time_zone.iso8601 } } }
       data[:note] = note if note
       data[:link_withdrawn] = true if kind == WITHDRAW_KIND
+      # A link no one has claimed has no one to tell.
+      return unless @lesson.payer
+
       Notify.record(user: @lesson.payer, kind: "lesson_cancelled_by_coach", lesson: @lesson, series: @lesson.recurring_series, data: data)
     end
   end

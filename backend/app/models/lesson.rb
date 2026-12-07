@@ -7,8 +7,11 @@ class Lesson < ApplicationRecord
   belongs_to :coach_profile
   belongs_to :sport
   belongs_to :learner
-  belongs_to :payer, class_name: "User"
+  # A lesson link for a "New student" waits for the student with no payer until someone claims it, and
+  # stays without one if it closes unclaimed.
+  belongs_to :payer, class_name: "User", optional: true
   belongs_to :recurring_series, optional: true
+  has_one :lesson_link, dependent: :destroy
   has_many :reschedule_requests, dependent: :destroy
   has_one :cancellation, dependent: :destroy
   has_one :penalty_point, dependent: :destroy
@@ -18,6 +21,7 @@ class Lesson < ApplicationRecord
   has_many :notifications, dependent: :nullify
 
   validates :starts_at, :ends_at, presence: true
+  validates :payer, presence: true, unless: -> { created_via == "payment_link" && %w[waiting_for_student cancelled].include?(status) }
   validates :status, inclusion: { in: STATUSES }
   validates :created_via, inclusion: { in: CREATED_VIA }
   validates :court_booker, inclusion: { in: COURT_BOOKERS }, allow_nil: true

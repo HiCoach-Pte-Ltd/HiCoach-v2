@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -94,6 +94,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000001) do
     t.index ["coach_profile_id"], name: "index_coach_holidays_on_coach_profile_id"
   end
 
+  create_table "coach_profile_old_slugs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.string "slug", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_coach_profile_old_slugs_on_coach_profile_id"
+    t.index ["slug"], name: "index_coach_profile_old_slugs_on_slug", unique: true
+  end
+
   create_table "coach_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.string "slug", null: false
@@ -140,6 +149,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000001) do
     t.index ["parent_id"], name: "index_guardian_links_on_parent_id"
   end
 
+  create_table "invited_students", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.string "name", null: false
+    t.string "mobile", null: false
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_invited_students_on_coach_profile_id"
+    t.index ["created_at"], name: "index_invited_students_on_created_at"
+  end
+
   create_table "learners", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "name", null: false
     t.uuid "user_id"
@@ -149,11 +169,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000001) do
     t.index ["user_id"], name: "index_learners_on_user_id"
   end
 
+  create_table "lesson_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "code", null: false
+    t.uuid "coach_profile_id", null: false
+    t.uuid "lesson_id"
+    t.uuid "recurring_series_id"
+    t.boolean "for_child", default: false, null: false
+    t.string "place_chosen_by", default: "coach", null: false
+    t.uuid "claimed_by_id"
+    t.datetime "claimed_at"
+    t.string "closed_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["claimed_by_id"], name: "index_lesson_links_on_claimed_by_id"
+    t.index ["coach_profile_id"], name: "index_lesson_links_on_coach_profile_id"
+    t.index ["code"], name: "index_lesson_links_on_code", unique: true
+    t.index ["lesson_id"], name: "index_lesson_links_on_lesson_id"
+    t.index ["recurring_series_id"], name: "index_lesson_links_on_recurring_series_id"
+  end
+
   create_table "lessons", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "sport_id", null: false
     t.uuid "learner_id", null: false
-    t.uuid "payer_id", null: false
+    t.uuid "payer_id"
     t.uuid "recurring_series_id"
     t.datetime "starts_at", null: false
     t.datetime "ends_at", null: false
@@ -216,7 +255,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000001) do
     t.uuid "coach_profile_id", null: false
     t.uuid "sport_id", null: false
     t.uuid "learner_id", null: false
-    t.uuid "payer_id", null: false
+    t.uuid "payer_id"
     t.integer "weekday", null: false
     t.integer "start_minute", null: false
     t.integer "duration_minutes", null: false
@@ -392,6 +431,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000001) do
   add_foreign_key "coach_earnings", "lessons"
   add_foreign_key "coach_earnings", "withdrawals"
   add_foreign_key "coach_holidays", "coach_profiles"
+  add_foreign_key "coach_profile_old_slugs", "coach_profiles"
   add_foreign_key "coach_profiles", "users"
   add_foreign_key "coach_sports", "coach_profiles"
   add_foreign_key "coach_sports", "sports"
@@ -400,7 +440,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000001) do
   add_foreign_key "coach_students", "users", column: "payer_id"
   add_foreign_key "guardian_links", "learners"
   add_foreign_key "guardian_links", "users", column: "parent_id"
+  add_foreign_key "invited_students", "coach_profiles"
   add_foreign_key "learners", "users"
+  add_foreign_key "lesson_links", "coach_profiles"
+  add_foreign_key "lesson_links", "lessons"
+  add_foreign_key "lesson_links", "recurring_series"
+  add_foreign_key "lesson_links", "users", column: "claimed_by_id"
   add_foreign_key "lessons", "coach_profiles"
   add_foreign_key "lessons", "learners"
   add_foreign_key "lessons", "recurring_series"

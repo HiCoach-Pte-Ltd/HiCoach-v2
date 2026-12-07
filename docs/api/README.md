@@ -44,16 +44,28 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `not_waivable` | Waiving: the lesson has no charged cancellation or weather report with credit left to give back, or it is more than 2 weeks past the lesson's end |
 | 409 | `not_skippable` | Skipping a series week: the week has started or passed, is already skipped (a second call gets this and changes nothing), its lesson is no longer open, or the series is not active |
 | 409 | `holiday_overlaps` | Setting a holiday (and its preview): one of the coach's holidays already shares a day with the dates. A second call for the same dates gets this and changes nothing |
+| 409 | `not_editable` | Editing a lesson's details: the lesson has ended, or isn't confirmed or a lesson link waiting for the student |
+| 409 | `address_taken` | Changing the booking page address: another coach has it, or had it (old addresses keep forwarding and are never given to anyone else) |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks; the reschedule picker: `from` is not a `YYYY-MM-DD` date from today to 33 days ahead (the dates the picker offers; for a series change, also within 6 days of the lesson's usual date); a series change: `until_on` is missing or is not one of the series' next 26 dates (`series.until_choices`), a week in `weeks` is not one the change covers (a later week of the series up to `until_on`, not skipped or moved on its own) or its `choice` is not `skip` or `move`, or a week option's `date` is not a week the change covers; a holiday (and its preview): `starts_on` or `ends_on` is not a `YYYY-MM-DD` date, `ends_on` is before `starts_on`, or `starts_on` is before today |
 | 422 | `invalid_reason` | Cancelling (and its preview): `reason` is not one the lesson and scope can be cancelled for now (`cancel.reasons` in the lesson details): not `weather`, `student_asked` or `other`; `weather` with `all_later` ("Weather cancels one lesson, not a series. Pick another reason, or cancel this lesson only."); or `weather` more than 2 hours before the start ("A lesson can be cancelled for weather from 2 hours before it starts.") |
 | 422 | `reason_needed` | Cancelling with `other`: `note`, the coach's typed reason, is missing or blank ("Type the reason, so your student and HiCoach know why."), or longer than 300 characters ("Keep the reason to 300 characters.") |
-| 422 | `invalid_scope` | Rescheduling: `scope` is not `this_lesson`, `until` or `all_later`, or a series change (`until`, `all_later`, also its picker and week options) for a lesson that is not part of a series or whose series has ended. Cancelling (and its preview): `scope` is not `this_lesson` or `all_later`, or `all_later` for a lesson that is not part of a series or whose series has ended |
+| 422 | `invalid_scope` | Editing a lesson's details: `scope` is not `this_lesson` or `all_later`, or `all_later` for a lesson that is not part of an active series. Rescheduling: `scope` is not `this_lesson`, `until` or `all_later`, or a series change (`until`, `all_later`, also its picker and week options) for a lesson that is not part of a series or whose series has ended. Cancelling (and its preview): `scope` is not `this_lesson` or `all_later`, or `all_later` for a lesson that is not part of a series or whose series has ended |
 | 422 | `invalid_amount` | Waiving: `minutes` is not one of the waiver steps (5-minute steps, never past the most that can still be given back, so the total given back never passes the lesson's length) |
 | 422 | `invalid_time` | Reporting weather: `stopped_at` is not one of the times `weather_options` offers (or can't be read as a time) |
 | 422 | `one_time_for_series` | Proposing a series change (`scope` `until` or `all_later`) with more than one time: several times are for one lesson only |
 | 422 | `pick_a_time` | Accepting a reschedule request that offers several times without `starts_at`, or with a time it doesn't offer |
 | 422 | `slot_not_offered` | Proposing a new time: the time is not a free slot the reschedule picker offers for this lesson and scope (taken, not on the hour, outside the weekly hours or the picker's dates, started, where the lesson already is; for a series change also more than 6 days from the lesson's usual date, or held by another series in a later week), or `starts_at` can't be read; a week's other time in `weeks` is neither a suggestion nor a free slot of that week's options |
+| 422 | `link_time` | A lesson link: `starts_at` can't be read, has passed, or isn't on the hour or half hour |
+| 422 | `link_length` | A lesson link: `duration_minutes` isn't 30 to 180 in 30-minute steps |
+| 422 | `link_sport` | A lesson link: `sport_id` isn't one of the coach's sports (needed only when the coach teaches more than one) |
+| 422 | `link_student` | A lesson link: `student` is neither `{"new": true}` nor a `learner_id` and `payer_id` pair from `GET /api/v1/coach/students` |
+| 422 | `link_place` | A lesson link: `place_chosen_by` isn't `coach` or `student`, or the coach chooses and `location_name` is empty |
+| 422 | `link_court` | A lesson link or editing a lesson: `court_booker` isn't `student` or `coach` |
+| 422 | `text_too_long` | A lesson link or editing a lesson: a title over 60 characters, a place over 120 or a note over 300 |
+| 422 | `address_format` | Changing the booking page address: not 3 to 30 lowercase letters, digits and single hyphens starting and ending with a letter or digit, or one of the site's own words (`l`, `p`, `explore`, `admin`, `api`, `help`, ...) |
+| 422 | `invite_name` | Adding to the Invite list: the name is empty or over 80 characters |
+| 422 | `invite_mobile` | Adding to the Invite list: the mobile isn't 8 to 15 digits (an 8-digit number gets `+65`; spaces, hyphens and brackets are ignored) |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
 | 503 | `provider_unavailable` | Google's or Apple's keys could not be fetched; try again shortly |
@@ -266,6 +278,8 @@ Every sentence (`line`, `lines`, `label`, `button`) is written by the backend; t
 | `cancellation.waiver` | `null` unless the coach can give credit back now (a charged cancellation with something left to give, until 2 weeks after the lesson's end). `max_minutes`, `of_line` ("of 1 h", under the stepper), `current_minutes` (the amount already given, or `null`) and `options`, one per 5-minute step up to `max_minutes`: `{"minutes": 35, "label": "35 min", "button": "Give back 35 min", "lines": ["James gets 35 min of credit back with you.", "Your earnings for this lesson don't change."]}`. The whole lesson of a cancellation the student asked for reads as drawn: button "Waive late cancellation", "James gets this lesson back as 1 h of credit with you." |
 | `weather` | `null` until the coach reports weather for the lesson. Then `stopped_at`, `played_minutes`, `unplayed_minutes`, `line` ("Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back."; "…: nothing played. Marcus gets 1 h of credit back."), `waived_minutes`, `waived_at` (`null` until a waiver), `waived_line` ("Waived Sat 12 Dec: Marcus gets 30 min of credit back."; `null` until a waiver) and `waiver`, shaped as `cancellation.waiver`, `null` unless the coach can give credit back now (something played, until 2 weeks after the lesson's end); its `max_minutes` is the time played, and the amount that gives the whole lesson back reads "Marcus gets the whole lesson back as credit with you." The lesson stays `confirmed` |
 | `cancel` | `null` unless the lesson can be cancelled now (confirmed or waiting for the student, not started). `withdraw`: `true` for a lesson link the student has not accepted, which is taken back with no reason, no charge and no penalty point. `reasons`: the reasons the cancel sheet offers, in its order, for each scope the lesson has: `{"this_lesson": ["weather", "student_asked", "other"], "all_later": ["student_asked", "other"]}` (`all_later` only for a lesson of an active series). `weather` is offered for one lesson only, and only from 2 hours before it starts; a link being withdrawn has `[]` |
+| `link` | `null` unless the lesson is a lesson link waiting for the student. Then how to share it again (as `POST /api/v1/coach/lesson_links` answers: `url`, `shown`, `code`, `heading`, `message`), `waiting_line` ("Waiting for Lisa Moh to confirm"; "Waiting for the new student to confirm" for a new student) and `lines`: "Other students can still book this time until Lisa confirms." and "If Lisa hasn't confirmed by the end of the lesson, 9:00 am on Wed 16 Dec, the link closes." |
+| `edit` | `null` unless the coach can change the lesson's title, notes, place and who books the court now (confirmed or a link waiting for the student, not ended). Then `scopes`: `["this_lesson", "all_later"]` for a lesson of an active series, else `["this_lesson"]` |
 | `actions` | What the coach can do, in this order: `reschedule` (confirmed, not started, no reschedule request waiting, and no series change waiting whose weeks include this lesson), `message` (confirmed), `report_weather` (confirmed, not ended, no weather report yet), `cancel` (confirmed or waiting for the student, not started), `waive` (`cancellation.waiver` or `weather.waiver` is not `null`), `skip_week` (the series is active and `series.skip_choices` is not empty) |
 
 ### GET /api/v1/coach/lessons/:id/reschedule_options
@@ -404,6 +418,80 @@ Example (Sat 12 Dec 2026, 8:45 am, removing Daniel's Thu 24 - Sun 27 Dec holiday
 
 Removes the holiday, or changes its dates (PATCH body `{"starts_on": "2026-12-24", "ends_on": "2026-12-25"}`, both needed: `400 bad_request`), inside the coach's write lock, as the change preview says. Same errors. Each payer with lessons back on or newly cancelled is told once (notification `coach_holiday_removed` or `coach_holiday_changed`); a payer whose lessons stay as they were is not told. Answer `200`: the change preview as it was before, with `done`: `{"title": "Holiday removed", "lines": ["2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec."], "told": "Sarah Chen and Lisa Moh have been told"}` (title "Holiday dates changed" for PATCH; `lines` holds `back_line`, `staying_line` and, for days added, who lost which lesson; `told` is `null` when nobody is told).
 
+### PATCH /api/v1/coach/lessons/:id
+
+The coach changes a lesson's details (spec, "Class title and notes"). Body: any of `title`, `note_for_student`, `private_note`, `location_name`, `court_booker` (`student` or `coach`), and `scope` (`this_lesson`, the default, or `all_later`: this and every later lesson of the lesson's active series, which keeps the new title, place and court booker for the weeks made later). Only the fields sent change; an empty one clears it. Same errors as above, `404 not_found`, `409 not_editable`, `422 invalid_scope`, `422 text_too_long` and `422 link_court`. Answer `200`: the lesson details as `GET /api/v1/coach/lessons/:id`.
+
+### GET /api/v1/coach/students
+
+The coach's students, for New lesson's student picker. Query: `query` (optional; matches the student's or the parent's name, any case). `200` `{"students": [{"learner_id", "payer_id", "name": "Lisa Moh", "learner_name": "Chloe", "line": "Parent of Chloe", "for_child": true}]}`: one entry per learner and payer pair, by payer name, at most 50. `name` is who pays; `line` is `null` and `for_child` `false` when the learner pays.
+
+### GET /api/v1/coach/lesson_links/check
+
+What New lesson shows about a time before the link is sent; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes`, `repeats` (`true` for a weekly series) and `sport_id` (only when the coach teaches more than one sport). Errors: `422 link_time`, `422 link_length`, `422 link_sport`.
+
+`200` `{"refusal", "warnings", "price", "price_line"}`. `refusal` is `null`, or `{"code", "message"}` when the link can't be sent for this time: `time_taken` (a confirmed lesson), `held_by_series` or `on_holiday`, as Errors. Other links and requests waiting for the time don't stop it: whoever confirms first gets it. `warnings` don't stop it: "Outside your weekly hours.", "Your Google Calendar is busy then." and, for a series, one line per later week of its first 4 that is taken or on holiday, "Thu 24 Dec is taken, so that week is skipped." `price` is the lesson's price at the coach's rate for the sport ("S$80"), `price_line` "No travel fee for this place." (travel fees come with the place slice).
+
+### POST /api/v1/coach/lesson_links
+
+The coach sends a lesson, or a weekly series, as a link the student confirms (spec, "Payment links"; answers of 7 Dec 2026). Body:
+
+```json
+{
+  "student": {"learner_id": "...", "payer_id": "..."},
+  "starts_at": "2026-12-16T08:00:00+08:00",
+  "duration_minutes": 60,
+  "repeats": false,
+  "place_chosen_by": "coach",
+  "location_name": "Condo court, East Coast",
+  "court_booker": "student",
+  "title": "Chloe's serve",
+  "note_for_student": "Bring water.",
+  "private_note": "Gate code 4821",
+  "sport_id": "..."
+}
+```
+
+`student` is a pair from `GET /api/v1/coach/students`, or `{"new": true, "for_child": false}` for someone not on HiCoach yet (the lesson's learner is "New student" until they confirm). `place_chosen_by` `student` leaves the place to the student (`location_name` is then ignored). `title`, the notes and `sport_id` are optional. Errors: the 422 `link_*` codes and `text_too_long`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday` for the time (as the check).
+
+The lesson waits for the student (`waiting_for_student`); it shows on the Schedule, Home and the lists, but doesn't hold the time. A series makes a `waiting_for_student` series and lessons for its first 4 free weeks. Answer `201`:
+
+```json
+{
+  "lesson_id": "...",
+  "link": {
+    "url": "https://hicoach.app/l/K7QM4-XP2RD",
+    "shown": "hicoach.app/l/K7QM4-XP2RD",
+    "code": "K7QM4-XP2RD",
+    "heading": "Chloe's serve with Daniel Reyes",
+    "message": "Hi Lisa, here's Chloe's next lesson with me: Wed 16 Dec, 8:00 am at Condo court, East Coast. Check the details and confirm here: hicoach.app/l/K7QM4-XP2RD"
+  }
+}
+```
+
+A series reads "Hi Lisa, here's Chloe's weekly lesson with me: Wednesdays at 8:00 am from Wed 16 Dec, at Condo court, East Coast. ..."; a learner who pays, "here's your ..."; a new student, "Hi, here's your ...". The code is 10 letters and digits (no I, L, O or U), shown in two groups of 5; typed back, case, the hyphen and I, L, O (read as 1, 1, 0) don't matter.
+
+A link closes (its lessons cancelled, no charge, no penalty point):
+
+- when the coach withdraws it (`POST /api/v1/coach/lessons/:id/cancellation`, `cancel.withdraw`);
+- when the coach accepts another booking for the time: the student's link page then says the time is taken and shows the coach's booking page; the coach is told (notification `link_taken`), and so is the payer (`time_taken`) when there is one;
+- when the student hasn't confirmed by the end of the (first) lesson: cancelled with reason `no_answer_from_student`;
+- when the coach sets a holiday over a link to a new student (withdrawn without telling anyone; a link to a known student is cancelled with the holiday, as their other lessons).
+
+A series link closes whole.
+
+### GET /api/v1/coach/booking_page, PATCH /api/v1/coach/booking_page
+
+The coach's booking page address (spec, "Link addresses"). `200` `{"slug": "daniel-reyes", "url": "https://hicoach.app/daniel-reyes", "shown": "hicoach.app/daniel-reyes", "message": "Hi, I've moved my bookings to HiCoach. Book your next lesson with me here: hicoach.app/daniel-reyes"}`. PATCH body `{"slug": "coach-daniel"}` changes it (`400 bad_request` without `slug`, `422 address_format`, `409 address_taken`) and answers the same shape. The old address keeps forwarding to the new one and is never given to another coach; a coach can take back one of their own old addresses.
+
+### GET /api/v1/coach/invited_students, POST /api/v1/coach/invited_students
+
+The Invite list: students the coach is inviting to their booking page by WhatsApp (answers of 7 Dec 2026: kept on the server, and deleted when the student joins or after 90 days). `200` `{"booking_page": {as GET /api/v1/coach/booking_page}, "students": [{"id", "name", "mobile": "+6591234567", "sent": false, "message": "Hi Marcus, I've moved my bookings to HiCoach. Book your next lesson with me here: hicoach.app/daniel-reyes", "whatsapp_url": "https://wa.me/6591234567?text=..."}], "sent_count": 0}`, in the order they were added. POST body `{"name": "Marcus Tan", "mobile": "9123 4567"}` adds one (`422 invite_name`, `422 invite_mobile`) and answers `201` with the list.
+
+### POST /api/v1/coach/invited_students/:id/sent, DELETE /api/v1/coach/invited_students/:id
+
+`sent`: the coach sent the WhatsApp message; answers `200` with the list. DELETE removes the student from the list: `204`. Both `404 invite_not_found` for an id not on the coach's list.
+
 ## Notifications recorded (not delivered yet)
 
 The journeys record who is to be told what as `Notification` rows (`kind`, the person, the lesson, series or holiday, and `data`); nothing reads them over the API yet, and `sent_at` stays empty until the notifications slice delivers them by push, email or in the app. Every kind and when it is recorded:
@@ -425,6 +513,7 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `coach_holiday_removed` | Each payer with lessons back on, once | The coach removes a holiday, with `starts_on`, `ends_on` (`null` when removed whole, else the day before it was removed), `back_dates` and `cancelled_dates` (`[]`) |
 | `coach_holiday_changed` | Each payer with lessons back on or newly cancelled, once | The coach changes a holiday's dates, with the new `starts_on` and `ends_on`, `back_dates` and `cancelled_dates` |
 | `cancellation_waived`, `weather_waived` | The payer | The coach waives, or changes a waiver, with `minutes` and `previous_minutes` |
+| `link_taken` | The coach | A lesson link closed because the coach accepted another booking for the time, with `starts_at`, `ends_at` and `learner_name` |
 | `weather_reported` | The payer | The coach reports weather, with `stopped_at`, `played_minutes` and `unplayed_minutes` |
 
 A reschedule request that lapses at its deadline tells the side that asked (`reschedule_lapsed`, decided 7 Dec 2026). One that lapses because its lesson was cancelled tells nobody on its own: the cancellation's notification covers it.
@@ -446,6 +535,7 @@ Sign in as `daniel@example.sg` with that password. The seed refuses to run witho
 | `DEVISE_JWT_SECRET_KEY` | Signs the tokens. Secret Manager in production |
 | `GOOGLE_CLIENT_IDS` | Comma-separated Google OAuth client ids a Google token may be issued for |
 | `APPLE_CLIENT_IDS` | Comma-separated Apple client ids. It must hold both the app bundle id `com.app.hiCoach` (the audience of iOS tokens) and the Services ID (the audience of Android's web sign-in tokens) |
+| `WEB_BASE_URL` | Where the student pages live, for links and booking page addresses, for example `https://staging.hicoach.app`. Unset: `https://hicoach.app` |
 | `CORS_ORIGINS` | Comma-separated addresses of pages allowed to call the API from a browser, for example `https://coach.hicoach.app` (the coach app in the browser). Unset: none. Covers paths under `/api/` only |
 
 If a client id list is empty, every token for that provider is refused.

@@ -18,7 +18,9 @@ module Cancellations
       "coach_holiday" => "coach_holiday",
       "week_skipped" => "week_skipped",
       "another_booking_accepted" => "another_booking_accepted",
-      "no_answer_from_coach" => "no_answer_from_coach"
+      "no_answer_from_coach" => "no_answer_from_coach",
+      # A lesson link no one confirmed by the lesson's end (spec, "When links close").
+      "no_answer_from_student" => "no_answer_from_student"
     }.freeze
 
     PENALTY_HOURS = 24

@@ -1,0 +1,41 @@
+module LessonLinks
+  # How the coach shares a link (design Link-share): its address, a heading and the ready-made
+  # message, for WhatsApp or anywhere else.
+  #   heading  "Chloe's serve with Daniel Reyes" (the title, else "Tennis lesson with Daniel Reyes")
+  #   message  "Hi Lisa, here's Chloe's next lesson with me: Wed 16 Dec, 8:00 am at Condo court, East
+  #            Coast. Check the details and confirm here: hicoach.app/l/K7QM4-XP2RD"
+  #            (a series: "Hi Lisa, here's Chloe's weekly lesson with me: Wednesdays at 8:00 am from
+  #            Wed 16 Dec, at Condo court, East Coast. ...")
+  module Share
+    def self.call(link)
+      lesson = link.first_lesson
+      shown = WebAddress.shown(link.url)
+      { url: link.url, shown: shown, code: link.display_code,
+        heading: "#{Coach::LessonDetailLines.title(lesson)} with #{link.coach_profile.user.name}",
+        message: "#{greeting(lesson)}, here's #{whose(lesson)} #{when_and_where(link, lesson)}. " \
+                 "Check the details and confirm here: #{shown}" }
+    end
+
+    def self.greeting(lesson)
+      lesson.payer ? "Hi #{Copy.first_name(lesson.payer.name)}" : "Hi"
+    end
+
+    # A parent reads "Chloe's"; a student their own "your".
+    def self.whose(lesson)
+      lesson.payer && lesson.learner.user_id != lesson.payer_id ? "#{Copy.first_name(lesson.learner.name)}'s" : "your"
+    end
+
+    def self.when_and_where(link, lesson)
+      starts_at = lesson.starts_at.in_time_zone
+      place = lesson.location_name
+      if link.recurring_series
+        "weekly lesson with me: #{Copy.weekday_plural(starts_at.to_date.cwday)} at #{Copy.time(starts_at)} " \
+          "from #{Copy.day(starts_at)}#{", at #{place}" if place}"
+      else
+        "next lesson with me: #{Copy.day_time(starts_at)}#{" at #{place}" if place}"
+      end
+    end
+
+    private_class_method :greeting, :whose, :when_and_where
+  end
+end

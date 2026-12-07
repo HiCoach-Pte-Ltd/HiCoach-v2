@@ -25,8 +25,9 @@ module Coach
         starts_at: iso(starts_at),
         ends_at: iso(ends_at),
         learner_name: learner.name,
-        # Named only when someone other than the learner pays (a parent).
-        payer_name: (payer.name unless learner.user_id == payer.id),
+        # Named only when someone other than the learner pays (a parent). A link for a new student has
+        # no payer until it is claimed.
+        payer_name: (payer.name if payer && learner.user_id != payer.id),
         location_name: location_name,
         private_note: private_note,
         status: status,

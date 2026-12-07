@@ -29,8 +29,9 @@ module Lessons
       lesson.status == "confirmed" && card_cents.positive? && lesson.starts_at <= @now + HOLD_DAYS_BEFORE.days
     end
 
+    # "Lisa"; "the student" for a lesson link no one has claimed yet.
     def payer_first_name
-      Copy.first_name(lesson.payer.name)
+      lesson.payer ? Copy.first_name(lesson.payer.name) : "the student"
     end
   end
 end

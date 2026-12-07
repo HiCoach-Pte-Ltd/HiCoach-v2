@@ -10,6 +10,10 @@
 #     schedule: at 5am every day
 
 development:
+  clear_invited_students:
+    class: ClearInvitedStudentsJob
+    queue: default
+    schedule: "41 3 * * * Asia/Singapore"
   extend_series:
     class: ExtendSeriesJob
     queue: default
@@ -20,6 +24,10 @@ development:
     schedule: every minute
 
 production:
+  clear_invited_students:
+    class: ClearInvitedStudentsJob
+    queue: default
+    schedule: "41 3 * * * Asia/Singapore"
   extend_series:
     class: ExtendSeriesJob
     queue: default

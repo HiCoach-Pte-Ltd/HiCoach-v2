@@ -43,7 +43,28 @@ module Copy
     "holiday_overlaps" => "You already have a holiday in those dates.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
     "holiday_over" => "That holiday is over, so there is nothing to change.",
-    "holiday_started" => "This holiday has started, so its first day stays. To start it on another day, remove it and set a new one."
+    "holiday_started" => "This holiday has started, so its first day stays. To start it on another day, remove it and set a new one.",
+    # Sending a lesson link
+    "link_time" => "Pick a start time on the hour or half hour that hasn't passed.",
+    "link_length" => "Pick a length from 30 minutes to 3 hours.",
+    "link_sport" => "Pick one of the sports you teach.",
+    "link_student" => "Pick one of your students, or New student.",
+    "link_place" => "Type the place, or leave it to the student.",
+    "link_court" => "Choose who books the court.",
+    # Warnings on New lesson: they don't stop the link
+    "outside_hours" => "Outside your weekly hours.",
+    "calendar_busy" => "Your Google Calendar is busy then.",
+    "text_too_long" => "Keep the title to 60 characters, the place to 120 and each note to 300.",
+    # Editing a lesson's details
+    "not_editable" => "That lesson can't be changed: it has ended, or it isn't booked.",
+    "edit_scope" => "That isn't one of the ways to change this lesson.",
+    # Changing the booking page address
+    "address_format" => "Use 3 to 30 lowercase letters, numbers and single hyphens, starting and ending with a letter or number.",
+    "address_taken" => "That address is taken. Try another.",
+    # The Invite list
+    "invite_name" => "Type the student's name.",
+    "invite_mobile" => "Type a mobile number with 8 to 15 digits.",
+    "invite_not_found" => "That student isn't on your invite list."
   }.freeze
 
   def self.refusal(code)

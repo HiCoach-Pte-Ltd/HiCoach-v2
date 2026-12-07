@@ -432,6 +432,18 @@ A link can set up a recurring series (Decided). For a lesson, the coach fills in
 
 New students (Decided, 2 Dec 2026): when choosing which student a link is for, the coach searches their existing students by name, or picks "New student" if the student has no account yet. The coach does not type a name. The lesson shows "New student" until someone opens the link, signs up with Google or Apple and enters their name; from then on the class shows the name from that account. Once claimed, the link belongs to that account and no one else can claim it. For a child, the coach marks the link as being for a child; the parent opens it, signs up, adds the child's name and pays.
 
+Lesson links and Invite: answers of 7 Dec 2026 (Joshua; slice 3):
+
+- The Invite list. The names and mobile numbers a coach types to send their booking page are kept on HiCoach's server, so "Sent" shows on any device the coach uses. Each one is deleted when that student joins, or 90 days after it was added if they never do (Decided).
+- "Add from contacts" shows only where the browser can read the phone's contacts (Chrome on Android). Everywhere else the coach types the name and number (Decided).
+- Until the booking page where students pick a time is built (slice 7), the coach's booking page address shows a simple page: the coach's name and photo, and "Ask Daniel for a lesson link". It exists on the test site only (Decided).
+- While a lesson link waits, other students can still book its time (as designed). If someone else books it first, the link says the time has been taken and shows the coach's booking page, so the student can pick a new time; the link then closes, and the coach is told (Decided; until slice 7 the booking page is the simple page above).
+- A coach may send a lesson link for a time outside their weekly hours; the form says "Outside your weekly hours". A clash with the coach's Google Calendar warns but doesn't stop the link. A confirmed lesson, or a week a series holds, stops it, as already decided (Decided).
+- Until payments are built (slice 4), a student on the test site confirms a lesson link without paying, and the page says payment comes in a later update. Slice 4 adds the card step before launch (Decided).
+- The "Package" choice on New lesson stays hidden until packages are built (slice 5) (Decided).
+- When a coach changes their booking page address, the old address keeps forwarding to the new one and is never given to another coach (Decided).
+- Until launch, lesson links use the test backend's own address; they move to `hicoach.app/l/` at cutover (a technical choice, Claude, 7 Dec 2026).
+
 ### Booking from chat (Decided)
 
 Either the coach or the student can start a booking in chat (Decided). The coach can send an interactive booking card showing their schedule, which the student books from. Or the student can open the coach's interactive booking screen straight from the chat.

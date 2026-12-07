@@ -232,6 +232,13 @@
       ]
     }
   },
+  "link": null,
+  "edit": {
+    "scopes": [
+      "this_lesson",
+      "all_later"
+    ]
+  },
   "actions": [
     "reschedule",
     "message",

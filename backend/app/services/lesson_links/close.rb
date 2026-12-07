@@ -1,0 +1,36 @@
+module LessonLinks
+  # Closes a lesson link nobody has confirmed (spec, "Payment links" and "Lesson links and Invite:
+  # answers of 7 Dec 2026"). A series link closes whole: the series is cancelled with every lesson it has
+  # waiting for the student. Each lesson is cancelled with a Cancellation for the kind:
+  #   link_withdrawn          the coach took it back (Lessons::CancelByCoach, or a holiday over it)
+  #   another_booking_accepted another booking took its time; the link page then says so (closed_reason
+  #                           taken) and shows the coach's booking page
+  #   no_answer_from_student  the lesson ended before anyone confirmed it
+  # Nothing is charged and no penalty point is given: nothing was agreed. Tells no one; callers do.
+  # Call it inside CoachLock.with.
+  module Close
+    KINDS = %w[link_withdrawn another_booking_accepted no_answer_from_student].freeze
+
+    # lesson: any lesson of the link. by: the coach, when they took it back. Returns the lessons closed,
+    # soonest first.
+    def self.call(lesson, kind:, now:, by: nil)
+      raise ArgumentError, "unknown kind #{kind}" unless KINDS.include?(kind)
+
+      series = lesson.recurring_series if lesson.recurring_series&.status == "waiting_for_student"
+      lessons = series ? series.lessons.where(status: "waiting_for_student").order(:starts_at).to_a : [ lesson ]
+      lessons.each { cancel(_1, kind, now, by) }
+      series&.update!(status: "cancelled")
+      link = series ? series.lesson_link : lesson.lesson_link
+      link&.update!(closed_reason: "taken") if kind == "another_booking_accepted"
+      lessons
+    end
+
+    def self.cancel(lesson, kind, now, by)
+      decision = Cancellations::Rules.decide(lesson: lesson, kind: kind, now: now)
+      Cancellation.create!(lesson: lesson, reason: decision.reason, inside_window: decision.inside_window, cancelled_at: now,
+                           cancelled_by: by)
+      lesson.update!(status: "cancelled")
+    end
+    private_class_method :cancel
+  end
+end

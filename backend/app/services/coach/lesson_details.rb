@@ -27,6 +27,8 @@ module Coach
         cancellation: cancellation,
         weather: weather,
         cancel: cancel,
+        link: link,
+        edit: edit,
         actions: actions
       }
     end
@@ -197,6 +199,33 @@ module Coach
                                           whole_late_cancellation: !weather && waivable.reason == "student" && minutes == @lesson.duration_minutes,
                                           whole_weather: weather && minutes == max)
         end }
+    end
+
+    # A lesson link still waiting for the student (designs Link-waiting and Link-share): who it waits
+    # for, what that means, and how to share it again. nil otherwise.
+    def link
+      return unless @lesson.status == "waiting_for_student"
+
+      link = @lesson.lesson_link || @lesson.recurring_series&.lesson_link
+      return unless link
+
+      who = @lesson.payer&.name || "the new student"
+      first = @lesson.payer ? Copy.first_name(@lesson.payer.name) : "the new student"
+      ends_at = link.first_lesson.ends_at
+      LessonLinks::Share.call(link).merge(
+        waiting_line: "Waiting for #{who} to confirm",
+        lines: [ "Other students can still book this time until #{first} confirms.",
+                 "If #{first} hasn't confirmed by the end of the lesson, #{Copy.time(ends_at)} on #{Copy.day(ends_at)}, " \
+                 "the link closes." ]
+      )
+    end
+
+    # Whether the coach can change the title, notes, place and who books the court (Lessons::EditDetails),
+    # and for which lessons: this one, or all later ones too for a running series. nil when they can't.
+    def edit
+      return unless Lessons::EditDetails::EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
+
+      { scopes: series ? Lessons::EditDetails::SCOPES : [ "this_lesson" ] }
     end
 
     def actions
