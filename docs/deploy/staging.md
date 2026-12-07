@@ -109,13 +109,40 @@ If a line fails with "already exists", that part was done before; the rest still
 Then open coach.hicoach.app (or hicoach-coach.web.app until the certificate is ready) and sign in with
 email as daniel@example.sg and the password you chose.
 
+### 4. Sign-in on the student pages (when you want to test lesson links as a new student)
+
+New students sign up with Google or Apple only. Each needs a client id for the web, which is not a
+secret: it goes into GitHub variables, like step 3.
+
+**Google (about 5 minutes)**
+
+1. console.cloud.google.com, project `hicoach-app`: **APIs & Services → Credentials → Create credentials
+   → OAuth client ID**. Type: **Web application**. Name: `HiCoach student pages (staging)`.
+2. Under **Authorized JavaScript origins** add the test backend's address, as the Staging run's summary
+   shows it (`https://hicoach-backend-staging-….asia-southeast1.run.app`). Leave redirect URIs empty.
+3. Copy the client id (ends in `.apps.googleusercontent.com`). In GitHub add two variables:
+   `STAGING_GOOGLE_WEB_CLIENT_ID` = that id, and `STAGING_GOOGLE_CLIENT_IDS` = that id plus the app's
+   Android and iOS client ids, separated by commas (the app's sign-in needs those).
+
+**Apple (about 10 minutes, at developer.apple.com)**
+
+1. **Certificates, Identifiers & Profiles → Identifiers**: open the Services ID the Android app already
+   uses for Sign in with Apple (or make one), and under **Sign in with Apple → Configure** add the test
+   backend's domain (without `https://`) and the return URL `https://<test backend address>/auth/apple`.
+2. In GitHub add `STAGING_APPLE_WEB_CLIENT_ID` = that Services ID, and `STAGING_APPLE_CLIENT_IDS` =
+   `com.app.hiCoach,<the Services ID>`.
+
+Then run **Actions → Staging → Run workflow**; the buttons appear on the link pages. If the run's summary
+warns that links point at another address, add `STAGING_WEB_BASE_URL` with the address it names.
+
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.
 - The sample week is dated from the week it was loaded, so it goes stale. To start it again from this
   week: **Actions → Staging → Run workflow**, tick "Reload the sample week". Anything you changed while
   testing as daniel@example.sg is replaced.
-- Students' side (booking pages, confirm pages) is not built yet, so a test student can't answer the
-  coach from staging; those screens come with slices 3 and 7.
+- Lesson links open on the test backend's own address (`.../l/K7QM4-XP2RD`) until cutover. A student
+  with an email-and-password account can sign in and confirm there now; new students need Google or
+  Apple, below. Picking a time on a coach's booking page comes with slice 7.
 - At cutover the coach app is published against the live backend instead; that is part of the cutover
   plan, not this page.

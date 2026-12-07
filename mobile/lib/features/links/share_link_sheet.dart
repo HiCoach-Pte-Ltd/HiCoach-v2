@@ -1,0 +1,209 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/sharing/sharing.dart';
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import 'link_models.dart';
+
+/// "Share the link" (design/canvas/project/Link-share): the address, the
+/// ready-made message, and where to send it. [recipient] is the first name of
+/// who it's for ("Lisa"), or null for a new student.
+Future<void> showShareLinkSheet(
+  BuildContext context,
+  LinkShare share, {
+  String? recipient,
+}) => showLessonSheet<void>(
+  context,
+  (_) => ShareLinkSheet(share: share, recipient: recipient),
+);
+
+class ShareLinkSheet extends ConsumerWidget {
+  const ShareLinkSheet({super.key, required this.share, this.recipient});
+
+  final LinkShare share;
+  final String? recipient;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final sharing = ref.read(sharingProvider);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+
+    Future<void> open(Uri uri) async {
+      final opened = await sharing.open(uri);
+      if (!opened) {
+        messenger?.showSnackBar(
+          const SnackBar(
+            content: Text("Couldn't open that app. Copy the link instead."),
+          ),
+        );
+      }
+    }
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                share.heading,
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(
+                HiCoachShape.space16,
+                HiCoachShape.space4,
+                HiCoachShape.space4,
+                HiCoachShape.space4,
+              ),
+              decoration: BoxDecoration(
+                color: c.paper2,
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.link, size: 20, color: c.grey),
+                  const SizedBox(width: HiCoachShape.space8),
+                  Expanded(
+                    child: Text(
+                      share.shown,
+                      style: HiCoachText.label.copyWith(color: c.ink),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await sharing.copy(share.url);
+                      messenger?.showSnackBar(
+                        const SnackBar(content: Text('Link copied')),
+                      );
+                    },
+                    child: const Text('Copy'),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space8,
+              children: [
+                Text(
+                  recipient == null ? 'Message' : 'Message to $recipient',
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(HiCoachShape.space16),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: c.line),
+                    borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+                  ),
+                  child: SelectableText(
+                    share.message,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                _ShareTarget(
+                  icon: Icons.chat_outlined,
+                  label: 'WhatsApp',
+                  onTap: () => open(ShareLinks.whatsapp(share.message)),
+                ),
+                _ShareTarget(
+                  icon: Icons.sms_outlined,
+                  label: 'Messages',
+                  onTap: () => open(ShareLinks.sms(share.message)),
+                ),
+                _ShareTarget(
+                  icon: Icons.mail_outline,
+                  label: 'Mail',
+                  onTap: () =>
+                      open(ShareLinks.mail(share.heading, share.message)),
+                ),
+                _ShareTarget(
+                  icon: Icons.ios_share,
+                  label: 'More',
+                  onTap: () =>
+                      sharing.share(share.message, subject: share.heading),
+                ),
+              ],
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShareTarget extends StatelessWidget {
+  const _ShareTarget({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // Each target takes a quarter of the row, so four fit a narrow phone.
+    return Expanded(
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space8),
+            child: Column(
+              spacing: HiCoachShape.space4,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: c.emerald50,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: c.emerald800),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: HiCoachText.caption.copyWith(color: c.ink),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

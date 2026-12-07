@@ -1,0 +1,557 @@
+import 'package:dio/dio.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/hc_text_field.dart';
+import 'package:hi_coach/features/links/link_models.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart' show readExample;
+import '../lesson/lesson_support.dart';
+
+/// Records what the app asked to copy, open or share.
+class FakeSharing implements Sharing {
+  FakeSharing({this.opens = true});
+
+  final bool opens;
+  final copied = <String>[];
+  final opened = <Uri>[];
+  final shared = <String>[];
+
+  @override
+  Future<void> copy(String text) async => copied.add(text);
+
+  @override
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    return opens;
+  }
+
+  @override
+  Future<void> share(String text, {String? subject}) async => shared.add(text);
+}
+
+class FakeContacts implements ContactsPicker {
+  FakeContacts(this.contacts);
+
+  final List<PickedContact> contacts;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<List<PickedContact>> pick() async => contacts;
+}
+
+const lessonId = 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885';
+
+const linkJson = {
+  'url': 'https://hicoach.app/l/K7QM4-XP2RD',
+  'shown': 'hicoach.app/l/K7QM4-XP2RD',
+  'code': 'K7QM4-XP2RD',
+  'heading': "Chloe's serve with Daniel Reyes",
+  'message':
+      "Hi Lisa, here's Chloe's next lesson with me: Sun 13 Dec, 9:00 am at "
+      'Condo court. Check the details and confirm here: '
+      'hicoach.app/l/K7QM4-XP2RD',
+};
+
+Map<String, dynamic> lessonWithLink() {
+  final j = deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+  j['link'] = {
+    ...linkJson,
+    'waiting_line': 'Waiting for Lisa Moh to confirm',
+    'lines': [
+      'Others can still book this time until Lisa confirms.',
+      "The link closes if Lisa hasn't confirmed by the end of the lesson.",
+    ],
+  };
+  return j;
+}
+
+const studentsJson = {
+  'students': [
+    {
+      'learner_id': 'l1',
+      'payer_id': 'p1',
+      'name': 'Lisa Moh',
+      'learner_name': 'Chloe',
+      'line': 'Parent of Chloe',
+      'for_child': true,
+    },
+  ],
+};
+
+Map<String, dynamic> checkJson({Map<String, dynamic>? refusal}) => {
+  'refusal': refusal,
+  'warnings': ['Outside your weekly hours.'],
+  'price': r'S$80',
+  'price_line': 'No travel fee for this place.',
+};
+
+Map<String, dynamic> inviteJson({bool sent = false}) => {
+  'booking_page': {
+    'slug': 'daniel-reyes',
+    'url': 'https://hicoach.app/daniel-reyes',
+    'shown': 'hicoach.app/daniel-reyes',
+    'message':
+        "Hi, I've moved my bookings to HiCoach. Book your next lesson with me "
+        'here: hicoach.app/daniel-reyes',
+  },
+  'students': [
+    {
+      'id': 's1',
+      'name': 'Marcus Tan',
+      'mobile': '+6591234567',
+      'sent': sent,
+      'message':
+          "Hi Marcus, I've moved my bookings to HiCoach. Book your next "
+          'lesson with me here: hicoach.app/daniel-reyes',
+      'whatsapp_url': 'https://wa.me/6591234567?text=Hi%20Marcus',
+    },
+  ],
+  'sent_count': sent ? 1 : 0,
+};
+
+/// The signed-in coach's app, answering New lesson's and Invite's calls from
+/// [reply] first and everything else as on the lesson screen.
+TestApp linksApp({
+  ResponseBody? Function(RequestOptions)? reply,
+  Map<String, dynamic>? lesson,
+  List<Override> overrides = const [],
+}) {
+  final base = lessonApp(lesson ?? lessonWithLink()).adapter.reply;
+  return TestApp(
+    token: 'tok',
+    now: saturdayMorning,
+    overrides: overrides,
+    reply: (o) {
+      final own = reply?.call(o);
+      if (own != null) return own;
+      return switch ((o.method, o.path)) {
+        ('GET', '/api/v1/coach/students') => jsonReply(200, studentsJson),
+        ('GET', '/api/v1/coach/lesson_links/check') => jsonReply(
+          200,
+          checkJson(),
+        ),
+        ('GET', '/api/v1/coach/invited_students') => jsonReply(
+          200,
+          inviteJson(),
+        ),
+        _ => base(o),
+      };
+    },
+  );
+}
+
+Future<TestApp> open(WidgetTester t, TestApp app, String route) async {
+  await app.pump(t);
+  app.container.read(routerProvider).push(route);
+  await t.pumpAndSettle();
+  return app;
+}
+
+Finder field(String label) => find.descendant(
+  of: find.widgetWithText(HcTextField, label),
+  matching: find.byType(TextField),
+);
+
+Future<void> tapText(WidgetTester t, String text) async {
+  await t.ensureVisible(find.text(text).first);
+  await t.pumpAndSettle();
+  await t.tap(find.text(text).first);
+  await t.pumpAndSettle();
+}
+
+Future<void> typeIn(WidgetTester t, String label, String text) async {
+  await t.ensureVisible(field(label));
+  await t.enterText(field(label), text);
+  await t.pump();
+}
+
+bool enabled(WidgetTester t, String label) => t
+    .widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text(label),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    )
+    .enabled;
+
+Map<String, dynamic> sentBody(TestApp app, String method, String path) =>
+    app.requestsTo(method, path).single.data as Map<String, dynamic>;
+
+void main() {
+  group('New lesson', () {
+    testPhone('sends the link and opens Share the link', (t) async {
+      final sharing = FakeSharing();
+      final app = await open(
+        t,
+        linksApp(
+          overrides: [sharingProvider.overrideWithValue(sharing)],
+          reply: (o) => o.method == 'POST' && o.path.endsWith('lesson_links')
+              ? jsonReply(201, {'lesson_id': lessonId, 'link': linkJson})
+              : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('Send a lesson link'), findsOneWidget);
+      expect(find.text('Sun 13 Dec'), findsOneWidget); // tomorrow
+      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+      expect(find.text(r'S$80'), findsOneWidget);
+      expect(find.text('Outside your weekly hours.'), findsOneWidget);
+      final check = app
+          .requestsTo('GET', '/api/v1/coach/lesson_links/check')
+          .last;
+      expect(check.queryParameters, {
+        'starts_at': '2026-12-13T09:00:00+08:00',
+        'duration_minutes': '60',
+        'repeats': 'false',
+      });
+
+      await tapText(t, 'Lisa Moh');
+      expect(find.text('Parent of Chloe'), findsOneWidget);
+      expect(find.text('Note for Lisa'), findsOneWidget);
+      await typeIn(t, 'Place', 'Condo court');
+      await typeIn(t, 'Title', "Chloe's serve");
+      await tapText(t, 'Send lesson link');
+
+      expect(sentBody(app, 'POST', '/api/v1/coach/lesson_links'), {
+        'student': {'learner_id': 'l1', 'payer_id': 'p1'},
+        'starts_at': '2026-12-13T09:00:00+08:00',
+        'duration_minutes': 60,
+        'repeats': false,
+        'place_chosen_by': 'coach',
+        'location_name': 'Condo court',
+        'court_booker': 'student',
+        'title': "Chloe's serve",
+        'note_for_student': '',
+        'private_note': '',
+      });
+      // The lesson opens with "Share the link" up.
+      expect(find.text("Chloe's serve with Daniel Reyes"), findsOneWidget);
+      expect(find.text('Message to Lisa'), findsOneWidget);
+      await t.tap(find.text('WhatsApp'));
+      await t.pumpAndSettle();
+      expect(sharing.opened.single.host, 'wa.me');
+      expect(
+        sharing.opened.single.queryParameters['text'],
+        linkJson['message'],
+      );
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
+    });
+
+    testPhone('a taken time shows why and the link cannot be sent', (t) async {
+      await open(
+        t,
+        linksApp(
+          reply: (o) => o.path.endsWith('/check')
+              ? jsonReply(
+                  200,
+                  checkJson(
+                    refusal: {
+                      'code': 'time_taken',
+                      'message': 'You already have a lesson then.',
+                    },
+                  ),
+                )
+              : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('You already have a lesson then.'), findsOneWidget);
+      expect(enabled(t, 'Send lesson link'), isFalse);
+    });
+
+    testPhone('a new student, place left to them', (t) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => o.method == 'POST' && o.path.endsWith('lesson_links')
+              ? errorReply(422, 'link_length')
+              : null,
+        ),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Send lesson link');
+      expect(find.text('Choose the student.'), findsOneWidget);
+
+      await tapText(t, 'New student');
+      await tapText(t, 'Send lesson link');
+      expect(
+        find.text('Type the place, or leave it to the student.'),
+        findsOneWidget,
+      );
+      expect(app.requestsTo('POST', '/api/v1/coach/lesson_links'), isEmpty);
+
+      await tapText(t, 'For a child');
+      await tapText(t, 'Leave it to the student');
+      expect(field('Place'), findsNothing);
+      await tapText(t, 'Send lesson link');
+      final body = sentBody(app, 'POST', '/api/v1/coach/lesson_links');
+      expect(body['student'], {'new': true, 'for_child': true});
+      expect(body['place_chosen_by'], 'student');
+      // The API's sentence shows, and the form stays.
+      expect(find.text('test message for link_length'), findsOneWidget);
+      expect(find.text('Send a lesson link'), findsOneWidget);
+    });
+
+    testPhone('searching asks the API with the words typed', (t) async {
+      final app = await open(t, linksApp(), Routes.lessonLink);
+      await t.enterText(find.byType(TextField).first, 'chl');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/students').last.queryParameters,
+        {'query': 'chl'},
+      );
+    });
+  });
+
+  group('waiting link on the lesson', () {
+    testPhone('says who it waits for and shares again', (t) async {
+      final sharing = FakeSharing();
+      await pumpLesson(
+        t,
+        change: (j) => j['link'] = lessonWithLink()['link'],
+        overrides: [sharingProvider.overrideWithValue(sharing)],
+      );
+      expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
+      expect(
+        find.textContaining('Others can still book this time'),
+        findsOneWidget,
+      );
+      await tapText(t, 'Share the link again');
+      expect(find.text('hicoach.app/l/K7QM4-XP2RD'), findsOneWidget);
+      await t.tap(find.text('Copy'));
+      await t.pumpAndSettle();
+      expect(sharing.copied, [linkJson['url']]);
+      expect(find.text('Link copied'), findsOneWidget);
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      expect(sharing.shared, [linkJson['message']]);
+    });
+
+    testPhone('a lesson without a link has no waiting block', (t) async {
+      await pumpLesson(t);
+      expect(find.text('Share the link again'), findsNothing);
+    });
+  });
+
+  group('Edit details', () {
+    testPhone('sends only what changed, for the scope chosen', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.method == 'PATCH'
+              ? jsonReply(200, {...lesson, 'title': 'Serve practice'})
+              : null,
+        ),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      expect(find.text('Change which lessons?'), findsOneWidget);
+      await tapText(t, 'This and all later lessons');
+      await typeIn(t, 'Title', 'Serve practice');
+      await tapText(t, 'Save');
+      expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
+        'scope': 'all_later',
+        'title': 'Serve practice',
+      });
+      expect(find.text('Serve practice'), findsOneWidget);
+    });
+
+    testPhone('a lesson outside a series skips the scope question', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) =>
+              o.method == 'PATCH' ? errorReply(409, 'not_editable') : null,
+        ),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      expect(find.text('Change which lessons?'), findsNothing);
+      await typeIn(t, 'Your private note', 'Gate code 4821');
+      await tapText(t, 'Save');
+      expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
+        'scope': 'this_lesson',
+        'private_note': 'Gate code 4821',
+      });
+      expect(find.text('test message for not_editable'), findsOneWidget);
+    });
+  });
+
+  group('Invite', () {
+    testPhone('shows the booking page and the students to invite', (t) async {
+      final sharing = FakeSharing();
+      await open(
+        t,
+        linksApp(overrides: [sharingProvider.overrideWithValue(sharing)]),
+        Routes.invite,
+      );
+      expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
+      expect(find.text('Ready to invite'), findsOneWidget);
+      expect(find.text('1 student'), findsOneWidget);
+      expect(find.text('Marcus Tan'), findsOneWidget);
+      // No contacts picker in tests' default (not Chrome on Android).
+      expect(find.text('Add from contacts'), findsNothing);
+      await tapText(t, 'Copy');
+      expect(sharing.copied, ['https://hicoach.app/daniel-reyes']);
+    });
+
+    testPhone('Send on WhatsApp opens the chat and marks it sent', (t) async {
+      final sharing = FakeSharing();
+      final app = await open(
+        t,
+        linksApp(
+          overrides: [sharingProvider.overrideWithValue(sharing)],
+          reply: (o) => o.path.endsWith('/sent')
+              ? jsonReply(200, inviteJson(sent: true))
+              : null,
+        ),
+        Routes.invite,
+      );
+      await tapText(t, 'Send on WhatsApp');
+      expect(sharing.opened.single.toString(), startsWith('https://wa.me/'));
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/invited_students/s1/sent'),
+        hasLength(1),
+      );
+      expect(find.text('Sent on WhatsApp'), findsOneWidget);
+      expect(find.text('1 of 1 sent'), findsOneWidget);
+    });
+
+    testPhone('WhatsApp not opening leaves the student unsent', (t) async {
+      final app = await open(
+        t,
+        linksApp(
+          overrides: [
+            sharingProvider.overrideWithValue(FakeSharing(opens: false)),
+          ],
+        ),
+        Routes.invite,
+      );
+      await tapText(t, 'Send on WhatsApp');
+      expect(find.text("Couldn't open WhatsApp."), findsOneWidget);
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/invited_students/s1/sent'),
+        isEmpty,
+      );
+    });
+
+    testPhone('adding a student, and a wrong number', (t) async {
+      var calls = 0;
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.method != 'POST' || !o.path.endsWith('invited_students')) {
+              return null;
+            }
+            calls++;
+            return calls == 1
+                ? errorReply(422, 'invite_mobile')
+                : jsonReply(201, inviteJson());
+          },
+        ),
+        Routes.invite,
+      );
+      await tapText(t, 'Add student');
+      expect(find.text('Type the name and the mobile number.'), findsOneWidget);
+      await typeIn(t, 'Name', 'Ann Lee');
+      await typeIn(t, 'Mobile', '123');
+      await tapText(t, 'Add student');
+      expect(find.text('test message for invite_mobile'), findsOneWidget);
+      await typeIn(t, 'Mobile', '9876 5432');
+      await tapText(t, 'Add student');
+      expect(
+        app
+            .requestsTo('POST', '/api/v1/coach/invited_students')
+            .map((r) => r.data),
+        [
+          {'name': 'Ann Lee', 'mobile': '123'},
+          {'name': 'Ann Lee', 'mobile': '9876 5432'},
+        ],
+      );
+      expect(find.text('test message for invite_mobile'), findsNothing);
+    });
+
+    testPhone('Add from contacts adds each one picked', (t) async {
+      final app = await open(
+        t,
+        linksApp(
+          overrides: [
+            contactsPickerProvider.overrideWithValue(
+              FakeContacts(const [
+                PickedContact(name: 'Ann Lee', mobile: '+65 9876 5432'),
+                PickedContact(name: 'Ben Ong', mobile: '+65 9111 2222'),
+              ]),
+            ),
+          ],
+          reply: (o) =>
+              o.method == 'POST' && o.path.endsWith('invited_students')
+              ? jsonReply(201, inviteJson())
+              : null,
+        ),
+        Routes.invite,
+      );
+      await tapText(t, 'Add from contacts');
+      expect(
+        app
+            .requestsTo('POST', '/api/v1/coach/invited_students')
+            .map((r) => (r.data as Map)['name']),
+        ['Ann Lee', 'Ben Ong'],
+      );
+    });
+
+    testPhone('removing a student', (t) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.method == 'DELETE' ? ResponseBody.fromString('', 204) : null,
+        ),
+        Routes.invite,
+      );
+      await t.tap(find.byTooltip('Remove Marcus Tan'));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('DELETE', '/api/v1/coach/invited_students/s1'),
+        hasLength(1),
+      );
+      expect(find.text('Marcus Tan'), findsNothing);
+      expect(find.text('Ready to invite'), findsNothing);
+    });
+  });
+
+  test('the models read the documented answers', () {
+    final share = LessonLinkInfo.fromJson(
+      lessonWithLink()['link'] as Map<String, dynamic>,
+    );
+    expect(share.share.code, 'K7QM4-XP2RD');
+    expect(share.lines, hasLength(2));
+    final list = InviteList.fromJson(inviteJson(sent: true));
+    expect(list.sentCount, 1);
+    expect(list.students.single.sent, isTrue);
+    expect(StudentOption.listFromJson(studentsJson).single.forChild, isTrue);
+    expect(LinkCheck.fromJson(checkJson()).refusal, isNull);
+    expect(
+      () => LinkCheck.fromJson({...checkJson()}..remove('refusal')),
+      throwsFormatException,
+    );
+  });
+}

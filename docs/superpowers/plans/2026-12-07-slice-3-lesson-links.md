@@ -89,3 +89,17 @@ Schedule, Home and the lesson lists show it; it doesn't block time (`Coach::Free
 ## Progress
 
 - 7 Dec 2026: plan written; the answers recorded in the spec.
+- 7 Dec 2026: piece A in PR #44. Piece B built: the link page, web sign-in (Google and Apple buttons
+  appear once their web client ids are set; steps in `docs/deploy/staging.md`), confirming, and the
+  simple booking page. Ruling: the student pages send `Referrer-Policy: strict-origin` (only
+  `https://hicoach.app` ever leaves, never the path with the code), because Google's sign-in button
+  doesn't work with `no-referrer`.
+- 7 Dec 2026: piece B in PR #45. Piece C built: New lesson (student search, "New student" with "For
+  a child", date, start, length, repeats, place or "Leave it to the student", who books the court,
+  title and notes, the price and the check's refusal and warnings), then the lesson opens with "Share
+  the link" (copy, WhatsApp, Messages, Mail, the phone's own share sheet); the waiting block on the
+  lesson with "Share the link again"; "Edit details" (asks this lesson or all later for a series);
+  Invite (booking page copy, share and change; add by name and mobile, or from contacts where the
+  browser allows; "Send on WhatsApp" marks the student sent). Home's and Schedule's "Send a lesson
+  link" and "Invite" now open these. No sport picker yet: the app has no list of the coach's sports,
+  so a coach with several sports gets the API's `link_sport` sentence.

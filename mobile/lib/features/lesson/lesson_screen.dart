@@ -18,7 +18,10 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/status_chip.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
+import '../links/link_models.dart';
 import 'cancel_sheet.dart';
+import 'edit_details_sheet.dart';
+import '../links/share_link_sheet.dart';
 import 'reschedule_options.dart' show isoDate;
 import 'series_scope_sheet.dart';
 import 'skip_week_sheet.dart';
@@ -39,16 +42,41 @@ String lessonLaterMessage(String action) {
 /// One lesson of the coach (design/canvas/project/Lesson-details,
 /// Reschedule-sent, Reschedule-accepted and Late-cancel-waive). Shows what the
 /// API returns; the sentences about money and credit come ready-made.
-class LessonScreen extends ConsumerWidget {
-  const LessonScreen({super.key, required this.id});
+class LessonScreen extends ConsumerStatefulWidget {
+  const LessonScreen({super.key, required this.id, this.openShare = false});
 
   final String id;
 
+  /// Opens "Share the link" once the lesson loads: New lesson's last step.
+  final bool openShare;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LessonScreen> createState() => _LessonScreenState();
+}
+
+class _LessonScreenState extends ConsumerState<LessonScreen> {
+  bool _shareOpened = false;
+
+  String get id => widget.id;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final lesson = ref.watch(lessonDetailsProvider(id));
     final details = lesson.value;
+    final link = details?.link;
+    if (widget.openShare && !_shareOpened && link != null) {
+      _shareOpened = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          showShareLinkSheet(
+            context,
+            link.share,
+            recipient: _recipient(details!),
+          );
+        }
+      });
+    }
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -143,6 +171,15 @@ class _Failed extends StatelessWidget {
 
 String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
+/// Who a link's message is for, by first name: the payer, or null for a new
+/// student (no payer yet).
+String? _recipient(LessonDetails details) {
+  final payer = details.card.payerName;
+  if (payer != null) return _firstName(payer);
+  final learner = details.card.learnerName;
+  return learner == 'New student' ? null : _firstName(learner);
+}
+
 /// "Sat 12 Dec, 11:00 am to 12:00 pm".
 String _range(DateTime start, DateTime end) {
   final s = SgFormat.toSingapore(start);
@@ -225,6 +262,15 @@ class _Body extends ConsumerWidget {
           children: [
             if (banner != null) _Banner(icon: banner.$1, text: banner.$2),
             _Title(details: details),
+            if (details.link != null)
+              _LinkWaiting(
+                link: details.link!,
+                onShare: () => showShareLinkSheet(
+                  context,
+                  details.link!.share,
+                  recipient: _recipient(details),
+                ),
+              ),
             if (!waiting) actions,
             if (waiting) _Proposal(reschedule: reschedule!, student: student),
             _Facts(
@@ -248,6 +294,15 @@ class _Body extends ConsumerWidget {
               _WhatChanged(lines: reschedule.lines),
             if (waiting) actions,
             _Notes(notes: details.notes, student: student),
+            if (details.edit != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => showEditDetails(context, details),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Edit details'),
+                ),
+              ),
           ],
         ),
       ],
@@ -757,6 +812,55 @@ class _NoteRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A lesson link waiting for the student (design/canvas/project/Link-waiting):
+/// who it waits for, what that means, and "Share the link again".
+class _LinkWaiting extends StatelessWidget {
+  const _LinkWaiting({required this.link, required this.onShare});
+
+  final LessonLinkInfo link;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(HiCoachShape.space16),
+      decoration: BoxDecoration(
+        color: c.emerald50,
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          Row(
+            spacing: HiCoachShape.space8,
+            children: [
+              Icon(Icons.schedule_send_outlined, size: 20, color: c.emerald800),
+              Expanded(
+                child: Text(
+                  link.waitingLine,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.emerald800),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            link.lines.join(' '),
+            style: HiCoachText.label.copyWith(color: c.emerald800),
+          ),
+          const SizedBox(height: HiCoachShape.space4),
+          OutlinedButton.icon(
+            onPressed: onShare,
+            icon: const Icon(Icons.ios_share, size: 18),
+            label: const Text('Share the link again'),
+          ),
+        ],
       ),
     );
   }

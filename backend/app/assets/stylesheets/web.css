@@ -1,0 +1,98 @@
+/* =============================================================================
+   The student pages (lesson links, sign-in, the simple booking page). Tokens come
+   from brand.css; reference them, never hex. Phone first: one column, 20px margins.
+   ============================================================================= */
+
+* { box-sizing: border-box; }
+body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); }
+
+.web-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--gutter); background: var(--paper); border-bottom: 1px solid var(--line);
+}
+.web-logo { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--emerald-500); }
+.web-logo svg { width: 28px; height: 28px; }
+.web-wordmark { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.03em; font-size: 20px; color: var(--ink); }
+.web-signout { display: flex; align-items: center; gap: var(--space-2); font-size: 14px; color: var(--grey); }
+.web-signed-in { display: none; }
+@media (min-width: 560px) { .web-signed-in { display: inline; } }
+.web-link-button {
+  background: none; border: 0; padding: var(--space-2); min-height: 44px; font: 600 14px var(--font-body);
+  color: var(--emerald-700); cursor: pointer;
+}
+
+.web-main { flex: 1; width: 100%; max-width: 520px; margin: 0 auto; padding: var(--space-6) var(--gutter) var(--space-10); }
+.web-foot { padding: var(--space-6) var(--gutter); text-align: center; font-size: 12px; color: var(--grey); }
+.web-foot p { margin: 0; }
+
+.web-card {
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  padding: var(--space-6) var(--space-5); box-shadow: var(--shadow-card);
+}
+.web-center { text-align: center; }
+
+.web-coach { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); }
+.web-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
+.web-avatar-large { width: 88px; height: 88px; margin: 0 auto var(--space-4); display: block; }
+.web-avatar-initial {
+  display: inline-flex; align-items: center; justify-content: center; background: var(--emerald-500); color: var(--ink);
+  font: 700 18px var(--font-display);
+}
+.web-avatar-large.web-avatar-initial { display: flex; font-size: 34px; }
+.web-coach-name { font-weight: 600; }
+
+.web-eyebrow {
+  margin: 0 0 var(--space-2); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--grey);
+}
+.web-eyebrow-done { color: var(--emerald-700); }
+.web-title { margin: 0; font-size: 26px; line-height: 32px; font-weight: 700; }
+.web-subtitle { margin: 0 0 var(--space-1); font: 600 20px/26px var(--font-display); letter-spacing: -0.01em; }
+.web-intro { margin: var(--space-3) 0 0; color: var(--ink); }
+
+.web-rows { margin: var(--space-5) 0 0; padding: 0; border-top: 1px solid var(--line); }
+.web-row {
+  display: flex; justify-content: space-between; gap: var(--space-4);
+  padding: var(--space-3) 0; border-bottom: 1px solid var(--line);
+}
+.web-row dt { color: var(--grey); font-size: 14px; flex: none; }
+.web-row dd { margin: 0; text-align: right; font-weight: 500; }
+.web-row:last-child dd { font: 700 18px/24px var(--font-display); }
+
+.web-note { margin-top: var(--space-4); padding: var(--space-4); background: var(--emerald-50); border-radius: var(--radius-md); }
+.web-note p { margin: 0; color: var(--emerald-800); }
+.web-note-label { font-size: 12px; font-weight: 600; margin-bottom: var(--space-1) !important; }
+
+.web-form { margin-top: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
+.web-field { display: flex; flex-direction: column; gap: var(--space-1); }
+.web-label { font-size: 14px; font-weight: 500; }
+.web-field input {
+  min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: var(--paper); font: 400 16px var(--font-body); color: var(--ink);
+}
+.web-field input:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
+.web-hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--grey); }
+.web-error {
+  margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  background: var(--paper-2); border: 1px solid var(--danger); color: var(--danger); font-size: 14px;
+}
+
+.web-button {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin-top: var(--space-5);
+  padding: 0 var(--space-5); border: 0; border-radius: var(--radius-md); background: var(--emerald-500); color: var(--ink);
+  font: 600 16px var(--font-body); text-decoration: none; cursor: pointer;
+}
+.web-form .web-button { margin-top: 0; }
+.web-button:active { background: var(--emerald-600); }
+.web-button-secondary { background: var(--paper-2); border: 1px solid var(--line); }
+.web-button-secondary:active { background: var(--line); }
+
+.web-sign-in { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--space-3); }
+.web-provider { display: flex; justify-content: center; min-height: 44px; }
+.web-apple {
+  align-items: center; gap: var(--space-2); width: 100%; max-width: 320px; margin: 0 auto; border: 0; border-radius: 4px;
+  background: var(--ink); color: var(--paper); font: 500 15px var(--font-body); cursor: pointer;
+}
+.web-apple svg { width: 15px; height: 18px; }
+.web-email summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
+.web-email .web-form { margin-top: var(--space-2); }

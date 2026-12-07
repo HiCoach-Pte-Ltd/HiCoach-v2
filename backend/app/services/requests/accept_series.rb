@@ -16,20 +16,25 @@ module Requests
   # Refused when the series isn't waiting (a second call changes nothing), at or after its first
   # lesson's answer deadline, or when another active series holds the time for good (the two weekly
   # times still meet once every series is back in its weekly pattern).
+  #
+  # from_link: the student confirms a series lesson link (LessonLinks::Confirm), which runs the same
+  # steps: the series must be waiting for the student, there is no answer deadline (the link closes
+  # at its first lesson's end), its lessons waiting for the student are confirmed, and the payer
+  # isn't told (they confirmed it themselves; the coach is told instead).
   class AcceptSeries
     Result = Data.define(:series, :lessons, :skipped_dates, :declined_names)
 
-    def initialize(coach_profile, series, now:)
+    def initialize(coach_profile, series, now:, from_link: false)
       @coach = coach_profile
       @series = series
       @now = now
+      @from_link = from_link
     end
 
     def call
       CoachLock.with(@coach) do
         @series.reload
-        Answering.refuse("not_waiting") unless Coach::Requests.waiting_series(@coach).exists?(id: @series.id)
-        Answering.refuse_if_late!(@series.answer_by, @now)
+        refuse_unless_waiting!
         held = held_weeks!
 
         @series.update!(status: "active")
@@ -40,7 +45,7 @@ module Requests
         made = Series::Extend.new(@series, now: @now, links_take_time: false).call
         @series.reload
         declined = DeclineCompeting.for_series(@coach, @series, except: [ @series, *@series.lessons ], now: @now)
-        tell_payer(skipped)
+        tell_payer(skipped) unless @from_link
 
         Result.new(series: @series.reload, lessons: (confirmed + made).sort_by(&:starts_at),
                    skipped_dates: skipped.map { _1.to_date.iso8601 }, declined_names: declined)
@@ -48,6 +53,15 @@ module Requests
     end
 
     private
+
+    def refuse_unless_waiting!
+      if @from_link
+        Answering.refuse("not_waiting") unless @series.status == "waiting_for_student"
+      else
+        Answering.refuse("not_waiting") unless Coach::Requests.waiting_series(@coach).exists?(id: @series.id)
+        Answering.refuse_if_late!(@series.answer_by, @now)
+      end
+    end
 
     def occurrences
       Series::Occurrences.new(@series)
@@ -99,7 +113,8 @@ module Requests
 
     # Lessons already made with the request (each knows its week) are confirmed with it.
     def confirm_own_waiting_lessons
-      @series.lessons.waiting_for_coach.order(:starts_at).each { _1.update!(status: "confirmed") }.to_a
+      waiting = @from_link ? @series.lessons.where(status: "waiting_for_student") : @series.lessons.waiting_for_coach
+      waiting.order(:starts_at).each { _1.update!(status: "confirmed") }.to_a
     end
 
     # Told with the first week that happens (not a skipped one; nil if none does) and the dates of the

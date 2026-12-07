@@ -1,0 +1,135 @@
+module LessonLinks
+  # The student confirms a lesson link on its page (spec, "Payment links", "New students" and "Lesson
+  # links and Invite: answers of 7 Dec 2026"). Until payments are built (slice 4) nothing is paid.
+  #
+  # - Only the account the link is for may confirm: the payer the coach picked, or for a new student
+  #   whoever claims it first. Claiming fills in the learner: the student's own name, or for a link
+  #   marked for a child the child's name, with the account as the parent who pays.
+  # - A link that leaves the place to the student needs it now.
+  # - The lesson is confirmed and every other request waiting for its time is declined
+  #   (Requests::DeclineCompeting); a series link becomes an active series, as when a coach accepts a
+  #   series request (Requests::AcceptSeries, from_link).
+  # - If the time has been taken meanwhile (a confirmed lesson, a series' held week or a holiday), the
+  #   link closes as taken instead, and the coach is told (link_taken), as when they accept another
+  #   booking for it.
+  # - The student joins the coach's students; the coach is told (link_confirmed).
+  class Confirm
+    NAME_MAX = 80
+
+    Result = Data.define(:status, :skipped_dates)
+
+    def initialize(link, user, now:, learner_name: nil, location_name: nil)
+      @link = link
+      @user = user
+      @now = now
+      @learner_name = learner_name.to_s.strip.presence
+      @location_name = location_name.to_s.strip.presence
+      @coach = link.coach_profile
+    end
+
+    # Result status :confirmed or :taken. Raises Requests::Refused (link_closed, link_other_account,
+    # link_name, link_place_needed, text_too_long).
+    def call
+      CoachLock.with(@coach) do
+        @link.reload
+        lesson = @link.first_lesson
+        refuse("link_closed") unless Page.open?(@link, lesson, @now)
+        refuse("link_other_account") unless Page.for_user?(@link, lesson, @user)
+        read_inputs(lesson)
+        next taken(lesson) unless free?(lesson)
+
+        claim(lesson)
+        skipped = @link.recurring_series ? confirm_series : confirm_lesson(lesson.reload)
+        CoachStudent.find_or_create_by!(coach_profile: @coach, payer: @user, learner: lesson.reload.learner) do |pair|
+          pair.joined_on = @now.in_time_zone.to_date
+        end
+        tell_coach(lesson)
+        Result.new(status: :confirmed, skipped_dates: skipped)
+      end
+    end
+
+    private
+
+    def new_student?(lesson) = lesson.payer_id.nil?
+
+    def read_inputs(lesson)
+      if new_student?(lesson) && @link.claimed_by_id.nil?
+        refuse("link_name") if @learner_name.nil?
+        refuse("text_too_long") if @learner_name.length > NAME_MAX
+      end
+      return unless @link.place_chosen_by == "student"
+
+      refuse("link_place_needed") if @location_name.nil?
+      refuse("text_too_long") if @location_name.length > Form::PLACE_MAX
+    end
+
+    def free?(lesson)
+      Requests::TimeCheck.refuse_unless_free!(@coach, lesson.starts_at, lesson.ends_at, except_lesson: lesson)
+      true
+    rescue Requests::Refused
+      false
+    end
+
+    def taken(lesson)
+      Close.call(lesson, kind: "another_booking_accepted", now: @now)
+      Notify.record(user: @coach.user, kind: "link_taken", lesson: lesson,
+                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
+                            learner_name: lesson.learner.name })
+      Result.new(status: :taken, skipped_dates: [])
+    end
+
+    # The lessons and series the link covers.
+    def records
+      series = @link.recurring_series
+      series ? [ series, *series.lessons.where(status: "waiting_for_student") ] : [ @link.lesson ]
+    end
+
+    def claim(lesson)
+      changes = {}
+      changes[:location_name] = @location_name if @link.place_chosen_by == "student"
+      if new_student?(lesson)
+        changes[:payer] = @user
+        changes[:learner] = claimed_learner(lesson.learner)
+      end
+      records.each { _1.update!(changes) } if changes.any?
+      @link.update!(claimed_by: @user, claimed_at: @now) unless @link.claimed_by_id
+    end
+
+    # The "New student" learner becomes the child (with the account as parent) or the student; a
+    # student who already learns under their own account keeps that learner.
+    def claimed_learner(placeholder)
+      if @link.for_child
+        placeholder.update!(name: @learner_name)
+        GuardianLink.find_or_create_by!(parent: @user, learner: placeholder)
+        return placeholder
+      end
+
+      own = Learner.find_by(user: @user)
+      return own if own
+
+      placeholder.update!(user: @user, name: @learner_name)
+      placeholder
+    end
+
+    def confirm_lesson(lesson)
+      lesson.update!(status: "confirmed")
+      Requests::DeclineCompeting.call(@coach, starts_at: lesson.starts_at, ends_at: lesson.ends_at, except: lesson, now: @now)
+      []
+    end
+
+    def confirm_series
+      Requests::AcceptSeries.new(@coach, @link.recurring_series, now: @now, from_link: true).call.skipped_dates
+    end
+
+    def tell_coach(lesson)
+      Notify.record(user: @coach.user, kind: "link_confirmed", lesson: (lesson unless @link.recurring_series),
+                    series: @link.recurring_series,
+                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, learner_name: lesson.learner.name,
+                            payer_name: @user.name })
+    end
+
+    def refuse(code)
+      raise Requests::Refused.new(code, Copy.refusal(code))
+    end
+  end
+end

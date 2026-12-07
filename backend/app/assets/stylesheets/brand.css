@@ -25,6 +25,7 @@
   --grey: #5D6B65; --grey-2: #8A978F; --grey-on-dark: #A9B6AF;
   --gold: #C6A86A; --gold-soft: #E7D9BB; --gold-tint: #FBF7EE;
   --white: #FFFFFF;
+  --danger: #B5443F; /* proposed semantic colour, docs/brand.md */
 
   --font-display: "Sora", system-ui, sans-serif;
   --font-body: "Plus Jakarta Sans", system-ui, sans-serif;

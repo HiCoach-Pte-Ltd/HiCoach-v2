@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
+import '../links/link_models.dart';
 
 /// Who books the court. `null` on the lesson when not set.
 enum CourtBooker {
@@ -440,6 +441,17 @@ class WeatherInfo {
 /// strictly: a missing key or a wrong type is a [FormatException]. Every
 /// sentence (payment, reschedule, waiver and weather lines) is written by the
 /// backend; the app shows it as given.
+/// What editing a lesson's details may cover.
+class LessonEdit {
+  const LessonEdit({required this.allLater});
+
+  /// True for a lesson of an active series: this lesson or all later ones.
+  final bool allLater;
+
+  factory LessonEdit.fromJson(Map<String, dynamic> j) =>
+      LessonEdit(allLater: jsonStrings(j, 'scopes').contains('all_later'));
+}
+
 class LessonDetails {
   const LessonDetails({
     required this.card,
@@ -454,6 +466,8 @@ class LessonDetails {
     required this.cancellation,
     required this.weather,
     required this.cancel,
+    required this.link,
+    required this.edit,
     required this.actions,
   });
 
@@ -475,6 +489,14 @@ class LessonDetails {
 
   /// Null unless the lesson can be cancelled now.
   final CancelInfo? cancel;
+
+  /// A lesson link waiting for the student: who it waits for and how to
+  /// share it again. Null otherwise.
+  final LessonLinkInfo? link;
+
+  /// Whether the coach can change the title, notes, place and who books the
+  /// court now, and for which lessons. Null when they can't.
+  final LessonEdit? edit;
   final List<LessonAction> actions;
 
   String? get paymentLine => payment?.line;
@@ -487,6 +509,8 @@ class LessonDetails {
     final cancellation = jsonOptMap(json, 'cancellation');
     final weather = jsonOptMap(json, 'weather');
     final cancel = jsonOptMap(json, 'cancel');
+    final link = jsonOptMap(json, 'link');
+    final edit = jsonOptMap(json, 'edit');
     final actions = jsonStrings(json, 'actions');
     return LessonDetails(
       card: LessonCard.fromJson(jsonMap(json, 'lesson')),
@@ -507,6 +531,8 @@ class LessonDetails {
           : CancellationInfo.fromJson(cancellation),
       weather: weather == null ? null : WeatherInfo.fromJson(weather),
       cancel: cancel == null ? null : CancelInfo.fromJson(cancel),
+      link: link == null ? null : LessonLinkInfo.fromJson(link),
+      edit: edit == null ? null : LessonEdit.fromJson(edit),
       actions: [for (final a in actions) ?LessonAction.fromWire(a)],
     );
   }

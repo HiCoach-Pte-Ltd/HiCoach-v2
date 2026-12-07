@@ -17,6 +17,8 @@ import '../features/home/home_screen.dart';
 import '../features/lesson/lesson_screen.dart';
 import '../features/lesson/reschedule_screen.dart';
 import '../features/lesson/series_scope_sheet.dart';
+import '../features/links/invite_screen.dart';
+import '../features/links/new_lesson_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 
 abstract final class Routes {
@@ -46,14 +48,17 @@ abstract final class Routes {
   static String holidayChangeReview(String id) => '/holidays/$id/review';
   static String holidayChangeDone(String id) => '/holidays/$id/done';
 
-  /// Coming-later pages for actions whose journeys are built later. Only these
-  /// routes change when the journeys land. `tab` is the tab to keep lit.
+  /// New lesson (send a lesson link) and Invite. `tab` is the tab to go
+  /// back to.
   static const lessonLink = '/lesson-link';
   static const invite = '/invite';
 
   /// One lesson's details (Home, Schedule and Requests open it with `push`,
   /// so Back returns to where the coach was).
   static String lesson(String id) => '/lessons/$id';
+
+  /// A lesson just sent as a link, with "Share the link" open.
+  static String lessonShare(String id) => '/lessons/$id?share=1';
 
   /// The coming-later page for a lesson action whose journey is built later
   /// ([action] is the API's action code, e.g. `message`). Open it with `push`.
@@ -138,17 +143,11 @@ GoRouter buildRouter({
     ),
     GoRoute(
       path: Routes.lessonLink,
-      builder: (_, state) => ComingLaterScreen(
-        tabIndex: _tabParam(state),
-        message: 'Lesson links are coming in a later update.',
-      ),
+      builder: (_, state) => NewLessonScreen(tabIndex: _tabParam(state)),
     ),
     GoRoute(
       path: Routes.invite,
-      builder: (_, state) => ComingLaterScreen(
-        tabIndex: _tabParam(state),
-        message: 'Inviting students is coming in a later update.',
-      ),
+      builder: (_, state) => InviteScreen(tabIndex: _tabParam(state)),
     ),
     GoRoute(
       path: Routes.holiday,
@@ -183,7 +182,10 @@ GoRouter buildRouter({
     ),
     GoRoute(
       path: '/lessons/:id',
-      builder: (_, state) => LessonScreen(id: state.pathParameters['id']!),
+      builder: (_, state) => LessonScreen(
+        id: state.pathParameters['id']!,
+        openShare: state.uri.queryParameters['share'] == '1',
+      ),
     ),
     GoRoute(
       path: '/lessons/:id/reschedule',

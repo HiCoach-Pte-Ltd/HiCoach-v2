@@ -18,8 +18,9 @@ enum SeriesScope {
 }
 
 /// What the sheet is asking about: Reschedule offers three options, Cancel
-/// two (a period is a holiday for one student, a later slice).
-enum SeriesSheetKind { reschedule, cancel }
+/// and Edit details two (a period is a holiday for one student, a later
+/// slice).
+enum SeriesSheetKind { reschedule, cancel, edit }
 
 /// "Reschedule which lessons?" / "Cancel which lessons?" for a lesson of a
 /// series (design/canvas/project/Series-edit-sheet). Answers the scope chosen,
@@ -85,6 +86,7 @@ class _SeriesScopeSheet extends StatelessWidget {
     final title = switch (kind) {
       SeriesSheetKind.reschedule => 'Reschedule which lessons?',
       SeriesSheetKind.cancel => 'Cancel which lessons?',
+      SeriesSheetKind.edit => 'Change which lessons?',
     };
     void answer(SeriesScope scope) => Navigator.of(context).pop(scope);
     return SafeArea(

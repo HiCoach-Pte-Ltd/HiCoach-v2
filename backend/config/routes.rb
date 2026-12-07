@@ -72,6 +72,17 @@ Rails.application.routes.draw do
     end
   end
 
-  # Defines the root path route ("/")
-  # root "posts#index"
+  # The pages students open in a browser (app/controllers/web): lesson links and signing in.
+  scope module: :web, format: false do
+    get "l/:code", to: "lesson_links#show", as: :lesson_link_page
+    post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
+    post "auth/password", to: "sessions#create"
+    post "auth/google", to: "sessions#google"
+    post "auth/apple", to: "sessions#apple"
+    get "auth/apple", to: "sessions#apple_return"
+    delete "auth", to: "sessions#destroy"
+  end
+
+  # A coach's booking page, hicoach.app/daniel-reyes; last, so every other address wins.
+  get ":slug", to: "web/booking_pages#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }, as: :booking_page
 end

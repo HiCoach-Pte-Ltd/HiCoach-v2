@@ -1,0 +1,40 @@
+module Web
+  # The student's lesson link page, hicoach.app/l/CODE (spec, "Payment links"): the lesson and its
+  # price, signing in, and confirming; once answered, the booking details or why it closed.
+  class LessonLinksController < BaseController
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
+
+    before_action :find_link
+
+    # GET /l/:code
+    def show
+      @page = LessonLinks::Page.new(@link, current_user, now: Time.current)
+    end
+
+    # POST /l/:code/confirm {learner_name, location_name}
+    def confirm
+      return redirect_to(page_path) unless current_user
+
+      result = LessonLinks::Confirm.new(@link, current_user, now: Time.current,
+                                        learner_name: params[:learner_name], location_name: params[:location_name]).call
+      if result.status == :confirmed
+        current_user.update!(roles: current_user.roles | [ @link.for_child ? "parent" : "student" ])
+      end
+      redirect_to page_path
+    rescue Requests::Refused => e
+      flash[:confirm_error] = e.message
+      flash[:learner_name] = params[:learner_name]
+      flash[:location_name] = params[:location_name]
+      redirect_to page_path
+    end
+
+    private
+
+    def find_link
+      @link = LessonLink.find_by_code(params[:code])
+      not_found unless @link
+    end
+
+    def page_path = "/l/#{@link.display_code}"
+  end
+end
