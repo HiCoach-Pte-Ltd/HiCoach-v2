@@ -12,7 +12,7 @@ module Coach
 
     def call
       {
-        coach: { first_name: @coach.user.name.split.first, photo_url: @coach.photo_url },
+        coach: { first_name: @coach.user.name.split.first, photo_url: @coach.photo_link },
         today: { date: today.iso8601, lessons: todays_lessons.map { LessonCard.call(_1) }, next_lesson: next_lesson },
         money: money,
         month: month,

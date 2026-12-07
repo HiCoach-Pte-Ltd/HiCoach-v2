@@ -30,6 +30,11 @@ Rails.application.routes.draw do
         end
         resource :settings, only: %i[show update], format: false
         resource :weekly_hours, only: %i[show update], format: false
+        resource :media, only: :show, controller: "media", format: false do
+          post :uploads
+          put ":kind", action: :attach, as: :attach
+          delete ":kind", action: :remove, as: :remove
+        end
         resources :sports, only: %i[index create update destroy], format: false do
           get :price_change, on: :member
         end

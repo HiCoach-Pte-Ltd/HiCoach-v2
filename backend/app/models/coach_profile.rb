@@ -65,6 +65,15 @@ class CoachProfile < ApplicationRecord
   # The booking page's address, e.g. "https://hicoach.app/daniel-reyes" (WebAddress).
   def booking_page_url = WebAddress.url(slug)
 
+  # The photo to show: an uploaded one through a signed link (Coach::Media), else photo_url (a photo
+  # from elsewhere, such as the v1 import), else nil.
+  def photo_link
+    photo_key ? Coach::Media.link(photo_key) : photo_url.presence
+  end
+
+  # The showcase video's signed link, or nil.
+  def video_link = video_key && Coach::Media.link(video_key)
+
   private
 
   def tags_are_known

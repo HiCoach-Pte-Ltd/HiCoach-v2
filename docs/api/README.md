@@ -46,6 +46,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `holiday_overlaps` | Setting a holiday (and its preview): one of the coach's holidays already shares a day with the dates. A second call for the same dates gets this and changes nothing |
 | 409 | `not_editable` | Editing a lesson's details: the lesson has ended, or isn't confirmed or a lesson link waiting for the student |
 | 409 | `rate_needed` | A lesson link (and its check) for a sport whose hourly rate isn't set yet: "Set your hourly rate for Tennis first." |
+| 409 | `media_missing` | Attaching a photo or video: the `key` isn't one this coach was given for that kind, or no file arrived at it |
 | 409 | `not_planned` | Calling off a price rise that has started or was already called off |
 | 409 | `sport_in_use` | Removing a sport with lessons still to come, or a series waiting or active: "You have Tennis lessons still to come. Cancel them, or let them finish, first." |
 | 409 | `address_taken` | Changing the booking page address: another coach has it, or had it (old addresses keep forwarding and are never given to anyone else) |
@@ -69,6 +70,9 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `address_format` | Changing the booking page address: not 3 to 30 lowercase letters, digits and single hyphens starting and ending with a letter or digit, or one of the site's own words (`l`, `p`, `explore`, `admin`, `api`, `help`, ...) |
 | 422 | `invite_name` | Adding to the Invite list: the name is empty or over 80 characters |
 | 422 | `invite_mobile` | Adding to the Invite list: the mobile isn't 8 to 15 digits (an 8-digit number gets `+65`; spaces, hyphens and brackets are ignored) |
+| 422 | `media_kind` | A photo or video endpoint: `kind` isn't `photo` or `video` |
+| 422 | `media_type` | Uploading a photo or video: a type not in `limits` ("Pick a JPG, PNG or HEIC photo." / "Pick an MP4 or MOV video."); on attach, the file that arrived isn't one (it is deleted) |
+| 422 | `media_size` | Uploading a photo or video: `byte_size` isn't a whole number from 1 to the kind's `max_bytes` ("A video can be up to 100 MB.") |
 | 422 | `invalid_setting` | Changing settings: a value that isn't one of its choices (`choices` in `GET /api/v1/coach/settings`), surcharge tiers that aren't up to 5 different whole-km distances with whole-dollar amounts from S$1 to S$500, or a start address over 120 characters. The message names the setting; nothing changes |
 | 422 | `invalid_hours` | Weekly hours: `days` isn't a list of days each sent once with `weekday` 1 to 7, a block doesn't start and end on the hour or half hour (`"07:30"`, up to `"24:00"`) or is under an hour, two blocks on a day overlap, or a day has more than 6. The message says which; the week stays as it was |
 | 422 | `sport_name` | Adding a sport by `name`: not 2 to 40 letters, numbers, spaces, hyphens, apostrophes or `&`, starting with a letter or number |
@@ -81,6 +85,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `too_many_times` | Proposing a reschedule with more times than the coach's setting allows (`reschedule_times_limit`; with reschedules off, the coach can still offer one): "Offer up to 2 times." or "Offer one new time." |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
+| 503 | `media_unavailable` | Photo and video uploads: no bucket is set up, or Cloud Storage couldn't be reached |
 | 503 | `provider_unavailable` | Google's or Apple's keys could not be fetched; try again shortly |
 
 ## Endpoints
@@ -512,7 +517,28 @@ Becoming a coach (slice 6): the coach app calls this for a login that isn't a co
 
 ### GET /api/v1/coach/setup, POST /api/v1/coach/setup/invite_done
 
-The set-up path (designs Setup-path and Home-new-coach). `200`, example `docs/api/examples/coach_setup.json`: `label` ("2 of 6 done"), `complete`, `next_step` (the first step not done, `null` when complete) and the six `steps` in order, each `{key, title, line, done}`: `account` (always done), `sport` (a sport added; `line` names them), `photo_video` (a photo, until the video upload comes), `rate` (every sport has its rate; `line` is the rate), `hours` (any weekly hours), `invite` (shared the booking page, invited someone, sent a link, or has a student or lesson). The app shows Home's day-one card while `complete` is false. `invite_done`: the coach shared their booking page from the Invite step; answers the same shape.
+The set-up path (designs Setup-path and Home-new-coach). `200`, example `docs/api/examples/coach_setup.json`: `label` ("2 of 6 done"), `complete`, `next_step` (the first step not done, `null` when complete) and the six `steps` in order, each `{key, title, line, done}`: `account` (always done), `sport` (a sport added; `line` names them), `photo_video` (a photo and a showcase video), `rate` (every sport has its rate; `line` is the rate), `hours` (any weekly hours), `invite` (shared the booking page, invited someone, sent a link, or has a student or lesson). The app shows Home's day-one card while `complete` is false. `invite_done`: the coach shared their booking page from the Invite step; answers the same shape.
+
+### Photo and showcase video: GET /api/v1/coach/media, POST /api/v1/coach/media/uploads, PUT /api/v1/coach/media/:kind, DELETE /api/v1/coach/media/:kind
+
+The files go straight from the app to Cloud Storage, never through the API, so a 100 MB video is fine.
+`kind` is `photo` or `video`.
+
+- GET `media`: `200`, example `docs/api/examples/coach_media.json`. `photo` and `video` are `null` until
+  added; `url` is a link that shows the file for about 6 hours (read it again for a fresh one). `limits`
+  lists each kind's `content_types` and `max_bytes` (photo 10 MB; video 100 MB). The app checks the
+  video's length (up to 60 seconds) itself; the server can't.
+- POST `media/uploads` `{kind, content_type, byte_size}`: `201`, example
+  `docs/api/examples/coach_media_upload.json`. Then PUT the file's bytes to `upload_url` with exactly
+  the `headers` given, before `expires_at` (15 minutes). Cloud Storage refuses a file larger than the
+  limit. `422 media_kind`, `422 media_type`, `422 media_size`.
+- PUT `media/:kind` `{key}`: after the upload, shows that file as the coach's photo or video and deletes
+  the one it replaces. Answers as GET. `409 media_missing` when nothing arrived; `422 media_type` when
+  what arrived isn't an allowed type or size (it is deleted).
+- DELETE `media/:kind`: takes it down and deletes the file. Answers as GET.
+
+Every one can answer `503 media_unavailable`. Home's `photo_url`, the booking page and lesson link pages
+show the uploaded photo (the older `photo_url` from the profile until one is uploaded).
 
 ### GET /api/v1/coach/settings, PATCH /api/v1/coach/settings
 
@@ -601,6 +627,8 @@ Sign in as `daniel@example.sg` with that password. The seed refuses to run witho
 | `GOOGLE_WEB_CLIENT_ID` | The Google web client id the student pages' "Continue with Google" button uses (also in `GOOGLE_CLIENT_IDS`). Unset: no Google button |
 | `APPLE_WEB_CLIENT_ID` | The Apple Services ID the student pages' "Continue with Apple" button uses (also in `APPLE_CLIENT_IDS`); its return URL is `WEB_BASE_URL/auth/apple`. Unset: no Apple button |
 | `WEB_BASE_URL` | Where the student pages live, for links and booking page addresses, for example `https://staging.hicoach.app`. Unset: `https://hicoach.app` |
+| `MEDIA_BUCKET` | The private Cloud Storage bucket for coaches' photos and videos. Unset: development and tests keep them in memory; production answers `503 media_unavailable` |
+| `MEDIA_SIGNER` | The service account that signs the upload and viewing links: the one the backend runs as, with `roles/iam.serviceAccountTokenCreator` on itself. Needed with `MEDIA_BUCKET` |
 | `CORS_ORIGINS` | Comma-separated addresses of pages allowed to call the API from a browser, for example `https://coach.hicoach.app` (the coach app in the browser). Unset: none. Covers paths under `/api/` only |
 
 If a client id list is empty, every token for that provider is refused.

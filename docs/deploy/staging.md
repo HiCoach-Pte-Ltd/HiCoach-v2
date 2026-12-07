@@ -135,6 +135,47 @@ secret: it goes into GitHub variables, like step 3.
 Then run **Actions → Staging → Run workflow**; the buttons appear on the link pages. If the run's summary
 warns that links point at another address, add `STAGING_WEB_BASE_URL` with the address it names.
 
+### 5. Photo and video uploads (when you want to test a coach adding them)
+
+Coaches' photos and showcase videos are kept in a private Cloud Storage bucket. The app sends each
+file straight to the bucket through a link the backend signs, which lasts 15 minutes; students see
+them through links that last a few hours. Until this step is done, adding a photo or video says
+"Uploads aren't working right now".
+
+Open Cloud Shell as in step 1, paste this block and press Enter (about a minute):
+
+```sh
+PROJECT=hicoach-app
+REGION=asia-southeast1
+BUCKET=hicoach-staging-media
+RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+gcloud services enable storage.googleapis.com iamcredentials.googleapis.com
+
+# the bucket: private, in Singapore
+gcloud storage buckets create gs://$BUCKET --location=$REGION   --uniform-bucket-level-access --public-access-prevention
+
+# let the coach app in a browser send files to it and show them (the phone apps don't need this;
+# Cloud Storage takes whole addresses only, so a pull request's preview site can't upload)
+cat > /tmp/cors.json <<'JSON'
+[{"origin": ["https://coach.hicoach.app", "https://hicoach-coach.web.app"],
+  "method": ["PUT", "GET"],
+  "responseHeader": ["Content-Type", "x-goog-content-length-range"],
+  "maxAgeSeconds": 3600}]
+JSON
+gcloud storage buckets update gs://$BUCKET --cors-file=/tmp/cors.json
+
+# the backend may read, write and delete files in it, and sign links as itself
+gcloud storage buckets add-iam-policy-binding gs://$BUCKET   --member=serviceAccount:$RUN_SA --role=roles/storage.objectAdmin
+gcloud iam service-accounts add-iam-policy-binding $RUN_SA   --member=serviceAccount:$RUN_SA --role=roles/iam.serviceAccountTokenCreator
+
+echo "Done. In GitHub, add the variable STAGING_MEDIA_BUCKET = $BUCKET"
+```
+
+If it says the bucket name is taken, change `BUCKET=` to another name (for example
+`hicoach-staging-media-2`) and paste it again. Then in GitHub add the variable `STAGING_MEDIA_BUCKET`
+with the bucket's name, as in step 3, and run **Actions → Staging → Run workflow**.
+
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.

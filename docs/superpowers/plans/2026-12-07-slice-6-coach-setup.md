@@ -88,7 +88,7 @@ Piece A is split in three pull requests, so each is small enough to review in on
   were booked with; the coach's reschedule limit caps the times they offer; a link for a sport without
   its rate is refused (`rate_needed`).
 - **A2 (built, 8 Dec 2026):** new prices: the price sheet, a rise or drop reaching all, some or none of the recurring classes (a rise from 14 days after students are told or a later date; a drop at once), one-off lessons and sent links keeping their price, the planned rises and calling one off.
-- **A3:** photo and showcase video upload (Google Cloud Storage, signed links).
+- **A3 (built, 8 Dec 2026):** photo and showcase video upload: the app sends each file straight to a private Cloud Storage bucket through a signed link, then attaches it; the set-up step needs both. The bucket is Joshua's step 5 in `docs/deploy/staging.md`.
 
 Travel time and minimum notice are saved in A1 but only shape what students can book, so they are
 applied with the student booking page in slice 7 (its slots, with travel-shortened slots priced pro

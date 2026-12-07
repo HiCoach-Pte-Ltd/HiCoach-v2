@@ -47,7 +47,7 @@ module LessonLinks
 
     def coach_name = @coach.user.name
     def coach_first_name = Copy.first_name(coach_name)
-    def coach_photo_url = @coach.photo_url
+    def coach_photo_url = @coach.photo_link
     def booking_page_url = @coach.booking_page_url
     def booking_page_shown = WebAddress.shown(booking_page_url)
 

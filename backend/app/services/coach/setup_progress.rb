@@ -45,8 +45,16 @@ module Coach
       [ "Sport", names.any? ? names.join(", ") : "What you teach", names.any? ]
     end
 
+    # Done with a photo and a video.
     def photo_video
-      [ "Photo and showcase video", "What students see first", @coach.photo_url.present? ]
+      photo = @coach.photo_key.present? || @coach.photo_url.present?
+      video = @coach.video_key.present?
+      line = if photo && video then "Photo and video added"
+      elsif photo then "Add your showcase video"
+      elsif video then "Add your photo"
+      else "What students see first"
+      end
+      [ "Photo and showcase video", line, photo && video ]
     end
 
     # Done once every sport the coach teaches has a rate.

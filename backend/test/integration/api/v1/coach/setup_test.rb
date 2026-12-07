@@ -236,6 +236,9 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
 
     coach_profiles(:new_coach).update!(photo_url: "https://hicoach.app/images/coaches/ben-ong.jpg")
     get "/api/v1/coach/setup", headers: auth(:new_coach)
+    assert_equal [ "5 of 6 done", "Add your showcase video" ], [ body["label"], body["steps"][2]["line"] ]
+    coach_profiles(:new_coach).update!(video_key: "coaches/#{coach_profiles(:new_coach).id}/video/ben.mp4")
+    get "/api/v1/coach/setup", headers: auth(:new_coach)
     assert_equal [ "6 of 6 done", nil, true ], body.values_at("label", "next_step", "complete")
   end
 

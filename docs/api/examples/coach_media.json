@@ -1,0 +1,11 @@
+{
+  "photo": { "url": "https://storage.googleapis.com/hicoach-media/coaches/2f6b.../photo/7c1e....jpg?X-Goog-Signature=..." },
+  "video": {
+    "url": "https://storage.googleapis.com/hicoach-media/coaches/2f6b.../video/a93d....mp4?X-Goog-Signature=...",
+    "content_type": "video/mp4"
+  },
+  "limits": [
+    { "kind": "photo", "content_types": ["image/jpeg", "image/png", "image/heic"], "max_bytes": 10485760 },
+    { "kind": "video", "content_types": ["video/mp4", "video/quicktime"], "max_bytes": 104857600 }
+  ]
+}
