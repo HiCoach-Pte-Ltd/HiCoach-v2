@@ -9,8 +9,10 @@
 #   format  – code is formatted the standard Dart way
 #   analyze – no errors, warnings or hints from the Dart analyzer
 #   test    – the Flutter test suite passes
+#   web     – the coach app still builds for the browser (built first, 7 Dec 2026)
 #
-# Building the signed apps is Codemagic's job (see codemagic.yaml), not this one.
+# This job does not publish the web build, and building the signed apps is
+# Codemagic's job (see codemagic.yaml).
 # =============================================================================
 
 name: Mobile checks
@@ -69,3 +71,7 @@ jobs:
 
       - name: Run tests (flutter test)
         run: flutter test
+
+      # A placeholder address: this only proves the browser build compiles.
+      - name: Build for the browser (flutter build web)
+        run: flutter build web --release --dart-define=API_BASE_URL=https://api.example.invalid

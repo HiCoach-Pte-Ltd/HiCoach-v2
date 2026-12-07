@@ -502,4 +502,24 @@ void main() {
       },
     );
   });
+
+  testWidgets('in the browser: email sign-in only, for now', (t) async {
+    final app = TestApp(
+      reply: (_) => errorReply(401, 'unauthorized'),
+      web: true,
+    );
+    await app.pump(t);
+    expect(find.text('Continue with Google'), findsNothing);
+    expect(find.text('Continue with Apple'), findsNothing);
+    expect(
+      find.text(
+        'Use the email and password you use for HiCoach. Google and Apple '
+        'sign-in are coming to the browser.',
+      ),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Sign in with email'));
+    await t.pumpAndSettle();
+    expect(find.text('Password'), findsOneWidget, reason: 'the email screen');
+  });
 }

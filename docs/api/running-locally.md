@@ -21,6 +21,7 @@ bin/rails server
 - `DEVISE_JWT_SECRET_KEY` signs the sign-in tokens. Only the test environment has a built-in value, so in development sign-in answers 500 without it. Any long random string works; keep the same one while you test (a new one signs everyone out).
 - `db:prepare` creates the development database and, when it creates it, runs the seed, so it needs `SAMPLE_COACH_PASSWORD` too. `bin/setup` runs `db:prepare` and then starts the server, so the same applies. `db:seed` on its own can be run again at any time: it replaces the sample data instead of adding to it, and leaves other development data alone.
 - The server listens on `http://localhost:3000` (set `PORT` to change it).
+- To use the coach app in a browser against this server, set `CORS_ORIGINS` to the address the app is served from, for example `export CORS_ORIGINS=http://localhost:8080`.
 - In every environment but development (test, CI, production) `db:seed` does nothing.
 
 ## 2. The sample week

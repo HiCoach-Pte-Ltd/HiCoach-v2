@@ -95,6 +95,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // In the browser, Google and Apple sign-in are not set up yet: existing
+    // coaches sign in with email until they are.
+    final web = ref.watch(isWebProvider);
     return Scaffold(
       backgroundColor: c.paper,
       body: Column(
@@ -112,72 +115,72 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Sign in or create an account',
-                    style: HiCoachText.title2,
-                  ),
-                  const SizedBox(height: HiCoachShape.space4),
-                  Text(
-                    'New to HiCoach? Start with Google or Apple.',
-                    style: HiCoachText.label.copyWith(color: c.grey),
-                  ),
-                  const SizedBox(height: HiCoachShape.space16),
-                  OutlinedButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _continueWith(_Provider.google),
-                    style: OutlinedButton.styleFrom(backgroundColor: c.paper),
-                    child: const Text('Continue with Google'),
-                  ),
-                  if (_showApple) ...[
-                    const SizedBox(height: HiCoachShape.space12),
-                    FilledButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _continueWith(_Provider.apple),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: c.ink,
-                        foregroundColor: c.paper,
-                        disabledBackgroundColor: c.paper2,
-                        disabledForegroundColor: c.grey,
-                      ),
-                      child: const Text('Continue with Apple'),
-                    ),
-                  ],
-                  if (_message != null) ...[
-                    const SizedBox(height: HiCoachShape.space12),
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        _message!,
-                        textAlign: TextAlign.center,
-                        style: HiCoachText.label.copyWith(
-                          color: c.danger,
-                          fontWeight: FontWeight.w600,
+                children: web
+                    ? _webOptions(context)
+                    : [
+                        Text(
+                          'Sign in or create an account',
+                          style: HiCoachText.title2,
                         ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: HiCoachShape.space16),
-                  Text(
-                    'Already use an email and password?',
-                    textAlign: TextAlign.center,
-                    style: HiCoachText.label.copyWith(color: c.grey),
-                  ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => context.push(Routes.signInEmail),
-                    child: const Text('Sign in with email'),
-                  ),
-                  const SizedBox(height: HiCoachShape.space8),
-                  Text(
-                    'By continuing you agree to our terms and privacy policy.',
-                    textAlign: TextAlign.center,
-                    style: HiCoachText.caption.copyWith(color: c.grey),
-                  ),
-                ],
+                        const SizedBox(height: HiCoachShape.space4),
+                        Text(
+                          'New to HiCoach? Start with Google or Apple.',
+                          style: HiCoachText.label.copyWith(color: c.grey),
+                        ),
+                        const SizedBox(height: HiCoachShape.space16),
+                        OutlinedButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _continueWith(_Provider.google),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: c.paper,
+                          ),
+                          child: const Text('Continue with Google'),
+                        ),
+                        if (_showApple) ...[
+                          const SizedBox(height: HiCoachShape.space12),
+                          FilledButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _continueWith(_Provider.apple),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: c.ink,
+                              foregroundColor: c.paper,
+                              disabledBackgroundColor: c.paper2,
+                              disabledForegroundColor: c.grey,
+                            ),
+                            child: const Text('Continue with Apple'),
+                          ),
+                        ],
+                        if (_message != null) ...[
+                          const SizedBox(height: HiCoachShape.space12),
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _message!,
+                              textAlign: TextAlign.center,
+                              style: HiCoachText.label.copyWith(
+                                color: c.danger,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: HiCoachShape.space16),
+                        Text(
+                          'Already use an email and password?',
+                          textAlign: TextAlign.center,
+                          style: HiCoachText.label.copyWith(color: c.grey),
+                        ),
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => context.push(Routes.signInEmail),
+                          child: const Text('Sign in with email'),
+                        ),
+                        const SizedBox(height: HiCoachShape.space8),
+                        const _Terms(),
+                      ],
               ),
             ),
           ),
@@ -185,6 +188,37 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ),
     );
   }
+
+  List<Widget> _webOptions(BuildContext context) {
+    final c = context.colors;
+    return [
+      Text('Sign in', style: HiCoachText.title2),
+      const SizedBox(height: HiCoachShape.space4),
+      Text(
+        'Use the email and password you use for HiCoach. Google and Apple '
+        'sign-in are coming to the browser.',
+        style: HiCoachText.label.copyWith(color: c.grey),
+      ),
+      const SizedBox(height: HiCoachShape.space16),
+      FilledButton(
+        onPressed: () => context.push(Routes.signInEmail),
+        child: const Text('Sign in with email'),
+      ),
+      const SizedBox(height: HiCoachShape.space8),
+      const _Terms(),
+    ];
+  }
+}
+
+class _Terms extends StatelessWidget {
+  const _Terms();
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'By continuing you agree to our terms and privacy policy.',
+    textAlign: TextAlign.center,
+    style: HiCoachText.caption.copyWith(color: context.colors.grey),
+  );
 }
 
 /// The Ink top half: lockup, tagline and what the app is for.

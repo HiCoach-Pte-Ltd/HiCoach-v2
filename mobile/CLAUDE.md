@@ -30,5 +30,6 @@ Read the root `CLAUDE.md` first; its rules apply here too.
 - Show all times in Singapore time and all prices in SGD.
 - Builds run on Codemagic (individual plan: 500 macOS minutes a month, one build at a
   time), so avoid triggering builds unnecessarily.
-- During development, test on an Android phone or emulator; iPhone testing is through
+- During development, test in a browser first (the coach app is built for the web first,
+  decided 7 Dec 2026); later on an Android phone or emulator, and iPhone testing is through
   TestFlight builds from Codemagic.

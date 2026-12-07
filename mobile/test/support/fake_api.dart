@@ -96,6 +96,7 @@ class TestApp {
     SocialSignIn? social,
     TokenStore? store,
     this.now,
+    this.web = false,
   }) : tokens = store ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
        social = social ?? FakeSocialSignIn() {
@@ -108,12 +109,16 @@ class TestApp {
 
   /// Pins the app clock (an instant); null uses the real time.
   final DateTime? now;
+
+  /// Runs the app as the browser build.
+  final bool web;
   late final ProviderContainer container = ProviderContainer(
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       if (now != null) clockProvider.overrideWithValue(() => now!),
+      isWebProvider.overrideWithValue(web),
     ],
   );
 

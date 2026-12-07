@@ -3,6 +3,22 @@
 Run and test from this folder: `flutter run`, `flutter test`.
 Project rules are in `CLAUDE.md`.
 
+## The coach app in a browser (built first)
+
+The coach app is built for the browser first, then Android and iOS (decided 7 Dec 2026).
+Build it with `flutter build web --dart-define=API_BASE_URL=https://...`; the result is
+the `build/web` folder, a set of static files any web host can serve (Recommended:
+Firebase Hosting at `coach.hicoach.app`). The backend must list the page's address in
+`CORS_ORIGINS`, or the browser blocks every call. Try it locally with
+`flutter run -d chrome --web-port 8080 --dart-define=API_BASE_URL=http://localhost:3000`
+and `CORS_ORIGINS=http://localhost:8080` on the backend.
+
+- On a screen wider than a phone, the app keeps its phone layout, centred (`PhoneFrame`).
+- Google and Apple sign-in are not set up in the browser yet, so the sign-in screen there
+  offers email and password only. Browser sign-in needs Google's own button and Apple's
+  web sign-in; that is its own piece of work.
+- The sign-in token is kept in the browser's storage (`flutter_secure_storage` on the web).
+
 ## Build settings (nothing secret is committed)
 
 Pass these with `--dart-define=NAME=value`. In Codemagic, set them as environment
