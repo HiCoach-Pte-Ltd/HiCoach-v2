@@ -65,6 +65,8 @@ class LessonNotes {
     required this.private,
     required this.forStudent,
     required this.fromStudent,
+    this.privateFrom,
+    this.forStudentFrom,
   });
 
   /// Only the coach sees it.
@@ -74,10 +76,26 @@ class LessonNotes {
   final String? forStudent;
   final String? fromStudent;
 
+  /// Set when [private] is not this lesson's own note but the one from the
+  /// student's previous lesson: that lesson's day, "Sat 5 Dec" (spec, "Coach
+  /// Home, lesson cards and earnings data, 8 Dec 2026").
+  final String? privateFrom;
+
+  /// The same for [forStudent].
+  final String? forStudentFrom;
+
+  // The two "from" days are read only when sent, so a response from before
+  // they existed still loads.
   factory LessonNotes.fromJson(Map<String, dynamic> json) => LessonNotes(
     private: jsonOptString(json, 'private'),
     forStudent: jsonOptString(json, 'for_student'),
     fromStudent: jsonOptString(json, 'from_student'),
+    privateFrom: json.containsKey('private_from')
+        ? jsonOptString(json, 'private_from')
+        : null,
+    forStudentFrom: json.containsKey('for_student_from')
+        ? jsonOptString(json, 'for_student_from')
+        : null,
   );
 }
 

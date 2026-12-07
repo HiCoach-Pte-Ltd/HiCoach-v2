@@ -102,6 +102,29 @@ void main() {
     expect(find.text('Note for Lisa'), findsNothing);
   });
 
+  testPhone("notes from the previous lesson say so, with that lesson's day", (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        (j['notes'] as Map)['private_from'] = 'Sat 5 Dec';
+        (j['notes'] as Map)['for_student_from'] = 'Sat 5 Dec';
+      },
+    );
+    for (final s in [
+      'Your previous note',
+      'Sat 5 Dec · Only you see this',
+      'Previous note for Lisa',
+      'Sat 5 Dec · Lisa sees this',
+      'Two-handed backhand today. Bring water.',
+    ]) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    expect(find.text('Your private note'), findsNothing);
+    expect(find.text('Note for Lisa'), findsNothing);
+  });
+
   testPhone('only the actions the API allows are shown', (t) async {
     await pumpLesson(t, change: (j) => j['actions'] = ['message', 'cancel']);
     expect(find.text('Message'), findsOneWidget);

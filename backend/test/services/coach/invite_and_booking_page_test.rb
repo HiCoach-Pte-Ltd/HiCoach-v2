@@ -94,7 +94,8 @@ module Coach
                                                 location_name: "Kallang Tennis Centre", court_booker: "coach")
       Lessons::EditDetails.new(coach, lesson, params, now: now).call
       lesson.reload
-      assert_equal [ "Serve practice", "Bring water.", nil, "Kallang Tennis Centre", "coach" ],
+      # An emptied note is kept as "", so the lesson doesn't show the previous lesson's note again.
+      assert_equal [ "Serve practice", "Bring water.", "", "Kallang Tennis Centre", "coach" ],
                    [ lesson.title, lesson.coach_note_for_student, lesson.coach_private_note, lesson.location_name, lesson.court_booker ]
     end
 

@@ -4,6 +4,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now".
   def now = t("2026-12-12 08:45")
   def coach = coach_profiles(:daniel)
+  def edit(fixture, **params) = Lessons::EditDetails.new(coach, lessons(fixture), ActionController::Parameters.new(params), now: now).call
   def details(fixture, at: now) = Coach::LessonDetails.new(coach, fixture.is_a?(Lesson) ? fixture : lessons(fixture), now: at).call
 
   test "Chloe's lesson, as the Lesson-details board" do
@@ -18,13 +19,48 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal({ credit_minutes: 60, card_cents: 0, line: "1 h of credit reserved from Lisa's package" }, d[:payment])
     assert_equal({ private: "Unit #12-04, tell the guard it's the tennis coach",
                    for_student: "Two-handed backhand today. Bring water.",
-                   from_student: "Chloe has school team trials in January." }, d[:notes])
+                   from_student: "Chloe has school team trials in January.",
+                   private_from: nil, for_student_from: nil }, d[:notes])
     assert_equal({ id: recurring_series(:chloe_saturdays).id, weekday: 6, start_time: "11:00",
                    repeats_line: "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." },
                  d[:series].except(:until_choices, :skip_choices))
     assert_equal Coach::LessonCard.call(lessons(:chloe_today)), d[:lesson]
     assert_nil d[:original_starts_at]
     assert_equal [ nil, nil, nil ], d.values_at(:reschedule, :cancellation, :weather)
+  end
+
+  test "a lesson with no notes of its own shows the notes from the student's previous lesson" do
+    notes = details(:chloe_dec_19)[:notes]
+    assert_equal [ "Unit #12-04, tell the guard it's the tennis coach", "Sat 12 Dec" ], notes.values_at(:private, :private_from)
+    assert_equal [ "Two-handed backhand today. Bring water.", "Sat 12 Dec" ], notes.values_at(:for_student, :for_student_from)
+    assert_nil notes[:from_student]
+  end
+
+  test "a note the coach changes is the lesson's own; each note is looked up on its own" do
+    edit(:chloe_dec_19, private_note: "Court 3 this week")
+    notes = details(:chloe_dec_19)[:notes]
+    assert_equal [ "Court 3 this week", nil ], notes.values_at(:private, :private_from)
+    assert_equal [ "Two-handed backhand today. Bring water.", "Sat 12 Dec" ], notes.values_at(:for_student, :for_student_from)
+    # The next lesson takes the latest note written: Dec 19's private note, Dec 12's note for the student.
+    later = details(:chloe_jan_2)[:notes]
+    assert_equal [ "Court 3 this week", "Sat 19 Dec" ], later.values_at(:private, :private_from)
+    assert_equal [ "Two-handed backhand today. Bring water.", "Sat 12 Dec" ], later.values_at(:for_student, :for_student_from)
+  end
+
+  test "a note the coach empties stays empty, on that lesson and the ones after it" do
+    edit(:chloe_dec_19, note_for_student: "")
+    assert_equal [ nil, nil ], details(:chloe_dec_19)[:notes].values_at(:for_student, :for_student_from)
+    assert_equal [ nil, nil ], details(:chloe_jan_2)[:notes].values_at(:for_student, :for_student_from)
+  end
+
+  test "a previous note comes from the same student and sport, and only a lesson still to come shows one" do
+    # Marcus has no earlier lesson with Daniel: nothing of Chloe's shows on his.
+    assert_equal [ nil, nil ], details(:marcus_today)[:notes].values_at(:for_student, :for_student_from)
+    # Chloe's Dec 19 lesson, looked at after it has ended, shows only its own notes.
+    assert_equal [ nil, nil ], details(:chloe_dec_19, at: t("2026-12-19 13:00"))[:notes].values_at(:private, :private_from)
+    # A lesson in another sport doesn't take the tennis notes.
+    lessons(:chloe_dec_19).update!(sport: Sport.find_or_create_by!(name: "Pickleball"))
+    assert_equal [ nil, nil ], details(:chloe_dec_19)[:notes].values_at(:private, :private_from)
   end
 
   test "James Wong's late cancellation offers twelve 5-minute amounts, the last as drawn" do

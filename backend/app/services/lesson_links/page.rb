@@ -117,7 +117,7 @@ module LessonLinks
       @link.recurring_series ? "#{price} a lesson" : price
     end
 
-    def note_for_student = @lesson.coach_note_for_student
+    def note_for_student = @lesson.coach_note_for_student.presence
 
     # Shown under the confirm button until payments are built (answers of 7 Dec 2026).
     def payment_line

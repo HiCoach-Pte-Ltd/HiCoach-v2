@@ -4,12 +4,14 @@ module Lessons
   # series, this lesson only or all later lessons, as Apple Calendar asks). Only the fields sent change;
   # an empty title, note or place clears it. A lesson that has ended, or isn't booked or waiting for the
   # student, can't be changed. For all later lessons the series keeps the new title, place and court
-  # booker too, so the weeks made later have them.
+  # booker too, so the weeks made later have them. An emptied note is kept as "", not nil: nil means
+  # the lesson has no note of its own yet and shows the previous lesson's (Coach::PreviousNotes).
   class EditDetails
     FIELDS = { title: [ :title, LessonLinks::Form::TITLE_MAX ], note_for_student: [ :coach_note_for_student, LessonLinks::Form::TEXT_MAX ],
                private_note: [ :coach_private_note, LessonLinks::Form::TEXT_MAX ],
                location_name: [ :location_name, LessonLinks::Form::PLACE_MAX ] }.freeze
     SERIES_FIELDS = %i[title location_name court_booker].freeze
+    NOTE_COLUMNS = %i[coach_note_for_student coach_private_note].freeze
     SCOPES = %w[this_lesson all_later].freeze
     EDITABLE_STATUSES = %w[confirmed waiting_for_student].freeze
 
@@ -46,7 +48,7 @@ module Lessons
 
         value = @params[key].to_s.strip.presence
         refuse("text_too_long") if value && value.length > max
-        changes[column] = value
+        changes[column] = value || (NOTE_COLUMNS.include?(column) ? "" : nil)
       end
       if @params.key?(:court_booker)
         refuse("link_court") unless Lesson::COURT_BOOKERS.include?(@params[:court_booker])

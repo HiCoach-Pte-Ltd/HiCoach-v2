@@ -197,13 +197,19 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 ],
               ),
               HcTextField(
-                label: 'Note for $_student',
+                // A note carried from the previous lesson is filled in and
+                // becomes this lesson's own only when its text is changed.
+                label: widget.details.notes.forStudentFrom == null
+                    ? 'Note for $_student'
+                    : 'Previous note for $_student',
                 controller: _forStudent,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
               HcTextField(
-                label: 'Your private note',
+                label: widget.details.notes.privateFrom == null
+                    ? 'Your private note'
+                    : 'Your previous note',
                 controller: _private,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,

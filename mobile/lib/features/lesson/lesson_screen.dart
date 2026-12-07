@@ -716,15 +716,23 @@ class _Notes extends StatelessWidget {
       if (notes.private != null)
         _NoteRow(
           icon: Icons.lock_outline,
-          who: 'Your private note',
-          who2: 'Only you see this',
+          who: notes.privateFrom == null
+              ? 'Your private note'
+              : 'Your previous note',
+          who2: notes.privateFrom == null
+              ? 'Only you see this'
+              : '${notes.privateFrom} · Only you see this',
           text: notes.private!,
         ),
       if (notes.forStudent != null)
         _NoteRow(
           icon: Icons.chat_bubble_outline_rounded,
-          who: 'Note for $student',
-          who2: '$student sees this',
+          who: notes.forStudentFrom == null
+              ? 'Note for $student'
+              : 'Previous note for $student',
+          who2: notes.forStudentFrom == null
+              ? '$student sees this'
+              : '${notes.forStudentFrom} · $student sees this',
           text: notes.forStudent!,
         ),
       if (notes.fromStudent != null)

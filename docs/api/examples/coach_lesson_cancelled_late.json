@@ -23,7 +23,9 @@
   "notes": {
     "private": null,
     "for_student": null,
-    "from_student": null
+    "from_student": null,
+    "private_from": null,
+    "for_student_from": null
   },
   "original_starts_at": null,
   "series": null,
