@@ -12,11 +12,13 @@ module Prices
   class Plan
     KINDS = { 1 => "rise", -1 => "drop", 0 => "same" }.freeze
 
-    attr_reader :coach_sport, :rate_cents, :applies_to, :earliest_rise_on, :rises_from
+    # previous_rate_cents: the sport's rate when the plan was made, kept once the new one is saved.
+    attr_reader :coach_sport, :rate_cents, :previous_rate_cents, :applies_to, :earliest_rise_on, :rises_from
 
     def initialize(coach_profile, coach_sport, params, now:)
       @coach = coach_profile
       @coach_sport = coach_sport
+      @previous_rate_cents = coach_sport.hourly_rate_cents
       @now = now
       @rate_cents = read_rate(params[:hourly_rate_cents])
       @applies_to = params[:applies_to].presence&.to_s || "new_bookings"
@@ -25,8 +27,6 @@ module Prices
       @rises_from = read_starts_on(params[:starts_on]).in_time_zone
       @chosen_ids = @applies_to == "some_series" ? read_series_ids(params[:series_ids]) : []
     end
-
-    def previous_rate_cents = @coach_sport.hourly_rate_cents
 
     def sport_name = @coach_sport.sport.name
 
