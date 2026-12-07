@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
 import 'day_view.dart';
@@ -99,6 +100,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             ),
           ),
         ],
+      ),
+      floatingActionButton: const NewLessonButton(
+        tabIndex: HcTabBar.scheduleIndex,
       ),
       bottomNavigationBar: HcTabBar(
         currentIndex: HcTabBar.scheduleIndex,

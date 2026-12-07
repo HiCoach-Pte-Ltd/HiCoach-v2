@@ -147,6 +147,7 @@ class _WideShell extends ConsumerWidget {
             currentIndex: current,
             requestsWaiting: ref.watch(requestsWaitingProvider),
             onSelected: (i) => onGo(Routes.forTab(i)),
+            onNewLesson: () => onGo(Routes.lessonLinkFrom(current ?? 0)),
             onInvite: () => onGo(Routes.inviteFrom(current ?? 0)),
           ),
           Expanded(

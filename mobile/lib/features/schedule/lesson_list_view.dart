@@ -10,6 +10,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/new_lesson_button.dart';
 import 'schedule_controller.dart';
 import 'week_view.dart';
 
@@ -58,7 +59,7 @@ class LessonListView extends StatelessWidget {
         HiCoachShape.space20,
         0,
         HiCoachShape.space20,
-        HiCoachShape.space20,
+        HiCoachShape.space20 + NewLessonButton.clearance,
       ),
       children: [
         if (lessons.isEmpty)

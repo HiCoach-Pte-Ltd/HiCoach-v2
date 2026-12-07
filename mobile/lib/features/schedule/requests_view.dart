@@ -10,6 +10,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
 import 'schedule_controller.dart';
@@ -30,7 +31,7 @@ class RequestsView extends StatelessWidget {
         HiCoachShape.space20,
         0,
         HiCoachShape.space20,
-        HiCoachShape.space16,
+        HiCoachShape.space16 + NewLessonButton.clearance,
       ),
       children: [
         if (requests.isEmpty)

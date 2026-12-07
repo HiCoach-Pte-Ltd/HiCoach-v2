@@ -14,6 +14,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/models/lesson_card.dart';
@@ -133,6 +134,7 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
+      floatingActionButton: const NewLessonButton(tabIndex: 0),
       bottomNavigationBar: HcTabBar(
         currentIndex: 0,
         requestsWaiting: ref.watch(requestsWaitingProvider),
@@ -314,7 +316,7 @@ class _HomeBody extends StatelessWidget {
             HiCoachShape.space20,
             HiCoachShape.space20,
             HiCoachShape.space20,
-            HiCoachShape.space20,
+            HiCoachShape.space20 + NewLessonButton.clearance,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -635,6 +635,12 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 - The coach's Home shows the lesson requests waiting at a glance, easy to see and to answer (Decided, Joshua, 8 Dec 2026).
 - How (Recommended, built in the app): when requests wait, Home's day starts with "3 requests waiting" and the two oldest as the same cards as on Requests, with Accept and Decline, so the coach answers without leaving Home. "See all 3 requests" opens Schedule on Requests. With none waiting, Home shows nothing for them. On a computer they sit above the day's lessons.
 
+### New lesson button, 8 Dec 2026
+
+- The coach always has a button to create a lesson and share its link, by WhatsApp or as a link to copy (Decided, Joshua, 8 Dec 2026).
+- How (Recommended, built in the app): on a phone, "New lesson" floats above the tabs on Home and Schedule; on a computer it is the main button at the bottom of the left menu, on every screen, with Invite under it. It opens New lesson, and sending the link opens "Share the link": WhatsApp, Messages, Mail, the phone's other apps, or Copy. The "Send a lesson link" lines on a free day or week stay.
+- Group classes are not part of this button yet: their details are still open (below).
+
 ### Group classes (Decided, 7 Dec 2026; details Open)
 
 Group lessons are bookable, not only a tag on a coach's profile, and v2 has them at launch. What Joshua decided:
