@@ -13,7 +13,7 @@ module Coach
 
     def call
       {
-        lesson: LessonCard.call(@lesson),
+        lesson: LessonCard.call(@lesson, previous_note: previous_notes.private_note),
         title: LessonDetailLines.title(@lesson),
         sport_name: @lesson.sport.name,
         court_booker: @lesson.court_booker,
@@ -47,14 +47,17 @@ module Coach
     # The coach's two notes are the lesson's own, or else the notes from the student's previous
     # lesson (PreviousNotes); private_from and for_student_from then say which lesson's ("Sat 5 Dec").
     def notes
-      previous = PreviousNotes.new(@lesson, now: @now)
-      private_before = previous.private_note
-      for_student_before = previous.note_for_student
+      private_before = previous_notes.private_note
+      for_student_before = previous_notes.note_for_student
       { private: @lesson.coach_private_note.presence || private_before&.text,
         for_student: @lesson.coach_note_for_student.presence || for_student_before&.text,
         from_student: @lesson.student_note_for_coach.presence,
         private_from: private_before && Copy.day(private_before.from),
         for_student_from: for_student_before && Copy.day(for_student_before.from) }
+    end
+
+    def previous_notes
+      @previous_notes ||= PreviousNotes.new(@lesson, now: @now)
     end
 
     def payment

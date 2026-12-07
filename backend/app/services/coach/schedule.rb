@@ -18,6 +18,7 @@ module Coach
 
     def initialize(coach_profile, from: nil, to: nil, now: Time.current)
       @coach = coach_profile
+      @now = now
       @from = from || now.in_time_zone.to_date.beginning_of_week
       @to = to || @from + (DEFAULT_DAYS - 1)
       raise InvalidRange, "invalid_date" if @to < @from
@@ -28,7 +29,7 @@ module Coach
       {
         from: @from.iso8601,
         to: @to.iso8601,
-        lessons: lessons.map { LessonCard.call(_1) },
+        lessons: LessonCard.for_list(lessons.to_a, now: @now),
         holidays: holidays,
         busy: busy,
         calendar_connected: calendar_connected?,

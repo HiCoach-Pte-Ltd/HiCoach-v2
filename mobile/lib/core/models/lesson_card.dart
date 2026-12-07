@@ -69,6 +69,7 @@ class LessonCard {
     required this.lateCancellation,
     required this.series,
     required this.reschedule,
+    this.privateNoteFrom,
   });
 
   final String id;
@@ -78,6 +79,10 @@ class LessonCard {
   final String? payerName;
   final String? locationName;
   final String? privateNote;
+
+  /// Set when [privateNote] is the note from the student's previous lesson,
+  /// not this lesson's own: that lesson's day, "Sat 5 Dec".
+  final String? privateNoteFrom;
   final LessonStatus status;
   final bool lateCancellation;
   final LessonSeries? series;
@@ -100,6 +105,10 @@ class LessonCard {
       payerName: _optString(json, 'payer_name'),
       locationName: _optString(json, 'location_name'),
       privateNote: _optString(json, 'private_note'),
+      // Read only when sent, so a response from before it existed still loads.
+      privateNoteFrom: json.containsKey('private_note_from')
+          ? _optString(json, 'private_note_from')
+          : null,
       status: LessonStatus.fromWire(_string(json, 'status')),
       lateCancellation: _bool(json, 'late_cancellation'),
       series: series == null ? null : LessonSeries.fromJson(series),

@@ -15,6 +15,7 @@
       "payer_name": null,
       "location_name": "Condo court, Bukit Timah",
       "private_note": null,
+      "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
       "series": {
@@ -30,6 +31,7 @@
       "payer_name": "Lisa Moh",
       "location_name": "Condo court, East Coast",
       "private_note": null,
+      "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
       "series": {

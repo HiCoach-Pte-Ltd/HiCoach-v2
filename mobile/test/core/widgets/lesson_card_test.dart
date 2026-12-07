@@ -38,6 +38,15 @@ void main() {
     expect(find.textContaining('Second line'), findsNothing);
   });
 
+  testWidgets("a note from the student's previous lesson says so", (t) async {
+    await t.pumpWidget(
+      wrap(HcLessonCard(lesson: lesson({'private_note_from': 'Sat 5 Dec'}))),
+    );
+    expect(find.text('Previous: Bring the ball machine'), findsOneWidget);
+    expect(find.byIcon(Icons.history), findsOneWidget);
+    expect(find.byIcon(Icons.lock_outline), findsNothing);
+  });
+
   testWidgets('no note, no place and a one-off show no extras', (t) async {
     await t.pumpWidget(
       wrap(
