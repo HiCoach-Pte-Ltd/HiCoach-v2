@@ -8,8 +8,7 @@ import 'package:hi_coach/app/app.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/core/auth/social_sign_in.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
-import 'package:hi_coach/features/auth/welcome_video.dart';
-import 'package:material_ui/material_ui.dart' show SizedBox, ValueKey;
+import 'package:hi_coach/features/auth/court_rally.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Answers every request from [reply] and records what was asked. No network.
@@ -99,7 +98,6 @@ class TestApp {
     TokenStore? store,
     this.now,
     this.web = false,
-    this.welcomeVideo = false,
   }) : tokens = store ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
        social = social ?? FakeSocialSignIn() {
@@ -116,9 +114,6 @@ class TestApp {
   /// Runs the app as the browser build.
   final bool web;
 
-  /// Builds the app with the welcome clip, drawn as a plain box keyed
-  /// `welcome-video-playing` or `welcome-video-still`.
-  final bool welcomeVideo;
   late final ProviderContainer container = ProviderContainer(
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
@@ -126,14 +121,8 @@ class TestApp {
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       if (now != null) clockProvider.overrideWithValue(() => now!),
       isWebProvider.overrideWithValue(web),
-      welcomeVideoAvailableProvider.overrideWith((_) async => welcomeVideo),
-      welcomeVideoBuilderProvider.overrideWithValue(
-        ({required bool still}) => SizedBox.expand(
-          key: ValueKey(
-            still ? 'welcome-video-still' : 'welcome-video-playing',
-          ),
-        ),
-      ),
+      // The welcome ball would never let pumpAndSettle settle.
+      welcomeMotionProvider.overrideWithValue(false),
     ],
   );
 

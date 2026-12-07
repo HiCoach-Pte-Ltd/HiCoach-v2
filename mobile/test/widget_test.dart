@@ -10,8 +10,8 @@ void main() {
     await app.pump(tester);
 
     expect(find.text('HiCoach'), findsWidgets);
-    expect(find.text('Coach more.'), findsOneWidget);
-    expect(find.text('Chase less.'), findsOneWidget);
+    expect(find.text('Your lessons.'), findsOneWidget);
+    expect(find.text('Full control.'), findsOneWidget);
     expect(app.adapter.requests, isEmpty);
   });
 }

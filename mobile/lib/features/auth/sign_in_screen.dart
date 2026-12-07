@@ -11,7 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hicoach_logo.dart';
-import 'welcome_video.dart';
+import 'court_rally.dart';
 
 /// Sign in or create an account: Google, Apple, or email for existing users.
 /// Once signed in, the router moves the person on.
@@ -244,8 +244,9 @@ class _Terms extends StatelessWidget {
   );
 }
 
-/// The top half: lockup, tagline and what the app is for, over the looping
-/// coach clip when there is one (else plain Ink).
+/// The top half: the lockup, then what HiCoach does for a coach's business,
+/// over a court with a ball in a looping rally (docs/requirements.md, "Coach
+/// welcome screen").
 class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -253,51 +254,71 @@ class _Hero extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // The looping coach clip, when the build has one.
-        const Positioned.fill(child: WelcomeBackdrop()),
-        _heroText(c),
-      ],
-    );
-  }
-
-  Widget _heroText(HiCoachColors c) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space24,
-        HiCoachShape.space24,
-        HiCoachShape.space24,
-        HiCoachShape.space24,
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: HiCoachShape.space24),
-              const HiCoachLockup(reversed: true, wordmarkSize: 26),
-              const SizedBox(height: HiCoachShape.space40),
-              Text(
-                'Coach more.',
-                style: HiCoachText.displayLarge.copyWith(color: c.paper),
-              ),
-              Text(
-                'Chase less.',
-                style: HiCoachText.displayLarge.copyWith(color: c.emerald400),
-              ),
-              const SizedBox(height: HiCoachShape.space12),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 280),
-                child: Text(
-                  'Your lessons, students and payments in one place.',
-                  style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
+        const HcCourtRally(),
+        SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    HiCoachShape.space24,
+                    HiCoachShape.space32,
+                    HiCoachShape.space24,
+                    HiCoachShape.space8,
+                  ),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const HiCoachLockup(reversed: true, wordmarkSize: 26),
+                        // The rally plays in the space between.
+                        const Spacer(),
+                        const SizedBox(height: HiCoachShape.space40),
+                        Semantics(
+                          header: true,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Your lessons.',
+                                style: HiCoachText.displayLarge.copyWith(
+                                  color: c.paper,
+                                ),
+                              ),
+                              Text(
+                                'Your business.',
+                                style: HiCoachText.displayLarge.copyWith(
+                                  color: c.paper,
+                                ),
+                              ),
+                              Text(
+                                'Full control.',
+                                style: HiCoachText.displayLarge.copyWith(
+                                  color: c.emerald400,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: HiCoachShape.space12),
+                        Text(
+                          'Book more lessons, get paid for every one, and '
+                          'grow what you earn.',
+                          style: HiCoachText.bodyText.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

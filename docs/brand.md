@@ -158,8 +158,9 @@ above; gradients, glows and stock photos stay out.
 6. **Fewer lines.** Space and colour separate things inside a card; hairlines are for card
    edges and lists.
 7. **Small motion.** When motion is added it stays small and follows the reduce-motion setting.
-8. **The welcome screen is all Ink**, with a looping clip of a real coach behind the top half
-   (docs/requirements.md, "Coach welcome screen").
+8. **The welcome screen is all Ink**, with a tennis ball in a looping rally over diagonal Ink 2
+   bands, behind "Your lessons. Your business. Full control." (docs/requirements.md, "Coach
+   welcome screen"). The ball is Emerald 400 with an Emerald 700 seam, inside the palette.
 
 ## Core components
 
