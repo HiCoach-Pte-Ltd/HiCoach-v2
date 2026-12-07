@@ -656,45 +656,62 @@ class ScheduleHolidayRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusSm);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 64),
-      color: c.paper2,
-      padding: const EdgeInsets.symmetric(
-        horizontal: HiCoachShape.space16,
-        vertical: HiCoachShape.space12,
-      ),
-      child: Row(
-        children: [
-          CustomPaint(
-            foregroundPainter: HcDashedBorderPainter(
-              color: c.grey2,
-              radius: radius,
-            ),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: c.paper, borderRadius: radius),
-              child: Icon(Icons.beach_access_outlined, size: 20, color: c.grey),
-            ),
+    final id = holiday.id;
+    return HcPressable(
+      // Opens the holiday, to change its dates or remove it.
+      onTap: id == null ? null : () => context.push(Routes.holidayDetails(id)),
+      builder: (context, pressed) => Semantics(
+        button: id != null,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          color: pressed ? c.emerald50 : c.paper2,
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
           ),
-          const SizedBox(width: HiCoachShape.space12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Holiday · ${dayRange(holiday.startsOn, holiday.endsOn)}',
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          child: Row(
+            children: [
+              CustomPaint(
+                foregroundPainter: HcDashedBorderPainter(
+                  color: c.grey2,
+                  radius: radius,
                 ),
-                Text(
-                  'Lessons on these days are cancelled. '
-                  'Your series resume after it.',
-                  style: HiCoachText.label.copyWith(color: c.grey),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: c.paper,
+                    borderRadius: radius,
+                  ),
+                  child: Icon(
+                    Icons.beach_access_outlined,
+                    size: 20,
+                    color: c.grey,
+                  ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: HiCoachShape.space12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Holiday · ${dayRange(holiday.startsOn, holiday.endsOn)}',
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                    Text(
+                      'Lessons on these days are cancelled. '
+                      'Your series resume after it.',
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                  ],
+                ),
+              ),
+              if (id != null)
+                Icon(Icons.chevron_right, size: 20, color: c.grey2),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

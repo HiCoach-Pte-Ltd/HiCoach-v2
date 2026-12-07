@@ -60,7 +60,7 @@ module Holidays
       assert_equal points, coach.penalty_points.count
       assert_includes result[:staying_line], "Chloe, Sat 12 Dec"
       assert_includes result[:staying_line], "Alex, Sun 13 Dec"
-      assert_includes result[:what_happens], HolidayLines::NOTICE_STAYS
+      assert_includes result[:what_happens], Coach::HolidayLines::NOTICE_STAYS
     end
 
     test "a holiday that has started ends the day before, and today is free again" do
@@ -69,7 +69,7 @@ module Holidays
       assert_equal [ Date.new(2026, 12, 12), Date.new(2026, 12, 12) ], [ holiday.reload.starts_on, holiday.ends_on ]
       assert_equal({ starts_on: "2026-12-12", ends_on: "2026-12-12" }, result[:after])
       assert_equal "confirmed", lessons(:ravi_nair_dec_14).reload.status
-      assert_includes result[:what_happens], HolidayLines::PAST_DAYS_STAY
+      assert_includes result[:what_happens], Coach::HolidayLines::PAST_DAYS_STAY
     end
 
     test "with two holidays, removing one keeps the other" do

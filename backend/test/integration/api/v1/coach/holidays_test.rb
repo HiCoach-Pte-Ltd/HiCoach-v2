@@ -117,6 +117,17 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_nil body["done"]
   end
 
+  # Removing the Christmas holiday on Sat 12 Dec. The weeks that come back may have no lesson made yet (id null);
+  # where one is made, the example takes its id.
+  test "the change preview example is exactly what removing the Christmas holiday returns" do
+    travel_to(now) { get christmas_path("/change_preview"), headers: auth(:daniel) }
+    assert_response :ok
+    expected = example("coach_holiday_change_preview.json")
+    expected["holiday"]["id"] = coach_holidays(:daniel_christmas).id
+    expected["back"].each { _1["id"] = Lesson.find_by(starts_at: Time.zone.parse(_1["starts_at"]))&.id }
+    assert_equal expected, response.parsed_body
+  end
+
   test "the change preview with dates shows the new days' lessons" do
     travel_to(now) { get christmas_path("/change_preview"), params: { starts_on: "2026-12-24", ends_on: "2026-12-31" }, headers: auth(:daniel) }
     assert_response :ok

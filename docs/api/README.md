@@ -394,6 +394,8 @@ Errors: `404 not_found` (not the signed-in coach's holiday, or no holiday), `409
 
 Every sentence is written by the backend (wording Recommended, 7 Dec 2026).
 
+Example (Sat 12 Dec 2026, 8:45 am, removing Daniel's Thu 24 - Sun 27 Dec holiday): [`examples/coach_holiday_change_preview.json`](examples/coach_holiday_change_preview.json); a test checks that the endpoint returns exactly this (a lesson made for a week that comes back gets its id when the test runs).
+
 ### DELETE /api/v1/coach/holidays/:id, PATCH /api/v1/coach/holidays/:id
 
 Removes the holiday, or changes its dates (PATCH body `{"starts_on": "2026-12-24", "ends_on": "2026-12-25"}`, both needed: `400 bad_request`), inside the coach's write lock, as the change preview says. Same errors. Each payer with lessons back on or newly cancelled is told once (notification `coach_holiday_removed` or `coach_holiday_changed`); a payer whose lessons stay as they were is not told. Answer `200`: the change preview as it was before, with `done`: `{"title": "Holiday removed", "lines": ["2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec."], "told": "Sarah Chen and Lisa Moh have been told"}` (title "Holiday dates changed" for PATCH; `lines` holds `back_line`, `staying_line` and, for days added, who lost which lesson; `told` is `null` when nobody is told).

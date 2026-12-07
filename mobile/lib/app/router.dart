@@ -9,6 +9,7 @@ import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/home/coming_later_screen.dart';
+import '../features/holiday/holiday_change_screens.dart';
 import '../features/holiday/holiday_dates_screen.dart';
 import '../features/holiday/holiday_done_screen.dart';
 import '../features/holiday/holiday_review_screen.dart';
@@ -37,6 +38,13 @@ abstract final class Routes {
   static const holiday = '/holiday';
   static const holidayReview = '/holiday/review';
   static const holidayDone = '/holiday/done';
+
+  /// One holiday already set: change its dates or remove it. Open each with
+  /// `push`; "Back to schedule" leaves them all.
+  static String holidayDetails(String id) => '/holidays/$id';
+  static String holidayChangeDates(String id) => '/holidays/$id/dates';
+  static String holidayChangeReview(String id) => '/holidays/$id/review';
+  static String holidayChangeDone(String id) => '/holidays/$id/done';
 
   /// Coming-later pages for actions whose journeys are built later. Only these
   /// routes change when the journeys land. `tab` is the tab to keep lit.
@@ -153,6 +161,25 @@ GoRouter buildRouter({
     GoRoute(
       path: Routes.holidayDone,
       builder: (_, _) => const HolidayDoneScreen(),
+    ),
+    GoRoute(
+      path: '/holidays/:id',
+      builder: (_, state) => HolidayScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/holidays/:id/dates',
+      builder: (_, state) =>
+          HolidayChangeDatesScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/holidays/:id/review',
+      builder: (_, state) =>
+          HolidayChangeReviewScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/holidays/:id/done',
+      builder: (_, state) =>
+          HolidayChangeDoneScreen(id: state.pathParameters['id']!),
     ),
     GoRoute(
       path: '/lessons/:id',
