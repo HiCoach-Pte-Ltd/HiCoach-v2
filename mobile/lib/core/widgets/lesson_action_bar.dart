@@ -37,18 +37,46 @@ class HcLessonActionBar extends StatelessWidget {
     return Semantics(
       container: true,
       label: 'Lesson actions',
-      // Every item as tall as the tallest, so a wrapped word lines the row up.
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space8,
-          children: [
-            for (final a in actions) Expanded(child: _Item(action: a)),
-          ],
-        ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // One row while every item is wide enough for its longest word
+          // ("Reschedule"); else rows of the same column count, so five
+          // actions on a phone sit 3 + 2 instead of splitting words.
+          const gap = HiCoachShape.space8;
+          var columns = actions.length;
+          while (columns > 1 &&
+              (box.maxWidth - gap * (columns - 1)) / columns < minItemWidth) {
+            columns--;
+          }
+          // Balance the rows: five that fit four a row sit 3 + 2, not 4 + 1.
+          final rows = (actions.length / columns).ceil();
+          columns = (actions.length / rows).ceil();
+          return Column(
+            spacing: gap,
+            children: [
+              for (var i = 0; i < actions.length; i += columns)
+                _row(actions.skip(i).take(columns).toList(), columns),
+            ],
+          );
+        },
       ),
     );
   }
+
+  /// The narrowest an item may be: room for "Reschedule" in the caption face.
+  static const double minItemWidth = 72;
+
+  // Every item as tall as the tallest, so a wrapped word lines the row up.
+  Widget _row(List<HcLessonAction> row, int columns) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space8,
+      children: [
+        for (final a in row) Expanded(child: _Item(action: a)),
+        for (var i = row.length; i < columns; i++) const Spacer(),
+      ],
+    ),
+  );
 }
 
 class _Item extends StatelessWidget {
