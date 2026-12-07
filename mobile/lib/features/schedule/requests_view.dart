@@ -139,16 +139,14 @@ class _RequestCard extends StatelessWidget {
     CoachRequestKind.reschedule => 'Reschedule request',
   };
 
-  /// "Priya Lim also asked for this time. If you accept James, Priya is told
-  /// and shown your other open times."
+  /// "Priya Lim also asked for this time. If you accept James, we'll inform
+  /// Priya and show your other open times."
   String get _sameTime {
     final others = request.alsoRequestedBy;
     final first = _firstName(request.lesson.learnerName);
-    final told = others.length == 1
-        ? '${_firstName(others.first)} is'
-        : 'they are';
+    final whom = others.length == 1 ? _firstName(others.first) : 'them';
     return '${joinNames(others)} also asked for this time. If you accept '
-        '$first, $told told and shown your other open times.';
+        "$first, we'll inform $whom and show your other open times.";
   }
 
   @override

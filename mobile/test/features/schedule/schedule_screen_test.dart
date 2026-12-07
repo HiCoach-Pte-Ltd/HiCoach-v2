@@ -121,10 +121,10 @@ void main() {
         'James Wu',
         "James's note",
         "First lesson. I'd like to work on my serve.",
-        'Priya Lim also asked for this time. If you accept James, Priya is '
-            'told and shown your other open times.',
-        'James Wu also asked for this time. If you accept Priya, James is '
-            'told and shown your other open times.',
+        "Priya Lim also asked for this time. If you accept James, we'll "
+            'inform Priya and show your other open times.',
+        "James Wu also asked for this time. If you accept Priya, we'll "
+            'inform James and show your other open times.',
         'Sarah Koh',
         'Every Wed',
         '7:00 pm · 1 hr, from Wed 16 Dec',
