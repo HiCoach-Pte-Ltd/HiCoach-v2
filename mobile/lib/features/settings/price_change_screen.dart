@@ -288,24 +288,28 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
         children: [
           for (final s in p.series)
             if (_appliesTo == 'some_series')
-              CheckboxListTile(
-                key: ValueKey('series-${s.id}'),
-                value: _picked.contains(s.id),
-                onChanged: _sending
-                    ? null
-                    : (on) => setState(
-                        () => on == true
-                            ? _picked.add(s.id)
-                            : _picked.remove(s.id),
-                      ),
-                controlAffinity: ListTileControlAffinity.leading,
-                activeColor: c.emerald700,
-                tileColor: c.paper,
-                title: Text(
-                  '${s.student}, ${s.when}',
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              // Its own Material: a ListTile can't draw its ink through the
+              // list's coloured box.
+              Material(
+                type: MaterialType.transparency,
+                child: CheckboxListTile(
+                  key: ValueKey('series-${s.id}'),
+                  value: _picked.contains(s.id),
+                  onChanged: _sending
+                      ? null
+                      : (on) => setState(
+                          () => on == true
+                              ? _picked.add(s.id)
+                              : _picked.remove(s.id),
+                        ),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: c.emerald700,
+                  title: Text(
+                    '${s.student}, ${s.when}',
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
+                  subtitle: _seriesLines(s),
                 ),
-                subtitle: _seriesLines(s),
               )
             else
               Padding(
