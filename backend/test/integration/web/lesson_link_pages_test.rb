@@ -66,7 +66,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
 
   test "someone else signed in is told the link is for another account, and can't confirm" do
     at_sample_time do
-      post "/auth/password", params: { email: users(:marcus).email, password: "correct-horse", return_to: path }
+      post "/auth/password", params: { email: users(:daniel_two).email, password: "correct-horse", return_to: path }
       get path
       assert_includes response.body, "This link is for another account"
       post "#{path}/confirm"
