@@ -1,0 +1,121 @@
+# Staging: the test backend and coach.hicoach.app
+
+Written 7 Dec 2026. Decided the same day: the coach app is published at coach.hicoach.app on Firebase
+Hosting, connected to a test backend with made-up data, for Joshua and testers only until cutover.
+
+## What runs where
+
+| Part | Where | Notes |
+| --- | --- | --- |
+| Coach app in the browser | Firebase Hosting, site `hicoach-coach` in the `hicoach-app` project, at coach.hicoach.app | Published by `.github/workflows/staging.yml` on every push to `main`; each pull request that changes the app gets a preview address |
+| Test backend | Cloud Run service `hicoach-backend-staging`, Singapore (`asia-southeast1`) | Switches off when idle, so the first tap after a quiet spell takes a few seconds |
+| Test database | Cloud SQL for PostgreSQL, instance `hicoach-staging`, the smallest machine | Holds made-up data only: the sample week for daniel@example.sg |
+| Keys and passwords | Secret Manager, names starting `staging-` | Made inside Google Cloud by the script below; nobody copies them anywhere |
+
+Cost, roughly: the smallest Cloud SQL machine is the only part that runs all the time, about US$10 a
+month in Singapore (check Billing in the console after the first week). Cloud Run, Artifact Registry and
+Firebase Hosting stay within or close to their free allowances for a test server.
+
+## One-time setup (Joshua, about 20 minutes)
+
+The project needs billing turned on (Firebase calls this the Blaze plan), because Cloud Run and Cloud SQL
+are paid services.
+
+### 1. Run the script in Cloud Shell
+
+Open console.cloud.google.com, pick the `hicoach-app` project, and click the Cloud Shell icon (a `>_`
+at the top right). Paste the whole block and press Enter. It asks for one thing: the password you want
+for the sample coach login, daniel@example.sg (it doesn't show while you type). Use a new password, not
+one you use anywhere else. Creating the database takes about 10 minutes.
+
+```sh
+PROJECT=hicoach-app
+REGION=asia-southeast1
+REPO=HiCoach-Pte-Ltd/HiCoach-v2
+NUM=$(gcloud projects describe $PROJECT --format='value(projectNumber)')
+RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
+DEPLOY_SA=github-staging-deploy@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+
+read -s -p "Password for the sample coach daniel@example.sg: " SAMPLE_PASSWORD; echo
+
+gcloud services enable run.googleapis.com sqladmin.googleapis.com artifactregistry.googleapis.com \
+  secretmanager.googleapis.com iamcredentials.googleapis.com
+
+# where the backend's images are kept
+gcloud artifacts repositories create hicoach --repository-format=docker --location=$REGION
+
+# the test database: the smallest machine, 10 GB, growing if needed
+gcloud sql instances create hicoach-staging --database-version=POSTGRES_17 --edition=ENTERPRISE \
+  --tier=db-f1-micro --region=$REGION --storage-size=10 --storage-auto-increase
+DB_PASSWORD=$(openssl rand -hex 24)
+gcloud sql users create hicoach --instance=hicoach-staging --password="$DB_PASSWORD"
+
+# the keys, made here and kept in Secret Manager
+add_secret() { printf %s "$2" | gcloud secrets create "$1" --data-file=- --replication-policy=automatic; }
+add_secret staging-database-password "$DB_PASSWORD"
+add_secret staging-secret-key-base "$(openssl rand -hex 64)"
+add_secret staging-devise-jwt-secret-key "$(openssl rand -hex 64)"
+add_secret staging-ar-primary-key "$(openssl rand -hex 16)"
+add_secret staging-ar-deterministic-key "$(openssl rand -hex 16)"
+add_secret staging-ar-key-derivation-salt "$(openssl rand -hex 16)"
+add_secret staging-sample-coach-password "$SAMPLE_PASSWORD"
+unset DB_PASSWORD SAMPLE_PASSWORD
+
+# the account the test backend runs as: it may reach the database and read the staging keys
+gcloud iam service-accounts create hicoach-staging-run --display-name="Staging backend"
+gcloud projects add-iam-policy-binding $PROJECT --member="serviceAccount:$RUN_SA" \
+  --role=roles/cloudsql.client --condition=None
+for s in staging-database-password staging-secret-key-base staging-devise-jwt-secret-key \
+  staging-ar-primary-key staging-ar-deterministic-key staging-ar-key-derivation-salt \
+  staging-sample-coach-password; do
+  gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$RUN_SA" \
+    --role=roles/secretmanager.secretAccessor
+done
+
+# the account GitHub deploys as: it may store images and deploy to Cloud Run, as the account above
+gcloud iam service-accounts create github-staging-deploy --display-name="GitHub: staging deploy"
+for role in roles/run.admin roles/artifactregistry.writer; do
+  gcloud projects add-iam-policy-binding $PROJECT --member="serviceAccount:$DEPLOY_SA" --role=$role --condition=None
+done
+gcloud iam service-accounts add-iam-policy-binding $RUN_SA --member="serviceAccount:$DEPLOY_SA" \
+  --role=roles/iam.serviceAccountUser
+# GitHub's sign-in, already set up for the website, may use this account too (this repository only)
+gcloud iam service-accounts add-iam-policy-binding $DEPLOY_SA --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$NUM/locations/global/workloadIdentityPools/github/attribute.repository/$REPO"
+
+echo "Done. In GitHub, add the variable STAGING_DEPLOY_SERVICE_ACCOUNT = $DEPLOY_SA"
+```
+
+If a line fails with "already exists", that part was done before; the rest still runs.
+
+### 2. Add the coach site in Firebase
+
+1. Open console.firebase.google.com, pick `hicoach-app`, then **Hosting** in the menu.
+2. Scroll to the bottom and click **Add another site**. Site ID: `hicoach-coach`. (If Firebase says the
+   name is taken, tell Claude the one you picked; `mobile/firebase.json` has to match.)
+3. Open the new site and click **Add custom domain**: `coach.hicoach.app`. Firebase shows one or two DNS
+   records. Add them where hicoach.app's DNS is managed (the same place the website's records were
+   added). Firebase checks them and issues the HTTPS certificate, which can take up to a day.
+
+### 3. Tell GitHub, and start it
+
+1. On github.com, open the HiCoach-v2 repository: **Settings → Secrets and variables → Actions →
+   Variables → New repository variable**. Name: `STAGING_DEPLOY_SERVICE_ACCOUNT`. Value: the account the
+   script printed (`github-staging-deploy@hicoach-app.iam.gserviceaccount.com`). It is not a secret.
+2. Open **Actions → Staging → Run workflow** (on `main`). The first run takes about 15 minutes: it builds
+   the backend, prepares the database, loads the sample week and publishes the coach app.
+
+Then open coach.hicoach.app (or hicoach-coach.web.app until the certificate is ready) and sign in with
+email as daniel@example.sg and the password you chose.
+
+## Afterwards
+
+- Every merge to `main` that changes the backend or the app publishes again by itself.
+- The sample week is dated from the week it was loaded, so it goes stale. To start it again from this
+  week: **Actions → Staging → Run workflow**, tick "Reload the sample week". Anything you changed while
+  testing as daniel@example.sg is replaced.
+- Students' side (booking pages, confirm pages) is not built yet, so a test student can't answer the
+  coach from staging; those screens come with slices 3 and 7.
+- At cutover the coach app is published against the live backend instead; that is part of the cutover
+  plan, not this page.

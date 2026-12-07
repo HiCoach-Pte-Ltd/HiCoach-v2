@@ -19,6 +19,20 @@ class ApiCorsTest < ActiveSupport::TestCase
     ENV["CORS_ORIGINS"] = old
   end
 
+  test "an entry with a star lets Firebase's preview addresses call the API, and nothing else" do
+    with_origins("https://hicoach-coach--*.web.app") do
+      assert ApiCors.allowed?("https://hicoach-coach--pr-12-ab12cd34.web.app")
+      assert_not ApiCors.allowed?("https://hicoach-coach--x.evil.web.app")
+      assert_not ApiCors.allowed?("https://hicoach-coach--x.web.app.evil.com")
+      assert_not ApiCors.allowed?("http://hicoach-coach--x.web.app")
+      assert_not ApiCors.allowed?("https://hicoach-coach.web.app")
+      assert_not ApiCors.allowed?(nil)
+
+      _, headers, = call(origin: "https://hicoach-coach--pr-12-ab12cd34.web.app")
+      assert_equal "https://hicoach-coach--pr-12-ab12cd34.web.app", headers["access-control-allow-origin"]
+    end
+  end
+
   test "a listed origin may call the API, and is told so" do
     with_origins("http://localhost:8080, #{ORIGIN}/") do
       status, headers, = call

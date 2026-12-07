@@ -29,7 +29,7 @@ Four parts of the stack are decided: Flutter for the mobile app (changed from Re
 | Layer | Current app | v2 | Label |
 | --- | --- | --- | --- |
 | Mobile app | Flutter 3.35.3 (Dart 3.9.2), app version 1.1.3, bundle ID com.app.hiCoach | Flutter | Decided |
-| Coach web app | None | The Flutter coach app built for the browser, built first: the Android and iOS apps follow from the same code once it is done (Joshua, 7 Dec 2026). Address: coach.hicoach.app (Recommended). Hosting: Firebase Hosting, like the website (Recommended). The API lets that address call it (CORS) | Decided (address and hosting Recommended) |
+| Coach web app | None | The Flutter coach app built for the browser, built first: the Android and iOS apps follow from the same code once it is done (Joshua, 7 Dec 2026). Address: coach.hicoach.app; hosting: Firebase Hosting, like the website (both Decided, Joshua, 7 Dec 2026). Until cutover it is a test site for Joshua and testers, connected to a test backend (staging) with made-up data; at cutover it switches to the live backend (Decided, 7 Dec 2026; setup in `docs/deploy/staging.md`). The API lets that address call it (CORS) | Decided |
 | Student web app | None | Student web app for browsing coaches, booking, paying and payment links; students need no mobile app. Built as Rails pages with Hotwire inside the Rails backend, and served at hicoach.app/explore (both Decided; address decided 2 Dec 2026) | Decided |
 | Backend | Ruby on Rails 8.0.2, Ruby 3.4.1 | Ruby on Rails | Decided |
 | Hosting | AWS Elastic Beanstalk running Docker (production), Portainer (staging) | Google Cloud Run | Decided |
@@ -698,7 +698,7 @@ Updated 7 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 8 | Group classes: the open points listed under Group classes, settled in a design session | Group classes |
 | 9 | Slice 2's wording list, and the wording added with the 7 Dec answers, best judged on a phone once staging is up (question 6 is answered: "credits") | Slice 2 handover, sections 6.2 and 11.3 |
 | 10 | The look of the Declined status chip | Slice 2 handover, section 6.2 |
-| 11 | Coach web app: confirm the address (Recommended: coach.hicoach.app) and the hosting (Recommended: Firebase Hosting). (The layout for computers is answered: built, 7 Dec 2026) | Tech stack; Roles and features |
+| 11 | Answered 7 Dec 2026: the coach web app is at coach.hicoach.app on Firebase Hosting, a test site until cutover | Tech stack |
 | 12 | The data retention schedule is a draft for Joshua to confirm with HiCoach's accountant or lawyer | `docs/data-retention.md` |
 | 13 | Airwallex to confirm in writing: HiCoach's own merchant account may take payments for lessons given by independent coaches, and coach payouts can go through the payout API or as a batch | Payouts and earnings |
 | 14 | Lawyer, before the payments slice is built: HiCoach as the coaches' agent or as the seller, what the terms must say, whether HiCoach may keep interest on money waiting for payout; accountant on GST | Payouts and earnings |
