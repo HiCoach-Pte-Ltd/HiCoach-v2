@@ -1,0 +1,361 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/format/sg_format.dart';
+import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/list_row.dart';
+import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/radio_row.dart';
+import '../links/link_models.dart';
+import '../setup/setup_controller.dart';
+import '../setup/setup_models.dart';
+import 'price_controller.dart';
+import 'price_models.dart';
+import 'rates_screen.dart' show SettingsPage;
+
+const _notUnderstood = 'The server sent something the app does not understand.';
+
+/// The price sheet: a new rate for one of the coach's sports (spec, "New
+/// prices, Joshua's answers of 8 Dec 2026"). The coach types the rate, sees
+/// what it does to each recurring class, picks which classes it reaches and,
+/// for a rise, when it starts. Pops with the API's sentences once saved.
+class PriceChangeScreen extends ConsumerStatefulWidget {
+  const PriceChangeScreen({super.key, required this.sportId});
+
+  /// The coach's sport.
+  final String sportId;
+
+  @override
+  ConsumerState<PriceChangeScreen> createState() => _PriceChangeScreenState();
+}
+
+class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
+  final _rate = TextEditingController();
+  bool _filled = false;
+  String? _rateError;
+  bool _checking = false;
+  PricePreview? _preview;
+
+  /// `new_bookings`, `all_series` or `some_series`; chosen by the coach when
+  /// the sport has recurring classes.
+  String? _appliesTo;
+  final _picked = <String>{};
+
+  /// A rise's start; null is the earliest day.
+  DateTime? _startsOn;
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _rate.dispose();
+    super.dispose();
+  }
+
+  CoachSport? _sport(CoachSports? sports) =>
+      sports?.sports.where((s) => s.id == widget.sportId).firstOrNull;
+
+  void _edited() {
+    if (_preview == null && _rateError == null) return;
+    setState(() {
+      _preview = null;
+      _rateError = null;
+      _appliesTo = null;
+      _picked.clear();
+      _startsOn = null;
+      _error = null;
+    });
+  }
+
+  Future<void> _check(CoachSport sport) async {
+    final cents = parseRateCents(_rate.text);
+    if (cents == null) {
+      setState(() => _rateError = 'Type a rate from S\$1.04 to S\$1,000.');
+      return;
+    }
+    if (cents == sport.hourlyRateCents) {
+      setState(() => _rateError = 'That is your rate now.');
+      return;
+    }
+    await _load(cents);
+  }
+
+  Future<void> _load(int cents) async {
+    setState(() {
+      _checking = true;
+      _rateError = null;
+      _error = null;
+    });
+    try {
+      final preview = await fetchPricePreview(
+        ref.read(apiClientProvider),
+        sportId: widget.sportId,
+        cents: cents,
+        startsOn: _startsOn,
+      );
+      if (mounted) setState(() => _preview = preview);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _rateError = e.message);
+    } on FormatException {
+      if (mounted) setState(() => _rateError = _notUnderstood);
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  /// A rise reaches at least one of the classes chosen.
+  bool _riseReached(PricePreview p) => switch (_appliesTo) {
+    'all_series' => p.series.any((s) => s.rises),
+    'some_series' => p.series.any((s) => s.rises && _picked.contains(s.id)),
+    _ => false,
+  };
+
+  Future<void> _pickStart(PricePreview p) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: p.risesFromOn,
+      firstDate: p.earliestRiseOn,
+      lastDate: p.earliestRiseOn.add(const Duration(days: 365)),
+      helpText: 'Rise starts',
+    );
+    if (picked == null || !mounted) return;
+    _startsOn = DateTime.utc(picked.year, picked.month, picked.day);
+    await _load(p.hourlyRateCents);
+  }
+
+  String? get _missing {
+    final p = _preview;
+    if (p == null) return null;
+    if (p.series.isEmpty) return null;
+    if (_appliesTo == null) return 'Choose which classes the new rate reaches.';
+    if (_appliesTo == 'some_series' && _picked.isEmpty) {
+      return 'Tick the classes the new rate reaches.';
+    }
+    return null;
+  }
+
+  Future<void> _save(PricePreview p) async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final appliesTo = p.series.isEmpty ? 'new_bookings' : _appliesTo!;
+    try {
+      final lines = await changeRate(
+        ref,
+        sportId: widget.sportId,
+        cents: p.hourlyRateCents,
+        appliesTo: appliesTo,
+        seriesIds: [
+          for (final s in p.series)
+            if (_picked.contains(s.id)) s.id,
+        ],
+        startsOn: _riseReached(p) ? p.risesFromOn : null,
+      );
+      if (mounted) context.pop(lines);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      if (mounted) setState(() => _error = _notUnderstood);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final sports = ref.watch(sportsProvider);
+    final sport = _sport(sports.value);
+    if (sport == null) {
+      return SettingsPage(
+        title: 'New rate',
+        children: [
+          if (sports.isLoading)
+            Center(child: CircularProgressIndicator(color: c.emerald500))
+          else
+            Text(
+              sports.hasError
+                  ? "Couldn't load your sports."
+                  : "This sport isn't one you teach.",
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
+        ],
+      );
+    }
+    final cents = sport.hourlyRateCents;
+    if (!_filled && cents != null) {
+      _filled = true;
+      _rate.text = SgFormat.money(cents).substring(2);
+    }
+    final p = _preview;
+    final missing = _missing;
+    return SettingsPage(
+      title: 'New rate for ${sport.name}',
+      line: sport.rateLabel == null
+          ? null
+          : 'Now ${sport.rateLabel}. A new rate is for new bookings at once; '
+                'you choose whether it reaches your recurring classes too.',
+      action: p == null
+          ? FilledButton(
+              onPressed: _checking ? null : () => _check(sport),
+              child: const Text('Continue'),
+            )
+          : FilledButton(
+              onPressed: _sending || _checking || missing != null
+                  ? null
+                  : () => _save(p),
+              child: const Text('Save new rate'),
+            ),
+      children: [
+        HcTextField(
+          key: const ValueKey('price-rate'),
+          label: 'S\$ an hour',
+          controller: _rate,
+          enabled: !_sending,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          errorText: _rateError,
+          onChanged: (_) => _edited(),
+          onSubmitted: (_) => _check(sport),
+        ),
+        if (p != null) ...[
+          const SizedBox(height: HiCoachShape.space24),
+          if (p.series.isNotEmpty) ..._seriesPart(p),
+          if (_riseReached(p)) ...[
+            HcList(
+              children: [
+                HcListRow(
+                  key: const ValueKey('price-start'),
+                  icon: Icons.event_outlined,
+                  caption: 'Rises start',
+                  title: SgFormat.day(p.risesFromOn),
+                  sub:
+                      'From ${SgFormat.day(p.earliestRiseOn)} at the '
+                      'earliest, 14 days after students are told',
+                  onTap: _sending || _checking ? null : () => _pickStart(p),
+                ),
+              ],
+            ),
+            const SizedBox(height: HiCoachShape.space16),
+          ],
+          for (final line in p.lines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
+              child: Text(
+                line,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            ),
+          if (missing != null && _appliesTo != null)
+            Text(missing, style: HiCoachText.label.copyWith(color: c.grey)),
+          if (_error != null) ...[
+            const SizedBox(height: HiCoachShape.space8),
+            Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+          ],
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _seriesPart(PricePreview p) {
+    final c = context.colors;
+    return [
+      const HcEyebrow('Your recurring classes'),
+      const SizedBox(height: HiCoachShape.space8),
+      HcRadioList(
+        label: 'Which classes the new rate reaches',
+        children: [
+          for (final choice in p.choices)
+            HcRadioRow(
+              key: ValueKey('applies-${choice.key}'),
+              label: choice.label,
+              selected: _appliesTo == choice.key,
+              onTap: _sending
+                  ? null
+                  : () => setState(() => _appliesTo = choice.key),
+            ),
+        ],
+      ),
+      const SizedBox(height: HiCoachShape.space16),
+      HcList(
+        children: [
+          for (final s in p.series)
+            if (_appliesTo == 'some_series')
+              CheckboxListTile(
+                key: ValueKey('series-${s.id}'),
+                value: _picked.contains(s.id),
+                onChanged: _sending
+                    ? null
+                    : (on) => setState(
+                        () => on == true
+                            ? _picked.add(s.id)
+                            : _picked.remove(s.id),
+                      ),
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: c.emerald700,
+                tileColor: c.paper,
+                title: Text(
+                  '${s.student}, ${s.when}',
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+                subtitle: _seriesLines(s),
+              )
+            else
+              Padding(
+                key: ValueKey('series-${s.id}'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.space16,
+                  vertical: HiCoachShape.space12,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${s.student}, ${s.when}',
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                    _seriesLines(s),
+                  ],
+                ),
+              ),
+        ],
+      ),
+      const SizedBox(height: HiCoachShape.space16),
+    ];
+  }
+
+  /// Whether the new rate reaches class [s] as chosen; null before a choice.
+  bool? _reaches(PriceSeries s) => switch (_appliesTo) {
+    null => null,
+    'all_series' => true,
+    'some_series' => _picked.contains(s.id),
+    _ => false,
+  };
+
+  /// A class's rate now, what the new rate does to it, and the rise it
+  /// replaces.
+  Widget _seriesLines(PriceSeries s) {
+    final c = context.colors;
+    final style = HiCoachText.label.copyWith(color: c.grey);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _reaches(s) ?? true
+              ? 'Now ${s.rateLabel}. ${s.line}'
+              : 'Keeps ${s.rateLabel}.',
+          style: style,
+        ),
+        if (s.plannedLine != null)
+          Text('Replaces: ${s.plannedLine}', style: style),
+      ],
+    );
+  }
+}
