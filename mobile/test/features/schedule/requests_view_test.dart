@@ -182,7 +182,9 @@ void main() {
     final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
     expect(post.path, '/api/v1/coach/bookings/$james/decline');
     expect(
-      find.text('Declined. James Wu is told and shown your other open times.'),
+      find.text(
+        "Declined. We'll inform James Wu and show your other open times.",
+      ),
       findsOneWidget,
     );
   });
@@ -201,7 +203,9 @@ void main() {
     await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
     await t.pumpAndSettle();
     expect(
-      find.text('Declined. Lisa Moh is told and shown your other open times.'),
+      find.text(
+        "Declined. We'll inform Lisa Moh and show your other open times.",
+      ),
       findsOneWidget,
     );
   });

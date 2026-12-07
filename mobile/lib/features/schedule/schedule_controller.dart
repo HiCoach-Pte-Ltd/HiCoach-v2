@@ -97,7 +97,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       return switch (request.kind) {
         CoachRequestKind.reschedule =>
           'Declined. $name is told the lesson stays as booked.',
-        _ => 'Declined. $name is told and shown your other open times.',
+        _ => "Declined. We'll inform $name and show your other open times.",
       };
     }
     final parts = <String>[
