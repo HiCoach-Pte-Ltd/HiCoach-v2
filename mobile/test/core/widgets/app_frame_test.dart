@@ -1,0 +1,89 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/app_frame.dart';
+import 'package:material_ui/material_ui.dart' show Size, ValueKey;
+
+import '../../features/home/home_screen_test.dart' show appWith, home;
+import '../../support/fake_api.dart';
+
+/// A window [width] wide, as on a computer.
+Future<void> window(WidgetTester t, double width) async {
+  t.view.physicalSize = Size(width, 900);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+}
+
+void main() {
+  group('on a computer (1280 wide)', () {
+    testWidgets('the side menu replaces the bottom tabs', (t) async {
+      final handle = t.ensureSemantics();
+      await window(t, 1280);
+      await appWith(home()).pump(t);
+      for (var i = 0; i < 5; i++) {
+        expect(find.byKey(ValueKey('side-menu-$i')), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('hc-tab-badge')), findsNothing);
+      expect(find.byKey(const ValueKey('hc-side-badge')), findsOneWidget);
+      expect(find.bySemanticsLabel('Schedule, 4 requests waiting'), findsOne);
+      handle.dispose();
+    });
+
+    testWidgets('Home puts lessons and money side by side', (t) async {
+      await window(t, 1280);
+      await appWith(home()).pump(t);
+      expect(find.text('Morning, Daniel'), findsOneWidget);
+      final lesson = t.getTopLeft(find.text('Marcus Tan'));
+      final money = t.getTopLeft(find.text('Month to date'));
+      expect(money.dx, greaterThan(lesson.dx + 300));
+      expect((money.dy - lesson.dy).abs(), lessThan(120));
+      // The tab screens use the whole width beside the menu.
+      expect(
+        t.getSize(find.byKey(const ValueKey('wide-main'))).width,
+        1280 - 232,
+      );
+    });
+
+    testWidgets('the menu opens Schedule', (t) async {
+      await window(t, 1280);
+      await appWith(home()).pump(t);
+      await t.tap(find.byKey(const ValueKey('side-menu-1')));
+      await t.pumpAndSettle();
+      expect(find.text('Schedule'), findsNWidgets(2)); // menu and title
+    });
+
+    testWidgets('other screens sit beside the menu at a phone width', (
+      t,
+    ) async {
+      await window(t, 1280);
+      await appWith(home()).pump(t);
+      await t.tap(find.text('Invite'));
+      await t.pumpAndSettle();
+      expect(t.getSize(find.byKey(const ValueKey('wide-main'))).width, 560);
+      expect(find.byKey(const ValueKey('side-menu-0')), findsOneWidget);
+    });
+  });
+
+  testWidgets('a narrower window keeps the bottom tabs', (t) async {
+    await window(t, 900);
+    await appWith(home()).pump(t);
+    expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
+    expect(find.byKey(const ValueKey('hc-tab-badge')), findsOneWidget);
+  });
+
+  testWidgets('sign-in has no menu, even on a computer', (t) async {
+    await window(t, 1280);
+    await TestApp(reply: (_) => errorReply(401, 'unauthorized')).pump(t);
+    expect(find.text('Your lessons.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
+  });
+
+  test('screens belong to a menu item', () {
+    expect(menuIndexFor(Uri.parse(Routes.home)), 0);
+    expect(menuIndexFor(Uri.parse('/lessons/abc')), 1);
+    expect(menuIndexFor(Uri.parse('/holidays/x/dates')), 1);
+    expect(menuIndexFor(Uri.parse(Routes.holiday)), 1);
+    expect(menuIndexFor(Uri.parse(Routes.wallet)), 4);
+    expect(menuIndexFor(Uri.parse(Routes.inviteFrom(2))), 2);
+    expect(menuIndexFor(Uri.parse('/somewhere')), isNull);
+  });
+}

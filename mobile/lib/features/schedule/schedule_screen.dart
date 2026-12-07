@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
 import 'day_view.dart';
@@ -105,6 +106,20 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   }
 
   Widget _body(DateTime today) {
+    final body = _content(today);
+    final weekGrid = _show == _Show.upcoming && !_dayView;
+    if (!HcLayout.wideOf(context) || weekGrid) return body;
+    // On a computer, lists and the day read at a column's width.
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: body,
+      ),
+    );
+  }
+
+  Widget _content(DateTime today) {
     switch (_show) {
       case _Show.upcoming:
         return _Loaded(
@@ -237,73 +252,146 @@ class _Header extends StatelessWidget {
           bottom: Radius.circular(HiCoachShape.radiusLg),
         ),
       ),
-      child: Column(
-        spacing: HiCoachShape.space12,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
+      child: HcLayout.wideOf(context)
+          ? _wide(context)
+          : Column(
+              spacing: HiCoachShape.space12,
+              children: [
+                Row(
                   children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Schedule',
-                        style: HiCoachText.title1.copyWith(color: c.paper),
-                      ),
-                    ),
-                    if (calendarConnected)
-                      Row(
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
                         children: [
-                          Icon(
-                            Icons.event_available_outlined,
-                            size: 16,
-                            color: c.emerald400,
-                          ),
-                          const SizedBox(width: HiCoachShape.space4),
-                          Flexible(
+                          Semantics(
+                            header: true,
                             child: Text(
-                              'Google Calendar connected',
-                              style: HiCoachText.caption.copyWith(
-                                color: c.greyOnDark,
+                              'Schedule',
+                              style: HiCoachText.title1.copyWith(
+                                color: c.paper,
                               ),
                             ),
                           ),
+                          if (calendarConnected)
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.event_available_outlined,
+                                  size: 16,
+                                  color: c.emerald400,
+                                ),
+                                const SizedBox(width: HiCoachShape.space4),
+                                Flexible(
+                                  child: Text(
+                                    'Google Calendar connected',
+                                    style: HiCoachText.caption.copyWith(
+                                      color: c.greyOnDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                         ],
                       ),
+                    ),
+                    const SizedBox(width: HiCoachShape.space12),
+                    SizedBox(
+                      width: 144,
+                      child: HcSegmentedControl(
+                        segments: const [HcSegment('Day'), HcSegment('Week')],
+                        selectedIndex: dayView ? 0 : 1,
+                        onChanged: (i) => onView(i == 0),
+                        onDark: true,
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(width: HiCoachShape.space12),
-              SizedBox(
-                width: 144,
-                child: HcSegmentedControl(
-                  segments: const [HcSegment('Day'), HcSegment('Week')],
-                  selectedIndex: dayView ? 0 : 1,
-                  onChanged: (i) => onView(i == 0),
+                HcSegmentedControl(
+                  segments: [
+                    HcSegment(
+                      'Requests',
+                      count: requestsWaiting > 0 ? requestsWaiting : null,
+                    ),
+                    const HcSegment('Upcoming'),
+                    const HcSegment('Completed'),
+                    const HcSegment('Cancelled'),
+                  ],
+                  selectedIndex: show,
+                  onChanged: onShow,
                   onDark: true,
+                ),
+              ],
+            ),
+    );
+  }
+
+  /// On a computer: the title, then both switches, on one line.
+  Widget _wide(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: _title(context)),
+        const SizedBox(width: HiCoachShape.space16),
+        SizedBox(width: 480, child: _filters()),
+        const SizedBox(width: HiCoachShape.space12),
+        SizedBox(width: 144, child: _views()),
+      ],
+    );
+  }
+
+  Widget _title(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            'Schedule',
+            style: HiCoachText.title1.copyWith(color: c.paper),
+          ),
+        ),
+        if (calendarConnected)
+          Row(
+            children: [
+              Icon(
+                Icons.event_available_outlined,
+                size: 16,
+                color: c.emerald400,
+              ),
+              const SizedBox(width: HiCoachShape.space4),
+              Flexible(
+                child: Text(
+                  'Google Calendar connected',
+                  style: HiCoachText.caption.copyWith(color: c.greyOnDark),
                 ),
               ),
             ],
           ),
-          HcSegmentedControl(
-            segments: [
-              HcSegment(
-                'Requests',
-                count: requestsWaiting > 0 ? requestsWaiting : null,
-              ),
-              const HcSegment('Upcoming'),
-              const HcSegment('Completed'),
-              const HcSegment('Cancelled'),
-            ],
-            selectedIndex: show,
-            onChanged: onShow,
-            onDark: true,
-          ),
-        ],
-      ),
+      ],
     );
   }
+
+  Widget _views() => HcSegmentedControl(
+    segments: const [HcSegment('Day'), HcSegment('Week')],
+    selectedIndex: dayView ? 0 : 1,
+    onChanged: (i) => onView(i == 0),
+    onDark: true,
+  );
+
+  Widget _filters() => HcSegmentedControl(
+    segments: [
+      HcSegment(
+        'Requests',
+        count: requestsWaiting > 0 ? requestsWaiting : null,
+      ),
+      const HcSegment('Upcoming'),
+      const HcSegment('Completed'),
+      const HcSegment('Cancelled'),
+    ],
+    selectedIndex: show,
+    onChanged: onShow,
+    onDark: true,
+  );
 }

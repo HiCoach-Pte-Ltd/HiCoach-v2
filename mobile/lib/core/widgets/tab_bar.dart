@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../layout/wide_layout.dart';
 import 'pressable.dart';
 
 /// The coach app's main navigation: Home, Schedule, Students, Messages and
@@ -19,7 +20,8 @@ class HcTabBar extends StatelessWidget {
   static const scheduleIndex = 1;
   static const messagesIndex = 3;
 
-  static const _tabs = [
+  /// Each tab's label and icon, in order; the side menu shows the same.
+  static const tabs = [
     ('Home', Icons.home_outlined),
     ('Schedule', Icons.calendar_today_outlined),
     ('Students', Icons.people_outline),
@@ -38,6 +40,8 @@ class HcTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // On a computer the side menu takes the tabs' place.
+    if (HcLayout.wideOf(context)) return const SizedBox.shrink();
     final c = context.colors;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -55,11 +59,11 @@ class HcTabBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              for (var i = 0; i < _tabs.length; i++)
+              for (var i = 0; i < tabs.length; i++)
                 Expanded(
                   child: _Tab(
-                    label: _tabs[i].$1,
-                    icon: _tabs[i].$2,
+                    label: tabs[i].$1,
+                    icon: tabs[i].$2,
                     selected: i == currentIndex,
                     badge: switch (i) {
                       scheduleIndex => requestsWaiting,

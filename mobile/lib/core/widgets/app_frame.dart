@@ -1,0 +1,189 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../layout/wide_layout.dart';
+import 'phone_frame.dart';
+import 'side_menu.dart';
+
+/// Lays out every screen for the window (docs/requirements.md, "Coach in the
+/// browser"). A window at least [wideLayoutMinWidth] wide, once signed in,
+/// gets the side menu: the tab screens fill the rest of the window and other
+/// screens sit beside the menu at [wideReadingWidth]. Narrower windows, and
+/// sign-in, keep the phone layout ([PhoneFrame] in the browser).
+class AppFrame extends ConsumerStatefulWidget {
+  const AppFrame({super.key, required this.child, this.phoneFrame = kIsWeb});
+
+  final Widget child;
+
+  /// Whether narrower windows centre the app at a phone's width (the
+  /// browser); tests turn it on.
+  final bool phoneFrame;
+
+  @override
+  ConsumerState<AppFrame> createState() => _AppFrameState();
+}
+
+class _AppFrameState extends ConsumerState<AppFrame> {
+  GoRouter? _router;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _follow(ref.read(routerProvider));
+  }
+
+  void _follow(GoRouter router) {
+    if (identical(router, _router)) return;
+    _router?.routerDelegate.removeListener(_changed);
+    _router = router..routerDelegate.addListener(_changed);
+  }
+
+  // The router can announce a change while the app is building (setting the
+  // first screen, a redirect): then this rebuilds on the next frame.
+  void _changed() {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _router?.routerDelegate.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final router = ref.watch(routerProvider);
+    _follow(router);
+    // The top-most screen, pushed ones included.
+    final uri = router.routerDelegate.currentConfiguration.isEmpty
+        ? Uri()
+        : router.state.uri;
+    final wide =
+        MediaQuery.sizeOf(context).width >= wideLayoutMinWidth &&
+        _hasMenu(uri.path);
+    if (!wide) {
+      return HcLayout(
+        wide: false,
+        child: PhoneFrame(enabled: widget.phoneFrame, child: widget.child),
+      );
+    }
+    return HcLayout(
+      wide: true,
+      child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
+    );
+  }
+}
+
+/// Signed-in screens: not sign-in, the start-up check or the holding screen.
+bool _hasMenu(String path) =>
+    path.isNotEmpty &&
+    path != Routes.starting &&
+    path != Routes.holding &&
+    !path.startsWith(Routes.signIn);
+
+const _tabPaths = [
+  Routes.home,
+  Routes.schedule,
+  Routes.students,
+  Routes.messages,
+  Routes.wallet,
+];
+
+/// Which menu item a screen belongs to: lessons and holidays to Schedule,
+/// coming-later pages to the tab they were opened from.
+int? menuIndexFor(Uri uri) {
+  final path = uri.path;
+  final tab = _tabPaths.indexOf(path);
+  if (tab >= 0) return tab;
+  if (path.startsWith('/lessons') || path.startsWith('/holiday')) {
+    return 1;
+  }
+  final from = int.tryParse(uri.queryParameters['tab'] ?? '');
+  if (from != null && from >= 0 && from < _tabPaths.length) return from;
+  return null;
+}
+
+class _WideShell extends ConsumerWidget {
+  const _WideShell({
+    required this.uri,
+    required this.onGo,
+    required this.child,
+  });
+
+  final Uri uri;
+  final void Function(String) onGo;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final media = MediaQuery.of(context);
+    final current = menuIndexFor(uri);
+    final isTab = _tabPaths.contains(uri.path);
+    final mainWidth = media.size.width - HcSideMenu.width;
+    final width = isTab
+        ? mainWidth
+        : (mainWidth < wideReadingWidth ? mainWidth : wideReadingWidth);
+    return ColoredBox(
+      color: c.paper2,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HcSideMenu(
+            currentIndex: current,
+            requestsWaiting: ref.watch(requestsWaitingProvider),
+            onSelected: (i) => onGo(Routes.forTab(i)),
+            onInvite: () => onGo(Routes.inviteFrom(current ?? 0)),
+          ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                key: const ValueKey('wide-main'),
+                width: width,
+                // Screens that size themselves from the window see their
+                // own space; the menu takes the left edge's safe area.
+                // Its own semantics container: a page blocks what was
+                // painted before it, which would hide the menu from screen
+                // readers.
+                child: Semantics(
+                  container: true,
+                  child: MediaQuery(
+                    data: media.copyWith(
+                      size: Size(width, media.size.height),
+                      padding: media.padding.copyWith(left: 0),
+                    ),
+                    child: isTab
+                        ? child
+                        : DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.symmetric(
+                                vertical: BorderSide(color: c.line),
+                              ),
+                            ),
+                            child: child,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
