@@ -51,6 +51,12 @@ module Coach
       @items ||= (lesson_items + week_items).sort_by { [ _1.starts_at, _1.learner.name ] }
     end
 
+    # Lesson links no one has claimed in the dates: withdrawn with the holiday, with no one to tell, so
+    # they are not among the items (Holidays::Set).
+    def unclaimed_links
+      @unclaimed_links ||= in_dates(Lesson.where(coach_profile: @coach, status: "waiting_for_student", payer_id: nil)).to_a
+    end
+
     # The requests in the dates that are declined (no point), oldest first: waiting bookings and a
     # student's waiting request to move one lesson into them (the lesson stays where it is), each when
     # its time overlaps the dates (as TimeCheck's on_holiday does). A series change is left: its weeks in
@@ -126,9 +132,12 @@ module Coach
     # before and runs past midnight overlaps the first day, so the search starts a day early.
     def from = [ day_start - 1.day, @now ].max
 
+    def in_dates(lessons)
+      lessons.where("starts_at < ? AND ends_at > ?", day_end, day_start).where("starts_at > ?", @now)
+    end
+
     def lesson_items
-      lessons = Lesson.where(coach_profile: @coach, status: %w[confirmed waiting_for_student])
-                      .where("starts_at < ? AND ends_at > ?", day_end, day_start).where("starts_at > ?", @now)
+      lessons = in_dates(Lesson.where(coach_profile: @coach, status: %w[confirmed waiting_for_student]).where.not(payer_id: nil))
                       .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
       lessons.map do |lesson|
         series = lesson.recurring_series if lesson.recurring_series&.status == "active"

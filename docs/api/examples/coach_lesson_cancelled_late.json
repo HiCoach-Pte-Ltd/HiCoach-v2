@@ -157,6 +157,8 @@
   },
   "weather": null,
   "cancel": null,
+  "link": null,
+  "edit": null,
   "actions": [
     "waive"
   ]

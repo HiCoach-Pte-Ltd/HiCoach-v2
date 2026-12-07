@@ -8,7 +8,8 @@ module Requests
   #   a waiting reschedule request declined when its new time overlaps; its lesson stays. The
   #                                coach's own proposal is withdrawn the same way, but the student is
   #                                told reschedule_withdrawn and it is not counted as a declined request
-  #   a lesson waiting for the student (a lesson link) cancelled, another_booking_accepted
+  #   a lesson waiting for the student (a lesson link) closed whole (LessonLinks::Close), and the coach
+  #                                is told (link_taken)
   # A reschedule request offering several times (decided 7 Dec 2026) competes at each of them, but is
   # declined only when none of its times can still be picked (Reschedules::Answer.free?); otherwise
   # the time taken shows as "No longer free" and the others stay on offer.
@@ -119,9 +120,20 @@ module Requests
       end
     end
 
+    # A link closes whole (a series link with all its weeks) and its page then says the time was taken
+    # and shows the coach's booking page (spec, 7 Dec 2026). The student is told when someone has claimed
+    # it, and the coach is told either way (link_taken).
     def self.lesson_links(coach_profile, wanted, except, now)
-      overlapping(Lesson.where(coach_profile: coach_profile, status: "waiting_for_student"), wanted, except).map do |lesson|
-        close(lesson, "cancelled", now)
+      lessons = overlapping(Lesson.where(coach_profile: coach_profile, status: "waiting_for_student"), wanted, except)
+      lessons.uniq { _1.recurring_series_id || _1.id }.filter_map do |lesson|
+        next unless lesson.reload.status == "waiting_for_student"
+
+        LessonLinks::Close.call(lesson, kind: "another_booking_accepted", now: now)
+        times = { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601 }
+        Notify.record(user: coach_profile.user, kind: "link_taken", lesson: lesson, series: lesson.recurring_series,
+                      data: times.merge(learner_name: lesson.learner.name))
+        next unless lesson.payer
+
         tell(lesson.payer, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at)
         lesson.payer.name
       end

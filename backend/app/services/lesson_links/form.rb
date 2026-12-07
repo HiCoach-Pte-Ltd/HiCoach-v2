@@ -1,0 +1,99 @@
+module LessonLinks
+  # What the coach fills in on New lesson (spec, "Payment links": the date, time, whether it repeats,
+  # the place or leaving it to the student, who books the court, which student, a title and notes),
+  # read from the request and checked. Shared by Check and Create; raises Requests::Refused (422) on
+  # anything that isn't allowed.
+  class Form
+    # A lesson link is 30 minutes to 3 hours, in 30-minute steps (plan ruling, 7 Dec 2026).
+    LENGTHS = (30..180).step(30).to_a.freeze
+    TEXT_MAX = 300
+    TITLE_MAX = 60
+    PLACE_MAX = 120
+
+    # The student it's for: an existing pair from the coach's students, or a new student.
+    Student = Data.define(:learner, :payer, :for_child) do
+      def new? = learner.nil?
+    end
+
+    attr_reader :coach, :sport, :starts_at, :duration_minutes, :repeats, :student, :place_chosen_by,
+                :location_name, :court_booker, :title, :note_for_student, :private_note
+
+    # time_only: read only what checking a time needs (Check).
+    def initialize(coach_profile, params, now:, time_only: false)
+      @coach = coach_profile
+      @params = params
+      @now = now
+      read_time
+      read_rest unless time_only
+    end
+
+    def ends_at = starts_at + duration_minutes.minutes
+
+    def rate_cents
+      @coach.coach_sports.find_by!(sport: sport).hourly_rate_cents
+    end
+
+    def price_cents = Lesson.price_cents_for(rate_cents, duration_minutes)
+
+    private
+
+    def read_time
+      @sport = read_sport
+      @starts_at = read_starts_at
+      @duration_minutes = Integer(@params[:duration_minutes].to_s, exception: false)
+      refuse("link_length") unless LENGTHS.include?(@duration_minutes)
+      @repeats = ActiveModel::Type::Boolean.new.cast(@params[:repeats]) || false
+    end
+
+    # A coach with one sport needn't say which; with more, the form asks.
+    def read_sport
+      sports = @coach.sports.to_a
+      return sports.first if sports.one? && @params[:sport_id].blank?
+
+      sports.find { _1.id == @params[:sport_id].to_s } || refuse("link_sport")
+    end
+
+    # On the hour or half hour, and not yet started.
+    def read_starts_at
+      time = Time.iso8601(@params[:starts_at].to_s).in_time_zone
+      refuse("link_time") unless time > @now && time.min % 30 == 0 && time.sec.zero?
+      time
+    rescue ArgumentError
+      refuse("link_time")
+    end
+
+    def read_rest
+      @student = read_student
+      @place_chosen_by = @params[:place_chosen_by].presence || "coach"
+      refuse("link_place") unless LessonLink::PLACE_CHOSEN_BY.include?(@place_chosen_by)
+      @location_name = text(:location_name, PLACE_MAX)
+      refuse("link_place") if @place_chosen_by == "coach" && @location_name.nil?
+      @location_name = nil if @place_chosen_by == "student"
+      @court_booker = @params[:court_booker].presence
+      refuse("link_court") unless Lesson::COURT_BOOKERS.include?(@court_booker)
+      @title = text(:title, TITLE_MAX)
+      @note_for_student = text(:note_for_student, TEXT_MAX)
+      @private_note = text(:private_note, TEXT_MAX)
+    end
+
+    def read_student
+      given = @params[:student] || {}
+      for_child = ActiveModel::Type::Boolean.new.cast(given[:for_child]) || false
+      return Student.new(learner: nil, payer: nil, for_child: for_child) if ActiveModel::Type::Boolean.new.cast(given[:new])
+
+      pair = @coach.coach_students.includes(:learner, :payer).find_by(learner_id: given[:learner_id].to_s, payer_id: given[:payer_id].to_s)
+      refuse("link_student") unless pair
+      Student.new(learner: pair.learner, payer: pair.payer, for_child: pair.learner.user_id != pair.payer_id)
+    end
+
+    def text(key, max)
+      value = @params[key].to_s.strip.presence
+      refuse("text_too_long") if value && value.length > max
+      value
+    end
+
+    def refuse(code)
+      raise Requests::Refused.new(code, Copy.refusal(code))
+    end
+  end
+end

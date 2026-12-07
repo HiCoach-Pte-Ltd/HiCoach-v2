@@ -27,7 +27,15 @@ Rails.application.routes.draw do
         resource :home, only: :show, format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
-        resources :lessons, only: %i[index show], format: false do
+        resources :students, only: :index, format: false
+        resources :lesson_links, only: :create, format: false do
+          get :check, on: :collection
+        end
+        resource :booking_page, only: %i[show update], format: false
+        resources :invited_students, only: %i[index create destroy], format: false do
+          post :sent, on: :member
+        end
+        resources :lessons, only: %i[index show update], format: false do
           resource :reschedule_options, only: :show, format: false
           resource :week_options, only: :show, format: false
           resources :reschedule_requests, only: :create, format: false, controller: "lesson_reschedule_requests"

@@ -1,0 +1,48 @@
+module Coach
+  # The coach's booking page address (spec, "Link addresses"): hicoach.app/ plus a readable name the
+  # coach can change. The old address keeps forwarding to the new one and is never given to another
+  # coach (spec, 7 Dec 2026). Rules (plan ruling, 7 Dec 2026): 3 to 30 lowercase letters, digits and
+  # single hyphens, starting and ending with a letter or digit, and not one of the site's own words.
+  class BookingPage
+    LENGTH = (3..30)
+    RESERVED = %w[
+      l p explore admin api up coach coaches help about terms privacy login logout signin signup sign-in sign-up
+      book booking bookings lesson lessons package packages invite student students parent parents assets rails
+      cable web www app hicoach support contact pay payments wallet settings account
+    ].freeze
+
+    def initialize(coach_profile)
+      @coach = coach_profile
+    end
+
+    def call
+      url = @coach.booking_page_url
+      { slug: @coach.slug, url: url, shown: WebAddress.shown(url),
+        message: "Hi, I've moved my bookings to HiCoach. Book your next lesson with me here: #{WebAddress.shown(url)}" }
+    end
+
+    # Changes the address; the old one is kept. Returns call.
+    def change!(slug)
+      slug = slug.to_s.strip.downcase
+      return call if slug == @coach.slug
+
+      refuse("address_format") unless LENGTH.cover?(slug.length) && CoachProfile::SLUG_FORMAT.match?(slug) && !RESERVED.include?(slug)
+      CoachLock.with(@coach) do
+        mine = @coach.old_slugs.find_by(slug: slug)
+        refuse("address_taken") if !mine && (CoachProfile.exists?(slug: slug) || CoachProfileOldSlug.exists?(slug: slug))
+
+        old = @coach.slug
+        mine&.destroy!
+        @coach.update!(slug: slug)
+        @coach.old_slugs.create!(slug: old)
+      end
+      call
+    end
+
+    private
+
+    def refuse(code)
+      raise Requests::Refused.new(code, Copy.refusal(code))
+    end
+  end
+end

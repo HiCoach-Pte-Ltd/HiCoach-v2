@@ -3,7 +3,8 @@ module Requests
   # sentence to show. Controllers answer 409, or 422 when the input itself is not allowed.
   class Refused < StandardError
     INVALID_INPUT_CODES = %w[slot_not_offered invalid_reason invalid_scope invalid_amount invalid_date invalid_time reason_needed
-                             one_time_for_series pick_a_time].freeze
+                             one_time_for_series pick_a_time link_time link_length link_sport link_student link_place
+                             link_court text_too_long address_format invite_name invite_mobile].freeze
 
     attr_reader :code
 

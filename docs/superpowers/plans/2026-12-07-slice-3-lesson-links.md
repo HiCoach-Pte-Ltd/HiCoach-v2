@@ -29,8 +29,8 @@ Schedule, Home and the lesson lists show it; it doesn't block time (`Coach::Free
   for the sport times the length; no travel fee until distance surcharges are built ("No travel fee
   for this place").
 - A coach who teaches more than one sport picks the sport on the form; with one sport it isn't shown.
-- A link that reaches the lesson's end unaccepted becomes `declined` (the student didn't take it), and
-  its page says it closed.
+- A link that reaches the lesson's end unaccepted is cancelled with reason `no_answer_from_student`
+  (no charge, no penalty point; the cancelled list shows it), and its page says it closed.
 - Booking page addresses: 3 to 30 characters, lowercase letters, digits and single hyphens, not
   starting or ending with a hyphen, and not one of the site's own words (`l`, `p`, `explore`, `admin`,
   `api`, `up`, `coach`, `help` and similar).

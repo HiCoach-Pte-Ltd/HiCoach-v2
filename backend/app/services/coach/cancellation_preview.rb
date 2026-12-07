@@ -29,7 +29,7 @@ module Coach
 
     def outcome(cancellations)
       coach_connected = @coach.user.calendar_connections.exists?
-      student_connected = @lesson.payer.calendar_connections.exists?
+      student_connected = @lesson.payer&.calendar_connections&.exists? || false
       if @scope == "all_later"
         Cancellations::SeriesOutcomeLines.for(cancellations, coach_connected: coach_connected, student_connected: student_connected)
       else

@@ -47,6 +47,7 @@ module Holidays
       end
       preview.lapsed_proposals.each { _1.update!(status: "lapsed", updated_at: now) }
       preview.items.each { skip_or_cancel(_1, holiday, now) }
+      preview.unclaimed_links.each { LessonLinks::Withdraw.call(_1, now: now) }
     end
 
     # A series week goes through SkipWeek, which cancels its lesson and gives its point; a lesson with
