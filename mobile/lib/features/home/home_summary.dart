@@ -1,4 +1,5 @@
 import '../../core/models/lesson_card.dart';
+import '../setup/setup_models.dart';
 
 /// The answer of `GET /api/v1/coach/home` (docs/api/README.md), parsed
 /// strictly: a missing key or a wrong type is a [FormatException]. Money is
@@ -19,6 +20,7 @@ class HomeSummary {
     required this.bestMonthCents,
     required this.requestsWaiting,
     required this.calendarConnected,
+    required this.setup,
   });
 
   final String firstName;
@@ -54,6 +56,9 @@ class HomeSummary {
   final int requestsWaiting;
   final bool calendarConnected;
 
+  /// The set-up path; Home shows "Get set up" while it isn't complete.
+  final SetupProgress setup;
+
   factory HomeSummary.fromJson(Map<String, dynamic> json) {
     final coach = _map(json, 'coach');
     final today = _map(json, 'today');
@@ -84,6 +89,7 @@ class HomeSummary {
       bestMonthCents: _optCents(month, 'best_month_cents'),
       requestsWaiting: _count(json, 'requests_waiting'),
       calendarConnected: _bool(json, 'calendar_connected'),
+      setup: SetupProgress.fromJson(_map(json, 'setup')),
     );
   }
 }

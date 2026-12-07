@@ -168,6 +168,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 | `month.best_month_cents` | The highest total earned (as `earned_cents`) in any earlier calendar month, `null` when no earlier month has earnings |
 | `requests_waiting` | Lessons waiting for the coach, plus series waiting for the coach, plus reschedule requests waiting |
 | `calendar_connected` | The coach has connected a Google Calendar |
+| `setup` | The set-up path, as `GET /api/v1/coach/setup` answers it. While `complete` is false Home shows the "Get set up" card |
 
 **Lesson card.** Every coach endpoint that lists lessons uses this shape:
 

@@ -20,6 +20,11 @@ import '../features/lesson/series_scope_sheet.dart';
 import '../features/links/invite_screen.dart';
 import '../features/links/new_lesson_screen.dart';
 import '../features/schedule/schedule_screen.dart';
+import '../features/setup/hours_step_screen.dart';
+import '../features/setup/photo_step_screen.dart';
+import '../features/setup/rate_step_screen.dart';
+import '../features/setup/setup_path_screen.dart';
+import '../features/setup/sport_step_screen.dart';
 
 abstract final class Routes {
   static const starting = '/starting';
@@ -29,6 +34,15 @@ abstract final class Routes {
   /// Takes a [GooglePasswordNeeded] as `extra`.
   static const signInGooglePassword = '/sign-in/google-password';
   static const holding = '/coach-setup';
+
+  /// The set-up path (design Setup-path) and its steps. Open a step with
+  /// `push`; it pops back to where the coach was once saved.
+  static const setup = '/setup';
+  static const setupSport = '/setup/sport';
+  static const setupPhoto = '/setup/photo';
+  static const setupRate = '/setup/rate';
+  static const setupHours = '/setup/hours';
+  static const setupInvite = '$invite?tab=0';
   static const home = '/home';
   static const schedule = '/schedule';
 
@@ -134,6 +148,20 @@ GoRouter buildRouter({
           GooglePasswordScreen(pending: state.extra! as GooglePasswordNeeded),
     ),
     GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
+    GoRoute(path: Routes.setup, builder: (_, _) => const SetupPathScreen()),
+    GoRoute(
+      path: Routes.setupSport,
+      builder: (_, _) => const SportStepScreen(),
+    ),
+    GoRoute(
+      path: Routes.setupPhoto,
+      builder: (_, _) => const PhotoStepScreen(),
+    ),
+    GoRoute(path: Routes.setupRate, builder: (_, _) => const RateStepScreen()),
+    GoRoute(
+      path: Routes.setupHours,
+      builder: (_, _) => const HoursStepScreen(),
+    ),
     GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
     GoRoute(
       path: Routes.schedule,
@@ -253,9 +281,8 @@ String? _redirect(SessionState session, String path) {
           ? null
           : Routes.signIn,
     SignedIn(:final user) when !user.isCoach => to(Routes.holding),
-    SignedIn() =>
-      _signedOutOnly.contains(path) || path == Routes.holding
-          ? Routes.home
-          : null,
+    // A login just made a coach goes on to the set-up path.
+    SignedIn() when path == Routes.holding => Routes.setup,
+    SignedIn() => _signedOutOnly.contains(path) ? Routes.home : null,
   };
 }

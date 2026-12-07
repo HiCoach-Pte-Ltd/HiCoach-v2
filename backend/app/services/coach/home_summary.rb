@@ -17,7 +17,8 @@ module Coach
         money: money,
         month: month,
         requests_waiting: requests_waiting,
-        calendar_connected: @coach.user.calendar_connections.exists?
+        calendar_connected: @coach.user.calendar_connections.exists?,
+        setup: SetupProgress.new(@coach).call
       }
     end
 

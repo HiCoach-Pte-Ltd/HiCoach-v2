@@ -1,0 +1,162 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/list_row.dart';
+import '../../core/widgets/milestone_row.dart';
+import '../links/link_models.dart';
+import 'setup_controller.dart';
+import 'setup_models.dart';
+import 'setup_scaffold.dart';
+
+/// Step 4, the hourly rate for each sport (spec: until packages come, the
+/// step sets the rate only and says "Packages come soon"). A sport that
+/// already has a rate shows it; changing a rate later is Settings' price
+/// sheet, which asks whether it reaches the coach's recurring classes.
+class RateStepScreen extends ConsumerStatefulWidget {
+  const RateStepScreen({super.key});
+
+  @override
+  ConsumerState<RateStepScreen> createState() => _RateStepScreenState();
+}
+
+class _RateStepScreenState extends ConsumerState<RateStepScreen> {
+  final _boxes = <String, TextEditingController>{};
+  final _errors = <String, String>{};
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final b in _boxes.values) {
+      b.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController _box(CoachSport s) =>
+      _boxes.putIfAbsent(s.id, TextEditingController.new);
+
+  Future<void> _save(List<CoachSport> unrated) async {
+    final rates = <CoachSport, int>{};
+    _errors.clear();
+    for (final s in unrated) {
+      final cents = parseRateCents(_box(s).text);
+      if (cents == null) {
+        _errors[s.id] = 'Type a rate from S\$1.04 to S\$1,000.';
+      } else {
+        rates[s] = cents;
+      }
+    }
+    if (_errors.isNotEmpty) {
+      setState(() => _error = null);
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final notifier = ref.read(sportsProvider.notifier);
+    try {
+      for (final entry in rates.entries) {
+        await notifier.setFirstRate(entry.key.id, entry.value);
+      }
+      if (mounted) setupStepSaved(context, ref, 'Rate saved');
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      if (mounted) {
+        setState(
+          () =>
+              _error = 'The server sent something the app does not understand.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final state = ref.watch(sportsProvider);
+    final sports = state.value;
+    final unrated = [
+      for (final s in sports?.sports ?? const <CoachSport>[])
+        if (s.hourlyRateCents == null) s,
+    ];
+    final rated = [
+      for (final s in sports?.sports ?? const <CoachSport>[])
+        if (s.hourlyRateCents != null) s,
+    ];
+    return SetupStepScaffold(
+      stepNumber: 4,
+      title: 'Your rate',
+      line: 'What one hour of a private lesson costs. Packages come soon.',
+      action: sports == null || unrated.isEmpty
+          ? null
+          : FilledButton(
+              onPressed: _sending ? null : () => _save(unrated),
+              child: const Text('Save and continue'),
+            ),
+      children: sports == null
+          ? [
+              SetupLoading(
+                error: state.error,
+                onRetry: () => ref.invalidate(sportsProvider),
+              ),
+            ]
+          : [
+              if (sports.sports.isEmpty)
+                Text(
+                  'Add the sport you teach first, then set its rate.',
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
+              for (final s in unrated) ...[
+                HcTextField(
+                  label: unrated.length == 1 && rated.isEmpty
+                      ? 'S\$ an hour'
+                      : '${s.name}, S\$ an hour',
+                  controller: _box(s),
+                  enabled: !_sending,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  errorText: _errors[s.id],
+                ),
+                const SizedBox(height: HiCoachShape.space16),
+              ],
+              if (rated.isNotEmpty) ...[
+                HcList(
+                  children: [
+                    for (final s in rated)
+                      HcListRow(
+                        icon: Icons.sell_outlined,
+                        title: s.name,
+                        sub: s.rateLabel,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: HiCoachShape.space8),
+                Text(
+                  'To change a rate later, use the price sheet in Settings: '
+                  'it asks whether the new rate reaches your recurring '
+                  'classes.',
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: HiCoachShape.space8),
+                Text(
+                  _error!,
+                  style: HiCoachText.label.copyWith(color: c.danger),
+                ),
+              ],
+            ],
+    );
+  }
+}

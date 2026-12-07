@@ -167,6 +167,21 @@ class SessionController extends Notifier<SessionState> {
     state = SignedIn(user);
   }
 
+  /// Makes the signed-in login a coach with a coach profile (spec, "Becoming
+  /// a coach": a login that signs in to the coach app is made a coach at
+  /// once). The router then leaves the holding screen for the set-up path.
+  /// Throws [ApiError] when it fails; nothing changes here then.
+  Future<void> becomeCoach() async {
+    final answer = await ref
+        .read(apiClientProvider)
+        .post('/api/v1/coach/profile');
+    final user = answer['user'];
+    if (user is! Map<String, dynamic>) {
+      throw const FormatException('"user" must be an object');
+    }
+    if (state is SignedIn) state = SignedIn(User.fromJson(user));
+  }
+
   /// Ends the session on the server, then clears the token here even if that
   /// call fails (the person asked to sign out).
   Future<void> signOut() async {

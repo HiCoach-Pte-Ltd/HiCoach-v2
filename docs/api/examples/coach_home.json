@@ -61,5 +61,20 @@
     "best_month_cents": 468984
   },
   "requests_waiting": 4,
-  "calendar_connected": true
+  "calendar_connected": true,
+  "setup": {
+    "done_count": 6,
+    "total": 6,
+    "label": "6 of 6 done",
+    "complete": true,
+    "next_step": null,
+    "steps": [
+      { "key": "account", "title": "Account", "line": "Signed in with Google", "done": true },
+      { "key": "sport", "title": "Sport", "line": "Tennis", "done": true },
+      { "key": "photo_video", "title": "Photo and showcase video", "line": "Photo and video added", "done": true },
+      { "key": "rate", "title": "Rate and packages", "line": "S$80 an hour", "done": true },
+      { "key": "hours", "title": "Weekly hours", "line": "6 days a week", "done": true },
+      { "key": "invite", "title": "Invite your students", "line": "Students are booking you", "done": true }
+    ]
+  }
 }
