@@ -111,6 +111,8 @@ void main() {
       findsNWidgets(2),
     ); // the figure's label and the tab
     expect(app.requestsTo('GET', '/api/v1/coach/home'), hasLength(1));
+    // Set up already: no "Get set up" card.
+    expect(find.text('Get set up'), findsNothing);
   });
 
   testPhone('the money sits in the dark band, with no section titles', (
@@ -504,6 +506,42 @@ void main() {
       await t.fling(find.text('Marcus Tan'), const Offset(0, 400), 1000);
       await t.pumpAndSettle();
       expect(find.text('Marcus Tan'), findsOneWidget);
+    });
+  });
+
+  group('day one', () {
+    /// Home while set-up isn't done (the coach_setup example: 2 of 6, the
+    /// photo and video next, no weekly hours), with nothing booked.
+    Map<String, dynamic> dayOne() => home({
+      'setup': readExample('coach_setup'),
+      'today.lessons': <Object?>[],
+      'today.next_lesson': null,
+    });
+
+    testPhone('Get set up shows the count and the next step only', (t) async {
+      await appWith(dayOne()).pump(t);
+      expect(find.text('Get set up'), findsOneWidget);
+      expect(find.text('2 of 6 done'), findsOneWidget);
+      expect(find.text('Photo and showcase video'), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
+      expect(find.text('Account'), findsNothing);
+      expect(find.byKey(const ValueKey('setup-bar-done')), findsNWidgets(2));
+    });
+
+    testPhone('the next step opens it', (t) async {
+      await appWith(dayOne()).pump(t);
+      await t.tap(find.text('Photo and showcase video'));
+      await t.pumpAndSettle();
+      expect(find.text('Step 3 of 6'), findsOneWidget);
+    });
+
+    testPhone('with no weekly hours, Today asks for them', (t) async {
+      await appWith(dayOne()).pump(t);
+      expect(find.text('Set your hours so students can book'), findsOneWidget);
+      expect(find.text('Fill your week'), findsNothing);
+      await t.tap(find.text('Set your hours'));
+      await t.pumpAndSettle();
+      expect(find.text('Step 5 of 6'), findsOneWidget);
     });
   });
 

@@ -263,10 +263,10 @@ void main() {
         'identity_token': 'apple-identity-token',
         'name': 'Mei Tan',
       });
-      expect(
-        find.text('Coach setup is coming in the next update'),
-        findsOneWidget,
-      );
+      // A new login is made a coach at once (here the call is refused, so the
+      // holding screen offers to try again).
+      expect(app.requestsTo('POST', '/api/v1/coach/profile'), hasLength(1));
+      expect(find.text("Couldn't set up your coach account"), findsOneWidget);
     });
 
     testOn(TargetPlatform.iOS, 'a 503 says the provider is unavailable', (

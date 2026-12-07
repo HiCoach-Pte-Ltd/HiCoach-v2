@@ -19,6 +19,8 @@ import '../../core/widgets/tab_bar.dart';
 import '../../core/models/lesson_card.dart';
 import '../schedule/requests_view.dart';
 import '../schedule/schedule_controller.dart';
+import '../setup/setup_models.dart';
+import '../setup/setup_steps_card.dart';
 import 'home_controller.dart';
 import 'home_summary.dart';
 
@@ -319,8 +321,14 @@ class _HomeBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (!s.setup.complete) _SetupCard(progress: s.setup),
               const _Requests(),
-              _Today(lessons: s.lessons, nextLesson: s.nextLesson, now: now),
+              _Today(
+                lessons: s.lessons,
+                nextLesson: s.nextLesson,
+                now: now,
+                hoursSet: _hoursSet(s),
+              ),
               if (neverEarned) ...[
                 const SizedBox(height: HiCoachShape.space20),
                 _Section(
@@ -379,8 +387,14 @@ class _WideHome extends StatelessWidget {
             _MoneyBand(summary: s, now: now, card: true),
             const SizedBox(height: HiCoachShape.space24),
           ],
+          if (!s.setup.complete) _SetupCard(progress: s.setup),
           const _Requests(),
-          _Today(lessons: s.lessons, nextLesson: s.nextLesson, now: now),
+          _Today(
+            lessons: s.lessons,
+            nextLesson: s.nextLesson,
+            now: now,
+            hoursSet: _hoursSet(s),
+          ),
         ],
       );
     } else if (s != null) {
@@ -392,8 +406,14 @@ class _WideHome extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (!s.setup.complete) _SetupCard(progress: s.setup),
                 const _Requests(),
-                _Today(lessons: s.lessons, nextLesson: s.nextLesson, now: now),
+                _Today(
+                  lessons: s.lessons,
+                  nextLesson: s.nextLesson,
+                  now: now,
+                  hoursSet: _hoursSet(s),
+                ),
                 if (s.earnedCents == null) ...[
                   const SizedBox(height: HiCoachShape.space24),
                   _Section(
@@ -549,16 +569,38 @@ class _Section extends StatelessWidget {
   );
 }
 
+/// The weekly hours step is done: students can book the coach.
+bool _hoursSet(HomeSummary s) =>
+    s.setup.steps.where((st) => st.key == 'hours').firstOrNull?.done ?? true;
+
+/// "Get set up" on Home while the set-up path isn't complete (design
+/// Home-new-coach): the count, the bar and the next step to tap.
+class _SetupCard extends StatelessWidget {
+  const _SetupCard({required this.progress});
+
+  final SetupProgress progress;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: HiCoachShape.space20),
+    child: SetupStepsCard(progress: progress, nextOnly: true),
+  );
+}
+
 class _Today extends StatelessWidget {
   const _Today({
     required this.lessons,
     required this.nextLesson,
     required this.now,
+    required this.hoursSet,
   });
 
   final List<LessonCard> lessons;
   final LessonCard? nextLesson;
   final DateTime now;
+
+  /// False on day one: with no weekly hours, students can't book yet.
+  final bool hoursSet;
 
   /// The first of today's lessons that has not ended and is still on.
   int? get _nextIndex {
@@ -610,7 +652,14 @@ class _Today extends StatelessWidget {
             next: true,
             onTap: () => context.push(Routes.lesson(next.id)),
           ),
-        ] else if (lessons.isEmpty)
+        ] else if (lessons.isEmpty && !hoursSet)
+          HcEmptyStateCard(
+            title: 'Set your hours so students can book',
+            text: '',
+            actionLabel: 'Set your hours',
+            onAction: () => context.push(Routes.setupHours),
+          )
+        else if (lessons.isEmpty)
           HcEmptyStateCard(
             title: 'Fill your week',
             text:

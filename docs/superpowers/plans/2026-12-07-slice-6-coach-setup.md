@@ -90,6 +90,18 @@ Piece A is split in three pull requests, so each is small enough to review in on
 - **A2 (built, 8 Dec 2026):** new prices: the price sheet, a rise or drop reaching all, some or none of the recurring classes (a rise from 14 days after students are told or a later date; a drop at once), one-off lessons and sent links keeping their price, the planned rises and calling one off.
 - **A3:** photo and showcase video upload (Google Cloud Storage, signed links).
 
+Piece B, the app, in three pull requests:
+
+- **B1 (built, 8 Dec 2026):** a new login is made a coach at once and opens the set-up path; the path's
+  six steps; the Sport, Rate (a sport's first rate, for new bookings) and Weekly hours steps; the
+  Invite step is the Invite screen (sharing or copying the booking page marks it done); Home's "Get set
+  up" card while set-up isn't complete, and "Set your hours" when there are none. Home's answer carries
+  the set-up progress (`setup`).
+- **B2:** the photo and video step (pick, crop square, send straight to the bucket; the video's 60
+  seconds checked in the app).
+- **B3:** "Your profile and settings" from the Home photo: the settings, sports and rates with the
+  price sheet, weekly hours and the planned price rises.
+
 Travel time and minimum notice are saved in A1 but only shape what students can book, so they are
 applied with the student booking page in slice 7 (its slots, with travel-shortened slots priced pro
 rata). The coach's own pickers don't use them: a coach can still put lessons back to back.

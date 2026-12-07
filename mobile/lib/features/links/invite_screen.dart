@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../setup/setup_controller.dart';
 import 'link_models.dart';
 
 /// The Invite list as the API last said. Dropped when the screen is left.
@@ -403,6 +406,7 @@ class _BookingPageCard extends ConsumerWidget {
               TextButton.icon(
                 onPressed: () async {
                   await sharing.copy(page.url);
+                  unawaited(markInviteDone(ref));
                   messenger.showSnackBar(
                     const SnackBar(content: Text('Address copied')),
                   );
@@ -411,7 +415,10 @@ class _BookingPageCard extends ConsumerWidget {
                 label: const Text('Copy'),
               ),
               TextButton.icon(
-                onPressed: () => sharing.share(page.message),
+                onPressed: () {
+                  unawaited(sharing.share(page.message));
+                  unawaited(markInviteDone(ref));
+                },
                 icon: const Icon(Icons.ios_share, size: 18),
                 label: const Text('Share'),
               ),

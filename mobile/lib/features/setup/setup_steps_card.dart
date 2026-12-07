@@ -1,0 +1,263 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import 'setup_models.dart';
+
+/// Where each set-up step is done, or null for one with nothing to open (the
+/// account, done by signing in).
+String? setupStepRoute(String key) => switch (key) {
+  'sport' => Routes.setupSport,
+  'photo_video' => Routes.setupPhoto,
+  'rate' => Routes.setupRate,
+  'hours' => Routes.setupHours,
+  'invite' => Routes.setupInvite,
+  _ => null,
+};
+
+/// The words on the set-up path's main button for the next step.
+String setupStepAction(String key) => switch (key) {
+  'sport' => 'Add your sport',
+  'photo_video' => 'Add your photo and video',
+  'rate' => 'Set your rate',
+  'hours' => 'Set your hours',
+  'invite' => 'Invite your students',
+  _ => 'Continue',
+};
+
+/// "Get set up" with its count, the bar of six, and the steps (designs
+/// Setup-path and Home-new-coach). [nextOnly] shows only the next step, as
+/// Home does.
+class SetupStepsCard extends StatelessWidget {
+  const SetupStepsCard({
+    super.key,
+    required this.progress,
+    this.nextOnly = false,
+  });
+
+  final SetupProgress progress;
+  final bool nextOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final p = progress;
+    final next = p.next;
+    final steps = nextOnly ? [?next] : p.steps;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        HiCoachShape.space16,
+        HiCoachShape.space16,
+        HiCoachShape.space16,
+        HiCoachShape.space8,
+      ),
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Get set up',
+                    style: HiCoachText.title2.copyWith(color: c.ink),
+                  ),
+                ),
+              ),
+              Text(
+                p.label,
+                style: HiCoachText.bodyStrong.copyWith(color: c.emerald700),
+              ),
+            ],
+          ),
+          const SizedBox(height: HiCoachShape.space12),
+          _Bar(done: p.doneCount, total: p.total),
+          const SizedBox(height: HiCoachShape.space4),
+          for (var i = 0; i < steps.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
+            _StepRow(
+              step: steps[i],
+              isNext: steps[i].key == p.nextStep,
+              showLine: !nextOnly,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Bar extends StatelessWidget {
+  const _Bar({required this.done, required this.total});
+
+  final int done;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      label: 'Setup steps done',
+      value: '$done of $total',
+      child: ExcludeSemantics(
+        child: Row(
+          spacing: HiCoachShape.space4,
+          children: [
+            for (var i = 0; i < total; i++)
+              Expanded(
+                child: Container(
+                  key: i < done ? const ValueKey('setup-bar-done') : null,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i < done ? c.emerald600 : c.emerald200,
+                    borderRadius: BorderRadius.circular(
+                      HiCoachShape.radiusPill,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    required this.step,
+    required this.isNext,
+    required this.showLine,
+  });
+
+  final SetupStep step;
+  final bool isNext;
+  final bool showLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final route = setupStepRoute(step.key);
+    final done = step.done;
+    final mark = Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: done ? c.emerald100 : null,
+        border: Border.all(
+          color: done
+              ? c.emerald100
+              : isNext
+              ? c.emerald700
+              : c.grey2,
+          width: 1.5,
+        ),
+      ),
+      child: Icon(
+        done ? Icons.check : _icon(step.key),
+        size: 16,
+        color: done
+            ? c.emerald800
+            : isNext
+            ? c.emerald700
+            : c.grey,
+      ),
+    );
+    final Widget? state = done
+        ? Text(
+            'Done',
+            style: HiCoachText.label.copyWith(
+              color: c.grey,
+              fontWeight: FontWeight.w600,
+            ),
+          )
+        : isNext
+        ? Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: c.emerald500,
+              borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
+            ),
+            child: Text(
+              'Next',
+              style: HiCoachText.label.copyWith(
+                color: c.ink,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          )
+        : null;
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          spacing: HiCoachShape.space12,
+          children: [
+            mark,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    step.title,
+                    style: HiCoachText.bodyStrong.copyWith(
+                      color: done ? c.grey : c.ink,
+                      fontWeight: done ? FontWeight.w500 : FontWeight.w600,
+                    ),
+                  ),
+                  if (showLine)
+                    Text(
+                      step.line,
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                ],
+              ),
+            ),
+            ?state,
+            if (route != null && !done)
+              Icon(Icons.chevron_right, size: 20, color: c.grey),
+          ],
+        ),
+      ),
+    );
+    if (route == null) return row;
+    return Semantics(
+      button: true,
+      label:
+          '${step.title}, ${done
+              ? 'done'
+              : isNext
+              ? 'next'
+              : 'not done'}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => context.push(route),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
+        child: row,
+      ),
+    );
+  }
+
+  static IconData _icon(String key) => switch (key) {
+    'sport' => Icons.sports_tennis,
+    'photo_video' => Icons.photo_camera_outlined,
+    'rate' => Icons.sell_outlined,
+    'hours' => Icons.schedule,
+    'invite' => Icons.person_add_alt,
+    _ => Icons.person_outline,
+  };
+}

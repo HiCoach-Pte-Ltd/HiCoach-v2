@@ -4,40 +4,97 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hicoach_logo.dart';
 
 /// For a login that is not a coach yet (no role, or only student or parent).
-class HoldingScreen extends ConsumerWidget {
+/// It is made a coach at once (spec, "Becoming a coach"); the router then
+/// opens the set-up path. A failure says so and offers to try again.
+class HoldingScreen extends ConsumerStatefulWidget {
   const HoldingScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HoldingScreen> createState() => _HoldingScreenState();
+}
+
+class _HoldingScreenState extends ConsumerState<HoldingScreen> {
+  bool _working = true;
+  String? _failure;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_become);
+  }
+
+  Future<void> _become() async {
+    if (!mounted) return;
+    setState(() {
+      _working = true;
+      _failure = null;
+    });
+    try {
+      await ref.read(sessionControllerProvider.notifier).becomeCoach();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _failure = e.message);
+    } on FormatException {
+      if (mounted) {
+        setState(
+          () => _failure =
+              'The server sent something the app does not understand.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final session = ref.watch(sessionControllerProvider);
     final name = session is SignedIn ? session.user.name : null;
+    final failure = _failure;
     return Scaffold(
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(HiCoachShape.margin),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: HiCoachShape.space8),
-              const HiCoachLockup(),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: HiCoachLockup(),
+              ),
               const Spacer(),
               Text(
-                'Coach setup is coming in the next update',
+                failure == null
+                    ? 'Setting up your coach account'
+                    : "Couldn't set up your coach account",
                 style: HiCoachText.title1,
               ),
-              if (name != null) ...[
-                const SizedBox(height: HiCoachShape.space12),
+              const SizedBox(height: HiCoachShape.space12),
+              if (failure != null)
+                Text(
+                  failure,
+                  style: HiCoachText.bodyText.copyWith(color: c.grey),
+                )
+              else if (name != null)
                 Text(
                   'Signed in as $name.',
                   style: HiCoachText.bodyText.copyWith(color: c.grey),
                 ),
-              ],
               const SizedBox(height: HiCoachShape.space32),
+              if (_working)
+                Center(child: CircularProgressIndicator(color: c.emerald500))
+              else if (failure != null)
+                FilledButton(
+                  onPressed: _become,
+                  child: const Text('Try again'),
+                ),
+              const SizedBox(height: HiCoachShape.space12),
               OutlinedButton(
                 onPressed: () =>
                     ref.read(sessionControllerProvider.notifier).signOut(),

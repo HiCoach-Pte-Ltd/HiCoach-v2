@@ -1,0 +1,108 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../home/home_controller.dart';
+import 'setup_models.dart';
+
+/// The set-up path's steps (`GET /api/v1/coach/setup`). Read again with
+/// `ref.invalidate` after any step saves.
+final setupProvider = FutureProvider.autoDispose<SetupProgress>((ref) async {
+  final json = await ref.watch(apiClientProvider).get('/api/v1/coach/setup');
+  return SetupProgress.fromJson(json);
+});
+
+/// After a step saves: the path and Home read their progress again.
+void setupChanged(Ref ref) {
+  ref
+    ..invalidate(setupProvider)
+    ..invalidate(homeControllerProvider);
+}
+
+/// The sports the coach teaches, and HiCoach's others to add.
+final sportsProvider =
+    AsyncNotifierProvider.autoDispose<SportsController, CoachSports>(
+      SportsController.new,
+    );
+
+class SportsController extends AsyncNotifier<CoachSports> {
+  @override
+  Future<CoachSports> build() async {
+    final json = await ref.watch(apiClientProvider).get('/api/v1/coach/sports');
+    return CoachSports.fromJson(json);
+  }
+
+  /// Adds one of HiCoach's sports ([sportId]) or one typed in ([name]).
+  /// Throws ApiError with the API's message when it is refused.
+  Future<void> add({String? sportId, String? name}) => _apply(
+    ref
+        .read(apiClientProvider)
+        .post(
+          '/api/v1/coach/sports',
+          body: sportId != null ? {'sport_id': sportId} : {'name': name},
+        ),
+  );
+
+  /// Stops teaching it (`409 sport_in_use` while lessons are still to come).
+  Future<void> remove(String id) =>
+      _apply(ref.read(apiClientProvider).delete('/api/v1/coach/sports/$id'));
+
+  /// Sets a sport's first rate, for new bookings only (the Rate step; once a
+  /// sport has a rate, changing it is the price sheet's job).
+  Future<void> setFirstRate(String id, int cents) => _apply(
+    ref
+        .read(apiClientProvider)
+        .patch(
+          '/api/v1/coach/sports/$id',
+          body: {'hourly_rate_cents': cents, 'applies_to': 'new_bookings'},
+        ),
+  );
+
+  Future<void> _apply(Future<Map<String, dynamic>> call) async {
+    final json = await call;
+    final sports = CoachSports.fromJson(json);
+    if (!ref.mounted) return;
+    state = AsyncData(sports);
+    setupChanged(ref);
+  }
+}
+
+/// The coach's weekly hours.
+final weeklyHoursProvider =
+    AsyncNotifierProvider.autoDispose<WeeklyHoursController, WeeklyHours>(
+      WeeklyHoursController.new,
+    );
+
+class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
+  @override
+  Future<WeeklyHours> build() async {
+    final json = await ref
+        .watch(apiClientProvider)
+        .get('/api/v1/coach/weekly_hours');
+    return WeeklyHours.fromJson(json);
+  }
+
+  /// Replaces the whole week. Throws ApiError (`422 invalid_hours`, with the
+  /// API's message) when it is refused; the saved week stays as it was.
+  Future<void> save(WeeklyHours week) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .put('/api/v1/coach/weekly_hours', body: week.toBody());
+    final saved = WeeklyHours.fromJson(json);
+    if (!ref.mounted) return;
+    state = AsyncData(saved);
+    setupChanged(ref);
+  }
+}
+
+/// The coach shared their booking page from Invite: the Invite step is done.
+/// Best effort: a failure only leaves the step to be done another way.
+Future<void> markInviteDone(WidgetRef ref) async {
+  try {
+    await ref.read(apiClientProvider).post('/api/v1/coach/setup/invite_done');
+    ref
+      ..invalidate(setupProvider)
+      ..invalidate(homeControllerProvider);
+  } on Object {
+    // Nothing to tell the coach: sharing worked.
+  }
+}

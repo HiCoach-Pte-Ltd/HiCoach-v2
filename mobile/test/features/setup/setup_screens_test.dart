@@ -1,0 +1,329 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:material_ui/material_ui.dart' show Size, TextField;
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+
+/// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
+final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
+
+const _tennis = '6f1d2c3a-0c55-4a8e-9d1e-2b7c5a9e1f01';
+const _pickleball = '9a7c4e21-3b6d-4f0a-8e5c-1d2b3c4d5e02';
+const _badminton = '7e2f9a31-4c5d-4e6f-8a9b-0c1d2e3f4a30';
+
+/// A signed-in coach part way through set-up: the examples answer, and any
+/// of [replies] (by method and path) answers instead.
+TestApp setupApp({
+  Map<(String, String), ResponseBody Function(RequestOptions)> replies =
+      const {},
+}) => TestApp(
+  token: 'tok',
+  now: _saturdayMorning,
+  reply: (o) {
+    final own = replies[(o.method, o.path)];
+    if (own != null) return own(o);
+    return switch ((o.method, o.path)) {
+      (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+      ('GET', '/api/v1/coach/home') => jsonReply(
+        200,
+        readExample('coach_home'),
+      ),
+      ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+        'requests': <Object?>[],
+      }),
+      ('GET', '/api/v1/coach/setup') => jsonReply(
+        200,
+        readExample('coach_setup'),
+      ),
+      ('GET', '/api/v1/coach/sports') => jsonReply(
+        200,
+        readExample('coach_sports'),
+      ),
+      ('GET', '/api/v1/coach/weekly_hours') => jsonReply(
+        200,
+        readExample('coach_weekly_hours'),
+      ),
+      _ => errorReply(404, 'not_found'),
+    };
+  },
+);
+
+/// Opens the set-up path, then [step] on top of it when given.
+Future<void> open(WidgetTester t, TestApp app, [String? step]) async {
+  await app.pump(t);
+  final router = app.container.read(routerProvider);
+  router.go(Routes.setup);
+  await t.pumpAndSettle();
+  if (step != null) {
+    router.push(step);
+    await t.pumpAndSettle();
+  }
+}
+
+void testPhone(String name, Future<void> Function(WidgetTester t) body) {
+  testWidgets(name, (t) async {
+    t.view.physicalSize = const Size(390, 1400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await body(t);
+  });
+}
+
+void main() {
+  group('the set-up path', () {
+    testPhone('shows the six steps, which are done, and the next one', (
+      t,
+    ) async {
+      final app = setupApp();
+      await open(t, app);
+      for (final s in [
+        'TENNIS COACH',
+        'Welcome, Mei',
+        'Skip any step and come back to it later.',
+        'Get set up',
+        '2 of 6 done',
+        'Account',
+        'Signed in with Google',
+        'Photo and showcase video',
+        'Rate and packages',
+        'Packages come soon',
+        'Weekly hours',
+        'Invite your students',
+        'Next',
+        'Add your photo and video',
+      ]) {
+        expect(find.text(s), findsOneWidget, reason: s);
+      }
+      expect(find.text('Done'), findsNWidgets(2));
+    });
+
+    testPhone('the main button opens the next step; Back returns', (t) async {
+      final app = setupApp();
+      await open(t, app);
+      await t.tap(find.text('Add your photo and video'));
+      await t.pumpAndSettle();
+      expect(find.text('Step 3 of 6'), findsOneWidget);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text('2 of 6 done'), findsOneWidget);
+    });
+
+    testPhone('a step row opens that step', (t) async {
+      final app = setupApp();
+      await open(t, app);
+      await t.tap(find.text('Weekly hours'));
+      await t.pumpAndSettle();
+      expect(find.text('Step 5 of 6'), findsOneWidget);
+    });
+
+    testPhone('Skip for now goes Home', (t) async {
+      final app = setupApp();
+      await open(t, app);
+      await t.tap(find.text('Skip for now'));
+      await t.pumpAndSettle();
+      expect(find.text('Morning, Daniel'), findsOneWidget);
+    });
+
+    testPhone('a failed load offers Try again', (t) async {
+      var loads = 0;
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/setup'): (_) => ++loads == 1
+              ? errorReply(500, 'server_error')
+              : jsonReply(200, readExample('coach_setup')),
+        },
+      );
+      await open(t, app);
+      expect(find.text("Couldn't load this step."), findsOneWidget);
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.text('2 of 6 done'), findsOneWidget);
+    });
+  });
+
+  group('Sport', () {
+    testPhone('lists the sports taught and adds one from the list', (t) async {
+      final app = setupApp(
+        replies: {
+          ('POST', '/api/v1/coach/sports'): (_) =>
+              jsonReply(201, readExample('coach_sports')),
+        },
+      );
+      await open(t, app, Routes.setupSport);
+      expect(find.text('Tennis'), findsOneWidget);
+      expect(find.text('S\$80 an hour'), findsOneWidget);
+      expect(find.text('Pickleball'), findsOneWidget);
+      expect(find.text('Rate not set yet'), findsOneWidget);
+      await t.tap(find.text('Badminton'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '/api/v1/coach/sports').single.data, {
+        'sport_id': _badminton,
+      });
+    });
+
+    testPhone('a sport typed in is sent by name; a refusal shows its '
+        'message', (t) async {
+      final app = setupApp(
+        replies: {
+          ('POST', '/api/v1/coach/sports'): (_) =>
+              errorReply(422, 'sport_name'),
+        },
+      );
+      await open(t, app, Routes.setupSport);
+      await t.enterText(find.byType(TextField), 'Padel');
+      await t.tap(find.text('Add'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '/api/v1/coach/sports').single.data, {
+        'name': 'Padel',
+      });
+      expect(find.text('test message for sport_name'), findsOneWidget);
+    });
+
+    testPhone('removing a sport sends DELETE', (t) async {
+      final app = setupApp(
+        replies: {
+          ('DELETE', '/api/v1/coach/sports/$_pickleball'): (_) =>
+              jsonReply(200, readExample('coach_sports')),
+        },
+      );
+      await open(t, app, Routes.setupSport);
+      await t.tap(find.byTooltip('Stop teaching Pickleball'));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('DELETE', '/api/v1/coach/sports/$_pickleball'),
+        hasLength(1),
+      );
+    });
+
+    testPhone('Save and continue goes back to the path', (t) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupSport);
+      await t.tap(find.text('Save and continue'));
+      await t.pumpAndSettle();
+      expect(find.text('Sports saved'), findsOneWidget);
+      expect(find.text('2 of 6 done'), findsOneWidget);
+    });
+  });
+
+  group('Rate', () {
+    testPhone('sets the first rate of a sport without one, for new bookings '
+        'only', (t) async {
+      final app = setupApp(
+        replies: {
+          ('PATCH', '/api/v1/coach/sports/$_pickleball'): (_) =>
+              jsonReply(200, readExample('coach_sports')),
+        },
+      );
+      await open(t, app, Routes.setupRate);
+      expect(find.text('Step 4 of 6'), findsOneWidget);
+      // Tennis has its rate already: shown, not changed here.
+      expect(find.text('S\$80 an hour'), findsOneWidget);
+      expect(find.text('Pickleball, S\$ an hour'), findsOneWidget);
+      await t.enterText(find.byType(TextField), '70');
+      await t.tap(find.text('Save and continue'));
+      await t.pumpAndSettle();
+      expect(
+        app
+            .requestsTo('PATCH', '/api/v1/coach/sports/$_pickleball')
+            .single
+            .data,
+        {'hourly_rate_cents': 7000, 'applies_to': 'new_bookings'},
+      );
+      expect(app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis'), isEmpty);
+      expect(find.text('Rate saved'), findsOneWidget);
+      expect(find.text('2 of 6 done'), findsOneWidget);
+    });
+
+    testPhone('a rate outside S\$1.04 to S\$1,000 is not sent', (t) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupRate);
+      await t.enterText(find.byType(TextField), '1');
+      await t.tap(find.text('Save and continue'));
+      await t.pumpAndSettle();
+      expect(
+        find.text('Type a rate from S\$1.04 to S\$1,000.'),
+        findsOneWidget,
+      );
+      expect(app.adapter.requests.where((r) => r.method == 'PATCH'), isEmpty);
+    });
+  });
+
+  group('Weekly hours', () {
+    testPhone('shows each day; a changed day is saved with the whole week', (
+      t,
+    ) async {
+      final app = setupApp(
+        replies: {
+          ('PUT', '/api/v1/coach/weekly_hours'): (_) =>
+              jsonReply(200, readExample('coach_weekly_hours')),
+        },
+      );
+      await open(t, app, Routes.setupHours);
+      expect(find.text('Step 5 of 6'), findsOneWidget);
+      expect(
+        find.text(
+          'Students book 1-hour lessons inside these times. Tap a day to '
+          'change it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Day off'), findsOneWidget);
+      await t.tap(find.text('Fri'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add hours'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      expect(find.text('9:00 am – 12:00 pm'), findsOneWidget);
+      await t.tap(find.text('Save and continue'));
+      await t.pumpAndSettle();
+      final sent =
+          app.requestsTo('PUT', '/api/v1/coach/weekly_hours').single.data
+              as Map<String, dynamic>;
+      final days = sent['days'] as List<Object?>;
+      expect(days, hasLength(7));
+      expect(days[4], {
+        'weekday': 5,
+        'blocks': [
+          {'starts': '09:00', 'ends': '12:00'},
+        ],
+      });
+      expect(days[0], {
+        'weekday': 1,
+        'blocks': [
+          {'starts': '07:00', 'ends': '10:00'},
+          {'starts': '17:00', 'ends': '21:00'},
+        ],
+      });
+      expect(find.text('Weekly hours saved'), findsOneWidget);
+    });
+
+    testPhone('Day off clears a day', (t) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupHours);
+      await t.tap(find.text('Tue'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Day off').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      expect(find.text('Day off'), findsNWidgets(2));
+    });
+
+    testPhone('a refused week shows the API message and stays', (t) async {
+      final app = setupApp(
+        replies: {
+          ('PUT', '/api/v1/coach/weekly_hours'): (_) =>
+              errorReply(422, 'invalid_hours'),
+        },
+      );
+      await open(t, app, Routes.setupHours);
+      await t.tap(find.text('Save and continue'));
+      await t.pumpAndSettle();
+      expect(find.text('test message for invalid_hours'), findsOneWidget);
+      expect(find.text('Step 5 of 6'), findsOneWidget);
+    });
+  });
+}

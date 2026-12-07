@@ -23,6 +23,17 @@ void main() {
     expect(s.bestMonthCents, 468984);
     expect(s.requestsWaiting, 4);
     expect(s.calendarConnected, isTrue);
+    expect(s.setup.complete, isTrue);
+    expect(s.setup.label, '6 of 6 done');
+    expect(s.setup.next, isNull);
+    expect(s.setup.steps.map((st) => st.key), [
+      'account',
+      'sport',
+      'photo_video',
+      'rate',
+      'hours',
+      'invite',
+    ]);
   });
 
   test('next_lesson is a lesson card or null, and the key is required', () {
@@ -57,6 +68,11 @@ void main() {
     final k = example();
     (k['month'] as Map).remove('earned_cents');
     expect(() => HomeSummary.fromJson(k), throwsFormatException);
+    final m = example()..remove('setup');
+    expect(() => HomeSummary.fromJson(m), throwsFormatException);
+    final n = example();
+    (n['setup'] as Map).remove('next_step');
+    expect(() => HomeSummary.fromJson(n), throwsFormatException);
   });
 
   test('money must be whole cents, never a float or negative', () {
