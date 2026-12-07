@@ -670,6 +670,13 @@ Joshua's answers of 8 Dec 2026 (Decided unless marked):
 - The coach's time: a group class holds its time only once at least one student has confirmed. Until then other students can still book that time, as with a lesson link; if someone does, the class link says the time has been taken (Recommended, the lesson link rule).
 - Until payments are built (slice 4), students on the test site join without paying, as with lesson links.
 
+Built so far (8 Dec 2026), the server side of a one-off class for the coach (plan: `docs/superpowers/plans/2026-12-08-group-classes.md`; the link page, the app's form and weekly classes follow):
+
+- A class starts on the hour or half hour and runs 30 minutes to 3 hours, as a lesson link does (Recommended). It can't be made for a time a confirmed lesson, a recurring class or a holiday takes; outside the coach's weekly hours or busy in Google Calendar only warns.
+- The title is up to 60 characters, the place up to 120, the description up to 600 and the prerequisite up to 300.
+- Until the usual-rates setting is built, a new class starts with the rates, size and minimum of the coach's last class in that sport, or with the sport's hourly rate for one student.
+- The class's address is `hicoach.app/g/` and a code like a lesson link's. The ready-made message reads "Hi, I'm running a tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis Centre, for up to 6 students. See the details and join here: hicoach.app/g/K7QM4-XP2RD".
+
 Still open, for later pieces: what a subscription includes (every class, or a number of classes) and what happens to classes not taken; how a subscription is charged each month, and HiCoach's fee on it; what is charged when one student cancels late or doesn't show up, and when weather stops the class, when there are no credits to give back; a waiting list; students finding classes in the app, and hiding a class from particular students.
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026

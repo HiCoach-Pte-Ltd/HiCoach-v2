@@ -1,0 +1,47 @@
+module Api
+  module V1
+    module Coach
+      # The coach's group classes (spec, "Group classes", answers of 8 Dec 2026): a class several
+      # students join through one link.
+      class GroupClassesController < CoachController
+        rescue_from ::Requests::Refused do |e|
+          render_error e.http_status, e.code, e.message
+        end
+
+        # GET /api/v1/coach/group_classes: the classes that haven't ended, soonest first.
+        def index
+          classes = coach_profile.group_classes.where(status: "open").where("ends_at > ?", Time.current)
+                                 .includes(:sport, coach_profile: :user).order(:starts_at)
+          render json: { group_classes: classes.map { ::GroupClasses::Details.call(_1) } }
+        end
+
+        # GET /api/v1/coach/group_classes/defaults?sport_id=...: what a new class starts with.
+        def defaults
+          render json: ::GroupClasses::Defaults.call(coach_profile, params)
+        end
+
+        # GET /api/v1/coach/group_classes/check?starts_at=...&duration_minutes=90&sport_id=...
+        def check
+          form = ::GroupClasses::Form.time(coach_profile, params, now: Time.current)
+          render json: ::LessonLinks::Check.new(form).call.slice(:refusal, :warnings)
+        end
+
+        # POST /api/v1/coach/group_classes {sport_id, starts_at, duration_minutes, location_name, capacity,
+        # min_students, rates, title, description, prerequisite}
+        def create
+          group_class = ::GroupClasses::Create.new(coach_profile, params, now: Time.current).call
+          render json: { group_class: ::GroupClasses::Details.call(group_class) }, status: :created
+        end
+
+        # GET /api/v1/coach/group_classes/:id. Another coach's class, or an id that is no class, is
+        # not found.
+        def show
+          group_class = coach_profile.group_classes.find_by(id: params[:id])
+          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless group_class
+
+          render json: { group_class: ::GroupClasses::Details.call(group_class) }
+        end
+      end
+    end
+  end
+end
