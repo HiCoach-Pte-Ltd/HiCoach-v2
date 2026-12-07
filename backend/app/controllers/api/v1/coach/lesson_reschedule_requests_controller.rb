@@ -2,7 +2,8 @@ module Api
   module V1
     module Coach
       # The coach proposes a new time for one of their lessons, or a change to its series from it (scope
-      # until, with until_on, or all_later, with weeks); the student answers it. Another coach's lesson,
+      # until, with until_on, or all_later, with weeks); the student answers it. For this lesson only, the
+      # coach may send several times (times: [ISO 8601, ...]) instead of starts_at. Another coach's lesson,
       # or an id that is no lesson, is not found.
       class LessonRescheduleRequestsController < CoachController
         def create
@@ -10,8 +11,8 @@ module Api
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless lesson
 
           now = Time.current
-          ::Reschedules::Propose.new(coach_profile, lesson, starts_at: starts_at_param, scope: params[:scope].to_s,
-                                                            until_on: until_on_param, weeks: weeks_param, now: now).call
+          ::Reschedules::Propose.new(coach_profile, lesson, starts_at: (starts_at_param unless times_sent?), times: times_param,
+                                                            scope: params[:scope].to_s, until_on: until_on_param, weeks: weeks_param, now: now).call
           render json: ::Coach::LessonDetails.new(coach_profile, lesson.reload, now: now).call, status: :created
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
@@ -26,6 +27,19 @@ module Api
           Time.zone.iso8601(value) if value.is_a?(String)
         rescue ArgumentError
           nil
+        end
+
+        def times_sent? = params.key?(:times)
+
+        # The several times sent, each read like starts_at (nil for one that can't be read); nil when
+        # times wasn't sent, [] when it isn't a list (the service refuses both nil entries and []).
+        def times_param
+          return unless times_sent?
+
+          value = params[:times]
+          return [] unless value.is_a?(Array)
+
+          value.map { |text| (Time.zone.iso8601(text) rescue nil) if text.is_a?(String) }
         end
 
         # nil when absent or not a YYYY-MM-DD date (the service refuses it as invalid_date).

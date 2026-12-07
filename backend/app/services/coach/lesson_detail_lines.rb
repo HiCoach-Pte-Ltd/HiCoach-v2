@@ -65,9 +65,17 @@ module Coach
         else pattern ? [ "This lesson only.", "The series stays on #{Copy.weekday_plural(pattern.to_date.cwday)}." ] : []
         end
       lines << "Skipped: #{skipped_dates.map { Copy.day(_1) }.join(', ')}." if skipped_dates.any?
+      lines << offered_line(request, payment) if waiting_for_student && request.several_times?
       lines.concat(waiting_lines(request, lesson, pattern, payment)) if waiting_for_student
       lines
     end
+
+    # "You offered 3 times: Tue 15 Dec, 6:00 pm; Wed 16 Dec, 6:00 pm; Thu 17 Dec, 6:00 pm. Lisa picks one."
+    def self.offered_line(request, payment)
+      times = request.times
+      "You offered #{times.size} times: #{times.map { Copy.day_time(_1.starts_at) }.join('; ')}. #{payment.payer_first_name} picks one."
+    end
+    private_class_method :offered_line
 
     # "Sat 12 Dec, 11:00 am stands until Lisa answers." (a series change: "Chloe's lessons stay on
     # Saturdays at 11:00 am until Lisa answers."), then "If Lisa declines or doesn't answer in time, the

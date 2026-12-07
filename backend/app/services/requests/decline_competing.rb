@@ -9,6 +9,9 @@ module Requests
   #                                coach's own proposal is withdrawn the same way, but the student is
   #                                told reschedule_withdrawn and it is not counted as a declined request
   #   a lesson waiting for the student (a lesson link) cancelled, another_booking_accepted
+  # A reschedule request offering several times (decided 7 Dec 2026) competes at each of them, but is
+  # declined only when none of its times can still be picked (Reschedules::Answer.free?); otherwise
+  # the time taken shows as "No longer free" and the others stay on offer.
   # Competing means sharing at least a minute (Overlap). Call it inside CoachLock.with.
   module DeclineCompeting
     # except: the request being accepted (a Lesson, RecurringSeries or RescheduleRequest), or a list
@@ -38,8 +41,7 @@ module Requests
       end
 
       def reschedules(scope)
-        scope.where("new_starts_at < ? AND new_ends_at > ?", ends_at, starts_at)
-             .select { Overlap.overlaps?(_1.new_starts_at, _1.new_ends_at, starts_at, ends_at) }
+        scope.select { |request| request.times.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } }
       end
 
       # The other series' week that wants the time, or nil.
@@ -61,7 +63,7 @@ module Requests
           if Coach::SeriesChangeOptions::SCOPES.include?(request.scope)
             Series::Clash.first_shared_week(occurrences, Series::Occurrences.for_change(request), from: now)
           else
-            request.new_ends_at > now && Series::Clash.week_at(occurrences, request.new_starts_at, request.new_ends_at)
+            request.times.any? { _1.ends_at > now && Series::Clash.week_at(occurrences, _1.starts_at, _1.ends_at) }
           end
         end
       end
@@ -104,9 +106,10 @@ module Requests
     end
 
     def self.reschedules(coach_profile, wanted, except, now)
-      scope = Coach::Requests.waiting_reschedules_all_sides(coach_profile).includes(lesson: %i[learner payer])
+      scope = Coach::Requests.waiting_reschedules_all_sides(coach_profile).includes(:reschedule_request_times, lesson: %i[learner payer])
       wanted.reschedules(scope).filter_map do |request|
         next if except.include?(request)
+        next if request.several_times? && request.times.any? { Reschedules::Answer.free?(request, _1, request.lesson, now: now) }
 
         request.update!(status: "declined", answered_at: now)
         coach_proposal = request.requested_by_id == coach_profile.user_id

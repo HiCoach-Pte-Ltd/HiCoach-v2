@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -240,6 +240,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000001) do
     t.index ["starts_on"], name: "index_recurring_series_waiting_on_starts_on", where: "((status)::text = 'waiting_for_coach'::text)"
   end
 
+  create_table "reschedule_request_times", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "reschedule_request_id", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reschedule_request_id", "starts_at"], name: "index_reschedule_request_times_on_request_and_start", unique: true
+  end
+
   create_table "reschedule_request_weeks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "reschedule_request_id", null: false
     t.datetime "usual_starts_at", null: false
@@ -407,6 +416,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000001) do
   add_foreign_key "recurring_series", "learners"
   add_foreign_key "recurring_series", "sports"
   add_foreign_key "recurring_series", "users", column: "payer_id"
+  add_foreign_key "reschedule_request_times", "reschedule_requests"
   add_foreign_key "reschedule_request_weeks", "reschedule_requests"
   add_foreign_key "reschedule_requests", "lessons"
   add_foreign_key "reschedule_requests", "users", column: "answered_by_id"

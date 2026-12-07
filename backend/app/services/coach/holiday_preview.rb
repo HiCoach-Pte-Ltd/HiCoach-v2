@@ -100,12 +100,21 @@ module Coach
 
     def learner_of(request) = request.is_a?(RescheduleRequest) ? request.lesson.learner : request.learner
 
+    # A request offering several times (decided 7 Dec 2026) goes only when none of its times is left
+    # to pick: each is in the dates or no longer free. Otherwise it stays, and its times in the dates
+    # show as "No longer free" once the holiday is set.
     def reschedules_into_dates(student:)
-      scope = Requests.waiting_reschedules_all_sides(@coach).where(scope: "this_lesson").includes(lesson: :learner)
+      scope = Requests.waiting_reschedules_all_sides(@coach).where(scope: "this_lesson").includes(:reschedule_request_times, lesson: :learner)
                       .where("new_starts_at < ? AND new_ends_at > ?", day_end, day_start)
       scope = student ? scope.where.not(requested_by_id: @coach.user_id) : scope.where(requested_by_id: @coach.user_id)
       cancelled = items.filter_map(&:lesson).map(&:id)
-      scope.to_a.reject { cancelled.include?(_1.lesson_id) }
+      scope.to_a.reject { cancelled.include?(_1.lesson_id) || another_time_left?(_1) }
+    end
+
+    def another_time_left?(request)
+      request.several_times? && request.times.any? do |time|
+        !(time.starts_at < day_end && time.ends_at > day_start) && Reschedules::Answer.free?(request, time, request.lesson, now: @now)
+      end
     end
 
     def day_start = @starts_on.in_time_zone

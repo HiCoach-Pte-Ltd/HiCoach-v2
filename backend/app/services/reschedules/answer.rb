@@ -11,16 +11,23 @@ module Reschedules
   # lesson's), and then carried out by ApplySeriesChange; the side that asked is told the weeks it
   # skipped (skipped_dates, usual dates), including any taken since it was sent. A series change
   # answered after its series ended lapses, and the answer is refused (not_waiting).
+  #
+  # A request offering several times (decided 7 Dec 2026) is accepted at the one picked (starts_at):
+  # without one, pick_a_time; one it doesn't offer, pick_a_time; one that can't be taken any more
+  # (its own deadline has passed, or the time is taken, held by a series or in a holiday),
+  # time_not_free, and the others can still be picked. Declining needs no pick.
   class Answer
     # The learners whose waiting requests an accept declined (DeclineCompeting); [] until then.
     attr_reader :declined_names
 
-    def initialize(request, by:, accept:, now:)
+    # starts_at: the time picked, for a request that offers several; optional for one that offers one.
+    def initialize(request, by:, accept:, now:, starts_at: nil)
       @declined_names = []
       @request = request
       @by = by
       @accept = accept
       @now = now
+      @starts_at = starts_at
     end
 
     # Declines the request (the lesson stays where it is) and tells the side that asked. Without the
@@ -50,6 +57,7 @@ module Reschedules
           next
         end
         ::Requests::Answering.refuse_if_late!(@request.answer_by, @now)
+        pick_time!(lesson) if @accept
 
         data = { starts_at: @request.new_starts_at.in_time_zone.iso8601, ends_at: @request.new_ends_at.in_time_zone.iso8601 }
         if !@accept then self.class.decline!(@request, by: @by, now: @now)
@@ -66,6 +74,29 @@ module Reschedules
     end
 
     private
+
+    # Sets the request's new time to the one picked, checked. One time offered: a time sent must be it.
+    def pick_time!(lesson)
+      times = @request.times
+      return if times.size == 1 && (@starts_at.nil? || @starts_at == times.first.starts_at)
+
+      picked = times.find { _1.starts_at == @starts_at } if @starts_at
+      refuse("pick_a_time") unless picked
+      refuse("time_not_free") unless self.class.free?(@request, picked, lesson, now: @now)
+
+      @request.assign_attributes(new_starts_at: picked.starts_at, new_ends_at: picked.ends_at)
+    end
+
+    # Whether one offered time can still be picked: its own deadline hasn't passed and the coach can
+    # take it (Requests::TimeCheck). The Requests list shows the others as "No longer free".
+    def self.free?(request, time, lesson, now:)
+      return false if now >= request.answer_by_for(time.starts_at)
+
+      ::Requests::TimeCheck.refuse_unless_free!(lesson.coach_profile, time.starts_at, time.ends_at, except_lesson: lesson)
+      true
+    rescue ::Requests::Refused
+      false
+    end
 
     # The coach answers the payer's request; the payer answers the coach's.
     def answering_side(lesson)

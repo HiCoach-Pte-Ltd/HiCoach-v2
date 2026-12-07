@@ -114,6 +114,8 @@ module Coach
         scope: request.scope,
         until_on: request.until_on&.iso8601,
         skipped_dates: skipped.map(&:iso8601),
+        # Every time it offered, when it offered several (decided 7 Dec 2026); else nil.
+        times: (request.times.map { { starts_at: iso(_1.starts_at), ends_at: iso(_1.ends_at), label: Copy.day_time(_1.starts_at) } } if request.several_times?),
         status: request.status,
         answered_at: (iso(request.answered_at) if request.answered_at),
         lines: LessonDetailLines.reschedule(request, @lesson, skipped, payment: @payment,
