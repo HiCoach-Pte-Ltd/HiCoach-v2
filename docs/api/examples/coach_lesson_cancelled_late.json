@@ -7,6 +7,7 @@
     "payer_name": null,
     "location_name": null,
     "private_note": null,
+    "private_note_from": null,
     "status": "cancelled",
     "late_cancellation": true,
     "series": null,

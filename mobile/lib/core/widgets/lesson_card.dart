@@ -59,6 +59,8 @@ class HcLessonCard extends StatelessWidget {
     final c = context.colors;
     final start = SgFormat.toSingapore(lesson.startsAt);
     final note = lesson.privateNote?.split('\n').first.trim();
+    // The note from the student's previous lesson, when this one has none.
+    final previous = lesson.privateNoteFrom != null;
     final place = lesson.locationName;
     final confirmed =
         lesson.status == LessonStatus.confirmed && lesson.reschedule == null;
@@ -136,11 +138,15 @@ class HcLessonCard extends StatelessWidget {
                         if (note != null && note.isNotEmpty)
                           Semantics(
                             container: true,
-                            label: 'Private note: $note',
+                            label: previous
+                                ? 'Previous private note: $note'
+                                : 'Private note: $note',
                             excludeSemantics: true,
                             child: _IconLine(
-                              icon: Icons.lock_outline,
-                              text: note,
+                              icon: previous
+                                  ? Icons.history
+                                  : Icons.lock_outline,
+                              text: previous ? 'Previous: $note' : note,
                               textColor: c.ink,
                             ),
                           ),

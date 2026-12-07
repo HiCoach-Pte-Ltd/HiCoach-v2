@@ -196,7 +196,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     marcus, chloe = summary.dig(:today, :lessons)
     assert_equal({ id: lessons(:marcus_today).id, starts_at: "2026-12-12T09:00:00+08:00", ends_at: "2026-12-12T10:00:00+08:00",
                    learner_name: "Marcus Tan", payer_name: nil, location_name: "Farrer Park Tennis Centre",
-                   private_note: "Bring the ball machine", status: "confirmed", late_cancellation: false,
+                   private_note: "Bring the ball machine", private_note_from: nil, status: "confirmed", late_cancellation: false,
                    series: nil, reschedule: nil }, marcus)
     assert_equal "Lisa Moh", chloe[:payer_name]
     assert_equal "Unit #12-04, tell the guard it's the tennis coach", chloe[:private_note]

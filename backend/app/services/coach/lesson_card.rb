@@ -2,8 +2,17 @@ module Coach
   # The one shape a lesson takes in every coach endpoint (Home, Schedule, Requests...).
   # Times are ISO 8601 Singapore time, e.g. "2026-12-12T09:00:00+08:00".
   class LessonCard
-    def self.call(lesson)
-      new(lesson).call
+    # previous_note: the private note from the student's previous lesson (a PreviousNotes::Note),
+    # shown when the lesson has none of its own.
+    def self.call(lesson, previous_note: nil)
+      new(lesson, previous_note: previous_note).call
+    end
+
+    # The cards of a list of lessons, as Home and Schedule show them: each with the student's
+    # previous private note when it shows one, read for the whole list in one query.
+    def self.for_list(lessons, now:)
+      previous = PreviousNotes.private_for(lessons, now: now)
+      lessons.map { call(_1, previous_note: previous[_1.id]) }
     end
 
     # A series request has no lesson yet: this is the card for the lesson it would start with,
@@ -19,7 +28,7 @@ module Coach
 
     # The one place the shape is written down, so a lesson and a series occurrence cannot drift apart.
     def self.card(id:, starts_at:, ends_at:, learner:, payer:, location_name:, private_note:,
-                  status:, late_cancellation:, series:, reschedule:)
+                  status:, late_cancellation:, series:, reschedule:, private_note_from: nil)
       {
         id: id,
         starts_at: iso(starts_at),
@@ -30,6 +39,8 @@ module Coach
         payer_name: (payer.name if payer && learner.user_id != payer.id),
         location_name: location_name,
         private_note: private_note,
+        # "Sat 5 Dec" when private_note is the note from the student's previous lesson, else nil.
+        private_note_from: private_note_from,
         status: status,
         late_cancellation: late_cancellation,
         series: series,
@@ -41,14 +52,17 @@ module Coach
       time.in_time_zone.iso8601
     end
 
-    def initialize(lesson)
+    def initialize(lesson, previous_note: nil)
       @lesson = lesson
+      @previous_note = previous_note
     end
 
     def call
       self.class.card(id: @lesson.id, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at,
                       learner: @lesson.learner, payer: @lesson.payer,
-                      location_name: @lesson.location_name, private_note: @lesson.coach_private_note.presence,
+                      location_name: @lesson.location_name,
+                      private_note: @lesson.coach_private_note.presence || @previous_note&.text,
+                      private_note_from: @previous_note && Copy.day(@previous_note.from),
                       status: @lesson.status, late_cancellation: late_cancellation?, series: series,
                       reschedule: reschedule)
     end

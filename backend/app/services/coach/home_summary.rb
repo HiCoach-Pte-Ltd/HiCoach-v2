@@ -13,7 +13,7 @@ module Coach
     def call
       {
         coach: { first_name: @coach.user.name.split.first, photo_url: @coach.photo_link },
-        today: { date: today.iso8601, lessons: todays_lessons.map { LessonCard.call(_1) }, next_lesson: next_lesson },
+        today: { date: today.iso8601, lessons: LessonCard.for_list(todays_lessons.to_a, now: @now), next_lesson: next_lesson },
         money: money,
         month: month,
         requests_waiting: requests_waiting,
@@ -88,7 +88,7 @@ module Coach
                      .where(starts_at: (@now.beginning_of_day + 1.day)..)
                      .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
                      .order(:starts_at).first
-      LessonCard.call(lesson) if lesson
+      LessonCard.for_list([ lesson ], now: @now).first if lesson
     end
 
     def requests_waiting

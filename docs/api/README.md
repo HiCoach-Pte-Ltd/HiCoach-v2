@@ -181,6 +181,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
   "payer_name": "Lisa Moh",
   "location_name": "Condo court, East Coast",
   "private_note": "Unit #12-04, tell the guard it's the tennis coach",
+  "private_note_from": null,
   "status": "confirmed",
   "late_cancellation": false,
   "series": { "weekday": 6 },
@@ -188,7 +189,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 }
 ```
 
-`payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson and for a lesson of a series that has ended (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
+`payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. On Home, Schedule, the lesson lists and lesson details, a lesson still to come with no private note of its own carries the one from the student's previous lesson; `private_note_from` then holds that lesson's day (`"Sat 5 Dec"`) and the card says "Previous". It is `null` everywhere else. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson and for a lesson of a series that has ended (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
 
 ### GET /api/v1/coach/schedule
 
