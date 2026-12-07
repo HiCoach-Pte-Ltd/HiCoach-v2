@@ -127,16 +127,17 @@ void main() {
     });
 
     testPhone('a failed load offers Try again', (t) async {
-      var loads = 0;
+      var fail = true;
       final app = setupApp(
         replies: {
-          ('GET', '/api/v1/coach/setup'): (_) => ++loads == 1
+          ('GET', '/api/v1/coach/setup'): (_) => fail
               ? errorReply(500, 'server_error')
               : jsonReply(200, readExample('coach_setup')),
         },
       );
       await open(t, app);
       expect(find.text("Couldn't load this step."), findsOneWidget);
+      fail = false;
       await t.tap(find.text('Try again'));
       await t.pumpAndSettle();
       expect(find.text('2 of 6 done'), findsOneWidget);

@@ -15,7 +15,16 @@ class CoachHomeApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 08:45") do
       get "/api/v1/coach/home", headers: auth(:daniel)
     end
-    assert_equal JSON.parse(EXAMPLE.read), response.parsed_body
+    # `setup` is left out: the example shows a coach who is set up (so the app's Home tests draw no
+    # "Get set up" card), and the fixtures aren't. Its shape is checked above, its values below.
+    assert_equal JSON.parse(EXAMPLE.read).except("setup"), response.parsed_body.except("setup")
+  end
+
+  test "Home carries the set-up progress" do
+    travel_to t("2026-12-12 08:45") do
+      get "/api/v1/coach/home", headers: auth(:daniel)
+    end
+    assert_equal Coach::SetupProgress.new(coach_profiles(:daniel)).call.as_json, response.parsed_body["setup"]
   end
 
   test "the sample Saturday's figures" do
