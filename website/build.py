@@ -11,7 +11,7 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'public')
-APP_STORE = 'https://apps.apple.com/app/id6743620828'
+APP_STORE = 'https://apps.apple.com/sg/app/hicoach/id6743620828'
 PLAY = 'https://play.google.com/store/apps/details?id=com.app.hiCoach'
 EMAIL = 'hello@hicoach.app'
 
