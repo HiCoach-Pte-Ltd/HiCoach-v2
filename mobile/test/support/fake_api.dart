@@ -8,6 +8,7 @@ import 'package:hi_coach/app/app.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/core/auth/social_sign_in.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/features/auth/court_rally.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Answers every request from [reply] and records what was asked. No network.
@@ -112,6 +113,7 @@ class TestApp {
 
   /// Runs the app as the browser build.
   final bool web;
+
   late final ProviderContainer container = ProviderContainer(
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
@@ -119,6 +121,8 @@ class TestApp {
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       if (now != null) clockProvider.overrideWithValue(() => now!),
       isWebProvider.overrideWithValue(web),
+      // The welcome ball would never let pumpAndSettle settle.
+      welcomeMotionProvider.overrideWithValue(false),
     ],
   );
 

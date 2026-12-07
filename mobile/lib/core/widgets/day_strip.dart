@@ -106,18 +106,20 @@ class _Day extends StatelessWidget {
               : pressed
               ? c.emerald50
               : selected
-              ? c.ink
+              ? c.emerald500
               : c.paper;
           final border = day.off
               ? c.grey2
               : pressed
               ? c.emerald600
-              : (selected || day.today)
+              : selected
+              ? c.emerald500
+              : day.today
               ? c.ink
               : c.paper;
-          final dark = selected && !pressed && !day.off;
+          final picked = selected && !pressed && !day.off;
           final dayStyle = HiCoachText.caption.copyWith(
-            color: dark ? c.greyOnDark : c.grey,
+            color: picked ? c.ink : c.grey,
           );
           return CustomPaint(
             foregroundPainter: day.off
@@ -139,11 +141,7 @@ class _Day extends StatelessWidget {
                   Text(
                     day.date,
                     style: HiCoachText.price.copyWith(
-                      color: day.off
-                          ? c.grey
-                          : dark
-                          ? c.paper
-                          : c.ink,
+                      color: day.off ? c.grey : c.ink,
                     ),
                   ),
                   if (day.off)

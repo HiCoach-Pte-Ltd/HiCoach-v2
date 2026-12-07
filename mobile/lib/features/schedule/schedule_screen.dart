@@ -72,7 +72,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final waiting = ref.watch(requestsWaitingProvider);
     final schedule = ref.watch(scheduleProvider);
     return Scaffold(
-      backgroundColor: c.paper,
+      backgroundColor: c.paper2,
       body: Column(
         children: [
           _Header(
@@ -222,12 +222,20 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
+    // The screen's dark area (docs/brand.md, "One dark area per screen").
+    return Container(
+      width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         MediaQuery.paddingOf(context).top + HiCoachShape.space16,
         HiCoachShape.space20,
-        HiCoachShape.space12,
+        HiCoachShape.space16,
+      ),
+      decoration: BoxDecoration(
+        color: c.ink,
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(HiCoachShape.radiusLg),
+        ),
       ),
       child: Column(
         spacing: HiCoachShape.space12,
@@ -243,7 +251,7 @@ class _Header extends StatelessWidget {
                       header: true,
                       child: Text(
                         'Schedule',
-                        style: HiCoachText.title1.copyWith(color: c.ink),
+                        style: HiCoachText.title1.copyWith(color: c.paper),
                       ),
                     ),
                     if (calendarConnected)
@@ -252,14 +260,14 @@ class _Header extends StatelessWidget {
                           Icon(
                             Icons.event_available_outlined,
                             size: 16,
-                            color: c.grey,
+                            color: c.emerald400,
                           ),
                           const SizedBox(width: HiCoachShape.space4),
                           Flexible(
                             child: Text(
                               'Google Calendar connected',
                               style: HiCoachText.caption.copyWith(
-                                color: c.grey,
+                                color: c.greyOnDark,
                               ),
                             ),
                           ),
@@ -275,6 +283,7 @@ class _Header extends StatelessWidget {
                   segments: const [HcSegment('Day'), HcSegment('Week')],
                   selectedIndex: dayView ? 0 : 1,
                   onChanged: (i) => onView(i == 0),
+                  onDark: true,
                 ),
               ),
             ],
@@ -291,6 +300,7 @@ class _Header extends StatelessWidget {
             ],
             selectedIndex: show,
             onChanged: onShow,
+            onDark: true,
           ),
         ],
       ),

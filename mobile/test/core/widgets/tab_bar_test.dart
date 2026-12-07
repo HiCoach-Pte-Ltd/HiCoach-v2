@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
 import 'package:material_ui/material_ui.dart'
-    show MaterialApp, Scaffold, SizedBox;
+    show Icons, MaterialApp, Scaffold, SizedBox;
 
 import '../../support/pump.dart';
 
@@ -76,6 +76,35 @@ void main() {
       expect(badge.size!.width, lessThan(40));
     }
     expect(find.byKey(const ValueKey('hc-tab-badge')), findsNWidgets(2));
+  });
+
+  testWidgets('the current-tab bar, the icon and the label share one centre', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(480, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    for (var i = 0; i < 5; i++) {
+      await t.pumpWidget(
+        wrap(HcTabBar(currentIndex: i, onSelected: (_) {}, requestsWaiting: 4)),
+      );
+      final bar = t.getCenter(find.byKey(const ValueKey('hc-tab-indicator')));
+      final label = ['Home', 'Schedule', 'Students', 'Messages', 'Wallet'][i];
+      expect(t.getCenter(find.text(label)).dx, closeTo(bar.dx, 0.5));
+      final icon = [
+        Icons.home_outlined,
+        Icons.calendar_today_outlined,
+        Icons.people_outline,
+        Icons.chat_bubble_outline,
+        Icons.account_balance_wallet_outlined,
+      ][i];
+      expect(t.getCenter(find.byIcon(icon)).dx, closeTo(bar.dx, 0.5));
+    }
+    // The badge sits at the Schedule icon's top right.
+    final icon = t.getRect(find.byIcon(Icons.calendar_today_outlined));
+    final badge = t.getRect(find.byKey(const ValueKey('hc-tab-badge')));
+    expect(badge.center.dx, greaterThan(icon.center.dx));
+    expect(badge.left, lessThan(icon.right));
   });
 
   testWidgets('no badge at zero', (t) async {

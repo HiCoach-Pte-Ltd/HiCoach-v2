@@ -370,7 +370,7 @@ class _Cell extends StatelessWidget {
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 alignment: Alignment.center,
                 decoration: isToday
-                    ? BoxDecoration(color: c.ink, shape: BoxShape.circle)
+                    ? BoxDecoration(color: c.emerald500, shape: BoxShape.circle)
                     : null,
                 child: Text(
                   // The first of a month also says the month, as the design
@@ -381,9 +381,7 @@ class _Cell extends StatelessWidget {
                   style:
                       (day.day == 1 ? HiCoachText.caption : HiCoachText.label)
                           .copyWith(
-                            color: isToday
-                                ? c.paper
-                                : (holiday ? c.grey : c.ink),
+                            color: holiday && !isToday ? c.grey : c.ink,
                             fontWeight: FontWeight.w600,
                           ),
                 ),
@@ -510,7 +508,7 @@ class _DateAndTime extends StatelessWidget {
             Text(date!, style: HiCoachText.caption.copyWith(color: c.grey)),
           Text(
             time,
-            style: HiCoachText.bodyStrong.copyWith(
+            style: HiCoachText.startTime.copyWith(
               color: muted ? c.grey : c.ink,
             ),
           ),

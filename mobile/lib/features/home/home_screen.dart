@@ -13,7 +13,6 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
-import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/models/lesson_card.dart';
@@ -90,10 +89,14 @@ class HomeScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: c.paper,
+      backgroundColor: c.paper2,
       body: Column(
         children: [
-          _Header(summary: summary, now: now),
+          _Header(
+            summary: summary,
+            now: now,
+            joined: summary != null && _MoneyBand.shows(summary),
+          ),
           Expanded(
             child: RefreshIndicator(
               color: c.emerald700,
@@ -116,10 +119,18 @@ class HomeScreen extends ConsumerWidget {
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 
 class _Header extends StatelessWidget {
-  const _Header({required this.summary, required this.now});
+  const _Header({
+    required this.summary,
+    required this.now,
+    required this.joined,
+  });
 
   final HomeSummary? summary;
   final DateTime now;
+
+  /// The money band carries on below it, so the bottom is square and the
+  /// band rounds off the dark area instead.
+  final bool joined;
 
   @override
   Widget build(BuildContext context) {
@@ -139,9 +150,11 @@ class _Header extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: c.ink,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(HiCoachShape.radiusLg),
-        ),
+        borderRadius: joined
+            ? null
+            : const BorderRadius.vertical(
+                bottom: Radius.circular(HiCoachShape.radiusLg),
+              ),
       ),
       child: Row(
         children: [
@@ -265,45 +278,38 @@ class _HomeBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = summary;
     final neverEarned = s.earnedCents == null;
-    final best = s.bestMonthCents;
-    final showMonth = s.earnedCents != null && best != null && best > 0;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        HiCoachShape.space12,
-        HiCoachShape.space20,
-        HiCoachShape.space20,
-      ),
+      padding: EdgeInsets.zero,
       children: [
-        _Today(lessons: s.lessons, nextLesson: s.nextLesson),
-        const SizedBox(height: HiCoachShape.space12),
-        _Section(
-          title: 'Money coming in',
+        if (_MoneyBand.shows(s)) _MoneyBand(summary: s, now: now),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            HiCoachShape.space20,
+            HiCoachShape.space20,
+            HiCoachShape.space20,
+            HiCoachShape.space20,
+          ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (neverEarned)
-                HcEmptyStateCard(
-                  row: true,
-                  title: 'Invite a student',
-                  text: 'Money from lessons shows here.',
-                  actionLabel: 'Invite',
-                  onAction: () => context.go(Routes.inviteFrom(0)),
+              _Today(lessons: s.lessons, nextLesson: s.nextLesson, now: now),
+              if (neverEarned) ...[
+                const SizedBox(height: HiCoachShape.space20),
+                _Section(
+                  title: 'Money coming in',
+                  child: HcEmptyStateCard(
+                    row: true,
+                    title: 'Invite a student',
+                    text: 'Money from lessons shows here.',
+                    actionLabel: 'Invite',
+                    onAction: () => context.go(Routes.inviteFrom(0)),
+                  ),
                 ),
-              if (neverEarned && s.walletCents > 0)
-                const SizedBox(height: HiCoachShape.space8),
-              if (!neverEarned || s.walletCents > 0)
-                _Money(summary: s, now: now),
+              ],
             ],
           ),
         ),
-        if (showMonth) ...[
-          const SizedBox(height: HiCoachShape.space12),
-          _Section(
-            title: 'On your way',
-            child: HcList(children: [_MonthMilestone(summary: s)]),
-          ),
-        ],
       ],
     );
   }
@@ -327,15 +333,33 @@ class _Section extends StatelessWidget {
 }
 
 class _Today extends StatelessWidget {
-  const _Today({required this.lessons, required this.nextLesson});
+  const _Today({
+    required this.lessons,
+    required this.nextLesson,
+    required this.now,
+  });
 
   final List<LessonCard> lessons;
   final LessonCard? nextLesson;
+  final DateTime now;
+
+  /// The first of today's lessons that has not ended and is still on.
+  int? get _nextIndex {
+    for (var i = 0; i < lessons.length; i++) {
+      final l = lessons[i];
+      final on =
+          l.status == LessonStatus.confirmed ||
+          l.status == LessonStatus.waitingForStudent;
+      if (on && l.endsAt.isAfter(now)) return i;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final next = nextLesson;
+    final nextIndex = _nextIndex;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -366,6 +390,7 @@ class _Today extends StatelessWidget {
           const SizedBox(height: HiCoachShape.space8),
           HcLessonCard(
             lesson: next,
+            next: true,
             onTap: () => context.push(Routes.lesson(next.id)),
           ),
         ] else if (lessons.isEmpty)
@@ -382,6 +407,7 @@ class _Today extends StatelessWidget {
             if (i > 0) const SizedBox(height: HiCoachShape.space8),
             HcLessonCard(
               lesson: lessons[i],
+              next: i == nextIndex,
               onTap: () => context.push(Routes.lesson(lessons[i].id)),
             ),
           ],
@@ -390,11 +416,19 @@ class _Today extends StatelessWidget {
   }
 }
 
-class _Money extends StatelessWidget {
-  const _Money({required this.summary, required this.now});
+/// The month's money on Ink, carrying on from the header (docs/brand.md,
+/// "One dark area per screen"): month to date in big Emerald 400 numbers, the
+/// wallet, how the month compares with the best one, and when to withdraw.
+class _MoneyBand extends StatelessWidget {
+  const _MoneyBand({required this.summary, required this.now});
 
   final HomeSummary summary;
   final DateTime now;
+
+  /// Shown once the coach has earned something or has money in the wallet;
+  /// before that, Home shows "Invite a student" instead.
+  static bool shows(HomeSummary s) =>
+      s.earnedCents != null || s.walletCents > 0;
 
   /// "Withdraw by 11:59 pm tonight to be paid Sun 13 Dec", or with the day
   /// ("... 11:59 pm Sat 19 Dec to be paid Sun 20 Dec") when it is not today.
@@ -412,57 +446,74 @@ class _Money extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final earned = summary.earnedCents;
+    final best = summary.bestMonthCents;
+    final showMonth = earned != null && best != null && best > 0;
+    final wallet = SgFormat.money(summary.walletCents);
     return Container(
       width: double.infinity,
-      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        HiCoachShape.space4,
+        HiCoachShape.space20,
+        HiCoachShape.space20,
+      ),
       decoration: BoxDecoration(
-        color: c.paper,
-        border: Border.all(color: c.line),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        color: c.ink,
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(HiCoachShape.radiusLg),
+        ),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (earned != null)
-                  Expanded(
-                    child: _Figure(
-                      label: 'Month to date',
-                      cents: earned,
-                      caption: summary.bookedCents > 0
-                          ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
-                          : null,
-                    ),
-                  ),
-                Expanded(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: earned == null
-                          ? null
-                          : Border(left: BorderSide(color: c.line)),
-                    ),
-                    child: _Figure(label: 'Wallet', cents: summary.walletCents),
-                  ),
-                ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: earned != null
+                    ? _Figure(
+                        label: 'Month to date',
+                        amount: SgFormat.money(earned),
+                        big: true,
+                        caption: summary.bookedCents > 0
+                            ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
+                            : null,
+                      )
+                    : _Figure(label: 'Wallet', amount: wallet, big: true),
+              ),
+              if (earned != null) ...[
+                const SizedBox(width: HiCoachShape.space16),
+                _Figure(label: 'Wallet', amount: wallet, alignEnd: true),
               ],
-            ),
+            ],
           ),
+          if (showMonth) ...[
+            const SizedBox(height: HiCoachShape.space16),
+            _MonthBar(
+              title: '${summary.monthName} to date',
+              sub:
+                  '${SgFormat.money(earned)} of your best month, '
+                  '${SgFormat.money(best)}',
+              progress: earned / best,
+            ),
+          ],
+          const SizedBox(height: HiCoachShape.space16),
           Container(
             padding: const EdgeInsets.only(
               left: HiCoachShape.space16,
               right: HiCoachShape.space4,
             ),
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: c.line)),
+              color: c.ink2,
+              border: Border.all(color: c.lineDark),
+              borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
             ),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     _withdrawLine,
-                    style: HiCoachText.caption.copyWith(color: c.grey),
+                    style: HiCoachText.caption.copyWith(color: c.greyOnDark),
                   ),
                 ),
                 const SizedBox(width: HiCoachShape.space8),
@@ -470,6 +521,7 @@ class _Money extends StatelessWidget {
                 TextButton(
                   onPressed: () {},
                   style: TextButton.styleFrom(
+                    foregroundColor: c.emerald400,
                     padding: const EdgeInsets.symmetric(
                       horizontal: HiCoachShape.space12,
                       vertical: 10,
@@ -488,56 +540,100 @@ class _Money extends StatelessWidget {
   }
 }
 
+/// A label and an amount on Ink. [big] is the screen's lead number: Sora 34
+/// in Emerald 400.
 class _Figure extends StatelessWidget {
-  const _Figure({required this.label, required this.cents, this.caption});
+  const _Figure({
+    required this.label,
+    required this.amount,
+    this.caption,
+    this.big = false,
+    this.alignEnd = false,
+  });
 
   final String label;
-  final int cents;
+  final String amount;
   final String? caption;
+  final bool big;
+  final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: HiCoachShape.space16,
-        vertical: HiCoachShape.space12,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: HiCoachText.label.copyWith(color: c.grey)),
+    return Column(
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        Text(label, style: HiCoachText.label.copyWith(color: c.greyOnDark)),
+        const SizedBox(height: 2),
+        Text(
+          amount,
+          style: big
+              ? HiCoachText.displayLarge.copyWith(color: c.emerald400)
+              : HiCoachText.price.copyWith(color: c.paper),
+        ),
+        if (caption != null) ...[
           const SizedBox(height: 2),
           Text(
-            SgFormat.money(cents),
-            style: HiCoachText.title1.copyWith(color: c.ink),
+            caption!,
+            style: HiCoachText.caption.copyWith(color: c.greyOnDark),
           ),
-          if (caption != null)
-            Text(caption!, style: HiCoachText.caption.copyWith(color: c.grey)),
         ],
-      ),
+      ],
     );
   }
 }
 
-/// "December to date", against the best month. Only built when both figures
-/// exist and the best month is more than zero.
-class _MonthMilestone extends StatelessWidget {
-  const _MonthMilestone({required this.summary});
+/// "December to date" against the best month, as words and a bar on Ink.
+/// Only built when both figures exist and the best month is more than zero.
+class _MonthBar extends StatelessWidget {
+  const _MonthBar({
+    required this.title,
+    required this.sub,
+    required this.progress,
+  });
 
-  final HomeSummary summary;
+  final String title;
+  final String sub;
+  final double progress;
 
   @override
   Widget build(BuildContext context) {
-    final earned = summary.earnedCents!;
-    final best = summary.bestMonthCents!;
-    return HcMilestoneRow(
-      icon: Icons.trending_up,
-      title: '${summary.monthName} to date',
-      sub:
-          '${SgFormat.money(earned)} of your best month, '
-          '${SgFormat.money(best)}',
-      progress: earned / best,
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: HiCoachText.label.copyWith(color: c.paper)),
+          const SizedBox(height: 2),
+          Text(sub, style: HiCoachText.caption.copyWith(color: c.greyOnDark)),
+          const SizedBox(height: HiCoachShape.space8),
+          ExcludeSemantics(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
+              child: Container(
+                height: 6,
+                color: c.lineDark,
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  key: const ValueKey('milestone-bar-fill'),
+                  widthFactor: progress.clamp(0.0, 1.0),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: c.emerald500,
+                      borderRadius: BorderRadius.circular(
+                        HiCoachShape.radiusPill,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

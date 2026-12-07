@@ -35,11 +35,24 @@ class HcSeriesMark extends StatelessWidget {
 /// One lesson at a glance (design/system/project/components/LessonCard):
 /// time, who, place, the coach's private note, status and series mark.
 /// Taller at larger text sizes; nothing is cut off.
+///
+/// The time sits in a coloured block (docs/brand.md, "Colour means now or
+/// yes"): Emerald 500 for the [next] lesson, Emerald 50 for a confirmed one,
+/// Paper 2 for anything still waiting, done or cancelled.
 class HcLessonCard extends StatelessWidget {
-  const HcLessonCard({super.key, required this.lesson, this.onTap});
+  const HcLessonCard({
+    super.key,
+    required this.lesson,
+    this.onTap,
+    this.next = false,
+  });
 
   final LessonCard lesson;
   final VoidCallback? onTap;
+
+  /// The coach's next lesson: its time block is solid Emerald 500 with
+  /// "Next" above the time.
+  final bool next;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +60,17 @@ class HcLessonCard extends StatelessWidget {
     final start = SgFormat.toSingapore(lesson.startsAt);
     final note = lesson.privateNote?.split('\n').first.trim();
     final place = lesson.locationName;
+    final confirmed =
+        lesson.status == LessonStatus.confirmed && lesson.reschedule == null;
+    final over =
+        lesson.status == LessonStatus.completed ||
+        lesson.status == LessonStatus.cancelled ||
+        lesson.status == LessonStatus.declined;
+    final (blockFill, timeColor, lengthColor) = next
+        ? (c.emerald500, c.ink, c.ink)
+        : confirmed
+        ? (c.emerald50, c.emerald800, c.emerald800)
+        : (c.paper2, over ? c.grey : c.ink, c.grey);
 
     return HcPressable(
       onTap: onTap,
@@ -55,95 +79,88 @@ class HcLessonCard extends StatelessWidget {
         button: onTap != null,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(HiCoachShape.space16),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: pressed ? c.emerald50 : c.paper,
             border: Border.all(color: pressed ? c.emerald600 : c.line),
             borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      constraints: const BoxConstraints(minWidth: 76),
-                      padding: const EdgeInsets.only(
-                        right: HiCoachShape.space16,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  key: const ValueKey('lesson-time-block'),
+                  constraints: const BoxConstraints(minWidth: 84),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: HiCoachShape.space12,
+                    vertical: HiCoachShape.space16,
+                  ),
+                  color: blockFill,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (next)
+                        Text(
+                          'NEXT',
+                          style: HiCoachText.eyebrow.copyWith(color: c.ink),
+                        ),
+                      Text(
+                        SgFormat.time(start),
+                        style: HiCoachText.startTime.copyWith(color: timeColor),
                       ),
-                      decoration: BoxDecoration(
-                        border: Border(right: BorderSide(color: c.line)),
+                      const SizedBox(height: 2),
+                      Text(
+                        SgFormat.length(lesson.duration),
+                        style: HiCoachText.caption.copyWith(color: lengthColor),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            SgFormat.time(start),
-                            style: HiCoachText.startTime.copyWith(color: c.ink),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(HiCoachShape.space16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          lesson.whoLabel,
+                          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                        ),
+                        if (place != null)
+                          _IconLine(
+                            icon: Icons.place_outlined,
+                            text: place,
+                            textColor: c.grey,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            SgFormat.length(lesson.duration),
-                            style: HiCoachText.caption.copyWith(color: c.grey),
+                        if (note != null && note.isNotEmpty)
+                          Semantics(
+                            container: true,
+                            label: 'Private note: $note',
+                            excludeSemantics: true,
+                            child: _IconLine(
+                              icon: Icons.lock_outline,
+                              text: note,
+                              textColor: c.ink,
+                            ),
                           ),
-                        ],
-                      ),
+                        const SizedBox(height: HiCoachShape.space12),
+                        Wrap(
+                          spacing: HiCoachShape.space12,
+                          runSpacing: HiCoachShape.space8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            HcStatusChip.forLesson(lesson),
+                            if (lesson.series != null)
+                              HcSeriesMark(weekday: lesson.series!.weekday),
+                          ],
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: HiCoachShape.space16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            lesson.whoLabel,
-                            style: HiCoachText.bodyStrong.copyWith(
-                              color: c.ink,
-                            ),
-                          ),
-                          if (place != null)
-                            _IconLine(
-                              icon: Icons.place_outlined,
-                              text: place,
-                              textColor: c.grey,
-                            ),
-                          if (note != null && note.isNotEmpty)
-                            Semantics(
-                              container: true,
-                              label: 'Private note: $note',
-                              excludeSemantics: true,
-                              child: _IconLine(
-                                icon: Icons.lock_outline,
-                                text: note,
-                                textColor: c.ink,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(top: HiCoachShape.space12),
-                padding: const EdgeInsets.only(top: HiCoachShape.space12),
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: c.line)),
-                ),
-                child: Wrap(
-                  spacing: HiCoachShape.space12,
-                  runSpacing: HiCoachShape.space8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    HcStatusChip.forLesson(lesson),
-                    if (lesson.series != null)
-                      HcSeriesMark(weekday: lesson.series!.weekday),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

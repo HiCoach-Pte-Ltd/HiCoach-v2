@@ -26,6 +26,7 @@ class HcSegmentedControl extends StatelessWidget {
     required this.segments,
     required this.selectedIndex,
     required this.onChanged,
+    this.onDark = false,
   }) : assert(segments.length >= 2 && segments.length <= 4),
        assert(selectedIndex >= 0 && selectedIndex < segments.length);
 
@@ -33,14 +34,17 @@ class HcSegmentedControl extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onChanged;
 
+  /// Drawn on Ink: an Ink 2 track, the picked segment in Paper.
+  final bool onDark;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.all(HiCoachShape.space4),
       decoration: BoxDecoration(
-        color: c.paper2,
-        border: Border.all(color: c.line),
+        color: onDark ? c.ink2 : c.paper2,
+        border: Border.all(color: onDark ? c.lineDark : c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),
       child: Row(
@@ -52,6 +56,7 @@ class HcSegmentedControl extends StatelessWidget {
                 key: ValueKey('hc-segment-$i'),
                 segment: segments[i],
                 selected: i == selectedIndex,
+                onDark: onDark,
                 onTap: segments[i].enabled ? () => onChanged(i) : null,
               ),
             ),
@@ -67,16 +72,19 @@ class _Segment extends StatelessWidget {
     required this.segment,
     required this.selected,
     required this.onTap,
+    this.onDark = false,
   });
 
   final HcSegment segment;
   final bool selected;
+  final bool onDark;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusSm);
+    final track = onDark ? c.ink2 : c.paper2;
     return Semantics(
       role: SemanticsRole.tab,
       selected: selected,
@@ -96,9 +104,11 @@ class _Segment extends StatelessWidget {
           ),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: pressed ? c.emerald50 : (selected ? c.paper : c.paper2),
+            color: pressed ? c.emerald50 : (selected ? c.paper : track),
             border: Border.all(
-              color: pressed ? c.emerald600 : (selected ? c.line : c.paper2),
+              color: pressed
+                  ? c.emerald600
+                  : (selected ? (onDark ? c.paper : c.line) : track),
             ),
             borderRadius: radius,
           ),
@@ -119,7 +129,9 @@ class _Segment extends StatelessWidget {
                   style: HiCoachText.label.copyWith(
                     color: !segment.enabled
                         ? c.grey2
-                        : (selected || pressed ? c.ink : c.grey),
+                        : (selected || pressed
+                              ? c.ink
+                              : (onDark ? c.greyOnDark : c.grey)),
                     fontWeight: FontWeight.w600,
                   ),
                 ),

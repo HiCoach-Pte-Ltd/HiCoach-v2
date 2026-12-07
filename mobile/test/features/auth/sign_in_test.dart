@@ -40,9 +40,10 @@ void main() {
     final app = TestApp(reply: (_) => errorReply(401, 'unauthorized'));
     await app.pump(t);
     for (final s in [
-      'Coach more.',
-      'Chase less.',
-      'Your lessons, students and payments in one place.',
+      'Your lessons.',
+      'Your business.',
+      'Full control.',
+      'Book more lessons, get paid for every one, and grow what you earn.',
       'Sign in or create an account',
       'New to HiCoach? Start with Google or Apple.',
       'Continue with Google',

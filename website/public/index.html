@@ -60,6 +60,34 @@
 @media (max-width: 639px) { .hero__grid { row-gap: var(--s-5); } }
 /* 1024-1279 the kit turns the triptych into a split for its collage; the phones take the collage's place */
 @media (min-width: 1024px) and (max-width: 1279px) { .hero--triptych .hero-phones { grid-column: 6 / span 7; grid-row: 1 / span 3; align-self: center; } }
+
+/* ---- the hero's business cards (assets/js/hero-cards.js; docs/brand.md, "The website") */
+.biz { position: absolute; z-index: 3; display: grid; gap: 8px; text-align: left;
+       left: 50%; bottom: 5%; width: min(260px, 82%); translate: -50% 0; }
+.biz__card { grid-area: 1 / 1; display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+             background: var(--hc-paper); border: 1px solid var(--hc-line); border-radius: 16px;
+             box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 14px 30px -20px rgb(0 0 0 / .25);
+             font-size: 13px; line-height: 1.35; color: var(--hc-grey);
+             transition: opacity .45s var(--ease, ease), transform .45s var(--ease, ease); }
+.biz__card b { display: block; font-weight: 600; color: var(--hc-ink); }
+.biz__icon { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+             background: var(--emerald-50); color: var(--emerald-700); }
+.biz__icon svg { width: 18px; height: 18px; }
+.biz__card--month { display: block; background: var(--hc-ink); border-color: var(--hc-line-dark); color: var(--hc-grey-on-dark); }
+.biz__card--month b { color: var(--hc-paper); font-weight: 500; }
+.biz__total { display: block; margin: 2px 0; font: 700 28px/1.1 var(--font-display); letter-spacing: -0.02em;
+              color: var(--emerald-400); font-variant-numeric: tabular-nums; }
+.biz__note { font-size: 12px; }
+/* narrower screens: one card at a time in one place, ending on the month */
+.biz:not(.is-playing) .biz__card:not(.biz__card--month) { opacity: 0; }
+.biz.is-playing .biz__card:not(.is-on) { opacity: 0; transform: translateY(10px); }
+/* 1280 and wider: all four stacked in the right column, above "Get the app" */
+@media (min-width: 1280px) {
+  .biz { left: calc(100% + var(--gutter)); bottom: calc(50% + 44px); translate: none;
+         width: min(280px, calc(50% - var(--gutter) / 2)); }
+  .biz__card { grid-area: auto; }
+  .biz:not(.is-playing) .biz__card:not(.biz__card--month) { opacity: 1; }
+}
 </style>
 </head>
 <body>
@@ -141,6 +169,12 @@
         <div class="device device--side device--left"><div class="device__screen"><img src="/assets/screens/coach-profile.webp?v=8350ef0a9c" alt="A coach's own profile in HiCoach: rating, lessons taught, earnings and availability" width="750" height="2375" loading="lazy" decoding="async" data-screen="coach-profile"></div></div>
         <div class="device device--front"><div class="device__screen"><img class="is-dark-top" src="/assets/screens/coach-home.webp?v=07e3ed8e82" alt="HiCoach coach home: this month's earnings, upcoming lessons and two lesson requests" width="750" height="2292" decoding="async" data-screen="coach-home"></div></div>
         <div class="device device--side device--right"><div class="device__screen"><img class="is-dark-top" src="/assets/screens/coach-schedule.webp?v=52bf775338" alt="The coach's schedule: this week's upcoming lessons, day by day" width="750" height="1521" loading="lazy" decoding="async" data-screen="coach-schedule"></div></div>
+        <div class="biz" role="img" aria-label="An example week in HiCoach: a lesson request from Priya, the lesson booked and added to the calendar, S$80 paid by Marcus after his lesson, and S$3,140 so far this month. Example figures.">
+          <div class="biz__card" aria-hidden="true"><span class="biz__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><span><b>New lesson request</b>Priya · Sat 9:00 am</span></div>
+          <div class="biz__card" aria-hidden="true"><span class="biz__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span><span><b>Booked</b>Added to your calendar</span></div>
+          <div class="biz__card" aria-hidden="true"><span class="biz__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span><span><b>Paid after the lesson</b>S$80 from Marcus</span></div>
+          <div class="biz__card biz__card--month" aria-hidden="true"><b>This month</b><span class="biz__total" data-count-to="3140">S$3,140</span><span class="biz__note">Example figures</span></div>
+        </div>
       </div>
       <div class="span-3 start-10 hero__cta"><a class="btn btn--primary" href="/get">Get the app</a></div>
     </div></div>
@@ -400,6 +434,7 @@
 <script type="module" src="/assets/kit/motion/motion.js?v=e4453f1ac9"></script>
 <script type="module" src="/assets/kit/layout/layout.js?v=46c9d12b66"></script>
 <script src="/assets/js/screens-scroll.js?v=c9a7a6da7c" defer></script>
+<script src="/assets/js/hero-cards.js?v=0e892ea900" defer></script>
 <script src="/assets/js/nav.js?v=a3d17e3e89" defer></script>
 </body>
 </html>
