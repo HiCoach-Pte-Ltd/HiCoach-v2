@@ -12,7 +12,7 @@ come up.
 | G2 | The link page `/g/CODE`: a student reads the class, signs in and joins (themself, or a parent for one or more children); the class holds the coach's time once one student has confirmed; the coach is told | A student can join a class on the test site without paying |
 | G3 | The app: New lesson starts with "Lesson" or "Group class", the class form, the share sheet, classes in Schedule and Home, a class details screen | A coach can create and share a class from the phone and the desktop web app |
 | G4 | Weekly repeating classes: one link, "Every week" or "Just this week" for the student | A weekly class makes its weeks like a series does |
-| G5 | "Needs at least N students": the check the night before that cancels a class too small to run; a settings screen for the coach's usual rates by class size | The job runs and both are tested |
+| G5 | A student leaves a class, the coach cancels one, and a coach's holiday over a class. "Needs at least N students": the check the night before that cancels a class too small to run; a settings screen for the coach's usual rates by class size | The job runs and both are tested |
 | G6 | A student starts a class: when booking a time they choose a class size up to the coach's largest, then share the booking as a link for friends to join. Needs the booking page where students pick a time (slice 7) and G5's usual rates | A student can book a class of 4 and a friend can join it |
 
 Later, with their own slices: paying to join (slice 4), monthly subscriptions, late-cancel, no-show and

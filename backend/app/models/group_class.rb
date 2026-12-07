@@ -8,11 +8,15 @@ class GroupClass < ApplicationRecord
 
   # How many students a class can take.
   CAPACITIES = (2..30)
-  STATUSES = %w[open cancelled].freeze
+  # open: can be joined until it starts. taken: another booking took its time before anyone joined.
+  STATUSES = %w[open taken cancelled].freeze
 
   belongs_to :coach_profile
   belongs_to :sport
   has_many :places, class_name: "GroupClassPlace", dependent: :destroy
+
+  # The classes that hold their coach's time: open, with at least one student in.
+  scope :holding_time, -> { where(status: "open").where(id: GroupClassPlace.confirmed.select(:group_class_id)) }
 
   validates :starts_at, :ends_at, :location_name, presence: true
   validates :capacity, inclusion: { in: CAPACITIES }

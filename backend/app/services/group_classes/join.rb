@@ -1,0 +1,103 @@
+module GroupClasses
+  # A student joins a group class on its page (spec, "Group classes", answers of 8 Dec 2026). Until
+  # payments are built (slice 4) nothing is paid.
+  #
+  # - Anyone with the link can join while there is space. The account joins for itself, for one or
+  #   more children (a parent takes a place for each child who joins), or both; each learner has one
+  #   place. A child is found by name among the account's children, or added to them.
+  # - The first student to join takes the coach's time for the class: every request waiting for that
+  #   time is declined and a lesson link there closes (Requests::DeclineCompeting), as when a lesson
+  #   is confirmed. If the time has been taken meanwhile (a confirmed lesson, a series' held week, a
+  #   holiday or another class), the class closes as taken instead and the coach is told (class_taken).
+  # - Each learner joins the coach's students, and the coach is told (class_joined).
+  class Join
+    NAME_MAX = LessonLinks::Confirm::NAME_MAX
+
+    Result = Data.define(:status, :learners)
+
+    def initialize(group_class, user, now:, myself: false, child_names: [])
+      @class = group_class
+      @user = user
+      @now = now
+      @myself = ActiveModel::Type::Boolean.new.cast(myself) || false
+      @child_names = Array(child_names).map { _1.to_s.strip }.compact_blank.uniq(&:downcase)
+      @coach = group_class.coach_profile
+    end
+
+    # Result status :joined (learners: those who took a place now) or :taken. Raises Requests::Refused
+    # (class_closed, class_who, class_name, class_full).
+    def call
+      CoachLock.with(@coach) do
+        @class.reload
+        refuse("class_closed") unless Page.open?(@class, @now)
+        refuse("class_who") unless @myself || @child_names.any?
+        refuse("class_name") if @child_names.any? { _1.length > NAME_MAX }
+        in_class = @class.places.confirmed.pluck(:learner_id)
+        next taken if in_class.empty? && !free?
+
+        fresh = wanted_learners.reject { in_class.include?(_1.id) }
+        refuse("class_full") if fresh.size > @class.capacity - in_class.size
+        fresh.each { take_place(_1) }
+        hold_time if in_class.empty?
+        tell_coach(fresh, in_class.size + fresh.size) if fresh.any?
+        Result.new(status: :joined, learners: fresh)
+      end
+    end
+
+    private
+
+    def free?
+      Requests::TimeCheck.refuse_unless_free!(@coach, @class.starts_at, @class.ends_at, except_class: @class)
+      true
+    rescue Requests::Refused
+      false
+    end
+
+    def taken
+      @class.update!(status: "taken")
+      Notify.record(user: @coach.user, kind: "class_taken", data: class_data)
+      Result.new(status: :taken, learners: [])
+    end
+
+    # The account's own learner, then each child named.
+    def wanted_learners
+      own = Learner.find_by(user: @user) || Learner.create!(user: @user, name: @user.name) if @myself
+      [ own, *@child_names.map { child_named(_1) } ].compact
+    end
+
+    # The account's child of that name (any case): one it is the parent of, or already pays a coach
+    # for. Else a new child of the account.
+    def child_named(name)
+      ids = GuardianLink.where(parent_id: @user.id).pluck(:learner_id) | CoachStudent.where(payer_id: @user.id).pluck(:learner_id)
+      child = Learner.where(id: ids, user_id: nil).order(:created_at).find { _1.name.casecmp?(name) } || Learner.create!(name: name)
+      GuardianLink.find_or_create_by!(parent: @user, learner: child)
+      child
+    end
+
+    def take_place(learner)
+      @class.places.find_or_initialize_by(learner: learner).update!(payer: @user, status: "confirmed")
+      CoachStudent.find_or_create_by!(coach_profile: @coach, payer: @user, learner: learner) do |pair|
+        pair.joined_on = @now.in_time_zone.to_date
+      end
+      @user.update!(roles: @user.roles | [ learner.user_id == @user.id ? "student" : "parent" ])
+    end
+
+    def hold_time
+      Requests::DeclineCompeting.call(@coach, starts_at: @class.starts_at, ends_at: @class.ends_at, except: [], now: @now)
+    end
+
+    def tell_coach(learners, joined)
+      Notify.record(user: @coach.user, kind: "class_joined",
+                    data: class_data.merge(learner_names: learners.map(&:name), payer_name: @user.name, joined: joined,
+                                           capacity: @class.capacity))
+    end
+
+    def class_data
+      { group_class_id: @class.id, title: @class.shown_title, starts_at: @class.starts_at.in_time_zone.iso8601 }
+    end
+
+    def refuse(code)
+      raise Requests::Refused.new(code, Copy.refusal(code))
+    end
+  end
+end

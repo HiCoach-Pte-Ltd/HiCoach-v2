@@ -42,6 +42,18 @@ module Series
       assert_equal "confirmed", one_off.reload.status
     end
 
+    test "a group class takes the week once a student has joined it, not before" do
+      classes = [ "2027-01-04", "2027-01-11" ].map do |day|
+        GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("#{day} 18:30"),
+                           ends_at: t("#{day} 20:00"), location_name: "Kallang Tennis Centre", capacity: 2,
+                           rates: { "1" => 8000, "2" => 6000 })
+      end
+      GroupClassPlace.create!(group_class: classes.last, learner: learners(:marcus), payer: users(:marcus))
+      made = Extend.new(ravi, now: t("2026-12-15 03:17")).call
+      assert_equal [ t("2027-01-04 19:00") ], made.map(&:starts_at)
+      assert SeriesWeek.exists?(usual_starts_at: t("2027-01-11 19:00"), status: "skipped", reason: "taken")
+    end
+
     test "a lesson waiting for the student takes the week too; a request waiting for the coach does not" do
       create_confirmed(learner: :marcus, starts_at: t("2027-01-04 19:30"), ends_at: t("2027-01-04 20:30"), status: "waiting_for_student")
       create_confirmed(learner: :priya, starts_at: t("2027-01-11 19:00"), ends_at: t("2027-01-11 20:00"), status: "waiting_for_coach")
