@@ -22,13 +22,13 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except the i
 | Slice 1: foundations, sign-in, Home, Schedule | Merged (pull request #28) |
 | Forgotten password | Built on the branch `claude/affectionate-lovelace-kwxnkb`, not merged |
 | Slice 2: coach journeys, backend and app screens (all 22 tasks) | Merged on 7 Dec (pull requests #30 and #29). Nobody has tapped through it on a phone yet |
-| Joshua's 7 Dec answers, built into slice 2 | Built on the branch `feature/slice-2-7dec-answers`, in pull request #32, waiting for Joshua to merge (slice 2 handover, section 11) |
+| Joshua's 7 Dec answers, built into slice 2 | Merged on 7 Dec (pull request #32; slice 2 handover, section 11). Nobody has tapped through it on a phone yet |
 | Everything below slice 2 | Not planned |
 
 ## Next, in order (Decided 7 Dec 2026)
 
-1. **Build Joshua's 7 Dec answers into slice 2's code.** Done on the branch
-   `feature/slice-2-7dec-answers`, waiting for Joshua to merge (the list is under Slice 2 below; what
+1. **Build Joshua's 7 Dec answers into slice 2's code.** Done and merged on 7 Dec (pull request
+   #32; the list is under Slice 2 below; what
    was built is in the slice 2 handover, section 11). Still to build from that day: editing or
    removing a coach holiday, and a reschedule request that offers several times. Slice 2's wording
    list (slice 2 handover, sections 6.2 and 11.3) waits until Joshua can see the screens on a phone.
@@ -72,8 +72,8 @@ one lesson or changing a series; suggested other times; the coach cancelling; wa
 partial; the coach reporting weather; a coach holiday; penalty points recorded; notifications
 recorded but not sent; money and credit decisions recorded but not carried out.
 
-Follow-ups that belong with it: the 7 Dec answers, built on `feature/slice-2-7dec-answers` and waiting
-to be merged (early cancellation is free; a free lesson gives no
+Follow-ups that belong with it: the 7 Dec answers, merged on 7 Dec in pull request #32
+(early cancellation is free; a free lesson gives no
 credit; a clashing series is accepted with its clashing weeks skipped; a lapsed reschedule tells the
 side that asked; withdrawing an unaccepted link; weather for one lesson only, within 2 hours; a typed
 reason for "Other"; one notification for "all later"; the long-holiday warning; overlap with a
