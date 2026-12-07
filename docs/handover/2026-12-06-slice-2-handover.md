@@ -7,8 +7,8 @@ detail. Everything below was true at about 3:00 am Singapore time on Mon 7 Dec 2
 ## 0. Start here
 
 **Update, later on 7 Dec 2026:** slice 2 is merged into `main` (pull requests #30 and #29), Joshua
-answered the open questions in section 6.1, and those answers are built on the branch
-`feature/slice-2-7dec-answers`. Read section 11 for what changed; where it disagrees with an earlier
+answered the open questions in section 6.1, and those answers are built and merged too
+(pull request #32). Read section 11 for what changed; where it disagrees with an earlier
 section, section 11 is right. Steps 1 and 4 below are done.
 
 1. `git fetch && git checkout feature/slice-2-coach-journeys`. Slice 1 (pull request #28) is merged
@@ -425,7 +425,7 @@ This slice decides and records; these slices make it real:
   waive, weather), `mobile/lib/features/schedule/` (Requests), `mobile/lib/features/holiday/`, and shared
   widgets in `mobile/lib/core/widgets/`.
 
-## 11. The 7 Dec answers, built (branch `feature/slice-2-7dec-answers`)
+## 11. The 7 Dec answers, built (merged 7 Dec, pull request #32)
 
 Joshua answered section 6.1 on 7 Dec 2026 (recorded in `docs/requirements.md`, "Slice 2's open
 questions" and "Early cancellation is free"). This section says what was built for each answer.
@@ -492,6 +492,6 @@ cancellations gain a `note` column (migration `20261207000001`).
 ### 11.4 Still open for Joshua
 
 - Joshua's "confirmed" on 7 Dec covered two readings: weather only within 2 hours of the lesson, and "no
-  card charge" including the distance surcharge. It was not clear whether it also confirmed Airwallex's
-  price of 2.9% + S$0.50, so that stays open (`docs/requirements.md`, Open decisions, item 2). It matters
-  only when payments are built.
+  card charge" including the distance surcharge. It did not confirm Airwallex's price of 2.9% + S$0.50:
+  Joshua said the same day that this is not confirmed yet, so it stays open (`docs/requirements.md`, Open
+  decisions, item 2). It matters only when payments are built.
