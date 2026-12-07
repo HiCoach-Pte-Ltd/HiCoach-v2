@@ -23,7 +23,10 @@ enum _Show { requests, upcoming, completed, cancelled }
 /// waiting, and the Completed and Cancelled lists
 /// (design/canvas/project/Schedule-week, Schedule-day and Requests).
 class ScheduleScreen extends ConsumerStatefulWidget {
-  const ScheduleScreen({super.key});
+  const ScheduleScreen({super.key, this.showRequests = false});
+
+  /// Open on Requests instead of the upcoming lessons.
+  final bool showRequests;
 
   @override
   ConsumerState<ScheduleScreen> createState() => _ScheduleScreenState();
@@ -31,7 +34,7 @@ class ScheduleScreen extends ConsumerStatefulWidget {
 
 class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   bool _dayView = false;
-  _Show _show = _Show.upcoming;
+  late _Show _show = widget.showRequests ? _Show.requests : _Show.upcoming;
 
   /// The day Day view shows; null means today.
   DateTime? _picked;

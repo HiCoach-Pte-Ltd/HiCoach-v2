@@ -625,6 +625,11 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 - Weather step (already Decided, 5 Dec 2026, rule 11 of the plan review): a lesson keeps the step it was booked with, like its rate and window. The choices are 15, 20, 30 or 60 minutes (see Weather). Joshua added on 7 Dec 2026 a fifth choice, "Whole lesson" (Decided): when weather stops a lesson, however early, even 1 minute in, the whole lesson counts as played and no credit comes back. A weather cancellation before the lesson starts is unchanged (the lesson's length comes back as credit), and the coach can still waive.
 - Becoming a coach (Decided: confirmed by Joshua, 7 Dec 2026): a new Google or Apple login that signs in to the coach app is made a coach with a coach profile at once; the set-up path's first step, "Account", is that sign-in. Coaches are not reviewed before they can be booked; the verified badge is separate.
 
+### Requests on Home, 8 Dec 2026
+
+- The coach's Home shows the lesson requests waiting at a glance, easy to see and to answer (Decided, Joshua, 8 Dec 2026).
+- How (Recommended, built in the app): when requests wait, Home's day starts with "3 requests waiting" and the two oldest as the same cards as on Requests, with Accept and Decline, so the coach answers without leaving Home. "See all 3 requests" opens Schedule on Requests. With none waiting, Home shows nothing for them. On a computer they sit above the day's lessons.
+
 ### Group classes (Decided, 7 Dec 2026; details Open)
 
 Group lessons are bookable, not only a tag on a coach's profile, and v2 has them at launch. What Joshua decided:

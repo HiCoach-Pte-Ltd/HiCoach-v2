@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../home/home_controller.dart';
 import 'schedule_models.dart';
 
 /// The coach's four weeks (the API's default range). Dropped when the screen
@@ -43,8 +44,8 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
   }
 
   /// Accepts or declines [request]. On success the list is replaced with the
-  /// answer's, the Schedule tab badge takes the answer's count and the
-  /// schedule is read again (an accepted lesson appears in it). On an error
+  /// answer's, the Schedule tab badge takes the answer's count, and the
+  /// schedule and Home are read again (an accepted lesson appears in them). On an error
   /// the list is read again.
   /// [startsAt]: the time picked, for a reschedule request offering several.
   Future<AnswerResult> answer(
@@ -71,7 +72,9 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       if (ref.mounted) {
         state = AsyncData(result.requests);
         ref.read(requestsWaitingProvider.notifier).set(result.requestsWaiting);
-        ref.invalidate(scheduleProvider);
+        ref
+          ..invalidate(scheduleProvider)
+          ..invalidate(homeControllerProvider);
       }
       return AnswerResult.done(_said(request, accept, result));
     } on ApiError catch (e) {

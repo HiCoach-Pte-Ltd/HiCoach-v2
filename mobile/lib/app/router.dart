@@ -31,6 +31,9 @@ abstract final class Routes {
   static const holding = '/coach-setup';
   static const home = '/home';
   static const schedule = '/schedule';
+
+  /// Schedule, open on Requests (Home's "See all requests").
+  static const scheduleRequests = '/schedule?show=requests';
   static const students = '/students';
   static const messages = '/messages';
   static const wallet = '/wallet';
@@ -132,7 +135,12 @@ GoRouter buildRouter({
     ),
     GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
     GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
-    GoRoute(path: Routes.schedule, builder: (_, _) => const ScheduleScreen()),
+    GoRoute(
+      path: Routes.schedule,
+      builder: (_, state) => ScheduleScreen(
+        showRequests: state.uri.queryParameters['show'] == 'requests',
+      ),
+    ),
     GoRoute(
       path: Routes.students,
       builder: (_, _) => const ComingLaterScreen(tabIndex: 2, name: 'Students'),

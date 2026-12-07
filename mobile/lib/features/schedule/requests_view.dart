@@ -16,19 +16,52 @@ import 'schedule_controller.dart';
 import 'schedule_models.dart';
 
 /// Everything waiting for the coach's answer
-/// (design/canvas/project/Requests.dc.html). Accept and Decline answer the
-/// request; the sentence in the snackbar is the app's own wording of what the
-/// API said.
-class RequestsView extends ConsumerStatefulWidget {
+/// (design/canvas/project/Requests.dc.html).
+class RequestsView extends StatelessWidget {
   const RequestsView({super.key, required this.requests});
 
   final List<CoachRequest> requests;
 
   @override
-  ConsumerState<RequestsView> createState() => _RequestsViewState();
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        0,
+        HiCoachShape.space20,
+        HiCoachShape.space16,
+      ),
+      children: [
+        if (requests.isEmpty)
+          HcEmptyStateCard(
+            icon: Icons.inbox_outlined,
+            title: 'All caught up',
+            text: 'Share your booking page so students can ask for times.',
+            actionLabel: 'Share your booking page',
+            onAction: () => context.go(Routes.inviteFrom(1)),
+          )
+        else
+          RequestCardList(requests: requests),
+      ],
+    );
+  }
 }
 
-class _RequestsViewState extends ConsumerState<RequestsView> {
+/// Request cards with Accept and Decline, on Requests and at the top of Home.
+/// Accept and Decline answer the request; the sentence in the snackbar is the
+/// app's own wording of what the API said. [limit]: only the first so many.
+class RequestCardList extends ConsumerStatefulWidget {
+  const RequestCardList({super.key, required this.requests, this.limit});
+
+  final List<CoachRequest> requests;
+  final int? limit;
+
+  @override
+  ConsumerState<RequestCardList> createState() => _RequestCardListState();
+}
+
+class _RequestCardListState extends ConsumerState<RequestCardList> {
   /// An answer is on its way: every Accept and Decline is off until it lands,
   /// so a double tap sends once.
   bool _sending = false;
@@ -56,36 +89,24 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
 
   @override
   Widget build(BuildContext context) {
-    final requests = widget.requests;
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        0,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
-      ),
+    final limit = widget.limit;
+    final requests = limit == null
+        ? widget.requests
+        : widget.requests.take(limit).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (requests.isEmpty)
-          HcEmptyStateCard(
-            icon: Icons.inbox_outlined,
-            title: 'All caught up',
-            text: 'Share your booking page so students can ask for times.',
-            actionLabel: 'Share your booking page',
-            onAction: () => context.go(Routes.inviteFrom(1)),
-          )
-        else
-          for (var i = 0; i < requests.length; i++) ...[
-            if (i > 0) const SizedBox(height: HiCoachShape.space12),
-            _RequestCard(
-              key: ValueKey(requests[i].id),
-              request: requests[i],
-              sending: _sending,
-              picked: _picked[requests[i].id],
-              onPick: (t) => setState(() => _picked[requests[i].id] = t),
-              onAnswer: (accept) => _answer(requests[i], accept: accept),
-            ),
-          ],
+        for (var i = 0; i < requests.length; i++) ...[
+          if (i > 0) const SizedBox(height: HiCoachShape.space12),
+          _RequestCard(
+            key: ValueKey(requests[i].id),
+            request: requests[i],
+            sending: _sending,
+            picked: _picked[requests[i].id],
+            onPick: (t) => setState(() => _picked[requests[i].id] = t),
+            onAnswer: (accept) => _answer(requests[i], accept: accept),
+          ),
+        ],
       ],
     );
   }
