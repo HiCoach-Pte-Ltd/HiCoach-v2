@@ -26,6 +26,16 @@ module Coach
       assert_equal [ 0, 15, 15, 15, 30, 30 ], o[:stop_times].map { _1[:played_minutes] }
     end
 
+    test "with the whole-lesson choice every time is offered and nothing comes back" do
+      l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 09:00"), ends_at: t("2026-12-12 10:00"),
+                           weather_step_minutes: WeatherReport::WHOLE_LESSON)
+      o = weather_options(l)
+      assert_equal "You count the whole lesson as played when weather stops it.", o[:step_line]
+      assert_equal 6, o[:stop_times].size
+      assert_equal [ 60, 0, "The whole lesson counts as played, so no credit comes back." ],
+                   o[:stop_times].first.values_at(:played_minutes, :unplayed_minutes).push(o[:stop_times].first[:lines].first)
+    end
+
     test "a stop time that would give nothing back is not offered" do
       assert_equal "9:45 am", weather_options(:marcus_today, now: t("2026-12-12 09:59"))[:stop_times].last[:label]
     end

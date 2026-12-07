@@ -51,7 +51,8 @@
       { "minutes": 15, "label": "15 minutes" },
       { "minutes": 20, "label": "20 minutes" },
       { "minutes": 30, "label": "30 minutes" },
-      { "minutes": 60, "label": "1 hour" }
+      { "minutes": 60, "label": "1 hour" },
+      { "minutes": 0, "label": "Whole lesson" }
     ],
     "reschedule_times": [
       { "limit": null, "label": "No limit" },
@@ -74,7 +75,7 @@
     "cancellation": "Students can cancel free until 24 hours before a lesson. Lessons already booked keep the window they were booked with.",
     "minimum_notice": "Students can book any open time, even one that starts within the hour.",
     "travel": "Students can't book the 15 minutes after a lesson, so you have time to travel.",
-    "weather_step": "If weather stops a lesson, time played rounds up to the next 15 minutes. Lessons already booked keep their step.",
+    "weather_step": "If weather stops a lesson, time played rounds up to the next 15 minutes. Lessons already booked keep their choice.",
     "reschedule_times": "A student asking to move a lesson can offer as many times as they like.",
     "surcharges": "Saved for when lesson places are picked from Google Maps. Until then no distance charge is added."
   }

@@ -66,7 +66,7 @@ module Coach
           CoachProfile::NIGHT_BEFORE_MINUTES.map { { hours: nil, night_before: hh_mm(_1), label: "#{CancellationWindow.clock(_1)} the night before" } },
         minimum_notice: CoachProfile::MINIMUM_NOTICE_HOURS.map { { hours: _1, label: _1.zero? ? "None" : hours(_1) } },
         travel: CoachProfile::TRAVEL_MINUTES.map { { minutes: _1, label: _1.zero? ? "None" : "#{_1} minutes" } },
-        weather_step: WeatherReport::STEPS.map { { minutes: _1, label: _1 == 60 ? "1 hour" : "#{_1} minutes" } },
+        weather_step: WeatherReport::STEPS.map { { minutes: _1, label: step_label(_1) } },
         reschedule_times: [ { limit: nil, label: "No limit" } ] +
           CoachProfile::RESCHEDULE_TIMES_LIMITS.map { { limit: _1, label: reschedule_label(_1) } },
         tags: CoachProfile::TAGS.map { |tag, label| { tag: tag, label: label } } }
@@ -85,8 +85,7 @@ module Coach
                 else
                   "Students can't book the #{c.travel_minutes} minutes after a lesson, so you have time to travel."
                 end,
-        weather_step: "If weather stops a lesson, time played rounds up to the next #{step_phrase}. " \
-                      "Lessons already booked keep their step.",
+        weather_step: weather_step_line,
         reschedule_times: reschedule_line,
         surcharges: "Saved for when lesson places are picked from Google Maps. Until then no distance charge is added." }
     end
@@ -99,8 +98,23 @@ module Coach
       end
     end
 
-    def step_phrase
-      @coach.weather_step_minutes == 60 ? "hour" : "#{@coach.weather_step_minutes} minutes"
+    # The weather choice: a step that time played rounds up to, or the whole lesson (spec, 7 Dec 2026).
+    def weather_step_line
+      step = @coach.weather_step_minutes
+      rule = if step == WeatherReport::WHOLE_LESSON
+               "the whole lesson counts as played, however early it stops"
+      else
+               "time played rounds up to the next #{step == 60 ? 'hour' : "#{step} minutes"}"
+      end
+      "If weather stops a lesson, #{rule}. Lessons already booked keep their choice."
+    end
+
+    def step_label(step)
+      case step
+      when WeatherReport::WHOLE_LESSON then "Whole lesson"
+      when 60 then "1 hour"
+      else "#{step} minutes"
+      end
     end
 
     def reschedule_line

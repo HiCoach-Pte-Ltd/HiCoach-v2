@@ -2,7 +2,11 @@
 # is charged in full; the student gets credit for the time not played, and the coach can give back
 # more, up to the time played (Waivable).
 class WeatherReport < ApplicationRecord
-  STEPS = [ 15, 20, 30, 60 ].freeze
+  # The whole lesson counts as played however early weather stops it (spec, 7 Dec 2026): stored as a
+  # step of 0 minutes.
+  WHOLE_LESSON = 0
+  # The coach's choices, in the order they are offered.
+  STEPS = [ 15, 20, 30, 60, WHOLE_LESSON ].freeze
 
   belongs_to :lesson
   belongs_to :reported_by, class_name: "User"

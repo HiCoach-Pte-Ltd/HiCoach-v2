@@ -514,7 +514,7 @@ The coach's settings (spec, "Coach set-up, 7 Dec 2026"). `200`, example `docs/ap
 
 - The cancellation window is `cancellation_window_hours` (2, 4, 6, 12, 24, 48 or 72; default 24) or `cancellation_night_before` (`"18:00"` to `"22:00"` on the hour): sending one clears the other, and GET shows the other as `null`. A lesson or series keeps the window, and the weather step, it was booked with.
 - `minimum_notice_hours` (0, 1, 2, 3, 6, 12 or 24) and `travel_minutes` (0 to 30 in 5s) shape the times students can book, from the student booking page (slice 7).
-- `weather_step_minutes`: 15, 20, 30 or 60.
+- `weather_step_minutes`: 15, 20, 30 or 60, which time played rounds up to when weather stops a lesson, or `0`, "Whole lesson": the whole lesson counts as played however early it stops, so no credit comes back (`weather_options` then offers every time, each with nothing to give back).
 - `reschedule_times_limit`: how many times one reschedule request can offer; `null` is no limit (the default), `0` is no reschedule requests from students (the coach can still offer one time).
 - Distance surcharges: `surcharge_tiers` `[{"km": 5, "dollars": 30}]` (up to 5, whole km and dollars, saved nearest first), `trips_start_from` (an address or postal code, up to 120 characters; blank clears it) and `surcharge_when_no_trip`. They are saved only: no price includes them until lesson places come from Google Maps.
 - `tags`: any of the six tag keys in `choices.tags`; GET lists them in that order.

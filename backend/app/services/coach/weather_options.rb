@@ -26,12 +26,18 @@ module Coach
     def call
       Weather.check_open!(@lesson, now: @now)
       { lesson: LessonCard.call(@lesson),
-        step_line: "Time played rounds up to the next #{@step} minutes.",
+        step_line: step_line,
         before_start: before_start,
         stop_times: Weather.stop_times(@lesson, now: @now, step_minutes: @step).map { stop_time(_1) } }
     end
 
     private
+
+    def step_line
+      return "You count the whole lesson as played when weather stops it." if @step == WeatherReport::WHOLE_LESSON
+
+      "Time played rounds up to the next #{@step} minutes."
+    end
 
     def before_start
       return unless @now < @lesson.starts_at
@@ -52,6 +58,7 @@ module Coach
     def credit_line(stop)
       played = stop[:played_minutes].zero? ? "Nothing played." : "#{Copy.duration(stop[:played_minutes])} played."
       return "#{played} The lesson is free, so no credit comes back." if free?
+      return "The whole lesson counts as played, so no credit comes back." if stop[:unplayed_minutes].zero?
 
       "#{played} #{@payer} gets #{Copy.credits(stop[:unplayed_minutes])} to book with you again."
     end

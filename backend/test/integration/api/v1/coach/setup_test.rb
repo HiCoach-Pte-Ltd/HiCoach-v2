@@ -55,7 +55,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
                    "72 hours before", "6 pm the night before", "7 pm the night before", "8 pm the night before",
                    "9 pm the night before", "10 pm the night before" ], body.dig("choices", "cancellation").map { _1["label"] }
     assert_equal [ "No limit", "No reschedules", "1 time", "2 times", "3 times", "5 times" ], body.dig("choices", "reschedule_times").map { _1["label"] }
-    assert_equal [ "15 minutes", "20 minutes", "30 minutes", "1 hour" ], body.dig("choices", "weather_step").map { _1["label"] }
+    assert_equal [ "15 minutes", "20 minutes", "30 minutes", "1 hour", "Whole lesson" ], body.dig("choices", "weather_step").map { _1["label"] }
     assert_equal 6, body.dig("choices", "tags").size
     assert_equal "Students can cancel free until 24 hours before a lesson. Lessons already booked keep the window they were booked with.",
                  body.dig("lines", "cancellation")
@@ -76,8 +76,10 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal "Students can't ask to move a lesson; they can still cancel. You can still offer them a new time.", body.dig("lines", "reschedule_times")
     assert_equal "Students can't book a lesson that starts within 3 hours.", body.dig("lines", "minimum_notice")
 
-    patch_settings(:new_coach, reschedule_times_limit: nil)
+    patch_settings(:new_coach, reschedule_times_limit: nil, weather_step_minutes: 0)
     assert_nil body.dig("settings", "reschedule_times_limit")
+    assert_equal "If weather stops a lesson, the whole lesson counts as played, however early it stops. Lessons already booked keep their choice.",
+                 body.dig("lines", "weather_step")
   end
 
   test "a setting that isn't one of its choices is 422 invalid_setting and nothing changes" do
