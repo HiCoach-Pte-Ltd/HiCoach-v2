@@ -6,10 +6,10 @@ module Weather
   # The times a coach can pick are every 5 minutes.
   STOP_INTERVAL_MINUTES = 5
 
-  # The coach's step (15, 20, 30 or 60 minutes). The setting comes with coach settings; until then
-  # every coach has the spec's default. The one method that changes then.
-  def self.step_minutes_for(_coach_profile)
-    DEFAULT_STEP_MINUTES
+  # The lesson's step (15, 20, 30 or 60 minutes): the coach's setting when it was booked, which the
+  # lesson keeps (rule 11 of the plan review, 5 Dec 2026).
+  def self.step_minutes_for(lesson)
+    lesson.weather_step_minutes
   end
 
   # Minutes played if play stopped at stopped_at: from the start, rounded up to the step, at most the

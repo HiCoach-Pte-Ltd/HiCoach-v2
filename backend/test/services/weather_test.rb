@@ -14,7 +14,12 @@ class WeatherTest < ActiveSupport::TestCase
     assert_equal 90, Weather.played_minutes(l, stopped_at: t("2026-12-12 14:25"), step_minutes: 60)
   end
 
-  test "every coach uses the 15-minute default until the setting exists" do
-    assert_equal 15, Weather.step_minutes_for(coach_profiles(:daniel))
+  test "a lesson keeps the step it was booked with" do
+    l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 13:00"), ends_at: t("2026-12-12 15:00"))
+    assert_equal 15, Weather.step_minutes_for(l)
+    coach_profiles(:daniel).update!(weather_step_minutes: 30)
+    assert_equal 15, Weather.step_minutes_for(l.reload)
+    later = create_confirmed(learner: :marcus, starts_at: t("2026-12-13 13:00"), ends_at: t("2026-12-13 14:00"), weather_step_minutes: 30)
+    assert_equal 30, Weather.step_minutes_for(later)
   end
 end

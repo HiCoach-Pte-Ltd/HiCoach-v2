@@ -1,0 +1,184 @@
+module Coach
+  # The coach's settings and the choices for each (spec, "Coach set-up, 7 Dec 2026"): the cancellation
+  # window, minimum booking notice, travel time, weather step, how many times a reschedule request can
+  # offer, distance surcharges and the coach tags. Lessons and series already booked keep the window
+  # and weather step they were booked with (CoachProfile#booked_settings).
+  #
+  # Travel time and minimum notice shape the times students can book, from the student booking page
+  # (slice 7); the coach's own pickers don't use them. Distance surcharges are saved here and priced
+  # once lesson places come from Google Maps.
+  class Settings
+    FIELDS = %w[cancellation_window_hours cancellation_night_before minimum_notice_hours travel_minutes weather_step_minutes
+                reschedule_times_limit trips_start_from surcharge_tiers surcharge_when_no_trip tags].freeze
+
+    # The message for a setting the model refuses, by the attribute it names.
+    REFUSALS = {
+      cancellation_window_hours: "Pick one of the cancellation windows.",
+      cancellation_night_before_minute: "Pick one of the cancellation windows.",
+      minimum_notice_hours: "Pick one of the notice choices.",
+      travel_minutes: "Pick one of the travel times.",
+      weather_step_minutes: "Pick one of the weather steps.",
+      reschedule_times_limit: "Pick one of the reschedule choices.",
+      trips_start_from: "Keep the address to #{CoachProfile::TRIPS_START_FROM_LENGTH} characters.",
+      surcharge_tiers: "Use up to #{CoachProfile::MAX_SURCHARGE_TIERS} distances in whole km, each a different distance, " \
+                       "with a whole-dollar amount from S$1 to S$500.",
+      surcharge_when_no_trip: "Choose whether the distance charge applies when no trip happens.",
+      tags: "Pick from the six tags."
+    }.freeze
+
+    def initialize(coach_profile)
+      @coach = coach_profile
+    end
+
+    def call
+      { settings: settings, choices: choices, lines: lines }
+    end
+
+    # Changes the settings sent (any of FIELDS; the rest stay). Returns call.
+    def update!(params)
+      @coach.assign_attributes(attributes_from(params))
+      unless @coach.save
+        attribute = @coach.errors.attribute_names.first
+        @coach.restore_attributes
+        refuse(REFUSALS.fetch(attribute, REFUSALS[:tags]))
+      end
+      call
+    end
+
+    private
+
+    def settings
+      c = @coach
+      { cancellation_window_hours: (c.cancellation_window_hours unless c.cancellation_night_before_minute),
+        cancellation_night_before: (hh_mm(c.cancellation_night_before_minute) if c.cancellation_night_before_minute),
+        minimum_notice_hours: c.minimum_notice_hours,
+        travel_minutes: c.travel_minutes,
+        weather_step_minutes: c.weather_step_minutes,
+        reschedule_times_limit: c.reschedule_times_limit,
+        trips_start_from: c.trips_start_from,
+        surcharge_tiers: c.surcharge_tiers.map { { km: _1["km"], dollars: _1["cents"] / 100 } },
+        surcharge_when_no_trip: c.surcharge_when_no_trip,
+        tags: CoachProfile::TAGS.keys & c.tags }
+    end
+
+    def choices
+      { cancellation: CoachProfile::CANCELLATION_HOURS.map { { hours: _1, night_before: nil, label: "#{_1} hours before" } } +
+          CoachProfile::NIGHT_BEFORE_MINUTES.map { { hours: nil, night_before: hh_mm(_1), label: "#{CancellationWindow.clock(_1)} the night before" } },
+        minimum_notice: CoachProfile::MINIMUM_NOTICE_HOURS.map { { hours: _1, label: _1.zero? ? "None" : hours(_1) } },
+        travel: CoachProfile::TRAVEL_MINUTES.map { { minutes: _1, label: _1.zero? ? "None" : "#{_1} minutes" } },
+        weather_step: WeatherReport::STEPS.map { { minutes: _1, label: _1 == 60 ? "1 hour" : "#{_1} minutes" } },
+        reschedule_times: [ { limit: nil, label: "No limit" } ] +
+          CoachProfile::RESCHEDULE_TIMES_LIMITS.map { { limit: _1, label: reschedule_label(_1) } },
+        tags: CoachProfile::TAGS.map { |tag, label| { tag: tag, label: label } } }
+    end
+
+    def lines
+      c = @coach
+      { cancellation: "Students can cancel free until #{window_phrase}. Lessons already booked keep the window they were booked with.",
+        minimum_notice: if c.minimum_notice_hours.zero?
+                          "Students can book any open time, even one that starts within the hour."
+                        else
+                          "Students can't book a lesson that starts within #{hours(c.minimum_notice_hours)}."
+                        end,
+        travel: if c.travel_minutes.zero?
+                  "Students can book lessons back to back."
+                else
+                  "Students can't book the #{c.travel_minutes} minutes after a lesson, so you have time to travel."
+                end,
+        weather_step: "If weather stops a lesson, time played rounds up to the next #{step_phrase}. " \
+                      "Lessons already booked keep their step.",
+        reschedule_times: reschedule_line,
+        surcharges: "Saved for when lesson places are picked from Google Maps. Until then no distance charge is added." }
+    end
+
+    def window_phrase
+      if @coach.cancellation_night_before_minute
+        "#{CancellationWindow.clock(@coach.cancellation_night_before_minute)} the night before a lesson"
+      else
+        "#{@coach.cancellation_window_hours} hours before a lesson"
+      end
+    end
+
+    def step_phrase
+      @coach.weather_step_minutes == 60 ? "hour" : "#{@coach.weather_step_minutes} minutes"
+    end
+
+    def reschedule_line
+      case @coach.reschedule_times_limit
+      when nil then "A student asking to move a lesson can offer as many times as they like."
+      when 0 then "Students can't ask to move a lesson; they can still cancel. You can still offer them a new time."
+      when 1 then "A student asking to move a lesson offers one new time."
+      else "A student asking to move a lesson can offer up to #{@coach.reschedule_times_limit} times."
+      end
+    end
+
+    def reschedule_label(limit)
+      case limit
+      when 0 then "No reschedules"
+      when 1 then "1 time"
+      else "#{limit} times"
+      end
+    end
+
+    def hours(count) = count == 1 ? "1 hour" : "#{count} hours"
+
+    def hh_mm(minute) = format("%02d:%02d", minute / 60, minute % 60)
+
+    # The model attributes for the settings sent; a value that can't be read is refused here.
+    def attributes_from(params)
+      sent = FIELDS.select { params.key?(_1) }
+      sent.each_with_object({}) do |field, attributes|
+        value = params[field]
+        case field
+        when "cancellation_window_hours"
+          attributes[:cancellation_window_hours] = whole(value, field)
+          attributes[:cancellation_night_before_minute] = nil
+        when "cancellation_night_before"
+          attributes[:cancellation_night_before_minute] = minute_of(value)
+        when "minimum_notice_hours", "travel_minutes", "weather_step_minutes"
+          attributes[field.to_sym] = whole(value, field)
+        when "reschedule_times_limit"
+          attributes[:reschedule_times_limit] = value.nil? ? nil : whole(value, field)
+        when "trips_start_from"
+          attributes[:trips_start_from] = value.to_s.squish.presence
+        when "surcharge_tiers"
+          attributes[:surcharge_tiers] = tiers(value)
+        when "surcharge_when_no_trip"
+          refuse(REFUSALS[:surcharge_when_no_trip]) unless [ true, false ].include?(value)
+          attributes[:surcharge_when_no_trip] = value
+        when "tags"
+          refuse(REFUSALS[:tags]) unless value.is_a?(Array) && value.all?(String)
+          attributes[:tags] = value
+        end
+      end
+    end
+
+    def whole(value, field)
+      number = value.is_a?(Integer) ? value : Integer(value.to_s, 10, exception: false)
+      number || refuse(REFUSALS.fetch(field.to_sym))
+    end
+
+    # "20:00" -> 1200; it must be one of the night-before choices (the model checks which).
+    def minute_of(value)
+      match = /\A(\d{2}):(\d{2})\z/.match(value.to_s)
+      refuse(REFUSALS[:cancellation_night_before_minute]) unless match
+
+      match[1].to_i * 60 + match[2].to_i
+    end
+
+    # [{km, dollars}] -> [{"km", "cents"}], nearest first. Whole numbers only; the model checks the rest.
+    def tiers(value)
+      refuse(REFUSALS[:surcharge_tiers]) unless value.is_a?(Array)
+      value.map do |tier|
+        tier = tier.to_unsafe_h if tier.respond_to?(:to_unsafe_h)
+        refuse(REFUSALS[:surcharge_tiers]) unless tier.is_a?(Hash) && tier["km"].is_a?(Integer) && tier["dollars"].is_a?(Integer)
+
+        { "km" => tier["km"], "cents" => tier["dollars"] * 100 }
+      end.sort_by { _1["km"] }
+    end
+
+    def refuse(message)
+      raise ::Requests::Refused.new("invalid_setting", message)
+    end
+  end
+end

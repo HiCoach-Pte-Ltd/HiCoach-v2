@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000004) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -110,6 +110,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000004) do
     t.text "bio"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "cancellation_window_hours", default: 24, null: false
+    t.integer "cancellation_night_before_minute"
+    t.integer "minimum_notice_hours", default: 0, null: false
+    t.integer "travel_minutes", default: 0, null: false
+    t.integer "weather_step_minutes", default: 15, null: false
+    t.integer "reschedule_times_limit"
+    t.string "trips_start_from"
+    t.jsonb "surcharge_tiers", default: [], null: false
+    t.boolean "surcharge_when_no_trip", default: false, null: false
+    t.string "tags", default: [], null: false, array: true
+    t.datetime "invite_step_done_at"
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true
   end
@@ -117,7 +128,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000004) do
   create_table "coach_sports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "sport_id", null: false
-    t.integer "hourly_rate_cents", null: false
+    t.integer "hourly_rate_cents"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["coach_profile_id", "sport_id"], name: "index_coach_sports_on_coach_profile_id_and_sport_id", unique: true
@@ -212,6 +223,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000004) do
     t.datetime "updated_at", null: false
     t.integer "reserved_credit_minutes", default: 0, null: false
     t.datetime "series_usual_starts_at"
+    t.integer "cancellation_night_before_minute"
+    t.integer "weather_step_minutes", default: 15, null: false
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -272,6 +285,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000004) do
     t.string "title"
     t.integer "reserved_credit_minutes", default: 0, null: false
     t.date "lessons_created_until"
+    t.integer "cancellation_night_before_minute"
+    t.integer "weather_step_minutes", default: 15, null: false
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"

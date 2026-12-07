@@ -35,6 +35,15 @@ module Cancellations
       assert_not Cancellations::Rules.decide(lesson: l, kind: "coach_student_asked", now: l.starts_at - 48.hours).inside_window
     end
 
+    test "a night-before window closes at its time on the day before the lesson, Singapore time" do
+      l = lessons(:priya_next_sunday)
+      l.cancellation_night_before_minute = 20 * 60
+      closes = (l.starts_at.in_time_zone.to_date - 1).in_time_zone + 20.hours
+      assert_equal closes, l.cancellation_window_closes_at
+      assert Cancellations::Rules.decide(lesson: l, kind: "coach_student_asked", now: closes + 60).inside_window
+      assert_not Cancellations::Rules.decide(lesson: l, kind: "coach_student_asked", now: closes).inside_window
+    end
+
     test "weather gives the lesson's length back: 90 minutes is 1 h 30 min of credit" do
       l = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 07:00"), ends_at: t("2026-12-14 08:30"))
       d = Cancellations::Rules.decide(lesson: l, kind: "coach_weather", now: now)

@@ -8,8 +8,6 @@ module LessonLinks
   # confirms (design Link-share).
   class Create
     NEW_STUDENT = "New student".freeze
-    # The cancellation window every lesson has until coaches can set their own (slice 6).
-    CANCELLATION_WINDOW_HOURS = 24
 
     def initialize(coach_profile, params, now:)
       @coach = coach_profile
@@ -42,7 +40,7 @@ module LessonLinks
                      location_name: @form.location_name, court_booker: @form.court_booker, title: @form.title,
                      coach_note_for_student: @form.note_for_student, coach_private_note: @form.private_note,
                      status: "waiting_for_student", created_via: "payment_link", rate_cents: @form.rate_cents,
-                     cancellation_window_hours: CANCELLATION_WINDOW_HOURS)
+                     **@coach.booked_settings)
     end
 
     def make_series(learner, payer, weeks)
@@ -52,7 +50,7 @@ module LessonLinks
                                        duration_minutes: @form.duration_minutes, starts_on: local.to_date,
                                        status: "waiting_for_student", location_name: @form.location_name,
                                        court_booker: @form.court_booker, title: @form.title, rate_cents: @form.rate_cents,
-                                       cancellation_window_hours: CANCELLATION_WINDOW_HOURS)
+                                       **@coach.booked_settings)
       weeks.each { make_lesson(learner, payer, _1, series: series) }
       series
     end

@@ -24,6 +24,13 @@ Rails.application.routes.draw do
       resource :session, only: :destroy, format: false
       resource :me, only: :show, controller: "me", format: false
       namespace :coach do
+        resource :profile, only: :create, format: false
+        resource :setup, only: :show, format: false do
+          post :invite_done
+        end
+        resource :settings, only: %i[show update], format: false
+        resource :weekly_hours, only: %i[show update], format: false
+        resources :sports, only: %i[index create update destroy], format: false
         resource :home, only: :show, format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false

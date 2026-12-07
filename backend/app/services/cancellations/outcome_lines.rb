@@ -30,8 +30,7 @@ module Cancellations
       when "student"
         # Charged only inside the window; before it the cancellation is free (not_charged_line).
         if waivable?
-          "#{charge_clause}: the lesson is inside your #{@lesson.cancellation_window_hours}-hour " \
-            "cancellation window. You can waive some or all of it afterwards."
+          "#{charge_clause}: the lesson is inside your #{@lesson.cancellation_window_name}. "             "You can waive some or all of it afterwards."
         else
           "#{charge_clause}."
         end

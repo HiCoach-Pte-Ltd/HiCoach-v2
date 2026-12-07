@@ -8,6 +8,48 @@ class CoachProfileTest < ActiveSupport::TestCase
     assert_equal "daniel-reyes-2", b.slug
   end
 
+  test "settings start at the spec's defaults" do
+    c = coach_profiles(:new_coach)
+    assert_equal [ 24, nil, 0, 0, 15, nil, [], [], false ],
+                 [ c.cancellation_window_hours, c.cancellation_night_before_minute, c.minimum_notice_hours, c.travel_minutes,
+                   c.weather_step_minutes, c.reschedule_times_limit, c.surcharge_tiers, c.tags, c.surcharge_when_no_trip ]
+    assert_equal({ cancellation_window_hours: 24, cancellation_night_before_minute: nil, weather_step_minutes: 15 }, c.booked_settings)
+  end
+
+  test "each setting takes only its choices" do
+    c = coach_profiles(:new_coach)
+    { cancellation_window_hours: 3, cancellation_night_before_minute: 17 * 60, minimum_notice_hours: 4, travel_minutes: 7,
+      weather_step_minutes: 10, reschedule_times_limit: 4, tags: [ "free_coffee" ], trips_start_from: "x" * 121 }.each do |field, value|
+      assert_not c.dup.tap { _1.assign_attributes(field => value, slug: "other-#{field.to_s.tr('_', '-')}") }.valid?, field
+    end
+    assert c.tap { _1.assign_attributes(cancellation_window_hours: 2, cancellation_night_before_minute: 22 * 60, minimum_notice_hours: 24,
+                                        travel_minutes: 30, weather_step_minutes: 60, reschedule_times_limit: 0,
+                                        tags: %w[kid_friendly trial_class]) }.valid?
+  end
+
+  test "surcharge tiers: up to 5, whole km and whole dollars, nearest first" do
+    c = coach_profiles(:new_coach)
+    c.surcharge_tiers = [ { "km" => 5, "cents" => 3000 }, { "km" => 10, "cents" => 4000 } ]
+    assert c.valid?
+    [ [ { "km" => 10, "cents" => 4000 }, { "km" => 5, "cents" => 3000 } ],
+      [ { "km" => 5, "cents" => 3050 } ],
+      [ { "km" => 0, "cents" => 3000 } ],
+      [ { "km" => 5, "cents" => 3000 }, { "km" => 5, "cents" => 4000 } ],
+      (1..6).map { { "km" => _1, "cents" => 1000 } } ].each do |tiers|
+      c.surcharge_tiers = tiers
+      assert_not c.valid?, tiers.inspect
+    end
+  end
+
+  test "the coach can always offer one new time, even with reschedules off" do
+    c = coach_profiles(:new_coach)
+    assert_nil c.reschedule_times_for_coach
+    c.reschedule_times_limit = 0
+    assert_equal 1, c.reschedule_times_for_coach
+    c.reschedule_times_limit = 3
+    assert_equal 3, c.reschedule_times_for_coach
+  end
+
   test "slug is lowercase letters, digits and hyphens" do
     assert_not CoachProfile.new(user: users(:daniel), slug: "Daniel Reyes!").valid?
   end

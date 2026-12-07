@@ -20,7 +20,7 @@ module Coach
       @now = now
       @payment = Lessons::Payment.new(lesson, now: now)
       @payer = @payment.payer_first_name
-      @step = Weather.step_minutes_for(coach_profile)
+      @step = Weather.step_minutes_for(lesson)
     end
 
     def call

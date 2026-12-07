@@ -76,3 +76,20 @@ Each has a recommendation; "yes to all" is a fine answer.
 10. **Weather step for lessons already booked.** Not a question after all: rule 11 of the plan review
     (5 Dec 2026) already says a lesson keeps the step it was booked with, like its rate. The
     recommendation here was wrong and is dropped.
+
+## Progress
+
+Piece A is split in three pull requests, so each is small enough to review in one sitting:
+
+- **A1 (7 Dec):** becoming a coach (`POST /coach/profile`), the set-up path's progress, the settings
+  (cancellation window with the night-before choice, minimum notice, travel time, weather step,
+  reschedule limit, surcharge tiers with the trip start and the no-trip choice, tags), weekly hours,
+  sports and rates with typed new sports. Lessons and series now keep the window and weather step they
+  were booked with; the coach's reschedule limit caps the times they offer; a link for a sport without
+  its rate is refused (`rate_needed`).
+- **A2:** price rises (the 14-day rule or a later date the coach picks, which series, telling students).
+- **A3:** photo and showcase video upload (Google Cloud Storage, signed links).
+
+Travel time and minimum notice are saved in A1 but only shape what students can book, so they are
+applied with the student booking page in slice 7 (its slots, with travel-shortened slots priced pro
+rata). The coach's own pickers don't use them: a coach can still put lessons back to back.

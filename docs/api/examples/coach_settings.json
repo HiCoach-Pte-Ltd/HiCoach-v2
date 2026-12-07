@@ -1,0 +1,81 @@
+{
+  "settings": {
+    "cancellation_window_hours": 24,
+    "cancellation_night_before": null,
+    "minimum_notice_hours": 0,
+    "travel_minutes": 15,
+    "weather_step_minutes": 15,
+    "reschedule_times_limit": null,
+    "trips_start_from": null,
+    "surcharge_tiers": [
+      { "km": 5, "dollars": 30 },
+      { "km": 10, "dollars": 40 }
+    ],
+    "surcharge_when_no_trip": false,
+    "tags": ["balls_provided", "kid_friendly"]
+  },
+  "choices": {
+    "cancellation": [
+      { "hours": 2, "night_before": null, "label": "2 hours before" },
+      { "hours": 4, "night_before": null, "label": "4 hours before" },
+      { "hours": 6, "night_before": null, "label": "6 hours before" },
+      { "hours": 12, "night_before": null, "label": "12 hours before" },
+      { "hours": 24, "night_before": null, "label": "24 hours before" },
+      { "hours": 48, "night_before": null, "label": "48 hours before" },
+      { "hours": 72, "night_before": null, "label": "72 hours before" },
+      { "hours": null, "night_before": "18:00", "label": "6 pm the night before" },
+      { "hours": null, "night_before": "19:00", "label": "7 pm the night before" },
+      { "hours": null, "night_before": "20:00", "label": "8 pm the night before" },
+      { "hours": null, "night_before": "21:00", "label": "9 pm the night before" },
+      { "hours": null, "night_before": "22:00", "label": "10 pm the night before" }
+    ],
+    "minimum_notice": [
+      { "hours": 0, "label": "None" },
+      { "hours": 1, "label": "1 hour" },
+      { "hours": 2, "label": "2 hours" },
+      { "hours": 3, "label": "3 hours" },
+      { "hours": 6, "label": "6 hours" },
+      { "hours": 12, "label": "12 hours" },
+      { "hours": 24, "label": "24 hours" }
+    ],
+    "travel": [
+      { "minutes": 0, "label": "None" },
+      { "minutes": 5, "label": "5 minutes" },
+      { "minutes": 10, "label": "10 minutes" },
+      { "minutes": 15, "label": "15 minutes" },
+      { "minutes": 20, "label": "20 minutes" },
+      { "minutes": 25, "label": "25 minutes" },
+      { "minutes": 30, "label": "30 minutes" }
+    ],
+    "weather_step": [
+      { "minutes": 15, "label": "15 minutes" },
+      { "minutes": 20, "label": "20 minutes" },
+      { "minutes": 30, "label": "30 minutes" },
+      { "minutes": 60, "label": "1 hour" }
+    ],
+    "reschedule_times": [
+      { "limit": null, "label": "No limit" },
+      { "limit": 0, "label": "No reschedules" },
+      { "limit": 1, "label": "1 time" },
+      { "limit": 2, "label": "2 times" },
+      { "limit": 3, "label": "3 times" },
+      { "limit": 5, "label": "5 times" }
+    ],
+    "tags": [
+      { "tag": "balls_provided", "label": "Balls Provided" },
+      { "tag": "kid_friendly", "label": "Kid-Friendly" },
+      { "tag": "trial_class", "label": "Trial Class" },
+      { "tag": "group_lessons", "label": "Group Lessons" },
+      { "tag": "court_provided", "label": "Court Provided" },
+      { "tag": "court_booking_required", "label": "Court Booking Required" }
+    ]
+  },
+  "lines": {
+    "cancellation": "Students can cancel free until 24 hours before a lesson. Lessons already booked keep the window they were booked with.",
+    "minimum_notice": "Students can book any open time, even one that starts within the hour.",
+    "travel": "Students can't book the 15 minutes after a lesson, so you have time to travel.",
+    "weather_step": "If weather stops a lesson, time played rounds up to the next 15 minutes. Lessons already booked keep their step.",
+    "reschedule_times": "A student asking to move a lesson can offer as many times as they like.",
+    "surcharges": "Saved for when lesson places are picked from Google Maps. Until then no distance charge is added."
+  }
+}

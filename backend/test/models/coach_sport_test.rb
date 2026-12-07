@@ -18,6 +18,11 @@ class CoachSportTest < ActiveSupport::TestCase
     assert_not CoachSport.new(hourly_rate_cents: 104).tap(&:valid?).errors.include?(:hourly_rate_cents)
   end
 
+  test "the rate can wait for the set-up path's Rate step, and S$1,000 is the most" do
+    assert CoachSport.new(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: nil).valid?
+    assert CoachSport.new(hourly_rate_cents: 100_001).tap(&:valid?).errors.include?(:hourly_rate_cents)
+  end
+
   test "a coach teaches a sport once" do
     profile = coach_profiles(:daniel)
     sport = sports(:tennis)

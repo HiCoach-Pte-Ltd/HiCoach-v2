@@ -51,7 +51,7 @@ module Cancellations
 
     # Lessons inside the window are charged and can be waived; the ones before it are cancelled free.
     def student_asked_sentence(inside, before)
-      window = "inside your #{inside.first[0].cancellation_window_hours}-hour cancellation window."
+      window = "inside your #{inside.first[0].cancellation_window_name}."
       if before.empty?
         "#{charge_clause(inside)}: #{noun(inside)} #{inside.size == 1 ? 'is' : 'are'} #{window} You can waive some or all of it afterwards."
       else

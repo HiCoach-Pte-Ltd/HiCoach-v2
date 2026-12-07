@@ -1,6 +1,27 @@
 class CoachProfile < ApplicationRecord
   SLUG_FORMAT = /\A[a-z0-9]+(-[a-z0-9]+)*\z/
 
+  # The choices in the coach's settings (spec, "Coach set-up, 7 Dec 2026").
+  CANCELLATION_HOURS = [ 2, 4, 6, 12, 24, 48, 72 ].freeze
+  # The night-before window: on the hour from 6 pm to 10 pm (minutes after midnight).
+  NIGHT_BEFORE_MINUTES = (18..22).map { _1 * 60 }.freeze
+  MINIMUM_NOTICE_HOURS = [ 0, 1, 2, 3, 6, 12, 24 ].freeze
+  # spec, "Smart scheduling with travel time": none by default, or 5 to 30 minutes.
+  TRAVEL_MINUTES = [ 0, 5, 10, 15, 20, 25, 30 ].freeze
+  # How many times one reschedule request can offer; nil (not in the list) is no limit, 0 is no
+  # reschedule requests.
+  RESCHEDULE_TIMES_LIMITS = [ 0, 1, 2, 3, 5 ].freeze
+  # v1's six coach tags (spec, "Student web app"), in the order students see them.
+  TAGS = {
+    "balls_provided" => "Balls Provided", "kid_friendly" => "Kid-Friendly", "trial_class" => "Trial Class",
+    "group_lessons" => "Group Lessons", "court_provided" => "Court Provided", "court_booking_required" => "Court Booking Required"
+  }.freeze
+  MAX_SURCHARGE_TIERS = 5
+  # Whole km and whole dollars (spec, 7 Dec 2026); the most of each guards against a typing slip.
+  SURCHARGE_KM = (1..100)
+  SURCHARGE_CENTS = (100..50_000)
+  TRIPS_START_FROM_LENGTH = 120
+
   belongs_to :user
   has_many :coach_sports, dependent: :destroy
   has_many :sports, through: :coach_sports
@@ -18,11 +39,56 @@ class CoachProfile < ApplicationRecord
 
   validates :slug, presence: true, uniqueness: true, format: { with: SLUG_FORMAT }
   validate :slug_not_kept_by_another_coach
+  validates :cancellation_window_hours, inclusion: { in: CANCELLATION_HOURS }
+  validates :cancellation_night_before_minute, inclusion: { in: NIGHT_BEFORE_MINUTES }, allow_nil: true
+  validates :minimum_notice_hours, inclusion: { in: MINIMUM_NOTICE_HOURS }
+  validates :travel_minutes, inclusion: { in: TRAVEL_MINUTES }
+  validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
+  validates :reschedule_times_limit, inclusion: { in: RESCHEDULE_TIMES_LIMITS }, allow_nil: true
+  validates :trips_start_from, length: { maximum: TRIPS_START_FROM_LENGTH }
+  validate :tags_are_known
+  validate :surcharge_tiers_in_order
+
+  # What a lesson or series takes from the coach's settings when it is booked and then keeps (rule 11
+  # of the plan review): the cancellation window and the weather step.
+  def booked_settings
+    { cancellation_window_hours: cancellation_window_hours, cancellation_night_before_minute: cancellation_night_before_minute,
+      weather_step_minutes: weather_step_minutes }
+  end
+
+  # The most times one reschedule request can offer (nil: no limit). The coach proposing a new time
+  # can always offer one, even when students can't ask to reschedule (spec, 7 Dec 2026).
+  def reschedule_times_for_coach
+    reschedule_times_limit && [ reschedule_times_limit, 1 ].max
+  end
 
   # The booking page's address, e.g. "https://hicoach.app/daniel-reyes" (WebAddress).
   def booking_page_url = WebAddress.url(slug)
 
   private
+
+  def tags_are_known
+    unknown = Array(tags) - TAGS.keys
+    errors.add(:tags, "contains unknown tags: #{unknown.join(', ')}") if unknown.any?
+    errors.add(:tags, "has a tag twice") if Array(tags).uniq.size != Array(tags).size
+  end
+
+  # Up to 5 tiers, each {"km", "cents"} in whole km and whole dollars, nearest first, no two at the same
+  # distance (spec, "Distance surcharges").
+  def surcharge_tiers_in_order
+    tiers = surcharge_tiers
+    return errors.add(:surcharge_tiers, "must be a list") unless tiers.is_a?(Array)
+    return errors.add(:surcharge_tiers, "has more than #{MAX_SURCHARGE_TIERS} tiers") if tiers.size > MAX_SURCHARGE_TIERS
+
+    good = tiers.all? do |tier|
+      tier.is_a?(Hash) && tier.keys.sort == %w[cents km] && SURCHARGE_KM.cover?(tier["km"]) && tier["km"].is_a?(Integer) &&
+        tier["cents"].is_a?(Integer) && SURCHARGE_CENTS.cover?(tier["cents"]) && (tier["cents"] % 100).zero?
+    end
+    return errors.add(:surcharge_tiers, "has a tier that isn't whole km and whole dollars") unless good
+
+    kms = tiers.map { _1["km"] }
+    errors.add(:surcharge_tiers, "must go from nearest to farthest") unless kms.each_cons(2).all? { |a, b| a < b }
+  end
 
   # An old address is never given to another coach (spec, 7 Dec 2026).
   def slug_not_kept_by_another_coach
