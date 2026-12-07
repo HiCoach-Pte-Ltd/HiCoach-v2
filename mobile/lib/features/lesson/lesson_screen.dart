@@ -15,14 +15,18 @@ import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/status_chip.dart';
+import '../home/home_controller.dart';
+import '../schedule/schedule_controller.dart';
+import '../schedule/schedule_models.dart' show RequestAnswer;
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
 import '../links/link_models.dart';
 import 'cancel_sheet.dart';
 import 'edit_details_sheet.dart';
 import '../links/share_link_sheet.dart';
-import 'reschedule_options.dart' show isoDate;
+import 'reschedule_options.dart' show isoDate, sgWire;
 import 'series_scope_sheet.dart';
 import 'skip_week_sheet.dart';
 import 'until_picker_sheet.dart';
@@ -273,6 +277,14 @@ class _Body extends ConsumerWidget {
               ),
             if (!waiting) actions,
             if (waiting) _Proposal(reschedule: reschedule!, student: student),
+            // A request the student sent is answered here too, as on the
+            // Requests tab.
+            if (waiting && !sent)
+              _AnswerReschedule(
+                lessonId: card.id,
+                reschedule: reschedule!,
+                student: student,
+              ),
             _Facts(
               details: details,
               now: now,
@@ -492,14 +504,15 @@ class _Proposal extends StatelessWidget {
     final byCoach = reschedule.requestedBy == RescheduleBy.coach;
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
     final times = reschedule.times;
+    final waitingFor = byCoach ? student : 'your answer';
     final shown = times == null
         ? [_range(reschedule.newStartsAt, reschedule.newEndsAt)]
         : [for (final t in times) _range(t.startsAt, t.endsAt)];
     return Semantics(
       container: true,
       label: times == null
-          ? 'New time ${shown.first}, waiting for $student'
-          : 'Times offered: ${shown.join('; ')}, waiting for $student',
+          ? 'New time ${shown.first}, waiting for $waitingFor'
+          : 'Times offered: ${shown.join('; ')}, waiting for $waitingFor',
       child: DecoratedBox(
         decoration: BoxDecoration(color: c.emerald50, borderRadius: radius),
         child: CustomPaint(
@@ -555,6 +568,138 @@ class _Proposal extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Accept or Decline for a reschedule request the student sent, on the lesson
+/// itself (POST /api/v1/coach/reschedule_requests/:id/accept or decline, as
+/// the Requests tab answers). A request offering several times waits for the
+/// coach to pick one. The lesson, Schedule, Home and Requests then reload.
+class _AnswerReschedule extends ConsumerStatefulWidget {
+  const _AnswerReschedule({
+    required this.lessonId,
+    required this.reschedule,
+    required this.student,
+  });
+
+  final String lessonId;
+  final RescheduleInfo reschedule;
+
+  /// Who pays, by first name: the person told of the answer.
+  final String student;
+
+  @override
+  ConsumerState<_AnswerReschedule> createState() => _AnswerRescheduleState();
+}
+
+class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
+  /// An answer is on its way: both buttons are off until it lands.
+  bool _sending = false;
+
+  /// The time picked, when the request offers several.
+  DateTime? _picked;
+
+  Future<void> _answer({required bool accept}) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final r = widget.reschedule;
+    String message;
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .post(
+            '/api/v1/coach/reschedule_requests/${r.id}/'
+            '${accept ? 'accept' : 'decline'}',
+            body: accept && _picked != null
+                ? {'starts_at': sgWire(_picked!)}
+                : null,
+          );
+      final answer = RequestAnswer.fromJson(json);
+      ref.read(requestsWaitingProvider.notifier).set(answer.requestsWaiting);
+      final others = answer.declinedNames;
+      message = accept
+          ? [
+              'Lesson moved.',
+              if (others.isNotEmpty)
+                '${joinNames(others)} ${others.length == 1 ? 'was' : 'were'} '
+                    'told the time is taken.',
+            ].join(' ')
+          : 'Declined. ${widget.student} is told the lesson stays as booked.';
+    } on ApiError catch (e) {
+      if (e.status == 401) return;
+      message = e.message;
+    } on FormatException {
+      message = 'The server sent something the app does not understand.';
+    }
+    // Answered or refused, the lesson as it now stands comes from the API.
+    ref
+      ..invalidate(lessonDetailsProvider(widget.lessonId))
+      ..invalidate(requestsProvider)
+      ..invalidate(scheduleProvider)
+      ..invalidate(homeControllerProvider);
+    if (mounted) setState(() => _sending = false);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final times = widget.reschedule.times;
+    final waitsForPick = times != null && _picked == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space8,
+      children: [
+        if (times != null) ...[
+          Text(
+            'Pick the time that suits you.',
+            style: HiCoachText.label.copyWith(color: c.ink),
+          ),
+          HcRadioList(
+            label: 'Times ${widget.student} offered',
+            children: [
+              for (final t in times)
+                HcRadioRow(
+                  label: t.label,
+                  selected: _picked == t.startsAt,
+                  onTap: _sending
+                      ? null
+                      : () => setState(() => _picked = t.startsAt),
+                ),
+            ],
+          ),
+        ],
+        Row(
+          spacing: HiCoachShape.space8,
+          children: [
+            Expanded(
+              flex: 10,
+              child: OutlinedButton(
+                onPressed: _sending ? null : () => _answer(accept: false),
+                child: const Text('Decline'),
+              ),
+            ),
+            Expanded(
+              flex: 16,
+              child: FilledButton(
+                onPressed: _sending || waitsForPick
+                    ? null
+                    : () => _answer(accept: true),
+                child: Text(_sending ? 'Sending…' : 'Accept new time'),
+              ),
+            ),
+          ],
+        ),
+        Text(
+          'If you decline, ${widget.student} is told and the lesson stays as '
+          'booked.',
+          style: HiCoachText.caption.copyWith(color: c.grey),
+        ),
+      ],
     );
   }
 }

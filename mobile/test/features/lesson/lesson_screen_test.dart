@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_api.dart';
@@ -34,6 +35,9 @@ void waiting(Map<String, dynamic> j, {String by = 'coach'}) {
     'new_ends_at': r['new_ends_at'],
   };
 }
+
+/// The id of the lesson in docs/api/examples/coach_lesson.json.
+const _chloeLesson = 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885';
 
 void main() {
   testPhone('a waiting request with several times lists them all', (t) async {
@@ -142,6 +146,8 @@ void main() {
       },
     );
     expect(find.text('Request sent to Lisa'), findsOneWidget);
+    // The coach's own request waits for Lisa: nothing to answer here.
+    expect(find.text('Accept new time'), findsNothing);
     expect(find.text('Reschedule requested'), findsOneWidget);
     expect(find.text('NEW TIME YOU ASKED FOR'), findsOneWidget);
     expect(find.text('Sun 13 Dec, 9:00 am to 10:00 am'), findsOneWidget);
@@ -205,6 +211,119 @@ void main() {
     );
     expect(find.text('Request sent to Lisa'), findsNothing);
     expect(find.text('NEW TIME LISA ASKED FOR'), findsOneWidget);
+  });
+
+  group("answering the student's reschedule request on the lesson", () {
+    /// What the API answers: the Requests screen as it now stands.
+    ResponseBody answered(RequestOptions o) => jsonReply(200, {
+      ...example('coach_requests'),
+      'requests_waiting': 2,
+      'declined_names': <String>[],
+    });
+
+    void studentAsked(Map<String, dynamic> j) {
+      waiting(j, by: 'student');
+      (j['reschedule'] as Map)['lines'] = ['This lesson only.'];
+    }
+
+    Future<void> tapText(WidgetTester t, String text) async {
+      await t.ensureVisible(find.text(text).last);
+      await t.pumpAndSettle();
+      await t.tap(find.text(text).last);
+      await t.pumpAndSettle();
+    }
+
+    testPhone('Accept moves the lesson and reloads it', (t) async {
+      final app = await pumpLesson(
+        t,
+        change: studentAsked,
+        answerReply: answered,
+      );
+      final loads = app
+          .requestsTo('GET', '/api/v1/coach/lessons/$_chloeLesson')
+          .length;
+      await tapText(t, 'Accept new time');
+      final sent = app.requestsTo(
+        'POST',
+        '/api/v1/coach/reschedule_requests/r1/accept',
+      );
+      expect(sent, hasLength(1));
+      expect(sent.single.data, isNull);
+      expect(find.text('Lesson moved.'), findsOneWidget);
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/lessons/$_chloeLesson').length,
+        greaterThan(loads),
+      );
+    });
+
+    testPhone('Decline tells the student the lesson stays', (t) async {
+      final app = await pumpLesson(
+        t,
+        change: studentAsked,
+        answerReply: answered,
+      );
+      expect(
+        find.text(
+          'If you decline, Lisa is told and the lesson stays as booked.',
+        ),
+        findsOneWidget,
+      );
+      await tapText(t, 'Decline');
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/reschedule_requests/r1/decline'),
+        hasLength(1),
+      );
+      expect(
+        find.text('Declined. Lisa is told the lesson stays as booked.'),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('several times: Accept waits for a pick, then sends it', (
+      t,
+    ) async {
+      final app = await pumpLesson(
+        t,
+        change: (j) {
+          studentAsked(j);
+          (j['reschedule'] as Map)['times'] = [
+            {
+              'starts_at': '2026-12-13T09:00:00+08:00',
+              'ends_at': '2026-12-13T10:00:00+08:00',
+              'label': 'Sun 13 Dec, 9:00 am',
+            },
+            {
+              'starts_at': '2026-12-16T07:00:00+08:00',
+              'ends_at': '2026-12-16T08:00:00+08:00',
+              'label': 'Wed 16 Dec, 7:00 am',
+            },
+          ];
+        },
+        answerReply: answered,
+      );
+      expect(find.text('Pick the time that suits you.'), findsOneWidget);
+      await tapText(t, 'Accept new time');
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/reschedule_requests/r1/accept'),
+        isEmpty,
+      );
+      await tapText(t, 'Wed 16 Dec, 7:00 am');
+      await tapText(t, 'Accept new time');
+      final sent = app
+          .requestsTo('POST', '/api/v1/coach/reschedule_requests/r1/accept')
+          .single;
+      expect(sent.data, {'starts_at': '2026-12-16T07:00:00+08:00'});
+    });
+
+    testPhone('a refusal shows the API sentence', (t) async {
+      await pumpLesson(
+        t,
+        change: studentAsked,
+        answerReply: (o) => errorReply(409, 'too_late'),
+      );
+      await tapText(t, 'Accept new time');
+      expect(find.text('test message for too_late'), findsOneWidget);
+    });
   });
 
   testPhone('a late cancellation, as the Late-cancel-waive board', (t) async {
