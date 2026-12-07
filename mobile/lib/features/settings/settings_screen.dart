@@ -265,16 +265,20 @@ class _TagsState extends ConsumerState<_Tags> {
         HcList(
           children: [
             for (final t in widget.settings.tags)
-              CheckboxListTile(
-                key: ValueKey('tag-${t.tag}'),
-                value: t.selected,
-                onChanged: _sending ? null : (_) => _toggle(t),
-                controlAffinity: ListTileControlAffinity.leading,
-                activeColor: c.emerald700,
-                tileColor: c.paper,
-                title: Text(
-                  t.label,
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+              // Its own Material: a ListTile can't draw its ink through the
+              // list's coloured box.
+              Material(
+                type: MaterialType.transparency,
+                child: CheckboxListTile(
+                  key: ValueKey('tag-${t.tag}'),
+                  value: t.selected,
+                  onChanged: _sending ? null : (_) => _toggle(t),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: c.emerald700,
+                  title: Text(
+                    t.label,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
                 ),
               ),
           ],
