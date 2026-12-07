@@ -28,31 +28,39 @@ module Holidays
         review = preview.call
         holiday = CoachHoliday.create!(coach_profile: @coach, starts_on: @starts_on, ends_on: @ends_on, set_at: @now)
 
-        preview.declined_requests.each { decline(_1) }
-        preview.lapsed_proposals.each { _1.update!(status: "lapsed", updated_at: @now) }
-        preview.items.each { skip_or_cancel(_1, holiday) }
+        Set.apply(preview, holiday, now: @now)
         preview.student_rows.map(&:payer).uniq.each { tell(_1, preview.student_rows, holiday) }
         review.merge(done: preview.done)
       end
     end
 
-    private
-
-    def decline(request)
-      if request.is_a?(RescheduleRequest) then ::Reschedules::Answer.decline!(request, by: @coach.user, now: @now)
-      else ::Requests::DeclineBooking.close(request)
+    # Does what a preview (Coach::HolidayPreview, after call) plans, for the holiday: declines the
+    # requests, lapses the coach's proposals, and skips or cancels each lesson and week. Tells no one
+    # about the holiday itself: the caller does, once per payer. Holidays::Change uses it for the days a
+    # change of dates adds. Run it inside the coach's lock, with holiday.set_at the 24-hour rule's clock.
+    def self.apply(preview, holiday, now:)
+      coach_user = holiday.coach_profile.user
+      preview.declined_requests.each do |request|
+        if request.is_a?(RescheduleRequest) then ::Reschedules::Answer.decline!(request, by: coach_user, now: now)
+        else ::Requests::DeclineBooking.close(request)
+        end
       end
+      preview.lapsed_proposals.each { _1.update!(status: "lapsed", updated_at: now) }
+      preview.items.each { skip_or_cancel(_1, holiday, now) }
     end
 
     # A series week goes through SkipWeek, which cancels its lesson and gives its point; a lesson with
     # no series cancels the same way, so the rules are one.
-    def skip_or_cancel(item, holiday)
+    def self.skip_or_cancel(item, holiday, now)
       if item.series
-        Series::SkipWeek.call(item.series, usual_starts_at: item.usual_starts_at, reason: "holiday", holiday: holiday, tell: false, now: @now)
+        Series::SkipWeek.call(item.series, usual_starts_at: item.usual_starts_at, reason: "holiday", holiday: holiday, tell: false, now: now)
       else
-        Series::SkipWeek.cancel(item.lesson, holiday: holiday, now: @now)
+        Series::SkipWeek.cancel(item.lesson, holiday: holiday, now: now)
       end
     end
+    private_class_method :skip_or_cancel
+
+    private
 
     # One notification per payer, whatever they lost: the dates, when lessons resume (the earliest of
     # their learners') and the dates skipped.

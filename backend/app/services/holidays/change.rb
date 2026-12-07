@@ -1,0 +1,269 @@
+module Holidays
+  # Removing one of the coach's holidays, or changing its dates (spec, "Decisions from the plan review",
+  # 7 Dec 2026). Changing the dates removes the days the new dates leave out and sets a holiday on the
+  # days they add, so each follows its own rules; the coach reviews both on one screen and each payer is
+  # told once, about what changed for them.
+  #
+  # Days removed (the holiday's days from today on that the new dates leave out; all of them when
+  # removing): a series week the holiday skipped comes back when it starts more than 24 hours from now
+  # (its cancelled lesson is booked again; a week with no lesson yet is made by Series::Extend as
+  # usual), unless the learner is on their own holiday then. A week less than 24 hours away and every
+  # one-off lesson the holiday cancelled stay cancelled. Points the holiday gave stay, and requests it
+  # declined stay declined. Days already past are left as they were: a holiday that has started ends
+  # the day before (today is free again); one that starts today or later is removed whole.
+  #
+  # Days added (the new dates the holiday did not have) are set as Holidays::Set sets a holiday, the
+  # 24-hour rule counting from now. A holiday that has started keeps its first day.
+  #
+  # Refuses (Requests::Refused): holiday_over (it has ended), invalid_date (new dates that are not dates,
+  # end before they start or before today, start before today, or move the first day of a holiday that
+  # has started), holiday_overlaps (another of the coach's holidays shares a day).
+  class Change
+    NOTICE = 24.hours
+
+    # A series week that comes back. lesson: its cancelled lesson, booked again; nil when none was made.
+    Back = Struct.new(:week, :lesson, :series, :starts_at, :ends_at, keyword_init: true)
+
+    def initialize(holiday, now:, starts_on: nil, ends_on: nil)
+      @holiday = holiday
+      @coach = holiday.coach_profile
+      @now = now
+      @new_dates = starts_on.nil? && ends_on.nil? ? nil : [ starts_on, ends_on ]
+    end
+
+    # The review, changing nothing.
+    def preview
+      validate!
+      review
+    end
+
+    # Does it: the review as it was before, with done.
+    def call
+      CoachLock.with(@coach) do
+        @holiday.reload
+        validate!
+        result = review
+        apply!
+        result.merge(done: done)
+      end
+    end
+
+    private
+
+    def removing? = @new_dates.nil?
+    def today = @now.in_time_zone.to_date
+    def started? = @holiday.starts_on < today
+    def old_days = @holiday.starts_on..@holiday.ends_on
+    def new_days = removing? ? nil : @new_dates[0]..@new_dates[1]
+
+    # The holiday's dates once changed: nil when it is removed whole.
+    def after
+      if removing? then started? ? [ @holiday.starts_on, today - 1 ] : nil
+      else @new_dates
+      end
+    end
+
+    def validate!
+      refuse("holiday_over") if @holiday.ends_on < today
+      return if removing?
+
+      first, last = @new_dates
+      dates_ok = [ first, last ].all?(Date) && last >= first && last >= today
+      refuse("invalid_date", "holiday_started") if dates_ok && started? && first != @holiday.starts_on
+      refuse("invalid_date", "holiday_date") unless dates_ok && (started? || first >= today)
+      others = CoachHoliday.where(coach_profile: @coach).where.not(id: @holiday.id).where("starts_on <= ? AND ends_on >= ?", last, first)
+      refuse("holiday_overlaps") if others.exists?
+    end
+
+    def refuse(code, copy = code)
+      raise ::Requests::Refused.new(code, Copy.refusal(copy))
+    end
+
+    # The holiday's days from today on that the change frees, as runs of dates.
+    def freed_ranges
+      @freed_ranges ||= runs(([ @holiday.starts_on, today ].max..@holiday.ends_on).reject { new_days&.cover?(_1) })
+    end
+
+    def added_ranges
+      @added_ranges ||= removing? ? [] : runs(new_days.reject { old_days.cover?(_1) })
+    end
+
+    def runs(dates) = dates.slice_when { |a, b| b != a + 1 }.map { _1.first.._1.last }
+
+    # Whole Singapore days, from 00:00 on the first to 00:00 after the last.
+    def window(range) = [ range.first.in_time_zone, (range.last + 1).in_time_zone ]
+
+    # A lesson or week that overlaps a freed day at all, and no day the holiday keeps.
+    def freed?(starts_at, ends_at)
+      freed_ranges.any? { Overlap.overlaps?(*window(_1), starts_at, ends_at) } &&
+        !(new_days && Overlap.overlaps?(*window(new_days), starts_at, ends_at))
+    end
+
+    def added_previews
+      @added_previews ||= added_ranges.map do |range|
+        Coach::HolidayPreview.new(@coach, starts_on: range.first, ends_on: range.last, now: @now, except: @holiday)
+      end
+    end
+
+    # Sorts what the holiday did in the freed days into what comes back and what stays cancelled.
+    def sort_out
+      return if @back
+
+      @back = []
+      @staying = []
+      @away = []
+      series_lessons = []
+      SeriesWeek.where(coach_holiday: @holiday, status: "skipped")
+                .includes(lesson: :cancellation, recurring_series: %i[learner payer series_periods series_weeks]).find_each do |week|
+        series = week.recurring_series
+        starts_at, ends_at = week_times(week, series)
+        next unless freed?(starts_at, ends_at)
+
+        lesson = week.lesson if week.lesson&.status == "cancelled" && week.lesson.cancellation&.coach_holiday_id == @holiday.id
+        series_lessons << lesson.id if lesson
+        if series.status != "active" || starts_at <= @now + NOTICE
+          @staying << lesson if lesson
+        elsif student_away?(series, starts_at)
+          @away << week
+          @staying << lesson if lesson
+        else
+          @back << Back.new(week: week, lesson: lesson, series: series, starts_at: starts_at, ends_at: ends_at)
+        end
+      end
+      Cancellation.where(coach_holiday: @holiday).where.not(lesson_id: series_lessons).includes(lesson: %i[learner payer]).find_each do |cancellation|
+        lesson = cancellation.lesson
+        @staying << lesson if lesson.status == "cancelled" && freed?(lesson.starts_at, lesson.ends_at)
+      end
+      @back.sort_by!(&:starts_at)
+      @staying.sort_by!(&:starts_at)
+    end
+
+    # A skipped week's time: its lesson's, or the time the week would have had.
+    def week_times(week, series)
+      return [ week.lesson.starts_at, week.lesson.ends_at ] if week.lesson
+
+      occurrence = Series::Occurrences.new(series).for_usual(week.usual_starts_at)
+      [ occurrence.starts_at, occurrence.ends_at ]
+    end
+
+    # The learner's own holiday covers every coach; one a coach set covers only that coach (as
+    # Series::Extend).
+    def student_away?(series, starts_at)
+      StudentHoliday.where(learner_id: series.learner_id)
+                    .where("coach_profile_id IS NULL OR coach_profile_id = ?", @coach.id)
+                    .where("starts_on <= :d AND ends_on >= :d", d: starts_at.in_time_zone.to_date).exists?
+    end
+
+    def review
+      @review ||= begin
+        sort_out
+        added = added_previews.map(&:call)
+        declined = added_previews.flat_map(&:declined_requests)
+        { holiday: { id: @holiday.id, starts_on: @holiday.starts_on.iso8601, ends_on: @holiday.ends_on.iso8601 },
+          after: after && { starts_on: after[0].iso8601, ends_on: after[1].iso8601 },
+          warning: removing? ? nil : Coach::HolidayLines.long_warning(*@new_dates),
+          back: @back.map { back_card(_1) },
+          back_line: Coach::HolidayLines.back(@back.map { [ _1.series.learner.name, _1.starts_at ] }),
+          staying: @staying.map { Coach::LessonCard.call(_1) },
+          staying_line: Coach::HolidayLines.staying(@staying.map { [ _1.learner.name, _1.starts_at ] }),
+          cancelled: added.flat_map { _1[:lessons] },
+          requests: { count: declined.size, line: added.filter_map { _1.dig(:requests, :line) }.join(" ").presence },
+          students: told_rows.map { { name: _1[:name], line: Coach::HolidayLines.changed(back: _1[:back], cancelled: _1[:cancelled]) } },
+          what_happens: what_happens,
+          done: nil }
+      end
+    end
+
+    # A week that comes back, as the lesson it will be.
+    def back_card(item)
+      series = item.series
+      Coach::LessonCard.card(id: item.lesson&.id, starts_at: item.starts_at, ends_at: item.ends_at, learner: series.learner, payer: series.payer,
+                             location_name: item.lesson ? item.lesson.location_name : series.location_name,
+                             private_note: item.lesson&.coach_private_note.presence, status: "confirmed", late_cancellation: false,
+                             series: { weekday: series.weekday }, reschedule: nil)
+    end
+
+    # One row per payer and learner who is told: the dates back on and the dates newly cancelled.
+    def told_rows
+      @told_rows ||= begin
+        rows = Hash.new { |hash, key| hash[key] = { back: [], cancelled: [] } }
+        @back.each { rows[[ _1.series.payer, _1.series.learner ]][:back] << _1.starts_at }
+        added_previews.each { |preview| preview.items.each { rows[[ _1.payer, _1.learner ]][:cancelled] << _1.starts_at } }
+        rows.map do |(payer, learner), dates|
+          own = learner.user_id == payer.id
+          { payer: payer, name: own ? payer.name : "#{payer.name}, for #{learner.name}", back: dates[:back], cancelled: dates[:cancelled] }
+        end
+      end
+    end
+
+    def what_happens
+      lines = freed_ranges.map { Coach::HolidayLines.open_again(_1.first, _1.last) }
+      lines << Coach::HolidayLines::PAST_DAYS_STAY if removing? && started?
+      lines += added_ranges.map { Coach::HolidayLines.blocked(_1.first, _1.last) }
+      lines << Coach::HolidayLines::NOTICE_STAYS if @staying.any? { _1.starts_at > @now && _1.starts_at <= @now + NOTICE }
+      lines << Coach::HolidayLines::POINTS_STAY if @staying.any? || @back.any?
+      lines
+    end
+
+    def apply!
+      change_record!
+      @back.each { bring_back(_1) }
+      @away.each { _1.update!(reason: "student_holiday", coach_holiday: nil) }
+      added_previews.each { Holidays::Set.apply(_1, @holiday, now: @now) }
+      @back.map(&:series).uniq.each { Series::Extend.new(_1, now: @now).call }
+      tell
+    end
+
+    def change_record!
+      if removing? && !started? then @holiday.destroy!
+      elsif removing? then @holiday.update!(ends_on: today - 1)
+      else
+        @holiday.update!({ starts_on: @new_dates[0], ends_on: @new_dates[1] }.merge(added_ranges.any? ? { set_at: @now } : {}))
+      end
+    end
+
+    # The cancelled lesson is booked again, at its own time: the week goes back to the series' pattern,
+    # or, when the lesson had been moved, stays moved to the lesson's time.
+    def bring_back(item)
+      week = item.week
+      lesson = item.lesson
+      unless lesson
+        week.destroy!
+        return
+      end
+
+      lesson.cancellation.destroy!
+      lesson.update!(status: "confirmed")
+      if lesson.starts_at == Series::Occurrences.new(item.series).pattern_start(week.usual_starts_at)
+        week.destroy!
+      else
+        week.update!(status: "moved", reason: "coach_choice", starts_at: lesson.starts_at, ends_at: lesson.ends_at, coach_holiday: nil)
+      end
+    end
+
+    # One notification per payer: the dates back on and the dates newly cancelled.
+    def tell
+      told_rows.group_by { _1[:payer] }.each do |payer, rows|
+        Notify.record(user: payer, kind: removing? ? "coach_holiday_removed" : "coach_holiday_changed",
+                      holiday: (@holiday unless @holiday.destroyed?),
+                      data: { starts_on: @holiday.starts_on.iso8601, ends_on: (after && after[1].iso8601),
+                              back_dates: rows.flat_map { _1[:back] }.map { _1.in_time_zone.to_date.iso8601 }.uniq.sort,
+                              cancelled_dates: rows.flat_map { _1[:cancelled] }.map { _1.in_time_zone.to_date.iso8601 }.uniq.sort })
+      end
+    end
+
+    def done
+      { title: removing? ? "Holiday removed" : "Holiday dates changed",
+        lines: [ @review[:back_line], @review[:staying_line], *cancelled_done[:lines] ].compact,
+        told: (names = told_rows.map { _1[:payer].name }.uniq).empty? ? nil : "#{names.to_sentence} #{names.size == 1 ? 'has' : 'have'} been told" }
+    end
+
+    def cancelled_done
+      return { lines: [] } if added_previews.empty?
+
+      cancelled = added_previews.flat_map { |preview| preview.items.select(&:lesson) }
+      payers = Copy.line_names(cancelled.map { _1.payer.name })
+      Coach::HolidayLines.done(lessons: cancelled.map { [ _1.learner.name, payers[_1.payer.name], _1.starts_at, _1.payment ] }, told: [], resumes: [])
+    end
+  end
+end

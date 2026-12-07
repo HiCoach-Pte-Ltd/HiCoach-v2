@@ -1,15 +1,24 @@
+import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 
 /// A holiday, whole: both dates are midnight UTC of the Singapore date (read
 /// year, month and day directly).
 class ScheduleHoliday {
-  const ScheduleHoliday({required this.startsOn, required this.endsOn});
+  const ScheduleHoliday({
+    this.id,
+    required this.startsOn,
+    required this.endsOn,
+  });
 
+  /// What removing the holiday or changing its dates takes; null from an API
+  /// that does not send it yet, and then the holiday can't be opened.
+  final String? id;
   final DateTime startsOn;
   final DateTime endsOn;
 
   factory ScheduleHoliday.fromJson(Map<String, dynamic> json) =>
       ScheduleHoliday(
+        id: json.containsKey('id') ? jsonOptString(json, 'id') : null,
         startsOn: _date(json, 'starts_on'),
         endsOn: _date(json, 'ends_on'),
       );

@@ -51,13 +51,13 @@ class Coach::ScheduleTest < ActiveSupport::TestCase
 
   test "the holiday Thu 24 - Sun 27 Dec is listed and its lessons are not" do
     s = schedule
-    assert_equal [ { starts_on: "2026-12-24", ends_on: "2026-12-27" } ], s[:holidays]
+    assert_equal [ { id: coach_holidays(:daniel_christmas).id, starts_on: "2026-12-24", ends_on: "2026-12-27" } ], s[:holidays]
     assert_empty s[:lessons].select { _1[:starts_at].between?("2026-12-24", "2026-12-28") }
   end
 
   test "a holiday that only partly overlaps the range is listed whole; one outside is not" do
     s = schedule(from: Date.new(2026, 12, 26), to: Date.new(2027, 1, 1))
-    assert_equal [ { starts_on: "2026-12-24", ends_on: "2026-12-27" } ], s[:holidays]
+    assert_equal [ { id: coach_holidays(:daniel_christmas).id, starts_on: "2026-12-24", ends_on: "2026-12-27" } ], s[:holidays]
     assert_empty schedule(from: Date.new(2026, 12, 28), to: Date.new(2027, 1, 3))[:holidays]
     assert_equal 1, schedule(from: Date.new(2026, 12, 27), to: Date.new(2026, 12, 27))[:holidays].size
   end

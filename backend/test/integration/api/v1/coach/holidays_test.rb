@@ -103,4 +103,68 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     post_holiday({ starts_on: "2026-12-14", ends_on: "2026-12-18" })
     assert_response :created
   end
+
+  def christmas_path(suffix = "") = "/api/v1/coach/holidays/#{coach_holidays(:daniel_christmas).id}#{suffix}"
+
+  test "the change preview of removing changes nothing and says what comes back" do
+    assert_no_difference [ "CoachHoliday.count", "SeriesWeek.count", "Notification.count" ] do
+      travel_to(now) { get christmas_path("/change_preview"), headers: auth(:daniel) }
+    end
+    assert_response :ok
+    body = response.parsed_body
+    assert_equal [ coach_holidays(:daniel_christmas).id, nil ], [ body.dig("holiday", "id"), body["after"] ]
+    assert_equal "2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec.", body["back_line"]
+    assert_nil body["done"]
+  end
+
+  # Removing the Christmas holiday on Sat 12 Dec. The weeks that come back may have no lesson made yet (id null);
+  # where one is made, the example takes its id.
+  test "the change preview example is exactly what removing the Christmas holiday returns" do
+    travel_to(now) { get christmas_path("/change_preview"), headers: auth(:daniel) }
+    assert_response :ok
+    expected = example("coach_holiday_change_preview.json")
+    expected["holiday"]["id"] = coach_holidays(:daniel_christmas).id
+    expected["back"].each { _1["id"] = Lesson.find_by(starts_at: Time.zone.parse(_1["starts_at"]))&.id }
+    assert_equal expected, response.parsed_body
+  end
+
+  test "the change preview with dates shows the new days' lessons" do
+    travel_to(now) { get christmas_path("/change_preview"), params: { starts_on: "2026-12-24", ends_on: "2026-12-31" }, headers: auth(:daniel) }
+    assert_response :ok
+    assert_equal({ "starts_on" => "2026-12-24", "ends_on" => "2026-12-31" }, response.parsed_body["after"])
+    assert_equal 2, response.parsed_body["cancelled"].size
+  end
+
+  test "DELETE removes the holiday and answers with done" do
+    travel_to(now) { delete christmas_path, headers: auth(:daniel) }
+    assert_response :ok
+    assert_equal "Holiday removed", response.parsed_body.dig("done", "title")
+    refute CoachHoliday.exists?(coach_holidays(:daniel_christmas).id)
+  end
+
+  test "PATCH changes the dates" do
+    travel_to(now) { patch christmas_path, params: { starts_on: "2026-12-24", ends_on: "2026-12-25" }, headers: auth(:daniel), as: :json }
+    assert_response :ok
+    assert_equal "Holiday dates changed", response.parsed_body.dig("done", "title")
+    assert_equal Date.new(2026, 12, 25), coach_holidays(:daniel_christmas).reload.ends_on
+  end
+
+  test "PATCH refuses a holiday that is over, bad dates and overlaps" do
+    travel_to(now) { patch christmas_path, params: { starts_on: "2026-12-27", ends_on: "2026-12-24" }, headers: auth(:daniel), as: :json }
+    assert_response :unprocessable_entity
+    assert_equal "invalid_date", error_code
+    travel_to(t("2026-12-28 09:00")) { delete christmas_path, headers: auth(:daniel) }
+    assert_response :conflict
+    assert_equal "holiday_over", error_code
+    travel_to(now) { patch christmas_path, params: { starts_on: "2026-12-24" }, headers: auth(:daniel), as: :json }
+    assert_response :bad_request
+  end
+
+  test "another coach's holiday, or no holiday, is 404" do
+    travel_to(now) { delete "/api/v1/coach/holidays/#{coach_holidays(:mei_week).id}", headers: auth(:daniel) }
+    assert_response :not_found
+    assert CoachHoliday.exists?(coach_holidays(:mei_week).id)
+    travel_to(now) { get "/api/v1/coach/holidays/not-an-id/change_preview", headers: auth(:daniel) }
+    assert_response :not_found
+  end
 end

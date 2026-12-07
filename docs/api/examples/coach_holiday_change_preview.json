@@ -1,0 +1,64 @@
+{
+  "holiday": {
+    "id": "76b2cdbb-b495-5a61-bc29-eaf4fff48e12",
+    "starts_on": "2026-12-24",
+    "ends_on": "2026-12-27"
+  },
+  "after": null,
+  "warning": null,
+  "back": [
+    {
+      "id": null,
+      "starts_at": "2026-12-24T18:00:00+08:00",
+      "ends_at": "2026-12-24T19:00:00+08:00",
+      "learner_name": "Sarah Chen",
+      "payer_name": null,
+      "location_name": "Condo court, Bukit Timah",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": {
+        "weekday": 4
+      },
+      "reschedule": null
+    },
+    {
+      "id": null,
+      "starts_at": "2026-12-26T11:00:00+08:00",
+      "ends_at": "2026-12-26T12:00:00+08:00",
+      "learner_name": "Chloe",
+      "payer_name": "Lisa Moh",
+      "location_name": "Condo court, East Coast",
+      "private_note": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "series": {
+        "weekday": 6
+      },
+      "reschedule": null
+    }
+  ],
+  "back_line": "2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec.",
+  "staying": [],
+  "staying_line": null,
+  "cancelled": [],
+  "requests": {
+    "count": 0,
+    "line": null
+  },
+  "students": [
+    {
+      "name": "Sarah Chen",
+      "line": "Back on Thu 24 Dec."
+    },
+    {
+      "name": "Lisa Moh, for Chloe",
+      "line": "Back on Sat 26 Dec."
+    }
+  ],
+  "what_happens": [
+    "Your hours Thu 24 – Sun 27 Dec are open again, so students can book them.",
+    "Penalty points and declined requests from this holiday stay as they are."
+  ],
+  "done": null
+}

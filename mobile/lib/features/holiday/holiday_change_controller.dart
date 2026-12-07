@@ -1,0 +1,210 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
+import '../home/home_controller.dart';
+import '../lesson/reschedule_options.dart' show isoDate;
+import '../schedule/schedule_controller.dart';
+import '../schedule/schedule_models.dart';
+import '../schedule/week_view.dart' show sgDay;
+import 'holiday_change.dart';
+
+/// One holiday being removed or given new dates, over the Dates, Review and
+/// Done screens (spec, "Decisions from the plan review", 7 Dec 2026).
+class HolidayChangeDraft {
+  const HolidayChangeDraft({
+    this.holiday,
+    this.removing = false,
+    this.from,
+    this.to,
+    this.preview,
+    this.done,
+  });
+
+  /// The holiday as Schedule shows it.
+  final ScheduleHoliday? holiday;
+
+  /// True to remove it; false to change its dates to [from] - [to].
+  final bool removing;
+
+  /// The new first and last day (midnight UTC of the Singapore date); [to] is
+  /// null until the last day is picked.
+  final DateTime? from;
+  final DateTime? to;
+
+  /// What the API says the removal or change would do.
+  final AsyncValue<HolidayChange>? preview;
+
+  /// The answer once it is done.
+  final HolidayChange? done;
+
+  /// New dates picked that differ from the holiday's.
+  bool get changed =>
+      from != null &&
+      to != null &&
+      (from != holiday?.startsOn || to != holiday?.endsOn);
+
+  HolidayChangeDraft copy({
+    bool? removing,
+    DateTime? from,
+    DateTime? to,
+    bool clearTo = false,
+    AsyncValue<HolidayChange>? preview,
+    bool clearPreview = false,
+    HolidayChange? done,
+  }) => HolidayChangeDraft(
+    holiday: holiday,
+    removing: removing ?? this.removing,
+    from: from ?? this.from,
+    to: clearTo ? null : (to ?? this.to),
+    preview: clearPreview ? null : (preview ?? this.preview),
+    done: done ?? this.done,
+  );
+}
+
+final holidayChangeControllerProvider =
+    NotifierProvider.autoDispose<HolidayChangeController, HolidayChangeDraft>(
+      HolidayChangeController.new,
+    );
+
+class HolidayChangeController extends Notifier<HolidayChangeDraft> {
+  Future<HolidayChange>? _sending;
+
+  @override
+  HolidayChangeDraft build() => const HolidayChangeDraft();
+
+  DateTime get _today => sgDay(ref.read(clockProvider)());
+
+  /// A holiday that has started keeps its first day (Recommended, 7 Dec 2026).
+  bool get started {
+    final h = state.holiday;
+    return h != null && h.startsOn.isBefore(_today);
+  }
+
+  /// Removing [holiday]: reads what it would do.
+  Future<HolidayChange> remove(ScheduleHoliday holiday) {
+    state = HolidayChangeDraft(holiday: holiday, removing: true);
+    return preview();
+  }
+
+  /// Changing [holiday]'s dates: starts from its own.
+  void change(ScheduleHoliday holiday) {
+    state = HolidayChangeDraft(
+      holiday: holiday,
+      from: holiday.startsOn,
+      to: holiday.endsOn,
+    );
+  }
+
+  /// Why [day] can't be picked, or null: a day before today, or a day of
+  /// another holiday the Schedule shows. For a holiday that has started only a
+  /// last day can be picked, so a day before its first is out too.
+  String? unavailable(DateTime day) {
+    if (day.isBefore(_today)) return 'past';
+    final id = state.holiday?.id;
+    final holidays = ref.read(scheduleProvider).value?.holidays ?? const [];
+    final taken = holidays.any(
+      (h) => h.id != id && !day.isBefore(h.startsOn) && !day.isAfter(h.endsOn),
+    );
+    return taken ? 'already a holiday' : null;
+  }
+
+  /// A tap on [day]: the first day, then the last, as when setting a holiday.
+  /// A holiday that has started keeps its first day, so a tap picks the last.
+  bool pick(DateTime day) {
+    if (unavailable(day) != null) return false;
+    final from = state.from;
+    if (started && from != null) {
+      state = state.copy(to: day, clearPreview: true);
+      return true;
+    }
+    if (from == null || state.to != null || day.isBefore(from)) {
+      state = state.copy(from: day, clearTo: true, clearPreview: true);
+      return true;
+    }
+    state = state.copy(to: day, clearPreview: true);
+    return true;
+  }
+
+  String _path() => '/api/v1/coach/holidays/${state.holiday!.id}';
+
+  Map<String, String> _dates() => {
+    'starts_on': isoDate(state.from!),
+    'ends_on': isoDate(state.to!),
+  };
+
+  /// Reads what the removal or change would do; a failure is kept in
+  /// [HolidayChangeDraft.preview] and thrown.
+  Future<HolidayChange> preview() async {
+    final asked = state;
+    if (asked.holiday?.id == null || (!asked.removing && asked.to == null)) {
+      throw StateError('Pick the holiday and its dates first.');
+    }
+    state = asked.copy(preview: const AsyncLoading());
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get(
+            '${_path()}/change_preview',
+            query: asked.removing ? null : _dates(),
+          );
+      final preview = _parse(json);
+      if (ref.mounted && _same(asked)) {
+        state = state.copy(preview: AsyncData(preview));
+      }
+      return preview;
+    } on ApiError catch (e, s) {
+      if (ref.mounted && _same(asked)) {
+        state = state.copy(preview: AsyncError(e, s));
+      }
+      rethrow;
+    }
+  }
+
+  bool _same(HolidayChangeDraft asked) =>
+      state.removing == asked.removing &&
+      state.from == asked.from &&
+      state.to == asked.to;
+
+  /// Removes the holiday or saves its new dates. A second call while the first
+  /// is on its way is the same call.
+  Future<HolidayChange> send() {
+    final running = _sending;
+    if (running != null) return running;
+    final call = _send().whenComplete(() => _sending = null);
+    return _sending = call;
+  }
+
+  Future<HolidayChange> _send() async {
+    final api = ref.read(apiClientProvider);
+    final json = state.removing
+        ? await api.delete(_path())
+        : await api.patch(_path(), body: _dates());
+    final done = _parse(json);
+    if (done.done == null) throw _unexpected;
+    if (ref.mounted) {
+      state = state.copy(done: done);
+      // Lessons come back to, or leave, Schedule and Home.
+      ref
+        ..invalidate(scheduleProvider)
+        ..invalidate(homeControllerProvider);
+    }
+    return done;
+  }
+
+  static const _unexpected = ApiError(
+    'unexpected_response',
+    'The server sent something the app does not understand.',
+    200,
+  );
+
+  HolidayChange _parse(Map<String, dynamic> json) {
+    try {
+      return HolidayChange.fromJson(json);
+    } on FormatException {
+      throw _unexpected;
+    }
+  }
+}
