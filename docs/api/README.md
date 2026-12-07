@@ -492,6 +492,15 @@ The Invite list: students the coach is inviting to their booking page by WhatsAp
 
 `sent`: the coach sent the WhatsApp message; answers `200` with the list. DELETE removes the student from the list: `204`. Both `404 invite_not_found` for an id not on the coach's list.
 
+## Student pages (not API)
+
+Pages a student opens in a browser, served by the same backend at `WEB_BASE_URL` (a session cookie, not a token; every page is kept out of search engines, sends no address to other sites, and slows down more than 30 requests a minute from one address):
+
+- `GET /l/:code`: the lesson link. Open: the lesson, its price and who books the court, then sign in (Google, Apple, or an existing email and password) and confirm; a new student gives their name (for a child, the child's), and a link that leaves the place to the student asks for it. Until payments (slice 4) confirming takes no payment, and the page says so. Other states: for another account, booked (the details for the account it's for), the time taken (with the coach's booking page), closed at the lesson's end, cancelled by the coach.
+- `POST /l/:code/confirm`: confirms (`LessonLinks::Confirm`): the lesson is confirmed and requests waiting for its time are declined, or a series link becomes an active series; the student joins the coach's students; the coach is told (`link_confirmed`). If the time was taken meanwhile, the link closes as taken and the coach is told (`link_taken`).
+- `POST /auth/password`, `POST /auth/google` (`credential`), `POST /auth/apple` (`id_token`, `name`), `DELETE /auth`: signing in and out.
+- `GET /:slug`: the coach's booking page; until slice 7 the coach's name and photo and "Ask Daniel for a lesson link". An old address forwards (301) to the current one.
+
 ## Notifications recorded (not delivered yet)
 
 The journeys record who is to be told what as `Notification` rows (`kind`, the person, the lesson, series or holiday, and `data`); nothing reads them over the API yet, and `sent_at` stays empty until the notifications slice delivers them by push, email or in the app. Every kind and when it is recorded:
@@ -513,6 +522,7 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `coach_holiday_removed` | Each payer with lessons back on, once | The coach removes a holiday, with `starts_on`, `ends_on` (`null` when removed whole, else the day before it was removed), `back_dates` and `cancelled_dates` (`[]`) |
 | `coach_holiday_changed` | Each payer with lessons back on or newly cancelled, once | The coach changes a holiday's dates, with the new `starts_on` and `ends_on`, `back_dates` and `cancelled_dates` |
 | `cancellation_waived`, `weather_waived` | The payer | The coach waives, or changes a waiver, with `minutes` and `previous_minutes` |
+| `link_confirmed` | The coach | The student confirmed a lesson link, with `starts_at`, `learner_name` and `payer_name` (the series for a series link) |
 | `link_taken` | The coach | A lesson link closed because the coach accepted another booking for the time, with `starts_at`, `ends_at` and `learner_name` |
 | `weather_reported` | The payer | The coach reports weather, with `stopped_at`, `played_minutes` and `unplayed_minutes` |
 
@@ -535,6 +545,8 @@ Sign in as `daniel@example.sg` with that password. The seed refuses to run witho
 | `DEVISE_JWT_SECRET_KEY` | Signs the tokens. Secret Manager in production |
 | `GOOGLE_CLIENT_IDS` | Comma-separated Google OAuth client ids a Google token may be issued for |
 | `APPLE_CLIENT_IDS` | Comma-separated Apple client ids. It must hold both the app bundle id `com.app.hiCoach` (the audience of iOS tokens) and the Services ID (the audience of Android's web sign-in tokens) |
+| `GOOGLE_WEB_CLIENT_ID` | The Google web client id the student pages' "Continue with Google" button uses (also in `GOOGLE_CLIENT_IDS`). Unset: no Google button |
+| `APPLE_WEB_CLIENT_ID` | The Apple Services ID the student pages' "Continue with Apple" button uses (also in `APPLE_CLIENT_IDS`); its return URL is `WEB_BASE_URL/auth/apple`. Unset: no Apple button |
 | `WEB_BASE_URL` | Where the student pages live, for links and booking page addresses, for example `https://staging.hicoach.app`. Unset: `https://hicoach.app` |
 | `CORS_ORIGINS` | Comma-separated addresses of pages allowed to call the API from a browser, for example `https://coach.hicoach.app` (the coach app in the browser). Unset: none. Covers paths under `/api/` only |
 

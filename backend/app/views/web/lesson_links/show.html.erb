@@ -1,0 +1,83 @@
+<% content_for :title, "#{@page.title} · HiCoach" %>
+<% state = @page.state %>
+
+<section class="web-card">
+  <div class="web-coach">
+    <% if @page.coach_photo_url.present? %>
+      <img class="web-avatar" src="<%= @page.coach_photo_url %>" alt="" referrerpolicy="no-referrer">
+    <% else %>
+      <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= @page.coach_name.first %></span>
+    <% end %>
+    <span class="web-coach-name"><%= @page.coach_name %></span>
+  </div>
+
+  <% if state == :confirmed %>
+    <p class="web-eyebrow web-eyebrow-done">Booked</p>
+  <% end %>
+  <h1 class="web-title"><%= @page.title %></h1>
+  <% if @page.intro %>
+    <p class="web-intro"><%= @page.intro %></p>
+  <% end %>
+  <% if state == :confirmed %>
+    <p class="web-intro"><%= @page.confirmed_line %></p>
+  <% end %>
+
+  <% if %i[waiting other_account confirmed].include?(state) %>
+    <dl class="web-rows">
+      <% @page.rows.each do |label, value| %>
+        <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
+      <% end %>
+    </dl>
+    <% if @page.note_for_student.present? && state != :other_account %>
+      <div class="web-note">
+        <p class="web-note-label">Note from <%= @page.coach_first_name %></p>
+        <p><%= @page.note_for_student %></p>
+      </div>
+    <% end %>
+  <% end %>
+
+  <% if state == :waiting %>
+    <% if current_user %>
+      <%= form_with url: "/l/#{@link.display_code}/confirm", method: :post, class: "web-form" do %>
+        <% if flash[:confirm_error] %>
+          <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
+        <% end %>
+        <% if @page.needs_name? %>
+          <label class="web-field">
+            <span class="web-label"><%= @page.name_label %></span>
+            <input type="text" name="learner_name" maxlength="80" required autocomplete="<%= @page.child? ? "off" : "name" %>"
+                   value="<%= flash[:learner_name] || @page.default_name %>">
+            <span class="web-hint"><%= @page.name_hint %></span>
+          </label>
+        <% end %>
+        <% if @page.needs_place? %>
+          <label class="web-field">
+            <span class="web-label">Where would you like the lesson?</span>
+            <input type="text" name="location_name" maxlength="120" required value="<%= flash[:location_name] %>"
+                   placeholder="For example, Condo court, East Coast">
+          </label>
+        <% end %>
+        <button type="submit" class="web-button"><%= @page.confirm_button %></button>
+        <p class="web-hint web-center"><%= @page.payment_line %></p>
+      <% end %>
+    <% else %>
+      <%= render "web/shared/sign_in", heading: "Sign in to confirm", return_to: request.path %>
+    <% end %>
+  <% end %>
+
+  <% if state == :other_account %>
+    <%= form_with url: "/auth", method: :delete, class: "web-form" do %>
+      <%= hidden_field_tag :return_to, request.path %>
+      <button type="submit" class="web-button web-button-secondary">Sign out</button>
+    <% end %>
+  <% end %>
+
+  <% if state == :booked && current_user.nil? %>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
+  <% end %>
+
+  <% if state == :taken %>
+    <a class="web-button" href="<%= @page.booking_page_url %>" rel="noreferrer">Go to <%= @page.coach_first_name %>'s booking page</a>
+    <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
+  <% end %>
+</section>

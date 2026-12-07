@@ -1,0 +1,64 @@
+module Web
+  # Signing in on the student pages (spec, "Sign-in"): new students sign up with Google or Apple;
+  # an account that already has an email and password can sign in with them. The page sends the
+  # Google or Apple token here and reloads; the email form posts and comes back.
+  class SessionsController < BaseController
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create google apple]
+
+    # POST /auth/password {email, password, return_to}
+    def create
+      user = Identity::PasswordLogin.call(email: params[:email], password: params[:password])
+      if user
+        sign_in(user)
+      else
+        flash[:sign_in_error] = "Email or password is not right."
+      end
+      redirect_to return_path
+    end
+
+    # POST /auth/google {credential}: the ID token from Sign in with Google.
+    def google
+      claims = Identity::GoogleToken.verify(params.require(:credential))
+      signed_in Identity::SocialLogin.google(claims)
+    rescue Identity::SocialLogin::PasswordNeeded
+      refused "This email already has a HiCoach account. Sign in with its email and password below."
+    rescue Identity::SocialLogin::SignInAnotherWay
+      refused "This email already has a HiCoach account. Sign in the way you did before."
+    rescue Identity::InvalidToken, Identity::ProviderUnavailable
+      refused "That sign-in didn't work. Try again."
+    end
+
+    # POST /auth/apple {id_token, name}: the token from Sign in with Apple, and the name Apple gives
+    # on the first sign-in only.
+    def apple
+      claims = Identity::AppleToken.verify(params.require(:id_token))
+      signed_in Identity::SocialLogin.apple(claims, name: params[:name])
+    rescue Identity::InvalidToken, Identity::ProviderUnavailable
+      refused "That sign-in didn't work. Try again."
+    end
+
+    # GET /auth/apple: the return address Apple needs registered; the popup answers the page itself.
+    def apple_return
+      head :no_content
+    end
+
+    # DELETE /auth {return_to}
+    def destroy
+      sign_out
+      redirect_to return_path
+    end
+
+    private
+
+    def return_path = safe_return_path(params[:return_to]) || "/"
+
+    def signed_in(user)
+      sign_in(user)
+      render json: { ok: true }
+    end
+
+    def refused(message)
+      render json: { error: message }, status: :unprocessable_entity
+    end
+  end
+end
