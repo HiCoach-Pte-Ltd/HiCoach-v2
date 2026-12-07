@@ -301,7 +301,7 @@ Series cancellations and holidays (Decided): a lesson already inside the coach's
 
 - Every lesson keeps track of whether it was rescheduled: its original start time, how many times it has moved, and the reschedule requests behind each move (Decided, 5 Dec 2026).
 1. The coach or the student proposes a new time for an existing booking. Students use the Reschedule button on the class card (Decided).
-2. The other side must accept.
+2. The other side must accept. The coach can accept or decline a student's request on the Requests tab or on the lesson's details, opened from the Schedule or Home (Decided, 8 Dec 2026). When the student offered several times, the coach picks one first.
 3. There is no cutoff time. While there is no reply, the app keeps sending reminders to the side that must respond.
 4. If the lesson time arrives with no reply, the lesson goes ahead at the original time. A declined request also leaves the original lesson in place.
 5. A reschedule never counts as a late cancellation, whenever it is made: students can reschedule without any penalty (Decided). The coach must still accept.

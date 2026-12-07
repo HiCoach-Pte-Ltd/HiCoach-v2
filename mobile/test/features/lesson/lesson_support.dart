@@ -24,6 +24,7 @@ TestApp lessonApp(
   ResponseBody Function(RequestOptions)? waiverReply,
   ResponseBody Function(RequestOptions)? weatherOptionsReply,
   ResponseBody Function(RequestOptions)? weatherReportReply,
+  ResponseBody Function(RequestOptions)? answerReply,
   List<Override> overrides = const [],
 }) => TestApp(
   token: 'tok',
@@ -68,6 +69,12 @@ TestApp lessonApp(
           ? weekOptionsReply(o)
           : errorReply(404, 'not_found');
     }
+    if (o.path.startsWith('/api/v1/coach/reschedule_requests/') &&
+        o.method == 'POST') {
+      return answerReply != null
+          ? answerReply(o)
+          : errorReply(404, 'not_found');
+    }
     if (o.path.endsWith('/reschedule_requests') && o.method == 'POST') {
       return proposeReply != null
           ? proposeReply(o)
@@ -101,6 +108,7 @@ Future<TestApp> pumpLesson(
   ResponseBody Function(RequestOptions)? waiverReply,
   ResponseBody Function(RequestOptions)? weatherOptionsReply,
   ResponseBody Function(RequestOptions)? weatherReportReply,
+  ResponseBody Function(RequestOptions)? answerReply,
   List<Override> overrides = const [],
 }) async {
   final body = _example(example);
@@ -117,6 +125,7 @@ Future<TestApp> pumpLesson(
     waiverReply: waiverReply,
     weatherOptionsReply: weatherOptionsReply,
     weatherReportReply: weatherReportReply,
+    answerReply: answerReply,
     overrides: overrides,
   );
   await app.pump(t);
