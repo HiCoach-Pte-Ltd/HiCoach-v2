@@ -168,7 +168,7 @@ Query: `from` and `to`, Singapore dates `YYYY-MM-DD`, both included (`to` is the
 |---|---|
 | `from`, `to` | The range actually used, `YYYY-MM-DD` |
 | `lessons` | Lesson cards for lessons that start in the range with status `confirmed`, `completed` or `waiting_for_student` (a lesson link waiting for the student; it does not block time), in start order. Cancelled and declined lessons are not listed. A confirmed lesson with a reschedule request waiting shows `reschedule` on its card |
-| `holidays` | The coach's holidays that overlap the range, whole: `{"starts_on", "ends_on"}` |
+| `holidays` | The coach's holidays that overlap the range, whole: `{"id", "starts_on", "ends_on"}` (`id` is what removing or changing one takes) |
 | `busy` | The coach's Google Calendar busy time that overlaps the range: `{"starts_at", "ends_at"}`. Always `[]` when no calendar is connected |
 | `calendar_connected` | The coach has connected a Google Calendar |
 | `requests_waiting` | The number of requests on `/coach/requests` |
@@ -358,11 +358,45 @@ Example (Sat 12 Dec 2026, 8:45 am, Thu 24 - Sun 27 Dec, Daniel's holiday not yet
 
 ### POST /api/v1/coach/holidays
 
-The coach sets the holiday. Body: `{"starts_on": "2026-12-24", "ends_on": "2026-12-27"}`. Same errors as the preview; a second call for the same dates gets `409 holiday_overlaps` and changes nothing. A holiday is whole Singapore days, today or later, and cannot share a day with another of the coach's holidays; editing or removing one is not built.
+The coach sets the holiday. Body: `{"starts_on": "2026-12-24", "ends_on": "2026-12-27"}`. Same errors as the preview; a second call for the same dates gets `409 holiday_overlaps` and changes nothing. A holiday is whole Singapore days, today or later, and cannot share a day with another of the coach's holidays; to remove one or change its dates, see below.
 
 Inside the coach's write lock: each week of an active series in the dates becomes a skipped week (reason `holiday`, not charged; the payer is told by the one `coach_holiday` notification below, so no `week_skipped`), its lesson cancelled when it exists (reason `coach_holiday`); every other lesson in the dates that has not started is cancelled the same way (free: the hold is released, reserved credit goes back); a lesson less than 24 hours from the moment the holiday is set gives one penalty point (`holiday_within_24_hours`), one per lesson; waiting bookings in the dates are declined (notification `booking_declined`), as are students' reschedule requests into them (`reschedule_declined`), and reschedule requests waiting on a cancelled lesson lapse. Each payer affected is told once (notification `coach_holiday`, with `starts_on`, `ends_on`, `resume_on` and `skipped_dates`).
 
 Answer `201`: the preview as it was before setting, with `done`: `{"title": "2 lessons cancelled", "lines": ["Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa's credit is back in the package."], "told": "Sarah Chen and Lisa Moh have been told", "resume": "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan."}`. The line names payers by first name, or by full name when two of them share one ("Sarah Koh and Sarah Chen aren't charged."). With no lesson cancelled the title is "No lessons cancelled" and `lines` is `[]`; `told` and `resume` are `null` when there is nobody to tell.
+
+### GET /api/v1/coach/holidays/:id/change_preview
+
+What removing one of the coach's holidays, or changing its dates, would do (decided 7 Dec 2026). Changes nothing. Query: none, to remove it; or `starts_on` and `ends_on` (`YYYY-MM-DD`, both needed: `400 bad_request` with one), to change its dates. `:id` is a holiday's `id` from `GET /api/v1/coach/schedule`.
+
+Changing the dates removes the days the new dates leave out and sets a holiday on the days they add, so each follows its own rules:
+
+- Days removed (the holiday's days from today on that the new dates leave out, or all of them): a series week the holiday skipped comes back when it starts more than 24 hours from now (its cancelled lesson is booked again; a week whose lesson was never made is made as usual), unless the learner is on their own holiday then. A week less than 24 hours away, and every one-off lesson the holiday cancelled, stay cancelled. Penalty points the holiday gave stay; requests it declined stay declined. Days already past are left as they were: removing a holiday that has started ends it the day before (today is free again); one that starts today or later is removed whole.
+- Days added are set as `POST /api/v1/coach/holidays` sets a holiday, the 24-hour rule counting from now. A holiday that has started keeps its first day.
+
+Errors: `404 not_found` (not the signed-in coach's holiday, or no holiday), `409 holiday_over` (it has ended), `422 invalid_date` (new dates that are not dates, end before they start or before today, start before today, or move the first day of a holiday that has started, whose message says so), `409 holiday_overlaps` (another of the coach's holidays shares a day).
+
+`200`:
+
+| Field | Meaning |
+|---|---|
+| `holiday` | The holiday as it is: `id`, `starts_on`, `ends_on` |
+| `after` | Its dates afterwards, `{starts_on, ends_on}`, or `null` when it is removed whole |
+| `warning` | For new dates longer than one month, as the holiday preview's; else `null` |
+| `back` | Lesson cards (status `confirmed`) of the series weeks that come back, earliest first; `id` is `null` for a week whose lesson is not made yet |
+| `back_line` | "2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec." (first names unless two learners share one), or `null` |
+| `staying` | Lesson cards of the lessons in the days removed that stay cancelled |
+| `staying_line` | "1 lesson stays cancelled: Marcus, Sat 19 Dec.", or `null` |
+| `cancelled` | For days added: the lessons and weeks they cancel or skip, each as the holiday preview's `lessons` entries; `[]` when removing |
+| `requests` | For days added: `count` and `line`, as the holiday preview's |
+| `students` | Each payer who is told (and learner, "Lisa Moh, for Chloe"): `name` and `line`, "Back on Sat 26 Dec.", "Cancelled Thu 31 Dec.", or both |
+| `what_happens` | Lines: "Your hours Thu 24 – Sun 27 Dec are open again, so students can book them."; "The days already past stay as holiday." (removing one that has started); "Your hours are blocked Mon 28 – Thu 31 Dec, so no one can book them." (days added); "Lessons less than 24 hours away stay cancelled, so no student is put back in a lesson without warning." (when one does); "Penalty points and declined requests from this holiday stay as they are." |
+| `done` | `null` |
+
+Every sentence is written by the backend (wording Recommended, 7 Dec 2026).
+
+### DELETE /api/v1/coach/holidays/:id, PATCH /api/v1/coach/holidays/:id
+
+Removes the holiday, or changes its dates (PATCH body `{"starts_on": "2026-12-24", "ends_on": "2026-12-25"}`, both needed: `400 bad_request`), inside the coach's write lock, as the change preview says. Same errors. Each payer with lessons back on or newly cancelled is told once (notification `coach_holiday_removed` or `coach_holiday_changed`); a payer whose lessons stay as they were is not told. Answer `200`: the change preview as it was before, with `done`: `{"title": "Holiday removed", "lines": ["2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec."], "told": "Sarah Chen and Lisa Moh have been told"}` (title "Holiday dates changed" for PATCH; `lines` holds `back_line`, `staying_line` and, for days added, who lost which lesson; `told` is `null` when nobody is told).
 
 ## Notifications recorded (not delivered yet)
 
@@ -382,6 +416,8 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `lesson_cancelled_by_coach` | The payer | The coach cancels a lesson, or "This and all later lessons": one notification, listing every lesson cancelled in `lessons` |
 | `reschedule_lapsed` | Whoever asked | Nobody answered a reschedule request by its deadline, so the lesson stays as booked; with `starts_at` and `ends_at` (the time asked for), `lesson_starts_at` and `scope` |
 | `coach_holiday` | Each payer affected, once | The coach sets a holiday, with `starts_on`, `ends_on`, `resume_on` and `skipped_dates` |
+| `coach_holiday_removed` | Each payer with lessons back on, once | The coach removes a holiday, with `starts_on`, `ends_on` (`null` when removed whole, else the day before it was removed), `back_dates` and `cancelled_dates` (`[]`) |
+| `coach_holiday_changed` | Each payer with lessons back on or newly cancelled, once | The coach changes a holiday's dates, with the new `starts_on` and `ends_on`, `back_dates` and `cancelled_dates` |
 | `cancellation_waived`, `weather_waived` | The payer | The coach waives, or changes a waiver, with `minutes` and `previous_minutes` |
 | `weather_reported` | The payer | The coach reports weather, with `stopped_at`, `played_minutes` and `unplayed_minutes` |
 

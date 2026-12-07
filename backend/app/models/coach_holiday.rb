@@ -2,6 +2,7 @@ class CoachHoliday < ApplicationRecord
   belongs_to :coach_profile
   has_many :series_weeks, dependent: :nullify
   has_many :notifications, dependent: :nullify
+  has_many :cancellations, dependent: :nullify
 
   before_validation { self.set_at ||= Time.current }
 

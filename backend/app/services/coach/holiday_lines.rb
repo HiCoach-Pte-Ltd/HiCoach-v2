@@ -7,6 +7,10 @@ module Coach
     NO_POINT = "No penalty: more than 24 hours away.".freeze
     ALL_FAR = "No penalty: every lesson is more than 24 hours away.".freeze
     DATES_ONLY = "Gets your holiday dates.".freeze
+    # Removing a holiday or changing its dates (wording Recommended, 7 Dec 2026).
+    PAST_DAYS_STAY = "The days already past stay as holiday.".freeze
+    NOTICE_STAYS = "Lessons less than 24 hours away stay cancelled, so no student is put back in a lesson without warning.".freeze
+    POINTS_STAY = "Penalty points and declined requests from this holiday stay as they are.".freeze
 
     # What a lesson's cancellation does for its payer (a Lessons::Payment): credit alone goes back
     # (within 24 hours it reads as the lesson given back as credit); a card is never charged, its hold
@@ -64,6 +68,38 @@ module Coach
     def self.blocked(starts_on, ends_on)
       "Your hours are blocked #{range(starts_on, ends_on)}, so no one can book them."
     end
+
+    def self.open_again(starts_on, ends_on)
+      "Your hours #{range(starts_on, ends_on)} are open again, so students can book them."
+    end
+
+    # "2 lessons are back on: Sarah Chen, Thu 24 Dec and Chloe, Sat 26 Dec."; nil for none.
+    # lessons: [[learner_name, starts_at]], earliest first.
+    def self.back(lessons)
+      return if lessons.empty?
+
+      "#{lessons.size == 1 ? '1 lesson is' : "#{lessons.size} lessons are"} back on: #{named_days(lessons)}."
+    end
+
+    # "1 lesson stays cancelled: Marcus, Sat 19 Dec." (spec, 7 Dec 2026); nil for none.
+    def self.staying(lessons)
+      return if lessons.empty?
+
+      "#{lessons.size == 1 ? '1 lesson stays' : "#{lessons.size} lessons stay"} cancelled: #{named_days(lessons)}."
+    end
+
+    # A told student's line on the review: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both.
+    def self.changed(back:, cancelled:)
+      [ ("Back on #{back.map { Copy.day(_1) }.uniq.to_sentence}." if back.any?),
+        ("Cancelled #{cancelled.map { Copy.day(_1) }.uniq.to_sentence}." if cancelled.any?) ].compact.join(" ")
+    end
+
+    # "Marcus, Sat 19 Dec and Sat 26 Dec and Chloe, Sun 20 Dec": first names, unless two learners share one.
+    def self.named_days(lessons)
+      names = Copy.line_names(lessons.map(&:first))
+      lessons.group_by(&:first).map { |name, group| "#{names[name]}, #{group.map { Copy.day(_1[1]) }.uniq.to_sentence}" }.to_sentence
+    end
+    private_class_method :named_days
 
     # A student's line under their name: when the series' lessons resume, when the one-off lessons'
     # learner next has a lesson, or just the dates. own: the payer is the learner.

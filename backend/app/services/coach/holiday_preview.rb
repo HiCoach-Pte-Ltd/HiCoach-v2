@@ -24,11 +24,14 @@ module Coach
 
     LOOKAHEAD = 1.year
 
-    def initialize(coach_profile, starts_on:, ends_on:, now:)
+    # except: a holiday of the coach's that may share these days (Holidays::Change previews the days a
+    # change of dates adds to that holiday).
+    def initialize(coach_profile, starts_on:, ends_on:, now:, except: nil)
       @coach = coach_profile
       @starts_on = starts_on
       @ends_on = ends_on
       @now = now
+      @except = except
     end
 
     def call
@@ -86,7 +89,9 @@ module Coach
       unless [ @starts_on, @ends_on ].all?(Date) && @ends_on >= @starts_on && @starts_on >= @now.in_time_zone.to_date
         raise ::Requests::Refused.new("invalid_date", Copy.refusal("holiday_date"))
       end
-      return unless CoachHoliday.where(coach_profile: @coach).where("starts_on <= ? AND ends_on >= ?", @ends_on, @starts_on).exists?
+      others = CoachHoliday.where(coach_profile: @coach)
+      others = others.where.not(id: @except.id) if @except
+      return unless others.where("starts_on <= ? AND ends_on >= ?", @ends_on, @starts_on).exists?
 
       raise ::Requests::Refused.new("holiday_overlaps", Copy.refusal("holiday_overlaps"))
     end

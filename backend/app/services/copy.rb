@@ -36,7 +36,10 @@ module Copy
     "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",
     # invalid_date, for a holiday's dates
     "holiday_date" => "Pick a first and last day that are today or later, with the last day not before the first.",
-    "holiday_overlaps" => "You already have a holiday in those dates."
+    "holiday_overlaps" => "You already have a holiday in those dates.",
+    "holiday_not_found" => "That holiday isn't in your schedule.",
+    "holiday_over" => "That holiday is over, so there is nothing to change.",
+    "holiday_started" => "This holiday has started, so its first day stays. To start it on another day, remove it and set a new one."
   }.freeze
 
   def self.refusal(code)

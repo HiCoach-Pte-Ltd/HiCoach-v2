@@ -51,7 +51,7 @@ module Coach
 
     def holidays
       CoachHoliday.where(coach_profile: @coach).where("starts_on <= ? AND ends_on >= ?", @to, @from).order(:starts_on)
-                  .map { { starts_on: _1.starts_on.iso8601, ends_on: _1.ends_on.iso8601 } }
+                  .map { { id: _1.id, starts_on: _1.starts_on.iso8601, ends_on: _1.ends_on.iso8601 } }
     end
 
     def busy

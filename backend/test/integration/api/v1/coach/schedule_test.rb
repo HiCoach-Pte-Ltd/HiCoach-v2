@@ -24,7 +24,7 @@ class CoachScheduleApiTest < ActionDispatch::IntegrationTest
     get_schedule
     body = response.parsed_body
     assert_equal [ "2026-12-07", "2027-01-03" ], [ body["from"], body["to"] ]
-    assert_equal [ { "starts_on" => "2026-12-24", "ends_on" => "2026-12-27" } ], body["holidays"]
+    assert_equal [ { "id" => coach_holidays(:daniel_christmas).id, "starts_on" => "2026-12-24", "ends_on" => "2026-12-27" } ], body["holidays"]
     assert_equal 4, body["requests_waiting"]
     assert body["calendar_connected"]
     assert_equal 1, body["busy"].size
@@ -63,7 +63,7 @@ class CoachScheduleApiTest < ActionDispatch::IntegrationTest
     get_schedule(from: "2026-12-07", to: "2026-12-20", as: :other_coach)
     assert_response :ok
     assert_equal [ "Nina Park" ], response.parsed_body["lessons"].map { _1["learner_name"] }.uniq
-    assert_equal [ { "starts_on" => "2026-12-14", "ends_on" => "2026-12-18" } ], response.parsed_body["holidays"]
+    assert_equal [ { "id" => coach_holidays(:mei_week).id, "starts_on" => "2026-12-14", "ends_on" => "2026-12-18" } ], response.parsed_body["holidays"]
   end
 
   test "a login without the coach role gets 403, no token gets 401, no profile gets 404" do
