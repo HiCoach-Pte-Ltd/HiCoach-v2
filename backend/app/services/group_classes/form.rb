@@ -1,7 +1,8 @@
 module GroupClasses
   # What the coach fills in for a group class (spec, "Group classes", answers of 8 Dec 2026): the
-  # sport, date, time and length, the place, how many students it takes, the fewest it needs, the
-  # hourly rate per student by class size, a title, a description and any prerequisite. The sport and
+  # sport, date, time and length, the place, the hourly rate per student by class size, how many
+  # students it takes (the largest size with a rate when not sent), the fewest it needs, a title, a
+  # description and any prerequisite. The sport and
   # time are read as a lesson link's (LessonLinks::Form: on the hour or half hour, 30 minutes to 3
   # hours). Raises Requests::Refused (422) on anything that isn't allowed.
   class Form
@@ -23,11 +24,12 @@ module GroupClasses
       @params = params
       @time = self.class.time(coach_profile, params, now: now)
       @location_name = text(:location_name, LessonLinks::Form::PLACE_MAX) || refuse("class_place")
-      @capacity = whole(:capacity)
+      @rates = Rates.read(@params[:rates])
+      @capacity = @params[:capacity].blank? ? @rates.largest : whole(:capacity)
       refuse("class_capacity") unless GroupClass::CAPACITIES.cover?(@capacity)
       @min_students = @params[:min_students].blank? ? 1 : whole(:min_students)
       refuse("class_minimum") unless @min_students && (1..@capacity).cover?(@min_students)
-      @rates = Rates.read(@params[:rates], min_students: @min_students)
+      @rates.refuse_unless_set!(from: @min_students, up_to: @capacity)
       @title = text(:title, LessonLinks::Form::TITLE_MAX)
       @description = text(:description, DESCRIPTION_MAX)
       @prerequisite = text(:prerequisite, PREREQUISITE_MAX)

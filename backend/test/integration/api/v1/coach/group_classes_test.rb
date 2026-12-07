@@ -10,11 +10,11 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
   end
 
-  # A 90-minute class on Wed 16 Dec for up to 6, needing 2: S$100 for one, S$60 each for two, S$50
-  # each for three, S$55 each for four or more.
+  # A 90-minute class on Wed 16 Dec for up to 4, needing 2: S$100 for one, S$60 each for two, S$50
+  # each for three, S$55 each for four.
   def class_body(**overrides)
     { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, location_name: "Kallang Tennis Centre",
-      capacity: 6, min_students: 2, title: "Beginners' clinic", description: "Grips, rallying and serving.",
+      capacity: 4, min_students: 2, title: "Beginners' clinic", description: "Grips, rallying and serving.",
       prerequisite: "Bring a racket.",
       rates: [ { students: 1, hourly_rate_cents: 10_000 }, { students: 2, hourly_rate_cents: 6000 },
                { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }.merge(overrides)
@@ -31,33 +31,34 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     body = response.parsed_body["group_class"]
     assert_equal [ "Beginners' clinic", "Tennis", "2026-12-16T08:00:00+08:00", "2026-12-16T09:30:00+08:00", "open" ],
                  body.values_at("title", "sport_name", "starts_at", "ends_at", "status")
-    assert_equal [ 6, 2, 0, "0 of 6 joined" ], body.values_at("capacity", "min_students", "joined", "joined_line")
+    assert_equal [ 4, 2, 0, "0 of 4 joined" ], body.values_at("capacity", "min_students", "joined", "joined_line")
     assert_equal [ "Other students can still book this time until the first student joins.",
-                   "Needs at least 2 students. If fewer have joined 24 hours before, the class is cancelled and nobody is charged." ],
+                   "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is charged." ],
                  body["lines"]
-    assert_equal [ [ "2 students", "S$60", "S$90" ], [ "3 students", "S$50", "S$75" ], [ "4 to 6 students", "S$55", "S$82.50" ] ],
+    assert_equal [ [ "2 students", "S$60", "S$90" ], [ "3 students", "S$50", "S$75" ], [ "4 students", "S$55", "S$82.50" ] ],
                  body["rates"].map { _1.values_at("label", "hourly_rate", "price") }
-    assert_equal [ [ 2, 2, 6000, 9000 ], [ 3, 3, 5000, 7500 ], [ 4, 6, 5500, 8250 ] ],
-                 body["rates"].map { _1.values_at("students_from", "students_to", "hourly_rate_cents", "price_cents") }
+    assert_equal [ [ 2, 6000, 9000 ], [ 3, 5000, 7500 ], [ 4, 5500, 8250 ] ],
+                 body["rates"].map { _1.values_at("students", "hourly_rate_cents", "price_cents") }
 
     link = body["link"]
     assert_match %r{\Ahttps://hicoach\.app/g/[0-9A-Z]{5}-[0-9A-Z]{5}\z}, link["url"]
     assert_equal "Beginners' clinic with Daniel Reyes", link["heading"]
     assert_equal "Hi, I'm running a group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis Centre, " \
-                 "for up to 6 students. See the details and join here: #{link['shown']}", link["message"]
+                 "for up to 4 students. See the details and join here: #{link['shown']}", link["message"]
 
     group_class = GroupClass.find(body["id"])
     assert_equal({ "1" => 10_000, "2" => 6000, "3" => 5000, "4" => 5500 }, group_class.rates)
     assert_equal group_class, GroupClass.find_by_code(link["code"].downcase)
   end
 
-  test "a class with no title is named after its sport, and one student is enough unless the coach says more" do
-    create_class(title: nil, min_students: nil, rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ])
+  test "left unsaid: the title is the sport's, one student is enough, and the class takes the largest size with a rate" do
+    create_class(title: nil, min_students: nil, capacity: nil,
+                 rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 }, { students: 3, hourly_rate_cents: 4500 } ])
     assert_response :created
     body = response.parsed_body["group_class"]
-    assert_equal [ "Tennis group class", 1 ], body.values_at("title", "min_students")
+    assert_equal [ "Tennis group class", 1, 3 ], body.values_at("title", "min_students", "capacity")
     assert_equal [ "Other students can still book this time until the first student joins." ], body["lines"]
-    assert_equal [ "1 student", "2 to 6 students" ], body["rates"].pluck("label")
+    assert_equal [ "1 student", "2 students", "3 students" ], body["rates"].pluck("label")
     assert body.dig("link", "message").start_with?("Hi, I'm running a tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis Centre")
   end
 
@@ -69,7 +70,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     at_sample_time { get "/api/v1/coach/group_classes/#{id}", headers: auth(:daniel) }
     assert_response :ok
     body = response.parsed_body["group_class"]
-    assert_equal [ 1, "1 of 6 joined" ], body.values_at("joined", "joined_line")
+    assert_equal [ 1, "1 of 4 joined" ], body.values_at("joined", "joined_line")
     assert_equal 1, body["lines"].size
 
     at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
@@ -99,7 +100,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     at_sample_time { get "/api/v1/coach/group_classes/defaults", params: { sport_id: sports(:tennis).id }, headers: auth(:daniel) }
     assert_response :ok
     body = response.parsed_body
-    assert_equal [ 6, 2 ], body.values_at("capacity", "min_students")
+    assert_equal [ 4, 2 ], body.values_at("capacity", "min_students")
     assert_equal [ [ 1, 10_000 ], [ 2, 6000 ], [ 3, 5000 ], [ 4, 5500 ] ], body["rates"].map { _1.values_at("students", "hourly_rate_cents") }
 
     at_sample_time { get "/api/v1/coach/group_classes/defaults", params: { sport_id: SecureRandom.uuid }, headers: auth(:daniel) }
@@ -144,7 +145,8 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     { { location_name: " " } => "class_place",
       { capacity: 1 } => "class_capacity",
       { capacity: 31 } => "class_capacity",
-      { min_students: 7 } => "class_minimum",
+      { min_students: 5 } => "class_minimum",
+      { capacity: 5 } => "class_rates",
       { min_students: 0 } => "class_minimum",
       { rates: [] } => "class_rates",
       { rates: nil } => "class_rates",
@@ -165,8 +167,10 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a rate for a bigger class than this one takes is kept and not shown" do
-    create_class(capacity: 3, rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 5, hourly_rate_cents: 4000 } ])
+    create_class(capacity: 3, rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 },
+                                       { students: 5, hourly_rate_cents: 4000 } ])
     assert_response :created
-    assert_equal [ "2 to 3 students" ], response.parsed_body.dig("group_class", "rates").pluck("label")
+    assert_equal [ "2 students", "3 students" ], response.parsed_body.dig("group_class", "rates").pluck("label")
+    assert_equal %w[2 3 5], GroupClass.sole.rates.keys
   end
 end

@@ -653,19 +653,25 @@ Group lessons are bookable, not only a tag on a coach's profile, and v2 has them
 
 Joshua's answers of 8 Dec 2026 (Decided unless marked):
 
-- Creating one: New lesson's first choice is "Lesson" or "Group class". A group class has a sport, a date and time, a place, a capacity from 2 to 30, a description and any prerequisite. Sending it opens "Share the link", as for a lesson.
+- Creating one: New lesson's first choice is "Lesson" or "Group class". A group class has a sport, a date and time, a place, a capacity from 2 to 30 (and no more than the largest class size the coach has a rate for, see below), a description and any prerequisite. Sending it opens "Share the link", as for a lesson.
 - One link for the whole class. The coach shares it, for example in a WhatsApp group; anyone with it can join while there is space, and each student confirms separately.
 - Rates by class size. The coach sets an hourly rate for each student by how many are in the class, for example S$100 for one, S$60 each for two, S$50 each for three, S$55 each for four; the figures are the coach's own choice. Each rate has the same limits as any rate (S$1.04 to S$1,000 an hour).
   - Where they are set (Recommended): the coach keeps their usual rates by class size for each sport, and a new class starts with them; the coach can change them for that class only, as with a lesson link's rate. The one-student rate starts as the sport's hourly rate.
-  - A size with no rate of its own takes the rate of the nearest smaller size that has one (Recommended): with rates for 1, 2, 3 and 4, a class of 6 pays the four-student rate.
+  - The largest size with a rate is the most a class takes (Decided, Joshua, 8 Dec 2026, replacing the earlier recommendation that a bigger class pays the last rate): with rates for 1, 2, 3 and 4 students, the coach's classes take up to 4. A coach who wants a class of 6 sets rates for 5 and 6 as well. A class needs a rate for every size it can run at, from "Needs at least N students" up to its capacity; when the coach doesn't choose a capacity, it is the largest size with a rate.
   - What a student pays (Recommended): the rate for the number of students confirmed when the class starts, times the class's length. The link page shows every rate and how many have joined so far, so a student sees what they would pay before they confirm.
 - When the class isn't full, the coach picks one of these when creating it, and students see it on the link page before they confirm:
   - Run it with however many join.
   - Cancel it if fewer than a number the coach sets have joined 24 hours before it starts; nobody is charged.
   - If only one student joins, it runs as a private lesson at the coach's one-student rate.
-  - With rates by class size these come down to one setting (Recommended): "Needs at least N students", from 1 to the capacity. With 1 the class always runs, and a student alone pays the one-student rate. With more, the class is cancelled 24 hours before it starts if fewer have joined.
+  - With rates by class size these come down to one setting (Decided, Joshua, 8 Dec 2026, with the check moved from 24 hours before to the night before): "Needs at least N students", from 1 to the capacity. With 1 the class always runs, and a student alone pays the one-student rate. With more, the class is cancelled the night before if fewer have joined, and nobody is charged. The night before is 8 pm on the day before the class, Singapore time (Recommended, to confirm with Joshua: the time isn't settled).
+  - A class is also cancelled, with nobody charged, when the coach cancels it, or when the student who started it cancels it (Decided, Joshua, 8 Dec 2026; see "A student starts a class" below).
 - One-off classes and classes that repeat every week are both built. Monthly subscriptions come later.
-  - Joining a weekly class (Recommended, to confirm with Joshua): on the link page the student chooses "Every week" or "Just this week". "Every week" keeps their place in each week's class until they leave it, as a recurring lesson does; "Just this week" takes a place in one class.
+  - Joining a weekly class (Decided, Joshua, 8 Dec 2026): on the link page the student chooses "Every week" or "Just this week". "Every week" keeps their place in each week's class until they leave it, as a recurring lesson does; "Just this week" takes a place in one class.
+- A student starts a class (Decided, Joshua, 8 Dec 2026). When a student books a time with a coach, they can choose to make it a group class of up to the coach's largest class size, for example 4. After booking they share the booking as a link with friends; a friend who joins through the link is confirmed in the class.
+  - The sizes a student can choose are the sizes the coach has a rate for in that sport (Recommended), so the coach's usual rates by class size are kept in Settings. A coach with a rate for one student only offers one-to-one lessons.
+  - The coach accepts the booking as they accept any booking request, seeing the class size asked for; friends who then join through the link are confirmed without the coach accepting each one (Recommended).
+  - Each student pays the rate for the number who have joined, as in a class the coach creates; with nobody else joined, the student pays the one-student rate (Recommended).
+  - Built with the booking page where students pick a time (slice 7).
 - Parents: a parent joins for a child, as with lesson links. A parent with two children can take one place or two, one for each child who joins.
 - The coach's time: a group class holds its time only once at least one student has confirmed. Until then other students can still book that time, as with a lesson link; if someone does, the class link says the time has been taken (Recommended, the lesson link rule).
 - Until payments are built (slice 4), students on the test site join without paying, as with lesson links.
@@ -674,8 +680,8 @@ Built so far (8 Dec 2026), the server side of a one-off class for the coach (pla
 
 - A class starts on the hour or half hour and runs 30 minutes to 3 hours, as a lesson link does (Recommended). It can't be made for a time a confirmed lesson, a recurring class or a holiday takes; outside the coach's weekly hours or busy in Google Calendar only warns.
 - The title is up to 60 characters, the place up to 120, the description up to 600 and the prerequisite up to 300.
-- Until the usual-rates setting is built, a new class starts with the rates, size and minimum of the coach's last class in that sport, or with the sport's hourly rate for one student.
-- The class's address is `hicoach.app/g/` and a code like a lesson link's. The ready-made message reads "Hi, I'm running a tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis Centre, for up to 6 students. See the details and join here: hicoach.app/g/K7QM4-XP2RD".
+- Until the usual-rates setting is built, a new class's form starts with the rates, size and minimum of the coach's last class in that sport, or with the sport's hourly rate for one student.
+- The class's address is `hicoach.app/g/` and a code like a lesson link's. The ready-made message reads "Hi, I'm running a tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis Centre, for up to 4 students. See the details and join here: hicoach.app/g/K7QM4-XP2RD".
 
 Still open, for later pieces: what a subscription includes (every class, or a number of classes) and what happens to classes not taken; how a subscription is charged each month, and HiCoach's fee on it; what is charged when one student cancels late or doesn't show up, and when weather stops the class, when there are no credits to give back; a waiting list; students finding classes in the app, and hiding a class from particular students.
 

@@ -1,7 +1,8 @@
 # A class several students join through one link (spec, "Group classes", answers of 8 Dec 2026):
 # anyone with the link can join while there is space, and each student confirms separately. The
 # coach's time is held only once one student has joined. rates is the coach's hourly rate per
-# student by class size (GroupClasses::Rates).
+# student by class size (GroupClasses::Rates), with a rate for every size from min_students to
+# capacity.
 class GroupClass < ApplicationRecord
   include LinkCode
 

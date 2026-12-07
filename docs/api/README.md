@@ -80,9 +80,9 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
 | 422 | `link_rate` | A lesson link (and its check): `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) |
 | 422 | `class_place` | A group class: `location_name` is empty |
-| 422 | `class_capacity` | A group class: `capacity` isn't a whole number from 2 to 30 |
+| 422 | `class_capacity` | A group class: `capacity` (or, when it isn't sent, the largest size in `rates`) isn't a whole number from 2 to 30 |
 | 422 | `class_minimum` | A group class: `min_students` isn't a whole number from 1 to `capacity` |
-| 422 | `class_rates` | A group class: `rates` is empty, has a row whose `students` isn't 1 to 30 or whose `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000), has a size twice, or has no rate for a class of `min_students` or fewer |
+| 422 | `class_rates` | A group class: `rates` is empty, has a row whose `students` isn't 1 to 30 or whose `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000), has a size twice, or has no rate for one of the sizes from `min_students` to `capacity` |
 | 422 | `class_text` | A group class: the title is over 60 characters, the place over 120, the description over 600 or the prerequisite over 300 |
 | 422 | `price_applies_to` | A new rate's `applies_to` isn't `new_bookings`, `all_series` or `some_series` |
 | 422 | `price_series` | `some_series` with no `series_ids`, or one that isn't the coach's running recurring class for that sport |
@@ -507,7 +507,7 @@ A series link closes whole.
 
 ### Group classes
 
-A class several students join through one link (spec, "Group classes", answers of 8 Dec 2026). The coach sets an hourly rate per student by how many are in the class: S$100 for one, S$60 each for two, S$50 each for three. A size with no rate takes the nearest smaller size's rate. The class doesn't hold the coach's time until the first student joins. The link's page for students, `hicoach.app/g/CODE`, comes with the next piece; until then nobody can join.
+A class several students join through one link (spec, "Group classes", answers of 8 Dec 2026). The coach sets an hourly rate per student by how many are in the class: S$100 for one, S$60 each for two, S$50 each for three. The largest size with a rate is the most a class takes. The class doesn't hold the coach's time until the first student joins. The link's page for students, `hicoach.app/g/CODE`, comes with the next piece; until then nobody can join.
 
 ### GET /api/v1/coach/group_classes/defaults
 
@@ -529,7 +529,7 @@ The coach makes a class. Body:
   "starts_at": "2026-12-16T08:00:00+08:00",
   "duration_minutes": 90,
   "location_name": "Kallang Tennis Centre",
-  "capacity": 6,
+  "capacity": 4,
   "min_students": 2,
   "rates": [
     {"students": 1, "hourly_rate_cents": 10000},
@@ -543,7 +543,7 @@ The coach makes a class. Body:
 }
 ```
 
-`capacity` is how many students the class takes, 2 to 30. `min_students` is the fewest it needs (optional, 1 when not sent): with fewer 24 hours before, the class is cancelled and nobody is charged (that check comes with a later piece). `rates` needs a rate for a class of `min_students` or fewer; a rate for a size over `capacity` is kept and not used. `sport_id`, `title`, `description` and `prerequisite` are optional. Errors: the 422 `class_*` codes, `link_time`, `link_length` and `link_sport`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday` for the time (as the check).
+`capacity` is how many students the class takes, 2 to 30 (optional: the largest size in `rates` when not sent). `min_students` is the fewest it needs (optional, 1 when not sent): with fewer by 8 pm the night before, the class is cancelled and nobody is charged (that check comes with a later piece). `rates` needs a rate for every size from `min_students` to `capacity`; a rate for a size outside those is kept and not used. `sport_id`, `title`, `description` and `prerequisite` are optional. Errors: the 422 `class_*` codes, `link_time`, `link_length` and `link_sport`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday` for the time (as the check).
 
 `201` `{"group_class": {...}}`, [examples/coach_group_class.json](examples/coach_group_class.json):
 
@@ -551,9 +551,9 @@ The coach makes a class. Body:
 |---|---|
 | `title` | The class's title, or "Tennis group class" |
 | `status` | `open` |
-| `joined`, `joined_line` | How many students have joined: 0, "0 of 6 joined" |
-| `lines` | What the coach should know while the class fills: "Other students can still book this time until the first student joins." (until one has) and, when `min_students` is over 1, "Needs at least 2 students. If fewer have joined 24 hours before, the class is cancelled and nobody is charged." |
-| `rates` | What each student pays by class size, for the sizes the class can run at (`min_students` to `capacity`), one row per size where the rate changes: `students_from`, `students_to`, `label` ("2 students", "4 to 6 students"), `hourly_rate_cents`, `hourly_rate` ("S$55"), and one student's price for a class of this length, `price_cents` and `price` ("S$82.50") |
+| `joined`, `joined_line` | How many students have joined: 0, "0 of 4 joined" |
+| `lines` | What the coach should know while the class fills: "Other students can still book this time until the first student joins." (until one has) and, when `min_students` is over 1, "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is charged." |
+| `rates` | What each student pays by class size, for the sizes the class can run at (`min_students` to `capacity`), one row per size: `students`, `label` ("2 students"), `hourly_rate_cents`, `hourly_rate` ("S$55"), and one student's price for a class of this length, `price_cents` and `price` ("S$82.50") |
 | `link` | How to share it, as a lesson link: `url`, `shown`, `code`, `heading` ("Beginners' clinic with Daniel Reyes") and `message`, ready for WhatsApp |
 
 ### GET /api/v1/coach/group_classes, GET /api/v1/coach/group_classes/:id

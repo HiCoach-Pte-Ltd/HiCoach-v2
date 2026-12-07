@@ -55,7 +55,8 @@ module Copy
     # Creating a group class
     "class_capacity" => "Set how many students the class takes, from 2 to 30.",
     "class_minimum" => "Set the fewest students the class needs, from 1 to the number it takes.",
-    "class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour, starting with the smallest class you'd run.",
+    "class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from the fewest students " \
+                     "the class needs to the most it takes.",
     "class_place" => "Type where the class is.",
     "class_text" => "Keep the title to 60 characters, the place to 120, the description to 600 and the prerequisite to 300.",
     # Warnings on New lesson: they don't stop the link
