@@ -101,8 +101,7 @@ class SettingsScreen extends ConsumerWidget {
                         icon: Icons.sell_outlined,
                         title: 'Rates',
                         sub: 'What an hour costs, for each sport',
-                        onTap: () =>
-                            context.push(Routes.fromSettings(Routes.setupRate)),
+                        onTap: () => context.push(Routes.settingsRates),
                       ),
                       HcListRow(
                         icon: Icons.schedule,

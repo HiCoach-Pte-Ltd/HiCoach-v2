@@ -108,8 +108,11 @@ Piece B, the app, in three pull requests:
   reschedule requests) opens a sheet that saves a choice at once and shows the API's sentence for it.
   The distance surcharges sheet saves the tiers, where trips start and the no-trip choice together;
   the tags save as they are ticked. Sign out is at the bottom.
-- **B3b:** changing a rate with the price sheet (which recurring classes it reaches, and when a rise
-  starts), and the planned price rises with "Call off".
+- **B3b (built, 8 Dec 2026):** Settings' Rates: each sport's rate (a sport without one opens the Rate
+  step), and the price sheet to change it. The coach types the new rate, sees what it does to each
+  recurring class (and any rise it replaces), chooses new bookings only, all classes or some (ticked),
+  and, when a rise reaches a class, its start day (from the earliest the API allows). Saving shows the
+  API's sentences on Rates. Below, the planned rises, each with "Call off" after a confirmation.
 
 Travel time and minimum notice are saved in A1 but only shape what students can book, so they are
 applied with the student booking page in slice 7 (its slots, with travel-shortened slots priced pro
