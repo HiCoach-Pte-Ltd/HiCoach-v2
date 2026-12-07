@@ -3,8 +3,8 @@ module Series
   # 00:00 Singapore time on today + 28 days exists as a lesson or a skipped week. A week with no
   # lesson is skipped when a coach holiday overlaps it at all (holiday), when a student holiday of the learner
   # covers it (student_holiday: the student's own, or one this coach set), or when a confirmed or
-  # waiting-for-student lesson takes its time (taken: a one-off confirmed before the series existed;
-  # links_take_time: false leaves lesson links out);
+  # waiting-for-student lesson, or a group class with a student in it, takes its time (taken: a
+  # one-off confirmed before the series existed; links_take_time: false leaves lesson links out);
   # otherwise its lesson is created. Weeks already started are left alone. Idempotent; never a second
   # lesson for a week. A lesson starting once a planned price rise has started takes the new rate,
   # and a rise that has started becomes the series' rate.
@@ -70,7 +70,8 @@ module Series
       statuses = @links_take_time ? %w[confirmed waiting_for_student] : %w[confirmed]
       Lesson.where(coach_profile_id: @series.coach_profile_id, status: statuses)
             .where("starts_at < ? AND ends_at > ?", occurrence.ends_at, occurrence.starts_at)
-            .any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, occurrence.starts_at, occurrence.ends_at) }
+            .any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, occurrence.starts_at, occurrence.ends_at) } ||
+        Requests::TimeCheck.class_at?(@series.coach_profile, occurrence.starts_at, occurrence.ends_at)
     end
 
     def create_lesson(occurrence)

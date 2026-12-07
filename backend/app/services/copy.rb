@@ -59,6 +59,11 @@ module Copy
                      "the class needs to the most it takes.",
     "class_place" => "Type where the class is.",
     "class_text" => "Keep the title to 60 characters, the place to 120, the description to 600 and the prerequisite to 300.",
+    # Joining a group class on its link page
+    "class_closed" => "This class can't be joined any more.",
+    "class_full" => "There aren't enough places left for everyone you added.",
+    "class_who" => "Tick yourself, or type a child's name.",
+    "class_name" => "Keep each name to 80 characters.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
     "calendar_busy" => "Your Google Calendar is busy then.",

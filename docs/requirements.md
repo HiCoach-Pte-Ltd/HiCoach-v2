@@ -683,6 +683,14 @@ Built so far (8 Dec 2026), the server side of a one-off class for the coach (pla
 - Until the usual-rates setting is built, a new class's form starts with the rates, size and minimum of the coach's last class in that sport, or with the sport's hourly rate for one student.
 - The class's address is `hicoach.app/g/` and a code like a lesson link's. The ready-made message reads "Hi, I'm running a tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis Centre, for up to 4 students. See the details and join here: hicoach.app/g/K7QM4-XP2RD".
 
+Built next (8 Dec 2026), the link page where students join (`hicoach.app/g/CODE`):
+
+- The page shows the class, its description, how many places are taken, what each student pays for each class size, the fewest students it needs, and any prerequisite. A student signs in, then ticks "Me" and types the name of each child who is joining; each takes one place (Recommended: up to three children's names at a time, and the form shows again while there is space).
+- The first student to join takes the coach's time. From then the class blocks that time as a confirmed lesson does: a lesson link, booking or reschedule there is refused, a recurring class skips that week, and requests waiting for the time are declined.
+- If someone books the time before anyone has joined, the class closes: its page says the time has been taken and shows the coach's booking page, and the coach is told.
+- Once a class is full its page says so. Once it has started nobody can join.
+- Not built yet: a student leaving a class, the coach cancelling one, and a coach's holiday over a class.
+
 Still open, for later pieces: what a subscription includes (every class, or a number of classes) and what happens to classes not taken; how a subscription is charged each month, and HiCoach's fee on it; what is charged when one student cancels late or doesn't show up, and when weather stops the class, when there are no credits to give back; a waiting list; students finding classes in the app, and hiding a class from particular students.
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026

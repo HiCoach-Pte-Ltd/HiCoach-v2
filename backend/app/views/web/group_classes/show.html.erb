@@ -1,0 +1,81 @@
+<% content_for :title, "#{@page.title} · HiCoach" %>
+<% state = @page.state %>
+
+<section class="web-card">
+  <div class="web-coach">
+    <% if @page.coach_photo_url.present? %>
+      <img class="web-avatar" src="<%= @page.coach_photo_url %>" alt="" referrerpolicy="no-referrer">
+    <% else %>
+      <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= @page.coach_name.first %></span>
+    <% end %>
+    <span class="web-coach-name"><%= @page.coach_name %></span>
+  </div>
+
+  <% if state == :joined %>
+    <p class="web-eyebrow web-eyebrow-done">Booked</p>
+  <% end %>
+  <h1 class="web-title"><%= @page.title %></h1>
+  <% if @page.intro %>
+    <p class="web-intro"><%= @page.intro %></p>
+  <% end %>
+
+  <% if @page.details? %>
+    <% if @page.description %>
+      <p class="web-intro"><%= @page.description %></p>
+    <% end %>
+    <dl class="web-rows">
+      <% @page.rows.each do |label, value| %>
+        <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
+      <% end %>
+    </dl>
+    <div class="web-note">
+      <p class="web-note-label">What each student pays</p>
+      <% @page.price_lines.each do |line| %>
+        <p><%= line %></p>
+      <% end %>
+      <p><%= @page.price_note %></p>
+      <% if @page.minimum_line %>
+        <p><%= @page.minimum_line %></p>
+      <% end %>
+    </div>
+    <% if @page.prerequisite %>
+      <div class="web-note">
+        <p class="web-note-label">Before you join</p>
+        <p><%= @page.prerequisite %></p>
+      </div>
+    <% end %>
+  <% end %>
+
+  <% if @page.can_join? %>
+    <% if current_user %>
+      <%= form_with url: "/g/#{@group_class.display_code}/join", method: :post, class: "web-form" do %>
+        <% if flash[:join_error] %>
+          <p class="web-error" role="alert"><%= flash[:join_error] %></p>
+        <% end %>
+        <p class="web-label">Who is joining?</p>
+        <label class="web-check">
+          <input type="checkbox" name="myself" value="1" <%= "checked" if @page.myself_ticked? %>>
+          <span>Me, <%= current_user.name %></span>
+        </label>
+        <% @page.child_fields.times do |i| %>
+          <label class="web-field">
+            <span class="web-label"><%= i.zero? ? "A child's name" : "Another child's name" %></span>
+            <input type="text" name="child_names[]" maxlength="80" autocomplete="off">
+            <% if i.zero? %>
+              <span class="web-hint">Leave empty unless you are joining for a child. Each child takes one place.</span>
+            <% end %>
+          </label>
+        <% end %>
+        <button type="submit" class="web-button"><%= @page.join_button %></button>
+        <p class="web-hint web-center"><%= @page.payment_line %></p>
+      <% end %>
+    <% else %>
+      <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.path %>
+    <% end %>
+  <% end %>
+
+  <% if state == :taken %>
+    <a class="web-button" href="<%= @page.booking_page_url %>" rel="noreferrer">Go to <%= @page.coach_first_name %>'s booking page</a>
+    <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
+  <% end %>
+</section>

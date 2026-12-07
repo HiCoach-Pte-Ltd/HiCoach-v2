@@ -508,7 +508,7 @@ A series link closes whole.
 
 ### Group classes
 
-A class several students join through one link (spec, "Group classes", answers of 8 Dec 2026). The coach sets an hourly rate per student by how many are in the class: S$100 for one, S$60 each for two, S$50 each for three. The largest size with a rate is the most a class takes. The class doesn't hold the coach's time until the first student joins. The link's page for students, `hicoach.app/g/CODE`, comes with the next piece; until then nobody can join.
+A class several students join through one link (spec, "Group classes", answers of 8 Dec 2026). The coach sets an hourly rate per student by how many are in the class: S$100 for one, S$60 each for two, S$50 each for three. The largest size with a rate is the most a class takes. The class doesn't hold the coach's time until the first student joins; from then it takes the time as a confirmed lesson does (`time_taken` for a lesson link, a booking or a reschedule there, a skipped week for a recurring class, and a taken slot in the reschedule picker, named by the class's title). Students join on the link's page, `hicoach.app/g/CODE` (Student pages, below).
 
 ### GET /api/v1/coach/group_classes/defaults
 
@@ -551,7 +551,7 @@ The coach makes a class. Body:
 | Field | What it is |
 |---|---|
 | `title` | The class's title, or "Tennis group class" |
-| `status` | `open` |
+| `status` | `open`, `taken` (its time was booked before anyone joined) or `cancelled` |
 | `joined`, `joined_line` | How many students have joined: 0, "0 of 4 joined" |
 | `lines` | What the coach should know while the class fills: "Other students can still book this time until the first student joins." (until one has) and, when `min_students` is over 1, "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is charged." |
 | `rates` | What each student pays by class size, for the sizes the class can run at (`min_students` to `capacity`), one row per size: `students`, `label` ("2 students"), `hourly_rate_cents`, `hourly_rate` ("S$55"), and one student's price for a class of this length, `price_cents` and `price` ("S$82.50") |
@@ -635,6 +635,8 @@ Pages a student opens in a browser, served by the same backend at `WEB_BASE_URL`
 
 - `GET /l/:code`: the lesson link. Open: the lesson, its price and who books the court, then sign in (Google, Apple, or an existing email and password) and confirm; a new student gives their name (for a child, the child's), and a link that leaves the place to the student asks for it. Until payments (slice 4) confirming takes no payment, and the page says so. Other states: for another account, booked (the details for the account it's for), the time taken (with the coach's booking page), closed at the lesson's end, cancelled by the coach.
 - `POST /l/:code/confirm`: confirms (`LessonLinks::Confirm`): the lesson is confirmed and requests waiting for its time are declined, or a series link becomes an active series; the student joins the coach's students; the coach is told (`link_confirmed`). If the time was taken meanwhile, the link closes as taken and the coach is told (`link_taken`).
+- `GET /g/:code`: a group class's link. While it can be joined: the class, its description, how many places are taken, what each student pays by class size and the fewest students it needs, then sign in and join. Until payments (slice 4) joining takes no payment. Afterwards: "Your place is booked" with who it is for (and the form again while there is space), "This class is full", "This class has started", "This time has been taken" with the coach's booking page, or that the coach cancelled it.
+- `POST /g/:code/join` (`myself`, `child_names[]`): joins (`GroupClasses::Join`) for the account itself, for one or more children, or both; each learner takes one place, and nobody is added twice. A child is found by name among the account's children, or added to them. More people than places left are refused whole. The first student to join takes the coach's time: requests waiting for it are declined and a lesson link there closes, as when a lesson is confirmed. If the time was taken before anyone joined, the class closes as taken and the coach is told (`class_taken`). Each learner joins the coach's students; the coach is told (`class_joined`).
 - `POST /auth/password`, `POST /auth/google` (`credential`), `POST /auth/apple` (`id_token`, `name`), `DELETE /auth`: signing in and out.
 - `GET /:slug`: the coach's booking page; until slice 7 the coach's name and photo and "Ask Daniel for a lesson link". An old address forwards (301) to the current one.
 
@@ -661,6 +663,8 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `cancellation_waived`, `weather_waived` | The payer | The coach waives, or changes a waiver, with `minutes` and `previous_minutes` |
 | `link_confirmed` | The coach | The student confirmed a lesson link, with `starts_at`, `learner_name` and `payer_name` (the series for a series link) |
 | `link_taken` | The coach | A lesson link closed because the coach accepted another booking for the time, with `starts_at`, `ends_at` and `learner_name` |
+| `class_joined` | The coach | Students joined a group class, with `group_class_id`, `title`, `starts_at`, `learner_names`, `payer_name`, and how full it now is (`joined`, `capacity`) |
+| `class_taken` | The coach | A group class closed because its time was booked before anyone joined, with `group_class_id`, `title` and `starts_at` |
 | `price_rise` | The payer | A new rate rises their recurring class (the series), with `rate_cents`, `previous_rate_cents` and `starts_on` |
 | `price_drop` | The payer | A new rate lowers their recurring class from its next lesson, with `rate_cents` and `previous_rate_cents` |
 | `price_rise_cancelled` | The payer | A rise planned for their recurring class is called off, or replaced by a change that leaves its rate as it is, with `rate_cents` (kept) and `cancelled_rate_cents` |
