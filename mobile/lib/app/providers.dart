@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_client.dart';
@@ -8,6 +9,10 @@ import '../core/auth/token_store.dart';
 
 /// The API address, set at build time: `--dart-define=API_BASE_URL=https://...`.
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+/// True in the browser build (the coach app ships in the browser first,
+/// Decided 7 Dec 2026). Tests set it.
+final isWebProvider = Provider<bool>((_) => kIsWeb);
 
 final tokenStoreProvider = Provider<TokenStore>((_) => SecureTokenStore());
 

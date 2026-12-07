@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/widgets/phone_frame.dart';
 import 'router.dart';
 import 'theme/hicoach_theme.dart';
 
@@ -14,6 +15,7 @@ class HiCoachApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: buildHiCoachTheme(),
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => PhoneFrame(child: child!),
     );
   }
 }

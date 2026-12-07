@@ -2,6 +2,8 @@ require_relative "boot"
 
 require "rails/all"
 
+require_relative "../lib/middleware/api_cors"
+
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
@@ -14,7 +16,7 @@ module Hicoach
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks])
+    config.autoload_lib(ignore: %w[assets tasks middleware])
 
     # Configuration for the application, engines, and railties goes here.
     #
@@ -22,6 +24,9 @@ module Hicoach
     # in config/environments, which are processed later.
     #
     config.time_zone = "Asia/Singapore"
+
+    # The coach app in the browser calls the API from its own address (lib/middleware/api_cors.rb).
+    config.middleware.insert_before 0, ApiCors
 
     # Active Record encryption keys (CalendarConnection tokens) come from the environment
     # (Secret Manager in production), never from committed files. Generate with
