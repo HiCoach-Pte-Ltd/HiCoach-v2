@@ -48,6 +48,8 @@ String clock(int minutes) =>
 /// New lesson (design/canvas/project/New-lesson): who it's for, when, where,
 /// who books the court, a title and notes, and the price, then "Send lesson
 /// link". Package stays hidden until packages are built (spec, 7 Dec 2026).
+/// The rate box starts with the coach's rate; a different rate is for this
+/// link only (spec, 8 Dec 2026).
 class NewLessonScreen extends ConsumerStatefulWidget {
   const NewLessonScreen({super.key, this.tabIndex = 0});
 
@@ -64,8 +66,16 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   final _title = TextEditingController();
   final _note = TextEditingController();
   final _private = TextEditingController();
+  final _rate = TextEditingController();
 
   Timer? _searchTimer;
+  Timer? _rateTimer;
+
+  /// The coach's rate for the sport, from the first check.
+  int? _usualRate;
+  bool _rateEdited = false;
+  String? _rateError;
+
   AsyncValue<List<StudentOption>> _students = const AsyncLoading();
   StudentOption? _chosen;
   bool _newStudent = false;
@@ -95,7 +105,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   @override
   void dispose() {
     _searchTimer?.cancel();
-    for (final c in [_query, _place, _title, _note, _private]) {
+    _rateTimer?.cancel();
+    for (final c in [_query, _place, _title, _note, _private, _rate]) {
       c.dispose();
     }
     super.dispose();
@@ -106,6 +117,28 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   String get _who {
     if (_chosen != null) return _chosen!.name.trim().split(' ').first;
     return 'the student';
+  }
+
+  /// The rate typed for this link, in cents, when it differs from the
+  /// coach's rate; null for the coach's rate.
+  int? get _customRate {
+    if (!_rateEdited) return null;
+    final cents = parseRateCents(_rate.text);
+    return cents == null || cents == _usualRate ? null : cents;
+  }
+
+  void _onRate(String text) {
+    _rateEdited = true;
+    _rateTimer?.cancel();
+    final valid = parseRateCents(text) != null;
+    setState(
+      () => _rateError = valid
+          ? null
+          : r'Type a rate from S$1.04 to S$1,000 an hour, such as 80.',
+    );
+    if (valid) {
+      _rateTimer = Timer(const Duration(milliseconds: 400), _runCheck);
+    }
   }
 
   void _onQuery(String text) {
@@ -146,10 +179,18 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               'starts_at': sgStartsAt(_date, _start),
               'duration_minutes': '$_length',
               'repeats': '$_repeats',
+              if (_customRate != null) 'hourly_rate_cents': '$_customRate',
             },
           );
       if (mounted && seq == _checkSeq) {
-        setState(() => _check = AsyncData(LinkCheck.fromJson(json)));
+        final check = LinkCheck.fromJson(json);
+        setState(() {
+          _check = AsyncData(check);
+          _usualRate = check.usualHourlyRateCents;
+          if (!_rateEdited) {
+            _rate.text = rateBoxText(check.usualHourlyRateCents);
+          }
+        });
       }
     } on ApiError catch (e, s) {
       if (mounted && seq == _checkSeq) {
@@ -187,6 +228,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     if (!_studentChoosesPlace && _place.text.trim().isEmpty) {
       return 'Type the place, or leave it to the student.';
     }
+    if (_rateError != null) return _rateError;
     return null;
   }
 
@@ -201,6 +243,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       _error = null;
     });
     final chosen = _chosen;
+    final rate = _customRate;
     try {
       final json = await ref
           .read(apiClientProvider)
@@ -222,6 +265,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               'title': _title.text.trim(),
               'note_for_student': _note.text.trim(),
               'private_note': _private.text.trim(),
+              'hourly_rate_cents': ?rate,
             },
           );
       final lessonId = json['lesson_id'];
@@ -296,7 +340,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                       ),
                       _Section(
                         title: 'Price',
-                        children: [_price(context, check)],
+                        children: [
+                          ..._rateBox(context),
+                          _price(context, check),
+                        ],
                       ),
                       if (_error != null)
                         Text(
@@ -552,6 +599,30 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         'Only you see this.',
         style: HiCoachText.caption.copyWith(color: c.grey),
       ),
+    ];
+  }
+
+  /// The hourly rate for this link: the coach's, or one for this link only.
+  List<Widget> _rateBox(BuildContext context) {
+    final c = context.colors;
+    final usual = _usualRate;
+    final custom = _customRate != null;
+    return [
+      HcTextField(
+        label: r'Hourly rate (S$)',
+        controller: _rate,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        errorText: _rateError,
+        onChanged: _onRate,
+      ),
+      if (usual != null)
+        Text(
+          custom
+              ? 'For this link only. Your usual rate is '
+                    '${SgFormat.money(usual)} an hour.'
+              : 'Your usual rate. Change it for this link only.',
+          style: HiCoachText.caption.copyWith(color: c.grey),
+        ),
     ];
   }
 

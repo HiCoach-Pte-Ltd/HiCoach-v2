@@ -43,6 +43,8 @@ class LinkCheck {
     required this.warnings,
     required this.price,
     required this.priceLine,
+    required this.hourlyRateCents,
+    required this.usualHourlyRateCents,
   });
 
   /// Why the link can't be sent for this time (the API's sentence), or null.
@@ -53,6 +55,12 @@ class LinkCheck {
   final String price;
   final String priceLine;
 
+  /// The rate [price] is at: the one sent for this link, or the coach's.
+  final int hourlyRateCents;
+
+  /// The coach's rate for the sport, which the rate box starts with.
+  final int usualHourlyRateCents;
+
   factory LinkCheck.fromJson(Map<String, dynamic> j) {
     final refusal = jsonOptMap(j, 'refusal');
     return LinkCheck(
@@ -60,8 +68,35 @@ class LinkCheck {
       warnings: jsonStrings(j, 'warnings'),
       price: jsonString(j, 'price'),
       priceLine: jsonString(j, 'price_line'),
+      hourlyRateCents: jsonInt(j, 'hourly_rate_cents'),
+      usualHourlyRateCents: jsonInt(j, 'usual_hourly_rate_cents'),
     );
   }
+}
+
+/// The lowest and highest hourly rate, in cents: S$1.04 (the minimum
+/// charge) to S$1,000, as the API allows.
+const minRateCents = 104;
+const maxRateCents = 100000;
+
+/// A rate as the rate box shows it: 8000 is "80", 9250 is "92.50".
+String rateBoxText(int cents) => cents % 100 == 0
+    ? '${cents ~/ 100}'
+    : '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
+
+/// What the coach typed in the rate box, in cents ("80", "92.5", "S$1,000"),
+/// or null when it isn't a rate from S$1.04 to S$1,000.
+int? parseRateCents(String text) {
+  final plain = text
+      .trim()
+      .replaceFirst(RegExp(r'^(S\$|\$)', caseSensitive: false), '')
+      .replaceAll(',', '')
+      .trim();
+  final m = RegExp(r'^(\d{1,4})(?:\.(\d{1,2}))?$').firstMatch(plain);
+  if (m == null) return null;
+  final cents =
+      int.parse(m[1]!) * 100 + int.parse((m[2] ?? '0').padRight(2, '0'));
+  return cents >= minRateCents && cents <= maxRateCents ? cents : null;
 }
 
 /// How to share a lesson link: its address and the ready-made message.

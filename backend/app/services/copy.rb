@@ -48,6 +48,7 @@ module Copy
     "link_time" => "Pick a start time on the hour or half hour that hasn't passed.",
     "link_length" => "Pick a length from 30 minutes to 3 hours.",
     "link_sport" => "Pick one of the sports you teach.",
+    "link_rate" => "Set a rate from S$1.04 to S$1,000 an hour.",
     "link_student" => "Pick one of your students, or New student.",
     "link_place" => "Type the place, or leave it to the student.",
     "link_court" => "Choose who books the court.",

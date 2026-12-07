@@ -89,6 +89,8 @@ Map<String, dynamic> checkJson({Map<String, dynamic>? refusal}) => {
   'warnings': ['Outside your weekly hours.'],
   'price': r'S$80',
   'price_line': 'No travel fee for this place.',
+  'hourly_rate_cents': 8000,
+  'usual_hourly_rate_cents': 8000,
 };
 
 Map<String, dynamic> inviteJson({bool sent = false}) => {
@@ -298,6 +300,49 @@ void main() {
       // The API's sentence shows, and the form stays.
       expect(find.text('test message for link_length'), findsOneWidget);
       expect(find.text('Send a lesson link'), findsOneWidget);
+    });
+
+    testPhone('a rate for this link only is checked and sent', (t) async {
+      final app = await open(t, linksApp(), Routes.lessonLink);
+      expect(find.text('80'), findsOneWidget);
+      expect(
+        find.text('Your usual rate. Change it for this link only.'),
+        findsOneWidget,
+      );
+
+      await tapText(t, 'Lisa Moh');
+      await typeIn(t, 'Place', 'Condo court');
+      await typeIn(t, r'Hourly rate (S$)', '0.50');
+      expect(
+        find.text(r'Type a rate from S$1.04 to S$1,000 an hour, such as 80.'),
+        findsWidgets,
+      );
+      await tapText(t, 'Send lesson link');
+      expect(app.requestsTo('POST', '/api/v1/coach/lesson_links'), isEmpty);
+
+      await typeIn(t, r'Hourly rate (S$)', '60');
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(
+        app
+            .requestsTo('GET', '/api/v1/coach/lesson_links/check')
+            .last
+            .queryParameters['hourly_rate_cents'],
+        '6000',
+      );
+      expect(
+        find.text(r'For this link only. Your usual rate is S$80 an hour.'),
+        findsOneWidget,
+      );
+      await tapText(t, 'Send lesson link');
+      expect(
+        sentBody(
+          app,
+          'POST',
+          '/api/v1/coach/lesson_links',
+        )['hourly_rate_cents'],
+        6000,
+      );
     });
 
     testPhone('searching asks the API with the words typed', (t) async {
@@ -538,6 +583,19 @@ void main() {
     });
   });
 
+  test('the rate box reads dollars and shows cents as dollars', () {
+    expect(parseRateCents('80'), 8000);
+    expect(parseRateCents(' 92.5 '), 9250);
+    expect(parseRateCents(r'S$1,000'), 100000);
+    expect(parseRateCents(r'$1.04'), 104);
+    expect(parseRateCents('1.03'), isNull);
+    expect(parseRateCents('1000.01'), isNull);
+    expect(parseRateCents('80.555'), isNull);
+    expect(parseRateCents('eighty'), isNull);
+    expect(rateBoxText(8000), '80');
+    expect(rateBoxText(9250), '92.50');
+  });
+
   test('the models read the documented answers', () {
     final share = LessonLinkInfo.fromJson(
       lessonWithLink()['link'] as Map<String, dynamic>,
@@ -549,6 +607,7 @@ void main() {
     expect(list.students.single.sent, isTrue);
     expect(StudentOption.listFromJson(studentsJson).single.forChild, isTrue);
     expect(LinkCheck.fromJson(checkJson()).refusal, isNull);
+    expect(LinkCheck.fromJson(checkJson()).usualHourlyRateCents, 8000);
     expect(
       () => LinkCheck.fromJson({...checkJson()}..remove('refusal')),
       throwsFormatException,

@@ -18,13 +18,15 @@ module LessonLinks
       @coach = form.coach
     end
 
-    # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line: }
+    # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line:, hourly_rate_cents:,
+    #   usual_hourly_rate_cents: } (the rate the price is at, and the coach's rate for the sport)
     def call
       warnings = []
       refusal = refusal_or_skipped_weeks(warnings)
       warnings.unshift(Copy.refusal("calendar_busy")) if calendar_busy?
       warnings.unshift(Copy.refusal("outside_hours")) if outside_hours?
-      { refusal: refusal, warnings: warnings, price: Copy.money(@form.price_cents), price_line: "No travel fee for this place." }
+      { refusal: refusal, warnings: warnings, price: Copy.money(@form.price_cents), price_line: "No travel fee for this place.",
+        hourly_rate_cents: @form.rate_cents, usual_hourly_rate_cents: @form.usual_rate_cents }
     end
 
     # The weeks a series link makes lessons for now: the first 4 whose time is free (Create).
