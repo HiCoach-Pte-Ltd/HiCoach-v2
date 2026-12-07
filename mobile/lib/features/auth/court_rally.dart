@@ -19,6 +19,10 @@ class HcCourtRally extends ConsumerStatefulWidget {
   /// One rally, there and back.
   static const period = Duration(milliseconds: 2800);
 
+  /// A tennis ball's optic yellow. The one colour outside the palette, used
+  /// only for this ball (docs/brand.md, Joshua 7 Dec 2026).
+  static const ballYellow = Color(0xFFDFFF4F);
+
   @override
   ConsumerState<HcCourtRally> createState() => _HcCourtRallyState();
 }
@@ -67,8 +71,8 @@ class _HcCourtRallyState extends ConsumerState<HcCourtRally>
             rally: _rally,
             ground: c.ink,
             band: c.ink2,
-            ball: c.emerald400,
-            seam: c.emerald700,
+            ball: HcCourtRally.ballYellow,
+            seam: c.paper,
           ),
           size: Size.infinite,
         ),
@@ -125,7 +129,7 @@ class CourtRallyPainter extends CustomPainter {
 
     final at = rallyBallAt(rally.value);
     final centre = Offset(at.dx * size.width, at.dy * size.height);
-    const r = 11.0;
+    const r = 13.0;
     // Its shadow on the ground, fainter the higher the ball.
     final lift = (0.52 - at.dy) / 0.30;
     canvas.drawOval(
@@ -137,26 +141,19 @@ class CourtRallyPainter extends CustomPainter {
       Paint()..color = Colors.black.withValues(alpha: 0.35 * (1 - lift)),
     );
     canvas.drawCircle(centre, r, Paint()..color = ball);
-    // The seam: two curves, as on a tennis ball.
+    // The seam, as on a tennis ball: two curves that run from edge to edge,
+    // bowing towards each other. Each is part of a circle beside the ball,
+    // clipped to the ball, and thick enough to read at this size.
     final seamPaint = Paint()
       ..color = seam
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    final box = Rect.fromCircle(center: centre, radius: r);
-    canvas.drawArc(
-      box.shift(Offset(-r * 1.15, 0)),
-      -0.9,
-      1.8,
-      false,
-      seamPaint,
-    );
-    canvas.drawArc(
-      box.shift(Offset(r * 1.15, 0)),
-      math.pi - 0.9,
-      1.8,
-      false,
-      seamPaint,
-    );
+      ..strokeWidth = r * 0.17;
+    canvas
+      ..save()
+      ..clipPath(Path()..addOval(Rect.fromCircle(center: centre, radius: r)))
+      ..drawCircle(centre.translate(-r * 1.35, 0), r, seamPaint)
+      ..drawCircle(centre.translate(r * 1.35, 0), r, seamPaint)
+      ..restore();
   }
 
   @override
