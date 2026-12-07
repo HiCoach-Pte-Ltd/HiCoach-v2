@@ -176,6 +176,46 @@ If it says the bucket name is taken, change `BUCKET=` to another name (for examp
 `hicoach-staging-media-2`) and paste it again. Then in GitHub add the variable `STAGING_MEDIA_BUCKET`
 with the bucket's name, as in step 3, and run **Actions → Staging → Run workflow**.
 
+### 6. The OpenWeather key (for the chance of rain on lesson cards)
+
+Lesson cards will show the chance of rain as a percentage from OpenWeather's free plan (spec, "Coach
+Home, lesson cards and earnings data, 8 Dec 2026"). The backend needs a key to ask OpenWeather. Nothing
+reads the key until that feature is built, so this step can be done at any time before then.
+
+Get the key:
+
+1. Open openweathermap.org and choose **Sign in → Create an account**. Use a HiCoach email address, and
+   confirm it from the email OpenWeather sends.
+2. Stay on the free plan ("Free for everyone"). Don't subscribe to anything; it needs no card.
+3. Click your name at the top right, then **My API keys**. Under "Create key", type `HiCoach staging`
+   and click **Generate**. A new key can take up to 2 hours to start working.
+4. Copy the key. Don't paste it into a chat, an email or the repository.
+
+Store it in Google Cloud. Open Cloud Shell as in step 1, paste this block and press Enter. It asks for
+the key, which doesn't show while you paste it:
+
+```sh
+PROJECT=hicoach-app
+RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+unset OPENWEATHER_KEY
+read -r -s -p "Paste the OpenWeather key and press Enter: " OPENWEATHER_KEY; echo
+
+# the key, kept in Secret Manager
+printf %s "$OPENWEATHER_KEY" | gcloud secrets create staging-openweather-api-key   --data-file=- --replication-policy=automatic
+unset OPENWEATHER_KEY
+
+# the test backend may read it
+gcloud secrets add-iam-policy-binding staging-openweather-api-key   --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
+
+echo "Done."
+```
+
+If the key ever leaks, delete it on OpenWeather's **My API keys** page, generate a new one, and store
+the new one with the same block, changing `gcloud secrets create staging-openweather-api-key` to
+`gcloud secrets versions add staging-openweather-api-key` and leaving out `--replication-policy=automatic`.
+The live app gets its own key at cutover.
+
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.
