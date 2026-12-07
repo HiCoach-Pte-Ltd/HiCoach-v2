@@ -497,6 +497,10 @@ class _AnswerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // Off until a time is picked: greyed, so it reads as not ready yet. While
+    // sending it keeps its colour (the answer is on its way).
+    final unpicked = !sending && onPressed == null;
+    final live = accept && !unpicked;
     final button = OutlinedButton(
       onPressed: sending ? null : onPressed,
       style: OutlinedButton.styleFrom(
@@ -504,8 +508,8 @@ class _AnswerButton extends StatelessWidget {
           horizontal: HiCoachShape.space12,
           vertical: HiCoachShape.space12,
         ),
-        side: BorderSide(color: accept ? c.emerald700 : c.line),
-        disabledForegroundColor: accept ? c.emerald800 : c.grey,
+        side: BorderSide(color: live ? c.emerald700 : c.line),
+        disabledForegroundColor: live ? c.emerald800 : c.grey,
       ),
       child: Text(label, textAlign: TextAlign.center),
     );
