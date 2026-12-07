@@ -158,6 +158,8 @@ above; gradients, glows and stock photos stay out.
 6. **Fewer lines.** Space and colour separate things inside a card; hairlines are for card
    edges and lists.
 7. **Small motion.** When motion is added it stays small and follows the reduce-motion setting.
+8. **The welcome screen is all Ink**, with a looping clip of a real coach behind the top half
+   (docs/requirements.md, "Coach welcome screen").
 
 ## Core components
 
@@ -247,4 +249,8 @@ Where the kit and this file differ, this file wins, through `website/public/asse
   replace one with `website/tools/screens.py`). Until the v2 app exists they come from the Screen
   Specs mockup, so they still say "session", "class" and "Hot slots" in places: the real screens
   must follow this file. No stock photographs, and no sample coach card with a rating.
+- The hero's business cards (Joshua, 7 Dec 2026): beside the phones, four small cards come in
+  one after another, the way a coach's week goes: a lesson request, the lesson booked, paid
+  after the lesson, and this month's total counting up. They are labelled "Example figures"
+  (no income promises). With reduced motion they show at once, with the final total.
 

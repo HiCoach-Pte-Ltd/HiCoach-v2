@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hicoach_logo.dart';
+import 'welcome_video.dart';
 
 /// Sign in or create an account: Google, Apple, or email for existing users.
 /// Once signed in, the router moves the person on.
@@ -243,11 +244,23 @@ class _Terms extends StatelessWidget {
   );
 }
 
-/// The Ink top half: lockup, tagline and what the app is for.
+/// The top half: lockup, tagline and what the app is for, over the looping
+/// coach clip when there is one (else plain Ink).
 class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // The looping coach clip, when the build has one.
+        const Positioned.fill(child: WelcomeBackdrop()),
+        _heroText(c),
+      ],
+    );
+  }
+
+  Widget _heroText(HiCoachColors c) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
@@ -256,7 +269,6 @@ class _Hero extends StatelessWidget {
         HiCoachShape.space24,
         HiCoachShape.space24,
       ),
-      color: c.ink,
       child: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
