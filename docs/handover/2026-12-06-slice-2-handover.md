@@ -492,6 +492,6 @@ cancellations gain a `note` column (migration `20261207000001`).
 ### 11.4 Still open for Joshua
 
 - Joshua's "confirmed" on 7 Dec covered two readings: weather only within 2 hours of the lesson, and "no
-  card charge" including the distance surcharge. It was not clear whether it also confirmed Airwallex's
-  price of 2.9% + S$0.50, so that stays open (`docs/requirements.md`, Open decisions, item 2). It matters
-  only when payments are built.
+  card charge" including the distance surcharge. It did not confirm Airwallex's price of 2.9% + S$0.50:
+  Joshua said the same day that this is not confirmed yet, so it stays open (`docs/requirements.md`, Open
+  decisions, item 2). It matters only when payments are built.
