@@ -30,7 +30,10 @@ Rails.application.routes.draw do
         end
         resource :settings, only: %i[show update], format: false
         resource :weekly_hours, only: %i[show update], format: false
-        resources :sports, only: %i[index create update destroy], format: false
+        resources :sports, only: %i[index create update destroy], format: false do
+          get :price_change, on: :member
+        end
+        resources :price_changes, only: %i[index destroy], format: false
         resource :home, only: :show, format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false

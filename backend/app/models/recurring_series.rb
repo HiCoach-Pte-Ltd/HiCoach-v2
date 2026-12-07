@@ -11,6 +11,8 @@ class RecurringSeries < ApplicationRecord
   # A series sent as a link for a "New student" has no payer until someone claims it, and stays without
   # one if it closes unclaimed.
   belongs_to :payer, class_name: "User", optional: true
+  # A rise the student has been told of that hasn't started: next_rate_cents from next_rate_from.
+  belongs_to :price_change, optional: true
   has_many :lessons, dependent: :nullify
   has_one :lesson_link, dependent: :destroy
   has_many :series_periods, dependent: :destroy
@@ -26,6 +28,7 @@ class RecurringSeries < ApplicationRecord
   validates :payer, presence: true, unless: -> { %w[waiting_for_student cancelled].include?(status) }
   # Snapshots taken when the series is booked, copied onto each lesson it creates.
   validates :rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :next_rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
   validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
   validates :reserved_credit_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :court_booker, inclusion: { in: Lesson::COURT_BOOKERS }, allow_nil: true
@@ -38,6 +41,19 @@ class RecurringSeries < ApplicationRecord
   # The first lesson's usual start, Singapore time.
   def first_starts_at
     first_usual_date.in_time_zone + start_minute.minutes
+  end
+
+  # The hourly rate of the series' lesson starting at starts_at: a planned rise's rate from the time
+  # it starts, otherwise the series' rate.
+  def rate_for(starts_at)
+    next_rate_from && starts_at >= next_rate_from ? next_rate_cents : rate_cents
+  end
+
+  # A planned rise that has started becomes the series' rate.
+  def settle_rate!(now)
+    return unless next_rate_from && next_rate_from <= now
+
+    update!(rate_cents: next_rate_cents, next_rate_cents: nil, next_rate_from: nil, price_change: nil)
   end
 
   # The coach answers a series request by its first lesson's deadline, the booking rule (Lesson.answer_by_for).

@@ -1,0 +1,26 @@
+{
+  "sport": { "id": "6f1d2c3a-0c55-4a8e-9d1e-2b7c5a9e1f01", "name": "Tennis" },
+  "hourly_rate_cents": 9000,
+  "rate_label": "S$90 an hour",
+  "previous_rate_label": "S$80 an hour",
+  "earliest_rise_on": "2026-12-27",
+  "rises_from_on": "2026-12-27",
+  "choices": [
+    { "key": "new_bookings", "label": "New bookings only" },
+    { "key": "all_series", "label": "All recurring classes and new bookings" },
+    { "key": "some_series", "label": "Some recurring classes and new bookings" }
+  ],
+  "series": [
+    { "id": "0b9e7c51-2d4f-4a6b-8c1d-3e5f7a9b1c02", "student": "Ravi", "when": "Mondays at 7:00 pm",
+      "rate_label": "S$80 an hour", "change": "rise", "line": "Goes up to S$90 an hour from Sun 27 Dec.",
+      "planned_line": null },
+    { "id": "4c2a8e60-1f3b-4d5c-9e7a-0b2c4d6e8f13", "student": "Chloe", "when": "Saturdays at 11:00 am",
+      "rate_label": "S$80 an hour", "change": "rise", "line": "Goes up to S$90 an hour from Sun 27 Dec.",
+      "planned_line": "A rise to S$85 an hour starts on Sun 27 Dec." }
+  ],
+  "lines": [
+    "Students in a recurring class you pick are told today. A rise reaches their class from Sun 27 Dec, and they can cancel the series free.",
+    "2 one-off lessons already booked keep their price. Their students are told the new rate is for new bookings.",
+    "Lesson links already sent keep their price."
+  ]
+}

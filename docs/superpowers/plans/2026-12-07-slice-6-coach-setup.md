@@ -87,7 +87,7 @@ Piece A is split in three pull requests, so each is small enough to review in on
   sports and rates with typed new sports. Lessons and series now keep the window and weather step they
   were booked with; the coach's reschedule limit caps the times they offer; a link for a sport without
   its rate is refused (`rate_needed`).
-- **A2:** price rises (the 14-day rule or a later date the coach picks, which series, telling students).
+- **A2 (built, 8 Dec 2026):** new prices: the price sheet, a rise or drop reaching all, some or none of the recurring classes (a rise from 14 days after students are told or a later date; a drop at once), one-off lessons and sent links keeping their price, the planned rises and calling one off.
 - **A3:** photo and showcase video upload (Google Cloud Storage, signed links).
 
 Travel time and minimum notice are saved in A1 but only shape what students can book, so they are

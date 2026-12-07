@@ -1,0 +1,80 @@
+module Prices
+  # The coach sets a new hourly rate for one of their sports and picks the recurring classes it
+  # reaches (Prices::Plan says what it does). Every student whose class changes is told: a rise with
+  # the day it starts (and they can cancel the series free, as always), a drop at once, and a rise
+  # that a new change replaces or takes back. A rise for new bookings is also told to the students
+  # of one-off lessons already booked, whose lessons keep their price. A new change for a class
+  # replaces the rise planned for it.
+  #
+  # Setting a sport's first rate (the set-up path's Rate step) reaches nothing else.
+  class Change
+    def initialize(coach_profile, coach_sport_id, params, now:)
+      @coach = coach_profile
+      @coach_sport_id = coach_sport_id.to_s
+      @params = params
+      @now = now
+    end
+
+    # The coach's lines saying what changed.
+    def call
+      CoachLock.with(@coach) do
+        coach_sport = @coach.coach_sports.includes(:sport).find_by(id: @coach_sport_id) ||
+                      raise(::Requests::Refused.new("not_found", "That isn't one of your sports."))
+        plan = Plan.new(@coach, coach_sport, @params, now: @now)
+        change = record(plan)
+        coach_sport.update!(hourly_rate_cents: plan.rate_cents)
+        next [ "#{plan.sport_name} is now #{Lines.rate(plan.rate_cents)} for new bookings." ] unless change
+
+        counts = Hash.new(0)
+        plan.chosen.each { counts[reach(plan, change, _1)] += 1 }
+        tell_one_off_students(plan) if plan.rise_for_new_bookings?
+        Lines.done(plan.sport_name, plan.rate_cents, counts: counts, rises_from: plan.rises_from,
+                   one_offs: plan.one_off_lessons.size, told: plan.rise_for_new_bookings?)
+      end
+    end
+
+    private
+
+    def record(plan)
+      return if plan.chosen.empty? && (plan.previous_rate_cents.nil? || plan.previous_rate_cents == plan.rate_cents)
+
+      rises = plan.chosen.any? { plan.kind(_1) == "rise" }
+      PriceChange.create!(coach_profile: @coach, sport: plan.coach_sport.sport, rate_cents: plan.rate_cents,
+                          previous_rate_cents: plan.previous_rate_cents, applies_to: plan.applies_to,
+                          rises_from: (plan.rises_from if rises))
+    end
+
+    # What reaching the series was: "rise", "drop" or "same".
+    def reach(plan, change, series)
+      planned_rate = series.next_rate_cents
+      SeriesRates.undo_rise(series)
+      rate = series.rate_cents
+      kind = plan.kind(series)
+      case kind
+      when "rise"
+        SeriesRates.plan_rise(series, plan.rate_cents, plan.rises_from, change)
+        tell(series, "price_rise", rate_cents: plan.rate_cents, previous_rate_cents: rate, starts_on: plan.rises_from.to_date.iso8601)
+      when "drop"
+        SeriesRates.drop(series, plan.rate_cents, @now)
+        tell(series, "price_drop", rate_cents: plan.rate_cents, previous_rate_cents: rate)
+      else
+        tell(series, "price_rise_cancelled", rate_cents: rate, cancelled_rate_cents: planned_rate) if planned_rate
+      end
+      kind
+    end
+
+    def tell(series, kind, data)
+      Notify.record(user: series.payer, kind: kind, series: series, data: data)
+    end
+
+    # One notification per payer, with the lessons that keep their price.
+    def tell_one_off_students(plan)
+      plan.one_off_lessons.select(&:payer).group_by(&:payer).each do |payer, lessons|
+        Notify.record(user: payer, kind: "rate_rise_for_new_bookings",
+                      data: { sport_id: plan.coach_sport.sport_id, rate_cents: plan.rate_cents,
+                              previous_rate_cents: plan.previous_rate_cents,
+                              lessons: lessons.map { { lesson_id: _1.id, starts_at: _1.starts_at.iso8601, rate_cents: _1.rate_cents } } })
+      end
+    end
+  end
+end
