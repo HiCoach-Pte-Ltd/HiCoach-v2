@@ -13,6 +13,15 @@ import 'setup_controller.dart';
 void leaveSetupStep(BuildContext context) =>
     context.canPop() ? context.pop() : context.go(Routes.setup);
 
+/// The step was opened from Settings (`Routes.fromSettings`): it has no
+/// step count or Skip, and saving goes back to Settings.
+bool openedFromSettings(BuildContext context) =>
+    GoRouterState.of(context).uri.queryParameters['from'] == 'settings';
+
+/// A step's main button: "Save" from Settings, else "Save and continue".
+String setupSaveLabel(BuildContext context) =>
+    openedFromSettings(context) ? 'Save' : 'Save and continue';
+
 /// A set-up step's frame (design Setup-hours): Back, "Step 5 of 6" and Skip
 /// at the top, the step's [title] and [line], its [children], and the main
 /// [action] fixed at the bottom.
@@ -37,6 +46,7 @@ class SetupStepScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final action = this.action;
+    final fromSettings = openedFromSettings(context);
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -60,18 +70,22 @@ class SetupStepScaffold extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: Text(
-                      'Step $stepNumber of 6',
-                      textAlign: TextAlign.center,
-                      style: HiCoachText.label.copyWith(color: c.grey),
-                    ),
+                    child: fromSettings
+                        ? const SizedBox.shrink()
+                        : Text(
+                            'Step $stepNumber of 6',
+                            textAlign: TextAlign.center,
+                            style: HiCoachText.label.copyWith(color: c.grey),
+                          ),
                   ),
                   SizedBox(
                     width: 64,
-                    child: TextButton(
-                      onPressed: () => leaveSetupStep(context),
-                      child: const Text('Skip'),
-                    ),
+                    child: fromSettings
+                        ? null
+                        : TextButton(
+                            onPressed: () => leaveSetupStep(context),
+                            child: const Text('Skip'),
+                          ),
                   ),
                 ],
               ),

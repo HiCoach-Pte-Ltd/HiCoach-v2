@@ -188,8 +188,28 @@ class _Header extends StatelessWidget {
       ),
       child: Row(
         children: [
-          HcAvatar(name: s?.firstName, photoUrl: s?.photoUrl, onDark: true),
-          const SizedBox(width: HiCoachShape.space12),
+          Tooltip(
+            message: 'Your profile and settings',
+            child: Semantics(
+              button: true,
+              child: InkResponse(
+                key: const ValueKey('home-profile'),
+                onTap: () => context.push(Routes.settings),
+                radius: 26,
+                child: SizedBox.square(
+                  dimension: 48,
+                  child: Center(
+                    child: HcAvatar(
+                      name: s?.firstName,
+                      photoUrl: s?.photoUrl,
+                      onDark: true,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: HiCoachShape.space8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

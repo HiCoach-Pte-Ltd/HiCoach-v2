@@ -101,8 +101,15 @@ Piece B, the app, in three pull requests:
   app (a JPEG of at most 1080 px) and sent straight to the bucket; the video is checked in the app
   (MP4 or MOV, up to 100 MB and 60 seconds) and sent the same way, with its progress shown; either can
   be replaced or removed, and the video watched.
-- **B3:** "Your profile and settings" from the Home photo: the settings, sports and rates with the
-  price sheet, weekly hours and the planned price rises.
+- **B3a (built, 8 Dec 2026):** "Your profile and settings", from the photo at the top of Home and,
+  on a computer, the bottom of the side menu. Profile rows open the set-up steps without the step
+  count or Skip (photo and video, sports, rates, weekly hours) and the booking page. Each lesson rule
+  (cancellation window, hours before or the night before; minimum notice; travel time; weather step;
+  reschedule requests) opens a sheet that saves a choice at once and shows the API's sentence for it.
+  The distance surcharges sheet saves the tiers, where trips start and the no-trip choice together;
+  the tags save as they are ticked. Sign out is at the bottom.
+- **B3b:** changing a rate with the price sheet (which recurring classes it reaches, and when a rise
+  starts), and the planned price rises with "Call off".
 
 Travel time and minimum notice are saved in A1 but only shape what students can book, so they are
 applied with the student booking page in slice 7 (its slots, with travel-shortened slots priced pro

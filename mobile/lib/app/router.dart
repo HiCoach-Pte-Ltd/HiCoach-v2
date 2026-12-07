@@ -20,6 +20,7 @@ import '../features/lesson/series_scope_sheet.dart';
 import '../features/links/invite_screen.dart';
 import '../features/links/new_lesson_screen.dart';
 import '../features/schedule/schedule_screen.dart';
+import '../features/settings/settings_screen.dart';
 import '../features/setup/hours_step_screen.dart';
 import '../features/setup/photo_step_screen.dart';
 import '../features/setup/rate_step_screen.dart';
@@ -43,6 +44,13 @@ abstract final class Routes {
   static const setupRate = '/setup/rate';
   static const setupHours = '/setup/hours';
   static const setupInvite = '$invite?tab=0';
+
+  /// "Your profile and settings". Open it with `push` from Home's photo.
+  static const settings = '/settings';
+
+  /// A set-up step opened from Settings: no step count or Skip, and its
+  /// button says Save.
+  static String fromSettings(String step) => '$step?from=settings';
   static const home = '/home';
   static const schedule = '/schedule';
 
@@ -162,6 +170,7 @@ GoRouter buildRouter({
       path: Routes.setupHours,
       builder: (_, _) => const HoursStepScreen(),
     ),
+    GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
     GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
     GoRoute(
       path: Routes.schedule,

@@ -1,0 +1,424 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/segmented_control.dart';
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import 'settings_controller.dart';
+import 'settings_models.dart';
+
+const settingsNotUnderstood =
+    'The server sent something the app does not understand.';
+
+/// The lesson rules picked from a list of choices.
+enum RuleKind {
+  cancellation('Cancellation window', Icons.event_busy_outlined),
+  minimumNotice('Minimum booking notice', Icons.hourglass_empty),
+  travel('Travel time between lessons', Icons.directions_walk),
+  weatherStep('Weather step', Icons.cloud_outlined),
+  rescheduleTimes('Reschedule requests', Icons.swap_horiz);
+
+  const RuleKind(this.title, this.icon);
+
+  final String title;
+  final IconData icon;
+
+  List<RuleChoice> choices(CoachSettings s) => switch (this) {
+    cancellation => s.cancellation,
+    minimumNotice => s.minimumNotice,
+    travel => s.travel,
+    weatherStep => s.weatherStep,
+    rescheduleTimes => s.rescheduleTimes,
+  };
+
+  /// The API's sentence for the value in use.
+  String line(CoachSettings s) => switch (this) {
+    cancellation => s.lines.cancellation,
+    minimumNotice => s.lines.minimumNotice,
+    travel => s.lines.travel,
+    weatherStep => s.lines.weatherStep,
+    rescheduleTimes => s.lines.rescheduleTimes,
+  };
+
+  /// What the rule is for, above its choices.
+  String get question => switch (this) {
+    cancellation => 'Until when can students cancel for free?',
+    minimumNotice => 'How soon before a lesson can students book it?',
+    travel => 'How long do you need between lessons to travel?',
+    weatherStep =>
+      'When weather stops a lesson, what does the time played round up to?',
+    rescheduleTimes =>
+      'How many new times can a student offer when asking to move a lesson?',
+  };
+}
+
+/// One lesson rule's sheet: a choice saves at once, and the sheet stays open
+/// with the API's sentence for it, until Done.
+Future<void> showRuleSheet(BuildContext context, RuleKind kind) =>
+    showLessonSheet<void>(context, (_) => _RuleSheet(kind: kind));
+
+class _RuleSheet extends ConsumerStatefulWidget {
+  const _RuleSheet({required this.kind});
+
+  final RuleKind kind;
+
+  @override
+  ConsumerState<_RuleSheet> createState() => _RuleSheetState();
+}
+
+class _RuleSheetState extends ConsumerState<_RuleSheet> {
+  bool _sending = false;
+  String? _error;
+
+  /// The cancellation window's first choice: hours before the lesson, or a
+  /// time the night before (spec: chosen first, then the hours or the time).
+  late bool _nightBefore =
+      ref.read(settingsProvider).value?.nightBefore ?? false;
+
+  Future<void> _pick(RuleChoice choice) async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ref.read(settingsProvider.notifier).change(choice.body);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      if (mounted) setState(() => _error = settingsNotUnderstood);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kind = widget.kind;
+    final s = ref.watch(settingsProvider).value;
+    if (s == null) return const SizedBox.shrink();
+    final choices = [
+      for (final choice in kind.choices(s))
+        if (kind != RuleKind.cancellation || choice.nightBefore == _nightBefore)
+          choice,
+    ];
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                kind.title,
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            Text(
+              kind.question,
+              style: HiCoachText.bodyText.copyWith(color: c.ink),
+            ),
+            if (kind == RuleKind.cancellation)
+              HcSegmentedControl(
+                segments: const [
+                  HcSegment('Hours before'),
+                  HcSegment('The night before'),
+                ],
+                selectedIndex: _nightBefore ? 1 : 0,
+                onChanged: (i) => setState(() => _nightBefore = i == 1),
+              ),
+            HcRadioList(
+              label: kind.title,
+              children: [
+                for (final choice in choices)
+                  HcRadioRow(
+                    key: ValueKey('choice-${choice.label}'),
+                    label: choice.label,
+                    selected: choice.selected,
+                    // The one in use stays as it is when tapped again.
+                    onTap: _sending
+                        ? null
+                        : () {
+                            if (!choice.selected) _pick(choice);
+                          },
+                  ),
+              ],
+            ),
+            Text(
+              kind.line(s),
+              key: const ValueKey('rule-line'),
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+            if (_error != null)
+              Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The distance surcharges: up to 5 distances with their charge, where the
+/// coach's trips start, and whether it is charged when no trip happens.
+/// Saved together with Save.
+Future<void> showSurchargeSheet(BuildContext context) =>
+    showLessonSheet<void>(context, (_) => const _SurchargeSheet());
+
+/// Up to this many distances (spec, "Coach set-up, 7 Dec 2026").
+const maxSurchargeTiers = 5;
+
+class _SurchargeSheet extends ConsumerStatefulWidget {
+  const _SurchargeSheet();
+
+  @override
+  ConsumerState<_SurchargeSheet> createState() => _SurchargeSheetState();
+}
+
+class _TierBoxes {
+  _TierBoxes([SurchargeTier? tier])
+    : km = TextEditingController(text: tier?.km.toString()),
+      dollars = TextEditingController(text: tier?.dollars.toString());
+
+  final TextEditingController km;
+  final TextEditingController dollars;
+
+  bool get blank => km.text.trim().isEmpty && dollars.text.trim().isEmpty;
+
+  void dispose() {
+    km.dispose();
+    dollars.dispose();
+  }
+}
+
+class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
+  final _tiers = <_TierBoxes>[];
+  final _start = TextEditingController();
+  bool _whenNoTrip = false;
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = ref.read(settingsProvider).value;
+    if (s != null) {
+      _tiers.addAll(s.surchargeTiers.map(_TierBoxes.new));
+      _start.text = s.tripsStartFrom ?? '';
+      _whenNoTrip = s.surchargeWhenNoTrip;
+    }
+    if (_tiers.isEmpty) _tiers.add(_TierBoxes());
+  }
+
+  @override
+  void dispose() {
+    for (final t in _tiers) {
+      t.dispose();
+    }
+    _start.dispose();
+    super.dispose();
+  }
+
+  void _remove(int i) {
+    final gone = _tiers[i];
+    setState(() => _tiers.removeAt(i));
+    // Once its boxes have left the screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) => gone.dispose());
+  }
+
+  /// The tiers typed, or null after saying what is wrong.
+  List<SurchargeTier>? _read() {
+    final tiers = <SurchargeTier>[];
+    for (final t in _tiers) {
+      if (t.blank) continue;
+      final km = int.tryParse(t.km.text.trim());
+      final dollars = int.tryParse(t.dollars.text.trim());
+      if (km == null || dollars == null || km < 1) {
+        _error =
+            'Type each distance in whole km and each charge in whole dollars.';
+        return null;
+      }
+      if (dollars < 1 || dollars > 500) {
+        _error = 'Each charge is from S\$1 to S\$500.';
+        return null;
+      }
+      if (tiers.any((other) => other.km == km)) {
+        _error = 'Use a different distance for each charge.';
+        return null;
+      }
+      tiers.add(SurchargeTier(km: km, dollars: dollars));
+    }
+    tiers.sort((a, b) => a.km.compareTo(b.km));
+    return tiers;
+  }
+
+  Future<void> _save() async {
+    final tiers = _read();
+    if (tiers == null) {
+      setState(() {});
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await ref.read(settingsProvider.notifier).change({
+        'surcharge_tiers': [for (final t in tiers) t.toBody()],
+        'trips_start_from': _start.text.trim(),
+        'surcharge_when_no_trip': _whenNoTrip,
+      });
+      if (!mounted) return;
+      navigator.pop();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Distance surcharges saved')),
+      );
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      if (mounted) setState(() => _error = settingsNotUnderstood);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = ref.watch(settingsProvider).value;
+    final digits = [FilteringTextInputFormatter.digitsOnly];
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                'Distance surcharges',
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            Text(
+              'An extra charge for lessons further from where your trips '
+              'start, once for each trip. For example, +S\$30 at 5 km and '
+              '+S\$40 at 10 km.',
+              style: HiCoachText.bodyText.copyWith(color: c.ink),
+            ),
+            if (s != null)
+              Text(
+                s.lines.surcharges,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            for (var i = 0; i < _tiers.length; i++)
+              Row(
+                key: ObjectKey(_tiers[i]),
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: HiCoachShape.space12,
+                children: [
+                  Expanded(
+                    child: HcTextField(
+                      key: ValueKey('tier-$i-km'),
+                      label: 'Distance, km',
+                      controller: _tiers[i].km,
+                      enabled: !_sending,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: digits,
+                    ),
+                  ),
+                  Expanded(
+                    child: HcTextField(
+                      key: ValueKey('tier-$i-dollars'),
+                      label: 'Charge, S\$',
+                      controller: _tiers[i].dollars,
+                      enabled: !_sending,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: digits,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Remove this distance',
+                    onPressed: _sending ? null : () => _remove(i),
+                    icon: Icon(Icons.close, color: c.grey),
+                  ),
+                ],
+              ),
+            if (_tiers.length < maxSurchargeTiers)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _sending
+                      ? null
+                      : () => setState(() => _tiers.add(_TierBoxes())),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Add a distance'),
+                ),
+              ),
+            HcTextField(
+              key: const ValueKey('surcharge-start'),
+              label: 'Where your trips start (an address or postal code)',
+              controller: _start,
+              enabled: !_sending,
+              maxLength: 120,
+              textCapitalization: TextCapitalization.words,
+            ),
+            SwitchListTile(
+              key: const ValueKey('surcharge-no-trip'),
+              contentPadding: EdgeInsets.zero,
+              value: _whenNoTrip,
+              onChanged: _sending
+                  ? null
+                  : (v) => setState(() => _whenNoTrip = v),
+              title: Text(
+                'Charge it when no trip happens',
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+              subtitle: Text(
+                _whenNoTrip
+                    ? 'On: a weather cancellation or a late cancellation '
+                          'still pays it. An early cancellation never does.'
+                    : 'Off: only lessons you travel to pay it.',
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
+            ),
+            if (_error != null)
+              Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+            FilledButton(
+              onPressed: _sending ? null : _save,
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

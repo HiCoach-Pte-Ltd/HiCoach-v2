@@ -21,6 +21,7 @@ class HcTextField extends StatelessWidget {
     this.onSubmitted,
     this.maxLength,
     this.textCapitalization = TextCapitalization.none,
+    this.inputFormatters = const [],
   });
 
   final String label;
@@ -37,6 +38,9 @@ class HcTextField extends StatelessWidget {
   /// The most characters the field takes; typing stops there (no counter).
   final int? maxLength;
   final TextCapitalization textCapitalization;
+
+  /// Applied before [maxLength].
+  final List<TextInputFormatter> inputFormatters;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +63,7 @@ class HcTextField extends StatelessWidget {
           smartQuotesType: SmartQuotesType.disabled,
           textCapitalization: textCapitalization,
           inputFormatters: [
+            ...inputFormatters,
             if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
           ],
           style: HiCoachText.bodyText.copyWith(color: c.ink),
