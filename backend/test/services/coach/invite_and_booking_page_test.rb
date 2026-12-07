@@ -72,7 +72,7 @@ module Coach
       assert_equal "invite_name", refusal_code { list.add!(name: " ", mobile: "91234567") }
       assert_equal "invite_mobile", refusal_code { list.add!(name: "Marcus", mobile: "1234") }
 
-      list.add!(name: "Marcus Tan", mobile: "91234567")
+      travel_to(now) { list.add!(name: "Marcus Tan", mobile: "91234567") }
       assert_equal 1, InviteList.new(coach, now: now + 89.days).call[:students].size
       assert_empty InviteList.new(coach, now: now + 90.days).call[:students]
       assert_equal 1, InvitedStudent.clear_old!(now: now + 90.days)
