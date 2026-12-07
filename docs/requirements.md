@@ -639,7 +639,7 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 
 - The coach always has a button to create a lesson and share its link, by WhatsApp or as a link to copy (Decided, Joshua, 8 Dec 2026).
 - How (Recommended, built in the app): on a phone, "New lesson" floats above the tabs on Home and Schedule; on a computer it is the main button at the bottom of the left menu, on every screen, with Invite under it. It opens New lesson, and sending the link opens "Share the link": WhatsApp, Messages, Mail, the phone's other apps, or Copy. The "Send a lesson link" lines on a free day or week stay.
-- Group classes are not part of this button yet: their details are still open (below).
+- The button creates both one-to-one lessons and group classes (Decided, Joshua, 8 Dec 2026): New lesson starts with the choice "Lesson" or "Group class" (see Group classes).
 
 ### Group classes (Decided, 7 Dec 2026; details Open)
 
@@ -651,7 +651,26 @@ Group lessons are bookable, not only a tag on a coach's profile, and v2 has them
 - The coach decides what happens when a class is not full, for example whether a 2-person class that only 1 student joins is charged as a private lesson.
 - Paying: packages don't fit group classes. A student either pays per class, or pays a monthly subscription and signs up for that month's classes.
 
-Open, to be designed with Joshua before any of it is planned: the price per student and the choices a coach has for a class that isn't full; what a subscription includes (every class, or a number of classes) and what happens to classes not taken; how a subscription is charged each month, and HiCoach's fee on it; cancelling, weather and no-shows for one student and for the whole class, when there are no credits to give back; a waiting list; parents booking for children; and whether a class repeats weekly like a series.
+Joshua's answers of 8 Dec 2026 (Decided unless marked):
+
+- Creating one: New lesson's first choice is "Lesson" or "Group class". A group class has a sport, a date and time, a place, a capacity from 2 to 30, a description and any prerequisite. Sending it opens "Share the link", as for a lesson.
+- One link for the whole class. The coach shares it, for example in a WhatsApp group; anyone with it can join while there is space, and each student confirms separately.
+- Rates by class size. The coach sets an hourly rate for each student by how many are in the class, for example S$100 for one, S$60 each for two, S$50 each for three, S$55 each for four; the figures are the coach's own choice. Each rate has the same limits as any rate (S$1.04 to S$1,000 an hour).
+  - Where they are set (Recommended): the coach keeps their usual rates by class size for each sport, and a new class starts with them; the coach can change them for that class only, as with a lesson link's rate. The one-student rate starts as the sport's hourly rate.
+  - A size with no rate of its own takes the rate of the nearest smaller size that has one (Recommended): with rates for 1, 2, 3 and 4, a class of 6 pays the four-student rate.
+  - What a student pays (Recommended): the rate for the number of students confirmed when the class starts, times the class's length. The link page shows every rate and how many have joined so far, so a student sees what they would pay before they confirm.
+- When the class isn't full, the coach picks one of these when creating it, and students see it on the link page before they confirm:
+  - Run it with however many join.
+  - Cancel it if fewer than a number the coach sets have joined 24 hours before it starts; nobody is charged.
+  - If only one student joins, it runs as a private lesson at the coach's one-student rate.
+  - With rates by class size these come down to one setting (Recommended): "Needs at least N students", from 1 to the capacity. With 1 the class always runs, and a student alone pays the one-student rate. With more, the class is cancelled 24 hours before it starts if fewer have joined.
+- One-off classes and classes that repeat every week are both built. Monthly subscriptions come later.
+  - Joining a weekly class (Recommended, to confirm with Joshua): on the link page the student chooses "Every week" or "Just this week". "Every week" keeps their place in each week's class until they leave it, as a recurring lesson does; "Just this week" takes a place in one class.
+- Parents: a parent joins for a child, as with lesson links. A parent with two children can take one place or two, one for each child who joins.
+- The coach's time: a group class holds its time only once at least one student has confirmed. Until then other students can still book that time, as with a lesson link; if someone does, the class link says the time has been taken (Recommended, the lesson link rule).
+- Until payments are built (slice 4), students on the test site join without paying, as with lesson links.
+
+Still open, for later pieces: what a subscription includes (every class, or a number of classes) and what happens to classes not taken; how a subscription is charged each month, and HiCoach's fee on it; what is charged when one student cancels late or doesn't show up, and when weather stops the class, when there are no credits to give back; a waiting list; students finding classes in the app, and hiding a class from particular students.
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026
 
@@ -842,7 +861,7 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 5 | Who covers students when HiCoach removes a coach whose wallet holds less than the unused credits on "Paid upfront" packages | Decisions from the plan review |
 | 6 | Unresponsive coaches in the admin panel: how long without an answer puts a coach on the list | Decisions from the plan review |
 | 7 | What the notification settings screen lets users change | Decisions from the plan review |
-| 8 | Group classes: the open points listed under Group classes, settled in a design session | Group classes |
+| 8 | Group classes: the first design answers are in (8 Dec 2026, under Group classes); still open are the points marked Recommended there and its "Still open, for later pieces" list | Group classes |
 | 9 | Slice 2's wording list, and the wording added with the 7 Dec answers, best judged on a phone once staging is up (question 6 is answered: "credits") | Slice 2 handover, sections 6.2 and 11.3 |
 | 10 | The look of the Declined status chip | Slice 2 handover, section 6.2 |
 | 11 | Answered 7 Dec 2026: the coach web app is at coach.hicoach.app on Firebase Hosting, a test site until cutover | Tech stack |
