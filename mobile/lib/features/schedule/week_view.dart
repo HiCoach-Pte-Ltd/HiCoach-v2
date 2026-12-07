@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart';
 import '../../core/widgets/eyebrow.dart';
@@ -73,6 +74,60 @@ class WeekView extends StatelessWidget {
     final lastMonday = mondayOf(data.to);
     final weekCount = lastMonday.difference(first).inDays ~/ 7 + 1;
     final mondays = [for (var i = 0; i < weekCount; i++) addDays(first, 7 * i)];
+    final calendar = [
+      _Grid(data: data, today: today, mondays: mondays, onPickDay: onPickDay),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: () => context.push(Routes.holiday),
+          child: const Text('Set a holiday'),
+        ),
+      ),
+    ];
+    if (HcLayout.wideOf(context) && MediaQuery.sizeOf(context).width >= 860) {
+      // On a computer: the calendar beside the weeks' lessons.
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 420,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    HiCoachShape.space32,
+                    HiCoachShape.space20,
+                    0,
+                    HiCoachShape.space20,
+                  ),
+                  children: calendar,
+                ),
+              ),
+              const SizedBox(width: HiCoachShape.space24),
+              Expanded(
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    0,
+                    0,
+                    HiCoachShape.space32,
+                    HiCoachShape.space20,
+                  ),
+                  children: [
+                    for (final monday in mondays) ...[
+                      const SizedBox(height: HiCoachShape.space20),
+                      _Week(data: data, monday: monday, today: today),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
@@ -82,14 +137,7 @@ class WeekView extends StatelessWidget {
         HiCoachShape.space20,
       ),
       children: [
-        _Grid(data: data, today: today, mondays: mondays, onPickDay: onPickDay),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: () => context.push(Routes.holiday),
-            child: const Text('Set a holiday'),
-          ),
-        ),
+        ...calendar,
         for (final monday in mondays) ...[
           const SizedBox(height: HiCoachShape.space20),
           _Week(data: data, monday: monday, today: today),

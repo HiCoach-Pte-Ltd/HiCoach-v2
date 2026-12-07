@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -76,6 +77,27 @@ class HomeScreen extends ConsumerWidget {
       } on Object {
         // The screen shows the failure (or keeps what it had).
       }
+    }
+
+    // On a computer (docs/requirements.md, "Coach in the browser"): today's
+    // lessons and the month's money side by side, under a plain greeting.
+    if (HcLayout.wideOf(context)) {
+      return Scaffold(
+        backgroundColor: c.paper2,
+        body: RefreshIndicator(
+          color: c.emerald700,
+          backgroundColor: c.paper,
+          onRefresh: reload,
+          child: _WideHome(
+            summary: summary,
+            now: now,
+            failed:
+                summary == null && state.hasError && !_isSignOut(state.error),
+            onRetry: () => ref.invalidate(homeControllerProvider),
+          ),
+        ),
+        bottomNavigationBar: const SizedBox.shrink(),
+      );
     }
 
     final Widget body;
@@ -315,6 +337,135 @@ class _HomeBody extends StatelessWidget {
   }
 }
 
+/// Home on a computer: the greeting, then today's lessons on the left and the
+/// month's money on the right. Invite is in the side menu.
+class _WideHome extends StatelessWidget {
+  const _WideHome({
+    required this.summary,
+    required this.now,
+    required this.failed,
+    required this.onRetry,
+  });
+
+  final HomeSummary? summary;
+  final DateTime now;
+  final bool failed;
+  final VoidCallback onRetry;
+
+  static const maxWidth = 1120.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = summary;
+    final date = s != null
+        ? _longDate(s.date)
+        : _longDate(SgFormat.toSingapore(now));
+    final greeting = homeGreeting(now);
+    final Widget content;
+    // Side by side when there is room (not while squeezed beside the menu at
+    // a phone's width, as during a change of screen).
+    final twoColumns = MediaQuery.sizeOf(context).width >= 860;
+    if (s != null && !twoColumns) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_MoneyBand.shows(s)) ...[
+            _MoneyBand(summary: s, now: now, card: true),
+            const SizedBox(height: HiCoachShape.space24),
+          ],
+          _Today(lessons: s.lessons, nextLesson: s.nextLesson, now: now),
+        ],
+      );
+    } else if (s != null) {
+      content = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 13,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Today(lessons: s.lessons, nextLesson: s.nextLesson, now: now),
+                if (s.earnedCents == null) ...[
+                  const SizedBox(height: HiCoachShape.space24),
+                  _Section(
+                    title: 'Money coming in',
+                    child: HcEmptyStateCard(
+                      row: true,
+                      title: 'Invite a student',
+                      text: 'Money from lessons shows here.',
+                      actionLabel: 'Invite',
+                      onAction: () => context.go(Routes.inviteFrom(0)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: HiCoachShape.space24),
+          Expanded(
+            flex: 10,
+            child: _MoneyBand.shows(s)
+                ? _MoneyBand(summary: s, now: now, card: true)
+                : const SizedBox.shrink(),
+          ),
+        ],
+      );
+    } else if (failed) {
+      content = Padding(
+        padding: const EdgeInsets.only(top: HiCoachShape.space40),
+        child: Center(
+          child: Column(
+            children: [
+              Text(
+                "Couldn't load your day.",
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+              const SizedBox(height: HiCoachShape.space16),
+              OutlinedButton(
+                onPressed: onRetry,
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      content = Padding(
+        padding: const EdgeInsets.only(top: HiCoachShape.space40),
+        child: Center(child: CircularProgressIndicator(color: c.emerald500)),
+      );
+    }
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(HiCoachShape.space32),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: maxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(date, style: HiCoachText.label.copyWith(color: c.grey)),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    s == null ? greeting : '$greeting, ${s.firstName}',
+                    style: HiCoachText.title1.copyWith(color: c.ink),
+                  ),
+                ),
+                const SizedBox(height: HiCoachShape.space24),
+                content,
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Section extends StatelessWidget {
   const _Section({required this.title, required this.child});
 
@@ -420,10 +571,17 @@ class _Today extends StatelessWidget {
 /// "One dark area per screen"): month to date in big Emerald 400 numbers, the
 /// wallet, how the month compares with the best one, and when to withdraw.
 class _MoneyBand extends StatelessWidget {
-  const _MoneyBand({required this.summary, required this.now});
+  const _MoneyBand({
+    required this.summary,
+    required this.now,
+    this.card = false,
+  });
 
   final HomeSummary summary;
   final DateTime now;
+
+  /// A card of its own (on a computer) rather than the header's lower half.
+  final bool card;
 
   /// Shown once the coach has earned something or has money in the wallet;
   /// before that, Home shows "Invite a student" instead.
@@ -451,17 +609,19 @@ class _MoneyBand extends StatelessWidget {
     final wallet = SgFormat.money(summary.walletCents);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         HiCoachShape.space20,
-        HiCoachShape.space4,
+        card ? HiCoachShape.space20 : HiCoachShape.space4,
         HiCoachShape.space20,
         HiCoachShape.space20,
       ),
       decoration: BoxDecoration(
         color: c.ink,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(HiCoachShape.radiusLg),
-        ),
+        borderRadius: card
+            ? BorderRadius.circular(HiCoachShape.radiusLg)
+            : const BorderRadius.vertical(
+                bottom: Radius.circular(HiCoachShape.radiusLg),
+              ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
