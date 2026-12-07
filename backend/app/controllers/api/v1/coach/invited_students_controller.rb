@@ -10,14 +10,16 @@ module Api
 
         # POST /api/v1/coach/invited_students {name, mobile}
         def create
-          render json: list.add!(name: params[:name], mobile: params[:mobile]), status: :created
+          list.add!(name: params[:name], mobile: params[:mobile])
+          render json: list.call, status: :created
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end
 
         # POST /api/v1/coach/invited_students/:id/sent: the coach sent the WhatsApp message.
         def sent
-          render json: list.sent!(params[:id])
+          list.sent!(params[:id])
+          render json: list.call
         rescue ::Requests::Refused => e
           render_error :not_found, e.code, e.message
         end

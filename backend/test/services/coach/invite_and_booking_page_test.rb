@@ -10,7 +10,7 @@ module Coach
     def refusal_code
       yield
       nil
-    rescue Requests::Refused => e
+    rescue ::Requests::Refused => e
       e.code
     end
 

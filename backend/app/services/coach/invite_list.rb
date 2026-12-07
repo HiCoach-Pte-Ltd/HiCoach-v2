@@ -46,7 +46,7 @@ module Coach
     end
 
     def refuse(code)
-      raise Requests::Refused.new(code, Copy.refusal(code))
+      raise ::Requests::Refused.new(code, Copy.refusal(code))
     end
   end
 end

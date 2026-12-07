@@ -6,7 +6,8 @@ class RecurringSeries < ApplicationRecord
   belongs_to :coach_profile
   belongs_to :sport
   belongs_to :learner
-  # A series sent as a link for a "New student" has no payer until someone claims it.
+  # A series sent as a link for a "New student" has no payer until someone claims it, and stays without
+  # one if it closes unclaimed.
   belongs_to :payer, class_name: "User", optional: true
   has_many :lessons, dependent: :nullify
   has_one :lesson_link, dependent: :destroy
@@ -20,7 +21,7 @@ class RecurringSeries < ApplicationRecord
   validates :repeats, inclusion: { in: REPEATS }
   validates :status, inclusion: { in: STATUSES }
   validates :starts_on, presence: true
-  validates :payer, presence: true, unless: -> { status == "waiting_for_student" }
+  validates :payer, presence: true, unless: -> { %w[waiting_for_student cancelled].include?(status) }
   # Snapshots taken when the series is booked, copied onto each lesson it creates.
   validates :rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :cancellation_window_hours, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
