@@ -1,0 +1,186 @@
+module LessonLinks
+  # What the student's link page (hicoach.app/l/CODE) shows, and to whom (spec, "Payment links",
+  # "New students" and "Lesson links and Invite: answers of 7 Dec 2026"). States:
+  #   waiting        open: the lesson and its price; sign in, then confirm
+  #   other_account  open, but for another account (the coach picked another student, or someone
+  #                  else claimed it); sign out to switch
+  #   confirmed      booked: the booking details, for the account it's for
+  #   booked         booked, seen by anyone else (no details)
+  #   taken          another booking took the time: the coach's booking page, to pick a new time
+  #   expired        nobody confirmed it by the end of the lesson
+  #   cancelled      the coach withdrew or cancelled it
+  # Every sentence is written here; the view shows it as given.
+  class Page
+    OPEN_SERIES = "waiting_for_student".freeze
+    BOOKED = %w[confirmed completed].freeze
+
+    # The link can still be confirmed: waiting for the student, and its (first) lesson hasn't ended.
+    def self.open?(link, lesson, now)
+      return false unless lesson&.status == "waiting_for_student" && lesson.ends_at > now
+
+      link.recurring_series.nil? || link.recurring_series.status == OPEN_SERIES
+    end
+
+    # Whether this account may confirm the link, or see it once booked: whoever claimed it, else the
+    # payer the coach picked, else (a new student, unclaimed) anyone signed in.
+    def self.for_user?(link, lesson, user)
+      return false unless user
+      return link.claimed_by_id == user.id if link.claimed_by_id
+      return lesson.payer_id == user.id if lesson.payer_id
+
+      true
+    end
+
+    attr_reader :link, :lesson, :coach
+
+    def initialize(link, user, now:)
+      @link = link
+      @user = user
+      @now = now
+      @lesson = link.first_lesson
+      @coach = link.coach_profile
+    end
+
+    def state
+      @state ||= find_state
+    end
+
+    def coach_name = @coach.user.name
+    def coach_first_name = Copy.first_name(coach_name)
+    def coach_photo_url = @coach.photo_url
+    def booking_page_url = @coach.booking_page_url
+    def booking_page_shown = WebAddress.shown(booking_page_url)
+
+    def heading
+      "#{Coach::LessonDetailLines.title(@lesson)} with #{coach_name}"
+    end
+
+    def title
+      {
+        waiting: heading,
+        other_account: "This link is for another account",
+        confirmed: @link.recurring_series ? "Your weekly lesson is booked" : "Your lesson is booked",
+        booked: "This lesson is booked",
+        taken: "This time has been taken",
+        expired: "This link has closed",
+        cancelled: "#{coach_first_name} cancelled this lesson"
+      }.fetch(state)
+    end
+
+    # The sentence under the title, or nil.
+    def intro
+      {
+        other_account: "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with " \
+                       "the account it was sent to.",
+        booked: "Sign in with the account that booked it to see the details.",
+        taken: "Someone else booked this time before it was confirmed. Pick a new time on #{coach_first_name}'s " \
+               "booking page.",
+        expired: "It wasn't confirmed before the lesson's end. Ask #{coach_first_name} for a new link.",
+        cancelled: "Ask #{coach_first_name} for a new link if you'd like another lesson."
+      }[state]
+    end
+
+    # Label and value pairs for the lesson.
+    def rows
+      [
+        [ "When", when_line ],
+        [ "Length", Copy.duration(@lesson.duration_minutes) ],
+        [ "Place", place_line ],
+        ([ "Court", court_line ] if court_line),
+        ([ "For", @lesson.learner.name ] if child_named?),
+        [ "Price", price_line ]
+      ].compact
+    end
+
+    def when_line
+      starts_at = @lesson.starts_at.in_time_zone
+      if @link.recurring_series
+        "#{Copy.weekday_plural(starts_at.to_date.cwday)} at #{Copy.time(starts_at)}, from #{Copy.day(starts_at)}"
+      else
+        Copy.day_time(starts_at)
+      end
+    end
+
+    def place_line
+      @lesson.location_name || (needs_place? ? "You choose the place" : "To be agreed with #{coach_first_name}")
+    end
+
+    def court_line
+      case @lesson.court_booker
+      when "student" then "You book the court"
+      when "coach" then "#{coach_first_name} books the court"
+      end
+    end
+
+    def price_line
+      price = Copy.money(@lesson.price_cents)
+      @link.recurring_series ? "#{price} a lesson" : price
+    end
+
+    def note_for_student = @lesson.coach_note_for_student
+
+    # Shown under the confirm button until payments are built (answers of 7 Dec 2026).
+    def payment_line
+      "Payment comes in a later update: on this test site you confirm without paying."
+    end
+
+    # The open link, for the account it's for: what the confirm form asks.
+    def needs_name? = @lesson.payer_id.nil? && @link.claimed_by_id.nil?
+    def child? = @link.for_child
+    def needs_place? = @link.place_chosen_by == "student" && state == :waiting
+
+    def name_label = child? ? "Your child's name" : "Your name"
+
+    def name_hint
+      child? ? "So #{coach_first_name} knows who the lesson is for." : "As #{coach_first_name} will see it."
+    end
+
+    def default_name
+      child? ? nil : @user&.name
+    end
+
+    def confirm_button
+      @link.recurring_series ? "Confirm weekly lesson" : "Confirm lesson"
+    end
+
+    # The line under the confirmed page's title.
+    def confirmed_line
+      if @link.recurring_series
+        "#{coach_first_name} has been told. Your lessons are every #{when_line}."
+      else
+        "#{coach_first_name} has been told. See you on #{Copy.day_time(@lesson.starts_at.in_time_zone)}."
+      end
+    end
+
+    private
+
+    def find_state
+      if self.class.open?(@link, @lesson, @now)
+        self.class.for_user?(@link, @lesson, @user) || @user.nil? ? :waiting : :other_account
+      elsif booked?
+        self.class.for_user?(@link, @lesson, @user) ? :confirmed : :booked
+      elsif @link.closed_reason == "taken"
+        :taken
+      elsif expired?
+        :expired
+      else
+        :cancelled
+      end
+    end
+
+    def child_named? = child? && @lesson.learner.name != Create::NEW_STUDENT
+
+    def booked?
+      series = @link.recurring_series
+      return series.status == "active" if series
+
+      BOOKED.include?(@lesson.status)
+    end
+
+    def expired?
+      return true if @lesson.status == "waiting_for_student" # ended, the timer hasn't closed it yet
+
+      @lesson.cancellation&.reason == "no_answer_from_student"
+    end
+  end
+end

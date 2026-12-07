@@ -89,3 +89,8 @@ Schedule, Home and the lesson lists show it; it doesn't block time (`Coach::Free
 ## Progress
 
 - 7 Dec 2026: plan written; the answers recorded in the spec.
+- 7 Dec 2026: piece A in PR #44. Piece B built: the link page, web sign-in (Google and Apple buttons
+  appear once their web client ids are set; steps in `docs/deploy/staging.md`), confirming, and the
+  simple booking page. Ruling: the student pages send `Referrer-Policy: strict-origin` (only
+  `https://hicoach.app` ever leaves, never the path with the code), because Google's sign-in button
+  doesn't work with `no-referrer`.

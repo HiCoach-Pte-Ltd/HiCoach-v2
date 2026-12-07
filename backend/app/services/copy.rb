@@ -64,7 +64,12 @@ module Copy
     # The Invite list
     "invite_name" => "Type the student's name.",
     "invite_mobile" => "Type a mobile number with 8 to 15 digits.",
-    "invite_not_found" => "That student isn't on your invite list."
+    "invite_not_found" => "That student isn't on your invite list.",
+    # The student's link page
+    "link_closed" => "This link can't be confirmed any more.",
+    "link_other_account" => "This link is for another HiCoach account.",
+    "link_name" => "Type the name of the student the lesson is for.",
+    "link_place_needed" => "Type where you'd like the lesson."
   }.freeze
 
   def self.refusal(code)

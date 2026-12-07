@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+  <head>
+    <title><%= content_for(:title) || "HiCoach" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="strict-origin">
+    <meta name="theme-color" content="#F6FAF8">
+    <%= csrf_meta_tags %>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="/icon.png" type="image/png">
+    <%= stylesheet_link_tag "brand", "web" %>
+    <%= yield :head %>
+  </head>
+
+  <body class="web">
+    <header class="web-bar">
+      <span class="web-logo" aria-label="HiCoach">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>
+        <span class="web-wordmark">HiCoach</span>
+      </span>
+      <% if current_user %>
+        <%= form_with url: "/auth", method: :delete, class: "web-signout" do %>
+          <%= hidden_field_tag :return_to, request.path %>
+          <span class="web-signed-in">Signed in as <%= current_user.name %></span>
+          <button type="submit" class="web-link-button">Sign out</button>
+        <% end %>
+      <% end %>
+    </header>
+
+    <main class="web-main">
+      <%= yield %>
+    </main>
+
+    <footer class="web-foot">
+      <p>HiCoach. Coach more. Chase less.</p>
+    </footer>
+  </body>
+</html>
