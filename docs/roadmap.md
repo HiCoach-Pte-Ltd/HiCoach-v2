@@ -153,7 +153,10 @@ search; promotion banners; HiCoach's promo codes and coaches' own.
 
 Month by month: earnings, cancellations, weather stops, hours taught, how full the schedule is;
 students who haven't booked in 30 days; students with unused credits; upcoming earnings, student
-no-shows, answer speed, profile views; the holiday outlook calendar.
+no-shows, answer speed, profile views; the holiday outlook calendar. Added 8 Dec 2026: the earnings
+dashboard (monthly averages, earnings lost by reason, top students), and on the lesson card the
+previous notes, the chance of rain and rain check, and the package progress (spec, Coach Home, lesson
+cards and earnings data). The weather lines need a weather source (open decision 16) and the chat.
 
 ### Slice 13: admin panel
 
