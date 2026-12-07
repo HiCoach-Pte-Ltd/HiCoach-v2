@@ -1,0 +1,201 @@
+import '../../core/models/json_fields.dart';
+
+/// One of the coach's students, for New lesson's picker
+/// (`GET /api/v1/coach/students`): who pays, and who learns.
+class StudentOption {
+  const StudentOption({
+    required this.learnerId,
+    required this.payerId,
+    required this.name,
+    required this.learnerName,
+    required this.line,
+    required this.forChild,
+  });
+
+  final String learnerId;
+  final String payerId;
+
+  /// Who pays ("Lisa Moh").
+  final String name;
+  final String learnerName;
+
+  /// "Parent of Chloe", or null when the learner pays.
+  final String? line;
+  final bool forChild;
+
+  factory StudentOption.fromJson(Map<String, dynamic> j) => StudentOption(
+    learnerId: jsonString(j, 'learner_id'),
+    payerId: jsonString(j, 'payer_id'),
+    name: jsonString(j, 'name'),
+    learnerName: jsonString(j, 'learner_name'),
+    line: jsonOptString(j, 'line'),
+    forChild: jsonBool(j, 'for_child'),
+  );
+
+  static List<StudentOption> listFromJson(Map<String, dynamic> j) =>
+      jsonList(j, 'students', StudentOption.fromJson);
+}
+
+/// What `GET /api/v1/coach/lesson_links/check` says about a time.
+class LinkCheck {
+  const LinkCheck({
+    required this.refusal,
+    required this.warnings,
+    required this.price,
+    required this.priceLine,
+  });
+
+  /// Why the link can't be sent for this time (the API's sentence), or null.
+  final String? refusal;
+  final List<String> warnings;
+
+  /// "S$80".
+  final String price;
+  final String priceLine;
+
+  factory LinkCheck.fromJson(Map<String, dynamic> j) {
+    final refusal = jsonOptMap(j, 'refusal');
+    return LinkCheck(
+      refusal: refusal == null ? null : jsonString(refusal, 'message'),
+      warnings: jsonStrings(j, 'warnings'),
+      price: jsonString(j, 'price'),
+      priceLine: jsonString(j, 'price_line'),
+    );
+  }
+}
+
+/// How to share a lesson link: its address and the ready-made message.
+class LinkShare {
+  const LinkShare({
+    required this.url,
+    required this.shown,
+    required this.code,
+    required this.heading,
+    required this.message,
+  });
+
+  final String url;
+
+  /// The address without `https://` ("hicoach.app/l/K7QM4-XP2RD").
+  final String shown;
+  final String code;
+
+  /// "Chloe's serve with Daniel Reyes".
+  final String heading;
+
+  /// The message, with the address at its end.
+  final String message;
+
+  factory LinkShare.fromJson(Map<String, dynamic> j) => LinkShare(
+    url: jsonString(j, 'url'),
+    shown: jsonString(j, 'shown'),
+    code: jsonString(j, 'code'),
+    heading: jsonString(j, 'heading'),
+    message: jsonString(j, 'message'),
+  );
+}
+
+/// A lesson link still waiting for the student, on the lesson's details.
+class LessonLinkInfo {
+  const LessonLinkInfo({
+    required this.share,
+    required this.waitingLine,
+    required this.lines,
+  });
+
+  final LinkShare share;
+
+  /// "Waiting for Lisa Moh to confirm".
+  final String waitingLine;
+
+  /// What waiting means: others can still book; when the link closes.
+  final List<String> lines;
+
+  factory LessonLinkInfo.fromJson(Map<String, dynamic> j) => LessonLinkInfo(
+    share: LinkShare.fromJson(j),
+    waitingLine: jsonString(j, 'waiting_line'),
+    lines: jsonStrings(j, 'lines'),
+  );
+}
+
+/// The coach's booking page address (`GET /api/v1/coach/booking_page`).
+class BookingPage {
+  const BookingPage({
+    required this.slug,
+    required this.url,
+    required this.shown,
+    required this.message,
+  });
+
+  final String slug;
+  final String url;
+  final String shown;
+  final String message;
+
+  factory BookingPage.fromJson(Map<String, dynamic> j) => BookingPage(
+    slug: jsonString(j, 'slug'),
+    url: jsonString(j, 'url'),
+    shown: jsonString(j, 'shown'),
+    message: jsonString(j, 'message'),
+  );
+}
+
+/// Someone on the Invite list.
+class InvitedStudent {
+  const InvitedStudent({
+    required this.id,
+    required this.name,
+    required this.mobile,
+    required this.sent,
+    required this.message,
+    required this.whatsappUrl,
+  });
+
+  final String id;
+  final String name;
+
+  /// "+6591234567".
+  final String mobile;
+  final bool sent;
+
+  /// The message with this student's own name.
+  final String message;
+
+  /// Opens this student's WhatsApp chat with [message] ready.
+  final String whatsappUrl;
+
+  factory InvitedStudent.fromJson(Map<String, dynamic> j) => InvitedStudent(
+    id: jsonString(j, 'id'),
+    name: jsonString(j, 'name'),
+    mobile: jsonString(j, 'mobile'),
+    sent: jsonBool(j, 'sent'),
+    message: jsonString(j, 'message'),
+    whatsappUrl: jsonString(j, 'whatsapp_url'),
+  );
+}
+
+/// The Invite screen: the booking page and the students to invite
+/// (`GET /api/v1/coach/invited_students`).
+class InviteList {
+  const InviteList({
+    required this.bookingPage,
+    required this.students,
+    required this.sentCount,
+  });
+
+  final BookingPage bookingPage;
+  final List<InvitedStudent> students;
+  final int sentCount;
+
+  factory InviteList.fromJson(Map<String, dynamic> j) => InviteList(
+    bookingPage: BookingPage.fromJson(jsonMap(j, 'booking_page')),
+    students: jsonList(j, 'students', InvitedStudent.fromJson),
+    sentCount: jsonInt(j, 'sent_count'),
+  );
+}
+
+/// "+6591234567" as "+65 9123 4567"; other numbers as given.
+String showMobile(String mobile) {
+  final sg = RegExp(r'^\+65(\d{4})(\d{4})$').firstMatch(mobile);
+  return sg == null ? mobile : '+65 ${sg[1]} ${sg[2]}';
+}

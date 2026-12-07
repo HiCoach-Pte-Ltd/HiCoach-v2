@@ -10,6 +10,7 @@ import 'package:hi_coach/core/auth/social_sign_in.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/features/auth/court_rally.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 
 /// Answers every request from [reply] and records what was asked. No network.
 class FakeAdapter implements HttpClientAdapter {
@@ -98,6 +99,7 @@ class TestApp {
     TokenStore? store,
     this.now,
     this.web = false,
+    this.overrides = const [],
   }) : tokens = store ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
        social = social ?? FakeSocialSignIn() {
@@ -114,6 +116,9 @@ class TestApp {
   /// Runs the app as the browser build.
   final bool web;
 
+  /// More provider overrides (fake sharing, a contacts picker).
+  final List<Override> overrides;
+
   late final ProviderContainer container = ProviderContainer(
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
@@ -123,6 +128,7 @@ class TestApp {
       isWebProvider.overrideWithValue(web),
       // The welcome ball would never let pumpAndSettle settle.
       welcomeMotionProvider.overrideWithValue(false),
+      ...overrides,
     ],
   );
 
