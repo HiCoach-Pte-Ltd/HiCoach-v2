@@ -5,7 +5,8 @@ module Requests
     INVALID_INPUT_CODES = %w[slot_not_offered invalid_reason invalid_scope invalid_amount invalid_date invalid_time reason_needed
                              one_time_for_series pick_a_time link_time link_length link_sport link_student link_place
                              link_court text_too_long address_format invite_name invite_mobile link_name
-                             link_place_needed].freeze
+                             link_place_needed sport_unknown sport_name invalid_rate invalid_setting invalid_hours
+                             too_many_times].freeze
 
     attr_reader :code
 

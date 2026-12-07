@@ -29,7 +29,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
-| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint); a lesson, series or reschedule request that is not the signed-in coach's (including the coach's own reschedule proposal, which the student answers), or an id that is no lesson, series or request |
+| 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint but `POST /coach/profile`); a coach sport that isn't the signed-in coach's; a lesson, series or reschedule request that is not the signed-in coach's (including the coach's own reschedule proposal, which the student answers), or an id that is no lesson, series or request |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
 | 409 | `held_by_series` | Accepting: an active series holds the time in that week, beyond its created lessons (for a series request, when the other series holds the time for good; weeks it holds only for a while are skipped instead, see the series endpoint; for a series change, in any later week it covers, and then nothing changes and the request keeps waiting). The message names the series: "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first." |
 | 409 | `not_waiting` | Accepting or declining: the request isn't waiting for the coach any more (answered, declined, lapsed; for a booking, its lesson is no longer open; for a reschedule, its lesson isn't confirmed; for a series change, its series has ended, and the change lapses). A second call gets this and changes nothing |
@@ -45,6 +45,8 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `not_skippable` | Skipping a series week: the week has started or passed, is already skipped (a second call gets this and changes nothing), its lesson is no longer open, or the series is not active |
 | 409 | `holiday_overlaps` | Setting a holiday (and its preview): one of the coach's holidays already shares a day with the dates. A second call for the same dates gets this and changes nothing |
 | 409 | `not_editable` | Editing a lesson's details: the lesson has ended, or isn't confirmed or a lesson link waiting for the student |
+| 409 | `rate_needed` | A lesson link (and its check) for a sport whose hourly rate isn't set yet: "Set your hourly rate for Tennis first." |
+| 409 | `sport_in_use` | Removing a sport with lessons still to come, or a series waiting or active: "You have Tennis lessons still to come. Cancel them, or let them finish, first." |
 | 409 | `address_taken` | Changing the booking page address: another coach has it, or had it (old addresses keep forwarding and are never given to anyone else) |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks; the reschedule picker: `from` is not a `YYYY-MM-DD` date from today to 33 days ahead (the dates the picker offers; for a series change, also within 6 days of the lesson's usual date); a series change: `until_on` is missing or is not one of the series' next 26 dates (`series.until_choices`), a week in `weeks` is not one the change covers (a later week of the series up to `until_on`, not skipped or moved on its own) or its `choice` is not `skip` or `move`, or a week option's `date` is not a week the change covers; a holiday (and its preview): `starts_on` or `ends_on` is not a `YYYY-MM-DD` date, `ends_on` is before `starts_on`, or `starts_on` is before today |
@@ -66,6 +68,12 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `address_format` | Changing the booking page address: not 3 to 30 lowercase letters, digits and single hyphens starting and ending with a letter or digit, or one of the site's own words (`l`, `p`, `explore`, `admin`, `api`, `help`, ...) |
 | 422 | `invite_name` | Adding to the Invite list: the name is empty or over 80 characters |
 | 422 | `invite_mobile` | Adding to the Invite list: the mobile isn't 8 to 15 digits (an 8-digit number gets `+65`; spaces, hyphens and brackets are ignored) |
+| 422 | `invalid_setting` | Changing settings: a value that isn't one of its choices (`choices` in `GET /api/v1/coach/settings`), surcharge tiers that aren't up to 5 different whole-km distances with whole-dollar amounts from S$1 to S$500, or a start address over 120 characters. The message names the setting; nothing changes |
+| 422 | `invalid_hours` | Weekly hours: `days` isn't a list of days each sent once with `weekday` 1 to 7, a block doesn't start and end on the hour or half hour (`"07:30"`, up to `"24:00"`) or is under an hour, two blocks on a day overlap, or a day has more than 6. The message says which; the week stays as it was |
+| 422 | `sport_name` | Adding a sport by `name`: not 2 to 40 letters, numbers, spaces, hyphens, apostrophes or `&`, starting with a letter or number |
+| 422 | `sport_unknown` | Adding a sport by `sport_id`: no such sport |
+| 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
+| 422 | `too_many_times` | Proposing a reschedule with more times than the coach's setting allows (`reschedule_times_limit`; with reschedules off, the coach can still offer one): "Offer up to 2 times." or "Offer one new time." |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
 | 503 | `provider_unavailable` | Google's or Apple's keys could not be fetched; try again shortly |
@@ -491,6 +499,33 @@ The Invite list: students the coach is inviting to their booking page by WhatsAp
 ### POST /api/v1/coach/invited_students/:id/sent, DELETE /api/v1/coach/invited_students/:id
 
 `sent`: the coach sent the WhatsApp message; answers `200` with the list. DELETE removes the student from the list: `204`. Both `404 invite_not_found` for an id not on the coach's list.
+
+### POST /api/v1/coach/profile
+
+Becoming a coach (slice 6): the coach app calls this for a login that isn't a coach with a profile yet (`roles` without `coach`, or a coach endpoint answering `404 not_found`). Any signed-in login can; a student or parent keeps their roles and gains `coach`. `201` when the profile is made, `200` when it already existed (nothing changes): `{"user": {as everywhere}, "setup": {as GET /api/v1/coach/setup}}`.
+
+### GET /api/v1/coach/setup, POST /api/v1/coach/setup/invite_done
+
+The set-up path (designs Setup-path and Home-new-coach). `200`, example `docs/api/examples/coach_setup.json`: `label` ("2 of 6 done"), `complete`, `next_step` (the first step not done, `null` when complete) and the six `steps` in order, each `{key, title, line, done}`: `account` (always done), `sport` (a sport added; `line` names them), `photo_video` (a photo, until the video upload comes), `rate` (every sport has its rate; `line` is the rate), `hours` (any weekly hours), `invite` (shared the booking page, invited someone, sent a link, or has a student or lesson). The app shows Home's day-one card while `complete` is false. `invite_done`: the coach shared their booking page from the Invite step; answers the same shape.
+
+### GET /api/v1/coach/settings, PATCH /api/v1/coach/settings
+
+The coach's settings (spec, "Coach set-up, 7 Dec 2026"). `200`, example `docs/api/examples/coach_settings.json`: `settings`, `choices` (every value each setting can take, with its label) and `lines` (the sentence under each setting). PATCH sends any of the settings and changes only those; it answers the same shape, or `422 invalid_setting`.
+
+- The cancellation window is `cancellation_window_hours` (2, 4, 6, 12, 24, 48 or 72; default 24) or `cancellation_night_before` (`"18:00"` to `"22:00"` on the hour): sending one clears the other, and GET shows the other as `null`. A lesson or series keeps the window, and the weather step, it was booked with.
+- `minimum_notice_hours` (0, 1, 2, 3, 6, 12 or 24) and `travel_minutes` (0 to 30 in 5s) shape the times students can book, from the student booking page (slice 7).
+- `weather_step_minutes`: 15, 20, 30 or 60, which time played rounds up to when weather stops a lesson, or `0`, "Whole lesson": the whole lesson counts as played however early it stops, so no credit comes back (`weather_options` then offers every time, each with nothing to give back).
+- `reschedule_times_limit`: how many times one reschedule request can offer; `null` is no limit (the default), `0` is no reschedule requests from students (the coach can still offer one time).
+- Distance surcharges: `surcharge_tiers` `[{"km": 5, "dollars": 30}]` (up to 5, whole km and dollars, saved nearest first), `trips_start_from` (an address or postal code, up to 120 characters; blank clears it) and `surcharge_when_no_trip`. They are saved only: no price includes them until lesson places come from Google Maps.
+- `tags`: any of the six tag keys in `choices.tags`; GET lists them in that order.
+
+### GET /api/v1/coach/weekly_hours, PUT /api/v1/coach/weekly_hours
+
+The weekly hours (design Setup-hours). `200`, example `docs/api/examples/coach_weekly_hours.json`: seven `days`, Monday first, each `{weekday, name, blocks: [{starts, ends, label}], line}` (`line` is "Day off" for a day with no hours, else `null`), plus `line` and `calendar_connected`. PUT `{"days": [{"weekday": 1, "blocks": [{"starts": "07:00", "ends": "10:00"}]}]}` replaces the whole week (a weekday not sent is a day off) and answers the same shape, or `422 invalid_hours`. Lessons already booked stay.
+
+### GET /api/v1/coach/sports, POST /api/v1/coach/sports, PATCH /api/v1/coach/sports/:id, DELETE /api/v1/coach/sports/:id
+
+The sports the coach teaches (spec, "Multiple sports"). `200`, example `docs/api/examples/coach_sports.json`: `sports`, in the order added, each `{id (the coach's sport), sport_id, name, hourly_rate_cents, rate_label}` (`null` rate while it waits for the Rate step), and `choices`, HiCoach's other sports. POST `{"sport_id": "..."}` adds one from the list, or `{"name": "pickleball"}` one typed in: an existing sport of that name, whatever its case, or a new one that joins the list for every coach at once ("Pickleball"); `201`, already taught changes nothing (`422 sport_unknown`, `422 sport_name`). PATCH `{"hourly_rate_cents": 9000}` sets the rate for lessons booked from then on (`422 invalid_rate`). DELETE stops teaching it (`409 sport_in_use`). Each answers the same shape; an id that isn't one of the coach's sports is `404 not_found`.
 
 ## Student pages (not API)
 

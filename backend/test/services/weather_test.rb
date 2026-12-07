@@ -14,7 +14,20 @@ class WeatherTest < ActiveSupport::TestCase
     assert_equal 90, Weather.played_minutes(l, stopped_at: t("2026-12-12 14:25"), step_minutes: 60)
   end
 
-  test "every coach uses the 15-minute default until the setting exists" do
-    assert_equal 15, Weather.step_minutes_for(coach_profiles(:daniel))
+  test "with the whole-lesson choice any stop counts the whole lesson, and every time can still be reported" do
+    l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 13:00"), ends_at: t("2026-12-12 15:00"))
+    whole = WeatherReport::WHOLE_LESSON
+    assert_equal [ 120, 120, 120 ], %w[13:00 13:01 14:50].map { Weather.played_minutes(l, stopped_at: t("2026-12-12 #{_1}"), step_minutes: whole) }
+    stops = Weather.stop_times(l, now: t("2026-12-12 13:10"), step_minutes: whole)
+    assert_equal [ [ 120, 0 ] ] * 3, stops.map { _1.values_at(:played_minutes, :unplayed_minutes) }
+  end
+
+  test "a lesson keeps the step it was booked with" do
+    l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 13:00"), ends_at: t("2026-12-12 15:00"))
+    assert_equal 15, Weather.step_minutes_for(l)
+    coach_profiles(:daniel).update!(weather_step_minutes: 30)
+    assert_equal 15, Weather.step_minutes_for(l.reload)
+    later = create_confirmed(learner: :marcus, starts_at: t("2026-12-13 13:00"), ends_at: t("2026-12-13 14:00"), weather_step_minutes: 30)
+    assert_equal 30, Weather.step_minutes_for(later)
   end
 end

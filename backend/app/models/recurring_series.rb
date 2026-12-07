@@ -1,4 +1,6 @@
 class RecurringSeries < ApplicationRecord
+  include CancellationWindow
+
   REPEATS = %w[weekly].freeze
   # waiting_for_student: sent by the coach as a lesson link, not confirmed yet.
   STATUSES = %w[waiting_for_coach waiting_for_student active declined cancelled].freeze
@@ -24,7 +26,7 @@ class RecurringSeries < ApplicationRecord
   validates :payer, presence: true, unless: -> { %w[waiting_for_student cancelled].include?(status) }
   # Snapshots taken when the series is booked, copied onto each lesson it creates.
   validates :rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
-  validates :cancellation_window_hours, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
   validates :reserved_credit_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :court_booker, inclusion: { in: Lesson::COURT_BOOKERS }, allow_nil: true
 

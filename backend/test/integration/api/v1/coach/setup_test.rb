@@ -1,0 +1,255 @@
+require "test_helper"
+
+# Coach set-up (slice 6): becoming a coach, the set-up path's progress, settings, weekly hours and
+# sports, end to end.
+class CoachSetupApiTest < ActionDispatch::IntegrationTest
+  def error_code = response.parsed_body.dig("error", "code")
+  def error_message = response.parsed_body.dig("error", "message")
+  def body = response.parsed_body
+  def at_sample_time(&) = travel_to(t("2026-12-12 08:45"), &)
+
+  def patch_settings(fixture, **changes)
+    patch "/api/v1/coach/settings", params: changes, headers: auth(fixture), as: :json
+  end
+
+  def put_hours(fixture, days)
+    put "/api/v1/coach/weekly_hours", params: { days: days }, headers: auth(fixture), as: :json
+  end
+
+  test "a login with no role becomes a coach with a profile; a second call changes nothing" do
+    User.create!(email: "wei.ling@example.sg", name: "Wei Ling Tan", roles: [], password: "correct-horse")
+    post "/api/v1/sessions", params: { email: "wei.ling@example.sg", password: "correct-horse" }, as: :json
+    headers = bearer(response.parsed_body.fetch("token"))
+
+    get "/api/v1/coach/settings", headers: headers
+    assert_response :forbidden
+
+    post "/api/v1/coach/profile", headers: headers, as: :json
+    assert_response :created
+    assert_equal [ "coach" ], body.dig("user", "roles")
+    assert_equal [ "1 of 6 done", "sport" ], body["setup"].values_at("label", "next_step")
+    assert_equal({ "key" => "account", "title" => "Account", "line" => "Signed in with email", "done" => true }, body.dig("setup", "steps", 0))
+    assert_equal "wei-ling-tan", User.find_by!(email: "wei.ling@example.sg").coach_profile.slug
+
+    post "/api/v1/coach/profile", headers: headers, as: :json
+    assert_response :ok
+    assert_equal 1, CoachProfile.where(user: User.find_by!(email: "wei.ling@example.sg")).count
+    get "/api/v1/coach/settings", headers: headers
+    assert_response :ok
+  end
+
+  test "a student who becomes a coach keeps being a student" do
+    post "/api/v1/coach/profile", headers: auth(:lisa), as: :json
+    assert_response :created
+    assert_equal %w[student parent coach], body.dig("user", "roles")
+  end
+
+  test "the settings start at the defaults, with every choice and a line for each" do
+    get "/api/v1/coach/settings", headers: auth(:new_coach)
+    assert_response :ok
+    assert_matches_example "coach_settings.json", body
+    assert_equal({ "cancellation_window_hours" => 24, "cancellation_night_before" => nil, "minimum_notice_hours" => 0,
+                   "travel_minutes" => 0, "weather_step_minutes" => 15, "reschedule_times_limit" => nil,
+                   "trips_start_from" => nil, "surcharge_tiers" => [], "surcharge_when_no_trip" => false, "tags" => [] }, body["settings"])
+    assert_equal [ "2 hours before", "4 hours before", "6 hours before", "12 hours before", "24 hours before", "48 hours before",
+                   "72 hours before", "6 pm the night before", "7 pm the night before", "8 pm the night before",
+                   "9 pm the night before", "10 pm the night before" ], body.dig("choices", "cancellation").map { _1["label"] }
+    assert_equal [ "No limit", "No reschedules", "1 time", "2 times", "3 times", "5 times" ], body.dig("choices", "reschedule_times").map { _1["label"] }
+    assert_equal [ "15 minutes", "20 minutes", "30 minutes", "1 hour", "Whole lesson" ], body.dig("choices", "weather_step").map { _1["label"] }
+    assert_equal 6, body.dig("choices", "tags").size
+    assert_equal "Students can cancel free until 24 hours before a lesson. Lessons already booked keep the window they were booked with.",
+                 body.dig("lines", "cancellation")
+  end
+
+  test "PATCH changes only the settings sent; the night-before window replaces the hours and back" do
+    patch_settings(:new_coach, cancellation_night_before: "20:00", travel_minutes: 15, tags: %w[trial_class kid_friendly])
+    assert_response :ok
+    assert_equal [ nil, "20:00", 15, %w[kid_friendly trial_class], 15 ],
+                 body["settings"].values_at("cancellation_window_hours", "cancellation_night_before", "travel_minutes", "tags", "weather_step_minutes")
+    assert_equal "Students can cancel free until 8 pm the night before a lesson. Lessons already booked keep the window they were booked with.",
+                 body.dig("lines", "cancellation")
+    assert_equal "Students can't book the 15 minutes after a lesson, so you have time to travel.", body.dig("lines", "travel")
+
+    patch_settings(:new_coach, cancellation_window_hours: 6, reschedule_times_limit: 0, minimum_notice_hours: 3)
+    assert_response :ok
+    assert_equal [ 6, nil, 0, 3 ], body["settings"].values_at("cancellation_window_hours", "cancellation_night_before", "reschedule_times_limit", "minimum_notice_hours")
+    assert_equal "Students can't ask to move a lesson; they can still cancel. You can still offer them a new time.", body.dig("lines", "reschedule_times")
+    assert_equal "Students can't book a lesson that starts within 3 hours.", body.dig("lines", "minimum_notice")
+
+    patch_settings(:new_coach, reschedule_times_limit: nil, weather_step_minutes: 0)
+    assert_nil body.dig("settings", "reschedule_times_limit")
+    assert_equal "If weather stops a lesson, the whole lesson counts as played, however early it stops. Lessons already booked keep their choice.",
+                 body.dig("lines", "weather_step")
+  end
+
+  test "a setting that isn't one of its choices is 422 invalid_setting and nothing changes" do
+    [ { travel_minutes: 7 }, { cancellation_window_hours: 3 }, { cancellation_night_before: "17:00" }, { cancellation_night_before: "8pm" },
+      { weather_step_minutes: "soon" }, { reschedule_times_limit: 4 }, { tags: [ "free_coffee" ] }, { surcharge_when_no_trip: "yes" },
+      { trips_start_from: "x" * 121 } ].each do |change|
+      patch_settings(:new_coach, **change)
+      assert_response :unprocessable_entity, change.inspect
+      assert_equal "invalid_setting", error_code
+    end
+    patch_settings(:new_coach, travel_minutes: 10, cancellation_window_hours: 5)
+    assert_response :unprocessable_entity
+    assert_equal "Pick one of the cancellation windows.", error_message
+    ben = coach_profiles(:new_coach).reload
+    assert_equal [ 0, 24 ], [ ben.travel_minutes, ben.cancellation_window_hours ]
+  end
+
+  test "distance surcharges: tiers are saved nearest first, with the start and the no-trip choice" do
+    patch_settings(:new_coach, surcharge_tiers: [ { km: 10, dollars: 40 }, { km: 5, dollars: 30 } ],
+                               trips_start_from: "  Tampines   Street 81 ", surcharge_when_no_trip: true)
+    assert_response :ok
+    assert_equal [ { "km" => 5, "dollars" => 30 }, { "km" => 10, "dollars" => 40 } ], body.dig("settings", "surcharge_tiers")
+    assert_equal [ "Tampines Street 81", true ], body["settings"].values_at("trips_start_from", "surcharge_when_no_trip")
+    assert_equal [ { "km" => 5, "cents" => 3000 }, { "km" => 10, "cents" => 4000 } ], coach_profiles(:new_coach).reload.surcharge_tiers
+
+    [ [ { km: 5, dollars: 30.5 } ], [ { km: 5, dollars: 30 }, { km: 5, dollars: 40 } ], (1..6).map { { km: _1, dollars: 10 } },
+      [ { km: 5 } ], "far" ].each do |tiers|
+      patch_settings(:new_coach, surcharge_tiers: tiers)
+      assert_response :unprocessable_entity, tiers.inspect
+      assert_equal "invalid_setting", error_code
+    end
+    assert_equal 2, coach_profiles(:new_coach).reload.surcharge_tiers.size
+  end
+
+  test "a lesson keeps the window and weather step it was booked with" do
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    patch_settings(:daniel, cancellation_night_before: "21:00", weather_step_minutes: 30)
+    link = { student: { new: true }, starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: false,
+             place_chosen_by: "coach", location_name: "Condo court", court_booker: "student" }
+    at_sample_time { post "/api/v1/coach/lesson_links", params: link, headers: auth(:daniel), as: :json }
+    assert_response :created
+    lesson = Lesson.find(body["lesson_id"])
+    assert_equal [ 21 * 60, 30 ], [ lesson.cancellation_night_before_minute, lesson.weather_step_minutes ]
+    assert_equal t("2026-12-15 21:00"), lesson.cancellation_window_closes_at
+
+    patch_settings(:daniel, cancellation_window_hours: 48, weather_step_minutes: 15)
+    lesson.reload
+    assert_equal [ 21 * 60, 30 ], [ lesson.cancellation_night_before_minute, lesson.weather_step_minutes ]
+  end
+
+  test "weekly hours: the week is replaced, each day listed, a day not sent is a day off" do
+    put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "17:00", ends: "21:00" }, { starts: "07:00", ends: "10:00" } ] },
+                            { weekday: 6, blocks: [ { starts: "07:30", ends: "24:00" } ] } ])
+    assert_response :ok
+    assert_matches_example "coach_weekly_hours.json", body
+    monday, tuesday = body["days"].first(2)
+    assert_equal [ "Mon", [ "7:00 am – 10:00 am", "5:00 pm – 9:00 pm" ], nil ], [ monday["name"], monday["blocks"].map { _1["label"] }, monday["line"] ]
+    assert_equal [ [], "Day off" ], tuesday.values_at("blocks", "line")
+    assert_equal({ "starts" => "07:30", "ends" => "24:00", "label" => "7:30 am – 12:00 am" }, body.dig("days", 5, "blocks", 0))
+
+    put_hours(:new_coach, [ { weekday: 3, blocks: [ { starts: "09:00", ends: "11:00" } ] } ])
+    get "/api/v1/coach/weekly_hours", headers: auth(:new_coach)
+    assert_equal [ 0, 0, 1, 0, 0, 0, 0 ], body["days"].map { _1["blocks"].size }
+  end
+
+  test "weekly hours that don't fit the rules are 422 invalid_hours and the week stays" do
+    put_hours(:new_coach, [ { weekday: 2, blocks: [ { starts: "09:00", ends: "12:00" } ] } ])
+    [ [ { weekday: 1, blocks: [ { starts: "07:15", ends: "10:00" } ] } ],
+      [ { weekday: 1, blocks: [ { starts: "07:00", ends: "07:30" } ] } ],
+      [ { weekday: 1, blocks: [ { starts: "07:00", ends: "10:00" }, { starts: "09:00", ends: "11:00" } ] } ],
+      [ { weekday: 8, blocks: [] } ],
+      [ { weekday: 1, blocks: [] }, { weekday: 1, blocks: [] } ],
+      [ { weekday: 1, blocks: [ { starts: "07:00" } ] } ] ].each do |days|
+      put_hours(:new_coach, days)
+      assert_response :unprocessable_entity, days.inspect
+      assert_equal "invalid_hours", error_code
+    end
+    assert_equal [ [ 2, 540, 720 ] ], coach_profiles(:new_coach).weekly_availabilities.map { [ _1.weekday, _1.start_minute, _1.end_minute ] }
+  end
+
+  test "sports: pick one from the list, set its rate, and a link waits for the rate" do
+    get "/api/v1/coach/sports", headers: auth(:new_coach)
+    assert_response :ok
+    assert_equal [ [], [ "Tennis" ] ], [ body["sports"], body["choices"].map { _1["name"] } ]
+
+    post "/api/v1/coach/sports", params: { sport_id: sports(:tennis).id }, headers: auth(:new_coach), as: :json
+    assert_response :created
+    assert_matches_example "coach_sports.json", body
+    tennis = body["sports"].sole
+    assert_equal [ "Tennis", nil, nil ], tennis.values_at("name", "hourly_rate_cents", "rate_label")
+    assert_empty body["choices"]
+
+    at_sample_time do
+      get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60 }, headers: auth(:new_coach)
+    end
+    assert_response :conflict
+    assert_equal [ "rate_needed", "Set your hourly rate for Tennis first." ], [ error_code, error_message ]
+
+    patch "/api/v1/coach/sports/#{tennis['id']}", params: { hourly_rate_cents: 50 }, headers: auth(:new_coach), as: :json
+    assert_response :unprocessable_entity
+    assert_equal "invalid_rate", error_code
+    patch "/api/v1/coach/sports/#{tennis['id']}", params: { hourly_rate_cents: 9000 }, headers: auth(:new_coach), as: :json
+    assert_response :ok
+    assert_equal [ 9000, "S$90 an hour" ], body["sports"].sole.values_at("hourly_rate_cents", "rate_label")
+  end
+
+  test "a typed sport joins the list for everyone, whatever its case" do
+    post "/api/v1/coach/sports", params: { name: " pickleball " }, headers: auth(:new_coach), as: :json
+    assert_response :created
+    assert_equal [ "Tennis", "Pickleball" ].sort, Sport.pluck(:name).sort
+    assert_equal "Pickleball", body["sports"].sole["name"]
+
+    post "/api/v1/coach/sports", params: { name: "PICKLEBALL" }, headers: auth(:daniel), as: :json
+    assert_response :created
+    assert_equal 2, Sport.count
+    assert_equal [ "Pickleball" ], body["sports"].map { _1["name"] }
+
+    post "/api/v1/coach/sports", params: { name: "!!" }, headers: auth(:new_coach), as: :json
+    assert_equal [ 422, "sport_name" ], [ response.status, error_code ]
+    post "/api/v1/coach/sports", params: { sport_id: SecureRandom.uuid }, headers: auth(:new_coach), as: :json
+    assert_equal [ 422, "sport_unknown" ], [ response.status, error_code ]
+  end
+
+  test "a sport with lessons still to come can't be removed; one without can" do
+    daniel_tennis = CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    at_sample_time { delete "/api/v1/coach/sports/#{daniel_tennis.id}", headers: auth(:daniel) }
+    assert_response :conflict
+    assert_equal [ "sport_in_use", "You have Tennis lessons still to come. Cancel them, or let them finish, first." ], [ error_code, error_message ]
+
+    ben_tennis = CoachSport.create!(coach_profile: coach_profiles(:new_coach), sport: sports(:tennis), hourly_rate_cents: 8000)
+    delete "/api/v1/coach/sports/#{ben_tennis.id}", headers: auth(:new_coach)
+    assert_response :ok
+    assert_empty body["sports"]
+    delete "/api/v1/coach/sports/#{ben_tennis.id}", headers: auth(:new_coach)
+    assert_response :not_found
+    patch "/api/v1/coach/sports/#{daniel_tennis.id}", params: { hourly_rate_cents: 9000 }, headers: auth(:new_coach), as: :json
+    assert_response :not_found
+  end
+
+  test "the set-up path counts what the coach has saved, and the Invite step when they share their page" do
+    get "/api/v1/coach/setup", headers: auth(:new_coach)
+    assert_response :ok
+    assert_matches_example "coach_setup.json", body
+    assert_equal [ "1 of 6 done", "sport", false ], body.values_at("label", "next_step", "complete")
+    assert_equal [ "Account", "Sport", "Photo and showcase video", "Rate and packages", "Weekly hours", "Invite your students" ],
+                 body["steps"].map { _1["title"] }
+
+    CoachSport.create!(coach_profile: coach_profiles(:new_coach), sport: sports(:tennis), hourly_rate_cents: 8000)
+    put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "07:00", ends: "10:00" } ] } ])
+    post "/api/v1/coach/setup/invite_done", headers: auth(:new_coach), as: :json
+    assert_response :ok
+    assert_equal [ "5 of 6 done", "photo_video" ], body.values_at("label", "next_step")
+    assert_equal [ "Tennis", "S$80 an hour" ], body["steps"].values_at(1, 3).map { _1["line"] }
+
+    coach_profiles(:new_coach).update!(photo_url: "https://hicoach.app/images/coaches/ben-ong.jpg")
+    get "/api/v1/coach/setup", headers: auth(:new_coach)
+    assert_equal [ "6 of 6 done", nil, true ], body.values_at("label", "next_step", "complete")
+  end
+
+  test "a coach's reschedule limit caps the times the coach offers, and with reschedules off they offer one" do
+    times = %w[2026-12-13T09:00:00+08:00 2026-12-16T07:00:00+08:00 2026-12-16T08:00:00+08:00]
+    path = "/api/v1/coach/lessons/#{lessons(:chloe_today).id}/reschedule_requests"
+    coach_profiles(:daniel).update!(reschedule_times_limit: 2)
+    at_sample_time { post path, params: { times: times, scope: "this_lesson" }, headers: auth(:daniel), as: :json }
+    assert_equal [ 422, "too_many_times", "Offer up to 2 times." ], [ response.status, error_code, error_message ]
+
+    coach_profiles(:daniel).update!(reschedule_times_limit: 0)
+    at_sample_time { post path, params: { times: times.first(2), scope: "this_lesson" }, headers: auth(:daniel), as: :json }
+    assert_equal [ 422, "too_many_times", "Offer one new time." ], [ response.status, error_code, error_message ]
+    at_sample_time { post path, params: { times: times.first(1), scope: "this_lesson" }, headers: auth(:daniel), as: :json }
+    assert_response :created
+  end
+end

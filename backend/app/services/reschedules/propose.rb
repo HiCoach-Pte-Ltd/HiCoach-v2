@@ -14,8 +14,8 @@ module Reschedules
   #
   # Several times (decided 7 Dec 2026): for one lesson (scope this_lesson), the coach may offer more
   # than one new time (times:); the student picks one. Each must be one the picker offers as free.
-  # There is no limit until the coach's settings have one (slice 6). A series change offers one time
-  # (one_time_for_series).
+  # No more than the coach's reschedule setting allows, and always at least one (too_many_times;
+  # spec, "Coach set-up, 7 Dec 2026"). A series change offers one time (one_time_for_series).
   #
   # Refused: invalid_scope, not_reschedulable (not confirmed, or started), reschedule_waiting (a
   # request from either side already waits on the lesson, so a second call changes nothing; for a
@@ -46,6 +46,8 @@ module Reschedules
     def call
       refuse("invalid_scope") unless SCOPES.include?(@scope)
       refuse("one_time_for_series") if series_change? && @times.size > 1
+      limit = @coach.reschedule_times_for_coach
+      raise Requests::Refused.new("too_many_times", Copy.too_many_times(limit)) if limit && @times.size > limit
 
       CoachLock.with(@coach) do
         @lesson.reload

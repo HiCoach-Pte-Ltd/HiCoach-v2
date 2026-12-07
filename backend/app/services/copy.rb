@@ -69,11 +69,30 @@ module Copy
     "link_closed" => "This link can't be confirmed any more.",
     "link_other_account" => "This link is for another HiCoach account.",
     "link_name" => "Type the name of the student the lesson is for.",
-    "link_place_needed" => "Type where you'd like the lesson."
+    "link_place_needed" => "Type where you'd like the lesson.",
+    # Coach set-up (slice 6)
+    "sport_unknown" => "That sport isn't on HiCoach's list.",
+    "sport_name" => "Type the sport's name, 2 to 40 letters.",
+    "invalid_rate" => "Set a rate from S$1.04 to S$1,000 an hour."
   }.freeze
 
   def self.refusal(code)
     REFUSALS.fetch(code)
+  end
+
+  # A sport with lessons still to come can't be removed (sport_in_use).
+  def self.sport_in_use(sport_name)
+    "You have #{sport_name} lessons still to come. Cancel them, or let them finish, first."
+  end
+
+  # A lesson link for a sport without its rate yet (rate_needed).
+  def self.rate_needed(sport_name)
+    "Set your hourly rate for #{sport_name} first."
+  end
+
+  # More times than the coach's reschedule limit allows (too_many_times).
+  def self.too_many_times(limit)
+    limit == 1 ? "Offer one new time." : "Offer up to #{limit} times."
   end
 
   # The refusal for a time an active series holds (held_by_series), named by the learner and the

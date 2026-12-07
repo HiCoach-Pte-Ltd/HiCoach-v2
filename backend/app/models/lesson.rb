@@ -1,4 +1,6 @@
 class Lesson < ApplicationRecord
+  include CancellationWindow
+
   STATUSES = %w[waiting_for_coach waiting_for_student confirmed completed cancelled declined].freeze
   COURT_BOOKERS = %w[student coach].freeze
   CREATED_VIA = %w[student_booking chat_card payment_link series].freeze
@@ -26,7 +28,7 @@ class Lesson < ApplicationRecord
   validates :created_via, inclusion: { in: CREATED_VIA }
   validates :court_booker, inclusion: { in: COURT_BOOKERS }, allow_nil: true
   validates :rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
-  validates :cancellation_window_hours, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
   # Credit reserved for the lesson, in minutes (60 = 1 credit); the card pays the rest of the price.
   validates :reserved_credit_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   # A series lesson knows which week of its series it is (the week's usual start).
@@ -52,6 +54,9 @@ class Lesson < ApplicationRecord
               times_rescheduled: times_rescheduled + 1)
     end
   end
+
+  # When the student's cancellation window closes: cancelling after it is late (CancellationWindow).
+  def cancellation_window_closes_at = cancellation_window_closes_before(starts_at)
 
   # When the coach must have answered a booking (spec, "Booking a lesson"): 1 hour before the
   # start, or by the start for a booking made less than 1 hour before it.

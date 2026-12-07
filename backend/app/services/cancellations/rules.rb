@@ -31,7 +31,7 @@ module Cancellations
     # then); for every other kind it is now.
     def self.decide(lesson:, kind:, now:, set_at: now)
       reason = KINDS.fetch(kind) { raise Requests::Refused.new("invalid_reason", Copy.refusal("invalid_reason")) }
-      inside_window = lesson.starts_at - now < lesson.cancellation_window_hours.hours
+      inside_window = now > lesson.cancellation_window_closes_at
       within_24_hours = lesson.starts_at - set_at < PENALTY_HOURS.hours
       free = free?(lesson)
       charged = charged?(reason: reason, inside_window: inside_window, free: free)

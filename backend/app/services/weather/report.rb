@@ -22,7 +22,7 @@ module Weather
         Weather.check_open!(@lesson, now: @now)
         raise Requests::Refused.new("not_reportable", Copy.refusal("not_reportable")) if @now < @lesson.starts_at
 
-        step = Weather.step_minutes_for(@coach)
+        step = Weather.step_minutes_for(@lesson)
         stop = Weather.stop_times(@lesson, now: @now, step_minutes: step).find { _1[:stopped_at] == @stopped_at }
         raise Requests::Refused.new("invalid_time", Copy.refusal("invalid_time")) unless stop
 

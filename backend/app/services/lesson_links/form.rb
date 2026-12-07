@@ -46,11 +46,16 @@ module LessonLinks
     end
 
     # A coach with one sport needn't say which; with more, the form asks.
+    # The sport, which needs its rate (a sport added in the set-up path waits for it: rate_needed).
     def read_sport
       sports = @coach.sports.to_a
-      return sports.first if sports.one? && @params[:sport_id].blank?
+      sport = sports.one? && @params[:sport_id].blank? ? sports.first : sports.find { _1.id == @params[:sport_id].to_s }
+      refuse("link_sport") unless sport
+      if @coach.coach_sports.find_by!(sport: sport).hourly_rate_cents.nil?
+        raise Requests::Refused.new("rate_needed", Copy.rate_needed(sport.name))
+      end
 
-      sports.find { _1.id == @params[:sport_id].to_s } || refuse("link_sport")
+      sport
     end
 
     # On the hour or half hour, and not yet started.
