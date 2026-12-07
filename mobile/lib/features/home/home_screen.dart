@@ -17,6 +17,8 @@ import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/models/lesson_card.dart';
+import '../schedule/requests_view.dart';
+import '../schedule/schedule_controller.dart';
 import 'home_controller.dart';
 import 'home_summary.dart';
 
@@ -58,8 +60,8 @@ String homeGreeting(DateTime now) {
 String _longDate(DateTime d) =>
     '${_weekdayNames[d.weekday - 1]} ${d.day} ${_monthNames[d.month - 1]}';
 
-/// The coach's Home: today's lessons, money coming in, and how the month is
-/// going (design/canvas/project/Home.dc.html).
+/// The coach's Home: the requests waiting, today's lessons, money coming in,
+/// and how the month is going (design/canvas/project/Home.dc.html).
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -72,7 +74,9 @@ class HomeScreen extends ConsumerWidget {
 
     Future<void> reload() async {
       try {
-        ref.invalidate(homeControllerProvider);
+        ref
+          ..invalidate(homeControllerProvider)
+          ..invalidate(requestsProvider);
         await ref.read(homeControllerProvider.future);
       } on Object {
         // The screen shows the failure (or keeps what it had).
@@ -315,6 +319,7 @@ class _HomeBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const _Requests(),
               _Today(lessons: s.lessons, nextLesson: s.nextLesson, now: now),
               if (neverEarned) ...[
                 const SizedBox(height: HiCoachShape.space20),
@@ -374,6 +379,7 @@ class _WideHome extends StatelessWidget {
             _MoneyBand(summary: s, now: now, card: true),
             const SizedBox(height: HiCoachShape.space24),
           ],
+          const _Requests(),
           _Today(lessons: s.lessons, nextLesson: s.nextLesson, now: now),
         ],
       );
@@ -386,6 +392,7 @@ class _WideHome extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const _Requests(),
                 _Today(lessons: s.lessons, nextLesson: s.nextLesson, now: now),
                 if (s.earnedCents == null) ...[
                   const SizedBox(height: HiCoachShape.space24),
@@ -462,6 +469,65 @@ class _WideHome extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The requests waiting for the coach, at the top of Home's day
+/// (docs/requirements.md, Coach Home, 8 Dec 2026): the oldest two with Accept
+/// and Decline, as on Requests, and the rest a tap away. Nothing shows when
+/// none wait.
+class _Requests extends ConsumerWidget {
+  const _Requests();
+
+  static const shown = 2;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    if (ref.watch(requestsWaitingProvider) == 0) return const SizedBox.shrink();
+    final state = ref.watch(requestsProvider);
+    final requests = state.value;
+    if (requests == null && state.hasError) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                "Couldn't load your requests.",
+                style: HiCoachText.label.copyWith(color: c.danger),
+              ),
+            ),
+            TextButton(
+              onPressed: () => ref.invalidate(requestsProvider),
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (requests == null || requests.isEmpty) return const SizedBox.shrink();
+    final count = requests.length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
+      child: _Section(
+        title: count == 1 ? '1 request waiting' : '$count requests waiting',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            RequestCardList(requests: requests, limit: shown),
+            if (count > shown)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => context.go(Routes.scheduleRequests),
+                  child: Text('See all $count requests'),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

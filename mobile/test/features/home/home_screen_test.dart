@@ -42,18 +42,33 @@ Object? deepCopy(Object? v) => switch (v) {
   _ => v,
 };
 
-/// A signed-in coach whose Home answers with [body] (or [homeReply]).
+/// A signed-in coach whose Home answers with [body] (or [homeReply]). The
+/// requests list is [requests] (none unless given), and accepting or
+/// declining a booking answers with what is left of it.
 TestApp appWith(
   Object? body, {
   DateTime? now,
   ResponseBody Function(RequestOptions)? homeReply,
+  Map<String, dynamic>? requests,
 }) => TestApp(
   token: 'tok',
   now: now ?? saturdayMorning,
-  reply: (o) => switch (o.path) {
-    '/api/v1/me' => jsonReply(200, {'user': userJson()}),
-    '/api/v1/coach/home' =>
+  reply: (o) => switch ((o.method, o.path)) {
+    (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+    (_, '/api/v1/coach/home') =>
       homeReply != null ? homeReply(o) : jsonReply(200, body),
+    ('GET', '/api/v1/coach/requests') => jsonReply(
+      200,
+      requests ?? {'requests': <Object?>[]},
+    ),
+    ('POST', final path) when path.startsWith('/api/v1/coach/bookings/') =>
+      jsonReply(200, {
+        'requests': (requests?['requests'] as List<Object?>? ?? [])
+            .skip(1)
+            .toList(),
+        'requests_waiting': 3,
+        'declined_names': <Object?>[],
+      }),
     _ => errorReply(404, 'not_found'),
   },
 );
@@ -150,9 +165,43 @@ void main() {
     handle.dispose();
   });
 
+  testPhone('the oldest two requests show on Home, ready to answer', (t) async {
+    final requests = readExample('coach_requests') as Map<String, dynamic>;
+    final app = appWith(home(), requests: requests);
+    await app.pump(t);
+    expect(find.text('4 REQUESTS WAITING'), findsOneWidget);
+    expect(find.text('James Wu'), findsOneWidget);
+    expect(find.text('Sarah Koh'), findsOneWidget);
+    expect(find.text('Alex Tan'), findsNothing); // the fourth, on Requests
+    expect(find.text('Decline'), findsNWidgets(2));
+    expect(find.text('Accept every Wed'), findsOneWidget);
+
+    await t.tap(find.text('Accept'));
+    await t.pumpAndSettle();
+    final first = (requests['requests'] as List<Object?>).first as Map;
+    expect(
+      app.requestsTo('POST', '/api/v1/coach/bookings/${first['id']}/accept'),
+      hasLength(1),
+    );
+    expect(find.text('Lesson confirmed.'), findsOneWidget);
+    expect(app.requestsTo('GET', '/api/v1/coach/home'), hasLength(2));
+  });
+
+  testPhone('See all requests opens Requests on Schedule', (t) async {
+    final requests = readExample('coach_requests') as Map<String, dynamic>;
+    await appWith(home(), requests: requests).pump(t);
+    await t.tap(find.text('See all 4 requests'));
+    await t.pumpAndSettle();
+    expect(find.text('Alex Tan'), findsOneWidget);
+    expect(find.text('4 REQUESTS WAITING'), findsNothing);
+  });
+
   testPhone('no requests waiting shows no badge', (t) async {
-    await appWith(home({'requests_waiting': 0})).pump(t);
+    final app = appWith(home({'requests_waiting': 0}));
+    await app.pump(t);
     expect(find.byKey(const ValueKey('hc-tab-badge')), findsNothing);
+    expect(find.textContaining('REQUEST'), findsNothing);
+    expect(app.requestsTo('GET', '/api/v1/coach/requests'), isEmpty);
   });
 
   testPhone('no S\$0 for a coach with no earnings', (t) async {

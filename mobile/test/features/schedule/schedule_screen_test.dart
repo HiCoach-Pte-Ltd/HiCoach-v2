@@ -113,6 +113,8 @@ void main() {
     ) async {
       final app = scheduleApp();
       await openSchedule(t, app);
+      // Home has already read the requests for its own cards.
+      final reads = app.requestsTo('GET', '/api/v1/coach/requests').length;
       await t.tap(find.text('Requests'));
       await t.pumpAndSettle();
       for (final s in [
@@ -146,7 +148,10 @@ void main() {
       expect(booked.style?.decoration, TextDecoration.lineThrough);
       final fresh = t.widget<Text>(find.text('Sun 13 Dec, 7:00 am · 1 hr'));
       expect(fresh.style?.decoration, isNot(TextDecoration.lineThrough));
-      expect(app.requestsTo('GET', '/api/v1/coach/requests'), hasLength(1));
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/requests'),
+        hasLength(reads + 1),
+      );
     });
 
     testPhone('the Requests control carries the count from the API', (t) async {
