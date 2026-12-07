@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hi_coach/app/app.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/home/home_screen.dart';
 import 'package:material_ui/material_ui.dart'
     show
@@ -86,8 +87,6 @@ void main() {
       'December to date',
       'S\$1,601.88 of your best month, S\$4,689.84',
       'TODAY',
-      'MONEY COMING IN',
-      'ON YOUR WAY',
       'Invite',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
@@ -97,6 +96,43 @@ void main() {
       findsNWidgets(2),
     ); // the figure's label and the tab
     expect(app.requestsTo('GET', '/api/v1/coach/home'), hasLength(1));
+  });
+
+  testPhone('the money sits in the dark band, with no section titles', (
+    t,
+  ) async {
+    await appWith(home()).pump(t);
+    expect(find.text('MONEY COMING IN'), findsNothing);
+    expect(find.text('ON YOUR WAY'), findsNothing);
+    expect(find.text('Month to date'), findsOneWidget);
+  });
+
+  testPhone('the first lesson still to come is marked Next', (t) async {
+    await appWith(home()).pump(t);
+    expect(find.text('NEXT'), findsOneWidget);
+    final next = find.ancestor(
+      of: find.text('NEXT'),
+      matching: find.byType(HcLessonCard),
+    );
+    expect(
+      find.descendant(of: next, matching: find.text('Marcus Tan')),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('after the 9 am lesson ends, the 11 am one is Next', (t) async {
+    await appWith(
+      home(),
+      now: DateTime.utc(2026, 12, 12, 2, 30), // 10:30 am in Singapore
+    ).pump(t);
+    final next = find.ancestor(
+      of: find.text('NEXT'),
+      matching: find.byType(HcLessonCard),
+    );
+    expect(
+      find.descendant(of: next, matching: find.text('Chloe (Lisa Moh)')),
+      findsOneWidget,
+    );
   });
 
   testPhone('the Schedule tab shows 4 requests waiting and Messages none', (

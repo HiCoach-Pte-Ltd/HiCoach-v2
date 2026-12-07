@@ -172,11 +172,13 @@ class _Strip extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: pressed
                             ? c.emerald50
-                            : (isSelected ? c.ink : c.paper),
+                            : (isSelected ? c.emerald500 : c.paper),
                         border: Border.all(
                           color: pressed
                               ? c.emerald600
-                              : (isSelected || isToday ? c.ink : c.paper),
+                              : isSelected
+                              ? c.emerald500
+                              : (isToday ? c.ink : c.paper),
                         ),
                         borderRadius: BorderRadius.circular(
                           HiCoachShape.radiusMd,
@@ -188,16 +190,12 @@ class _Strip extends StatelessWidget {
                           Text(
                             name,
                             style: HiCoachText.caption.copyWith(
-                              color: isSelected && !pressed
-                                  ? c.greyOnDark
-                                  : c.grey,
+                              color: isSelected && !pressed ? c.ink : c.grey,
                             ),
                           ),
                           Text(
                             '${d.day}',
-                            style: HiCoachText.price.copyWith(
-                              color: isSelected && !pressed ? c.paper : c.ink,
-                            ),
+                            style: HiCoachText.price.copyWith(color: c.ink),
                           ),
                         ],
                       ),

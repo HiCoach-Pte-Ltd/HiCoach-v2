@@ -80,8 +80,8 @@ Define once (Flutter `ThemeExtension`, CSS custom properties) and reference toke
 | emerald950 | #002E21 | Deepest emerald surfaces |
 | ink | #0B1311 | Primary text, dark surfaces |
 | ink2 | #13201C | Cards on dark |
-| paper | #F6FAF8 | App background |
-| paper2 | #EEF3F0 | Surface grey, secondary buttons |
+| paper | #F6FAF8 | Cards and sheets in the app; website background |
+| paper2 | #EEF3F0 | App page background (behind cards), surface grey, secondary buttons |
 | line | #DDE6E1 | Hairline borders (light) |
 | lineDark | #1F2F2A | Hairline borders (dark) |
 | grey | #5D6B65 | Secondary text |
@@ -136,6 +136,28 @@ Support system text scaling; don't clamp text, let containers grow.
 
 Icons: linear, 1.8px stroke, rounded caps and joins, 24px grid (Lucide at stroke 1.8). Never filled or cartoonish.
 Photography: real athletes mid-session, natural light, shallow depth, muted tones with emerald accents; no staged stock smiles.
+
+## The app's look (Decided, 7 Dec 2026)
+
+Joshua found the app "a little too white" and agreed these principles. They use only the tokens
+above; gradients, glows and stock photos stay out.
+
+1. **One dark area per screen.** An Ink band at the top holds the screen's most important thing,
+   not just a title. Home: this month's money (Month to date in Sora 34 on Emerald 400, the
+   wallet, the bar against the best month, when to withdraw). Schedule: the title and both
+   switches. Sign-in: the whole screen is Ink.
+2. **Grey page, light cards.** Screens sit on Paper 2; cards and lists are Paper with a Line
+   border, so they stand out by colour rather than by lines alone.
+3. **Emerald means now or yes.** Solid Emerald 500 marks the one thing that is next or picked:
+   the next lesson's time block, the picked day, today in the week grid. Emerald 50 marks a
+   confirmed lesson's time block. Anything waiting, done or cancelled stays Paper 2. Emerald is
+   never decoration.
+4. **Numbers lead.** Money, times and counts use Sora, large enough to be the first thing seen.
+5. **Faces.** People show their photo, or their initial when there is none. Student photos
+   are not in the lesson data yet.
+6. **Fewer lines.** Space and colour separate things inside a card; hairlines are for card
+   edges and lists.
+7. **Small motion.** When motion is added it stays small and follows the reduce-motion setting.
 
 ## Core components
 

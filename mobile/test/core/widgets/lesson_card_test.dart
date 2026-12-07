@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/models/lesson_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -141,17 +142,30 @@ void main() {
     );
   });
 
-  testWidgets('has dividers right of the time and above the status row', (
+  Color blockOf(WidgetTester t) => t
+      .widget<Container>(find.byKey(const ValueKey('lesson-time-block')))
+      .color!;
+
+  testWidgets('the next lesson has a solid Emerald 500 time block', (t) async {
+    await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}), next: true)));
+    expect(blockOf(t), HiCoachColors.brand.emerald500);
+    expect(find.text('NEXT'), findsOneWidget);
+  });
+
+  testWidgets('a confirmed lesson has an Emerald 50 time block', (t) async {
+    await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}))));
+    expect(blockOf(t), HiCoachColors.brand.emerald50);
+    expect(find.text('NEXT'), findsNothing);
+  });
+
+  testWidgets('waiting or cancelled lessons have a Paper 2 time block', (
     t,
   ) async {
-    await t.pumpWidget(wrap(HcLessonCard(lesson: chloe)));
-    final borders = t
-        .widgetList<Container>(find.byType(Container))
-        .map((c) => c.decoration)
-        .whereType<BoxDecoration>()
-        .map((d) => d.border)
-        .whereType<Border>();
-    expect(borders.any((b) => b.right.width == 1 && b.top.width == 0), isTrue);
-    expect(borders.any((b) => b.top.width == 1 && b.right.width == 0), isTrue);
+    for (final status in ['waiting_for_coach', 'cancelled', 'completed']) {
+      await t.pumpWidget(
+        wrap(HcLessonCard(lesson: lesson({'status': status}))),
+      );
+      expect(blockOf(t), HiCoachColors.brand.paper2, reason: status);
+    }
   });
 }
