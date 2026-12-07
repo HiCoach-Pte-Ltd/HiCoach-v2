@@ -83,7 +83,7 @@ Finder rateBox() => find.descendant(
 /// Opens Tennis's price sheet and asks what S$90 would do.
 Future<void> askNinety(WidgetTester t, TestApp app) async {
   await openRates(t, app);
-  await t.tap(find.text('Tennis'));
+  await t.tap(find.byKey(const ValueKey('rate-$_tennis')));
   await t.pumpAndSettle();
   await t.enterText(rateBox(), '90');
   await t.tap(find.text('Continue'));
@@ -130,7 +130,7 @@ void main() {
   ) async {
     final app = ratesApp();
     await openRates(t, app);
-    await t.tap(find.text('Tennis'));
+    await t.tap(find.byKey(const ValueKey('rate-$_tennis')));
     await t.pumpAndSettle();
     expect(t.widget<TextField>(rateBox()).controller!.text, '80');
     await t.tap(find.text('Continue'));
