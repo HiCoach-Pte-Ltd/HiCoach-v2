@@ -19,6 +19,10 @@ class HcCourtRally extends ConsumerStatefulWidget {
   /// One rally, there and back.
   static const period = Duration(milliseconds: 2800);
 
+  /// A tennis ball's optic yellow. The one colour outside the palette, used
+  /// only for this ball (docs/brand.md, Joshua 7 Dec 2026).
+  static const ballYellow = Color(0xFFDFFF4F);
+
   @override
   ConsumerState<HcCourtRally> createState() => _HcCourtRallyState();
 }
@@ -67,8 +71,8 @@ class _HcCourtRallyState extends ConsumerState<HcCourtRally>
             rally: _rally,
             ground: c.ink,
             band: c.ink2,
-            ball: c.emerald400,
-            seam: c.emerald700,
+            ball: HcCourtRally.ballYellow,
+            seam: c.paper,
           ),
           size: Size.infinite,
         ),

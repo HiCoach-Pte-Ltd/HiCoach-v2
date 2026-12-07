@@ -160,7 +160,7 @@ above; gradients, glows and stock photos stay out.
 7. **Small motion.** When motion is added it stays small and follows the reduce-motion setting.
 8. **The welcome screen is all Ink**, with a tennis ball in a looping rally over diagonal Ink 2
    bands, behind "Your lessons. Your business. Full control." (docs/requirements.md, "Coach
-   welcome screen"). The ball is Emerald 400 with an Emerald 700 seam, inside the palette (Joshua, 7 Dec 2026: keep it green, not tennis-ball yellow).
+   welcome screen"). The ball is tennis-ball optic yellow (#DFFF4F) with a Paper seam (Joshua, 7 Dec 2026, replacing the green ball decided earlier the same day). It is the only colour outside the palette, and only for this ball.
 
 ## Core components
 
