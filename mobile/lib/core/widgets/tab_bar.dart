@@ -113,6 +113,10 @@ class _Tab extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Container(
+              // The whole width of the tab, so the icon and label are centred
+              // under the indicator and beside the badge (both centred on the
+              // tab), and a tap anywhere in it counts.
+              width: double.infinity,
               constraints: const BoxConstraints(minHeight: 52),
               padding: const EdgeInsets.symmetric(
                 vertical: HiCoachShape.space4,
