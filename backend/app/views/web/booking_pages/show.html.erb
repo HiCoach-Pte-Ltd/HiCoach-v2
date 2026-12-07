@@ -3,8 +3,8 @@
 <% content_for :title, "#{name} · HiCoach" %>
 
 <section class="web-card web-center">
-  <% if @coach.photo_url.present? %>
-    <img class="web-avatar web-avatar-large" src="<%= @coach.photo_url %>" alt="" referrerpolicy="no-referrer">
+  <% if (photo = @coach.photo_link) %>
+    <img class="web-avatar web-avatar-large" src="<%= photo %>" alt="" referrerpolicy="no-referrer">
   <% else %>
     <span class="web-avatar web-avatar-large web-avatar-initial" aria-hidden="true"><%= name.first %></span>
   <% end %>

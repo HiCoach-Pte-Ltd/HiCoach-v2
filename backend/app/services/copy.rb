@@ -75,6 +75,9 @@ module Copy
     "sport_unknown" => "That sport isn't on HiCoach's list.",
     "sport_name" => "Type the sport's name, 2 to 40 letters.",
     "invalid_rate" => "Set a rate from S$1.04 to S$1,000 an hour.",
+    "media_kind" => "That isn't a photo or a video.",
+    "media_missing" => "The upload didn't arrive. Try again.",
+    "media_unavailable" => "Uploads aren't working right now. Try again soon.",
     "price_applies_to" => "Pick who the new price is for.",
     "price_series" => "Pick the recurring classes the new price is for.",
     "not_planned" => "That rise has already started or been called off."
@@ -97,6 +100,16 @@ module Copy
   # A rise's start date sooner than 14 days after the students are told (rise_date).
   def self.rise_date(earliest_on)
     "Pick a start from #{day(earliest_on)}, at least 14 days after your students are told."
+  end
+
+  # A file that isn't an allowed type (media_type).
+  def self.media_type(kind)
+    kind.to_s == "video" ? "Pick an MP4 or MOV video." : "Pick a JPG, PNG or HEIC photo."
+  end
+
+  # A file that is too big (media_size): "A video can be up to 100 MB."
+  def self.media_size(kind, max_bytes)
+    "A #{kind} can be up to #{max_bytes / 1.megabyte} MB."
   end
 
   # More times than the coach's reschedule limit allows (too_many_times).

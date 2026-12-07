@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000006) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000007) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -121,6 +121,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000006) do
     t.boolean "surcharge_when_no_trip", default: false, null: false
     t.string "tags", default: [], null: false, array: true
     t.datetime "invite_step_done_at"
+    t.string "photo_key"
+    t.string "video_key"
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true
   end
