@@ -8,8 +8,9 @@ import 'pressable.dart';
 import 'tab_bar.dart';
 
 /// The coach app's main navigation on a computer: the bottom tabs as a dark
-/// menu down the left side, with New lesson and Invite at the bottom
-/// (docs/requirements.md, "Coach in the browser").
+/// menu down the left side, with New lesson and Invite at the bottom, and
+/// "Profile and settings" below them when [onSettings] is given
+/// (docs/requirements.md, "Coach in the browser" and "Coach set-up").
 class HcSideMenu extends StatelessWidget {
   const HcSideMenu({
     super.key,
@@ -19,6 +20,8 @@ class HcSideMenu extends StatelessWidget {
     required this.onInvite,
     this.requestsWaiting = 0,
     this.unreadMessages = 0,
+    this.onSettings,
+    this.settingsSelected = false,
   });
 
   static const width = 232.0;
@@ -30,6 +33,10 @@ class HcSideMenu extends StatelessWidget {
   final VoidCallback onInvite;
   final int requestsWaiting;
   final int unreadMessages;
+  final VoidCallback? onSettings;
+
+  /// "Profile and settings" is the screen shown.
+  final bool settingsSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +117,18 @@ class HcSideMenu extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (onSettings != null) ...[
+                  const SizedBox(height: HiCoachShape.space12),
+                  _Item(
+                    key: const ValueKey('side-menu-settings'),
+                    label: 'Profile and settings',
+                    icon: Icons.account_circle_outlined,
+                    selected: settingsSelected,
+                    badge: 0,
+                    badgeNoun: '',
+                    onTap: onSettings!,
+                  ),
+                ],
               ],
             ),
           ),

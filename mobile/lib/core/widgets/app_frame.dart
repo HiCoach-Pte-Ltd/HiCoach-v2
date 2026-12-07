@@ -149,6 +149,10 @@ class _WideShell extends ConsumerWidget {
             onSelected: (i) => onGo(Routes.forTab(i)),
             onNewLesson: () => onGo(Routes.lessonLinkFrom(current ?? 0)),
             onInvite: () => onGo(Routes.inviteFrom(current ?? 0)),
+            onSettings: () => onGo(Routes.settings),
+            settingsSelected:
+                uri.path == Routes.settings ||
+                uri.queryParameters['from'] == 'settings',
           ),
           Expanded(
             child: Align(

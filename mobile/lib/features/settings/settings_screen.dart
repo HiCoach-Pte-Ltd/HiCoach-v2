@@ -1,0 +1,290 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
+import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/list_row.dart';
+import '../../core/widgets/milestone_row.dart';
+import 'settings_controller.dart';
+import 'settings_models.dart';
+import 'settings_sheets.dart';
+
+/// "Your profile and settings" (spec, "Coach set-up, 7 Dec 2026"): opened
+/// from the photo at the top of Home, and on a computer from the bottom of
+/// the side menu. The profile rows open the set-up steps; the lesson rules
+/// open a sheet each and save as soon as a choice is picked.
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    void leave() => context.canPop() ? context.pop() : context.go(Routes.home);
+    final session = ref.watch(sessionControllerProvider);
+    final name = session is SignedIn ? session.user.name : null;
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HiCoachShape.space8,
+                HiCoachShape.space4,
+                HiCoachShape.space8,
+                0,
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 64,
+                    child: IconButton(
+                      tooltip: 'Back',
+                      onPressed: leave,
+                      icon: Icon(Icons.chevron_left, color: c.ink),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  HiCoachShape.space20,
+                  HiCoachShape.space8,
+                  HiCoachShape.space20,
+                  HiCoachShape.space32,
+                ),
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Your profile and settings',
+                      style: HiCoachText.title1.copyWith(color: c.ink),
+                    ),
+                  ),
+                  if (name != null) ...[
+                    const SizedBox(height: HiCoachShape.space4),
+                    Text(
+                      name,
+                      style: HiCoachText.bodyText.copyWith(color: c.grey),
+                    ),
+                  ],
+                  const SizedBox(height: HiCoachShape.space24),
+                  const HcEyebrow('Profile'),
+                  const SizedBox(height: HiCoachShape.space8),
+                  HcList(
+                    children: [
+                      HcListRow(
+                        icon: Icons.photo_camera_outlined,
+                        title: 'Photo and showcase video',
+                        sub: 'What students see first',
+                        onTap: () => context.push(
+                          Routes.fromSettings(Routes.setupPhoto),
+                        ),
+                      ),
+                      HcListRow(
+                        icon: Icons.sports_tennis,
+                        title: 'Sports',
+                        sub: 'What you teach',
+                        onTap: () => context.push(
+                          Routes.fromSettings(Routes.setupSport),
+                        ),
+                      ),
+                      HcListRow(
+                        icon: Icons.sell_outlined,
+                        title: 'Rates',
+                        sub: 'What an hour costs, for each sport',
+                        onTap: () =>
+                            context.push(Routes.fromSettings(Routes.setupRate)),
+                      ),
+                      HcListRow(
+                        icon: Icons.schedule,
+                        title: 'Weekly hours',
+                        sub: 'When students can book you',
+                        onTap: () => context.push(
+                          Routes.fromSettings(Routes.setupHours),
+                        ),
+                      ),
+                      HcListRow(
+                        icon: Icons.link,
+                        title: 'Booking page',
+                        sub: 'Share it with students',
+                        onTap: () => context.push(Routes.inviteFrom(0)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: HiCoachShape.space24),
+                  const _Rules(),
+                  const SizedBox(height: HiCoachShape.space24),
+                  const HcEyebrow('Account'),
+                  const SizedBox(height: HiCoachShape.space8),
+                  OutlinedButton.icon(
+                    key: const ValueKey('settings-sign-out'),
+                    onPressed: () =>
+                        ref.read(sessionControllerProvider.notifier).signOut(),
+                    icon: const Icon(Icons.logout, size: 18),
+                    label: const Text('Sign out'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The lesson rules, the distance surcharges and the tags: everything that
+/// comes from `GET /api/v1/coach/settings`.
+class _Rules extends ConsumerWidget {
+  const _Rules();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final state = ref.watch(settingsProvider);
+    final s = state.value;
+    if (s == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          const HcEyebrow('Lesson rules'),
+          if (state.hasError) ...[
+            Text(
+              "Couldn't load your settings.",
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: () => ref.invalidate(settingsProvider),
+                child: const Text('Try again'),
+              ),
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: HiCoachShape.space24,
+              ),
+              child: Center(
+                child: CircularProgressIndicator(color: c.emerald500),
+              ),
+            ),
+        ],
+      );
+    }
+    void open(RuleKind kind) => showRuleSheet(context, kind);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const HcEyebrow('Lesson rules'),
+        const SizedBox(height: HiCoachShape.space8),
+        HcList(
+          children: [
+            for (final kind in RuleKind.values)
+              HcListRow(
+                key: ValueKey('rule-${kind.name}'),
+                icon: kind.icon,
+                title: kind.title,
+                sub: selectedLabel(kind.choices(s)),
+                onTap: () => open(kind),
+              ),
+            HcListRow(
+              key: const ValueKey('rule-surcharges'),
+              icon: Icons.directions_car_outlined,
+              title: 'Distance surcharges',
+              sub: s.surchargeTiers.isEmpty
+                  ? 'None'
+                  : s.surchargeTiers.map((t) => t.label).join(', '),
+              onTap: () => showSurchargeSheet(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: HiCoachShape.space24),
+        const HcEyebrow('Tags'),
+        const SizedBox(height: HiCoachShape.space4),
+        Text(
+          'Students can narrow their search by these.',
+          style: HiCoachText.label.copyWith(color: c.grey),
+        ),
+        const SizedBox(height: HiCoachShape.space8),
+        _Tags(settings: s),
+      ],
+    );
+  }
+}
+
+/// The six tags, each saved as soon as it is ticked or cleared.
+class _Tags extends ConsumerStatefulWidget {
+  const _Tags({required this.settings});
+
+  final CoachSettings settings;
+
+  @override
+  ConsumerState<_Tags> createState() => _TagsState();
+}
+
+class _TagsState extends ConsumerState<_Tags> {
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _toggle(TagChoice tag) async {
+    final tags = [
+      for (final t in widget.settings.tags)
+        if (t.tag == tag.tag ? !t.selected : t.selected) t.tag,
+    ];
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ref.read(settingsProvider.notifier).change({'tags': tags});
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      if (mounted) setState(() => _error = settingsNotUnderstood);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HcList(
+          children: [
+            for (final t in widget.settings.tags)
+              CheckboxListTile(
+                key: ValueKey('tag-${t.tag}'),
+                value: t.selected,
+                onChanged: _sending ? null : (_) => _toggle(t),
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: c.emerald700,
+                tileColor: c.paper,
+                title: Text(
+                  t.label,
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
+              ),
+          ],
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: HiCoachShape.space8),
+          Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+        ],
+      ],
+    );
+  }
+}

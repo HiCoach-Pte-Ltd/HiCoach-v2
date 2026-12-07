@@ -135,7 +135,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
               onPressed: _busy
                   ? null
                   : () => setupStepSaved(context, ref, 'Photo and video saved'),
-              child: const Text('Save and continue'),
+              child: Text(setupSaveLabel(context)),
             ),
       children: media == null
           ? [

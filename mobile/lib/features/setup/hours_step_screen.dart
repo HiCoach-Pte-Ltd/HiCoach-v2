@@ -88,7 +88,7 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
           ? null
           : FilledButton(
               onPressed: _sending || !anyHours ? null : () => _save(week, days),
-              child: const Text('Save and continue'),
+              child: Text(setupSaveLabel(context)),
             ),
       children: days == null
           ? [
