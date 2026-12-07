@@ -44,6 +44,11 @@ dependencies:
   sign_in_with_apple: ^8.2.0
   url_launcher: ^6.3.3
   share_plus: ^13.3.1
+  # The coach's photo and showcase video (slice 6): picking them, cropping the
+  # photo square, and reading the video's length.
+  image_picker: ^1.2.4
+  image: ^4.13.1
+  video_player: ^2.14.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

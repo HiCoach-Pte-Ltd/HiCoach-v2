@@ -97,8 +97,10 @@ Piece B, the app, in three pull requests:
   Invite step is the Invite screen (sharing or copying the booking page marks it done); Home's "Get set
   up" card while set-up isn't complete, and "Set your hours" when there are none. Home's answer carries
   the set-up progress (`setup`).
-- **B2:** the photo and video step (pick, crop square, send straight to the bucket; the video's 60
-  seconds checked in the app).
+- **B2 (built, 8 Dec 2026):** the photo and video step: the photo is picked, cropped square in the
+  app (a JPEG of at most 1080 px) and sent straight to the bucket; the video is checked in the app
+  (MP4 or MOV, up to 100 MB and 60 seconds) and sent the same way, with its progress shown; either can
+  be replaced or removed, and the video watched.
 - **B3:** "Your profile and settings" from the Home photo: the settings, sports and rates with the
   price sheet, weekly hours and the planned price rises.
 
