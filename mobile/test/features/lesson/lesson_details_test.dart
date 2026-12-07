@@ -27,6 +27,7 @@ void main() {
     expect(d.notes.private, contains('Unit #12-04'));
     expect(d.notes.forStudent, 'Two-handed backhand today. Bring water.');
     expect(d.notes.fromStudent, contains('school team trials'));
+    expect([d.notes.privateFrom, d.notes.forStudentFrom], [null, null]);
     expect(d.originalStartsAt, isNull);
     final s = d.series!;
     expect(s.id, '73bbbad9-ee0c-5fc0-8bf6-5445dcae3090');

@@ -18,9 +18,7 @@ module Coach
         sport_name: @lesson.sport.name,
         court_booker: @lesson.court_booker,
         payment: payment,
-        notes: { private: @lesson.coach_private_note.presence,
-                 for_student: @lesson.coach_note_for_student.presence,
-                 from_student: @lesson.student_note_for_coach.presence },
+        notes: notes,
         original_starts_at: (iso(@lesson.original_starts_at) if @lesson.original_starts_at),
         series: series,
         reschedule: reschedule,
@@ -44,6 +42,19 @@ module Coach
       elsif %w[cancelled declined].include?(@lesson.status) then :not_charged
       else :open
       end
+    end
+
+    # The coach's two notes are the lesson's own, or else the notes from the student's previous
+    # lesson (PreviousNotes); private_from and for_student_from then say which lesson's ("Sat 5 Dec").
+    def notes
+      previous = PreviousNotes.new(@lesson, now: @now)
+      private_before = previous.private_note
+      for_student_before = previous.note_for_student
+      { private: @lesson.coach_private_note.presence || private_before&.text,
+        for_student: @lesson.coach_note_for_student.presence || for_student_before&.text,
+        from_student: @lesson.student_note_for_coach.presence,
+        private_from: private_before && Copy.day(private_before.from),
+        for_student_from: for_student_before && Copy.day(for_student_before.from) }
     end
 
     def payment

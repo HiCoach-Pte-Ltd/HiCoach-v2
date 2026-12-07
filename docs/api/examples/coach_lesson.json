@@ -25,7 +25,9 @@
   "notes": {
     "private": "Unit #12-04, tell the guard it's the tennis coach",
     "for_student": "Two-handed backhand today. Bring water.",
-    "from_student": "Chloe has school team trials in January."
+    "from_student": "Chloe has school team trials in January.",
+    "private_from": null,
+    "for_student_from": null
   },
   "original_starts_at": null,
   "series": {
