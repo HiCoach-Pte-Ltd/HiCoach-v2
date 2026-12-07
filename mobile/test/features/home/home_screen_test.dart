@@ -192,19 +192,13 @@ void main() {
     expect(find.text('Wallet'), findsOneWidget); // the tab only
   });
 
-  testPhone('Invite on the day-one money card opens its coming-later page', (
-    t,
-  ) async {
+  testPhone('Invite on the day-one money card opens Invite', (t) async {
     await appWith(
       home({'month.earned_cents': null, 'month.best_month_cents': null}),
     ).pump(t);
     await t.tap(find.widgetWithText(TextButton, 'Invite'));
     await t.pumpAndSettle();
-    expect(
-      find.text('Inviting students is coming in a later update.'),
-      findsOneWidget,
-    );
-    expect(find.text('Home'), findsOneWidget); // the tab bar stays
+    expect(find.text('Your booking page'), findsOneWidget); // Invite
   });
 
   testPhone('no lessons today shows the next lesson', (t) async {
@@ -234,21 +228,14 @@ void main() {
     expect(find.text('No lessons today'), findsNothing);
     await t.tap(find.widgetWithText(TextButton, 'Send a lesson link'));
     await t.pumpAndSettle();
-    expect(
-      find.text('Lesson links are coming in a later update.'),
-      findsOneWidget,
-    );
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Send lesson link'), findsOneWidget); // New lesson
   });
 
   testPhone('the header Invite pill opens the invite page', (t) async {
     await appWith(home()).pump(t);
     await t.tap(find.bySemanticsLabel('Invite').first);
     await t.pumpAndSettle();
-    expect(
-      find.text('Inviting students is coming in a later update.'),
-      findsOneWidget,
-    );
+    expect(find.text('Your booking page'), findsOneWidget); // Invite
   });
 
   testPhone('one lesson says "1 lesson"', (t) async {

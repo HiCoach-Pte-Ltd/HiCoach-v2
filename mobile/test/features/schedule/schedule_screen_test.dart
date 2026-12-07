@@ -79,10 +79,7 @@ void main() {
     expect(find.text('No lessons this day'), findsNothing);
     await t.tap(find.widgetWithText(TextButton, 'Send a lesson link'));
     await t.pumpAndSettle();
-    expect(
-      find.text('Lesson links are coming in a later update.'),
-      findsOneWidget,
-    );
+    expect(find.text('Send lesson link'), findsOneWidget); // New lesson
     handle.dispose();
   });
 
@@ -95,11 +92,7 @@ void main() {
     expect(find.text('No lessons this week'), findsNothing);
     await t.tap(find.widgetWithText(TextButton, 'Send a lesson link').first);
     await t.pumpAndSettle();
-    expect(
-      find.text('Lesson links are coming in a later update.'),
-      findsOneWidget,
-    );
-    expect(find.text('Schedule'), findsOneWidget); // the tab bar stays
+    expect(find.text('Send lesson link'), findsOneWidget); // New lesson
   });
 
   testPhone('tapping a day in the four-week grid opens it in Day view', (
@@ -175,10 +168,7 @@ void main() {
       expect(find.text('No requests waiting'), findsNothing);
       await t.tap(find.widgetWithText(TextButton, 'Share your booking page'));
       await t.pumpAndSettle();
-      expect(
-        find.text('Inviting students is coming in a later update.'),
-        findsOneWidget,
-      );
+      expect(find.text('Your booking page'), findsOneWidget); // Invite
     });
   });
 

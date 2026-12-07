@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 
@@ -23,9 +24,11 @@ TestApp lessonApp(
   ResponseBody Function(RequestOptions)? waiverReply,
   ResponseBody Function(RequestOptions)? weatherOptionsReply,
   ResponseBody Function(RequestOptions)? weatherReportReply,
+  List<Override> overrides = const [],
 }) => TestApp(
   token: 'tok',
   now: saturdayMorning,
+  overrides: overrides,
   reply: (o) {
     if (o.path.endsWith('/reschedule_options') && o.method == 'GET') {
       return optionsReply != null
@@ -98,6 +101,7 @@ Future<TestApp> pumpLesson(
   ResponseBody Function(RequestOptions)? waiverReply,
   ResponseBody Function(RequestOptions)? weatherOptionsReply,
   ResponseBody Function(RequestOptions)? weatherReportReply,
+  List<Override> overrides = const [],
 }) async {
   final body = _example(example);
   change?.call(body);
@@ -113,6 +117,7 @@ Future<TestApp> pumpLesson(
     waiverReply: waiverReply,
     weatherOptionsReply: weatherOptionsReply,
     weatherReportReply: weatherReportReply,
+    overrides: overrides,
   );
   await app.pump(t);
   final id = (body['lesson'] as Map)['id'] as String;

@@ -1,0 +1,233 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/segmented_control.dart';
+import '../home/home_controller.dart';
+import '../schedule/schedule_controller.dart';
+import 'lesson_controller.dart';
+import 'lesson_details.dart';
+import 'series_scope_sheet.dart';
+
+/// Change a lesson's title, notes, place and who books the court (spec,
+/// "Class title and notes"). For a lesson of a running series the coach
+/// first picks this lesson or all later ones, as for a reschedule.
+Future<void> showEditDetails(
+  BuildContext context,
+  LessonDetails details,
+) async {
+  var scope = SeriesScope.thisLesson;
+  if (details.edit?.allLater ?? false) {
+    final chosen = await showSeriesScopeSheet(
+      context,
+      kind: SeriesSheetKind.edit,
+      details: details,
+    );
+    if (chosen == null || !context.mounted) return;
+    scope = chosen;
+  }
+  await showLessonSheet<void>(
+    context,
+    (_) => EditDetailsSheet(details: details, scope: scope),
+  );
+}
+
+class EditDetailsSheet extends ConsumerStatefulWidget {
+  const EditDetailsSheet({
+    super.key,
+    required this.details,
+    required this.scope,
+  });
+
+  final LessonDetails details;
+  final SeriesScope scope;
+
+  @override
+  ConsumerState<EditDetailsSheet> createState() => _EditDetailsSheetState();
+}
+
+class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
+  late final _title = TextEditingController(text: _ownTitle);
+  late final _place = TextEditingController(
+    text: widget.details.card.locationName ?? '',
+  );
+  late final _forStudent = TextEditingController(
+    text: widget.details.notes.forStudent ?? '',
+  );
+  late final _private = TextEditingController(
+    text: widget.details.notes.private ?? '',
+  );
+  late CourtBooker? _courtBooker = widget.details.courtBooker;
+  bool _saving = false;
+  String? _error;
+
+  /// The lesson's own title; "Tennis lesson" is the default, not a title.
+  String get _ownTitle {
+    final d = widget.details;
+    return d.title == '${d.sportName} lesson' ? '' : d.title;
+  }
+
+  String get _student {
+    final card = widget.details.card;
+    return (card.payerName ?? card.learnerName).trim().split(' ').first;
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _place.dispose();
+    _forStudent.dispose();
+    _private.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final d = widget.details;
+    final body = <String, dynamic>{
+      'scope': widget.scope.wire,
+      if (_title.text.trim() != _ownTitle) 'title': _title.text.trim(),
+      if (_place.text.trim() != (d.card.locationName ?? ''))
+        'location_name': _place.text.trim(),
+      if (_forStudent.text.trim() != (d.notes.forStudent ?? ''))
+        'note_for_student': _forStudent.text.trim(),
+      if (_private.text.trim() != (d.notes.private ?? ''))
+        'private_note': _private.text.trim(),
+      if (_courtBooker != null && _courtBooker != d.courtBooker)
+        'court_booker': _courtBooker!.wire,
+    };
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .patch('/api/v1/coach/lessons/${d.card.id}', body: body);
+      final updated = LessonDetails.fromJson(json);
+      ref.read(lessonDetailsProvider(d.card.id).notifier).replace(updated);
+      ref
+        ..invalidate(scheduleProvider)
+        ..invalidate(homeControllerProvider);
+      if (mounted) Navigator.of(context).pop();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      if (mounted) {
+        setState(
+          () =>
+              _error = 'The server sent something the app does not understand.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final all = widget.scope == SeriesScope.allLater;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            HiCoachShape.space20,
+            HiCoachShape.space8,
+            HiCoachShape.space20,
+            HiCoachShape.space24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space16,
+            children: [
+              const SheetGrabber(),
+              Semantics(
+                header: true,
+                child: Text(
+                  'Edit details',
+                  style: HiCoachText.title2.copyWith(color: c.ink),
+                ),
+              ),
+              Text(
+                all ? 'This and all later lessons.' : 'This lesson only.',
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+              HcTextField(
+                label: 'Title',
+                controller: _title,
+                maxLength: 60,
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              Text(
+                'Leave it empty for "${widget.details.sportName} lesson".',
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
+              HcTextField(
+                label: 'Place',
+                controller: _place,
+                maxLength: 120,
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Text(
+                    'Who books the court',
+                    style: HiCoachText.label.copyWith(color: c.ink),
+                  ),
+                  HcSegmentedControl(
+                    segments: [const HcSegment('You'), HcSegment(_student)],
+                    selectedIndex: _courtBooker == CourtBooker.student ? 1 : 0,
+                    onChanged: (i) => setState(
+                      () => _courtBooker = i == 0
+                          ? CourtBooker.coach
+                          : CourtBooker.student,
+                    ),
+                  ),
+                ],
+              ),
+              HcTextField(
+                label: 'Note for $_student',
+                controller: _forStudent,
+                maxLength: 300,
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              HcTextField(
+                label: 'Your private note',
+                controller: _private,
+                maxLength: 300,
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: HiCoachText.label.copyWith(color: c.danger),
+                ),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Saving…' : 'Save'),
+              ),
+              TextButton(
+                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                child: Text(
+                  'Go back',
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

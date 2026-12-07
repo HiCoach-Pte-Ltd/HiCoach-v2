@@ -89,10 +89,7 @@ void main() {
     expect(find.text('No completed lessons yet'), findsNothing);
     await t.tap(find.widgetWithText(TextButton, 'Send a lesson link'));
     await t.pumpAndSettle();
-    expect(
-      find.text('Lesson links are coming in a later update.'),
-      findsOneWidget,
-    );
+    expect(find.text('Send lesson link'), findsOneWidget); // New lesson
   });
 
   testPhone('no cancellations is good news with no action', (t) async {
