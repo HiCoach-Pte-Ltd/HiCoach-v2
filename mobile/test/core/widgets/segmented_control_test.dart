@@ -1,7 +1,8 @@
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/semantics.dart' show SemanticsRole;
-import 'package:flutter/widgets.dart' show Container, ValueKey;
+import 'package:flutter/widgets.dart'
+    show Container, EdgeInsets, Padding, Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/segmented_control.dart';
 
@@ -89,6 +90,41 @@ void main() {
     );
     expect(size.width, greaterThanOrEqualTo(20));
     expect(size.height, greaterThanOrEqualTo(20));
+  });
+
+  // On a phone the count pill was as wide as the segment and "Completed" broke
+  // mid-word ("Complete" / "d"), seen on a 411px-wide emulator on 7 Dec 2026.
+  testWidgets('on a phone the count stays a pill and labels stay whole', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.625;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      wrap(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: HcSegmentedControl(
+            segments: const [
+              HcSegment('Requests', count: 3),
+              HcSegment('Upcoming'),
+              HcSegment('Completed'),
+              HcSegment('Cancelled'),
+            ],
+            selectedIndex: 1,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    final pill = find
+        .ancestor(of: find.text('3'), matching: find.byType(Container))
+        .first;
+    expect(t.getSize(pill).width, lessThan(40));
+    final line = t.getSize(find.text('Upcoming')).height;
+    for (final label in ['Requests', 'Completed', 'Cancelled']) {
+      expect(t.getSize(find.text(label)).height, line, reason: label);
+    }
   });
 
   testWidgets('2 to 4 segments only', (t) {
