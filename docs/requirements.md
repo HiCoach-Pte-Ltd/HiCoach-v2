@@ -172,7 +172,7 @@ Every change to a confirmed lesson updates both the coach's and the student's Go
 7. Credits are reserved at booking; the card is checked at booking and any part credits don't cover is held 6 days before the lesson. If the hold fails, the lesson is cancelled immediately. The lesson counts as completed at its end time and is charged then (Decided; see Charging and credits).
 8. The coach is paid out (see Payouts and earnings).
 
-Class title and notes (Decided): students and coaches can both give a class a custom title in place of the default, and the title shows in calendar events. Each class has three notes: the coach's private note, a coach note the student can see, and a student note the coach can see.
+Class title and notes (Decided): students and coaches can both give a class a custom title in place of the default, and the title shows in calendar events. Each class has three notes: the coach's private note, a coach note the student can see, and a student note the coach can see. A lesson with no coach note of its own yet shows the note from the student's previous lesson, labelled as a previous note (Decided, 8 Dec 2026; see Coach Home, lesson cards and earnings data, 8 Dec 2026).
 
 Unanswered and short-notice bookings:
 
@@ -347,7 +347,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - A weather cancellation gives back the lesson's length in credit (a 90-minute lesson gives 1 h 30 min of credit), not always 1 credit.
 - A coach can waive a late cancellation, or the charge for any cancellation where the student is still charged, until 2 weeks after the lesson's end time.
 - A waiver can be partial (Decided, 6 Dec 2026; steps and changes refined the same day): the coach chooses how much to give back, in steps of 5 minutes of the lesson (1/12 of a credit). What is given back goes to the student as credit with that coach. The total the student gets back for a lesson (credit the rules already give back, plus every waiver) can never be more than the lesson's length. So a late cancellation, or "the student asked" inside the window, can be waived up to the whole lesson; a weather cancellation already gives the whole lesson back and has nothing left to waive; "the student asked" before the window is not charged since 7 Dec 2026, so it has nothing to waive either; weather stopping a lesson can be waived up to the time played. The coach can waive again, or change the amount given back, until 2 weeks after the lesson's end.
-- Weather, not rain (Decided, 6 Dec 2026): the app says "weather", never "rain", because haze and the like stop lessons too. A cancellation for it is a "weather cancellation"; during a lesson the coach or student reports weather ("Report weather", "Weather stopped play at 9:20 am").
+- Weather, not rain (Decided, 6 Dec 2026): the app says "weather", never "rain", because haze and the like stop lessons too. A cancellation for it is a "weather cancellation"; during a lesson the coach or student reports weather ("Report weather", "Weather stopped play at 9:20 am"). The lesson card's forecast and rain check are the exception: they may say "rain" (Decided, 8 Dec 2026).
 - Amounts of credit are shown in hours and minutes (Decided, 6 Dec 2026): "1 h of credit", "1 h 30 min of credit", "35 min of credit", never as decimal credits ("1.5 credits", "0.58 credit") or "credit hours". One credit is 1 hour.
 - Skipping a future series week (Decided, 6 Dec 2026): from a series, the coach can skip any future week, including weeks more than 4 weeks ahead whose lesson isn't created yet. It is a skipped week like any other: the student is told and can pick another time for that week. This is how a coach frees a held time for a lesson link.
 - During a "From this lesson until…" period the series holds its new time, and its usual time is free for others; after the period it holds the usual time again (Decided, 6 Dec 2026).
@@ -365,6 +365,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - Time played is rounded up to the next step each coach sets: 15, 20 or 30 minutes, or an hour. The default is 15 minutes (Decided). This replaces the earlier half-hour rule. Or the coach chooses "Whole lesson": the whole lesson counts as played however early weather stops it, so no credit comes back (Decided, 7 Dec 2026).
 - Example with the default: a 1pm to 3pm lesson stopped by weather at 1:20pm counts 30 minutes played; the student is credited 1 h 30 min.
 - Weather stops are counted month by month in coach insights (Decided).
+- The coach's lesson card shows the chance of rain, and whether rain fell at the lesson's place in the hour before it starts, with a button to ask the student about the conditions (Decided, 8 Dec 2026; see Coach Home, lesson cards and earnings data, 8 Dec 2026).
 - Weather reports by the coach, with the credit for time not played worked out automatically, are built with the coach journeys (slice 2, 6 Dec 2026); student reports and the coach's approval come with the student side.
 
 ### Reports and contests
@@ -470,6 +471,8 @@ Shows each coach, month by month (Decided):
 
 Also shown (Decided): upcoming earnings from confirmed lessons, student no-shows, how fast the coach answers booking requests, and profile views (total and unique), which was decided in Feb 2026.
 
+Earnings dashboard (Decided, 8 Dec 2026): monthly averages, earnings lost to weather and other reasons, and the coach's top students by cancellation rate, revenue, time taken to finish packages and distance travelled. See Coach Home, lesson cards and earnings data, 8 Dec 2026.
+
 Holiday outlook (Decided, 5 Dec 2026): a calendar that shows the coach when their students will be away, so they can plan, for example by taking their own holiday in a quiet week.
 
 - Each day and week is shaded by how many of the coach's students are on holiday and how much income that takes away: the darker the shade, the more students and money away.
@@ -495,6 +498,7 @@ Holiday outlook (Decided, 5 Dec 2026): a calendar that shows the coach when thei
 - Home's money figure (Decided, 6 Dec 2026; replaces the "This week" figure decided on 5 Dec): Home shows the coach's earnings for the current month, after HiCoach's fee, which is what the coach actually receives. Charges the coach keeps count, including a late cancellation, waived or not. The figure comes from the backend; the app never adds it up. Details (Decided, 6 Dec 2026):
   - Home shows two month figures. "Earned so far": everything that reached the coach's wallet this calendar month (Singapore), by the date it was earned: lesson and cancellation charges after the fee, plus package money as it is earned (an upfront package when bought, a per-lesson package as each credit is used). "More booked": confirmed lessons later this month that are not charged yet, at their expected payout: reserved credits at their per-credit value, and the rest as a card payment minus the fee. Until credits exist, every booked lesson counts as a card payment.
   - There is no weekly figure on Home.
+  - More earnings detail, like a dashboard (Decided, 8 Dec 2026): see Coach Home, lesson cards and earnings data, 8 Dec 2026. Home's money card opens it, and Home also shows a few figures about the coach's students (Decided, 8 Dec 2026).
   - Home keeps the best-month milestone ("December so far … of your best month"): it compares "earned so far" with the best earlier calendar month's earnings, both after the fee.
   - Wording on Home (Decided, 6 Dec 2026, Joshua asked for "month-to-date earnings and expected" money): the "earned so far" figure is labelled "Month to date"; "more booked" is a line under it, "S$762.80 expected from booked lessons", hidden at S$0; the milestone reads "December to date" and "S$1,601.88 of your best month, S$4,689.84". The app does not say "payout" here, because a payout is the Sunday transfer to the coach's bank.
   - Fee rounding (Decided, 6 Dec 2026; replaces "rounded down" so HiCoach's revenue is never below what the rate predicts): HiCoach's fee on each payment is rounded up to the cent. Example: a 90-minute lesson at S$65 an hour costs S$97.50; 3.4% of that is S$3.315, so the fee is S$3.32 + S$1 = S$4.32 and the coach receives S$93.18. At the S$1.04 minimum charge the fee is S$1.04 (S$0.04 rounded up + S$1), so the coach receives S$0.
@@ -637,6 +641,99 @@ Group lessons are bookable, not only a tag on a coach's profile, and v2 has them
 
 Open, to be designed with Joshua before any of it is planned: the price per student and the choices a coach has for a class that isn't full; what a subscription includes (every class, or a number of classes) and what happens to classes not taken; how a subscription is charged each month, and HiCoach's fee on it; cancelling, weather and no-shows for one student and for the whole class, when there are no credits to give back; a waiting list; parents booking for children; and whether a class repeats weekly like a series.
 
+### Coach Home, lesson cards and earnings data, 8 Dec 2026
+
+Joshua's feedback on the coach's Home and lesson screens. What he asked for is marked Decided. The details Claude filled in are marked Recommended and wait for his yes. What is still open is in Open decisions (16 and 19). His answers of the same day are built in.
+
+Notes from the last lesson:
+
+- A lesson with no note of its own yet shows the note from the student's previous lesson, and says so: "Your previous note" for the coach's private note and "Previous note for Marcus" for the note the student sees. Once the coach changes a note on this lesson, it is labelled "Your private note" or "Note for Marcus" (Decided, 8 Dec 2026).
+- Which lesson is "previous" (Recommended): the latest earlier lesson with the same student, coach and sport that has that note. Each of the two notes is looked up on its own, so a lesson can show its own private note and a previous note for the student.
+- The label carries the date of the lesson the note came from (Recommended): "Your previous note · 5 Dec".
+- Changing it (Recommended): "Edit details" opens with the previous note filled in. It becomes this lesson's note only when the coach changes its text; saving another field, such as the title, leaves it a previous note.
+- The student's side (Recommended): the student sees the note for them the same way, marked as the note from their last lesson, until the coach writes a new one.
+
+Weather on the lesson card:
+
+- The card shows the chance of rain for the lesson's time (Decided, 8 Dec 2026). For now it is NEA's forecast in words, such as "Thundery showers forecast", not a percentage (Decided, 8 Dec 2026).
+- The card shows whether rain fell at the lesson's place in the hour before the lesson starts. When it did, a button sends the student a ready-made message asking whether the conditions are all right and whether the lesson is still on (Decided, 8 Dec 2026).
+- When each shows (Recommended): the forecast on lessons starting within the next 24 hours, which is as far as NEA's forecast by area and region reaches; the rain check from 1 hour before the start until the lesson starts, for example "Rain near Farrer Park Tennis Centre in the last hour" with the button "Ask Marcus about the court".
+- The message (Recommended): the coach sees it before it goes and can change it. It is sent in the chat with that student: "Hi Marcus, it has rained near Farrer Park Tennis Centre in the last hour. How does the court look? Is our 9:00 am lesson still on?"
+- The button only sends the message (Recommended). It doesn't cancel the lesson or report weather; those stay as they are (see Weather).
+- What it needs: the lesson's place picked from Google Maps, so it has a map position (the Maps piece of Coach set-up); the chat (slice 10); and NEA's weather data.
+- Wording (Decided, 8 Dec 2026): the forecast and the rain check may say "rain", because they are about rain itself. Cancellations and reports keep "weather" (Decided, 6 Dec 2026).
+- The weather source (Decided, 8 Dec 2026): NEA's free data, with the forecast in words, for now. Joshua asked whether a free source gives percentages and what Google's would cost; the answers are below, and adding a percentage later is his call. What was found that day:
+  - NEA's open data on data.gov.sg is free, and its feeds were read on 8 Dec 2026 and were up to date. The licence on each dataset's page is still to be read before launch.
+  - Rain readings: 91 weather stations across Singapore, each giving the rain that fell in the last 5 minutes ([data.gov.sg rainfall](https://data.gov.sg/datasets/d_6580738cdd7db79374ed3152159fbd69/view)). The rain check uses the stations nearest the lesson's place (Recommended: any rain in the last hour at a station within 2 km, or at the nearest station when none is that close).
+  - Forecasts: a 2-hour forecast for each of 47 areas, updated every 30 minutes, and a 24-hour forecast for the north, south, east, west and centre in blocks of about 6 hours. Both give words ("Thundery Showers", "Partly Cloudy"), never a percentage. A lesson starting within 2 hours uses its area's forecast; a later one uses its region's forecast for that part of the day.
+  - Other sources that give a chance of rain as a percentage for Singapore, tried or read on 8 Dec 2026:
+    - Google's Weather API, on the same Google Maps Platform account as the Maps key: an hourly forecast with a percentage, up to 240 hours ahead for any map position ([Google Weather API](https://developers.google.com/maps/documentation/weather/hourly-forecast)). The first 10,000 requests a month are free; after that US$0.15 for each 1,000 requests up to 100,000 a month, and US$0.12 for each 1,000 from there to 500,000 ([Google's price list](https://developers.google.com/maps/billing-and-pricing/pricing)).
+    - OpenWeather: a percentage, with 1,000 requests a day free and a card on file for anything above that ([OpenWeather prices](https://openweathermap.org/price)). Whether its free allowance may be used in a paid product is still to confirm.
+    - Open-Meteo: a percentage for Singapore, but free only for non-commercial use; HiCoach would need its paid plan ([Open-Meteo prices](https://open-meteo.com/en/pricing)).
+    - Norway's weather service (MET Norway): free for commercial use, but for Singapore it gives the amount of rain, not a percentage ([MET Norway's terms](https://docs.api.met.no/doc/FAQ)).
+  - What Google would cost (a forecast, not a quote). The backend would ask once for each lesson place and reuse the answer, so the cost follows the number of places with lessons, not the number of coaches. Whether Google's terms allow reusing an answer for a few hours is still to confirm.
+    - Singapore split into about 40 squares of 5 km, each refreshed every 3 hours: about 9,600 requests a month, inside the free 10,000. Cost: nothing.
+    - 100 lesson places a day, each refreshed every hour: about 72,000 requests a month. Cost: about US$9.30 a month.
+    - 500 lesson places a day, each refreshed every hour: about 360,000 requests a month. Cost: about US$44.70 a month.
+  - A caution on any percentage (Recommended): Singapore's rain is mostly sudden local showers, which worldwide forecasts place less well than NEA does. If a percentage is added, NEA's words stay beside it.
+
+Money on the lesson card:
+
+- A lesson paid by card shows the amount, so the coach sees at a glance what they will earn (Decided, 8 Dec 2026). Recommended: the price and what the coach receives after HiCoach's fee, "S$80 on Marcus's card · you receive S$76.28".
+- A lesson paid from a package shows which part of the package it is and how much is left, presented to motivate the coach: the tenth lesson of ten should feel like a finish line (Decided, 8 Dec 2026).
+- How it is presented (Recommended, with the earlier lessons added after Joshua asked about them on 8 Dec 2026). Every lesson of a package shows a progress bar of the package, filled up to and including this lesson. The line under the bar changes as the package goes on. People are moved most by the smaller number, what is done at the start and what is left near the end, so the line always names that one. It counts hours because one credit is one hour and lessons differ in length. For a 10-hour package:
+  - The first lesson: "First lesson of Marcus's 10-hour package".
+  - The first half: "After this lesson: 3 of 10 hours done".
+  - The lesson that reaches the middle: "Halfway through Marcus's package after this lesson".
+  - The second half: "3 hours left after this lesson".
+  - With 2 hours or less left after this lesson: the same line, with "A good time to offer Marcus the next package" and a button that sends a package link.
+  - The last lesson: "Last lesson of Marcus's 10-hour package", with the same button.
+  - A "Paid per lesson" package also shows what this lesson puts in the wallet, "S$96.50 to your wallet"; a "Paid upfront" package says "Paid upfront".
+  - For a coach finishing their first package: "Finishing this package unlocks Paid upfront" (see Package money).
+  - A lesson paid with credit that came from no package, such as credit given back for a card-paid lesson that weather cancelled, says "Paid with 1 h of credit".
+- Built with packages and credits (slice 5).
+
+Earnings dashboard:
+
+- The coach's earnings need more detail, like a dashboard (Decided, 8 Dec 2026). It shows:
+  - Monthly averages.
+  - Earnings lost to weather and to other reasons, as a graph of the breakdown, with the details behind it.
+  - The coach's top students by cancellation rate, by revenue contribution, by time taken to finish packages, and by distance travelled to their lessons.
+- Time periods (Decided, 8 Dec 2026): the coach can move through different periods to see how each one went. Recommended: arrows step back and forward a month at a time, and the coach can also choose the last 3 months, the last 12 months, all time, or any calendar year since their first lesson (2026, 2027 and so on; Decided, 8 Dec 2026). Every graph and list on the dashboard follows the period chosen.
+- Graphs wherever possible (Decided, 8 Dec 2026): figures are drawn, not only listed. Joshua's example: top students by earnings as a ranked bar graph, or a pie chart to see how earnings are spread. Recommended: ranked bars for each top-students list; a ring chart of the share of earnings, showing the top 5 students and "everyone else"; a line of each month's earnings against the average. Every graph also shows its figures in words and numbers, so nothing depends on colour alone.
+- Where it lives (Decided, 8 Dec 2026): Home keeps its short money card (see Payouts and earnings), and tapping it opens "Earnings", the dashboard, which sits with Coach insights. It must be clear that the card can be tapped to see more.
+  - Recommended: the card gains one line, the monthly average, and ends with a link in words, "See your earnings and insights", with an arrow. The whole card is the button.
+  - On a computer, where there is room, Home shows the dashboard's two main graphs beside the day's lessons (Recommended).
+- Basic figures on Home (Decided, 8 Dec 2026): Home itself shows a few figures, and the ones about students and rankings come first. Recommended: a "Your students" card under the money card, with:
+  - The top 3 students by earnings this month, as small ranked bars with each student's amount.
+  - Up to two lines the coach can act on, shown only when they apply: "2 packages about to finish" and "3 students haven't booked in 30 days".
+  - Tapping the card opens the students part of "Earnings", with the full rankings.
+- Monthly averages (Recommended): the coach's average earnings a month, after HiCoach's fee, over the last 3 and the last 12 full calendar months, with this month shown against it. Months before the coach's first lesson are left out. Hours taught and lessons given get the same averages.
+- What a lost lesson is worth (Decided, 8 Dec 2026):
+  - Paid by card: what the coach would have received for it, after the fee.
+  - Paid with package credit: the package's price minus the fee, divided by the hours in the package, for each hour of the lesson. This is the same value per credit as in Package money: a S$1,000 package of 10 hours is worth S$96.50 an hour, so a lost 90-minute lesson counts as S$144.75.
+  - Paid with credit given back for an earlier card-paid lesson (Recommended): the hourly amount the coach received for that earlier lesson.
+- The reasons in the breakdown (Recommended): weather (a weather cancellation, or the time not played when weather stops a lesson); the student cancelled in time; a student's holiday; the coach cancelled, including the coach's own holiday; the card hold failed; and a late cancellation the coach waived. A late cancellation or a no-show that is charged is not a loss.
+- Weather counts as a loss even though the coach is paid for a card-paid lesson that weather cancels (Recommended): the student gets the time back as credit, so the coach teaches that time again for no new money.
+- Each lost lesson counts once, at its own value, even when someone else later books the freed time (Recommended).
+- The graph (Recommended): one bar for each of the last 12 months, split by reason in colour, with the month's total. Tapping a month lists its lost lessons: the date, the student, the reason and the amount.
+- Top students (Recommended details): ranked bars the coach can switch between the four measures, over the period chosen.
+  - Cancellation rate: the share of the student's booked lessons that the student cancelled, with late cancellations counted separately ("3 of 20 cancelled, 1 late"). Weather doesn't count against the student. A student needs 5 booked lessons to be ranked.
+  - Revenue contribution: what the coach earned from the student after the fee, and its share of the coach's total ("S$1,240 · 18%").
+  - Time taken to finish packages: the days from buying a package to using its last credit, averaged over the student's finished packages, and the pace of the current one ("6 of 10 hours in 5 weeks").
+  - Distance travelled (Decided, 8 Dec 2026): the travel distance to each of the student's lessons from the coach's previous lesson. A lesson that starts more than 1 hour after the previous one ended is measured from where the coach's trips start (the Coach set-up setting), and so is the first lesson of a day. Only trips to lessons count; the trip home after the last lesson does not. Recommended: the distance is the same Google Maps travel distance used for distance surcharges, worked out once when the lesson ends and kept.
+- More on the dashboard (Decided, 8 Dec 2026: Joshua accepted all eight of Claude's suggestions; the details are Recommended):
+  - Real hourly earnings: what the coach earned divided by the hours taught plus the travel time, for each student and each place, so the coach sees which lessons are worth the trip. Travel time is Google Maps' time for the same trips the distances use.
+  - Packages about to finish: students with 2 hours or less left, each with a button to send a package link; and how many finished packages were followed by a new one within 30 days.
+  - Credits expiring soon: students whose credits run out in the next 30 days, each with the date and a button that opens the chat.
+  - Busy and empty hours: a grid of the week, each open hour shaded by how often it was booked in the period.
+  - Next month's forecast: the earnings expected from recurring lessons and lessons already booked, minus the lessons students' known holidays will cancel.
+  - Weather patterns: the lessons and earnings lost to weather by time of day and by month.
+  - New and returning students: how many of each a month, and how many profile views turned into requests and then into bookings.
+  - Yearly income statement: a download of the calendar year's earnings after the fee, month by month, for the coach's tax filing, as a PDF and as a spreadsheet file.
+- The figures come from the backend; the app never works them out.
+- What it needs: real charges (slice 4), packages and credits (slice 5), and lesson places from Google Maps for the distances. It is built with Coach insights (slice 12).
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
@@ -721,7 +818,7 @@ Finding the Android key, step by step:
 
 ## Open decisions
 
-Updated 7 Dec 2026. Each item is Joshua's to decide; the slice that builds it can't be planned until it is.
+Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it can't be planned until it is.
 
 | # | Item | Where |
 | --- | --- | --- |
@@ -739,3 +836,8 @@ Updated 7 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 12 | The data retention schedule is a draft for Joshua to confirm with HiCoach's accountant or lawyer | `docs/data-retention.md` |
 | 13 | Airwallex to confirm in writing: HiCoach's own merchant account may take payments for lessons given by independent coaches, and coach payouts can go through the payout API or as a batch | Payouts and earnings |
 | 14 | Lawyer, before the payments slice is built: HiCoach as the coaches' agent or as the seller, what the terms must say, whether HiCoach may keep interest on money waiting for payout; accountant on GST | Payouts and earnings |
+| 15 | Answered 8 Dec 2026: the lesson card's forecast and rain check may say "rain"; cancellations and reports keep "weather" | Coach Home, lesson cards and earnings data, 8 Dec 2026 |
+| 16 | Answered 8 Dec 2026 for now: NEA's free data, with the forecast in words. Still Joshua's call: whether to add a percentage later, from Google's Weather API or another source (costs in the section). Still to do: read the licence on each NEA dataset's page | Coach Home, lesson cards and earnings data, 8 Dec 2026 |
+| 17 | Answered 8 Dec 2026: Home's money card opens "Earnings" and must show clearly that it can be tapped; Home also shows a few figures, students and rankings first | Coach Home, lesson cards and earnings data, 8 Dec 2026 |
+| 18 | Answered 8 Dec 2026: only trips to lessons count as distance travelled, not the trip home; a lesson more than 1 hour after the previous one is measured from where the coach's trips start | Coach Home, lesson cards and earnings data, 8 Dec 2026 |
+| 19 | Joshua's yes or changes to the Recommended details of the 8 Dec feedback that he has not answered: which lesson a previous note comes from, the lesson card's money wording, the lines on a package lesson, and what Home's "Your students" card shows | Coach Home, lesson cards and earnings data, 8 Dec 2026 |
