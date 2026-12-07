@@ -67,6 +67,8 @@ void main() {
       },
     );
     await openRequests(t, app);
+    // Home read the requests too, then Schedule read them once.
+    final reads = app.requestsTo('GET', '/api/v1/coach/requests').length;
     expect(semantic('Schedule, 4 requests waiting'), findsOneWidget);
     await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
     await t.pumpAndSettle();
@@ -82,7 +84,7 @@ void main() {
     expect(semantic('Schedule, 2 requests waiting'), findsOneWidget);
     expect(semantic('Requests, 2'), findsOneWidget);
     // The list came from the answer, not from another GET.
-    expect(app.requestsTo('GET', '/api/v1/coach/requests'), hasLength(1));
+    expect(app.requestsTo('GET', '/api/v1/coach/requests'), hasLength(reads));
     // The Upcoming tab is read again so it shows the new lesson.
     expect(scheduleLoads, 2);
     handle.dispose();
@@ -334,10 +336,14 @@ void main() {
       answerReply: (_) => errorReply(409, 'held_by_series'),
     );
     await openRequests(t, app);
+    final reads = app.requestsTo('GET', '/api/v1/coach/requests').length;
     await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
     await t.pumpAndSettle();
     expect(find.text('test message for held_by_series'), findsOneWidget);
-    expect(app.requestsTo('GET', '/api/v1/coach/requests'), hasLength(2));
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/requests'),
+      hasLength(reads + 1),
+    );
     expect(find.text('James Wu'), findsOneWidget);
     // The buttons work again.
     for (final b in t.widgetList<OutlinedButton>(find.byType(OutlinedButton))) {

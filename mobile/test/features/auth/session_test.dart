@@ -147,6 +147,11 @@ void main() {
         '/api/v1/me' => jsonReply(200, {'user': userJson()}),
         // Home loads fine; the call under test is the one that gets a 401.
         '/api/v1/coach/home' => jsonReply(200, readExample('coach_home')),
+        // Home also shows the requests waiting.
+        '/api/v1/coach/requests' => jsonReply(
+          200,
+          readExample('coach_requests'),
+        ),
         _ => errorReply(401, 'unauthorized'),
       },
     );

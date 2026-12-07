@@ -174,7 +174,7 @@ void main() {
     expect(find.text('Sarah Koh'), findsOneWidget);
     expect(find.text('Alex Tan'), findsNothing); // the fourth, on Requests
     expect(find.text('Decline'), findsNWidgets(2));
-    expect(find.text('Accept every Wednesday'), findsOneWidget);
+    expect(find.text('Accept every Wed'), findsOneWidget);
 
     await t.tap(find.text('Accept'));
     await t.pumpAndSettle();
