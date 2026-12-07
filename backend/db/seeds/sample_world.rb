@@ -46,7 +46,7 @@ module SampleWorld
   CREDIT_MINUTES = 60
 
   def self.load!(anchor_saturday:, coach_password: nil)
-    raise "The sample world is development data and must never be loaded in production." if Rails.env.production?
+    raise "The sample world is development data and must never be loaded in production." unless allowed_here?
 
     anchor = anchor_saturday.to_date
     raise ArgumentError, "anchor_saturday must be a Saturday, got #{anchor.iso8601}" unless anchor.saturday?
@@ -55,6 +55,12 @@ module SampleWorld
       clear!
       Loader.new(weeks: (anchor - DESIGN_SATURDAY).to_i / 7, coach_password: coach_password).run
     end
+  end
+
+  # Never on the live server. The test server (staging) runs in production mode with HICOACH_STAGING=1 and
+  # holds only made-up people, so the sample week may go there.
+  def self.allowed_here?
+    !Rails.env.production? || ENV["HICOACH_STAGING"] == "1"
   end
 
   # Removes the sample coach's world and the sample people, so loading twice never doubles anything.

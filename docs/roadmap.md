@@ -23,23 +23,30 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except the i
 | Forgotten password | Built on the branch `claude/affectionate-lovelace-kwxnkb`, not merged |
 | Slice 2: coach journeys, backend and app screens (all 22 tasks) | Merged on 7 Dec (pull requests #30 and #29). Nobody has tapped through it on a phone yet |
 | Joshua's 7 Dec answers, built into slice 2 | Merged on 7 Dec (pull request #32; slice 2 handover, section 11). Nobody has tapped through it on a phone yet |
+| Removing or changing a coach holiday | Merged (pull request #36) |
+| Coach app in the browser, with a layout for computers | Merged (pull requests #37 and #39) |
+| Staging and coach.hicoach.app | Written (`.github/workflows/staging.yml`, `docs/deploy/staging.md`); waits for Joshua's one-time setup |
 | Everything below slice 2 | Not planned |
 
 ## Next, in order (Decided 7 Dec 2026)
 
 1. **Build Joshua's 7 Dec answers into slice 2's code.** Done and merged on 7 Dec (pull request
    #32; the list is under Slice 2 below; what
-   was built is in the slice 2 handover, section 11). Still to build from that day: editing or
-   removing a coach holiday, and a reschedule request that offers several times. Slice 2's wording
+   was built is in the slice 2 handover, section 11). Editing or removing a coach holiday is merged
+   too (pull request #36). Still to build from that day: a reschedule request that offers several
+   times. Slice 2's wording
    list (slice 2 handover, sections 6.2 and 11.3) waits until Joshua can see the screens on a phone.
 2. **A staging backend on Cloud Run and a Codemagic test build**, so Joshua can use slice 2 on a
-   phone. It also proves the deploy path, the sign-in settings and the iPhone build. Joshua supplies
+   phone. Decided 7 Dec 2026: the coach app is published at coach.hicoach.app against staging, as a
+   test site until cutover; the workflow is written and waits for the setup in `docs/deploy/staging.md`. It also proves the deploy path, the sign-in settings and the iPhone build. Joshua supplies
    the items in the slice 1 handover's section 8; the hosting choices are decided (spec, Decisions from the plan review).
 3. **A trial of the whole money loop in Airwallex's test environment**: one lesson link, the student's
    confirm page, the card check, a hold, a charge, the coach's earning, a payout. It is a trial to
    find out what Airwallex really does, not the payments slice. Joshua supplies Airwallex test keys
    (as a secret of the cloud environment, never in the repo or in chat).
-4. **Slice 3 onward**, below.
+4. **Slice 3 onward.** Joshua asked on 7 Dec 2026 for the whole coach side to be built, in this order
+   (Recommended by Claude, accepted the same day): slices 3, 6, 10, 4, 5, 8, 9, 12, then 14. Each
+   slice's questions are still answered in one sitting before it is built.
 
 Small things to do along the way:
 
@@ -170,7 +177,6 @@ check (spec, Cutover plan).
 
 ### After launch
 
-- Coach on a computer (Decided, 5 Dec 2026: a later stage; scope open).
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
 
 ## Things only Joshua can do, and when they are needed
@@ -180,7 +186,7 @@ check (spec, Cutover plan).
 | Confirm Airwallex's prices (open decision 2) | Before the payments slice is planned |
 | Airwallex test keys, in the cloud environment's secrets | The Airwallex trial |
 | The Codemagic settings, Apple Developer changes and backend secrets in the handover's section 8 | Staging and the test build |
-| A Google Cloud project for staging, and access for the deploy | Staging |
+| The one-time setup in `docs/deploy/staging.md` (Cloud Shell script, the coach site in Firebase, the DNS record for coach.hicoach.app, one GitHub variable) | Staging and coach.hicoach.app |
 | Start Google's verification for the Calendar permission | Slice 9, but it takes weeks |
 | Airwallex's written confirmation of the wallet setup, and the lawyer's review | Before launch |
 | Confirm the data retention draft with the accountant or lawyer | Slice 15 |

@@ -115,6 +115,18 @@ class SampleWorldTest < ActiveSupport::TestCase
     assert_equal 0, User.where(email: "priya@example.sg").where.not(id: users(:priya).id).count
   end
 
+  test "in production it may load only on the test server (HICOACH_STAGING=1)" do
+    old = ENV["HICOACH_STAGING"]
+    Rails.env.stub(:production?, true) do
+      ENV["HICOACH_STAGING"] = nil
+      assert_not SampleWorld.allowed_here?
+      ENV["HICOACH_STAGING"] = "1"
+      assert SampleWorld.allowed_here?
+    end
+  ensure
+    ENV["HICOACH_STAGING"] = old
+  end
+
   test "reloading leaves other development data alone" do
     other_user = User.create!(name: "Other Coach", email: "other.coach@dev.example", roles: %w[coach])
     other_coach = CoachProfile.create!(user: other_user, slug: "other-coach")

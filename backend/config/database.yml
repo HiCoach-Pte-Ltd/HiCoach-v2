@@ -90,6 +90,8 @@ production:
     database: hicoach_production
     username: hicoach
     password: <%= ENV["HICOACH_DATABASE_PASSWORD"] %>
+    # On Cloud Run, the Cloud SQL socket folder, /cloudsql/<project>:<region>:<instance>. Unset: this machine.
+    host: <%= ENV["DATABASE_HOST"] %>
   cache:
     <<: *primary_production
     database: hicoach_production_cache

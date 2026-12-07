@@ -1,0 +1,188 @@
+# =============================================================================
+# Staging: the test backend on Cloud Run, and the coach app at coach.hicoach.app
+# =============================================================================
+# Decided 7 Dec 2026: the coach app is published at coach.hicoach.app (Firebase Hosting, site
+# hicoach-coach in the hicoach-app project), connected to a test backend with made-up data. It is for
+# Joshua and testers only until cutover, when it switches to the live backend.
+#
+#   backend – on a push to main, or by hand: builds backend/Dockerfile, stores the image in Artifact
+#             Registry and deploys it to the Cloud Run service hicoach-backend-staging, which switches
+#             off when idle. Each start prepares the database (bin/docker-entrypoint). Then the Cloud
+#             Run job hicoach-staging-sample-week loads the sample week for daniel@example.sg when it
+#             isn't there yet; run this workflow by hand with "Reload the sample week" ticked to start
+#             it again from this week.
+#   coach-web – builds the coach app for the browser against that backend and publishes it: a push
+#             to main goes live on coach.hicoach.app; a pull request that changes the app gets its own
+#             preview address (pr-<number>, kept 7 days; the link is in the run's summary).
+#
+# Both sign in to Google Cloud with Workload Identity Federation, so no key is stored anywhere. Both
+# are skipped until the one-time setup in docs/deploy/staging.md is done (the repository variable
+# STAGING_DEPLOY_SERVICE_ACCOUNT is its last step).
+# =============================================================================
+
+name: Staging
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "mobile/**"
+      - ".github/workflows/staging.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/staging.yml"
+  workflow_dispatch:
+    inputs:
+      sample_week:
+        description: "Reload the sample week (starts daniel@example.sg's lessons again from this week)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PROJECT: hicoach-app
+  REGION: asia-southeast1
+  SERVICE: hicoach-backend-staging
+  SAMPLE_JOB: hicoach-staging-sample-week
+  IMAGE: asia-southeast1-docker.pkg.dev/hicoach-app/hicoach/backend
+  RUN_ACCOUNT: hicoach-staging-run@hicoach-app.iam.gserviceaccount.com
+  DATABASE_HOST: /cloudsql/hicoach-app:asia-southeast1:hicoach-staging
+  CLOUD_SQL: hicoach-app:asia-southeast1:hicoach-staging
+  # The pages allowed to call the test backend: the coach app, its Firebase address, and its previews.
+  CORS_ORIGINS: https://coach.hicoach.app,https://hicoach-coach.web.app,https://hicoach-coach--*.web.app
+
+jobs:
+  backend:
+    name: Deploy the test backend
+    if: vars.STAGING_DEPLOY_SERVICE_ACCOUNT != '' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write   # the short-lived token Google Cloud trades for deploy access
+    # Deploys never cancel each other half way; a newer one waits for the older one to finish.
+    concurrency:
+      group: staging-backend
+      cancel-in-progress: false
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Sign in to Google Cloud (no stored key)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.STAGING_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up the Google Cloud command line
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build the backend image and store it
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE:$GITHUB_SHA" backend
+          docker push "$IMAGE:$GITHUB_SHA"
+
+      # Rails runs without Thruster here: Cloud Run hands it the port in PORT. Jobs run inside the web
+      # server (SOLID_QUEUE_IN_PUMA), so they only move while the server is awake, which suits a test
+      # server that switches off when idle.
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE:$GITHUB_SHA" --args=./bin/rails,server \
+            --service-account "$RUN_ACCOUNT" --add-cloudsql-instances "$CLOUD_SQL" \
+            --allow-unauthenticated --min-instances 0 --max-instances 2 --memory 1Gi --cpu 1 \
+            --set-env-vars "^@^HICOACH_STAGING=1@SOLID_QUEUE_IN_PUMA=1@DATABASE_HOST=$DATABASE_HOST@CORS_ORIGINS=$CORS_ORIGINS" \
+            --set-secrets "HICOACH_DATABASE_PASSWORD=staging-database-password:latest,SECRET_KEY_BASE=staging-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=staging-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=staging-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=staging-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=staging-ar-key-derivation-salt:latest" \
+            --quiet
+          url=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
+          echo "Test backend: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Load the sample week (only when missing, unless asked to reload)
+        env:
+          ONLY_IF_MISSING: ${{ inputs.sample_week && '0' || '1' }}
+        run: |
+          gcloud run jobs deploy "$SAMPLE_JOB" --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE:$GITHUB_SHA" --command ./bin/rails --args staging:sample_week \
+            --service-account "$RUN_ACCOUNT" --set-cloudsql-instances "$CLOUD_SQL" \
+            --max-retries 0 --task-timeout 10m --memory 1Gi \
+            --set-env-vars "HICOACH_STAGING=1,DATABASE_HOST=$DATABASE_HOST,ONLY_IF_MISSING=$ONLY_IF_MISSING" \
+            --set-secrets "HICOACH_DATABASE_PASSWORD=staging-database-password:latest,SECRET_KEY_BASE=staging-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=staging-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=staging-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=staging-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=staging-ar-key-derivation-salt:latest,SAMPLE_COACH_PASSWORD=staging-sample-coach-password:latest" \
+            --execute-now --wait --quiet
+
+  coach-web:
+    name: Publish the coach app
+    needs: backend
+    # Runs after the backend deploys, or without it on a pull request. Pull requests from forks can't
+    # sign in to Google Cloud, so only branches of this repository publish.
+    if: >-
+      always() && vars.STAGING_DEPLOY_SERVICE_ACCOUNT != '' &&
+      (needs.backend.result == 'success' || needs.backend.result == 'skipped') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: staging-coach-web-${{ github.ref }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      # The website's deploy account: it may publish to Firebase Hosting and read Cloud Run.
+      - name: Sign in to Google Cloud (no stored key)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up the Google Cloud command line
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Find the test backend's address
+        id: api
+        run: |
+          url=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
+          test -n "$url" || { echo "::error::The test backend isn't deployed yet. Run this workflow on main first."; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Flutter (same version as codemagic.yaml)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      - name: Build the coach app for the browser
+        run: |
+          flutter pub get
+          flutter build web --release --dart-define=API_BASE_URL=${{ steps.api.outputs.url }}
+
+      - name: Set up Node.js for the Firebase CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Publish a preview of this pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          npx --yes firebase-tools@15.38.1 hosting:channel:deploy "pr-${{ github.event.number }}" \
+            --expires 7d --project "$PROJECT" --non-interactive --json > deploy.json
+          url=$(python3 -c "import json; r = json.load(open('deploy.json'))['result']; print(next(iter(r.values()))['url'])")
+          echo "Preview of the coach app for this pull request: $url" >> "$GITHUB_STEP_SUMMARY"
+          echo "Preview: $url"
+
+      - name: Publish live to coach.hicoach.app
+        if: github.event_name != 'pull_request'
+        run: |
+          npx --yes firebase-tools@15.38.1 deploy --only hosting --project "$PROJECT" --non-interactive
+          echo "Coach app published: https://coach.hicoach.app (also https://hicoach-coach.web.app)" >> "$GITHUB_STEP_SUMMARY"
