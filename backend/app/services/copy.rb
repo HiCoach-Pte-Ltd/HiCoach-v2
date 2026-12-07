@@ -24,6 +24,10 @@ module Copy
     "not_reschedulable" => "That lesson can't be rescheduled: it has started, or it isn't confirmed.",
     "reschedule_waiting" => "A reschedule is already waiting for an answer on this lesson.",
     "slot_not_offered" => "That time isn't free any more. Pick another time.",
+    "one_time_for_series" => "A change to a series offers one new time. To offer several, move this lesson only.",
+    # Answering a request that offers several times
+    "pick_a_time" => "Pick one of the times offered.",
+    "time_not_free" => "That time is no longer free. Pick another of the times offered.",
     "invalid_scope" => "That isn't one of the ways to reschedule this lesson.",
     # invalid_date, for the reschedule picker's date
     "picker_date" => "Pick a date the picker shows.",

@@ -122,7 +122,8 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     r = details(:alex_next_sunday)[:reschedule]
     assert_equal({ id: reschedule_requests(:alex_moves_sunday).id, requested_by: "student",
                    new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00",
-                   scope: "this_lesson", until_on: nil, skipped_dates: [], status: "waiting", answered_at: nil, lines: [] }, r)
+                   scope: "this_lesson", until_on: nil, skipped_dates: [], times: nil, status: "waiting", answered_at: nil,
+                   lines: [] }, r)
   end
 
   test "a coach request for one series lesson says the series stays" do

@@ -10,6 +10,8 @@ module Requests
   #   a waiting reschedule request lapsed (either side's; nobody answered it); the lesson stays as booked,
   #                               and the side that asked is told so (Notify reschedule_lapsed) with the
   #                               time they asked for (spec, 7 Dec 2026)
+  # A request offering several times lapses when the last of them can no longer be picked
+  # (RescheduleRequest#answer_by); it is looked at from its earliest time's deadline on.
   # A request lapses at its deadline exactly, the moment an answer is refused as too late. Each one
   # lapses in its own CoachLock and is checked again once locked, so a request answered at the same
   # moment is never lapsed. One that fails is reported and rolled back; the others still lapse.
@@ -94,7 +96,8 @@ module Requests
         lesson = request.lesson
         Notify.record(user: request.requested_by, kind: "reschedule_lapsed", lesson: lesson, series: lesson.recurring_series,
                       data: { starts_at: request.new_starts_at.in_time_zone.iso8601, ends_at: request.new_ends_at.in_time_zone.iso8601,
-                              lesson_starts_at: lesson.starts_at.in_time_zone.iso8601, scope: request.scope })
+                              lesson_starts_at: lesson.starts_at.in_time_zone.iso8601, scope: request.scope,
+                              times: (request.times.map { { starts_at: _1.starts_at.in_time_zone.iso8601, ends_at: _1.ends_at.in_time_zone.iso8601 } } if request.several_times?) }.compact)
         request
       end
     end

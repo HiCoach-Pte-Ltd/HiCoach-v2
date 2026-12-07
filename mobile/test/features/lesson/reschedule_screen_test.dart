@@ -279,16 +279,77 @@ void main() {
     expect(t.widget<IconButton>(arrow('Next week')).onPressed, isNotNull);
   });
 
-  testPhone('paging to another week clears the chosen time', (t) async {
+  testPhone('paging to another week keeps the times picked for this lesson', (
+    t,
+  ) async {
     await openPicker(t);
     await t.tap(find.text('9:00 am'));
     await t.pumpAndSettle();
     expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsOneWidget);
     await t.tap(find.byTooltip('Next week'));
     await t.pumpAndSettle();
-    expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsNothing);
-    expect(find.text('Pick a time'), findsOneWidget);
-    expect(find.text('Chosen'), findsNothing);
+    // Several times can be offered across weeks (decided 7 Dec 2026).
+    expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsOneWidget);
+  });
+
+  testPhone('the picker says several times can be offered', (t) async {
+    await openPicker(t);
+    expect(
+      find.text('Pick one time, or several for Lisa to choose from.'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('picking two times sends both for Lisa to choose from', (t) async {
+    final app = await openPicker(t, proposeReply: sentReply);
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('7:00 am'));
+    await t.pumpAndSettle();
+    expect(find.text('Chosen'), findsNWidgets(2));
+    expect(find.text('Send 2 times'), findsOneWidget);
+    expect(
+      find.text('Lisa picks one: Sun 13 Dec, 7:00 am · Sun 13 Dec, 9:00 am'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Send 2 times'));
+    await t.pumpAndSettle();
+    final post = app
+        .requestsTo(
+          'POST',
+          '/api/v1/coach/lessons/$lessonId/reschedule_requests',
+        )
+        .single;
+    expect(post.data, {
+      'times': ['2026-12-13T07:00:00+08:00', '2026-12-13T09:00:00+08:00'],
+      'scope': 'this_lesson',
+    });
+    expect(find.text('Request sent to Lisa'), findsOneWidget);
+  });
+
+  testPhone('tapping a picked time again takes it off', (t) async {
+    final app = await openPicker(t, proposeReply: sentReply);
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('7:00 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    expect(find.text('Chosen'), findsOneWidget);
+    expect(find.text('Send 2 times'), findsNothing);
+    expect(find.textContaining('Lisa picks one'), findsNothing);
+    await t.tap(find.text('Send Sun 13 Dec, 7:00 am to Lisa'));
+    await t.pumpAndSettle();
+    final post = app
+        .requestsTo(
+          'POST',
+          '/api/v1/coach/lessons/$lessonId/reschedule_requests',
+        )
+        .single;
+    expect(post.data, {
+      'starts_at': '2026-12-13T07:00:00+08:00',
+      'scope': 'this_lesson',
+    });
   });
 
   testPhone('button disabled while sending', (t) async {

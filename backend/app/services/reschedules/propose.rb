@@ -12,22 +12,30 @@ module Reschedules
   # a move must be a suggestion or a free time in the Monday-to-Sunday week of the week's new time
   # (Coach::TakenWeekOptions). Each week's choice is stored as a RescheduleRequestWeek.
   #
+  # Several times (decided 7 Dec 2026): for one lesson (scope this_lesson), the coach may offer more
+  # than one new time (times:); the student picks one. Each must be one the picker offers as free.
+  # There is no limit until the coach's settings have one (slice 6). A series change offers one time
+  # (one_time_for_series).
+  #
   # Refused: invalid_scope, not_reschedulable (not confirmed, or started), reschedule_waiting (a
   # request from either side already waits on the lesson, so a second call changes nothing; for a
   # series change, also a series change waiting on another lesson of the series; for one lesson, a
   # series change waiting whose weeks include it; both named), invalid_date (the
   # until date, or a week that isn't one the change covers, or a choice that is neither) and
-  # slot_not_offered (the new time, or a week's other time).
+  # slot_not_offered (the new time, or a week's other time, or one of several times), one_time_for_series.
   class Propose
     SCOPES = RescheduleRequest::SCOPES
     SERIES_SCOPES = Coach::SeriesChangeOptions::SCOPES
 
-    # starts_at: the new start (a Time, or nil when the app sent none it could read). until_on: a Date
-    # or nil. weeks: an Array of Hashes, as above (anything else is invalid_date).
-    def initialize(coach_profile, lesson, starts_at:, scope: "this_lesson", until_on: nil, weeks: [], now:)
+    # starts_at: the new start (a Time, or nil when the app sent none it could read). times: several new
+    # starts instead (Times, nil for any the app sent that couldn't be read); one is the same as
+    # starts_at. until_on: a Date or nil. weeks: an Array of Hashes, as above (anything else is
+    # invalid_date).
+    def initialize(coach_profile, lesson, starts_at: nil, times: nil, scope: "this_lesson", until_on: nil, weeks: [], now:)
       @coach = coach_profile
       @lesson = lesson
-      @starts_at = starts_at
+      @times = times.nil? ? [ starts_at ] : Array(times)
+      @starts_at = @times.compact.min
       @scope = scope.presence || "this_lesson"
       @until_on = @scope == "until" ? until_on : nil
       @weeks = weeks || []
@@ -37,6 +45,7 @@ module Reschedules
     # The waiting RescheduleRequest.
     def call
       refuse("invalid_scope") unless SCOPES.include?(@scope)
+      refuse("one_time_for_series") if series_change? && @times.size > 1
 
       CoachLock.with(@coach) do
         @lesson.reload
@@ -46,7 +55,10 @@ module Reschedules
         request = RescheduleRequest.create!(lesson: @lesson, requested_by: @coach.user, scope: @scope, status: "waiting",
                                             until_on: @until_on, new_starts_at: @starts_at, new_ends_at: ends_at, created_at: @now)
         @choices&.each { |usual, attributes| request.reschedule_request_weeks.create!(usual_starts_at: usual, **attributes) }
+        several = @times.size > 1
+        @times.sort.each { request.reschedule_request_times.create!(starts_at: _1, ends_at: _1 + length) } if several
         data = { starts_at: iso(@starts_at), ends_at: iso(ends_at) }
+        data[:times] = @times.sort.map { { starts_at: iso(_1), ends_at: iso(_1 + length) } } if several
         data.merge!(scope: @scope, until_on: @until_on&.iso8601) if series_change?
         Notify.record(user: @lesson.payer, kind: "reschedule_proposed", lesson: @lesson, series: @lesson.recurring_series, data: data)
         request
@@ -59,9 +71,15 @@ module Reschedules
 
     def iso(time) = Coach::LessonCard.iso(time)
 
+    def length = @lesson.duration_minutes.minutes
+
+    # Every time must be one the picker offers as free, and each is offered once.
     def check_one_lesson
       Coach::RescheduleOptions.refuse_unless_reschedulable!(@lesson, @now)
-      refuse("slot_not_offered") unless @starts_at && Coach::RescheduleOptions.offered?(@coach, @lesson, @starts_at, now: @now)
+      refuse("slot_not_offered") if @times.empty? || @times.any?(&:nil?) || @times.uniq.size != @times.size
+      @times.each do |time|
+        refuse("slot_not_offered") unless Coach::RescheduleOptions.offered?(@coach, @lesson, time, now: @now)
+      end
     end
 
     def check_series_change

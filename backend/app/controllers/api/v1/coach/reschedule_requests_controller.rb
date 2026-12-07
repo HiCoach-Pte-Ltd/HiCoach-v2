@@ -3,7 +3,8 @@ module Api
     module Coach
       # The coach accepts or declines a student's reschedule request. A request on another coach's
       # lesson, the coach's own proposal (the student answers that), or an id that is no request, is
-      # not found. A series change (until, all_later) is answered here too.
+      # not found. A series change (until, all_later) is answered here too. A request offering several
+      # times is accepted at the one picked: starts_at (ISO 8601).
       class RescheduleRequestsController < CoachController
         before_action :find_request
 
@@ -18,11 +19,19 @@ module Api
         private
 
         def answer(accept:)
-          service = ::Reschedules::Answer.new(@request, by: current_user, accept: accept, now: Time.current)
+          service = ::Reschedules::Answer.new(@request, by: current_user, accept: accept, now: Time.current, starts_at: picked_param)
           service.call
           render_requests_after_answer(service.declined_names)
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
+        end
+
+        # The time picked, or nil when none was sent or it can't be read (pick_a_time for several).
+        def picked_param
+          value = params[:starts_at]
+          Time.zone.iso8601(value) if value.is_a?(String)
+        rescue ArgumentError
+          nil
         end
 
         def find_request

@@ -436,11 +436,15 @@ class _Proposal extends StatelessWidget {
     final lines = reschedule.lines;
     final byCoach = reschedule.requestedBy == RescheduleBy.coach;
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
+    final times = reschedule.times;
+    final shown = times == null
+        ? [_range(reschedule.newStartsAt, reschedule.newEndsAt)]
+        : [for (final t in times) _range(t.startsAt, t.endsAt)];
     return Semantics(
       container: true,
-      label:
-          'New time ${_range(reschedule.newStartsAt, reschedule.newEndsAt)}, '
-          'waiting for $student',
+      label: times == null
+          ? 'New time ${shown.first}, waiting for $student'
+          : 'Times offered: ${shown.join('; ')}, waiting for $student',
       child: DecoratedBox(
         decoration: BoxDecoration(color: c.emerald50, borderRadius: radius),
         child: CustomPaint(
@@ -455,29 +459,31 @@ class _Proposal extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space8,
               children: [
-                HcEyebrow(
-                  byCoach
-                      ? 'New time you asked for'
-                      : 'New time $student asked for',
-                ),
-                Row(
-                  spacing: HiCoachShape.space8,
-                  children: [
-                    ExcludeSemantics(
-                      child: Icon(
-                        Icons.edit_calendar_outlined,
-                        size: 20,
-                        color: c.emerald700,
+                HcEyebrow(switch ((byCoach, times == null)) {
+                  (true, true) => 'New time you asked for',
+                  (false, true) => 'New time $student asked for',
+                  (true, false) => 'Times you offered',
+                  (false, false) => 'Times $student offered',
+                }),
+                for (final line in shown)
+                  Row(
+                    spacing: HiCoachShape.space8,
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          Icons.edit_calendar_outlined,
+                          size: 20,
+                          color: c.emerald700,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        _range(reschedule.newStartsAt, reschedule.newEndsAt),
-                        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                      Expanded(
+                        child: Text(
+                          line,
+                          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 for (var i = 0; i < lines.length; i++)
                   Text(
                     lines[i],

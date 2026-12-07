@@ -36,14 +36,19 @@ module Coach
     # occurrences: a series request's weeks (Series::Occurrences), or the weeks a series change would
     # give its series, limited to those it covers (Series::Occurrences.for_change); else nil.
     # change: what a series change changes ({scope, until_on, line}), else nil.
+    # times: a reschedule request's times when it offers several (RescheduleRequest::OfferedTime), else nil.
     Entry = Struct.new(:kind, :id, :made_at, :learner, :starts_at, :ends_at, :card, :note, :series, :occurrences, :change,
-                       keyword_init: true)
+                       :times, :request, keyword_init: true)
+
+    # Under a time that can't be picked any more (decided 7 Dec 2026).
+    NO_LONGER_FREE = "No longer free".freeze
 
     def initialize(coach_profile)
       @coach = coach_profile
     end
 
-    def call
+    def call(now: Time.current)
+      @now = now
       entries = (bookings + series_requests + reschedules).sort_by { [ _1.made_at, _1.card[:id] ] }
       { requests: entries.map { present(_1, entries) } }
     end
@@ -72,7 +77,7 @@ module Coach
 
     def reschedules
       self.class.waiting_reschedules(@coach)
-                       .includes(lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
+                       .includes(:reschedule_request_times, lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
                        .map do |request|
         lesson = request.lesson
         series_change = request.scope != "this_lesson"
@@ -80,7 +85,8 @@ module Coach
                   starts_at: request.new_starts_at, ends_at: request.new_ends_at, card: LessonCard.call(lesson),
                   note: request.student_note_for_coach, series: nil,
                   occurrences: (Series::Occurrences.for_change(request) if series_change),
-                  change: (change(request) if series_change))
+                  change: (change(request) if series_change),
+                  times: (request.times if request.several_times?), request: request)
       end
     end
 
@@ -102,7 +108,21 @@ module Coach
 
     def present(entry, all)
       { kind: entry.kind, id: entry.id, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
-        student_note: entry.note.presence, series: entry.series, change: entry.change, also_requested_by: also_requested_by(entry, all) }
+        student_note: entry.note.presence, series: entry.series, change: entry.change, times: times(entry),
+        also_requested_by: also_requested_by(entry, all) }
+    end
+
+    # The times a reschedule request offers when there are several, earliest first, each with whether it
+    # can still be picked; nil for any other request.
+    def times(entry)
+      return unless entry.times
+
+      lesson = entry.request.lesson
+      entry.times.map do |time|
+        free = Reschedules::Answer.free?(entry.request, time, lesson, now: @now)
+        { starts_at: LessonCard.iso(time.starts_at), ends_at: LessonCard.iso(time.ends_at), label: Copy.day_time(time.starts_at),
+          free: free, line: (NO_LONGER_FREE unless free) }
+      end
     end
 
     # The other learners with a request waiting for a time that overlaps this one by at least a minute.
@@ -119,10 +139,17 @@ module Coach
       if a.occurrences && b.occurrences
         return Series::Clash.first_shared_week(a.occurrences, b.occurrences, from: [ a.starts_at, b.starts_at ].min).present?
       end
-      return Overlap.overlaps?(a.starts_at, a.ends_at, b.starts_at, b.ends_at) if !(a.occurrences || b.occurrences) || a.change || b.change
+      return any_time_overlaps?(a, b) if !(a.occurrences || b.occurrences) || a.change || b.change
 
       week_at?(a, b) || week_at?(b, a)
     end
+
+    # Whether any time a wants overlaps any time b wants (a reschedule offering several wants each).
+    def any_time_overlaps?(a, b)
+      wanted(a).any? { |x| wanted(b).any? { |y| Overlap.overlaps?(x.starts_at, x.ends_at, y.starts_at, y.ends_at) } }
+    end
+
+    def wanted(entry) = entry.times || [ RescheduleRequest::OfferedTime.new(entry.starts_at, entry.ends_at) ]
 
     # Whether series request a has a week overlapping b's time.
     def week_at?(a, b)
