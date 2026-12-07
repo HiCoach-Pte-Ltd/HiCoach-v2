@@ -1,7 +1,8 @@
 module LessonLinks
   # What the coach fills in on New lesson (spec, "Payment links": the date, time, whether it repeats,
   # the place or leaving it to the student, who books the court, which student, a title and notes),
-  # read from the request and checked. Shared by Check and Create; raises Requests::Refused (422) on
+  # and the hourly rate: the coach's rate for the sport, or one the coach sets for this link only
+  # (Decided, 8 Dec 2026), read from the request and checked. Shared by Check and Create; raises Requests::Refused (422) on
   # anything that isn't allowed.
   class Form
     # A lesson link is 30 minutes to 3 hours, in 30-minute steps (plan ruling, 7 Dec 2026).
@@ -15,7 +16,7 @@ module LessonLinks
       def new? = learner.nil?
     end
 
-    attr_reader :coach, :sport, :starts_at, :duration_minutes, :repeats, :student, :place_chosen_by,
+    attr_reader :coach, :sport, :rate_cents, :starts_at, :duration_minutes, :repeats, :student, :place_chosen_by,
                 :location_name, :court_booker, :title, :note_for_student, :private_note
 
     # time_only: read only what checking a time needs (Check).
@@ -29,8 +30,9 @@ module LessonLinks
 
     def ends_at = starts_at + duration_minutes.minutes
 
-    def rate_cents
-      @coach.coach_sports.find_by!(sport: sport).hourly_rate_cents
+    # The coach's rate for the sport.
+    def usual_rate_cents
+      @usual_rate_cents ||= @coach.coach_sports.find_by!(sport: sport).hourly_rate_cents
     end
 
     def price_cents = Lesson.price_cents_for(rate_cents, duration_minutes)
@@ -39,6 +41,7 @@ module LessonLinks
 
     def read_time
       @sport = read_sport
+      @rate_cents = read_rate
       @starts_at = read_starts_at
       @duration_minutes = Integer(@params[:duration_minutes].to_s, exception: false)
       refuse("link_length") unless LENGTHS.include?(@duration_minutes)
@@ -51,11 +54,21 @@ module LessonLinks
       sports = @coach.sports.to_a
       sport = sports.one? && @params[:sport_id].blank? ? sports.first : sports.find { _1.id == @params[:sport_id].to_s }
       refuse("link_sport") unless sport
-      if @coach.coach_sports.find_by!(sport: sport).hourly_rate_cents.nil?
-        raise Requests::Refused.new("rate_needed", Copy.rate_needed(sport.name))
-      end
+      @sport = sport
+      raise Requests::Refused.new("rate_needed", Copy.rate_needed(sport.name)) if usual_rate_cents.nil?
 
       sport
+    end
+
+    # hourly_rate_cents, the rate for this link only (from S$1.04 to S$1,000, as a sport's rate), or
+    # the coach's rate when it isn't sent.
+    def read_rate
+      value = @params[:hourly_rate_cents]
+      return usual_rate_cents if value.blank?
+
+      cents = value.is_a?(Integer) ? value : Integer(value.to_s, 10, exception: false)
+      refuse("link_rate") unless cents && (Fees::MINIMUM_CHARGE_CENTS..CoachSport::MAX_RATE_CENTS).cover?(cents)
+      cents
     end
 
     # On the hour or half hour, and not yet started.

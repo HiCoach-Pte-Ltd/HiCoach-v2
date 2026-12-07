@@ -74,6 +74,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `sport_name` | Adding a sport by `name`: not 2 to 40 letters, numbers, spaces, hyphens, apostrophes or `&`, starting with a letter or number |
 | 422 | `sport_unknown` | Adding a sport by `sport_id`: no such sport |
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
+| 422 | `link_rate` | A lesson link (and its check): `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) |
 | 422 | `price_applies_to` | A new rate's `applies_to` isn't `new_bookings`, `all_series` or `some_series` |
 | 422 | `price_series` | `some_series` with no `series_ids`, or one that isn't the coach's running recurring class for that sport |
 | 422 | `rise_date` | A rise's `starts_on` sooner than the earliest day: "Pick a start from Sun 27 Dec, at least 14 days after your students are told." |
@@ -440,9 +441,9 @@ The coach's students, for New lesson's student picker. Query: `query` (optional;
 
 ### GET /api/v1/coach/lesson_links/check
 
-What New lesson shows about a time before the link is sent; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes`, `repeats` (`true` for a weekly series) and `sport_id` (only when the coach teaches more than one sport). Errors: `422 link_time`, `422 link_length`, `422 link_sport`.
+What New lesson shows about a time before the link is sent; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes`, `repeats` (`true` for a weekly series), `sport_id` (only when the coach teaches more than one sport) and `hourly_rate_cents` (only for a rate the coach sets for this link). Errors: `422 link_time`, `422 link_length`, `422 link_sport`, `422 link_rate`.
 
-`200` `{"refusal", "warnings", "price", "price_line"}`. `refusal` is `null`, or `{"code", "message"}` when the link can't be sent for this time: `time_taken` (a confirmed lesson), `held_by_series` or `on_holiday`, as Errors. Other links and requests waiting for the time don't stop it: whoever confirms first gets it. `warnings` don't stop it: "Outside your weekly hours.", "Your Google Calendar is busy then." and, for a series, one line per later week of its first 4 that is taken or on holiday, "Thu 24 Dec is taken, so that week is skipped." `price` is the lesson's price at the coach's rate for the sport ("S$80"), `price_line` "No travel fee for this place." (travel fees come with the place slice).
+`200` `{"refusal", "warnings", "price", "price_line", "hourly_rate_cents", "usual_hourly_rate_cents"}`. `refusal` is `null`, or `{"code", "message"}` when the link can't be sent for this time: `time_taken` (a confirmed lesson), `held_by_series` or `on_holiday`, as Errors. Other links and requests waiting for the time don't stop it: whoever confirms first gets it. `warnings` don't stop it: "Outside your weekly hours.", "Your Google Calendar is busy then." and, for a series, one line per later week of its first 4 that is taken or on holiday, "Thu 24 Dec is taken, so that week is skipped." `price` is the lesson's price at `hourly_rate_cents` ("S$80"), `price_line` "No travel fee for this place." (travel fees come with the place slice). `hourly_rate_cents` is the rate sent, or the coach's rate for the sport, `usual_hourly_rate_cents` (New lesson's rate box starts with it).
 
 ### POST /api/v1/coach/lesson_links
 
@@ -460,11 +461,12 @@ The coach sends a lesson, or a weekly series, as a link the student confirms (sp
   "title": "Chloe's serve",
   "note_for_student": "Bring water.",
   "private_note": "Gate code 4821",
-  "sport_id": "..."
+  "sport_id": "...",
+  "hourly_rate_cents": 7000
 }
 ```
 
-`student` is a pair from `GET /api/v1/coach/students`, or `{"new": true, "for_child": false}` for someone not on HiCoach yet (the lesson's learner is "New student" until they confirm). `place_chosen_by` `student` leaves the place to the student (`location_name` is then ignored). `title`, the notes and `sport_id` are optional. Errors: the 422 `link_*` codes and `text_too_long`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday` for the time (as the check).
+`student` is a pair from `GET /api/v1/coach/students`, or `{"new": true, "for_child": false}` for someone not on HiCoach yet (the lesson's learner is "New student" until they confirm). `place_chosen_by` `student` leaves the place to the student (`location_name` is then ignored). `title`, the notes and `sport_id` are optional. `hourly_rate_cents` is optional: a rate for this link only, from 104 to 100000 like a sport's rate (`422 link_rate`); without it the link uses the coach's rate for the sport. The lesson, or the series and its lessons, keep the link's rate, and a later change to the coach's rate doesn't touch a link already sent. Errors: the 422 `link_*` codes and `text_too_long`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday` for the time (as the check).
 
 The lesson waits for the student (`waiting_for_student`); it shows on the Schedule, Home and the lists, but doesn't hold the time. A series makes a `waiting_for_student` series and lessons for its first 4 free weeks. Answer `201`:
 

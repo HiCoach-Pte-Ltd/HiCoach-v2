@@ -30,13 +30,43 @@ class CoachLessonLinksApiTest < ActionDispatch::IntegrationTest
       get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
     end
     assert_response :ok
-    assert_equal({ "refusal" => nil, "warnings" => [], "price" => "S$80", "price_line" => "No travel fee for this place." }, response.parsed_body)
+    assert_equal({ "refusal" => nil, "warnings" => [], "price" => "S$80", "price_line" => "No travel fee for this place.",
+                   "hourly_rate_cents" => 8000, "usual_hourly_rate_cents" => 8000 }, response.parsed_body)
 
     at_sample_time do
       get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 45 }, headers: auth(:daniel)
     end
     assert_response :unprocessable_entity
     assert_equal "link_length", error_code
+  end
+
+  test "a link can have its own rate: the check prices it, and the lesson or series keeps it" do
+    at_sample_time do
+      get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, hourly_rate_cents: 6000 },
+                                              headers: auth(:daniel)
+    end
+    assert_response :ok
+    assert_equal [ "S$90", 6000, 8000 ], response.parsed_body.values_at("price", "hourly_rate_cents", "usual_hourly_rate_cents")
+
+    at_sample_time do
+      get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, hourly_rate_cents: 50 },
+                                              headers: auth(:daniel)
+    end
+    assert_response :unprocessable_entity
+    assert_equal [ "link_rate", "Set a rate from S$1.04 to S$1,000 an hour." ], [ error_code, response.parsed_body.dig("error", "message") ]
+
+    at_sample_time { post "/api/v1/coach/lesson_links", params: link_body(hourly_rate_cents: 6000), headers: auth(:daniel), as: :json }
+    assert_response :created
+    assert_equal 6000, Lesson.find(response.parsed_body["lesson_id"]).rate_cents
+
+    at_sample_time do
+      post "/api/v1/coach/lesson_links", params: link_body(starts_at: "2026-12-17T08:00:00+08:00", repeats: true, hourly_rate_cents: 7050),
+                                         headers: auth(:daniel), as: :json
+    end
+    assert_response :created
+    lesson = Lesson.find(response.parsed_body["lesson_id"])
+    assert_equal [ 7050, 7050 ], [ lesson.rate_cents, lesson.recurring_series.rate_cents ]
+    assert_equal 8000, CoachSport.find_by!(coach_profile: coach, sport: sports(:tennis)).hourly_rate_cents
   end
 
   test "sending a link answers 201 with what to share, and the lesson details show it waiting" do
