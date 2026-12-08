@@ -228,6 +228,18 @@ class _Rules extends ConsumerWidget {
         ),
         const SizedBox(height: HiCoachShape.space8),
         _Tags(settings: s),
+        const SizedBox(height: HiCoachShape.space24),
+        const HcEyebrow('Chat replies'),
+        const SizedBox(height: HiCoachShape.space4),
+        Text(
+          s.responseTime == null
+              ? "Students see how fast you usually reply once you've "
+                    'answered 5 messages. 10 pm to 10 am is not counted.'
+              : 'Students see "${s.responseTime}" on your booking page and '
+                    'in chat. 10 pm to 10 am is not counted.',
+          key: const ValueKey('settings-response-time'),
+          style: HiCoachText.label.copyWith(color: c.grey),
+        ),
       ],
     );
   }

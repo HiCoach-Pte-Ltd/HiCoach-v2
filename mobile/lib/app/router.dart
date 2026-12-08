@@ -9,6 +9,7 @@ import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/auth/whatsapp_number_screen.dart';
+import '../core/widgets/tab_bar.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/chat/messages_screen.dart';
 import '../features/chat/new_chat_screen.dart';
@@ -86,6 +87,9 @@ abstract final class Routes {
 
   /// The chat with whoever pays for a lesson ("Message" on the lesson).
   static String chatFromLesson(String lessonId) => '/messages/lesson/$lessonId';
+
+  /// New lesson, sent into a chat as a card.
+  static String chatLesson(String id) => '/messages/chat/$id/lesson';
   static const wallet = '/wallet';
 
   /// Set a holiday: pick the dates, review, done. Open each with `push`; "Back
@@ -244,6 +248,13 @@ GoRouter buildRouter({
     GoRoute(
       path: Routes.lessonLink,
       builder: (_, state) => NewLessonScreen(tabIndex: _tabParam(state)),
+    ),
+    GoRoute(
+      path: '/messages/chat/:id/lesson',
+      builder: (_, state) => NewLessonScreen(
+        tabIndex: HcTabBar.messagesIndex,
+        chatId: state.pathParameters['id'],
+      ),
     ),
     GoRoute(
       path: Routes.invite,
