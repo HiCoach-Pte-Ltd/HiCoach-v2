@@ -9,6 +9,7 @@ import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../home/home_controller.dart';
+import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
@@ -53,8 +54,10 @@ class EditDetailsSheet extends ConsumerStatefulWidget {
 
 class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   late final _title = TextEditingController(text: _ownTitle);
-  late final _place = TextEditingController(
-    text: widget.details.card.locationName ?? '',
+  late final _place = PlaceFieldController(
+    name: widget.details.card.locationName ?? '',
+    placeId: widget.details.place.id,
+    detail: widget.details.place.detail ?? '',
   );
   late final _forStudent = TextEditingController(
     text: widget.details.notes.forStudent ?? '',
@@ -88,11 +91,18 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
 
   Future<void> _save() async {
     final d = widget.details;
+    // New words, or the same words now picked as a place, send the whole
+    // place; the "Court or meeting point" line can change on its own.
+    final placeMoved =
+        _place.name != (d.card.locationName ?? '') ||
+        _place.placeId != d.place.id;
     final body = <String, dynamic>{
       'scope': widget.scope.wire,
       if (_title.text.trim() != _ownTitle) 'title': _title.text.trim(),
-      if (_place.text.trim() != (d.card.locationName ?? ''))
-        'location_name': _place.text.trim(),
+      if (placeMoved)
+        ..._place.toJson()
+      else if (_place.detailText != (d.place.detail ?? ''))
+        'location_detail': _place.detailText,
       if (_forStudent.text.trim() != (d.notes.forStudent ?? ''))
         'note_for_student': _forStudent.text.trim(),
       if (_private.text.trim() != (d.notes.private ?? ''))
@@ -171,12 +181,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 'Leave it empty for "${widget.details.sportName} lesson".',
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
-              HcTextField(
-                label: 'Place',
-                controller: _place,
-                maxLength: 120,
-                textCapitalization: TextCapitalization.sentences,
-              ),
+              HcPlaceField(controller: _place),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 6,
