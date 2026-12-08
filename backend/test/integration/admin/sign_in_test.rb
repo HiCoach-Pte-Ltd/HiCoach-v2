@@ -1,0 +1,111 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# Staff sign-in to the admin panel (spec, "Admin panel sign-in", Decided 7 and 8 Dec 2026): Google,
+# HiCoach's own @hicoach.app Workspace accounts only, and only those on the staff list.
+class AdminSignInTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+
+  test "signed out, every admin page goes to the sign-in page, which is kept private" do
+    get "/admin/chats"
+    assert_redirected_to "/admin/sign_in"
+    get "/admin/staff"
+    assert_redirected_to "/admin/sign_in"
+
+    get "/admin/sign_in"
+    assert_response :ok
+    assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
+    assert_includes response.body, "@hicoach.app Google account"
+  end
+
+  test "someone on the staff list signs in with their HiCoach Google account and gets the admin role" do
+    StaffMember.create!(email: "sam@hicoach.app")
+    travel_to(t("2026-12-12 09:00")) { google_sign_in(staff_claims("sam@hicoach.app")) }
+
+    assert_response :ok
+    assert_equal true, response.parsed_body["ok"]
+    user = User.find_by!(email: "sam@hicoach.app")
+    assert user.has_role?("admin")
+    staff = StaffMember.active.find_by!(email: "sam@hicoach.app")
+    assert_equal user, staff.user
+    assert_equal t("2026-12-12 09:00"), staff.last_signed_in_at
+
+    get "/admin/chats"
+    assert_response :ok
+  end
+
+  test "the email on the list matches whatever its case" do
+    StaffMember.create!(email: "Sam@HiCoach.app")
+    google_sign_in(staff_claims("sam@hicoach.app"))
+    assert_response :ok
+  end
+
+  test "a personal Gmail account is refused" do
+    google_sign_in(staff_claims("sam.staff@gmail.com", hd: nil))
+    assert_response :unprocessable_entity
+    assert_equal "Sign in with your @hicoach.app Google account.", response.parsed_body["error"]
+    assert_nil User.find_by(email: "sam.staff@gmail.com")
+
+    get "/admin/chats"
+    assert_redirected_to "/admin/sign_in"
+  end
+
+  test "an account whose Workspace isn't HiCoach's is refused, whatever its email says" do
+    StaffMember.create!(email: "sam@hicoach.app")
+    google_sign_in(staff_claims("sam@hicoach.app", hd: "elsewhere.com"))
+    assert_response :unprocessable_entity
+    google_sign_in(staff_claims("sam@hicoach.app", hd: nil))
+    assert_response :unprocessable_entity
+  end
+
+  test "a HiCoach account that isn't on the staff list is refused" do
+    google_sign_in(staff_claims("new.hire@hicoach.app"))
+    assert_response :unprocessable_entity
+    assert_match "isn't on HiCoach's staff list", response.parsed_body["error"]
+    assert_nil User.find_by(email: "new.hire@hicoach.app")
+  end
+
+  test "a token Google doesn't vouch for is refused" do
+    Identity::GoogleToken.stub(:verify, ->(_) { raise Identity::InvalidToken }) do
+      post "/admin/sign_in/google", params: { credential: "bad" }, as: :json
+    end
+    assert_response :unprocessable_entity
+    assert_equal "That sign-in didn't work. Try again.", response.parsed_body["error"]
+  end
+
+  test "someone taken off the staff list is out at their next click" do
+    sam = sign_in_staff("sam@hicoach.app")
+    other = User.create!(email: "lee@hicoach.app", name: "Lee Staff", roles: %w[admin])
+    Admin::StaffList.new(by: other).remove!(StaffMember.active.find_by!(user: sam))
+
+    get "/admin/chats"
+    assert_redirected_to "/admin/sign_in"
+    assert_not sam.reload.has_role?("admin")
+  end
+
+  test "signing out ends the staff sign-in" do
+    sign_in_staff
+    delete "/admin/sign_in"
+    assert_redirected_to "/admin/sign_in"
+    get "/admin/chats"
+    assert_redirected_to "/admin/sign_in"
+  end
+
+  test "signing in on the student pages doesn't sign anyone in to the admin panel" do
+    post "/auth/password", params: { email: users(:daniel).email, password: "correct-horse", return_to: "/" }
+    get "/admin/chats"
+    assert_redirected_to "/admin/sign_in"
+  end
+
+  test "with ADMIN_HOST set, the panel answers on that host only" do
+    ENV["ADMIN_HOST"] = "admin.hicoach.app"
+    get "/admin/sign_in"
+    assert_response :not_found
+
+    host! "admin.hicoach.app"
+    get "/admin/sign_in"
+    assert_response :ok
+  ensure
+    ENV.delete("ADMIN_HOST")
+  end
+end

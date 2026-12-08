@@ -1,0 +1,176 @@
+import '../../core/models/json_fields.dart';
+
+/// The coach's wallet (`GET /api/v1/coach/wallet`; docs/requirements.md,
+/// "Payouts and earnings"): what can be withdrawn now, what is still waiting
+/// out a lesson's 48 hours, and the latest withdrawals and earnings.
+class Wallet {
+  const Wallet({
+    required this.availableCents,
+    required this.pendingCents,
+    required this.pending,
+    required this.withdraw,
+    required this.onTheWay,
+    required this.notice,
+    required this.withdrawals,
+    required this.earnings,
+  });
+
+  /// What a withdrawal can take. Can be below zero once chargebacks exist.
+  final int availableCents;
+  final int pendingCents;
+
+  /// One entry for each day pending money becomes available, soonest first.
+  final List<PendingDay> pending;
+  final WithdrawOffer withdraw;
+
+  /// Withdrawals asked for and not paid yet, as one amount.
+  final MoneyOnTheWay? onTheWay;
+
+  /// A line the API wants shown, such as that no money is sent on the test
+  /// site.
+  final String? notice;
+
+  /// Newest first.
+  final List<WalletWithdrawal> withdrawals;
+
+  /// The latest, newest first.
+  final List<WalletEarning> earnings;
+
+  bool get canWithdraw => withdraw.amountCents > 0;
+
+  factory Wallet.fromJson(Map<String, dynamic> json) {
+    final onTheWay = jsonOptMap(json, 'on_the_way');
+    return Wallet(
+      availableCents: jsonInt(json, 'available_cents'),
+      pendingCents: jsonInt(json, 'pending_cents'),
+      pending: jsonList(json, 'pending', PendingDay.fromJson),
+      withdraw: WithdrawOffer.fromJson(jsonMap(json, 'withdraw')),
+      onTheWay: onTheWay == null ? null : MoneyOnTheWay.fromJson(onTheWay),
+      notice: jsonOptString(json, 'notice'),
+      withdrawals: jsonList(json, 'withdrawals', WalletWithdrawal.fromJson),
+      earnings: jsonList(json, 'earnings', WalletEarning.fromJson),
+    );
+  }
+}
+
+/// Pending money that becomes available on one day.
+class PendingDay {
+  const PendingDay({required this.amountCents, required this.line});
+
+  final int amountCents;
+
+  /// "S$76.28 available from Mon 14 Dec".
+  final String line;
+
+  factory PendingDay.fromJson(Map<String, dynamic> json) {
+    jsonDate(json, 'available_on');
+    return PendingDay(
+      amountCents: jsonInt(json, 'amount_cents'),
+      line: jsonString(json, 'line'),
+    );
+  }
+}
+
+/// What withdrawing now would do.
+class WithdrawOffer {
+  const WithdrawOffer({
+    required this.amountCents,
+    required this.paidOn,
+    required this.line,
+  });
+
+  /// 0 when there is nothing to take.
+  final int amountCents;
+
+  /// The Sunday it would be paid, as midnight UTC of that date.
+  final DateTime paidOn;
+
+  /// "Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec."
+  final String line;
+
+  factory WithdrawOffer.fromJson(Map<String, dynamic> json) {
+    jsonInstant(json, 'withdraw_by');
+    return WithdrawOffer(
+      amountCents: jsonInt(json, 'amount_cents'),
+      paidOn: jsonDate(json, 'paid_on'),
+      line: jsonString(json, 'line'),
+    );
+  }
+}
+
+class MoneyOnTheWay {
+  const MoneyOnTheWay({required this.amountCents, required this.line});
+
+  final int amountCents;
+
+  /// "S$1,409.72 is to be paid on Sun 13 Dec."
+  final String line;
+
+  factory MoneyOnTheWay.fromJson(Map<String, dynamic> json) {
+    jsonDate(json, 'paid_on');
+    return MoneyOnTheWay(
+      amountCents: jsonInt(json, 'amount_cents'),
+      line: jsonString(json, 'line'),
+    );
+  }
+}
+
+class WalletWithdrawal {
+  const WalletWithdrawal({
+    required this.id,
+    required this.amountCents,
+    required this.paid,
+    required this.line,
+  });
+
+  final String id;
+  final int amountCents;
+
+  /// Sent to the coach's bank; otherwise it is still to be paid.
+  final bool paid;
+
+  /// "To be paid on Sun 13 Dec", "Paid on Sun 6 Dec".
+  final String line;
+
+  factory WalletWithdrawal.fromJson(Map<String, dynamic> json) {
+    jsonInstant(json, 'requested_at');
+    jsonDate(json, 'paid_on');
+    return WalletWithdrawal(
+      id: jsonString(json, 'id'),
+      amountCents: jsonInt(json, 'amount_cents'),
+      paid: jsonString(json, 'status') == 'paid',
+      line: jsonString(json, 'line'),
+    );
+  }
+}
+
+class WalletEarning {
+  const WalletEarning({
+    required this.id,
+    required this.amountCents,
+    required this.title,
+    required this.earnedAt,
+    required this.availableOn,
+  });
+
+  final String id;
+
+  /// After HiCoach's fee.
+  final int amountCents;
+
+  /// "Lesson with Alex Tan", "Cancelled lesson, James Wong".
+  final String title;
+  final DateTime earnedAt;
+
+  /// The day it can be withdrawn, while it is still pending (midnight UTC of
+  /// that date); null once it is available.
+  final DateTime? availableOn;
+
+  factory WalletEarning.fromJson(Map<String, dynamic> json) => WalletEarning(
+    id: jsonString(json, 'id'),
+    amountCents: jsonInt(json, 'amount_cents'),
+    title: jsonString(json, 'title'),
+    earnedAt: jsonInstant(json, 'earned_at'),
+    availableOn: jsonOptDate(json, 'available_on'),
+  );
+}
