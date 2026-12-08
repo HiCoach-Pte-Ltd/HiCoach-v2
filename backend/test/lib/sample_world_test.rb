@@ -261,4 +261,15 @@ class SampleWorldTest < ActiveSupport::TestCase
     assert_equal [ 0, 0, 0, 0, 2, 0 ],
                  [ PenaltyPoint, Notification, RescheduleRequestWeek, SeriesPeriod, SeriesWeek, WeatherReport ].map(&:count)
   end
+
+  test "a reload clears the sample world's chats" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    lisa = User.find_by!(email: "lisa.moh@example.sg")
+    chat = Conversation.create!(coach_profile: daniel, person: lisa)
+    Chat::Post.new(chat, sender: lisa, as: "student", text: "Is Saturday still on?", now: t("2026-12-11 18:05")).call
+    Chat::Post.new(chat, sender: daniel.user, as: "coach", text: "Yes, see you at 11.", now: t("2026-12-11 18:20")).call
+
+    assert_nothing_raised { SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY) }
+    assert_equal [ 0, 0 ], [ Conversation.count, Message.count ]
+  end
 end

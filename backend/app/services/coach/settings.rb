@@ -31,7 +31,7 @@ module Coach
     end
 
     def call
-      { settings: settings, choices: choices, lines: lines }
+      { settings: settings, choices: choices, lines: lines, response_time: Chat::ResponseTime.new(@coach).line }
     end
 
     # Changes the settings sent (any of FIELDS; the rest stay). Returns call.

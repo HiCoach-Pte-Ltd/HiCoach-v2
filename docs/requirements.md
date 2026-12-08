@@ -823,7 +823,8 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
   - Only messages the coach replied to count, over the last 30 days.
   - The hours from 10 pm to 10 am Singapore time aren't counted. A message at 11 pm answered at 10:30 am took 30 minutes; one at 9:30 pm answered at 10:15 am took 45 minutes.
   - The figure is the coach's typical reply, the middle one when their reply times are put in order (the median), not a strict average, so one slow weekend doesn't spoil it. It reads "Usually replies within 1 hour".
-  - The steps (Recommended): the typical time is rounded up to 15 minutes, 30 minutes, 1 hour, 2 hours, 4 hours, 8 hours or 1 day; anything longer reads "Usually replies in more than a day".
+  - The steps (Recommended): the typical time is rounded up to 15 minutes, 30 minutes, 1 hour, 2 hours, 4 hours, 8 hours or 1 day; anything longer reads "Usually replies in more than a day". A day here is the 12 counted hours of one day, 10 am to 10 pm.
+  - A reply sent during the hours that aren't counted adds no time: a message at 8:30 am answered at 8:45 am took no time at all.
   - Where it shows: to students on the coach's booking page and at the top of the chat; to the coach in "Your profile and settings". It shows only once the coach has at least 5 timed replies.
 - Coaches who aren't answering (Decided; answers open decision 6): a student's message with no reply from the coach after 24 hours puts the chat on the admin panel's "not answering" list, for staff to judge. Nothing about it is shown to students. The coach doesn't need to have the last word in a chat: only a student's message left 24 hours without any reply is listed.
 - Usual defaults (Recommended, taken without a question): a message is up to 2,000 characters; messages are never edited.

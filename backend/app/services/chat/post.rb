@@ -1,0 +1,58 @@
+module Chat
+  # Puts a message into a conversation (spec, "Chat, 8 Dec 2026"). as: whose message it is, "coach",
+  # "student" or "staff"; sender: the login that wrote it (for staff, the staff member, which only
+  # the server keeps). Refuses an empty message and one over 2,000 characters (invalid_message).
+  #
+  # The response-time clock: a student's message starts it unless it is already running; the coach's
+  # next message stops it and keeps the time on that message. A staff message neither starts nor
+  # stops it.
+  class Post
+    def initialize(conversation, sender:, as:, text:, now: Time.current)
+      @conversation = conversation
+      @sender = sender
+      @as = as
+      @text = text
+      @now = now
+    end
+
+    def call
+      body = @text.to_s.delete("\u0000").strip
+      refuse("message_empty") if body.empty?
+      refuse("message_too_long") if body.length > Message::MAX_LENGTH
+
+      @conversation.with_lock do
+        waiting = @conversation.waiting_since
+        answered = @as == "coach" && waiting
+        message = @conversation.messages.create!(
+          sent_by: @as, sender: @sender, body: body, created_at: @now,
+          reply_seconds: (AwakeTime.seconds(waiting, @now) if answered)
+        )
+        @conversation.update!(last_message_at: @now, waiting_since: waiting_after(waiting), **read_mark)
+        message
+      end
+    end
+
+    private
+
+    # Whoever writes has read everything before it.
+    def read_mark
+      case @as
+      when "coach" then { coach_read_at: @now }
+      when "student" then { person_read_at: @now }
+      else {}
+      end
+    end
+
+    def waiting_after(waiting)
+      case @as
+      when "coach" then nil
+      when "student" then waiting || @now
+      else waiting
+      end
+    end
+
+    def refuse(code)
+      raise ::Requests::Refused.new("invalid_message", Copy.refusal(code))
+    end
+  end
+end
