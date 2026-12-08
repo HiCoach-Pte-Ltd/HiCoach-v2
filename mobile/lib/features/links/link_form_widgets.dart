@@ -6,7 +6,7 @@ import '../../app/theme/hicoach_theme.dart';
 
 /// A titled group of fields on New lesson and the group class form.
 class LinkSection extends StatelessWidget {
-  const LinkSection({required this.title, required this.children});
+  const LinkSection({super.key, required this.title, required this.children});
 
   final String title;
   final List<Widget> children;
@@ -28,6 +28,7 @@ class LinkSection extends StatelessWidget {
 /// A labelled button that shows a value and opens its picker (the date).
 class LinkFieldButton extends StatelessWidget {
   const LinkFieldButton({
+    super.key,
     required this.label,
     required this.value,
     required this.icon,
@@ -103,7 +104,7 @@ class LinkDropdown<T> extends StatelessWidget {
 /// What the API says about a time: a warning, or in Danger why it can't be
 /// used.
 class LinkNotice extends StatelessWidget {
-  const LinkNotice({required this.text, this.danger = false});
+  const LinkNotice({super.key, required this.text, this.danger = false});
 
   final String text;
   final bool danger;
