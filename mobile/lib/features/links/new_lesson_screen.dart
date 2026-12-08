@@ -318,13 +318,26 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                     }),
                   ),
                   const SizedBox(height: HiCoachShape.space20),
-                  if (!_groupClass) _lessonForm(context),
-                  if (_classOpened)
-                    Visibility(
-                      visible: _groupClass,
-                      maintainState: true,
-                      child: const GroupClassForm(),
-                    ),
+                  // One child holding both forms, each with a key, so the
+                  // class form keeps its place (and what was typed) when the
+                  // lesson form comes and goes above it.
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!_groupClass)
+                        KeyedSubtree(
+                          key: const ValueKey('lesson-form'),
+                          child: _lessonForm(context),
+                        ),
+                      if (_classOpened)
+                        Visibility(
+                          key: const ValueKey('class-form'),
+                          visible: _groupClass,
+                          maintainState: true,
+                          child: const GroupClassForm(),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
