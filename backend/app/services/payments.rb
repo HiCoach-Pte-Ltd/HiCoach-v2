@@ -14,6 +14,7 @@
 #   confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
 #                              -> Hold: the amount set aside on the saved card, the student absent
 #   release(intent_id)         -> lets a hold go; nothing is taken
+#   capture(intent_id, amount_cents) -> takes the money from a hold: all of it or less
 module Payments
   CURRENCY = "SGD".freeze
   # What a student sees on their card statement (spec, "Chargebacks").

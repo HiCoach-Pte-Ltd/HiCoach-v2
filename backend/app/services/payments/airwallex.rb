@@ -81,6 +81,17 @@ module Payments
       Hold.new(status: "declined", failure_code: e.code)
     end
 
+    # Takes the money from a hold: all of it or less, never more. One Airwallex has already taken
+    # counts as taken (an earlier try whose answer never arrived).
+    def capture(intent_id, amount_cents)
+      post("/api/v1/pa/payment_intents/#{path_part(intent_id)}/capture", request_id: SecureRandom.uuid, amount: amount_cents / 100.0)
+      nil
+    rescue Unavailable => e
+      raise unless e.code == "invalid_status_for_operation" && intent(intent_id).status == "SUCCEEDED"
+
+      nil
+    end
+
     # Lets a hold go. One Airwallex has already cancelled counts as let go.
     def release(intent_id)
       post("/api/v1/pa/payment_intents/#{path_part(intent_id)}/cancel", request_id: SecureRandom.uuid)
