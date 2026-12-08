@@ -8,11 +8,11 @@ module Coach
       @now = now.in_time_zone
     end
 
-    # Returns the Withdrawal. Raises Requests::Refused (nothing_to_withdraw).
+    # Returns the Withdrawal. Raises ::Requests::Refused (nothing_to_withdraw).
     def call
       CoachLock.with(@coach) do
         amount = Wallet.available_cents(@coach, @now)
-        raise Requests::Refused.new("nothing_to_withdraw", Copy.refusal("nothing_to_withdraw")) unless amount.positive?
+        raise ::Requests::Refused.new("nothing_to_withdraw", Copy.refusal("nothing_to_withdraw")) unless amount.positive?
 
         covered = Wallet.available_earnings(@coach, @now).where(withdrawal_id: nil).pluck(:id)
         withdrawal = @coach.withdrawals.create!(amount_cents: amount, requested_at: @now, paid_on: Wallet.withdraw_on(@now) + 1)
