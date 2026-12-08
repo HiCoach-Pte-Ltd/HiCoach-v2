@@ -254,7 +254,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
   test "the booking page shows the coach; an old address forwards to the new one" do
     get "/daniel-reyes"
     assert_response :ok
-    assert_includes response.body, "Ask Daniel for a lesson link."
+    assert_includes response.body, "Daniel isn't taking bookings here yet. Message Daniel to set up a lesson."
 
     Coach::BookingPage.new(coach).change!("coach-daniel")
     get "/daniel-reyes"

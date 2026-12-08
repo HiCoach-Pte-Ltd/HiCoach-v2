@@ -251,3 +251,13 @@ p.web-label { margin: 0; }
 .web-slots-noted { flex-direction: column; }
 .web-slots-noted .web-slot { flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
 .web-slot-note { flex-basis: 100%; font-size: 13px; color: var(--grey); }
+
+/* The booking page: a day's name over its times, and times shown before sign-in. */
+.web-day-label {
+  margin: var(--space-3) 0 var(--space-1);
+  font-weight: 600;
+}
+
+.web-slot-shown { cursor: default; }
+
+.web-field .web-hint { margin: 0; }
