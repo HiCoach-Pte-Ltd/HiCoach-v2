@@ -39,7 +39,8 @@ module Payments
       answer = get("/api/v1/pa/payment_intents/#{path_part(id)}")
       consent_id = answer["payment_consent_id"] || answer.dig("latest_payment_attempt", "payment_consent_id")
       Intent.new(id: answer.fetch("id"), status: answer["status"], customer_id: answer["customer_id"], consent_id: consent_id,
-                 amount_cents: (BigDecimal(answer["amount"].to_s.presence || "0") * 100).to_i)
+                 amount_cents: (BigDecimal(answer["amount"].to_s.presence || "0") * 100).to_i,
+                 issuer_country: country(answer.dig("latest_payment_attempt", "payment_method", "card")))
     end
 
     def consent(id)
@@ -48,7 +49,7 @@ module Payments
       Consent.new(id: answer.fetch("id"), status: answer["status"], customer_id: answer["customer_id"],
                   next_triggered_by: answer["next_triggered_by"], payment_method_id: answer.dig("payment_method", "id"),
                   brand: card["brand"], last4: card["last4"], expiry_month: card["expiry_month"].to_i,
-                  expiry_year: card["expiry_year"].to_i)
+                  expiry_year: card["expiry_year"].to_i, issuer_country: country(card))
     end
 
     def disable_consent(id)
@@ -122,6 +123,12 @@ module Payments
     end
 
     private
+
+    # Where a card was issued, as Airwallex's two-letter code; nil when it gives none.
+    def country(card)
+      code = card.is_a?(Hash) ? card["issuer_country_code"].to_s.strip.upcase : ""
+      code.match?(/\A[A-Z]{2}\z/) ? code : nil
+    end
 
     def time(text)
       Time.zone.parse(text.to_s)

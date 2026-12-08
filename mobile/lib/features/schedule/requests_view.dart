@@ -232,6 +232,11 @@ class _RequestCard extends StatelessWidget {
                       '$length',
                 ),
               if (place != null) _Line(icon: Icons.place_outlined, text: place),
+              if (lesson.money case final money?)
+                _Line(
+                  icon: Icons.account_balance_wallet_outlined,
+                  text: money.line,
+                ),
               if (reschedule != null && request.times != null) ...[
                 _Times(
                   booked: '${SgFormat.day(start)}, ${SgFormat.time(start)}',

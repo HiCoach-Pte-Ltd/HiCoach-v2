@@ -11,8 +11,8 @@ from `main`, apart from the payments branches, and touches none of their files.
 | Piece | What | State |
 | --- | --- | --- |
 | A | Staff sign-in with Google (@hicoach.app only, staff list only), the staff list, the chats: every chat, "not answering", reported, reading one (each opening logged), the log of openings, a "HiCoach" message | Merged (pull requests #93 and #98) |
-| B | Sunday payouts: the list for Joshua to approve, then sent through Airwallex | After slice 4's wallet and withdrawals are merged |
-| C | Coaches: verifying (the badge), removing a photo or video, penalty points, renaming and merging sports, moving a listing to another sport; and a reported chat marked as dealt with | Being built, branch `feature/admin-coaches` |
+| B | Sunday payouts: the list for Joshua to approve, then sent through Airwallex | Not started. Decided 9 Dec 2026 (below). Needs the coach's bank account first (slice 4, piece C); real payouts wait for Airwallex's written answer (open decision 13) |
+| C | Coaches: verifying (the badge), removing a photo or video, penalty points, renaming and merging sports, moving a listing to another sport; and a reported chat marked as dealt with | Merged (pull request #111) |
 | D | Disputes: the dispute log and contests | With slice 7's contests |
 | E | Promo codes and banners; settings | With slice 11 |
 
@@ -68,6 +68,25 @@ running, classes to come, a waiting price rise) and choose "Keep" on one. The ot
 and what hangs on it moves to the kept sport (`Admin::Sports#keep_one!`); lessons and weekly lessons
 already booked keep their price. Moving a coach's listing onto a sport they already teach leads to
 the same page. When nobody teaches both, the page offers the merge.
+
+## Piece B: the Sunday payouts (Joshua's answers, 9 Dec 2026)
+
+- A coach gives a bank account in the coach app before the first withdrawal. It is kept with Airwallex
+  only, as a payout recipient: HiCoach keeps Airwallex's recipient ID and the last 4 digits, never the
+  full number, and the admin panel shows no more than that.
+- Sending is automatic from the start: Joshua approves the Sunday list in the admin panel and the panel
+  tells Airwallex to send every transfer. There is no stage where staff type transfers by hand, so no
+  "mark as paid" tick.
+- Order of work: the bank account (API, coach app screen, Airwallex recipient) belongs to slice 4's
+  piece C and comes first; then the admin panel's list, approval and sending, with what came back from
+  Airwallex for each transfer (sent, paid, failed and why).
+- It can be built and tried with `Payments::Fake` and in Airwallex's test environment. Real payouts
+  wait for Airwallex's written answer on its payout service and on what it needs from each coach
+  (open decision 13).
+
+Still to ask before building: what happens to a failed transfer (wrong account number, closed
+account), whether the list can be approved in part, and the buffer kept back for refunds and
+chargebacks (slice 4 plan, "With the admin panel").
 
 ## Questions for Joshua (Recommended until he answers)
 

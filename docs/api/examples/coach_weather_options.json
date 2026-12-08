@@ -11,6 +11,7 @@
     "status": "confirmed",
     "late_cancellation": false,
     "rain": null,
+    "money": null,
     "series": null,
     "reschedule": null
   },

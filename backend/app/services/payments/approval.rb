@@ -60,13 +60,14 @@ module Payments
     end
 
     # The form says the bank approved: Airwallex is asked, and the hold recorded. An unpaid lesson is
-    # paid from it at once. Returns the CardPayment. Raises Requests::Refused (payment_not_approved)
-    # or Unavailable.
+    # paid from it at once. Returns the CardPayment. Raises Requests::Refused (payment_not_approved,
+    # or card_not_singapore when the card used wasn't issued in Singapore) or Unavailable.
     def finish(intent_id)
       payment = @lesson.card_payments.find_by(intent_id: intent_id.to_s, payer: @user) if intent_id.present?
       refuse("payment_not_approved") unless payment
 
       Sync.new(payment, now: @now).call
+      refuse(Sync::NOT_SINGAPORE) if payment.failure_code == Sync::NOT_SINGAPORE
       refuse("payment_not_approved") unless %w[held charged].include?(payment.status)
       owed = @lesson.unpaid_charge
       Unpaid.settle(owed, now: @now) if owed && !owed.paid?

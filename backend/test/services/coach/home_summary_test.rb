@@ -53,7 +53,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "next lesson is the first confirmed lesson on a later Singapore day, as a lesson card" do
-    assert_equal Coach::LessonCard.call(lessons(:priya_next_sunday)), summary.dig(:today, :next_lesson)
+    assert_equal Coach::LessonCard.call(lessons(:priya_next_sunday), money: true), summary.dig(:today, :next_lesson)
     assert_equal "Priya Lim", summary.dig(:today, :next_lesson, :learner_name)
   end
 
@@ -203,7 +203,9 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_equal({ id: lessons(:marcus_today).id, starts_at: "2026-12-12T09:00:00+08:00", ends_at: "2026-12-12T10:00:00+08:00",
                    learner_name: "Marcus Tan", payer_name: nil, location_name: "Farrer Park Tennis Centre",
                    private_note: "Bring the ball machine", private_note_from: nil, status: "confirmed", late_cancellation: false,
-                   rain: nil, series: nil, reschedule: nil }, marcus)
+                   rain: nil, series: nil, reschedule: nil,
+                   money: { line: "S$80 on Marcus's card · you receive S$76.28", card_cents: 8000, coach_receives_cents: 7628 } }, marcus)
+    assert_nil chloe[:money], "credit covers Chloe's lesson"
     assert_equal "Lisa Moh", chloe[:payer_name]
     assert_equal "Unit #12-04, tell the guard it's the tennis coach", chloe[:private_note]
     assert_equal({ weekday: 6 }, chloe[:series])

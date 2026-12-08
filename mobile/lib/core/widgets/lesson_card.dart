@@ -159,6 +159,12 @@ class HcLessonCard extends StatelessWidget {
                               textColor: c.ink,
                             ),
                           ),
+                        if (lesson.money case final money?)
+                          HcIconLine(
+                            icon: Icons.account_balance_wallet_outlined,
+                            text: money.line,
+                            textColor: c.ink,
+                          ),
                         if (rain?.line case final line?)
                           HcIconLine(
                             icon: Icons.water_drop_outlined,

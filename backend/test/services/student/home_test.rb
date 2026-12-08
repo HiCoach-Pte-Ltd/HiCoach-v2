@@ -84,6 +84,15 @@ module Student
       assert_includes lines, "Wednesdays at 7:00 pm, from Wed 16 Dec"
     end
 
+    test "a weekly request from the booking page has no lesson yet: one line that opens no page" do
+      sarah = home(:sarah_koh)
+      item = sarah.waiting_for_coach.sole
+      assert_equal [ "Wednesdays at 7:00 pm, from Wed 16 Dec", "Tennis lesson with Daniel", "Daniel hasn't confirmed yet.", nil ],
+                   [ item.when_line, item.title, item.detail, item.path ]
+      assert_includes sarah.coaches.map(&:name), "Daniel Reyes"
+      assert_not sarah.empty?
+    end
+
     test "Lisa's coach is Daniel, with his booking page and chat" do
       card = home(:lisa).coaches.sole
       assert_equal "Daniel Reyes", card.name

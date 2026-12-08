@@ -102,9 +102,20 @@ module Copy
     # Payments (slice 4)
     "nothing_to_withdraw" => "There is nothing to withdraw yet.",
     "card_needed" => "Add a card before you confirm.",
+    "book_own_page" => "This is your own booking page. Students book here.",
+    "book_closed" => "This coach isn't taking bookings here yet.",
+    "book_sport" => "Pick one of the sports this coach teaches.",
+    "book_court" => "Choose who books the court, or leave it for later.",
+    "book_who" => "Pick who the lesson is for.",
+    "book_times" => "Pick at least one time, and no more than 12.",
+    "book_too_long" => "A lesson can be up to 3 hours. Pick no more than 3 times in a row.",
+    "book_asked_already" => "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.",
+    "book_card_needed" => "Add a card before you book.",
+    "book_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then book.",
     "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
     "payment_not_taken" => "That payment didn't go through. Try a different card.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
+    "card_not_singapore" => "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.",
     "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
     "card_hold_unavailable" => "Your card couldn't be checked right now. Try again in a minute.",
     "card_declined" => "Your card was declined, so the lesson isn't booked. Change your card and confirm again.",
@@ -210,6 +221,11 @@ module Copy
   end
 
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
+  # A lesson card's money line: "S$80 on Marcus's card · you receive S$76.28".
+  def self.card_money_line(card_cents, receives_cents, payer_first_name)
+    "#{money(card_cents)} on #{payer_first_name}'s card · you receive #{money(receives_cents)}"
+  end
+
   def self.money(cents)
     dollars, rest = cents.divmod(100)
     text = "S$#{dollars.to_fs(:delimited)}"

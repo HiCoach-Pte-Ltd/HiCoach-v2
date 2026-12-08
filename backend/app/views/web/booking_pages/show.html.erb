@@ -1,18 +1,111 @@
-<% name = @coach.user.name %>
-<% first = Copy.first_name(name) %>
-<% content_for :title, "#{name} · HiCoach" %>
+<% content_for :title, "#{@page.coach_name} · HiCoach" %>
+<% state = @page.state %>
 
-<section class="web-card web-center">
-  <% if (photo = @coach.photo_link) %>
-    <img class="web-avatar web-avatar-large" src="<%= photo %>" alt="" referrerpolicy="no-referrer">
-  <% else %>
-    <span class="web-avatar web-avatar-large web-avatar-initial" aria-hidden="true"><%= name.first %></span>
+<section class="web-card">
+  <div class="web-center">
+    <% if @page.coach_photo_url.present? %>
+      <img class="web-avatar web-avatar-large" src="<%= @page.coach_photo_url %>" alt="" referrerpolicy="no-referrer">
+    <% else %>
+      <span class="web-avatar web-avatar-large web-avatar-initial" aria-hidden="true"><%= @page.coach_name.first %></span>
+    <% end %>
+    <h1 class="web-title"><%= @page.coach_name %></h1>
+    <% @page.price_lines.each do |line| %>
+      <p class="web-intro"><%= line %></p>
+    <% end %>
+    <a class="web-chat-page" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a>
+    <% if (reply_time = @page.reply_time_line) %>
+      <p class="web-hint web-reply-time"><%= reply_time %></p>
+    <% end %>
+  </div>
+
+  <% if flash[:book_error] %>
+    <p class="web-error web-notice-error" role="alert"><%= flash[:book_error] %></p>
   <% end %>
-  <h1 class="web-title"><%= name %></h1>
-  <p class="web-intro">Ask <%= first %> for a lesson link.</p>
-  <p class="web-hint">Booking a time straight from this page comes in a later update.</p>
-  <a class="web-button web-button-secondary" href="/chat/<%= @coach.slug %>">Message <%= first %></a>
-  <% if (reply_time = Chat::ResponseTime.new(@coach).line) %>
-    <p class="web-hint web-reply-time"><%= reply_time %></p>
+
+  <% if state == :own %>
+    <p class="web-notice"><%= @page.own_line %></p>
+  <% elsif state == :closed %>
+    <p class="web-notice"><%= @page.closed_line %></p>
+  <% else %>
+    <div class="web-note">
+      <% @page.policy_lines.each do |line| %>
+        <p><%= line %></p>
+      <% end %>
+    </div>
+
+    <% if @page.days.empty? %>
+      <p class="web-intro"><%= @page.none_line %></p>
+    <% elsif state == :signed_out %>
+      <h2 class="web-subtitle">Free times</h2>
+      <% @page.days.each do |day| %>
+        <div class="web-day">
+          <p class="web-day-label"><%= day.label %></p>
+          <div class="web-slots">
+            <% day.slots.each do |slot| %>
+              <span class="web-slot web-slot-shown"><%= slot.label %></span>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+      <%= render "web/shared/sign_in", heading: "Sign in to book", return_to: @page.path %>
+    <% elsif state == :owes %>
+      <p class="web-error" role="alert"><%= @page.owes_line %></p>
+      <a class="web-button" href="<%= @page.card_page %>">Your card</a>
+    <% elsif state == :card %>
+      <a class="web-button" href="<%= @page.card_page %>">Add a card to book</a>
+      <p class="web-hint web-center"><%= @page.card_line %></p>
+    <% else %>
+      <h2 class="web-subtitle">Book a lesson</h2>
+      <p class="web-intro"><%= @page.pick_line %></p>
+      <%= form_with url: @page.book_path, method: :post, class: "web-form" do %>
+        <% if @page.choose_sport? %>
+          <fieldset class="web-day">
+            <legend>Sport</legend>
+            <% @page.sports.each_with_index do |(id, label), i| %>
+              <label class="web-check"><input type="radio" name="sport_id" value="<%= id %>" <%= "checked" if i.zero? %>> <span><%= label %></span></label>
+            <% end %>
+          </fieldset>
+        <% end %>
+        <% @page.days.each do |day| %>
+          <fieldset class="web-day">
+            <legend><%= day.label %></legend>
+            <div class="web-slots">
+              <% day.slots.each do |slot| %>
+                <label class="web-slot">
+                  <input type="checkbox" name="times[]" value="<%= slot.value %>">
+                  <span><%= slot.label %></span>
+                </label>
+              <% end %>
+            </div>
+          </fieldset>
+        <% end %>
+        <label class="web-check"><input type="checkbox" name="repeat" value="1"> <span>Repeat every week</span></label>
+        <% if @page.people.any? %>
+          <fieldset class="web-day">
+            <legend>Who is it for?</legend>
+            <% @page.people.each_with_index do |(id, name), i| %>
+              <label class="web-check"><input type="radio" name="learner_id" value="<%= id %>" <%= "checked" if i.zero? %>> <span><%= name %></span></label>
+            <% end %>
+          </fieldset>
+        <% end %>
+        <label class="web-field">
+          <span class="web-label"><%= @page.place_label %></span>
+          <input type="text" name="location_name" maxlength="<%= @page.place_max %>" placeholder="<%= @page.place_placeholder %>">
+          <span class="web-hint"><%= @page.place_hint %></span>
+        </label>
+        <fieldset class="web-day">
+          <legend>Who books the court?</legend>
+          <% @page.court_choices.each_with_index do |(value, label), i| %>
+            <label class="web-check"><input type="radio" name="court_booker" value="<%= value %>" <%= "checked" if i.zero? %>> <span><%= label %></span></label>
+          <% end %>
+        </fieldset>
+        <label class="web-field">
+          <span class="web-label"><%= @page.note_label %></span>
+          <textarea name="note" rows="2" maxlength="<%= @page.note_max %>"></textarea>
+        </label>
+        <button type="submit" class="web-button"><%= @page.button %></button>
+        <p class="web-hint web-center"><%= @page.waiting_line %></p>
+      <% end %>
+    <% end %>
   <% end %>
 </section>

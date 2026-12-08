@@ -60,6 +60,40 @@ void main() {
     expect(find.textContaining('Every'), findsNothing);
   });
 
+  testWidgets('a card-paid lesson shows what it earns', (t) async {
+    const line = "S\$80 on Marcus's card · you receive S\$76.28";
+    final paid = lesson({
+      'money': {'line': line, 'card_cents': 8000, 'coach_receives_cents': 7628},
+    });
+    expect(paid.money!.cardCents, 8000);
+    expect(paid.money!.coachReceivesCents, 7628);
+    await t.pumpWidget(wrap(HcLessonCard(lesson: paid)));
+    expect(find.text(line), findsOneWidget);
+    expect(find.byIcon(Icons.account_balance_wallet_outlined), findsOneWidget);
+  });
+
+  testWidgets('no money line when the API sends none', (t) async {
+    // Sent as null, and not sent at all (an answer from before it existed).
+    for (final card in [
+      lesson({'money': null}),
+      lesson({}),
+    ]) {
+      expect(card.money, isNull);
+      await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
+      expect(find.byIcon(Icons.account_balance_wallet_outlined), findsNothing);
+    }
+  });
+
+  test('money in a shape the app does not know is refused', () {
+    expect(
+      () => lesson({
+        'money': {'line': 'x', 'card_cents': '8000', 'coach_receives_cents': 1},
+      }),
+      throwsFormatException,
+    );
+    expect(() => lesson({'money': 'S\$80'}), throwsFormatException);
+  });
+
   testWidgets('times are Singapore time whatever the stored instant', (
     t,
   ) async {
