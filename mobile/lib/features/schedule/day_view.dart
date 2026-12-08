@@ -14,6 +14,7 @@ import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
+import '../rain/rain.dart';
 import 'schedule_models.dart';
 import 'week_view.dart';
 
@@ -56,6 +57,7 @@ class DayView extends StatelessWidget {
           HcLessonCard(
             lesson: l,
             onTap: () => context.push(Routes.lesson(l.id)),
+            onAskAboutRain: () => askAboutRain(context, l),
           ),
         ),
       for (final g in classes)
@@ -117,6 +119,7 @@ class DayView extends StatelessWidget {
           if (i > 0) const SizedBox(height: HiCoachShape.space8),
           card.$2,
         ],
+        if (lessons.any((l) => l.rain != null)) const RainCredit(),
         if (cards.isEmpty)
           Column(
             children: [

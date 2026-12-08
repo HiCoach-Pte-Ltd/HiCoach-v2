@@ -162,9 +162,12 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
 /// Opens the chat with whoever pays for a lesson ("Message" on the lesson),
 /// in this screen's place, so Back from the chat returns to the lesson.
 class ChatFromLessonScreen extends ConsumerStatefulWidget {
-  const ChatFromLessonScreen({super.key, required this.lessonId});
+  const ChatFromLessonScreen({super.key, required this.lessonId, this.draft});
 
   final String lessonId;
+
+  /// Words to put in the chat's message box, for the coach to change or send.
+  final String? draft;
 
   @override
   ConsumerState<ChatFromLessonScreen> createState() =>
@@ -188,7 +191,9 @@ class _ChatFromLessonScreenState extends ConsumerState<ChatFromLessonScreen> {
         ref.read(apiClientProvider),
         lessonId: widget.lessonId,
       );
-      if (mounted) context.pushReplacement(Routes.chat(id));
+      if (mounted) {
+        context.pushReplacement(Routes.chat(id), extra: widget.draft);
+      }
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {

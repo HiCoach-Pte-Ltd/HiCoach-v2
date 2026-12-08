@@ -37,16 +37,21 @@ enum _Menu { report, block, unblock }
 /// top reports the chat to HiCoach and blocks the other person; in a blocked
 /// chat a notice takes the box's place.
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, required this.id});
+  const ChatScreen({super.key, required this.id, this.draft});
 
   final String id;
+
+  /// Words already in the message box when the chat opens, such as the
+  /// question about the court after rain. Nothing is sent until the coach
+  /// sends it.
+  final String? draft;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.draft);
   bool _sending = false;
   bool _loadingEarlier = false;
   String? _error;

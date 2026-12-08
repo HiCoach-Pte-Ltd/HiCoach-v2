@@ -54,6 +54,71 @@ class LessonReschedule {
       );
 }
 
+/// The message the coach can send a student when it has rained near the
+/// lesson's place.
+class RainAsk {
+  const RainAsk({required this.label, required this.message});
+
+  /// The button: "Ask Marcus about the court".
+  final String label;
+
+  /// The draft put in the chat with that student; the coach can change it
+  /// before sending.
+  final String message;
+
+  factory RainAsk.fromJson(Map<String, dynamic> json) =>
+      RainAsk(label: _string(json, 'label'), message: _string(json, 'message'));
+}
+
+/// Whether rain fell near the lesson's place in the last hour. Sent from
+/// 1 hour before the lesson starts until it starts.
+class RainCheck {
+  const RainCheck({required this.rained, required this.line, this.ask});
+
+  final bool rained;
+
+  /// "Rain near Farrer Park Tennis Centre in the last hour".
+  final String line;
+
+  /// Null unless it rained.
+  final RainAsk? ask;
+
+  factory RainCheck.fromJson(Map<String, dynamic> json) {
+    final ask = _optMap(json, 'ask');
+    return RainCheck(
+      rained: _bool(json, 'rained'),
+      line: _string(json, 'line'),
+      ask: ask == null ? null : RainAsk.fromJson(ask),
+    );
+  }
+}
+
+/// What a lesson card says about rain (docs/api/README.md, "Rain on a lesson
+/// card"). Every sentence is written by the backend.
+class LessonRain {
+  const LessonRain({this.chance, this.words, this.line, this.check});
+
+  /// The chance of rain for the lesson's time, 0 to 100.
+  final int? chance;
+
+  /// NEA's forecast in words: "Thundery showers".
+  final String? words;
+
+  /// What the card shows: "60% chance of rain · Thundery showers".
+  final String? line;
+  final RainCheck? check;
+
+  factory LessonRain.fromJson(Map<String, dynamic> json) {
+    final check = _optMap(json, 'check');
+    return LessonRain(
+      chance: _optInt(json, 'chance'),
+      words: _optString(json, 'words'),
+      line: _optString(json, 'line'),
+      check: check == null ? null : RainCheck.fromJson(check),
+    );
+  }
+}
+
 /// The lesson card every coach endpoint returns (docs/api/README.md).
 /// Times are instants (UTC); show them through `SgFormat.toSingapore`.
 class LessonCard {
@@ -70,6 +135,7 @@ class LessonCard {
     required this.series,
     required this.reschedule,
     this.privateNoteFrom,
+    this.rain,
   });
 
   final String id;
@@ -88,6 +154,9 @@ class LessonCard {
   final LessonSeries? series;
   final LessonReschedule? reschedule;
 
+  /// The chance of rain and the rain check; null when there is nothing to say.
+  final LessonRain? rain;
+
   Duration get duration => endsAt.difference(startsAt);
 
   /// "Chloe (Lisa Moh)" when someone else pays, else the learner's name.
@@ -97,6 +166,8 @@ class LessonCard {
   factory LessonCard.fromJson(Map<String, dynamic> json) {
     final series = _optMap(json, 'series');
     final reschedule = _optMap(json, 'reschedule');
+    // Read only when sent, so a response from before it existed still loads.
+    final rain = json.containsKey('rain') ? _optMap(json, 'rain') : null;
     return LessonCard(
       id: _string(json, 'id'),
       startsAt: _time(json, 'starts_at'),
@@ -115,6 +186,7 @@ class LessonCard {
       reschedule: reschedule == null
           ? null
           : LessonReschedule.fromJson(reschedule),
+      rain: rain == null ? null : LessonRain.fromJson(rain),
     );
   }
 }
@@ -140,6 +212,13 @@ int _int(Map<String, dynamic> j, String key) {
   final v = j[key];
   if (v is int) return v;
   throw FormatException('"$key" must be a whole number, got $v');
+}
+
+int? _optInt(Map<String, dynamic> j, String key) {
+  if (!j.containsKey(key)) throw FormatException('"$key" is missing');
+  final v = j[key];
+  if (v == null || v is int) return v as int?;
+  throw FormatException('"$key" must be a whole number or null, got $v');
 }
 
 bool _bool(Map<String, dynamic> j, String key) {

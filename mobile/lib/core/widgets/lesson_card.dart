@@ -44,11 +44,17 @@ class HcLessonCard extends StatelessWidget {
     super.key,
     required this.lesson,
     this.onTap,
+    this.onAskAboutRain,
     this.next = false,
   });
 
   final LessonCard lesson;
   final VoidCallback? onTap;
+
+  /// Opens the chat with the student, with the question about the court as
+  /// a draft. The button shows only when it has rained near the place in the
+  /// hour before the lesson.
+  final VoidCallback? onAskAboutRain;
 
   /// The coach's next lesson: its time block is solid Emerald 500 with
   /// "Next" above the time.
@@ -62,6 +68,9 @@ class HcLessonCard extends StatelessWidget {
     // The note from the student's previous lesson, when this one has none.
     final previous = lesson.privateNoteFrom != null;
     final place = lesson.locationName;
+    final rain = lesson.rain;
+    final rainCheck = rain?.check;
+    final ask = onAskAboutRain == null ? null : rainCheck?.ask;
     final confirmed =
         lesson.status == LessonStatus.confirmed && lesson.reschedule == null;
     final over =
@@ -150,6 +159,18 @@ class HcLessonCard extends StatelessWidget {
                               textColor: c.ink,
                             ),
                           ),
+                        if (rain?.line case final line?)
+                          HcIconLine(
+                            icon: Icons.water_drop_outlined,
+                            text: line,
+                            textColor: c.grey,
+                          ),
+                        if (rainCheck != null)
+                          HcIconLine(
+                            icon: Icons.umbrella_outlined,
+                            text: rainCheck.line,
+                            textColor: rainCheck.rained ? c.ink : c.grey,
+                          ),
                         const SizedBox(height: HiCoachShape.space12),
                         Wrap(
                           spacing: HiCoachShape.space12,
@@ -161,12 +182,63 @@ class HcLessonCard extends StatelessWidget {
                               HcSeriesMark(weekday: lesson.series!.weekday),
                           ],
                         ),
+                        if (ask != null) ...[
+                          const SizedBox(height: HiCoachShape.space12),
+                          _AskButton(label: ask.label, onTap: onAskAboutRain!),
+                        ],
                       ],
                     ),
                   ),
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Ask Marcus about the court": a button inside the card. Tapping it does
+/// not open the lesson; the words wrap on a narrow card.
+class _AskButton extends StatelessWidget {
+  const _AskButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: HcPressable(
+        onTap: onTap,
+        builder: (context, pressed) => Container(
+          key: const ValueKey('ask-about-rain'),
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space12,
+            vertical: 10,
+          ),
+          decoration: BoxDecoration(
+            color: pressed ? c.emerald50 : c.paper,
+            border: Border.all(color: c.emerald600),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.chat_bubble_outline, size: 18, color: c.emerald700),
+              const SizedBox(width: HiCoachShape.space8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.emerald700),
+                ),
+              ),
+            ],
           ),
         ),
       ),
