@@ -157,6 +157,13 @@ module Copy
   end
 
   # More times than the coach's reschedule limit allows (too_many_times).
+  # For a student, about a coach who set "no reschedules" (spec, "Coach set-up, 7 Dec 2026"):
+  # "Daniel doesn't take requests to move a lesson. Message Daniel, or cancel the lesson."
+  def self.no_reschedules(coach_profile)
+    coach = first_name(coach_profile.user.name)
+    "#{coach} doesn't take requests to move a lesson. Message #{coach}, or cancel the lesson."
+  end
+
   def self.too_many_times(limit)
     limit == 1 ? "Offer one new time." : "Offer up to #{limit} times."
   end

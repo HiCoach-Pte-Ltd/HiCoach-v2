@@ -1,0 +1,38 @@
+<% content_for :title, "Move a lesson · HiCoach" %>
+
+<p class="web-back"><a href="<%= @move.lesson_path %>">Back to the lesson</a></p>
+<section class="web-card">
+  <h1 class="web-title"><%= @move.title %></h1>
+  <% if flash[:error] %>
+    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+  <% end %>
+  <% if @move.days.empty? %>
+    <p class="web-intro"><%= @move.none_line %></p>
+    <a class="web-button" href="<%= @move.chat_path %>">Message <%= @move.coach_first_name %></a>
+  <% else %>
+    <% @move.intro_lines.each do |line| %>
+      <p class="web-intro"><%= line %></p>
+    <% end %>
+    <%= form_with url: @move.move_path, method: :post, class: "web-form" do %>
+      <% @move.days.each do |day| %>
+        <fieldset class="web-day">
+          <legend><%= day.label %></legend>
+          <div class="web-slots">
+            <% day.slots.each do |slot| %>
+              <label class="web-slot">
+                <input type="<%= @move.one_time? ? "radio" : "checkbox" %>" name="times[]" value="<%= slot.value %>">
+                <span><%= slot.label %></span>
+              </label>
+            <% end %>
+          </div>
+        </fieldset>
+      <% end %>
+      <label class="web-field">
+        <span class="web-label"><%= @move.note_label %></span>
+        <textarea name="note" rows="2" maxlength="<%= @move.note_max %>"></textarea>
+      </label>
+      <button type="submit" class="web-button"><%= @move.button %></button>
+    <% end %>
+  <% end %>
+  <a class="web-keep" href="<%= @move.lesson_path %>">Keep the lesson as it is</a>
+</section>

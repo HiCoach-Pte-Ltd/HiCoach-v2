@@ -122,7 +122,8 @@ module Coach
     end
 
     def latest_request
-      @latest_request ||= @lesson.reschedule_requests.max_by(&:created_at)
+      # A request the student took back isn't shown: it is as if it was never sent.
+      @latest_request ||= @lesson.reschedule_requests.reject { _1.status == "withdrawn" }.max_by(&:created_at)
     end
 
     def reschedule

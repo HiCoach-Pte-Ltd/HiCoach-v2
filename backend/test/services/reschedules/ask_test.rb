@@ -1,0 +1,95 @@
+require "test_helper"
+
+module Reschedules
+  # A student asks to move a lesson, and can take the request back (spec, "Rescheduling" and
+  # "Student side, 8 Dec 2026"). Sat 12 Dec 2026 8:45 am: Lisa pays for Chloe's Sat 19 Dec 11:00 am
+  # lesson with Daniel, whose Sun 13 Dec 7:00 am and 9:00 am and Wed 16 Dec 7:00 am are free.
+  class AskTest < ActiveSupport::TestCase
+    def now = t("2026-12-12 08:45")
+    def coach = coach_profiles(:daniel)
+    def lesson = lessons(:chloe_dec_19)
+
+    def ask(*times, by: :lisa, note: nil, at: now, on: lesson)
+      Ask.new(users(by), on, times: times, note: note, now: at).call
+    end
+
+    def refusal(*times, **options) = assert_raises(::Requests::Refused) { ask(*times, **options) }
+
+    test "one time: a waiting request for the coach, with the note, and the lesson stays" do
+      r = ask(t("2026-12-13 09:00"), note: "  School  concert on the 19th ")
+      assert_equal [ lesson, users(:lisa), "this_lesson", "waiting" ], [ r.lesson, r.requested_by, r.scope, r.status ]
+      assert_equal [ t("2026-12-13 09:00"), t("2026-12-13 10:00"), "School concert on the 19th" ], [ r.new_starts_at, r.new_ends_at, r.student_note_for_coach ]
+      assert_not r.several_times?
+      assert_equal t("2026-12-19 11:00"), lesson.reload.starts_at
+      assert_includes Coach::Requests.waiting_reschedules(coach), r
+      n = Notification.find_by!(kind: "reschedule_requested")
+      assert_equal [ users(:daniel), lesson ], [ n.user, n.lesson ]
+      assert_equal({ "starts_at" => "2026-12-13T09:00:00+08:00", "ends_at" => "2026-12-13T10:00:00+08:00", "note" => "School concert on the 19th" }, n.data)
+    end
+
+    test "several times: the coach picks one, and the lesson moves there" do
+      r = ask(t("2026-12-16 07:00"), t("2026-12-13 09:00"))
+      assert_equal [ t("2026-12-13 09:00"), t("2026-12-16 07:00") ], r.times.map(&:starts_at)
+      assert_equal 2, Notification.find_by!(kind: "reschedule_requested").data["times"].size
+      Answer.new(r, by: users(:daniel), accept: true, starts_at: t("2026-12-16 07:00"), now: now).call
+      assert_equal t("2026-12-16 07:00"), lesson.reload.starts_at
+    end
+
+    test "the coach's limit on how many times, and a coach who takes no requests" do
+      coach.update!(reschedule_times_limit: 1)
+      r = refusal(t("2026-12-13 09:00"), t("2026-12-16 07:00"))
+      assert_equal [ "too_many_times", "Offer one new time." ], [ r.code, r.message ]
+      coach.update!(reschedule_times_limit: 0)
+      r = refusal(t("2026-12-13 09:00"))
+      assert_equal [ "no_reschedules", "Daniel doesn't take requests to move a lesson. Message Daniel, or cancel the lesson." ], [ r.code, r.message ]
+      assert_not Ask.open?(lesson, now: now)
+      assert_equal 0, RescheduleRequest.where(lesson: lesson).count
+    end
+
+    test "a new time must be one of the coach's free times, not sooner than the coach's minimum notice" do
+      assert_equal "slot_not_offered", refusal.code
+      assert_equal "slot_not_offered", refusal(t("2026-12-13 09:00"), t("2026-12-13 09:00")).code
+      assert_equal "slot_not_offered", refusal(t("2026-12-13 08:00")).code # Priya's lesson
+      assert_equal "slot_not_offered", refusal(t("2026-12-25 09:00")).code # Daniel's holiday
+      assert_equal "slot_not_offered", refusal(t("2026-12-13 09:00"), nil).code
+      coach.update!(minimum_notice_hours: 24)
+      assert_equal "slot_not_offered", refusal(t("2026-12-13 07:00")).code
+      assert ask(t("2026-12-13 09:00")).persisted?
+    end
+
+    test "refused while a request waits, for a lesson that isn't booked or has started, and for a long note" do
+      assert_equal "reason_needed", refusal(t("2026-12-13 09:00"), note: "a" * 301).code
+      ask(t("2026-12-13 09:00"))
+      assert_not Ask.open?(lesson, now: now)
+      assert_equal "reschedule_waiting", refusal(t("2026-12-16 07:00")).code
+      assert_equal "not_reschedulable", refusal(t("2026-12-16 07:00"), by: :priya, on: lessons(:priya_request)).code
+      assert_equal "not_reschedulable", refusal(t("2026-12-20 09:00"), on: lessons(:chloe_today), at: t("2026-12-12 11:00")).code
+      assert_raises(ArgumentError) { ask(t("2026-12-16 07:00"), by: :alex) }
+    end
+
+    test "taking a request back: it stops waiting, and another can be sent" do
+      r = ask(t("2026-12-13 09:00"))
+      assert_raises(ArgumentError) { TakeBack.new(r, by: users(:daniel), now: now).call }
+      TakeBack.new(r, by: users(:lisa), now: now).call
+      assert_equal "withdrawn", r.reload.status
+      assert_not_includes Coach::Requests.waiting_reschedules(coach), r
+      assert_equal t("2026-12-19 11:00"), lesson.reload.starts_at
+      assert_equal "not_waiting", assert_raises(::Requests::Refused) { TakeBack.new(r, by: users(:lisa), now: now).call }.code
+      assert Ask.open?(lesson, now: now)
+      assert ask(t("2026-12-16 07:00")).persisted?
+    end
+
+    test "a request the coach has answered can't be taken back" do
+      r = ask(t("2026-12-13 09:00"))
+      Answer.new(r, by: users(:daniel), accept: false, now: now).call
+      assert_equal "not_waiting", assert_raises(::Requests::Refused) { TakeBack.new(r, by: users(:lisa), now: now).call }.code
+      assert_equal "declined", r.reload.status
+    end
+
+    test "the coach's lesson details leave out a request that was taken back" do
+      r = ask(t("2026-12-13 09:00"))
+      TakeBack.new(r, by: users(:lisa), now: now).call
+      assert_nil Coach::LessonDetails.new(coach, lesson, now: now).call[:reschedule]
+    end
+  end
+end
