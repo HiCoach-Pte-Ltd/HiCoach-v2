@@ -49,6 +49,13 @@ module Student
       end
     end
 
+    # The coach's request to move the lesson, waiting for this login's answer; or nil.
+    def request_card
+      return @request_card if defined?(@request_card)
+
+      @request_card = RequestCard.for(@lesson, @user, now: @now)
+    end
+
     # The address of the page that asks before cancelling; nil when the lesson can't be cancelled
     # (not booked, or started).
     def cancel_path
