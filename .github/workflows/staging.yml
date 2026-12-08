@@ -102,7 +102,7 @@ jobs:
           service_account: ${{ vars.STAGING_DEPLOY_SERVICE_ACCOUNT }}
 
       - name: Set up the Google Cloud command line
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@v3
 
       - name: Build the backend image and store it
         run: |
@@ -188,7 +188,7 @@ jobs:
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
 
       - name: Set up the Google Cloud command line
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@v3
 
       - name: Find the test backend's address
         id: api
