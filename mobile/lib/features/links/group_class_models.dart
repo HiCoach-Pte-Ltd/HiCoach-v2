@@ -99,17 +99,52 @@ class ClassStudent {
   );
 }
 
-/// One answer to "Cancel which classes?": the API's `scope` and its label
-/// ("Just this class (Wed 16 Dec)").
+/// One reason a class can be cancelled for: the API's `reason` ("weather" or
+/// "other"), its label, and what it does to the coach's penalty points ("You
+/// get 1 penalty point, because the class is less than 24 hours away."), or
+/// null when there is nothing to say.
+class CancelReason {
+  const CancelReason({
+    required this.reason,
+    required this.label,
+    required this.penaltyLine,
+  });
+
+  final String reason;
+  final String label;
+  final String? penaltyLine;
+
+  /// Other needs the coach's own words.
+  bool get needsNote => reason == 'other';
+
+  factory CancelReason.fromJson(Map<String, dynamic> j) => CancelReason(
+    reason: jsonString(j, 'reason'),
+    label: jsonString(j, 'label'),
+    penaltyLine: jsonOptString(j, 'penalty_line'),
+  );
+}
+
+/// One answer to "Cancel which classes?": the API's `scope`, its label
+/// ("Just this class (Wed 16 Dec)") and the reasons the coach picks from for
+/// it. No reasons: nobody is in the classes, so none is asked for.
 class CancelChoice {
-  const CancelChoice({required this.scope, required this.label});
+  const CancelChoice({
+    required this.scope,
+    required this.label,
+    this.reasons = const [],
+  });
 
   final String scope;
   final String label;
+  final List<CancelReason> reasons;
 
   factory CancelChoice.fromJson(Map<String, dynamic> j) => CancelChoice(
     scope: jsonString(j, 'scope'),
     label: jsonString(j, 'label'),
+    // A server from before reasons sends none.
+    reasons: j['reasons'] == null
+        ? const []
+        : jsonList(j, 'reasons', CancelReason.fromJson),
   );
 }
 

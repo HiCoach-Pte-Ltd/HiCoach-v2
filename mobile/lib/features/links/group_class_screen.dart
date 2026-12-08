@@ -33,18 +33,22 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   bool _shareOpened = false;
   bool _cancelling = false;
 
-  /// Asks which classes (a week of a weekly class has two answers), cancels
-  /// them, and says who was told.
+  /// Asks which classes (a week of a weekly class has two answers) and why,
+  /// cancels them, and says who was told.
   Future<void> _cancel(GroupClassDetails details) async {
-    final scope = await showCancelClassSheet(context, details);
-    if (scope == null || !mounted) return;
+    final answer = await showCancelClassSheet(context, details);
+    if (answer == null || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) => messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
     setState(() => _cancelling = true);
     try {
-      say(await ref.read(groupClassProvider(widget.id).notifier).cancel(scope));
+      say(
+        await ref
+            .read(groupClassProvider(widget.id).notifier)
+            .cancel(answer.scope, reason: answer.reason, note: answer.note),
+      );
     } on ApiError catch (e) {
       if (e.status == 401) return;
       say(e.message);

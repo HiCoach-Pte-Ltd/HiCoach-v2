@@ -26,7 +26,7 @@
     "students": [],
     "can_cancel": true,
     "cancel_choices": [
-      { "scope": "this_class", "label": "Cancel this class" }
+      { "scope": "this_class", "label": "Cancel this class", "reasons": [] }
     ],
     "cancel_line": "Nobody has joined yet, so nobody is told.",
     "cancelled_line": null,

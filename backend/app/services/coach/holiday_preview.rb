@@ -11,7 +11,8 @@ module Coach
   #   classes   every group class in the dates that hasn't started (a one-off class, or a week of a
   #             weekly class that is made), which would be cancelled: the holiday comes first (spec,
   #             "Leaving and cancelling a class", 8 Dec 2026). A weekly class's later weeks in the
-  #             dates are never made
+  #             dates are never made. A class follows the lesson rules: one with a student in it
+  #             that is less than 24 hours away gets the coach a point (within_24_hours)
   #   requests  the waiting bookings in the dates, which are declined (no point); a series request is
   #             not declined: only its weeks in the holiday are skipped, when it is accepted
   #   students  each payer's row (named for the learner when a parent pays) and when lessons resume
@@ -61,6 +62,18 @@ module Coach
       @classes ||= in_dates(GroupClass.where(coach_profile: @coach, status: "open")).includes(:sport).order(:starts_at, :id).to_a
     end
 
+    # How many students are in each of those classes, by class id.
+    def class_joined
+      @class_joined ||= GroupClasses::Card.joined_counts(classes)
+    end
+
+    # The classes that get the coach a penalty point: a student is in, and less than 24 hours away.
+    def late_classes
+      @late_classes ||= classes.select do
+        Cancellations::Rules.class_penalty_reason(_1, kind: "coach_holiday", joined: class_joined[_1.id], set_at: @now)
+      end
+    end
+
     # Lesson links no one has claimed in the dates: withdrawn with the holiday, with no one to tell, so
     # they are not among the items (Holidays::Set).
     def unclaimed_links
@@ -94,7 +107,7 @@ module Coach
     def done
       cancelled = items.select(&:lesson)
       payers = Copy.line_names(cancelled.map { _1.payer.name })
-      joined = GroupClasses::Card.joined_counts(classes)
+      joined = class_joined
       HolidayLines.done(
         lessons: cancelled.map { [ _1.learner.name, payers[_1.payer.name], _1.starts_at, _1.payment ] },
         told: student_rows.map { _1.payer.name }.uniq,
@@ -177,8 +190,11 @@ module Coach
 
     # Each class as its Schedule card, with what happens to it.
     def class_entries
-      joined = GroupClasses::Card.joined_counts(classes)
-      classes.map { GroupClasses::Card.call(_1, joined[_1.id]).merge(outcome: HolidayLines.group_class(joined[_1.id])) }
+      classes.map do |group_class|
+        joined = class_joined[group_class.id]
+        late = late_classes.include?(group_class)
+        GroupClasses::Card.call(group_class, joined).merge(within_24_hours: late, outcome: HolidayLines.group_class(joined, point: late))
+      end
     end
 
     def lesson_entry(item)
@@ -205,7 +221,7 @@ module Coach
     end
 
     def what_happens
-      penalty = HolidayLines::ALL_FAR if made.any? && made.none? { _1.decision.within_24_hours }
+      penalty = HolidayLines::ALL_FAR if made.any? && made.none? { _1.decision.within_24_hours } && late_classes.empty?
       calendar = Copy.calendar_line(coach_connected: @coach.user.calendar_connections.exists?, plural: true,
                                     students: made.map(&:payer).uniq.select { _1.calendar_connections.exists? }.map(&:name))
       [ penalty, (calendar if made.any?), HolidayLines.blocked(@starts_on, @ends_on) ].compact

@@ -6,24 +6,78 @@ module GroupClasses
   #   all_later   (weekly) that week and every week after it: the weeks made are cancelled, and the
   #               weekly class ends the day before, so no later week is made or held. Earlier weeks
   #               still to come go ahead; with none of them left the weekly class is cancelled.
-  # Refused (class_started) once the class has started, or when it isn't open; class_scope for a
-  # scope that isn't one of these (all_later on a one-off class too).
+  #
+  # A class follows the lesson rules (Decided, 8 Dec 2026), so the coach gives a reason, as for a
+  # lesson (Lessons::CancelByCoach): Weather cancels one class only, and only from 2 hours before it
+  # starts; Other needs a typed note, which the students and HiCoach see. Other gives the coach a
+  # penalty point for each class cancelled less than 24 hours before it starts: one for the class,
+  # however many students are in it (Cancellations::Rules.class_penalty_reason). Weather gives none.
+  # A class nobody is in is taken back like a lesson link nobody accepted: no reason and no point.
+  #
+  # Refused (Requests::Refused): class_started once the class has started, or when it isn't open;
+  # class_scope for a scope that isn't one of these (all_later on a one-off class too);
+  # invalid_reason for a reason this class and scope can't be cancelled for now; reason_needed for
+  # Other with no note, or one over 300 characters.
   class Cancel
     SCOPES = %w[this_class all_later].freeze
+    # The cancel sheet's reasons => Cancellations::Rules kinds.
+    KINDS = { "weather" => "coach_weather", "other" => "coach_other" }.freeze
+    LABELS = { "weather" => "Weather", "other" => "Other" }.freeze
+    # kind => the class's cancelled_reason.
+    CLOSED_AS = { "coach_weather" => "weather", "coach_other" => "coach" }.freeze
+    NOTE_MAX_LENGTH = Lessons::CancelByCoach::NOTE_MAX_LENGTH
 
-    # told_names: the payers told. said: the coach's confirmation, "Class cancelled. Marcus Tan and
-    # Lisa Moh have been told."
-    Result = Data.define(:group_class, :told_names, :every_week) do
+    # told_names: the payers told. points: the penalty points given. said: the coach's
+    # confirmation, "Class cancelled. Marcus Tan and Lisa Moh have been told. You got 1 penalty point."
+    Result = Data.define(:group_class, :told_names, :every_week, :points) do
       def said
         told = "#{told_names.to_sentence} #{told_names.one? ? 'has' : 'have'} been told." if told_names.any?
-        [ every_week ? "This class and all later ones are cancelled." : "Class cancelled.", told ].compact.join(" ")
+        got = "You got #{points == 1 ? '1 penalty point' : "#{points} penalty points"}." if points.positive?
+        [ every_week ? "This class and all later ones are cancelled." : "Class cancelled.", told, got ].compact.join(" ")
       end
     end
 
-    def initialize(coach_profile, group_class, scope:, now:)
+    # The classes a cancellation covers, earliest first: this class; for all_later every open class
+    # of its weekly class from this one on.
+    def self.classes_for(group_class, scope)
+      return [ group_class ] unless scope == "all_later"
+
+      group_class.group_class_series.group_classes.where(status: "open").where("starts_at >= ?", group_class.starts_at)
+                 .order(:starts_at).to_a
+    end
+
+    # The reasons the cancel sheet offers for this class and scope, in the sheet's order. joined is
+    # how many students are in the classes it covers: with none there is no reason to give.
+    def self.reasons_for(group_class, scope:, joined:, now:)
+      return [] if joined.zero?
+
+      weather = scope == "this_class" && Cancellations::Rules.weather_open?(group_class, now: now)
+      [ ("weather" if weather), "other" ].compact
+    end
+
+    # The classes among these that would give a penalty point when cancelled for this kind now.
+    def self.with_point(classes, joined, kind:, now:)
+      classes.select { Cancellations::Rules.class_penalty_reason(_1, kind: kind, joined: joined[_1.id], set_at: now) }
+    end
+
+    # What the sheet says about penalty points under a reason, or nil when there is nothing to say.
+    def self.penalty_line(classes, joined, reason:, now:)
+      return "No penalty point: weather cancellations don't count." if reason == "weather"
+
+      late = with_point(classes, joined, kind: KINDS.fetch(reason), now: now)
+      return if late.empty?
+      return "You get #{late.size} penalty points, for the #{late.size} classes less than 24 hours away." if late.size > 1
+
+      which = classes.one? ? "the class" : "the class on #{Copy.day(late.first.starts_at)}"
+      "You get 1 penalty point, because #{which} is less than 24 hours away."
+    end
+
+    def initialize(coach_profile, group_class, scope:, now:, reason: nil, note: nil)
       @coach = coach_profile
       @class = group_class
       @scope = scope.to_s.presence || "this_class"
+      @reason = reason.to_s
+      @note = note.to_s.squish.presence
       @now = now
     end
 
@@ -35,14 +89,43 @@ module GroupClasses
         refuse("class_started") unless @class.to_come?(@now)
 
         every_week = @scope == "all_later"
-        classes = every_week ? series.group_classes.where(status: "open").where("starts_at >= ?", @class.starts_at).to_a : [ @class ]
-        told = Close.call(classes, reason: "coach", now: @now, every_week: every_week)
+        classes = self.class.classes_for(@class, @scope)
+        joined = Card.joined_counts(classes)
+        kind = kind_for(joined.values.sum)
+        note = note_for(kind)
+        late = kind ? self.class.with_point(classes, joined, kind: kind, now: @now) : []
+
+        told = Close.call(classes, reason: CLOSED_AS.fetch(kind, "coach"), now: @now, every_week: every_week, note: note)
+        late.each { PenaltyPoint.create!(coach_profile: @coach, group_class: _1, reason: "cancelled_within_24_hours", given_at: @now) }
         stop(series) if every_week
-        Result.new(group_class: @class.reload, told_names: told, every_week: every_week)
+        Result.new(group_class: @class.reload, told_names: told, every_week: every_week, points: late.size)
       end
     end
 
     private
+
+    # The Rules kind for the reason sent, or nil for classes nobody is in (whatever is sent is
+    # ignored); invalid_reason, with the sentence that says why, for a reason that isn't offered.
+    def kind_for(joined)
+      offered = self.class.reasons_for(@class, scope: @scope, joined: joined, now: @now)
+      return if offered.empty?
+      return KINDS.fetch(@reason) if offered.include?(@reason)
+
+      message = if @reason != "weather" then "class_reason"
+      elsif @scope == "all_later" then "class_weather_all_later"
+      else "class_weather_too_early"
+      end
+      raise Requests::Refused.new("invalid_reason", Copy.refusal(message))
+    end
+
+    # Other needs the coach's own words, so the students and HiCoach know why; no other reason keeps a note.
+    def note_for(kind)
+      return unless kind == "coach_other"
+      raise Requests::Refused.new("reason_needed", Copy.refusal("class_reason_needed")) unless @note
+      raise Requests::Refused.new("reason_needed", Copy.refusal("reason_too_long")) if @note.length > NOTE_MAX_LENGTH
+
+      @note
+    end
 
     # The weekly class ends the day before this class. It stays active while an earlier week is
     # still to come (the daily job ends it after that); otherwise it is cancelled now.

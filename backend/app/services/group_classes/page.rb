@@ -7,8 +7,9 @@ module GroupClasses
   #   full       every place is taken
   #   started    it has started (or ended) and this account isn't in it
   #   taken      another booking took the time before anyone joined: the coach's booking page
-  #   cancelled  the coach cancelled it, the coach's holiday did, or too few students had joined
-  #              by 8 pm the night before
+  #   cancelled  the coach cancelled it (for the weather, or with a typed reason, which is
+  #              shown), the coach's holiday did, or too few students were in it at one of its
+  #              two checks
   # A weekly class's link (spec, "Weekly classes") shows its next class to come: the student joins
   # the class as a whole, with a place every week, so the page says when it runs each week and the
   # prices and the minimum are said per week.
@@ -121,13 +122,15 @@ module GroupClasses
     def minimum_line
       minimum = @group_class.min_students
       return if minimum <= 1
+      again = Details.second_check(@group_class)
+      again = " It is checked again #{again}." if again
       if @series
         return "This class needs at least #{minimum} students each week. A week with fewer by #{Details::MINIMUM_CHECK} " \
-               "the night before is cancelled, and nobody is charged for it."
+               "the night before is cancelled, and nobody is charged for it.#{again}"
       end
 
       "This class needs at least #{minimum} students. If fewer have joined by #{Details::MINIMUM_CHECK} the night " \
-        "before, it is cancelled and nobody is charged."
+        "before, it is cancelled and nobody is charged.#{again}"
     end
 
     # Under the join button of a weekly class, or nil.
@@ -195,12 +198,24 @@ module GroupClasses
       ask = "Ask #{coach_first_name} if another class is coming up."
       case @group_class.cancelled_reason
       when "too_few"
-        minimum = @group_class.min_students
-        missing = minimum > 1 ? "Fewer than #{minimum} students had joined" : "Nobody had joined"
-        "#{missing} by #{Details::MINIMUM_CHECK} the night before, so it was cancelled. Nobody is charged. #{ask}"
+        "#{too_few_intro}, so it was cancelled. Nobody is charged. #{ask}"
       when "holiday" then "#{coach_first_name} is away then. Nobody is charged. #{ask}"
-      else "Nobody is charged. #{ask}"
+      when "weather" then "It was cancelled for the weather. Nobody is charged. #{ask}"
+      else
+        why = "#{coach_first_name}'s reason: \"#{@group_class.cancelled_note}\". " if @group_class.cancelled_note
+        "#{why}Nobody is charged. #{ask}"
       end
+    end
+
+    # "Fewer than 3 students had joined by 8 pm the night before", or, for the second check, "Fewer
+    # than 3 students were in the class when free cancellation closed".
+    def too_few_intro
+      minimum = @group_class.min_students
+      if @group_class.window_checked_at
+        return "#{minimum > 1 ? "Fewer than #{minimum} students were" : 'Nobody was'} in the class when free cancellation closed"
+      end
+
+      "#{minimum > 1 ? "Fewer than #{minimum} students had joined" : 'Nobody had joined'} by #{Details::MINIMUM_CHECK} the night before"
     end
 
     # "When: Wed 16 Dec, 8:00 am"; for a weekly class "When: Every Wednesday, 8:00 am", "Next class:

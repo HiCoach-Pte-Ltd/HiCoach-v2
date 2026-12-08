@@ -182,7 +182,9 @@ class _Review extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final n = _cancelled(preview);
-    final shortNotice = preview.lessons.any((l) => l.within24Hours);
+    final shortNotice =
+        preview.lessons.any((l) => l.within24Hours) ||
+        preview.classes.any((k) => k.within24Hours);
     final setAt = SgFormat.toSingapore(preview.setAt);
     final whatHappens = [?preview.requests.line, ...preview.whatHappens];
     return SingleChildScrollView(

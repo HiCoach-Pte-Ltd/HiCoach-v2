@@ -28,7 +28,13 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     GroupClasses::Leave.new(group_class, users(user), learner_id: learner.id, scope: scope, now: at).call
   end
 
-  def cancel(group_class, scope: "this_class", at: now) = GroupClasses::Cancel.new(coach, group_class, scope: scope, now: at).call
+  def cancel(group_class, scope: "this_class", at: now, reason: "other", note: "The court is closed")
+    GroupClasses::Cancel.new(coach, group_class, scope: scope, reason: reason, note: note, now: at).call
+  end
+
+  def details(group_class, at: now) = GroupClasses::Details.call(group_class.reload, now: at)
+
+  def class_points = PenaltyPoint.where.not(group_class_id: nil)
 
   def held?(from, to) = Requests::TimeCheck.class_at?(coach, t(from), t(to))
 
@@ -124,6 +130,64 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal [ :cancelled, "Daniel cancelled this class" ], page(group_class, :marcus).then { [ _1.state, _1.title ] }
   end
 
+  test "a class follows the lesson rules: Other less than 24 hours before gets one point for the class" do
+    group_class = make_class                                                    # Wed 16 Dec, 8:00 am
+    join(group_class, :marcus)
+    join(group_class, :priya)
+    assert_equal [ "invalid_reason", 422 ], refusal { cancel(group_class, reason: "weather") }, "weather, more than 2 hours before"
+    assert_equal [ "invalid_reason", 422 ], refusal { cancel(group_class, reason: "student_asked") }
+    assert_equal [ "invalid_reason", 422 ], refusal { cancel(group_class, reason: nil) }
+    assert_equal [ "reason_needed", 422 ], refusal { cancel(group_class, note: " ") }
+    assert_equal [ "reason_needed", 422 ], refusal { cancel(group_class, note: "x" * 301) }
+    assert_equal "open", group_class.reload.status
+
+    other = { reason: "other", label: "Other", penalty_line: nil }
+    assert_equal [ { scope: "this_class", label: "Cancel this class", reasons: [ other ] } ],
+                 details(group_class, at: t("2026-12-15 08:00"))[:cancel_choices], "exactly 24 hours before: no point"
+    late = "You get 1 penalty point, because the class is less than 24 hours away."
+    assert_equal [ { reason: "weather", label: "Weather", penalty_line: "No penalty point: weather cancellations don't count." },
+                   other.merge(penalty_line: late) ],
+                 details(group_class, at: t("2026-12-16 06:00"))[:cancel_choices].sole[:reasons]
+
+    at = t("2026-12-15 08:01")
+    result = cancel(group_class, at: at)
+    assert_equal [ 1, "Class cancelled. Marcus Tan and Priya Lim have been told. You got 1 penalty point." ], [ result.points, result.said ]
+    point = coach.penalty_points.sole
+    assert_equal [ group_class, nil, "cancelled_within_24_hours", at ], [ point.group_class, point.lesson, point.reason, point.given_at ]
+    assert_equal [ "coach", "The court is closed" ], group_class.reload.then { [ _1.cancelled_reason, _1.cancelled_note ] }
+    assert_equal "The court is closed", Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data["note"]
+    assert_equal "You cancelled this class. The students were told, and nobody was charged. You got 1 penalty point. " \
+                 "Your reason: \"The court is closed\".", details(group_class)[:cancelled_line]
+    assert_includes page(group_class, :marcus).intro, "Daniel's reason: \"The court is closed\". Nobody is charged."
+  end
+
+  test "weather, and a class nobody is in, get no point; weather cancels one class from 2 hours before" do
+    rained = make_class
+    join(rained, :marcus)
+    result = cancel(rained, reason: "weather", note: nil, at: t("2026-12-16 06:00"))
+    assert_equal [ 0, "Class cancelled. Marcus Tan has been told." ], [ result.points, result.said ]
+    assert_equal [ "weather", nil ], rained.reload.then { [ _1.cancelled_reason, _1.cancelled_note ] }
+    assert_equal "weather", Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data["reason"]
+    assert_equal "You cancelled this class for the weather. The students were told, and nobody was charged.", details(rained)[:cancelled_line]
+    assert_equal [ "Daniel cancelled this class", true ],
+                 page(rained, :marcus).then { [ _1.title, _1.intro.start_with?("It was cancelled for the weather. Nobody is charged.") ] }
+
+    empty = make_class(starts_at: "2026-12-16T10:00:00+08:00", title: "Open clinic")
+    assert_equal [ [] ], details(empty, at: t("2026-12-16 09:00"))[:cancel_choices].pluck(:reasons), "nobody to give a reason to"
+    assert_equal 0, cancel(empty, reason: nil, note: nil, at: t("2026-12-16 09:00")).points
+
+    weekly = make_class(repeats: true, starts_at: "2026-12-17T08:00:00+08:00", title: "Thursday clinic")
+    join(weekly, :priya)
+    at = t("2026-12-17 07:00")
+    assert_equal [ %w[weather other], %w[other] ], details(weekly, at: at)[:cancel_choices].map { |c| c[:reasons].pluck(:reason) }
+    assert_equal "You get 1 penalty point, because the class on Thu 17 Dec is less than 24 hours away.",
+                 details(weekly, at: at)[:cancel_choices].last[:reasons].sole[:penalty_line]
+    assert_equal [ "invalid_reason", 422 ], refusal { cancel(weekly, scope: "all_later", reason: "weather", at: at) }
+    result = cancel(weekly, scope: "all_later", at: at)
+    assert_equal [ 1, [ weekly ] ], [ result.points, class_points.map(&:group_class) ], "one point, for the week less than 24 hours away"
+    assert_equal 0, coach.penalty_points.where.not(lesson_id: nil).count
+  end
+
   test "cancelling one week of a weekly class frees that week only" do
     first = make_class(repeats: true)
     series = first.group_class_series
@@ -188,6 +252,31 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_includes page(empty, nil).intro, "Daniel is away then."
   end
 
+  test "a holiday set less than 24 hours before a class with a student in it gets one point for it" do
+    soon = make_class                                                           # Wed 16 Dec, 8:00 am
+    join(soon, :marcus)
+    make_class(starts_at: "2026-12-16T10:00:00+08:00", title: "Open clinic")   # nobody is in it
+    far = make_class(starts_at: "2026-12-17T10:00:00+08:00", title: "Thursday clinic")
+    join(far, :priya)
+    at = t("2026-12-15 09:00")
+    dates = { starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17) }
+
+    review = Coach::HolidayPreview.new(coach, **dates, now: at).call
+    assert_equal [ [ "Beginners' clinic", true, "Cancelled. Its student is told, and nobody is charged. You get 1 penalty point." ],
+                   [ "Open clinic", false, "Cancelled. Nobody has joined yet." ],
+                   [ "Thursday clinic", false, "Cancelled. Its student is told, and nobody is charged." ] ],
+                 review[:classes].map { _1.values_at(:title, :within_24_hours, :outcome) }
+    assert_not_includes review[:what_happens], Coach::HolidayLines::ALL_FAR
+    assert_equal 0, class_points.count, "the review changes nothing"
+
+    Holidays::Set.new(coach, **dates, now: at).call
+    point = class_points.sole
+    assert_equal [ soon, "holiday_within_24_hours", at ], [ point.group_class, point.reason, point.given_at ]
+    assert_equal "Cancelled for your holiday. The students were told, and nobody was charged. You got 1 penalty point.",
+                 details(soon)[:cancelled_line]
+    assert_equal "Cancelled for your holiday. The students were told, and nobody was charged.", details(far)[:cancelled_line]
+  end
+
   test "at 8 pm the night before, a class with fewer students than it needs is cancelled and everyone is told" do
     small = make_class                                                          # Wed 16 Dec, needs 2
     join(small, :marcus)
@@ -201,7 +290,8 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal %w[open open], [ enough, later ].map { _1.reload.status }
     assert_equal "too_few", Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data["reason"]
     coach_told = Notification.where(user: users(:daniel), kind: "class_too_few").sole.data
-    assert_equal [ "Beginners' clinic", 1, 2, false ], coach_told.values_at("title", "joined", "min_students", "weekly")
+    assert_equal [ "Beginners' clinic", 1, 2, false, "night_before" ], coach_told.values_at("title", "joined", "min_students", "weekly", "check")
+    assert_nil small.window_check_at, "a 24-hour window has closed by 8 pm: one check only"
     assert_empty GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:00")), "a second run changes nothing"
 
     cancelled = page(small, :marcus)
@@ -225,10 +315,63 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal true, Notification.where(user: users(:daniel), kind: "class_too_few").sole.data["weekly"]
   end
 
-  test "the check runs daily at 8:00 pm Singapore time in development and production" do
+  test "a class is checked once more when its cancellation window closes, if that is later than 8 pm the night before" do
+    coach.update!(cancellation_window_hours: 2)
+    small, steady = travel_to(now) { [ make_class, make_class(starts_at: "2026-12-16T10:00:00+08:00", title: "Open clinic") ] }
+    [ small, steady ].each { |c| %i[marcus priya].each { join(c, _1) } }
+    assert_equal [ 2, t("2026-12-16 06:00"), t("2026-12-16 08:00") ],
+                 [ small.cancellation_window_hours, small.window_check_at, steady.window_check_at ]
+    assert_equal "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is " \
+                 "charged. It is checked again 2 hours before it starts, when your cancellation window closes.", details(small)[:lines].last
+    assert_includes GroupClasses::Page.new(small, nil, now: now).minimum_line, "It is checked again 2 hours before it starts."
+
+    assert_empty GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:00")), "both have enough at 8 pm"
+    leave(small, :priya, learners(:priya), at: t("2026-12-15 21:00"))
+    assert_empty GroupClasses::MinimumCheck.at_window(now: t("2026-12-16 05:59")), "the window is still open"
+    assert_equal [ small ], GroupClasses::MinimumCheck.at_window(now: t("2026-12-16 06:00"))
+    assert_equal [ "cancelled", "too_few", t("2026-12-16 06:00") ], small.reload.then { [ _1.status, _1.cancelled_reason, _1.window_checked_at ] }
+    assert_equal "window", Notification.where(user: users(:daniel), kind: "class_too_few").sole.data["check"]
+    assert_equal "too_few", Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data["reason"]
+    assert_equal "Cancelled: fewer than 2 students were in it when your cancellation window closed. Nobody was charged.",
+                 details(small)[:cancelled_line]
+    assert_includes page(small, :marcus).intro, "Fewer than 2 students were in the class when free cancellation closed, so it was cancelled."
+
+    # The other class has enough at its window, so it runs, even when a student leaves after it.
+    assert_empty GroupClasses::MinimumCheck.at_window(now: t("2026-12-16 08:00"))
+    assert_equal [ "open", t("2026-12-16 08:00") ], steady.reload.then { [ _1.status, _1.window_checked_at ] }
+    leave(steady, :priya, learners(:priya), at: t("2026-12-16 08:30"))
+    travel_to(t("2026-12-16 08:35")) { CheckClassWindowsJob.perform_now }
+    assert_equal "open", steady.reload.status, "a class is given its window check once"
+  end
+
+  test "which classes have the second check, and a weekly class keeps the window it was made with" do
+    morning = { starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:30") }
+    check = ->(**window) { GroupClasses::Details.second_check(GroupClass.new(**morning, **window)) }
+    assert_nil check.(cancellation_window_hours: 24)
+    assert_nil check.(cancellation_window_hours: 12), "8 pm the night before exactly: the first check is the last"
+    assert_equal "6 hours before it starts", check.(cancellation_window_hours: 6)
+    assert_nil check.(cancellation_window_hours: 24, cancellation_night_before_minute: 20 * 60)
+    assert_equal "10 pm the night before", check.(cancellation_window_hours: 24, cancellation_night_before_minute: 22 * 60)
+
+    coach.update!(cancellation_window_hours: 4)
+    first = travel_to(now) { make_class(repeats: true) }
+    series = first.group_class_series
+    coach.update!(cancellation_window_hours: 48)
+    travel_to(t("2026-12-20 03:23")) { ExtendWeeklyClassesJob.perform_now }
+    assert_equal [ 4, [ 4 ], 5 ], [ series.cancellation_window_hours, series.group_classes.distinct.pluck(:cancellation_window_hours), series.group_classes.count ]
+
+    # A class made after its window has closed isn't given that check.
+    coach.update!(cancellation_window_hours: 6)
+    made_late = travel_to(t("2026-12-18 05:00")) { make_class(starts_at: "2026-12-18T08:00:00+08:00", title: "Friday clinic") }
+    assert_empty GroupClasses::MinimumCheck.at_window(now: t("2026-12-18 05:05"))
+    assert_equal "open", made_late.reload.status
+  end
+
+  test "the checks run at 8:00 pm Singapore time and every 5 minutes, in development and production" do
     config = YAML.load_file(Rails.root.join("config/recurring.yml"))
     %w[development production].each do |env|
       assert_equal [ "CancelSmallClassesJob", "0 20 * * * Asia/Singapore" ], config.fetch(env).fetch("cancel_small_classes").values_at("class", "schedule")
+      assert_equal [ "CheckClassWindowsJob", "every 5 minutes" ], config.fetch(env).fetch("check_class_windows").values_at("class", "schedule")
     end
   end
 

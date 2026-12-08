@@ -6,6 +6,7 @@
 # is a member, with a place in every week's class.
 class GroupClassSeries < ApplicationRecord
   include LinkCode
+  include CancellationWindow
 
   # active: running. ended: its end date has passed. cancelled: the coach cancelled every class of
   # it still to come (GroupClasses::Cancel).

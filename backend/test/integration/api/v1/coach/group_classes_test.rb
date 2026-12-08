@@ -144,7 +144,9 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     at_sample_time { get "/api/v1/coach/group_classes/#{id}", headers: auth(:daniel) }
     body = response.parsed_body["group_class"]
     assert_equal [ [ { "learner_name" => "Marcus Tan", "payer_name" => nil } ], true,
-                   [ { "scope" => "this_class", "label" => "Cancel this class" } ], "Its student is told, and nobody is charged.", nil ],
+                   [ { "scope" => "this_class", "label" => "Cancel this class",
+                       "reasons" => [ { "reason" => "other", "label" => "Other", "penalty_line" => nil } ] } ],
+                   "Its student is told, and nobody is charged.", nil ],
                  body.values_at("students", "can_cancel", "cancel_choices", "cancel_line", "cancelled_line")
 
     at_sample_time { post "/api/v1/coach/group_classes/#{id}/cancel", params: { scope: "all_later" }, headers: auth(:daniel), as: :json }
@@ -152,11 +154,20 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal "class_scope", error_code
     at_sample_time { post "/api/v1/coach/group_classes/#{id}/cancel", headers: auth(:other_coach), as: :json }
     assert_response :not_found
-
     at_sample_time { post "/api/v1/coach/group_classes/#{id}/cancel", headers: auth(:daniel), as: :json }
+    assert_response :unprocessable_entity
+    assert_equal "invalid_reason", error_code
+    at_sample_time { post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other" }, headers: auth(:daniel), as: :json }
+    assert_response :unprocessable_entity
+    assert_equal "reason_needed", error_code
+
+    at_sample_time do
+      post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other", note: "The court is closed" }, headers: auth(:daniel), as: :json
+    end
     assert_response :ok
-    assert_equal [ [ "Marcus Tan" ], "Class cancelled. Marcus Tan has been told." ], response.parsed_body.values_at("told_names", "said")
-    assert_equal [ "cancelled", false, [], "You cancelled this class. The students were told, and nobody was charged." ],
+    assert_equal [ [ "Marcus Tan" ], 0, "Class cancelled. Marcus Tan has been told." ], response.parsed_body.values_at("told_names", "points", "said")
+    assert_equal [ "cancelled", false, [],
+                   "You cancelled this class. The students were told, and nobody was charged. Your reason: \"The court is closed\"." ],
                  response.parsed_body["group_class"].values_at("status", "can_cancel", "cancel_choices", "cancelled_line")
     at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
     assert_equal [], response.parsed_body["group_classes"]
@@ -169,8 +180,8 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
   test "a weekly class can be cancelled for one week, or for this and all later weeks" do
     create_class(repeats: true)
     body = response.parsed_body["group_class"]
-    assert_equal [ { "scope" => "this_class", "label" => "Just this class (Wed 16 Dec)" },
-                   { "scope" => "all_later", "label" => "This and all later classes" } ], body["cancel_choices"]
+    assert_equal [ { "scope" => "this_class", "label" => "Just this class (Wed 16 Dec)", "reasons" => [] },
+                   { "scope" => "all_later", "label" => "This and all later classes", "reasons" => [] } ], body["cancel_choices"]
 
     at_sample_time { post "/api/v1/coach/group_classes/#{body['id']}/cancel", params: { scope: "all_later" }, headers: auth(:daniel), as: :json }
     assert_response :ok

@@ -464,6 +464,13 @@ void main() {
       ).classes,
       isEmpty,
     );
+    // A class less than 24 hours away gets a penalty point, as a lesson does;
+    // a server from before that sends no flag.
+    final parsed = HolidayPreview.fromJson(body).classes.single;
+    expect(parsed.within24Hours, isFalse);
+    final late = (body['classes'] as List).single as Map<String, dynamic>;
+    late['within_24_hours'] = true;
+    expect(HolidayPreview.fromJson(body).classes.single.within24Hours, isTrue);
   });
 
   testPhone('setting it shows the Holiday-done board; "Back to schedule" '

@@ -13,7 +13,8 @@ module Holidays
   # proposals into them lapse; and each payer affected is told once (Notify
   # coach_holiday). A waiting series request is left: its weeks in the holiday are skipped when it is
   # accepted (Series::Extend). Every group class in the dates that hasn't started is cancelled, and
-  # its students are told (GroupClasses::Close, reason holiday; nobody is charged).
+  # its students are told (GroupClasses::Close, reason holiday; nobody is charged). A class follows
+  # the lesson rules: one with a student in it that is less than 24 hours away gets a point too.
   class Set
     def initialize(coach_profile, starts_on:, ends_on:, now:)
       @coach = coach_profile
@@ -49,7 +50,11 @@ module Holidays
       preview.lapsed_proposals.each { _1.update!(status: "lapsed", updated_at: now) }
       preview.items.each { skip_or_cancel(_1, holiday, now) }
       preview.unclaimed_links.each { LessonLinks::Withdraw.call(_1, now: now) }
+      late = preview.late_classes
       GroupClasses::Close.call(preview.classes, reason: "holiday", now: now)
+      late.each do
+        PenaltyPoint.create!(coach_profile: holiday.coach_profile, group_class: _1, reason: "holiday_within_24_hours", given_at: now)
+      end
     end
 
     # A series week goes through SkipWeek, which cancels its lesson and gives its point; a lesson with

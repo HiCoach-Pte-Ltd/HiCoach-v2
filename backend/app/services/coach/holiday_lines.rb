@@ -49,11 +49,12 @@ module Coach
       "This holiday is #{length}. Is that right?"
     end
 
-    # What the holiday does to a group class in its dates, by how many students are in it.
-    def self.group_class(joined)
+    # What the holiday does to a group class in its dates, by how many students are in it. point:
+    # it is less than 24 hours away, so the coach gets a penalty point, as for a lesson.
+    def self.group_class(joined, point: false)
       return "Cancelled. Nobody has joined yet." if joined.zero?
 
-      "Cancelled. #{joined == 1 ? 'Its student is' : "Its #{joined} students are"} told, and nobody is charged."
+      "Cancelled. #{joined == 1 ? 'Its student is' : "Its #{joined} students are"} told, and nobody is charged.#{" #{POINT}" if point}"
     end
 
     # "2 requests in these dates are declined: James Wu and Priya Lim."; nil for none.

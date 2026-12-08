@@ -43,16 +43,27 @@ class HolidayLesson {
 /// A group class in the holiday's dates, which the holiday cancels, with what
 /// that means for its students (the API's sentence).
 class HolidayClass {
-  const HolidayClass({required this.card, required this.outcome});
+  const HolidayClass({
+    required this.card,
+    required this.outcome,
+    this.within24Hours = false,
+  });
 
   final ClassCard card;
 
-  /// "Cancelled. Its 3 students are told, and nobody is charged."
+  /// "Cancelled. Its 3 students are told, and nobody is charged.", with "You
+  /// get 1 penalty point." when the class is less than 24 hours away.
   final String outcome;
+
+  /// The class has a student in it and is less than 24 hours away, so
+  /// cancelling it gets the coach a penalty point, as for a lesson.
+  final bool within24Hours;
 
   factory HolidayClass.fromJson(Map<String, dynamic> json) => HolidayClass(
     card: ClassCard.fromJson(json),
     outcome: jsonString(json, 'outcome'),
+    // A server from before class penalty points does not send it.
+    within24Hours: json['within_24_hours'] == true,
   );
 
   /// The classes under `classes`; none from a server that does not send them.
