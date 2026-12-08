@@ -40,7 +40,8 @@ class PlaceFieldController extends ChangeNotifier {
        detail = TextEditingController(text: detail),
        _placeId = placeId,
        _pickedName = placeId == null ? null : name.trim(),
-       _address = address;
+       // An address belongs to a picked place only.
+       _address = placeId == null ? null : address;
 
   final TextEditingController text;
   final TextEditingController detail;
