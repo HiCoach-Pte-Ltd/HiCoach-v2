@@ -100,6 +100,7 @@ module Copy
     "link_name" => "Type the name of the student the lesson is for.",
     "link_place_needed" => "Type where you'd like the lesson.",
     # Payments (slice 4)
+    "nothing_to_withdraw" => "There is nothing to withdraw yet.",
     "card_needed" => "Add a card before you confirm.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
