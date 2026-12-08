@@ -1,0 +1,56 @@
+<% content_for :title, "#{@coach.name} with #{@chat.person.name}" %>
+<p class="admin-back"><%= link_to "← Chats", admin_chats_path %></p>
+<h1 class="admin-title"><%= render "people", chat: @chat %></h1>
+<p class="admin-hint">Your opening of this chat is logged. <%= link_to "Who has opened it", admin_chat_openings_path(chat_id: @chat.id) %></p>
+
+<% if @chat.blocked? %>
+  <p class="admin-note">
+    <% if @chat.blocked_by_coach_at %><%= @coach.name %> blocked <%= @chat.person.name %> on <%= sg_time(@chat.blocked_by_coach_at) %>.<% end %>
+    <% if @chat.blocked_by_person_at %><%= @chat.person.name %> blocked <%= @coach.name %> on <%= sg_time(@chat.blocked_by_person_at) %>.<% end %>
+    Neither can send messages; HiCoach still can.
+  </p>
+<% end %>
+<% if @chat.waiting_since %>
+  <p class="admin-note">Waiting for <%= @coach.name %>'s reply since <%= sg_time(@chat.waiting_since) %>.</p>
+<% end %>
+
+<% if @reports.any? %>
+  <section class="admin-card">
+    <h2 class="admin-subtitle">Reports</h2>
+    <ul class="admin-list">
+      <% @reports.each do |report| %>
+        <li><strong><%= report.reporter.name %></strong> (<%= report.reported_by %>), <%= sg_time(report.created_at) %>:
+          <span class="admin-text"><%= report.reason %></span></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<section class="admin-chat" aria-label="Messages">
+  <% if @messages.empty? %>
+    <p class="admin-empty">No messages yet.</p>
+  <% end %>
+  <% @messages.each do |message| %>
+    <article class="admin-message admin-message-<%= message.sent_by %>">
+      <header>
+        <% if message.sent_by == "staff" %>
+          <strong><%= Message::STAFF_NAME %></strong> <span class="admin-muted">written by <%= message.sender.name %></span>
+        <% else %>
+          <strong><%= message.sender.name %></strong> <span class="admin-muted"><%= message.sent_by %></span>
+        <% end %>
+        <time datetime="<%= message.created_at.iso8601 %>"><%= sg_time(message.created_at) %></time>
+      </header>
+      <% if message.card %><p class="admin-card-tag"><%= message.card == "lesson" ? "Lesson card" : "Booking page card" %></p><% end %>
+      <p class="admin-text"><%= message.body %></p>
+    </article>
+  <% end %>
+</section>
+
+<%= form_with url: admin_chat_messages_path(@chat), method: :post, class: "admin-reply", id: "latest" do %>
+  <label class="admin-field">
+    <span class="admin-label">Send a message as HiCoach</span>
+    <textarea name="text" rows="3" maxlength="<%= Message::MAX_LENGTH %>" required></textarea>
+  </label>
+  <p class="admin-hint"><%= @coach.name %> and <%= @chat.person.name %> both see it from "HiCoach". It isn't counted as <%= @coach.name %>'s reply.</p>
+  <button type="submit" class="admin-button">Send</button>
+<% end %>

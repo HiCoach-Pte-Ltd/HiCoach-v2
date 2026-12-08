@@ -42,6 +42,8 @@ Rails.application.routes.draw do
         end
         resources :price_changes, only: %i[index destroy], format: false
         resource :home, only: :show, format: false
+        resource :wallet, only: :show, format: false
+        resources :withdrawals, only: :create, format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
         resources :students, only: :index, format: false
@@ -107,6 +109,22 @@ Rails.application.routes.draw do
           resources :skipped_weeks, only: :create, format: false
         end
       end
+    end
+  end
+
+  # The admin panel for HiCoach staff (app/controllers/admin). With ADMIN_HOST set (production:
+  # admin.hicoach.app) it answers on that host only.
+  constraints(->(request) { ENV["ADMIN_HOST"].blank? || request.host == ENV["ADMIN_HOST"] }) do
+    namespace :admin, format: false do
+      root to: redirect("/admin/chats")
+      get "sign_in", to: "sessions#new", as: :sign_in
+      post "sign_in/google", to: "sessions#google", as: :google_sign_in
+      delete "sign_in", to: "sessions#destroy"
+      resources :staff, only: %i[index create destroy]
+      resources :chats, only: %i[index show] do
+        resources :messages, only: :create, controller: "chat_messages"
+      end
+      resources :chat_openings, only: :index
     end
   end
 
