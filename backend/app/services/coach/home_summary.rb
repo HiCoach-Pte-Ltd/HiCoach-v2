@@ -13,7 +13,9 @@ module Coach
     def call
       {
         coach: { first_name: @coach.user.name.split.first, photo_url: @coach.photo_link },
-        today: { date: today.iso8601, lessons: LessonCard.for_list(todays_lessons.to_a, now: @now), next_lesson: next_lesson },
+        today: { date: today.iso8601, lessons: LessonCard.for_list(todays_lessons.to_a, now: @now),
+                 group_classes: GroupClasses::Card.between(@coach, day_start, day_start + 1.day, now: @now),
+                 next_lesson: next_lesson_card, next_class: next_class_card },
         money: money,
         month: month,
         students: HomeStudents.new(@coach, now: @now).call,
@@ -57,7 +59,12 @@ module Coach
 
     # Confirmed lessons later this month, not charged yet (a lesson is charged at its end time),
     # each at what the coach would receive. No credits exist yet, so each counts as a card payment.
+    # Group classes add what the students who have joined would pay.
     def booked_cents
+      booked_lesson_cents + booked_class_cents
+    end
+
+    def booked_lesson_cents
       Lesson.where(coach_profile: @coach, status: "confirmed", starts_at: month_start...(month_start + 1.month))
             .where("ends_at > ?", @now)
             .group(:rate_cents, Arel.sql("ROUND(EXTRACT(EPOCH FROM (ends_at - starts_at)) / 60)::int")).count
@@ -71,8 +78,29 @@ module Coach
             .sum(:amount_cents).values.max
     end
 
+    # Group classes later this month that would run as they stand: each student in one pays the
+    # rate for the number who have joined, so a class counts that many payments, each after the fee.
+    # A class with fewer students than it needs counts nothing: it is cancelled the night before
+    # unless more join.
+    def booked_class_cents
+      classes = @coach.group_classes.holding_time.where(starts_at: month_start...(month_start + 1.month))
+                      .where("ends_at > ?", @now).to_a
+      joined = GroupClasses::Card.joined_counts(classes)
+      classes.sum do |group_class|
+        students = joined[group_class.id]
+        next 0 if students < group_class.min_students
+
+        price = Lesson.price_cents_for(group_class.rate_card.for(students), group_class.duration_minutes)
+        Fees.coach_receives_cents(price) * students
+      end
+    end
+
     def month_start
       @now.beginning_of_month
+    end
+
+    def day_start
+      @now.beginning_of_day
     end
 
     def todays_lessons
@@ -85,11 +113,27 @@ module Coach
     # The first lesson that will happen on a later Singapore day, so the app can show what is next
     # when today is free. Lessons waiting for the coach are not planned yet, so they are not "next".
     def next_lesson
-      lesson = Lesson.where(coach_profile: @coach, status: NEXT_STATUSES)
-                     .where(starts_at: (@now.beginning_of_day + 1.day)..)
-                     .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
-                     .order(:starts_at).first
-      LessonCard.for_list([ lesson ], now: @now).first if lesson
+      return @next_lesson if defined?(@next_lesson)
+
+      @next_lesson = Lesson.where(coach_profile: @coach, status: NEXT_STATUSES)
+                           .where(starts_at: (day_start + 1.day)..)
+                           .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
+                           .order(:starts_at).first
+    end
+
+    def next_lesson_card
+      LessonCard.for_list([ next_lesson ], now: @now).first if next_lesson
+    end
+
+    # The first group class with a student in it on a later day, when it comes before the next
+    # lesson: Home then shows the class as what is next. nil when a lesson comes first, or when
+    # there is no such class.
+    def next_class_card
+      group_class = @coach.group_classes.holding_time.where(starts_at: (day_start + 1.day)..)
+                          .includes(:sport).order(:starts_at, :id).first
+      return nil if group_class.nil? || (next_lesson && next_lesson.starts_at <= group_class.starts_at)
+
+      GroupClasses::Card.call(group_class, group_class.joined)
     end
 
     def requests_waiting

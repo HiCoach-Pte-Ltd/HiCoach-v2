@@ -37,6 +37,7 @@
         "reschedule": null
       }
     ],
+    "group_classes": [],
     "next_lesson": {
       "id": "8c220c7a-bca5-5234-a39b-3259e3e0fd95",
       "starts_at": "2026-12-13T08:00:00+08:00",
@@ -50,7 +51,8 @@
       "late_cancellation": false,
       "series": null,
       "reschedule": null
-    }
+    },
+    "next_class": null
   },
   "money": {
     "wallet_cents": 148600,

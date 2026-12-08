@@ -34,6 +34,9 @@ class GroupClass < ApplicationRecord
   # How many students have joined.
   def joined = places.confirmed.count
 
+  # "2 of 4 joined".
+  def joined_line(count = joined) = "#{count} of #{capacity} joined"
+
   def rate_card = GroupClasses::Rates.new(rates)
 
   private

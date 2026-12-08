@@ -1,3 +1,4 @@
+import '../../core/models/class_card.dart';
 import '../../core/models/lesson_card.dart';
 import '../setup/setup_models.dart';
 
@@ -10,7 +11,9 @@ class HomeSummary {
     required this.photoUrl,
     required this.date,
     required this.lessons,
+    this.groupClasses = const [],
     required this.nextLesson,
+    this.nextClass,
     required this.walletCents,
     required this.withdrawBy,
     required this.paidOn,
@@ -37,6 +40,14 @@ class HomeSummary {
   /// The first lesson on a later day than today, or null when there is none.
   /// The API always sends it; the screen shows it when today is free.
   final LessonCard? nextLesson;
+
+  /// Today's group classes, in start order; the screen shows them with the
+  /// lessons, by start time.
+  final List<ClassCard> groupClasses;
+
+  /// A class with a student in it on a later day that comes before
+  /// [nextLesson]; the screen then shows it as what is next.
+  final ClassCard? nextClass;
 
   final int walletCents;
   final DateTime withdrawBy;
@@ -85,6 +96,8 @@ class HomeSummary {
             throw FormatException('a lesson must be an object, got $l'),
       ],
       nextLesson: _optLesson(today, 'next_lesson'),
+      groupClasses: ClassCard.listFromJson(today, 'group_classes'),
+      nextClass: ClassCard.optFromJson(today, 'next_class'),
       walletCents: _cents(money, 'wallet_cents'),
       withdrawBy: _instant(money, 'withdraw_by'),
       paidOn: _date(money, 'paid_on'),

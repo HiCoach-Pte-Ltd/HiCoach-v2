@@ -13,7 +13,7 @@ module GroupClasses
         location_name: group_class.location_name, description: group_class.description,
         prerequisite: group_class.prerequisite, status: group_class.status,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
-        joined_line: "#{joined} of #{group_class.capacity} joined", lines: lines(group_class, joined),
+        joined_line: group_class.joined_line(joined), lines: lines(group_class, joined),
         rates: group_class.rate_card.rows(from: group_class.min_students, up_to: group_class.capacity,
                                           minutes: group_class.duration_minutes),
         link: Share.call(group_class) }

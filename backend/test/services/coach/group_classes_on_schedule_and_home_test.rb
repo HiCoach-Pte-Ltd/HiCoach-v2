@@ -1,0 +1,99 @@
+require "test_helper"
+
+# Group classes in the coach's Schedule and Home (spec, "Classes in Schedule and Home", 8 Dec 2026).
+class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
+  # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now".
+  def now = t("2026-12-12 08:45")
+  def coach = coach_profiles(:daniel)
+  def schedule = Coach::Schedule.new(coach, now: now).call
+  def home = Coach::HomeSummary.new(coach, now: now).call
+
+  # What Daniel has booked for the rest of December without any class: ten S$80 lessons after the fee.
+  BOOKED_LESSONS = 10 * 7_628
+
+  # A 90-minute class for up to 4, needing 2, with the learners named in it.
+  def make_class(starts_at, joined: [], **attributes)
+    group_class = GroupClass.create!({ coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at),
+                                       ends_at: t(starts_at) + 90.minutes, location_name: "Kallang Tennis Centre",
+                                       capacity: 4, min_students: 2, title: "Beginners' clinic",
+                                       rates: { "2" => 6000, "3" => 5000, "4" => 5500 } }.merge(attributes))
+    joined.each { GroupClassPlace.create!(group_class: group_class, learner: learners(_1), payer: users(:lisa)) }
+    group_class
+  end
+
+  test "Schedule lists a class from when it is made, with how many have joined" do
+    group_class = make_class("2026-12-16 08:00")
+    assert_equal [ { id: group_class.id, title: "Beginners' clinic", starts_at: "2026-12-16T08:00:00+08:00",
+                     ends_at: "2026-12-16T09:30:00+08:00", location_name: "Kallang Tennis Centre", capacity: 4, joined: 0,
+                     joined_line: "0 of 4 joined" } ], schedule[:group_classes]
+
+    GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))
+    GroupClassPlace.create!(group_class: group_class, learner: learners(:marcus), payer: users(:lisa))
+    assert_equal [ 2, "2 of 4 joined" ], schedule[:group_classes].first.values_at(:joined, :joined_line)
+  end
+
+  test "a class without a title is named after its sport, and classes come in start order" do
+    make_class("2026-12-17 08:00")
+    make_class("2026-12-16 08:00", title: nil)
+    assert_equal [ "Tennis group class", "Beginners' clinic" ], schedule[:group_classes].map { _1[:title] }
+  end
+
+  test "Schedule keeps a class that ran with students and drops one that started with nobody in it" do
+    ran = make_class("2026-12-10 08:00", joined: %i[chloe marcus])
+    make_class("2026-12-09 08:00")
+    assert_equal [ ran.id ], schedule[:group_classes].map { _1[:id] }
+  end
+
+  test "a class that lost its time to another booking, or was cancelled, is not listed" do
+    make_class("2026-12-16 08:00", status: "taken")
+    make_class("2026-12-17 08:00", status: "cancelled", joined: %i[chloe])
+    assert_empty schedule[:group_classes]
+    assert_empty home.dig(:today, :group_classes)
+  end
+
+  test "classes outside the range, and another coach's, are not listed" do
+    make_class("2027-01-04 08:00")
+    make_class("2026-12-16 08:00", coach_profile: coach_profiles(:mei))
+    assert_empty schedule[:group_classes]
+  end
+
+  test "Home lists today's classes with today's lessons" do
+    today = make_class("2026-12-12 15:00", joined: %i[chloe])
+    make_class("2026-12-13 15:00")
+    assert_equal [ [ today.id, "1 of 4 joined" ] ], home.dig(:today, :group_classes).map { _1.values_at(:id, :joined_line) }
+  end
+
+  test "a class with a student in it is what is next when it comes before the next lesson" do
+    # The next lesson is Priya's on Sun 13 Dec at 8:00 am.
+    early = make_class("2026-12-13 06:00", joined: %i[chloe])
+    today = home[:today]
+    assert_equal [ early.id, "1 of 4 joined" ], today[:next_class].values_at(:id, :joined_line)
+    assert_equal "2026-12-13T08:00:00+08:00", today.dig(:next_lesson, :starts_at)
+  end
+
+  test "a class nobody has joined, or one after the next lesson, is not what is next" do
+    make_class("2026-12-13 06:00")
+    make_class("2026-12-13 15:00", joined: %i[chloe])
+    assert_nil home.dig(:today, :next_class)
+  end
+
+  test "booked this month adds what the students in a class would pay, each after the fee" do
+    make_class("2026-12-16 08:00", joined: %i[chloe marcus])
+    # Two students at S$60 an hour for 90 minutes: S$90 each, S$85.94 each after the fee.
+    assert_equal BOOKED_LESSONS + 2 * 8_594, home.dig(:month, :booked_cents)
+  end
+
+  test "booked uses the rate for the number who have joined" do
+    make_class("2026-12-16 08:00", joined: %i[chloe marcus priya])
+    # Three students at S$50 an hour for 90 minutes: S$75 each.
+    assert_equal BOOKED_LESSONS + 3 * Fees.coach_receives_cents(7_500), home.dig(:month, :booked_cents)
+  end
+
+  test "booked leaves out an empty class, one too small to run, next month's and one that has ended" do
+    make_class("2026-12-16 08:00")
+    make_class("2026-12-17 08:00", joined: %i[chloe])
+    make_class("2027-01-06 08:00", joined: %i[chloe marcus])
+    make_class("2026-12-10 08:00", joined: %i[chloe marcus])
+    assert_equal BOOKED_LESSONS, home.dig(:month, :booked_cents)
+  end
+end
