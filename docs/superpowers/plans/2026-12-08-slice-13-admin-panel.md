@@ -61,9 +61,13 @@ from `main`, apart from the payments branches, and touches none of their files.
   and "Dealt with" the rest.
 - Staff sign-ins aren't cut off after a set time (Joshua didn't choose the 12-hour sign-out).
 
-Recommended, for Joshua to change: a merge waits while a coach teaches both sports (they'd have two
-rates for one sport), naming the coaches; staff first move or remove one of their listings. Moving a
-listing onto a sport the coach already teaches is refused the same way.
+A coach who teaches both sports (Decided, Joshua, 9 Dec 2026): a merge waits while any coach teaches
+both, since they have a rate for each. Staff are taken to a compare page that shows each such coach's
+two listings side by side (rate, when added, lessons to come and done, students, weekly lessons
+running, classes to come, a waiting price rise) and choose "Keep" on one. The other listing is removed
+and what hangs on it moves to the kept sport (`Admin::Sports#keep_one!`); lessons and weekly lessons
+already booked keep their price. Moving a coach's listing onto a sport they already teach leads to
+the same page. When nobody teaches both, the page offers the merge.
 
 ## Questions for Joshua (Recommended until he answers)
 

@@ -118,7 +118,7 @@ Rails.application.routes.draw do
   admin_scope = { module: :admin, as: :admin, format: false }
   admin_scope[:path] = "admin" if ENV["ADMIN_HOST"].blank?
   constraints(->(request) { ENV["ADMIN_HOST"].blank? || request.host == ENV["ADMIN_HOST"] }) do
-    scope(admin_scope) do
+    scope(**admin_scope) do
       root to: "chats#index"
       get "sign_in", to: "sessions#new", as: :sign_in
       post "sign_in/google", to: "sessions#google", as: :google_sign_in
@@ -138,7 +138,11 @@ Rails.application.routes.draw do
         resources :sports, only: :update, controller: "coach_sports"
       end
       resources :sports, only: %i[index update] do
-        post :merge, on: :member
+        member do
+          post :merge
+          get :compare
+          post :keep
+        end
       end
       resources :unpaid_lessons, only: :index
       resources :disputes, only: :index

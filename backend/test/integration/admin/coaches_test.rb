@@ -40,7 +40,7 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_equal "Write why the badge is taken away.", flash[:alert]
     assert coach.reload.verified?
 
-    delete "/admin/coaches/#{coach.id}/verification", params: { note: "Certificate was not genuine" }
+    travel_to(t("2026-12-13 09:00")) { delete "/admin/coaches/#{coach.id}/verification", params: { note: "Certificate was not genuine" } }
     assert_not coach.reload.verified?
     assert_equal %w[given taken_away], coach.verifications.order(:created_at).pluck(:action)
 
@@ -121,7 +121,7 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_equal sports(:tennis).id, other.reload.sport_id
   end
 
-  test "a listing isn't moved onto a sport the coach already teaches" do
+  test "moving a listing onto a sport the coach already teaches sends staff to compare the two" do
     padel = Sport.create!(name: "Padel")
     paddle = Sport.create!(name: "Paddle")
     CoachSport.create!(coach_profile: coach, sport: paddle)
@@ -129,6 +129,7 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
 
     patch "/admin/coaches/#{coach.id}/sports/#{paddle.id}", params: { to_sport_id: padel.id }
     assert_match "already teaches Padel", flash[:alert]
+    assert_redirected_to "/admin/sports/#{paddle.id}/compare?with=#{padel.id}#coach-#{coach.id}"
     assert_equal 2, coach.coach_sports.where(sport_id: [ paddle.id, padel.id ]).count
   end
 end

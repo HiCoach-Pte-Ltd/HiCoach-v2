@@ -129,3 +129,10 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); }
 .admin-photo { width: 200px; height: 200px; object-fit: cover; border-radius: var(--radius-md); display: block; margin-bottom: var(--space-2); }
 .admin-video { width: 100%; max-width: 420px; border-radius: var(--radius-md); display: block; margin-bottom: var(--space-2); background: var(--ink); }
+
+/* Two listings side by side */
+.admin-compare { table-layout: fixed; }
+.admin-compare tbody th { width: 22%; background: var(--paper); text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--grey); }
+.admin-compare thead th { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.admin-compare td .admin-muted { display: inline-block; margin-top: var(--space-1); }
+.admin-compare td p { margin: var(--space-2) 0 0; }

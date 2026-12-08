@@ -7,7 +7,8 @@
   <% if points >= PenaltyPoint::HIDDEN_AT %><span class="admin-pill admin-pill-danger">Hidden from search</span><% end %>
 </h1>
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
-  <%= link_to "Booking page", @coach.booking_page_url, target: "_blank", rel: "noopener" %> · Joined <%= sg_time(@coach.created_at) %></p>
+  <%# The address is hicoach.app plus the coach's checked name (CoachProfile::SLUG_FORMAT). %>
+  <a href="<%= WebAddress.url(@coach.slug) %>" target="_blank" rel="noopener">Booking page</a> · Joined <%= sg_time(@coach.created_at) %></p>
 
 <section class="admin-card" id="badge">
   <h2 class="admin-subtitle">Verified badge</h2>

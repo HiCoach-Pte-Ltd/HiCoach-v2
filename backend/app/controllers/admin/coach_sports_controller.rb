@@ -12,6 +12,8 @@ module Admin
 
         Sports.new.move!(coach, from, to)
         redirect_to admin_coach_path(coach, anchor: "sports"), notice: "#{coach.user.name}'s #{from.name} listing is now #{to.name}."
+      rescue Sports::TeachBoth => e
+        redirect_to compare_admin_sport_path(from, with: to.id, anchor: "coach-#{coach.id}"), alert: e.message
       rescue Refused => e
         redirect_to admin_coach_path(coach, anchor: "sports"), alert: e.message
       end
