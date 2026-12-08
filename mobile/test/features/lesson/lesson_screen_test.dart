@@ -143,18 +143,23 @@ void main() {
     expect(find.text('Cancel'), findsNothing);
   });
 
-  // Message opens the placeholder until its journey is built. Reschedule is
-  // Task 17, Cancel and Give credit back 19, Report weather 20.
+  // Message asks for the chat with whoever pays for the lesson. Here the API
+  // has none to give, so the reason shows and Go back returns to the lesson
+  // (the chat itself is in test/features/chat).
   for (final label in ['Message']) {
-    testPhone('$label opens the coming-later screen, and back returns', (
+    testPhone('$label asks for the chat of the lesson, and back returns', (
       t,
     ) async {
-      await pumpLesson(t);
+      final app = await pumpLesson(t);
       await t.tap(find.text(label));
       await t.pumpAndSettle();
-      expect(find.textContaining('coming in a later update'), findsOneWidget);
+      final asked = app.requestsTo('POST', '/api/v1/coach/conversations');
+      expect(asked.single.data, {
+        'lesson_id': 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885',
+      });
+      expect(find.text('test message for not_found'), findsOneWidget);
       expect(find.text("Chloe's backhand"), findsNothing);
-      await t.binding.handlePopRoute();
+      await t.tap(find.text('Go back'));
       await t.pumpAndSettle();
       expect(find.text("Chloe's backhand"), findsOneWidget);
     });
