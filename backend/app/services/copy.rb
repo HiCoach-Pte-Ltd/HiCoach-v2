@@ -266,6 +266,31 @@ module Copy
     name.to_s.split.first
   end
 
+  # Rain on the coach's lesson card (spec, "Weather on the lesson card"). The forecast and the rain
+  # check may say "rain"; cancellations and reports keep "weather" (Decided, 8 Dec 2026).
+  # "60% chance of rain · Thundery showers", or either half alone; nil with neither.
+  def self.rain_line(chance, words)
+    [ ("#{chance}% chance of rain" if chance), words ].compact.join(" · ").presence
+  end
+
+  # NEA's "Partly Cloudy (Night)" as the card says it: "Partly cloudy".
+  def self.rain_words(text)
+    text.to_s.sub(/\s*\((?:day|night)\)\s*\z/i, "").squish.downcase.upcase_first.presence
+  end
+
+  def self.rain_check_line(place, rained)
+    rained ? "Rain near #{place} in the last hour" : "No rain near #{place} in the last hour"
+  end
+
+  def self.rain_ask_label(first_name)
+    "Ask #{first_name} about the court"
+  end
+
+  # The message the coach can send; they see it first and can change it.
+  def self.rain_ask_message(first_name, place, starts_at)
+    "Hi #{first_name}, it has rained near #{place} in the last hour. How does the court look? "       "Is our #{time(starts_at)} lesson still on?"
+  end
+
   # The line saying which Google Calendars the lesson leaves, or nil when nobody has connected one.
   # students: the first names of the students whose calendars are connected.
   def self.calendar_line(coach_connected:, students:, plural: false)

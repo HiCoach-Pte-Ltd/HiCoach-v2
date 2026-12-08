@@ -1,0 +1,13 @@
+{
+  "chance": 60,
+  "words": "Thundery showers",
+  "line": "60% chance of rain · Thundery showers",
+  "check": {
+    "rained": true,
+    "line": "Rain near Farrer Park Tennis Centre in the last hour",
+    "ask": {
+      "label": "Ask Marcus about the court",
+      "message": "Hi Marcus, it has rained near Farrer Park Tennis Centre in the last hour. How does the court look? Is our 9:00 am lesson still on?"
+    }
+  }
+}

@@ -11,6 +11,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": null,
       "reschedule": null
     },
@@ -25,6 +26,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": {
         "weekday": 6
       },
@@ -41,6 +43,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": null,
       "reschedule": null
     },
@@ -55,6 +58,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": null,
       "reschedule": {
         "new_starts_at": "2026-12-13T07:00:00+08:00",
@@ -72,6 +76,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": {
         "weekday": 1
       },
@@ -88,6 +93,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": {
         "weekday": 4
       },
@@ -104,6 +110,7 @@
       "private_note_from": "Sat 12 Dec",
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": {
         "weekday": 6
       },
@@ -120,6 +127,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": {
         "weekday": 1
       },
@@ -136,6 +144,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": {
         "weekday": 1
       },
@@ -152,6 +161,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": {
         "weekday": 4
       },
@@ -168,6 +178,7 @@
       "private_note_from": "Sat 12 Dec",
       "status": "confirmed",
       "late_cancellation": false,
+      "rain": null,
       "series": {
         "weekday": 6
       },

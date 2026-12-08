@@ -35,6 +35,18 @@ module ActiveSupport
       Places.finder = nil
     end
 
+    # Turns the rain sources on for the block: Rain::Fake stands in for OpenWeather and for NEA.
+    def with_rain
+      forecaster = Rain::Fake::Forecaster.new
+      nea = Rain::Fake::Nea.new
+      Rain.forecaster = forecaster
+      Rain.nea = nea
+      yield forecaster, nea
+    ensure
+      Rain.forecaster = nil
+      Rain.nea = nil
+    end
+
     # A saved card for a fixture user: Visa ending 4242, good until the end of 2030. Saving a card
     # makes the login a customer at Airwallex, so the user gets that id too.
     def give_card(user, **attributes)

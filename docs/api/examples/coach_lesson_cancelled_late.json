@@ -10,6 +10,7 @@
     "private_note_from": null,
     "status": "cancelled",
     "late_cancellation": true,
+    "rain": null,
     "series": null,
     "reschedule": null
   },

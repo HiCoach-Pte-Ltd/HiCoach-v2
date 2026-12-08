@@ -291,12 +291,28 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
   "private_note_from": null,
   "status": "confirmed",
   "late_cancellation": false,
+  "rain": null,
   "series": { "weekday": 6 },
   "reschedule": { "new_starts_at": "…", "new_ends_at": "…" }
 }
 ```
 
 `payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. On Home, Schedule, the lesson lists and lesson details, a lesson still to come with no private note of its own carries the one from the student's previous lesson; `private_note_from` then holds that lesson's day (`"Sat 5 Dec"`) and the card says "Previous". It is `null` everywhere else. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson and for a lesson of a series that has ended (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
+
+**Rain on a lesson card.** `rain` is null, or what the card says about rain (spec, "Weather on the lesson card"). Example, Marcus's 9:00 am lesson at 8:45 am after rain nearby: [`examples/lesson_rain.json`](examples/lesson_rain.json).
+
+| Field | Meaning |
+|---|---|
+| `chance` | The chance of rain for the lesson's time, 0 to 100, from OpenWeather. Null when no forecast newer than 6 hours is kept |
+| `words` | NEA's forecast in words ("Thundery showers"), or null |
+| `line` | The sentence the card shows: "60% chance of rain · Thundery showers", or either half alone when the other is missing |
+| `check` | The rain check, from 1 hour before the lesson starts until it starts; null at other times and when no rain reading newer than 15 minutes is kept. `rained`; `line` ("Rain near Farrer Park Tennis Centre in the last hour", or "No rain near Farrer Park Tennis Centre in the last hour"); `ask`, null unless it rained: `label` ("Ask Marcus about the court") and `message`, which the app puts in the chat with that student as a draft the coach can change before sending |
+
+`rain` is filled on Home, Schedule, the lesson lists and lesson details, from 24 hours before the lesson starts until it ends, for a lesson that is confirmed or waiting for the student and whose place was picked from Google Maps. Everywhere else, and when there is nothing to say, it is null. The app shows nothing for a null `rain`, a null `line` or a null `check`.
+
+Building a card asks no outside service. A job (`refresh_rain` in `config/recurring.yml`) runs every 5 minutes and keeps what the sources say: OpenWeather's forecast for each place with a lesson in the next 24 hours (asked again every 3 hours), NEA's 2-hour and 24-hour forecasts (every 15 and 30 minutes), and NEA's rain readings while a lesson starts within the hour. While no such lesson exists it asks nothing. A server that has been asleep (the test site sleeps when idle) has old data: the first card built then starts the job, and the forecast is there on a reload a moment later.
+
+Both sources require a visible credit wherever their data shows (spec, "Weather on the lesson card", "Credits"). The app shows it; the API sends no credit text.
 
 **Group class card.** Schedule and Home list the coach's group classes in this shape:
 
@@ -878,6 +894,8 @@ Sign in as `daniel@example.sg` with that password. The seed refuses to run witho
 | `MEDIA_BUCKET` | The private Cloud Storage bucket for coaches' photos and videos. Unset: development and tests keep them in memory; production answers `503 media_unavailable` |
 | `MEDIA_SIGNER` | The service account that signs the upload and viewing links: the one the backend runs as, with `roles/iam.serviceAccountTokenCreator` on itself. Needed with `MEDIA_BUCKET` |
 | `GOOGLE_MAPS_API_KEY` | The Google Maps key for place search, allowed the Places API and the Routes API only (`docs/deploy/staging.md`, step 8). Unset: place search answers `503 places_unavailable` |
+| `OPENWEATHER_API_KEY` | OpenWeather's key, for the chance of rain on lesson cards (`docs/deploy/staging.md`, step 6). Unset: cards carry no percentage |
+| `DATA_GOV_SG_API_KEY` | Optional. NEA's feeds on data.gov.sg answer without a key (6 requests in 10 seconds); a key sent with each request allows more. NEA is read in production only |
 | `CORS_ORIGINS` | Comma-separated addresses of pages allowed to call the API from a browser, for example `https://coach.hicoach.app` (the coach app in the browser). Unset: none. Covers paths under `/api/` only |
 
 If a client id list is empty, every token for that provider is refused.
