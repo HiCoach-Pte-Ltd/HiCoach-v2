@@ -65,7 +65,10 @@ the plan review, 7 Dec 2026" (Money).
   coach's earning is recorded when the money arrives; **B3a** (9 Dec 2026) Airwallex's messages
   (`POST /webhooks/airwallex`, `Payments::Webhook`, `Payments::Sync`): a hold dropped at Airwallex
   is recorded as released and replaced, an approval given is recorded as held, and a saved card
-  whose permission ended stops being the student's card; **B3b** the 3-D Secure page.
+  whose permission ended stops being the student's card; **B3b** (9 Dec 2026) the 3-D Secure page,
+  "Approve your payment" (`Payments::Approval`, `/account/pay/:lesson_id`): a fresh payment for the
+  lesson that Airwallex's form completes with the student there, reached from a lesson link, the
+  student's lesson page and "Your card".
 - **C, earnings and the wallet:** an earning from each real charge, after the fee; pending until the
   lesson's 48-hour contest window closes, then available; the wallet in the coach app with both
   amounts; a withdrawal takes what is available and is listed for the coming Sunday; the coach's

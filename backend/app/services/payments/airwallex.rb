@@ -63,6 +63,15 @@ module Payments
                                                  descriptor: DESCRIPTOR).fetch("id")
     end
 
+    # The same payment, for the student to complete in Airwallex's form in the browser, where their
+    # bank can approve it with them (the form is told to hold the amount, not take it).
+    def start_payment(customer_id:, amount_cents:, order_id:)
+      answer = post("/api/v1/pa/payment_intents/create", request_id: SecureRandom.uuid, amount: amount_cents / 100.0,
+                                                         currency: CURRENCY, merchant_order_id: order_id,
+                                                         customer_id: customer_id, descriptor: DESCRIPTOR)
+      CardSetup.new(intent_id: answer.fetch("id"), client_secret: answer.fetch("client_secret"))
+    end
+
     # Asks the saved card to set the amount aside without taking it (auto_capture false), with the
     # student absent (triggered_by merchant).
     def confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)

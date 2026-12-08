@@ -13,7 +13,10 @@
       <div class="web-form">
         <% @owed.each do |charge| %>
           <p class="web-error" role="alert"><%= Copy.money(charge.amount_cents) %> for your lesson on
-            <%= Copy.day_time(charge.lesson.starts_at) %> isn't paid: <%= charge.why %>.</p>
+            <%= Copy.day_time(charge.lesson.starts_at) %> isn't paid: <%= charge.why %>.
+            <% if charge.reason == "needs_approval" %>
+              <a href="<%= payment_page_path(charge.lesson_id, return_to: "/account/card") %>">Approve it with your bank</a>
+            <% end %></p>
         <% end %>
         <% if @card && !@expired %>
           <p class="web-hint">You can't book another lesson until this is paid. Pay now with your card, or use a
