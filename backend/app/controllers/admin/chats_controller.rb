@@ -4,33 +4,34 @@ module Admin
   # logged before its messages are shown.
   class ChatsController < BaseController
     LIST_SIZE = 100
-    VIEWS = %w[not_answering reported all].freeze
+    VIEWS = %w[not_answering reported dealt_with all].freeze
 
-    # GET /admin/chats?view=not_answering|reported|all&q=
+    # GET /chats?view=not_answering|reported|dealt_with|all&q=
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "not_answering"
       @query = params[:q].to_s.strip
       @now = Time.current
       @not_answering_count = Conversation.not_answered(@now).count
+      @reported_count = ChatReport.not_dealt_with.count
 
       case @view
       when "not_answering"
         @chats = with_people(Conversation.not_answered(@now)).order(:waiting_since).limit(LIST_SIZE)
-      when "reported"
-        @reports = ChatReport.includes(:reporter, conversation: [ :person, { coach_profile: :user } ])
-                             .order(created_at: :desc).limit(LIST_SIZE)
+      when "reported", "dealt_with"
+        reports = @view == "reported" ? ChatReport.not_dealt_with.order(created_at: :desc) : ChatReport.dealt_with.order(dealt_with_at: :desc)
+        @reports = reports.includes(:reporter, :dealt_with_by, conversation: [ :person, { coach_profile: :user } ]).limit(LIST_SIZE)
       else
         @chats = with_people(searched(Conversation.where.not(last_message_at: nil)))
                  .order(last_message_at: :desc).limit(LIST_SIZE)
       end
     end
 
-    # GET /admin/chats/:id
+    # GET /chats/:id
     def show
       @chat = Conversation.includes(:person, coach_profile: :user).find(params[:id])
       ChatOpening.create!(staff: current_staff, conversation: @chat, opened_at: Time.current)
       @messages = @chat.messages.includes(:sender).order(:created_at, :id)
-      @reports = @chat.reports.includes(:reporter).order(created_at: :desc)
+      @reports = @chat.reports.includes(:reporter, :dealt_with_by).order(created_at: :desc)
       @coach = @chat.coach_profile.user
     end
 

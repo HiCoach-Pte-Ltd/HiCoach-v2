@@ -112,3 +112,27 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-card-tag { font-size: 12px; font-weight: 600; color: var(--emerald-700); }
 .admin-reply { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-5); }
 .admin-reply .admin-hint { margin: var(--space-2) 0 var(--space-3); }
+
+/* Coaches and sports */
+.admin-pill {
+  display: inline-block; vertical-align: middle; font: 600 12px var(--font-body); padding: 2px var(--space-2);
+  border-radius: var(--radius-pill); background: var(--emerald-50); border: 1px solid var(--emerald-200); color: var(--emerald-800);
+}
+.admin-pill-danger { background: var(--paper); border-color: var(--danger); color: var(--danger); }
+.admin-row-form { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.admin-row-form input, .admin-row-form select {
+  font: 400 14px var(--font-body); color: var(--ink); background: var(--white);
+  border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); min-height: 36px;
+}
+.admin-card .admin-inline-form { margin-bottom: var(--space-4); }
+.admin-card .admin-table { margin-top: var(--space-3); }
+.admin-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); }
+.admin-photo { width: 200px; height: 200px; object-fit: cover; border-radius: var(--radius-md); display: block; margin-bottom: var(--space-2); }
+.admin-video { width: 100%; max-width: 420px; border-radius: var(--radius-md); display: block; margin-bottom: var(--space-2); background: var(--ink); }
+
+/* Two listings side by side */
+.admin-compare { table-layout: fixed; }
+.admin-compare tbody th { width: 22%; background: var(--paper); text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--grey); }
+.admin-compare thead th { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.admin-compare td .admin-muted { display: inline-block; margin-top: var(--space-1); }
+.admin-compare td p { margin: var(--space-2) 0 0; }

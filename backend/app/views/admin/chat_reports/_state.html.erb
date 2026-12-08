@@ -1,0 +1,6 @@
+<%# A report's "dealt with" state: who marked it and when, or the button to mark it. %>
+<% if report.dealt_with_at %>
+  <span class="admin-muted">Dealt with by <%= report.dealt_with_by&.name %>, <%= sg_time(report.dealt_with_at) %></span>
+<% else %>
+  <%= button_to "Mark as dealt with", dealt_with_admin_chat_report_path(report), method: :post, class: "admin-link-button" %>
+<% end %>
