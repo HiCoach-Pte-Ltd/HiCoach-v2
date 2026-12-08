@@ -143,6 +143,7 @@ class HomeScreen extends ConsumerWidget {
       bottomNavigationBar: HcTabBar(
         currentIndex: 0,
         requestsWaiting: ref.watch(requestsWaitingProvider),
+        unreadMessages: ref.watch(unreadMessagesProvider),
         onSelected: (i) => context.go(Routes.forTab(i)),
       ),
     );

@@ -8,6 +8,11 @@ import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
+import '../features/auth/whatsapp_number_screen.dart';
+import '../core/widgets/tab_bar.dart';
+import '../features/chat/chat_screen.dart';
+import '../features/chat/messages_screen.dart';
+import '../features/chat/new_chat_screen.dart';
 import '../features/home/coming_later_screen.dart';
 import '../features/holiday/holiday_change_screens.dart';
 import '../features/holiday/holiday_dates_screen.dart';
@@ -39,6 +44,10 @@ abstract final class Routes {
   static const signInGooglePassword = '/sign-in/google-password';
   static const holding = '/coach-setup';
 
+  /// "Your WhatsApp number": asked right after sign-in from a login that has
+  /// none, before anything else.
+  static const yourNumber = '/your-number';
+
   /// The set-up path (design Setup-path) and its steps. Open a step with
   /// `push`; it pops back to where the coach was once saved.
   static const setup = '/setup';
@@ -54,6 +63,9 @@ abstract final class Routes {
   /// Settings' Rates, and the price sheet for one of the coach's sports.
   /// Open them with `push`; the price sheet pops with what changed.
   static const settingsRates = '/settings/rates';
+
+  /// Changing the WhatsApp number from Settings. Open it with `push`.
+  static const settingsNumber = '/settings/whatsapp-number';
   static String priceChange(String sportId) => '/settings/rates/$sportId';
 
   /// A set-up step opened from Settings: no step count or Skip, and its
@@ -66,6 +78,18 @@ abstract final class Routes {
   static const scheduleRequests = '/schedule?show=requests';
   static const students = '/students';
   static const messages = '/messages';
+
+  /// "New message": picking who to write to.
+  static const newChat = '/messages/new';
+
+  /// One chat.
+  static String chat(String id) => '/messages/chat/$id';
+
+  /// The chat with whoever pays for a lesson ("Message" on the lesson).
+  static String chatFromLesson(String lessonId) => '/messages/lesson/$lessonId';
+
+  /// New lesson, sent into a chat as a card.
+  static String chatLesson(String id) => '/messages/chat/$id/lesson';
   static const wallet = '/wallet';
 
   /// Set a holiday: pick the dates, review, done. Open each with `push`; "Back
@@ -170,6 +194,14 @@ GoRouter buildRouter({
           GooglePasswordScreen(pending: state.extra! as GooglePasswordNeeded),
     ),
     GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
+    GoRoute(
+      path: Routes.yourNumber,
+      builder: (_, _) => const WhatsappNumberScreen(),
+    ),
+    GoRoute(
+      path: Routes.settingsNumber,
+      builder: (_, _) => const WhatsappNumberScreen(edit: true),
+    ),
     GoRoute(path: Routes.setup, builder: (_, _) => const SetupPathScreen()),
     GoRoute(
       path: Routes.setupSport,
@@ -202,13 +234,27 @@ GoRouter buildRouter({
       path: Routes.students,
       builder: (_, _) => const ComingLaterScreen(tabIndex: 2, name: 'Students'),
     ),
+    GoRoute(path: Routes.messages, builder: (_, _) => const MessagesScreen()),
+    GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
     GoRoute(
-      path: Routes.messages,
-      builder: (_, _) => const ComingLaterScreen(tabIndex: 3, name: 'Messages'),
+      path: '/messages/chat/:id',
+      builder: (_, state) => ChatScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/messages/lesson/:lessonId',
+      builder: (_, state) =>
+          ChatFromLessonScreen(lessonId: state.pathParameters['lessonId']!),
     ),
     GoRoute(
       path: Routes.lessonLink,
       builder: (_, state) => NewLessonScreen(tabIndex: _tabParam(state)),
+    ),
+    GoRoute(
+      path: '/messages/chat/:id/lesson',
+      builder: (_, state) => NewLessonScreen(
+        tabIndex: HcTabBar.messagesIndex,
+        chatId: state.pathParameters['id'],
+      ),
     ),
     GoRoute(
       path: Routes.invite,
@@ -316,7 +362,12 @@ String? _redirect(SessionState session, String path) {
               path == Routes.signInGooglePassword
           ? null
           : Routes.signIn,
+    // Signing up isn't finished without a WhatsApp number.
+    SignedIn(:final user) when user.whatsappNumber == null => to(
+      Routes.yourNumber,
+    ),
     SignedIn(:final user) when !user.isCoach => to(Routes.holding),
+    SignedIn() when path == Routes.yourNumber => Routes.home,
     // A login just made a coach goes on to the set-up path.
     SignedIn() when path == Routes.holding => Routes.setup,
     SignedIn() => _signedOutOnly.contains(path) ? Routes.home : null,

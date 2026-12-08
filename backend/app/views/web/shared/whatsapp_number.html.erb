@@ -1,0 +1,20 @@
+<%# Asked once, right after the first sign-in, before the page the person came for (spec, "Chat, 8 Dec 2026"). %>
+<% content_for :title, "Your WhatsApp number · HiCoach" %>
+
+<section class="web-card">
+  <h1 class="web-title">Your WhatsApp number</h1>
+  <p class="web-intro">Your coach uses it to reach you about your lessons, and to send photos and videos on WhatsApp.</p>
+  <p class="web-hint">Only coaches you have a lesson or a chat with, and HiCoach, can see it.</p>
+  <% if flash[:number_error] %>
+    <p class="web-error" role="alert"><%= flash[:number_error] %></p>
+  <% end %>
+  <%= form_with url: "/account/whatsapp_number", method: :post, class: "web-form" do %>
+    <%= hidden_field_tag :return_to, return_to %>
+    <label class="web-field">
+      <span class="web-label">WhatsApp number</span>
+      <input type="tel" name="whatsapp_number" required autocomplete="tel" inputmode="tel"
+             placeholder="9123 4567" value="<%= flash[:number_typed] %>">
+    </label>
+    <button type="submit" class="web-button">Continue</button>
+  <% end %>
+</section>

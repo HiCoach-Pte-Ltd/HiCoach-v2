@@ -9,6 +9,7 @@ import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/core/auth/social_sign_in.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/features/auth/court_rally.dart';
+import 'package:hi_coach/features/chat/chat_live.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
@@ -54,10 +55,14 @@ ResponseBody offline(RequestOptions o) =>
     throw DioException.connectionError(requestOptions: o, reason: 'offline');
 
 /// The user object the API returns.
-Map<String, dynamic> userJson({List<String> roles = const ['coach']}) => {
+Map<String, dynamic> userJson({
+  List<String> roles = const ['coach'],
+  String? whatsappNumber = '+6591234567',
+}) => {
   'id': 'u1',
   'name': 'Mei Tan',
   'roles': roles,
+  'whatsapp_number': whatsappNumber,
 };
 
 Map<String, dynamic> sessionJson({List<String> roles = const ['coach']}) => {
@@ -90,6 +95,26 @@ class FakeSocialSignIn implements SocialSignIn {
   Future<AppleSignInResult?> apple() async => appleResult;
 }
 
+/// The live connection, faked: nothing arrives until a test calls [signal].
+class FakeChatLive implements ChatLive {
+  final _open = <String, StreamController<void>>{};
+
+  /// The chats listened to now.
+  Set<String> get listening => _open.keys.toSet();
+
+  @override
+  Stream<void> changes(String conversationId) {
+    final out = StreamController<void>(
+      onCancel: () => _open.remove(conversationId),
+    );
+    _open[conversationId] = out;
+    return out.stream;
+  }
+
+  /// The server says the chat with [conversationId] changed.
+  void signal(String conversationId) => _open[conversationId]?.add(null);
+}
+
 /// Everything a screen test needs: the app, the fake network and token store.
 class TestApp {
   TestApp({
@@ -110,6 +135,9 @@ class TestApp {
   final FakeAdapter adapter;
   final SocialSignIn social;
 
+  /// What an open chat hears from the server.
+  final live = FakeChatLive();
+
   /// Pins the app clock (an instant); null uses the real time.
   final DateTime? now;
 
@@ -128,6 +156,7 @@ class TestApp {
       isWebProvider.overrideWithValue(web),
       // The welcome ball would never let pumpAndSettle settle.
       welcomeMotionProvider.overrideWithValue(false),
+      chatLiveProvider.overrideWithValue(live),
       ...overrides,
     ],
   );

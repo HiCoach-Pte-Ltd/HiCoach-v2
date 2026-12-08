@@ -13,6 +13,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
@@ -37,11 +38,19 @@ const _weekdays = [
 /// The rate box starts with the coach's rate; a different rate is for this
 /// link only (spec, 8 Dec 2026). "Group class" at the top swaps the form for
 /// [GroupClassForm]: one link that many students join.
+///
+/// Opened from a chat ([chatId]) it sends the lesson into that chat as a card
+/// for the person in it (docs/requirements.md, "Chat, 8 Dec 2026"): the
+/// students offered are the ones that person books for, and there is no
+/// group class.
 class NewLessonScreen extends ConsumerStatefulWidget {
-  const NewLessonScreen({super.key, this.tabIndex = 0});
+  const NewLessonScreen({super.key, this.tabIndex = 0, this.chatId});
 
   /// The tab to go back to.
   final int tabIndex;
+
+  /// The chat the lesson is sent into, when opened from one.
+  final String? chatId;
 
   @override
   ConsumerState<NewLessonScreen> createState() => _NewLessonScreenState();
@@ -238,30 +247,37 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     });
     final chosen = _chosen;
     final rate = _customRate;
+    final chatId = widget.chatId;
+    final form = <String, dynamic>{
+      'student': chosen == null
+          ? {'new': true, 'for_child': _forChild}
+          : {'learner_id': chosen.learnerId, 'payer_id': chosen.payerId},
+      'starts_at': sgStartsAt(_date, _start),
+      'duration_minutes': _length,
+      'repeats': _repeats,
+      'place_chosen_by': _studentChoosesPlace ? 'student' : 'coach',
+      'location_name': _studentChoosesPlace ? '' : _place.text.trim(),
+      'court_booker': _courtBooker,
+      'title': _title.text.trim(),
+      'note_for_student': _note.text.trim(),
+      'private_note': _private.text.trim(),
+      'hourly_rate_cents': ?rate,
+    };
     try {
+      if (chatId != null) {
+        // The card lands in the chat, which is the screen under this one.
+        await ref.read(chatThreadProvider(chatId).notifier).sendLesson(form);
+        ref
+          ..invalidate(scheduleProvider)
+          ..invalidate(homeControllerProvider);
+        if (mounted) {
+          context.canPop() ? context.pop() : context.go(Routes.chat(chatId));
+        }
+        return;
+      }
       final json = await ref
           .read(apiClientProvider)
-          .post(
-            '/api/v1/coach/lesson_links',
-            body: {
-              'student': chosen == null
-                  ? {'new': true, 'for_child': _forChild}
-                  : {
-                      'learner_id': chosen.learnerId,
-                      'payer_id': chosen.payerId,
-                    },
-              'starts_at': sgStartsAt(_date, _start),
-              'duration_minutes': _length,
-              'repeats': _repeats,
-              'place_chosen_by': _studentChoosesPlace ? 'student' : 'coach',
-              'location_name': _studentChoosesPlace ? '' : _place.text.trim(),
-              'court_booker': _courtBooker,
-              'title': _title.text.trim(),
-              'note_for_student': _note.text.trim(),
-              'private_note': _private.text.trim(),
-              'hourly_rate_cents': ?rate,
-            },
-          );
+          .post('/api/v1/coach/lesson_links', body: form);
       final lessonId = json['lesson_id'];
       if (lessonId is! String) {
         throw const FormatException('lesson_id is missing');
@@ -295,7 +311,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             _Header(
               onBack: () => context.canPop()
                   ? context.pop()
-                  : context.go(Routes.forTab(widget.tabIndex)),
+                  : context.go(
+                      widget.chatId == null
+                          ? Routes.forTab(widget.tabIndex)
+                          : Routes.chat(widget.chatId!),
+                    ),
             ),
             Expanded(
               child: ListView(
@@ -306,18 +326,21 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                   HiCoachShape.space24,
                 ),
                 children: [
-                  HcSegmentedControl(
-                    segments: const [
-                      HcSegment('Lesson'),
-                      HcSegment('Group class'),
-                    ],
-                    selectedIndex: _groupClass ? 1 : 0,
-                    onChanged: (i) => setState(() {
-                      _groupClass = i == 1;
-                      _classOpened = _classOpened || _groupClass;
-                    }),
-                  ),
-                  const SizedBox(height: HiCoachShape.space20),
+                  // A group class isn't sent into a chat.
+                  if (widget.chatId == null) ...[
+                    HcSegmentedControl(
+                      segments: const [
+                        HcSegment('Lesson'),
+                        HcSegment('Group class'),
+                      ],
+                      selectedIndex: _groupClass ? 1 : 0,
+                      onChanged: (i) => setState(() {
+                        _groupClass = i == 1;
+                        _classOpened = _classOpened || _groupClass;
+                      }),
+                    ),
+                    const SizedBox(height: HiCoachShape.space20),
+                  ],
                   // One child holding both forms, each with a key, so the
                   // class form keeps its place (and what was typed) when the
                   // lesson form comes and goes above it.
@@ -358,7 +381,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         Semantics(
           header: true,
           child: Text(
-            'Send a lesson link',
+            widget.chatId == null
+                ? 'Send a lesson link'
+                : 'Send a lesson in the chat',
             style: HiCoachText.title1.copyWith(color: c.ink),
           ),
         ),
@@ -385,10 +410,18 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             FilledButton.icon(
               onPressed: _sending || refusal != null ? null : _send,
               icon: const Icon(Icons.send_outlined, size: 18),
-              label: Text(_sending ? 'Sending…' : 'Send lesson link'),
+              label: Text(
+                _sending
+                    ? 'Sending…'
+                    : widget.chatId == null
+                    ? 'Send lesson link'
+                    : 'Send in chat',
+              ),
             ),
             Text(
-              'Next, choose where to send it, such as WhatsApp.',
+              widget.chatId == null
+                  ? 'Next, choose where to send it, such as WhatsApp.'
+                  : 'It appears in the chat as a card they confirm from.',
               textAlign: TextAlign.center,
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
@@ -407,12 +440,18 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         spacing: HiCoachShape.space12,
         children: [
           _ChoiceTile(
-            title: chosen?.name ?? 'New student',
-            subtitle:
-                chosen?.line ??
-                (chosen == null
-                    ? 'No account yet. They add their name when they open the link.'
-                    : null),
+            title: chosen == null
+                ? (widget.chatId == null ? 'New student' : 'Someone new')
+                : (widget.chatId != null && chosen.forChild
+                      ? chosen.learnerName
+                      : chosen.name),
+            subtitle: chosen == null
+                ? (widget.chatId == null
+                      ? 'No account yet. They add their name when they open the link.'
+                      : 'They add the name when they confirm.')
+                : (widget.chatId != null && chosen.forChild
+                      ? null
+                      : chosen.line),
             selected: true,
             trailing: TextButton(
               onPressed: () => setState(() {
@@ -442,19 +481,27 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ],
       );
     }
-    final students = _students;
+    final chatId = widget.chatId;
+    // From a chat: only the students the person in it books for.
+    final person = chatId == null
+        ? null
+        : ref.watch(chatThreadProvider(chatId)).value?.personId;
+    final students = chatId != null && person == null
+        ? const AsyncLoading<List<StudentOption>>()
+        : _students;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
       children: [
-        TextField(
-          controller: _query,
-          onChanged: _onQuery,
-          decoration: const InputDecoration(
-            hintText: 'Search your students',
-            prefixIcon: Icon(Icons.search),
+        if (chatId == null)
+          TextField(
+            controller: _query,
+            onChanged: _onQuery,
+            decoration: const InputDecoration(
+              hintText: 'Search your students',
+              prefixIcon: Icon(Icons.search),
+            ),
           ),
-        ),
         if (students.isLoading)
           const LinearProgressIndicator()
         else if (students.hasError)
@@ -463,10 +510,13 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             style: HiCoachText.label.copyWith(color: c.danger),
           )
         else
-          for (final s in students.value!.take(8))
+          for (final s
+              in chatId == null
+                  ? students.value!.take(8)
+                  : students.value!.where((s) => s.payerId == person))
             _ChoiceTile(
-              title: s.name,
-              subtitle: s.line,
+              title: chatId != null && s.forChild ? s.learnerName : s.name,
+              subtitle: chatId != null && s.forChild ? null : s.line,
               selected: false,
               onTap: () => setState(() {
                 _chosen = s;
@@ -474,9 +524,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               }),
             ),
         _ChoiceTile(
-          title: 'New student',
-          subtitle:
-              'No account yet. They add their name when they open the link.',
+          title: chatId == null ? 'New student' : 'Someone new',
+          subtitle: chatId == null
+              ? 'No account yet. They add their name when they open the link.'
+              : 'They add the name when they confirm.',
           selected: false,
           icon: Icons.person_add_alt,
           onTap: () => setState(() {

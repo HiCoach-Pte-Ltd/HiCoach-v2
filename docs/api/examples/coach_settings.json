@@ -78,5 +78,6 @@
     "weather_step": "If weather stops a lesson, time played rounds up to the next 15 minutes. Lessons already booked keep their choice.",
     "reschedule_times": "A student asking to move a lesson can offer as many times as they like.",
     "surcharges": "Saved for when lesson places are picked from Google Maps. Until then no distance charge is added."
-  }
+  },
+  "response_time": null
 }

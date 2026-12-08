@@ -35,6 +35,11 @@ module Hicoach
     config.active_record.encryption.deterministic_key = ENV["ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY"]
     config.active_record.encryption.key_derivation_salt = ENV["ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT"]
 
+    # The live connection (app/channels) is opened with a ticket and never with the browser's
+    # cookies, so there is no visitor's sign-in for another site to borrow, and the phone apps send
+    # no Origin to check.
+    config.action_cable.disable_request_forgery_protection = true
+
     # UUID primary keys for every table.
     config.generators { |g| g.orm :active_record, primary_key_type: :uuid }
     # config.eager_load_paths << Rails.root.join("extras")

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
+import '../auth/session_controller.dart';
 import '../layout/wide_layout.dart';
 import 'phone_frame.dart';
 import 'side_menu.dart';
@@ -29,8 +30,26 @@ class AppFrame extends ConsumerStatefulWidget {
   ConsumerState<AppFrame> createState() => _AppFrameState();
 }
 
-class _AppFrameState extends ConsumerState<AppFrame> {
+class _AppFrameState extends ConsumerState<AppFrame>
+    with WidgetsBindingObserver {
   GoRouter? _router;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Back at the front: a signed-in coach's unread count is asked for again
+  /// (docs/requirements.md, "Chat, 8 Dec 2026").
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final session = ref.read(sessionControllerProvider);
+    if (session is SignedIn && session.user.isCoach) {
+      ref.read(unreadMessagesProvider.notifier).refresh();
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -60,6 +79,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _router?.routerDelegate.removeListener(_changed);
     super.dispose();
   }
@@ -93,6 +113,7 @@ bool _hasMenu(String path) =>
     path.isNotEmpty &&
     path != Routes.starting &&
     path != Routes.holding &&
+    path != Routes.yourNumber &&
     !path.startsWith(Routes.signIn);
 
 const _tabPaths = [
@@ -112,6 +133,7 @@ int? menuIndexFor(Uri uri) {
   if (path.startsWith('/lessons') || path.startsWith('/holiday')) {
     return 1;
   }
+  if (path.startsWith('${Routes.messages}/')) return 3;
   final from = int.tryParse(uri.queryParameters['tab'] ?? '');
   if (from != null && from >= 0 && from < _tabPaths.length) return from;
   return null;
@@ -146,6 +168,7 @@ class _WideShell extends ConsumerWidget {
           HcSideMenu(
             currentIndex: current,
             requestsWaiting: ref.watch(requestsWaitingProvider),
+            unreadMessages: ref.watch(unreadMessagesProvider),
             onSelected: (i) => onGo(Routes.forTab(i)),
             onNewLesson: () => onGo(Routes.lessonLinkFrom(current ?? 0)),
             onInvite: () => onGo(Routes.inviteFrom(current ?? 0)),

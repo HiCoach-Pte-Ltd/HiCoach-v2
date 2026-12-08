@@ -15,7 +15,12 @@ class CoachSettings {
     required this.tripsStartFrom,
     required this.surchargeWhenNoTrip,
     required this.lines,
+    required this.responseTime,
   });
+
+  /// "Usually replies within 1 hour": how fast the coach answers chat
+  /// messages, as students see it. Null until the coach has replied 5 times.
+  final String? responseTime;
 
   /// "2 hours before" to "72 hours before", then "6 pm the night before" to
   /// "10 pm the night before".
@@ -109,6 +114,10 @@ class CoachSettings {
       tripsStartFrom: jsonOptString(s, 'trips_start_from'),
       surchargeWhenNoTrip: jsonBool(s, 'surcharge_when_no_trip'),
       lines: SettingsLines.fromJson(jsonMap(json, 'lines')),
+      responseTime: switch (json['response_time']) {
+        final String line => line,
+        _ => null,
+      },
     );
   }
 }

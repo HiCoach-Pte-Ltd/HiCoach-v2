@@ -1,0 +1,45 @@
+module Chat
+  # Who a coach may start a chat with (spec, "Chat, 8 Dec 2026"): the people who book and pay, with a
+  # lesson, a lesson link or a class place with this coach. (Credits join the list when packages are
+  # built, slice 5.) Every one of them has signed in: a login is only made by signing in.
+  class People
+    def initialize(coach_profile)
+      @coach = coach_profile
+    end
+
+    def ids
+      @ids ||= (
+        @coach.coach_students.pluck(:payer_id) +
+        Lesson.where(coach_profile: @coach).where.not(payer_id: nil).distinct.pluck(:payer_id) +
+        @coach.lesson_links.where.not(claimed_by_id: nil).pluck(:claimed_by_id) +
+        GroupClassPlace.joins(:group_class).where(group_classes: { coach_profile_id: @coach.id }).distinct.pluck(:payer_id)
+      ).uniq - [ @coach.user_id ]
+    end
+
+    def include?(user) = ids.include?(user.id)
+
+    # The first names of the children this person pays for with the coach; empty for someone who only
+    # has lessons themselves.
+    def child_names(person_id) = children.fetch(person_id, [])
+
+    # "Parent of Chloe", "Parent of Chloe and Ethan", or nil.
+    def line(person_id)
+      names = child_names(person_id)
+      "Parent of #{names.to_sentence(last_word_connector: ' and ')}" if names.any?
+    end
+
+    private
+
+    # { person id => the first names of the children they pay for }, from the coach's students and
+    # from the lessons themselves (a lesson whose learner isn't the one who pays).
+    def children
+      @children ||= begin
+        listed = @coach.coach_students.includes(:learner).reject { _1.learner.user_id == _1.payer_id }
+                       .map { [ _1.payer_id, _1.learner.name ] }
+        taught = Lesson.where(coach_profile: @coach).where.not(payer_id: nil).joins(:learner)
+                       .where("learners.user_id IS DISTINCT FROM lessons.payer_id").distinct.pluck(:payer_id, "learners.name")
+        (listed + taught).group_by(&:first).transform_values { |pairs| pairs.map { Copy.first_name(_1.last) }.uniq.sort }
+      end
+    end
+  end
+end

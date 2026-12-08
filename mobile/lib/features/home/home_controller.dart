@@ -13,6 +13,7 @@ final homeControllerProvider = FutureProvider.autoDispose<HomeSummary>((
   final summary = HomeSummary.fromJson(json);
   if (ref.mounted) {
     ref.read(requestsWaitingProvider.notifier).set(summary.requestsWaiting);
+    ref.read(unreadMessagesProvider.notifier).set(summary.unreadMessages);
   }
   return summary;
 });

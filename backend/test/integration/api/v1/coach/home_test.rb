@@ -27,6 +27,16 @@ class CoachHomeApiTest < ActionDispatch::IntegrationTest
     assert_equal Coach::SetupProgress.new(coach_profiles(:daniel)).call.as_json, response.parsed_body["setup"]
   end
 
+  test "Home carries the number of chat messages the coach hasn't read" do
+    chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
+    Chat::Post.new(chat, sender: users(:lisa), as: "student", text: "See you at 11.", now: t("2026-12-12 08:30")).call
+    Chat::Post.new(chat, sender: users(:lisa), as: "student", text: "Court 3?", now: t("2026-12-12 08:31")).call
+    travel_to t("2026-12-12 08:45") do
+      get "/api/v1/coach/home", headers: auth(:daniel)
+    end
+    assert_equal 2, response.parsed_body["unread_messages"]
+  end
+
   test "the sample Saturday's figures" do
     travel_to t("2026-12-12 08:45") do
       get "/api/v1/coach/home", headers: auth(:daniel)

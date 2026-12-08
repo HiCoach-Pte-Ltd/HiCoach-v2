@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000050) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -67,6 +67,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
     t.index ["lesson_id"], name: "index_cancellations_on_lesson_id", unique: true
     t.index ["student_holiday_id"], name: "index_cancellations_on_student_holiday_id"
     t.index ["waived_by_id"], name: "index_cancellations_on_waived_by_id"
+  end
+
+  create_table "chat_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "conversation_id", null: false
+    t.uuid "reporter_id", null: false
+    t.string "reported_by", null: false
+    t.text "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["conversation_id"], name: "index_chat_reports_on_conversation_id"
+    t.index ["reporter_id"], name: "index_chat_reports_on_reporter_id"
   end
 
   create_table "coach_earnings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -150,6 +161,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
     t.index ["coach_profile_id"], name: "index_coach_students_on_coach_profile_id"
     t.index ["learner_id"], name: "index_coach_students_on_learner_id"
     t.index ["payer_id"], name: "index_coach_students_on_payer_id"
+  end
+
+  create_table "conversations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "person_id", null: false
+    t.datetime "last_message_at"
+    t.datetime "coach_read_at"
+    t.datetime "person_read_at"
+    t.datetime "waiting_since"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "blocked_by_coach_at"
+    t.datetime "blocked_by_person_at"
+    t.index ["coach_profile_id", "last_message_at"], name: "index_conversations_on_coach_profile_id_and_last_message_at"
+    t.index ["coach_profile_id", "person_id"], name: "index_conversations_on_coach_profile_id_and_person_id", unique: true
+    t.index ["person_id"], name: "index_conversations_on_person_id"
+    t.index ["waiting_since"], name: "index_conversations_on_waiting_since"
   end
 
   create_table "group_class_members", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -310,6 +338,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
     t.index ["recurring_series_id"], name: "index_lessons_on_recurring_series_id"
     t.index ["sport_id"], name: "index_lessons_on_sport_id"
     t.index ["status"], name: "index_lessons_on_status"
+  end
+
+  create_table "messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "conversation_id", null: false
+    t.string "sent_by", null: false
+    t.uuid "sender_id", null: false
+    t.text "body", null: false
+    t.integer "reply_seconds"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "card"
+    t.uuid "lesson_link_id"
+    t.index ["conversation_id", "created_at"], name: "index_messages_on_conversation_id_and_created_at"
+    t.index ["lesson_link_id"], name: "index_messages_on_lesson_link_id"
+    t.index ["sender_id"], name: "index_messages_on_sender_id"
   end
 
   create_table "notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -485,6 +528,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
     t.text "roles", default: [], null: false, array: true
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "whatsapp_number"
     t.index ["apple_uid"], name: "index_users_on_apple_uid", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["google_uid"], name: "index_users_on_google_uid", unique: true
@@ -537,6 +581,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
   add_foreign_key "cancellations", "student_holidays"
   add_foreign_key "cancellations", "users", column: "cancelled_by_id"
   add_foreign_key "cancellations", "users", column: "waived_by_id"
+  add_foreign_key "chat_reports", "conversations"
+  add_foreign_key "chat_reports", "users", column: "reporter_id"
   add_foreign_key "coach_earnings", "coach_profiles"
   add_foreign_key "coach_earnings", "lessons"
   add_foreign_key "coach_earnings", "withdrawals"
@@ -548,6 +594,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
   add_foreign_key "coach_students", "coach_profiles"
   add_foreign_key "coach_students", "learners"
   add_foreign_key "coach_students", "users", column: "payer_id"
+  add_foreign_key "conversations", "coach_profiles"
+  add_foreign_key "conversations", "users", column: "person_id"
   add_foreign_key "group_class_members", "group_class_series"
   add_foreign_key "group_class_members", "learners"
   add_foreign_key "group_class_members", "users", column: "payer_id"
@@ -572,6 +620,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
   add_foreign_key "lessons", "recurring_series"
   add_foreign_key "lessons", "sports"
   add_foreign_key "lessons", "users", column: "payer_id"
+  add_foreign_key "messages", "conversations"
+  add_foreign_key "messages", "lesson_links", on_delete: :nullify
+  add_foreign_key "messages", "users", column: "sender_id"
   add_foreign_key "notifications", "coach_holidays"
   add_foreign_key "notifications", "lessons"
   add_foreign_key "notifications", "recurring_series"

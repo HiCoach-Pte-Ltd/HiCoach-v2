@@ -22,7 +22,8 @@ Rails.application.routes.draw do
         end
       end
       resource :session, only: :destroy, format: false
-      resource :me, only: :show, controller: "me", format: false
+      resource :me, only: %i[show update], controller: "me", format: false
+      resource :live_ticket, only: :create, format: false
       namespace :coach do
         resource :profile, only: :create, format: false
         resource :setup, only: :show, format: false do
@@ -43,6 +44,20 @@ Rails.application.routes.draw do
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
         resources :students, only: :index, format: false
+        resources :conversations, only: %i[index create show], format: false do
+          collection do
+            get :unread
+            get :people
+          end
+          member do
+            post :read
+            post :report
+            post :block
+            delete :block, action: :unblock
+          end
+          resources :messages, only: :create, format: false, controller: "conversation_messages"
+          post :lesson_card, to: "conversation_messages#lesson_card", format: false
+        end
         resources :lesson_links, only: :create, format: false do
           get :check, on: :collection
         end
@@ -104,6 +119,7 @@ Rails.application.routes.draw do
     post "auth/apple", to: "sessions#apple"
     get "auth/apple", to: "sessions#apple_return"
     delete "auth", to: "sessions#destroy"
+    post "account/whatsapp_number", to: "accounts#whatsapp_number"
   end
 
   # A coach's booking page, hicoach.app/daniel-reyes; last, so every other address wins.

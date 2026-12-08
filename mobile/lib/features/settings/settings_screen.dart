@@ -11,6 +11,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
 import 'settings_controller.dart';
 import 'settings_models.dart';
 import 'settings_sheets.dart';
@@ -28,6 +29,7 @@ class SettingsScreen extends ConsumerWidget {
     void leave() => context.canPop() ? context.pop() : context.go(Routes.home);
     final session = ref.watch(sessionControllerProvider);
     final name = session is SignedIn ? session.user.name : null;
+    final number = session is SignedIn ? session.user.whatsappNumber : null;
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -88,6 +90,15 @@ class SettingsScreen extends ConsumerWidget {
                         onTap: () => context.push(
                           Routes.fromSettings(Routes.setupPhoto),
                         ),
+                      ),
+                      HcListRow(
+                        key: const ValueKey('settings-number'),
+                        icon: Icons.phone_outlined,
+                        title: 'WhatsApp number',
+                        sub: number == null
+                            ? 'Not added yet'
+                            : whatsappNumberLabel(number),
+                        onTap: () => context.push(Routes.settingsNumber),
                       ),
                       HcListRow(
                         icon: Icons.sports_tennis,
@@ -217,6 +228,18 @@ class _Rules extends ConsumerWidget {
         ),
         const SizedBox(height: HiCoachShape.space8),
         _Tags(settings: s),
+        const SizedBox(height: HiCoachShape.space24),
+        const HcEyebrow('Chat replies'),
+        const SizedBox(height: HiCoachShape.space4),
+        Text(
+          s.responseTime == null
+              ? "Students see how fast you usually reply once you've "
+                    'answered 5 messages. 10 pm to 10 am is not counted.'
+              : 'Students see "${s.responseTime}" on your booking page and '
+                    'in chat. 10 pm to 10 am is not counted.',
+          key: const ValueKey('settings-response-time'),
+          style: HiCoachText.label.copyWith(color: c.grey),
+        ),
       ],
     );
   }

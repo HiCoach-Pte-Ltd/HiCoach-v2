@@ -77,6 +77,10 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `invalid_hours` | Weekly hours: `days` isn't a list of days each sent once with `weekday` 1 to 7, a block doesn't start and end on the hour or half hour (`"07:30"`, up to `"24:00"`) or is under an hour, two blocks on a day overlap, or a day has more than 6. The message says which; the week stays as it was |
 | 422 | `sport_name` | Adding a sport by `name`: not 2 to 40 letters, numbers, spaces, hyphens, apostrophes or `&`, starting with a letter or number |
 | 422 | `sport_unknown` | Adding a sport by `sport_id`: no such sport |
+| 422 | `invalid_message` | Sending a chat message: empty ("Type a message.") or over 2,000 characters |
+| 422 | `invalid_report` | Reporting a chat with no reason, or one over 500 characters |
+| 409 | `chat_blocked` | Sending a message or a card in a chat where either side has blocked the other |
+| 422 | `invalid_number` | Setting the WhatsApp number: not 8 digits, and not a `+` with a country code and 8 to 15 digits in all |
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
 | 422 | `link_rate` | A lesson link (and its check): `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) |
 | 422 | `class_place` | A group class: `location_name` is empty |
@@ -96,7 +100,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 
 ## Endpoints
 
-The user object everywhere is `{"id": "<uuid>", "name": "...", "roles": ["coach"]}`. `roles` is a list of `student`, `coach`, `parent`, `admin`; it is empty for a brand-new Google or Apple login until the person picks a role.
+The user object everywhere is `{"id": "<uuid>", "name": "...", "roles": ["coach"], "whatsapp_number": "+6591234567"}`. `roles` is a list of `student`, `coach`, `parent`, `admin`; it is empty for a brand-new Google or Apple login until the person picks a role. `whatsapp_number` is `null` until the person gives one; the coach app asks for it before showing anything else (spec, Chat, 8 Dec 2026).
 
 ### POST /api/v1/sessions
 
@@ -154,6 +158,79 @@ Signs out: the token stops working. `204` with no body. `401 unauthorized` witho
 
 The signed-in user. The app calls this on launch to restore a saved session: `200` `{"user": {...}}`, or `401 unauthorized` (go to sign-in).
 
+### PATCH /api/v1/me
+
+Sets the signed-in user's WhatsApp number. Body: `{"whatsapp_number": "9123 4567"}`, as the person typed it: 8 digits are taken as a Singapore number; any other number needs its country code (`"+60 12 345 6789"`). Spaces, dashes and brackets are ignored. It is stored as `+` and 8 to 15 digits (`"+6591234567"`). `200` `{"user": {...}}` with the stored number; `422 invalid_number` when it can't be read as a number, with a message to show as it is; `401 unauthorized` without a valid token.
+
+### GET /api/v1/coach/conversations
+
+The Messages tab (spec, "Chat, 8 Dec 2026"): the coach's chats, the latest first, 30 to a page (`page`, from 1; `next_page` is the next one or `null`). A chat nobody has written in yet isn't listed. Each has the person's `name`, a `line` for a parent ("Parent of Chloe", else `null`), `unread` (the student's and HiCoach's messages since the coach last read the chat) and `last_message`: its `text` (one line, at most 140 characters), `sent_by` (`coach`, `student` or `staff`) and `when` ("8:30 am" for today, "Yesterday", "Wed" for the six days before, then "5 Dec"). The top-level `unread` is the total, for the tab's number. Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_conversations.json`](examples/coach_conversations.json).
+
+### GET /api/v1/coach/conversations/unread
+
+`200` `{"unread": 3}`: the number on the Messages tab. The app asks when it opens or comes back to the front.
+
+### GET /api/v1/coach/conversations/people
+
+Who the coach can start a chat with: the people who book and pay and have a lesson, a lesson link or a class place with the coach. Query: `query`, matched against their name or a child's. `200` `{"people": [{"id": "<user id>", "name": "Lisa Moh", "line": "Parent of Chloe", "conversation_id": null}]}`, sorted by name, at most 50; `conversation_id` is the chat the coach already has with them.
+
+### POST /api/v1/coach/conversations
+
+Opens the chat with a person. Body: `{"person_id": "<user id>"}` (one of `people`), or `{"lesson_id": "<lesson id>"}` for "Message" on a lesson, which opens the chat with whoever pays for it. `201` for a new chat, `200` for the one they already have; the answer is the chat screen (below). `404 not_found` for a person the coach can't write to or a lesson that isn't theirs; `400 bad_request` with neither.
+
+### GET /api/v1/coach/conversations/:id
+
+The chat screen. `conversation`: `person_id` (the login the coach chats with: the New lesson form in a chat lists the students whose `payer_id` is this), `blocked` (`"by_you"` when the coach has blocked this person, `"by_them"` when they have blocked the coach, else `null`; while it is set nobody can send), `name`, `line`, `unread` and `whatsapp_url` (the person's WhatsApp chat, for "Send a photo or video on WhatsApp"; `null` if they have no number yet). `messages`: 30 at most, the oldest first; each has `text`, `sent_by`, `mine` (the coach's own), `from` (`"HiCoach"` on a staff message, else `null`), `sent_at`, `time` ("8:30 am"), `day` ("Today", "Yesterday", "Thu 10 Dec": the app puts it above the first message of each day) `seen` (`true` on the coach's last message once the other person has read it) and `card` (`null` for a plain message; see Cards below). `earlier` is the id to send as `before` for the page before these, or `null` at the start of the chat. Reading this marks nothing read. `404 not_found` for a chat that isn't the coach's. Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_conversation.json`](examples/coach_conversation.json).
+
+### POST /api/v1/coach/conversations/:id/read
+
+The coach has the chat on screen and has read it. `200` `{"unread": 2}`: the new total. `404 not_found` as above.
+
+### POST /api/v1/coach/conversations/:id/messages
+
+The coach sends a message. Body: `{"text": "On my way."}`; spaces and line breaks at its ends are dropped. `201` `{"message": {...}}`, as in `messages` above. `422 invalid_message` for an empty message or one over 2,000 characters; `404 not_found` as above. A message can't be changed or deleted.
+
+A message in a blocked chat is refused: `409 chat_blocked`, with a message to show ("You blocked Lisa. Unblock to send a message." or "You can't send messages in this chat.").
+
+Body `{"card": "booking_page"}` sends the booking page card instead of text. `422 invalid_message` for any other card.
+
+### Cards: POST /api/v1/coach/conversations/:id/lesson_card
+
+A message can be a card. Its `card` is:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `lesson` or `booking_page` |
+| `title` | "Chloe's serve" (the lesson's title, else "Tennis lesson"), or "Book a lesson with Daniel" |
+| `lines` | What sits under the title, in order: a lesson's time, place (when there is one) and price; the booking page's address |
+| `status` | A lesson card's state: `open` (waiting for the person to confirm), `confirmed`, or `closed` (withdrawn, expired, taken or deleted). `null` on a booking page card |
+| `status_line` | "Waiting for Lisa to confirm", "Confirmed" or "No longer open"; `null` on a booking page card |
+| `lesson_id` | The lesson the coach's app opens from a lesson card; `null` once it is deleted, and on a booking page card |
+| `url` | The lesson link or the booking page |
+
+The message's `text` is the line the chat list shows for it ("Lesson: Wed 16 Dec, 8:00 am", "Booking page"). Example: [`examples/coach_conversation_cards.json`](examples/coach_conversation_cards.json).
+
+`POST /api/v1/coach/conversations/:id/lesson_card` sends a lesson as a card. The body is the New lesson form, exactly as `POST /api/v1/coach/lesson_links` takes it, and it makes the same lesson link, for the person in the chat only: `student` is one of the pairs they pay for (`payer_id` is the chat's `person_id`), or `{"new": true, "for_child": false}`, and then the link is theirs to confirm from the start. `201` `{"message": {...}}`. Refused as a lesson link is, plus `422 link_student` for a student someone else books for, `409 chat_blocked` and `404 not_found`. Nothing is made when it is refused.
+
+### POST /api/v1/coach/conversations/:id/report
+
+"Report this chat": sends the chat to HiCoach. Body: `{"reason": "What happened"}` (needed, up to 500 characters). `201` `{"reported": true}`. `422 invalid_report` without a reason or with one too long. The other person isn't told, and nothing else changes.
+
+### POST /api/v1/coach/conversations/:id/block, DELETE /api/v1/coach/conversations/:id/block
+
+The coach blocks, or unblocks, the person in the chat. `200` with the chat screen again (as `GET /api/v1/coach/conversations/:id`), its `blocked` now `"by_you"` or `null` (or still `"by_them"`: only the one who blocked can lift their block). An open chat on the other side gets the live signal `{"event": "block", "by": "coach"}`.
+
+### Live updates for an open chat: POST /api/v1/live_ticket, then `/cable`
+
+While a chat is on screen the app keeps a live connection (a web socket, Rails Action Cable) so a new message and "Seen" show at once. It is open only while a chat screen is.
+
+1. `POST /api/v1/live_ticket` (any signed-in login). `200` `{"ticket": "...", "expires_in": 60}`. A ticket stops working after a minute; ask for a new one each time the app connects. `401 unauthorized` when signed out.
+2. Open `wss://<this server>/cable?ticket=<ticket>` with the subprotocol `actioncable-v1-json`. The server sends `{"type": "welcome"}` (and a `{"type": "ping"}` every 3 seconds). A missing, made-up or old ticket is refused: the server sends `{"type": "disconnect", "reason": "unauthorized", "reconnect": false}` and closes.
+3. Send `{"command": "subscribe", "identifier": "{\"channel\":\"ChatChannel\",\"id\":\"<conversation id>\"}"}`. The answer has that same `identifier` and `"type": "confirm_subscription"`, or `"reject_subscription"` for a chat that isn't this login's.
+4. Signals arrive as `{"identifier": "...", "message": {"event": "message", "by": "student"}}`. `event` is `message` (a new message or card), `read` (someone has read the chat, so "Seen" may now show) or `block` (someone blocked or unblocked the other); `by` is `coach`, `student` or `staff`. A signal never carries the message: ask for the chat again (`GET /api/v1/coach/conversations/:id`).
+
+The connection can drop at any time (the server cuts it after an hour at most). The app connects again with a new ticket and asks for the chat again once it is back, in case a signal was missed.
+
 ### GET /api/v1/coach/home
 
 The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forbidden` for any other login; `404 not_found` for a coach login that has no coach profile yet. Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_home.json`](examples/coach_home.json). A test checks the real answer has the same keys and kinds of values as that file.
@@ -176,6 +253,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 | `month.best_month_cents` | The highest total earned (as `earned_cents`) in any earlier calendar month, `null` when no earlier month has earnings |
 | `students` | Home's "Your students" card, or `null` when there is nothing to show (the app then draws no card). `heading` ("Top by earnings in December"); `top`: up to 3 students, each `{name, earned_cents}`, by what reached the coach's wallet this calendar month (Singapore) from that student's lessons, after HiCoach's fee, the highest first and the same amount by name (money with no lesson, like a package paid upfront, is in nobody's total; a student whose month adds up to S$0 or less is left out); `lines`: sentences the coach can act on, shown as sent, `[]` when none apply. Today the only one is "3 students haven't booked in 30 days": students who have had a lesson with the coach and whose latest lesson, cancelled and declined ones aside, started more than 30 days ago, so nothing since and nothing booked ahead |
 | `requests_waiting` | Lessons waiting for the coach, plus series waiting for the coach, plus reschedule requests waiting |
+| `unread_messages` | Chat messages the coach hasn't read, for the Messages tab's number (the same as `GET /api/v1/coach/conversations/unread`) |
 | `calendar_connected` | The coach has connected a Google Calendar |
 | `setup` | The set-up path, as `GET /api/v1/coach/setup` answers it. While `complete` is false Home shows the "Get set up" card |
 
@@ -630,7 +708,7 @@ show the uploaded photo (the older `photo_url` from the profile until one is upl
 
 ### GET /api/v1/coach/settings, PATCH /api/v1/coach/settings
 
-The coach's settings (spec, "Coach set-up, 7 Dec 2026"). `200`, example `docs/api/examples/coach_settings.json`: `settings`, `choices` (every value each setting can take, with its label) and `lines` (the sentence under each setting). PATCH sends any of the settings and changes only those; it answers the same shape, or `422 invalid_setting`.
+The coach's settings (spec, "Coach set-up, 7 Dec 2026"). `200`, example `docs/api/examples/coach_settings.json`: `settings`, `choices` (every value each setting can take, with its label), `lines` (the sentence under each setting) and `response_time` (how fast the coach usually replies in chat, "Usually replies within 1 hour"; `null` until they have 5 timed replies in the last 30 days; spec, "Chat, 8 Dec 2026"). PATCH sends any of the settings and changes only those; it answers the same shape, or `422 invalid_setting`.
 
 - The cancellation window is `cancellation_window_hours` (2, 4, 6, 12, 24, 48 or 72; default 24) or `cancellation_night_before` (`"18:00"` to `"22:00"` on the hour): sending one clears the other, and GET shows the other as `null`. A lesson or series keeps the window, and the weather step, it was booked with.
 - `minimum_notice_hours` (0, 1, 2, 3, 6, 12 or 24) and `travel_minutes` (0 to 30 in 5s) shape the times students can book, from the student booking page (slice 7).

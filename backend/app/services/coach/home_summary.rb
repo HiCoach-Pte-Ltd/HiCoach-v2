@@ -20,6 +20,7 @@ module Coach
         month: month,
         students: HomeStudents.new(@coach, now: @now).call,
         requests_waiting: requests_waiting,
+        unread_messages: Chat::Unread.total_for_coach(@coach),
         calendar_connected: @coach.user.calendar_connections.exists?,
         setup: SetupProgress.new(@coach).call
       }

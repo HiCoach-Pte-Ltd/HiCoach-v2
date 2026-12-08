@@ -334,7 +334,7 @@ class _Body extends ConsumerWidget {
       icon: icon,
       label: label,
       danger: a == LessonAction.cancel,
-      // Message opens the coming-later screen until its journey is built. `push`, so Back returns to the lesson.
+      // `push`, so Back returns to the lesson.
       onTap: switch (a) {
         LessonAction.reschedule => () => _reschedule(context),
         LessonAction.skipWeek => () => showSkipWeekSheet(
@@ -343,6 +343,9 @@ class _Body extends ConsumerWidget {
         ),
         LessonAction.cancel => () => _cancel(context),
         LessonAction.reportWeather => () => showWeatherSheet(context, details),
+        LessonAction.message => () => context.push(
+          Routes.chatFromLesson(details.card.id),
+        ),
         _ => () => context.push(Routes.lessonLater(details.card.id, a.wire)),
       },
     );

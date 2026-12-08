@@ -5,6 +5,7 @@ module Web
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
 
     before_action :find_link
+    before_action -> { ask_for_number(page_path) }
 
     # GET /l/:code
     def show

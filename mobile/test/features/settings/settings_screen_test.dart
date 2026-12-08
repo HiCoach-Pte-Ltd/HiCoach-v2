@@ -137,6 +137,40 @@ void main() {
     expect(find.text('Sign out'), findsOneWidget);
   });
 
+  testPhone('Chat replies says what students see about how fast the coach '
+      'answers', (t) async {
+    await openSettings(t, settingsApp());
+    expect(find.text('CHAT REPLIES'), findsOneWidget);
+    expect(
+      find.text(
+        "Students see how fast you usually reply once you've answered 5 "
+        'messages. 10 pm to 10 am is not counted.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('Chat replies shows the line students see once there is one', (
+    t,
+  ) async {
+    final app = settingsApp(
+      replies: {
+        ('GET', '/api/v1/coach/settings'): (_) => jsonReply(
+          200,
+          settingsWith()..['response_time'] = 'Usually replies within 1 hour',
+        ),
+      },
+    );
+    await openSettings(t, app);
+    expect(
+      find.text(
+        'Students see "Usually replies within 1 hour" on your booking page '
+        'and in chat. 10 pm to 10 am is not counted.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testPhone('a rule saves as soon as a choice is picked, and shows its '
       'sentence', (t) async {
     final app = settingsApp(

@@ -140,8 +140,9 @@ Google's verification of the Calendar permission takes time and should be starte
 
 ### Slice 10: chat
 
-Chat carried over from v1, with media; the coach's booking card; the student opening the booking
-screen from chat.
+Chat carried over from v1, as text and cards with no photos or videos (a button opens WhatsApp for
+those); WhatsApp numbers at sign-up; the lesson card and the booking page card; "Seen"; report and
+block; messages from HiCoach staff; the coach's response time (spec, Chat, 8 Dec 2026).
 
 ### Slice 11: find a coach
 
