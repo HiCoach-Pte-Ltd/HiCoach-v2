@@ -92,7 +92,7 @@ whatever differs.
 ## Waiting on Joshua or others
 
 - Airwallex's test keys, stored with the block in `docs/deploy/staging.md`, step 7.
-- Airwallex's message address and its secret, set up with `docs/deploy/staging.md`, step 8.
+- Airwallex's message address and its secret, set up with `docs/deploy/staging.md`, step 9.
 - Airwallex: what it needs from each coach, and its written confirmation (open decision 13).
 - The lawyer, before any real payment (open decision 14).
 - Airwallex's prices (open decision 2).

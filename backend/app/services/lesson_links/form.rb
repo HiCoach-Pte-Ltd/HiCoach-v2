@@ -17,7 +17,7 @@ module LessonLinks
     end
 
     attr_reader :coach, :sport, :rate_cents, :starts_at, :duration_minutes, :repeats, :student, :place_chosen_by,
-                :location_name, :court_booker, :title, :note_for_student, :private_note
+                :location_name, :place, :location_detail, :court_booker, :title, :note_for_student, :private_note
 
     # time_only: read only what checking a time needs (Check).
     def initialize(coach_profile, params, now:, time_only: false)
@@ -86,6 +86,7 @@ module LessonLinks
       @location_name = text(:location_name, PLACE_MAX)
       refuse("link_place") if @place_chosen_by == "coach" && @location_name.nil?
       @location_name = nil if @place_chosen_by == "student"
+      @place, @location_detail = Places::Choice.read(@params, named: !@location_name.nil?).values_at(:place, :location_detail)
       @court_booker = @params[:court_booker].presence
       refuse("link_court") unless Lesson::COURT_BOOKERS.include?(@court_booker)
       @title = text(:title, TITLE_MAX)

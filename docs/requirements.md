@@ -616,6 +616,7 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 - The "Rate and packages" step (Decided): until packages are built (slice 5) it sets the hourly rate only and says "Packages come soon".
 - Cancellation window choices (Decided, with shorter windows and a night-before choice added by Joshua): 2, 4, 6, 12, 24, 48 or 72 hours before the lesson, or the night before at a time the coach picks (Decided: on the hour from 6 pm to 10 pm). The night-before window closes at that time on the day before the lesson, Singapore time: "Free to cancel until 8 pm the night before." Confirmed by Joshua, 7 Dec 2026, with how it is offered: the coach first chooses "hours before the lesson" or "a time the night before", then the hours or the time. The default stays 24 hours. A change applies to lessons booked after it; lessons and series already booked keep the window they were booked with (rule 11 of the plan review).
 - Minimum booking notice choices (Decided): none, 1, 2, 3, 6, 12 or 24 hours. The default is none.
+- The same hours on several days (Decided, Joshua, 8 Dec 2026: a coach who coaches the same hours every day sets them once and applies them to all days or to specific days). How (Recommended, built in the app): the sheet that opens for a day has "Same hours on" under its times, with the six other days to tick and "Every day" to tick them all. Its button then names what it does ("Set for Mon and 2 more days", "Set for every day"), and the ticked days get exactly the open day's hours in place of their own. A day off is copied the same way ("Also a day off on"). Nothing is saved until the coach saves the week, so the result shows in the week's list first.
 - Price rises on recurring lessons (Decided): a rise reaches a series' lessons that start 14 days or more after the student is told, or from a later date the coach picks (added by Joshua; Decided: the date can't be sooner than 14 days after the student is told). The student can cancel the series free, as always. A price drop reaches lessons not yet held straight away.
 - New prices, Joshua's answers of 8 Dec 2026 (Decided):
   - Any new rate, a rise or a drop, is for new bookings at once. The coach chooses whether it also reaches all their recurring classes, specific ones, or none. For each recurring class it reaches, it is a rise or a drop against that class's own rate: a rise starts 14 days or more after the student is told (in the app: from the first whole day that is 14 days or more away), or on a later date the coach picks; a drop reaches the class's lessons not yet held straight away. Students whose class changes are told.
@@ -627,7 +628,7 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 - Photo and showcase video (Decided): a photo (JPG, PNG or HEIC, cropped square in the app) and one video up to 60 seconds and 100 MB (MP4 or MOV), kept in a private Google Cloud Storage bucket and shown through signed links. They show to students at once, with no review first; HiCoach can remove either from the admin panel.
   - Upload details (Recommended, 8 Dec 2026, to confirm with Joshua): a photo can be up to 10 MB. The set-up step "Photo and video" counts as done once both are added; until then it says which one is still missing. The app checks the video is 60 seconds or shorter before sending it, since the server can't measure a video's length. A new photo or video replaces the old one, which is deleted.
 - Adding a new sport (Decided): the coach picks from HiCoach's list, or types a name that isn't there; it joins the list and search at once. From the admin panel HiCoach can rename or merge sports, and move a coach's listing from one sport to another (added by Joshua), for example a coach listed under "Paddle" moved to "Padel".
-- Distance surcharges (Decided): slice 6 saves the coach's tiers (up to 5, whole km, whole dollars), where their trips start (an address or postal code) and whether the surcharge is charged when no trip happens. Picking lesson places from Google Maps and adding the surcharge to prices come in their own piece, once Joshua has made a Google Maps Platform key (steps to follow).
+- Distance surcharges (Decided): slice 6 saves the coach's tiers (up to 5, whole km, whole dollars), where their trips start (an address or postal code) and whether the surcharge is charged when no trip happens. Picking lesson places from Google Maps and adding the surcharge to prices come in their own piece, now that Joshua has made a Google Maps Platform key (8 Dec 2026; see "Lesson places from Google Maps, 8 Dec 2026").
 - Reschedule requests (Decided, with "no reschedules" added by Joshua): the coach's limit is on how many times one reschedule request for one lesson can offer. The choices are no reschedules, 1, 2, 3 or 5 times, or no limit (the default). Decided (confirmed by Joshua, 7 Dec 2026): with "no reschedules" a student can't ask to move that coach's lessons (they can still cancel, under the window), and the coach can still propose one new time.
 - Weather step (already Decided, 5 Dec 2026, rule 11 of the plan review): a lesson keeps the step it was booked with, like its rate and window. The choices are 15, 20, 30 or 60 minutes (see Weather). Joshua added on 7 Dec 2026 a fifth choice, "Whole lesson" (Decided): when weather stops a lesson, however early, even 1 minute in, the whole lesson counts as played and no credit comes back. A weather cancellation before the lesson starts is unchanged (the lesson's length comes back as credit), and the coach can still waive.
 - Becoming a coach (Decided: confirmed by Joshua, 7 Dec 2026): a new Google or Apple login that signs in to the coach app is made a coach with a coach profile at once; the set-up path's first step, "Account", is that sign-in. Coaches are not reviewed before they can be booked; the verified badge is separate.
@@ -728,7 +729,7 @@ Leaving and cancelling a class (8 Dec 2026):
 - The checks for too few students (Decided, Joshua, 8 Dec 2026). A class with fewer students than it needs is cancelled: its students are told, the coach is told, and nobody is charged. A week of a weekly class is cancelled for that week only. There are two checks:
   - The 8 pm check. At 8 pm every evening, Singapore time, each class that starts the next day is checked.
   - One more check by the coach's cancellation policy (Decided, Joshua, 8 Dec 2026: "one more check to be done according to the coach's cancellation policy"). A class is checked again when its cancellation window closes, because until then a student can still leave for free and leave the class short. Example: with a 2-hour window, a class at 8:00 am is checked at 8 pm the night before and again at 6:00 am.
-  - The second check only happens when the window closes later than 8 pm the night before: a window of a few hours, or "the night before" at 9 pm or 10 pm (Recommended). With the default 24-hour window, or any window that has closed by 8 pm the night before, the 8 pm check is the only one: nobody can leave for free after it, so the class can't fall short without the student paying. The window is never checked before 8 pm the night before, so a class keeps until then to fill.
+  - The second check only happens when the window closes later than 8 pm the night before: a window of a few hours, or "the night before" at 9 pm or 10 pm (Decided, Joshua, 8 Dec 2026: "Yes, as built"). With the default 24-hour window, or any window that has closed by 8 pm the night before, the 8 pm check is the only one: nobody can leave for free after it, so the class can't fall short without the student paying. The window is never checked before 8 pm the night before, so a class keeps until then to fill.
   - After its last check a class runs with whoever is in it (Recommended).
   - A class nobody is in at a check is cancelled too, even when it needs only 1 student (Recommended).
   - A class made after a check has passed isn't given that check (Recommended).
@@ -763,7 +764,7 @@ Weather on the lesson card:
 - Which percentage (Recommended): OpenWeather's forecast comes in 3-hour blocks, so the card shows the highest chance among the blocks the lesson touches. NEA's forecast in words sits beside it, "60% chance of rain · Thundery showers", because NEA places Singapore's sudden local showers better than a worldwide forecast does.
 - The message (Recommended): the coach sees it before it goes and can change it. It is sent in the chat with that student: "Hi Marcus, it has rained near Farrer Park Tennis Centre in the last hour. How does the court look? Is our 9:00 am lesson still on?"
 - The button only sends the message (Recommended). It doesn't cancel the lesson or report weather; those stay as they are (see Weather).
-- What it needs: the lesson's place picked from Google Maps, so it has a map position (the Maps piece of Coach set-up); the chat (slice 10), for the message button; NEA's data; and an OpenWeather key, which Joshua creates and adds to the cloud environment's secrets, never to the repo or a chat (the steps are in `docs/deploy/staging.md`, step 6).
+- What it needs: the lesson's place picked from Google Maps, so it has a map position (see "Lesson places from Google Maps, 8 Dec 2026"); the chat (slice 10), for the message button; NEA's data; and an OpenWeather key, which Joshua creates and adds to the cloud environment's secrets, never to the repo or a chat (the steps are in `docs/deploy/staging.md`, step 6).
 - Wording (Decided, 8 Dec 2026): the forecast and the rain check may say "rain", because they are about rain itself. Cancellations and reports keep "weather" (Decided, 6 Dec 2026).
 - The weather sources (Decided, 8 Dec 2026): OpenWeather's free plan for the chance of rain, and NEA's free data for the rain check and the forecast in words. Joshua confirmed the same day that OpenWeather's free plan may be used commercially. What was found that day:
   - NEA's open data on data.gov.sg is free, and its feeds were read on 8 Dec 2026 and were up to date. The licence on each dataset's page is still to be read before launch.
@@ -839,6 +840,54 @@ Earnings dashboard:
 - The figures come from the backend; the app never works them out.
 - What it needs: real charges (slice 4), packages and credits (slice 5), and lesson places from Google Maps for the distances. It is built with Coach insights (slice 12).
 
+### Lesson places from Google Maps, 8 Dec 2026
+
+The piece of Coach set-up that was waiting for a Google Maps key. A lesson's place is picked from Google's suggestions, so the app knows where it is on the map. The chance of rain on lesson cards, distance surcharges and the distances in "Earnings" all need that position.
+
+The key:
+
+- v2 has its own Google Maps key, "HiCoach v2 server", made by Joshua on 8 Dec 2026 (Decided). It may use only Google's place search (Places API) and travel distance (Routes API), and it is kept in the cloud environment's secrets, never in the repo or a chat (the steps are in `docs/deploy/staging.md`, step 8).
+- The live app's key, "HiCoach Maps", is left alone (Decided, 8 Dec 2026). It sits inside an app people download, so it can be copied out of it, and its limits are set for the phone apps.
+- The app never holds a key (Decided, 8 Dec 2026): the app asks the backend, and the backend asks Google.
+
+Picking a place:
+
+- Wherever a place is typed today, it is searched instead (Recommended): the "New lesson" form, "Edit details" on a lesson, the group class form, the lesson link page when the coach left the place to the student, and "Where your trips start" in the coach's settings.
+- How the search works (Recommended):
+  - Before anything is typed, the box lists the last 5 places the coach used, so a coach who teaches at the same courts never searches.
+  - From the third letter, Google's suggestions show under the box, each with its name and address: "Kallang Tennis Centre · 52 Stadium Rd". A postal code works too.
+  - Suggestions are for Singapore only for now.
+  - Picking one fills the box and saves the place with its position.
+  - The words "Google Maps" show under the suggestions, which Google's rules ask for when its results are not on a Google map.
+- A new place must be picked from the suggestions; it can't only be typed (Decided, Joshua, 8 Dec 2026; answers decision 23). A second, optional line, "Court or meeting point" (up to 60 characters), takes what Google can't know: "Court 3" or "Meet at the lobby". The reason is the distance surcharge: it is money worked out from the place's position, and a place that is only typed has none, so a student choosing the place could type it and pay no surcharge.
+- While place search isn't working (Google can't be reached, or a server has no key), a place can be typed as before, so a lesson can still be set up (Recommended). It has no position until the coach next changes it.
+- Places typed before this was built keep their words and have no position (Recommended). Their lessons show no chance of rain and no distance. When the coach next changes such a place, it is searched like any other.
+- A lesson with a position gets "Open in Google Maps" on its screen, which opens the Google Maps app at that place for directions (Recommended). It costs nothing.
+- The app draws no map of its own in this piece (Recommended).
+
+What is kept, under Google's rules (read on 8 Dec 2026):
+
+- Google's ID for the place: kept for as long as needed. Google allows this without limit.
+- The name and address the person picked: kept with the lesson, as the words shown for its place.
+- The position (latitude and longitude): Google allows it to be kept for up to 30 days. After that the backend asks Google for it again, using the place's ID, the next time a lesson there needs it.
+- Still to read before launch: Google's Service Specific Terms, which its policy page points to for what else may be kept and for how long.
+
+What it costs (a forecast, not a quote; Google's price list read on 8 Dec 2026):
+
+- Each month Google gives 10,000 suggestion requests and 10,000 place look-ups free. A suggestion request is one set of suggestions as the person types; a search uses about 5. A place look-up is the one request for the position when a place is picked.
+- Up to about 2,000 searches a month: nothing.
+- After that, about US$0.014 for each search (US$2.83 for each 1,000 suggestion requests). 5,000 searches a month is about US$42; 10,000 is about US$113. Place look-ups stay inside their free 10,000 until far later (US$5.00 for each 1,000 after it).
+- To keep it low (Recommended): the list of recent places, no request before the third letter, and a short pause after the last letter before asking.
+- Travel distances, for surcharges and "Earnings": 10,000 free each month, then US$5.00 for each 1,000. One distance is worked out when a lesson's place is set or changed, and kept.
+
+Limits (Recommended): only a signed-in person can search, and no more than 30 suggestion requests a minute each, so nobody can run up Google's bill.
+
+Not in this piece:
+
+- Adding the distance surcharge to prices. It changes what the student's card is held for, so it is built with payments.
+- The chance of rain and the rain check on lesson cards. They are built straight after this piece, on the positions it saves.
+- Distance travelled and real hourly earnings in "Earnings".
+
 ### Chat, 8 Dec 2026
 
 Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12-08-slice-10-chat.md`).
@@ -848,7 +897,7 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
 - Cards (Decided), two for now:
   - A lesson card: from a chat the coach taps "New lesson" and fills in the usual form; it lands in the chat as a card with the time, place and price and a "Confirm" button for the student. Afterwards the card shows "Confirmed" or "No longer open".
   - A booking page card: "Book a lesson with Daniel", which opens the coach's booking page. The page becomes the schedule to book from when the student's booking page is built (slice 7), with no change to the card.
-  - Details of the cards (Recommended): a lesson card is for the person in the chat and only they can confirm it, so the form's student list shows the people they book for (themselves, their children) and "Someone new". A weekly lesson is one card. A group class isn't sent as a card. In the coach's app the card shows the title, the time, the place and the price, then "Waiting for Lisa to confirm", "Confirmed" or "No longer open", and tapping it opens the lesson. The chat list shows a card as "Lesson: Wed 16 Dec, 8:00 am" or "Booking page".
+  - Details of the cards (Recommended): a lesson card is for the person in the chat and only they can confirm it, so the form's student list shows the people they book for (themselves, their children) and "Someone new". The form picks the student for the coach when there is nothing to choose (Decided, Joshua, 9 Dec 2026: a lesson sent from a student's chat should start with that student; how, Recommended): when the person books for one student only, that student is picked; when they book for nobody yet, "Someone new" is picked; when they book for several (themselves and a child, or two children) nobody is picked, so a lesson is never sent for the wrong child by default. "Change" still shows the list. A weekly lesson is one card. A group class isn't sent as a card. In the coach's app the card shows the title, the time, the place and the price, then "Waiting for Lisa to confirm", "Confirmed" or "No longer open", and tapping it opens the lesson. The chat list shows a card as "Lesson: Wed 16 Dec, 8:00 am" or "Booking page".
 - No photos or videos in chat (Decided, Joshua: to keep the cost low). Messages are text and cards only, and HiCoach stores no chat photos or videos. Instead the chat has a button, "Send a photo or video on WhatsApp", which opens the other person's WhatsApp chat directly (a `wa.me` link with their number), so the coach's technique clip goes there. This replaces "with media" in the roadmap's line for chat.
 - WhatsApp numbers (Decided): the button needs both people's numbers, so a number is part of signing up and is not optional.
   - Coaches give theirs in the coach app straight after signing in, before anything else: "Your WhatsApp number". A coach who signed up before this is asked the next time they open the app. They can change it in "Your profile and settings".
@@ -921,8 +970,30 @@ Saving a card, the first piece built (Recommended details, 8 Dec 2026):
 - Airwallex's messages to HiCoach (Recommended details, 9 Dec 2026). Airwallex tells HiCoach when something changes on its side by sending a signed message (a webhook) to an address on HiCoach's backend. HiCoach reads a message only if its signature is right and it is less than 5 minutes old, and then asks Airwallex itself what is true, so a message that is copied, repeated, late or out of order does no harm. Two things are acted on:
   - A hold. If Airwallex says a hold is gone (most cards drop one after 7 days, and a bank can drop one sooner), it is recorded as released, and the usual check places a new hold within 5 minutes; if that one fails the lesson is cancelled like any failed hold. If Airwallex says a hold HiCoach was still waiting on is now held, or now needs the student's approval, that is recorded. If Airwallex still holds money for a hold HiCoach had let go, it is let go there too, so a student's money isn't blocked for nothing.
   - A saved card. If Airwallex says a card's permission has ended (the bank or the card network can end it), the card stops being the student's card: they are asked to add a card when they next book, and a lesson of theirs that then gets no hold is cancelled by the usual rule. The student isn't sent a notification about the card yet.
-  - Charges are never made or undone because of a message. Until the message secret is stored for the test site (`docs/deploy/staging.md`, step 8), the address isn't there and everything works as before.
+  - Charges are never made or undone because of a message. Until the message secret is stored for the test site (`docs/deploy/staging.md`, step 9), the address isn't there and everything works as before.
 - Built so far: saving a card; the wallet with pending and available money, withdrawals and the Wallet tab; the hold on a lesson; the charge at a lesson's end and at a charged cancellation, with the coach's earning; a lesson that is still unpaid; Airwallex's messages to HiCoach. Not built yet, in this order: a hold replaced when a lesson's time or place changes its amount; the page where a student approves a hold their bank asks about, and Airwallex's webhooks; the coach's bank account; chargebacks; Apple Pay and Google Pay, which need HiCoach's web address registered with Airwallex and Apple. The lesson link page says when the card is held and that it is charged when the lesson ends.
+
+### Student side, 8 Dec 2026
+
+Joshua's answers of 8 Dec 2026, before slice 7 (student and parent core) was planned. The plan is `docs/superpowers/plans/2026-12-08-slice-7-student-side.md`.
+
+- Web first (Decided): the student's pages are built at hicoach.app first, as Rails pages beside the lesson link, card and chat pages, because students arrive from WhatsApp links with no app installed. The phone app's student screens follow and use the same server rules.
+- The order of the pieces (Decided): (1) the student's home and lesson list; (2) cancelling and rescheduling; (3) booking times from the coach's booking page; (4) parents and children; (5) holidays, and picking another time for a skipped week; (6) weather reports, coach no-show and contests; (7) links that open the app.
+- The home's address (Decided): `hicoach.app/home`, not `student.hicoach.app/home`. A separate address would make a student who has just confirmed a lesson on hicoach.app sign in again, and would need its own DNS record, hosting entry and Google and Apple sign-in settings. "home" can't be a coach's booking page name.
+- What the home shows (Decided), top to bottom: the next lesson ("Tennis lesson with Daniel, Sat 12 Dec, 10:00 am, Bishan"); "Waiting for you" (a lesson link to confirm, a coach's reschedule request to answer); the upcoming lessons of the next 4 weeks; then a card for each coach with Book, Message and the student's credit with that coach ("3 h of tennis credit, expires 1 Oct"). With one coach it reads as "my coach".
+- Booking from the coach's booking page (Decided): a "Repeat every week" switch sends a series request, which the coach accepts once as in the coach journeys; picking two slots next to each other makes one 2-hour lesson.
+- A child (Decided): a parent adds a child with the child's name and birth year. The birth year lets a coach see the child's age, for example for a kids' class.
+- A second parent (Decided): on a child, "Add another parent" makes a link the first parent sends, for example on WhatsApp. The other parent opens it, signs in with Google or Apple, and is linked to the child. The link works once and stops working after 7 days.
+- Contesting (Decided): for the 48 hours of the contest window a lesson shows a "Disagree" button; the student types why. It goes in the dispute log, the coach is told, and HiCoach staff decide. Until the admin panel (slice 13) exists, a contest is only recorded.
+
+Details of the first piece, the home (Recommended: Claude's choices, for Joshua to change):
+
+- The home lists the lessons the signed-in login pays for: their own, and their children's (each child's lesson names the child). Group classes they have joined are in the same list.
+- A lesson on the home opens its own page, `hicoach.app/home/lessons/<number>`, with the booking details the lesson link page shows once confirmed. Only the login that pays for the lesson can open it.
+- A waiting lesson link opens its link page, where it is confirmed. A coach's reschedule request is shown with its new time; the buttons to answer it come with piece 2.
+- A request the student sent that the coach hasn't answered is listed under "Waiting for your coach".
+- A coach card appears for each coach the login has a lesson, a lesson link or a group class place with. The credit line appears once packages are built (slice 5); "Book" opens the coach's booking page.
+- Signed out, the address shows the sign-in buttons. The top of every student page links to the home once someone is signed in.
 
 ## Data migration
 
@@ -1034,3 +1105,5 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 20 | v1's chat photos and videos: v2 chat has none (Chat, 8 Dec 2026), so whether the old ones are carried over, and where they would show. Recommended: the text history is carried over and the photos and videos are not | Data migration |
 | 22 | Answered 8 Dec 2026: a card declined after the lesson has happened must never happen (Joshua: "I need that to never happen. The card amount should be held which means that it should not decline"). So no lesson goes ahead without its money held: one still without a hold 24 hours before it starts is cancelled (Charging and credits, 5; details Recommended in Payments, "No lesson without its money held"). Answered again 9 Dec 2026 for the case that it still happens: HiCoach's admin is told, the student can't book again until it is paid, and the coach is paid once the money arrives (details Recommended in Payments, "A lesson that is still unpaid") | Payments: HiCoach as the coaches' business tool, 8 Dec 2026 |
 | 21 | Payments: the Recommended details of 8 Dec 2026 stand until Joshua changes one: building before the lawyer answers, a bank account only from each coach until Airwallex says more, Sunday payouts sent once the admin panel exists, and how a card is saved (one card per login, replaced but not removed), and how a hold is placed (every 5 minutes, at confirming for a near lesson, 3 failed holds over a whole series end it, a lesson booked before payments were on gets no hold) | Payments: HiCoach as the coaches' business tool, 8 Dec 2026 |
+| 23 | Answered 8 Dec 2026: a new lesson place must be picked from Google's suggestions and can't only be typed, with an optional "Court or meeting point" line for what Google can't know | Lesson places from Google Maps, 8 Dec 2026 |
+| 24 | Student side: the Recommended details of the home (which lessons it lists, a lesson's own page, what waits, the coach card) stand until Joshua changes one | Student side, 8 Dec 2026 |

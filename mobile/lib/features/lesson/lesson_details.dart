@@ -1,6 +1,7 @@
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 import '../links/link_models.dart';
+import '../places/place_models.dart';
 
 /// Who books the court. `null` on the lesson when not set.
 enum CourtBooker {
@@ -473,6 +474,7 @@ class LessonEdit {
 class LessonDetails {
   const LessonDetails({
     required this.card,
+    required this.place,
     required this.title,
     required this.sportName,
     required this.courtBooker,
@@ -490,6 +492,10 @@ class LessonDetails {
   });
 
   final LessonCard card;
+
+  /// The picked place behind the card's words, and the "Court or meeting
+  /// point" line.
+  final LessonPlace place;
 
   /// The lesson's own title, or "Tennis lesson". Never empty.
   final String title;
@@ -532,6 +538,7 @@ class LessonDetails {
     final actions = jsonStrings(json, 'actions');
     return LessonDetails(
       card: LessonCard.fromJson(jsonMap(json, 'lesson')),
+      place: LessonPlace.fromJson(jsonOptMap(json, 'place')),
       title: jsonString(json, 'title'),
       sportName: jsonString(json, 'sport_name'),
       courtBooker: courtBooker == null

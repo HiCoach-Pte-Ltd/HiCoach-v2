@@ -18,6 +18,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/status_chip.dart';
 import '../home/home_controller.dart';
+import '../places/open_in_maps.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/schedule_models.dart' show RequestAnswer;
 import 'lesson_controller.dart';
@@ -208,6 +209,7 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final card = details.card;
+    final mapsUrl = details.place.mapsUrl;
     final reschedule = details.reschedule;
     final now = ref.watch(clockProvider)();
     final cancellation = details.cancellation;
@@ -293,6 +295,9 @@ class _Body extends ConsumerWidget {
               onChangeWaiver: waivable
                   ? () => _changeWaiver(context, student)
                   : null,
+              onOpenMap: mapsUrl == null
+                  ? null
+                  : () => openInMaps(ref, mapsUrl),
             ),
             if (openWaiver != null)
               WaiveSection(
@@ -715,6 +720,7 @@ class _Facts extends StatelessWidget {
     required this.student,
     required this.waiting,
     required this.onChangeWaiver,
+    required this.onOpenMap,
   });
 
   final LessonDetails details;
@@ -724,6 +730,9 @@ class _Facts extends StatelessWidget {
 
   /// Opens the amount picker; null when the API offers no waive action.
   final VoidCallback? onChangeWaiver;
+
+  /// Opens Google Maps at the place; null for a place that was only typed.
+  final VoidCallback? onOpenMap;
 
   /// "James cancelled at 8:30 am today".
   String _cancelledLine(CancellationInfo c) {
@@ -762,6 +771,8 @@ class _Facts extends StatelessWidget {
       null => null,
     };
     final place = card.locationName;
+    // "Court 3 · You book the court".
+    final placeLines = [?details.place.detail, ?booker];
     final payment = details.paymentLine;
     final waived = cancellation?.waivedLine ?? weather?.waivedLine;
     return HcList(
@@ -782,7 +793,13 @@ class _Facts extends StatelessWidget {
             icon: Icons.place_outlined,
             caption: 'Place',
             title: place,
-            sub: booker,
+            sub: placeLines.isEmpty ? null : placeLines.join(' · '),
+          ),
+        if (place != null && onOpenMap != null)
+          HcListRow(
+            icon: Icons.map_outlined,
+            title: 'Open in Google Maps',
+            onTap: onOpenMap,
           ),
         if (cancellation != null)
           HcListRow(

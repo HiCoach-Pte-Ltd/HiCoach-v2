@@ -1,0 +1,74 @@
+# Slice 7: the student side
+
+Plan of 8 Dec 2026. Joshua answered the questions the same day; the answers are in the spec,
+`docs/requirements.md`, under "Student side, 8 Dec 2026". Other parts of the spec that bear on it:
+"Booking a lesson", "Recurring lessons", "Rescheduling", "Cancellations", "Weather", "Reports and
+contests", the parent accounts paragraph under "Roles and features", and "Payment links".
+
+No design has a student screen. The pages are built in the style of the lesson link page
+(`app/assets/stylesheets/web.css`, `docs/brand.md`).
+
+## What already exists
+
+- Students have web pages at `hicoach.app` (Rails pages, `app/controllers/web`), signed in with a
+  session cookie through Google, Apple or a password: the lesson link page (`/l/CODE`), the group
+  class page (`/g/CODE`), the card page (`/account/card`), the chat page (`/chat/<coach>`) and the
+  coach's booking page (`/<coach>`), which today says "Ask Daniel for a lesson link."
+- The rules a student's actions need are mostly built for the coach side and take "who acts" as an
+  input or can be given one: `Cancellations::Rules`, `Reschedules`, `Requests` (a student's booking
+  request and series request already exist as records the coach answers), `Suggestions::OtherTimes`,
+  `Coach::FreeSlots`, `Weather::Report`, `StudentHoliday`, `GuardianLink`.
+- There are no credits yet (slice 5) and charging is being built (slice 4). Each piece says what it
+  shows until then.
+- The phone app has no student screens; `mobile/lib/features/booking` and `parents` are empty.
+
+## Pieces (each its own pull request, web pages first)
+
+1. **Home and lesson list.** `hicoach.app/home`: the next lesson, "Waiting for you", "Waiting for
+   your coach", the upcoming lessons of the next 4 weeks (lessons and group classes), a card for each
+   coach. A lesson's own page, `/home/lessons/<id>`. A link to the home at the top of every student
+   page. "home" is kept from coaches' booking page names.
+2. **Cancelling and rescheduling.** On a lesson's page: Cancel (free before the coach's window,
+   charged inside it, said before the student confirms; this lesson or the whole series), Reschedule
+   (one or several times, this lesson or all later), and answering the coach's reschedule request or
+   series change. The coach is told.
+3. **Booking from the booking page.** The coach's open times on `/<coach>` from `Coach::FreeSlots`;
+   picking one or more slots (two next to each other make one longer lesson), several lessons in one
+   go, "Repeat every week", the place and a note; the request page that says the coach hasn't
+   confirmed yet; the card check once payments are on.
+4. **Parents and children.** "For me" or a child when booking; adding a child (name and birth year);
+   "Add another parent" and its one-use link that lasts 7 days; the coach sees the child's age.
+5. **Holidays and skipped weeks.** The student sets the dates they are away (every coach); a coach's
+   holiday for one student; picking another time for a skipped week.
+6. **Weather, no-show and contests.** "Report weather" from 1.5 hours before the lesson until it
+   ends, and the coach's approval in the coach app; "My coach didn't show up" and the coach's
+   confirmation; the "Disagree" button for the 48-hour contest window, recorded in a dispute log;
+   past lessons on the home.
+7. **Links that open the app**, and Android's install referrer. Needs the app's student screens.
+
+After the web pieces: the same journeys as student screens in the Flutter app, on a JSON API under
+`/api/v1/student` that calls the same services. Planned when piece 3 is merged.
+
+## Piece 1 in detail
+
+- `Student::Home` (service): for a user, the lessons they pay for (`lessons.payer_id`) and the group
+  class places they pay for. It gives the next lesson; what waits for them (open lesson links for
+  their login, with the link's address; a coach's waiting reschedule request on one of their
+  lessons); what waits for the coach (their requests with status `waiting_for_coach`, their own
+  waiting reschedule requests); upcoming confirmed lessons and class places from now to 4 weeks
+  ahead, by day; and their coaches. Every sentence is written in the service, as `LessonLinks::Page`
+  does.
+- `Student::LessonPage` (service): one lesson's rows (when, length, place, court, for, price), the
+  coach's note, its status line, for the payer only.
+- `Web::HomeController#show` and `Web::HomeLessonsController#show`; signed out, the sign-in card;
+  anyone else's lesson is "not found".
+- Routes `get "home"` and `get "home/lessons/:id"`; "home" added to `Coach::BookingPage::RESERVED`.
+- The layout's top bar links "Your lessons" to `/home` for a signed-in person.
+- Tests: `test/services/student/home_test.rb`, `test/integration/web/home_pages_test.rb`.
+
+Not in piece 1: credits on the coach card (slice 5), any button that changes a lesson (piece 2),
+past lessons (piece 6).
+
+## Progress
+
+- 8 Dec 2026: questions answered; the spec section, the roadmap and this plan written. Piece 1 begun.

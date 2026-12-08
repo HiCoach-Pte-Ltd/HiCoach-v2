@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../places/open_in_maps.dart';
 import 'cancel_class_sheet.dart';
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
@@ -221,7 +222,15 @@ class _Body extends StatelessWidget {
                 ),
                 if (details.repeatsLine != null)
                   _Fact(icon: Icons.repeat, text: details.repeatsLine!),
-                _Fact(icon: Icons.place_outlined, text: details.locationName),
+                _Fact(
+                  icon: Icons.place_outlined,
+                  text: [
+                    details.locationName,
+                    ?details.place.detail,
+                  ].join(' · '),
+                ),
+                if (details.place.mapsUrl != null)
+                  OpenInMapsLink(mapsUrl: details.place.mapsUrl!),
               ],
             ),
             if (details.open)

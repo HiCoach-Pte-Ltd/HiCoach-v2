@@ -26,6 +26,15 @@ module ActiveSupport
       Payments.gateway = nil
     end
 
+    # Turns place search on for the block, with Places::Fake standing in for Google.
+    def with_places
+      fake = Places::Fake.new
+      Places.finder = fake
+      yield fake
+    ensure
+      Places.finder = nil
+    end
+
     # A saved card for a fixture user: Visa ending 4242, good until the end of 2030. Saving a card
     # makes the login a customer at Airwallex, so the user gets that id too.
     def give_card(user, **attributes)

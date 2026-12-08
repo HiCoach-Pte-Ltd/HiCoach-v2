@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
-import 'package:material_ui/material_ui.dart' show Size, TextField;
+import 'package:material_ui/material_ui.dart' show Size, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -266,7 +266,7 @@ void main() {
       expect(
         find.text(
           'Students book 1-hour lessons inside these times. Tap a day to '
-          'change it.',
+          'change it, or to use its hours on other days.',
         ),
         findsOneWidget,
       );
@@ -311,6 +311,111 @@ void main() {
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
       expect(find.text('Day off'), findsNWidgets(2));
+    });
+
+    testPhone('the hours of one day can be set for every day', (t) async {
+      final app = setupApp(
+        replies: {
+          ('PUT', '/api/v1/coach/weekly_hours'): (_) =>
+              jsonReply(200, readExample('coach_weekly_hours')),
+        },
+      );
+      await open(t, app, Routes.setupHours);
+      await t.tap(find.text('Tue'));
+      await t.pumpAndSettle();
+      expect(find.text('Same hours on'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('hours-also-all')));
+      await t.pumpAndSettle();
+      expect(find.text('Clear'), findsOneWidget);
+      expect(find.text('Done'), findsNothing);
+      await t.tap(find.text('Set for every day'));
+      await t.pumpAndSettle();
+      expect(find.text('5:00 pm – 9:00 pm'), findsNWidgets(7));
+      expect(find.text('Day off'), findsNothing);
+      await t.tap(find.text('Save and continue'));
+      await t.pumpAndSettle();
+      final sent =
+          app.requestsTo('PUT', '/api/v1/coach/weekly_hours').single.data
+              as Map<String, dynamic>;
+      final days = sent['days'] as List<Object?>;
+      for (var i = 0; i < 7; i++) {
+        expect(days[i], {
+          'weekday': i + 1,
+          'blocks': [
+            {'starts': '17:00', 'ends': '21:00'},
+          ],
+        });
+      }
+    });
+
+    testPhone('the hours of one day can be set for the days ticked only', (
+      t,
+    ) async {
+      final app = setupApp(
+        replies: {
+          ('PUT', '/api/v1/coach/weekly_hours'): (_) =>
+              jsonReply(200, readExample('coach_weekly_hours')),
+        },
+      );
+      await open(t, app, Routes.setupHours);
+      await t.tap(find.text('Fri'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add hours'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('hours-also-6')));
+      await t.pumpAndSettle();
+      expect(find.text('Set for Fri and 1 more day'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('hours-also-7')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Set for Fri and 2 more days'));
+      await t.pumpAndSettle();
+      // Fri, Sat and Sun have the new hours; Mon and Wed keep their mornings.
+      expect(find.text('9:00 am – 12:00 pm'), findsNWidgets(3));
+      expect(find.text('7:00 am – 10:00 am'), findsNWidgets(2));
+      expect(find.text('7:00 am – 11:00 am'), findsNothing);
+      await t.tap(find.text('Save and continue'));
+      await t.pumpAndSettle();
+      final sent =
+          app.requestsTo('PUT', '/api/v1/coach/weekly_hours').single.data
+              as Map<String, dynamic>;
+      final days = sent['days'] as List<Object?>;
+      for (final i in [4, 5, 6]) {
+        expect(days[i], {
+          'weekday': i + 1,
+          'blocks': [
+            {'starts': '09:00', 'ends': '12:00'},
+          ],
+        });
+      }
+      expect(days[1], {
+        'weekday': 2,
+        'blocks': [
+          {'starts': '17:00', 'ends': '21:00'},
+        ],
+      });
+    });
+
+    testPhone('a day off is copied too, and a tick can be taken back', (
+      t,
+    ) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupHours);
+      await t.tap(find.text('Tue'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Day off').last);
+      await t.pumpAndSettle();
+      expect(find.text('Also a day off on'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('hours-also-4')));
+      await t.tap(find.byKey(const ValueKey('hours-also-1')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('hours-also-1')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Set for Tue and 1 more day'));
+      await t.pumpAndSettle();
+      // Tue, Thu and the Fri that was off already; Mon keeps its hours.
+      expect(find.text('Day off'), findsNWidgets(3));
+      expect(find.text('7:00 am – 10:00 am'), findsNWidgets(2));
     });
 
     testPhone('a refused week shows the API message and stays', (t) async {

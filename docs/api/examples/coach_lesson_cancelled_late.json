@@ -16,6 +16,7 @@
   "title": "Tennis lesson",
   "sport_name": "Tennis",
   "court_booker": null,
+  "place": { "id": null, "detail": null, "maps_url": null },
   "payment": {
     "credit_minutes": 0,
     "card_cents": 8000,

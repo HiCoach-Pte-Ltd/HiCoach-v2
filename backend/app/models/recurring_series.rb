@@ -14,6 +14,8 @@ class RecurringSeries < ApplicationRecord
   belongs_to :payer, class_name: "User", optional: true
   # A rise the student has been told of that hasn't started: next_rate_cents from next_rate_from.
   belongs_to :price_change, optional: true
+  # The place picked from Google's suggestions; nil for a place that was only typed.
+  belongs_to :place, optional: true
   has_many :lessons, dependent: :nullify
   has_one :lesson_link, dependent: :destroy
   has_many :series_periods, dependent: :destroy

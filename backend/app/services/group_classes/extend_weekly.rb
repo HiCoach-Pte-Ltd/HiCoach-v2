@@ -40,7 +40,8 @@ module GroupClasses
 
       week = GroupClass.create!(
         coach_profile: @coach, sport_id: @series.sport_id, group_class_series: @series, starts_at: starts_at, ends_at: ends_at,
-        location_name: @series.location_name, capacity: @series.capacity, min_students: @series.min_students,
+        location_name: @series.location_name, place_id: @series.place_id, location_detail: @series.location_detail,
+        capacity: @series.capacity, min_students: @series.min_students,
         rates: @series.rates, title: @series.title, description: @series.description, prerequisite: @series.prerequisite,
         cancellation_window_hours: @series.cancellation_window_hours,
         cancellation_night_before_minute: @series.cancellation_night_before_minute

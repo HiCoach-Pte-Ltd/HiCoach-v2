@@ -36,7 +36,7 @@ module GroupClasses
       joined = places.size
       { id: group_class.id, title: group_class.shown_title, sport_name: group_class.sport.name,
         starts_at: group_class.starts_at.in_time_zone.iso8601, ends_at: group_class.ends_at.in_time_zone.iso8601,
-        location_name: group_class.location_name, description: group_class.description,
+        location_name: group_class.location_name, place: Places.shown(group_class), description: group_class.description,
         prerequisite: group_class.prerequisite, status: group_class.status,
         repeats_line: group_class.group_class_series&.repeats_line,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
