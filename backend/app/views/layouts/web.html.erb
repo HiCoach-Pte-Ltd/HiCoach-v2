@@ -22,6 +22,7 @@
       <% if current_user %>
         <%= form_with url: "/auth", method: :delete, class: "web-signout" do %>
           <%= hidden_field_tag :return_to, request.path %>
+          <a class="web-home-link" href="/home">Your lessons</a>
           <span class="web-signed-in">Signed in as <%= current_user.name %></span>
           <button type="submit" class="web-link-button">Sign out</button>
         <% end %>
