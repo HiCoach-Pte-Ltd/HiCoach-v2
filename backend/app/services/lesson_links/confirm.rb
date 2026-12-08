@@ -64,8 +64,9 @@ module LessonLinks
 
       # A bank that wants the student's approval gets its own page in a later piece; until then
       # another card is the way on.
+      code = payment.status == "needs_action" ? "card_needs_approval" : "card_declined"
       let_go(payment)
-      refuse(payment.status == "needs_action" ? "card_needs_approval" : "card_declined")
+      refuse(code)
     rescue Payments::Unavailable
       refuse("card_hold_unavailable")
     end
