@@ -1,7 +1,8 @@
 module LessonLinks
   # The coach sends a lesson or a series as a link (spec, "Payment links" and "New students"). The
   # lesson waits for the student (waiting_for_student, created_via payment_link); a series waits too,
-  # with a lesson for each of its first 4 weeks whose time is free (Check#free_weeks). For a new
+  # with a lesson for each of its first 4 weeks whose time is free (Check#free_weeks), and an end
+  # date when it stops where one of the coach's weekly classes starts (Check#ends_on). For a new
   # student the learner is "New student", with no account and no payer, until someone claims the link.
   # The coach's two notes go on every lesson made now; the title and place go on the series as well.
   # Refused as Check refuses. The time isn't held: other students can still book it until the student
@@ -25,7 +26,7 @@ module LessonLinks
 
         learner = @form.student.learner || Learner.create!(name: NEW_STUDENT)
         payer = @form.student.payer
-        record = @form.repeats ? make_series(learner, payer, check.free_weeks) : make_lesson(learner, payer, @form.starts_at)
+        record = @form.repeats ? make_series(learner, payer, check) : make_lesson(learner, payer, @form.starts_at)
         LessonLink.create!(coach_profile: @coach, (record.is_a?(Lesson) ? :lesson : :recurring_series) => record,
                            for_child: @form.student.for_child, place_chosen_by: @form.place_chosen_by)
       end
@@ -43,15 +44,16 @@ module LessonLinks
                      **@coach.booked_settings)
     end
 
-    def make_series(learner, payer, weeks)
+    def make_series(learner, payer, check)
       local = @form.starts_at.in_time_zone
       series = RecurringSeries.create!(coach_profile: @coach, sport: @form.sport, learner: learner, payer: payer,
                                        weekday: local.to_date.cwday, start_minute: local.hour * 60 + local.min,
                                        duration_minutes: @form.duration_minutes, starts_on: local.to_date,
+                                       ends_on: check.ends_on,
                                        status: "waiting_for_student", location_name: @form.location_name,
                                        court_booker: @form.court_booker, title: @form.title, rate_cents: @form.rate_cents,
                                        **@coach.booked_settings)
-      weeks.each { make_lesson(learner, payer, _1, series: series) }
+      check.free_weeks.each { make_lesson(learner, payer, _1, series: series) }
       series
     end
   end

@@ -7,7 +7,8 @@ module Series
   # one-off confirmed before the series existed; links_take_time: false leaves lesson links out);
   # otherwise its lesson is created. Weeks already started are left alone. Idempotent; never a second
   # lesson for a week. A lesson starting once a planned price rise has started takes the new rate,
-  # and a rise that has started becomes the series' rate.
+  # and a rise that has started becomes the series' rate. A series with an end date (ends_on) has no
+  # week after it; once the date has passed and none of its lessons is still to come, it is ended.
   class Extend
     AHEAD_DAYS = 28
 
@@ -39,11 +40,18 @@ module Series
         end
         last_day = today + AHEAD_DAYS - 1
         @series.update!(lessons_created_until: last_day) if @series.lessons_created_until.nil? || @series.lessons_created_until < last_day
+        @series.update!(status: "ended") if over?(today)
         made
       end
     end
 
     private
+
+    # Past its end date, with no lesson still to come (a last week moved later keeps it running).
+    def over?(today)
+      @series.ends_on && @series.ends_on < today &&
+        !@series.lessons.where(status: Lesson::OPEN_STATUSES).where("ends_at > ?", @now).exists?
+    end
 
     # The lesson created, or nil when the week is skipped.
     def create_or_skip(occurrence)

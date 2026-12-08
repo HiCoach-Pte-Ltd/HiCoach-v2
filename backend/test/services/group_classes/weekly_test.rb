@@ -128,7 +128,8 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
     assert_not held?("2027-03-03 08:00", "2027-03-03 09:30"), "before its first class"
   end
 
-  # Nothing else weekly can be set or accepted where a weekly class is (spec, 8 Dec 2026).
+  # Nothing else weekly can share a weekly class's time (spec, 8 Dec 2026): it is refused, or when
+  # the class's first date is still ahead it runs in the weeks before and stops there.
   HELD_BY_CLASS = "Your weekly class Beginners' clinic has this time every Wednesday. Another weekly lesson or class can't take it.".freeze
 
   # A weekly lesson request like Sarah Koh's (Wednesdays 7:00 pm from 16 Dec), asked for just now.
@@ -148,13 +149,65 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
     assert_equal [ "waiting_for_coach", 0 ], [ later.reload.status, later.lessons.count ]
   end
 
-  test "a weekly lesson request is refused too when the class starts later, and accepted at another time" do
-    make_weekly(starts_at: "2027-03-10T19:30:00+08:00", duration_minutes: 60)
+  test "a weekly lesson accepted where a weekly class starts later runs until the week before it, and says so" do
+    make_weekly(starts_at: "2027-03-10T19:30:00+08:00", duration_minutes: 60)   # Wednesdays 7:30 pm from 10 Mar
+    request = weekly_request                                                    # Wednesdays 7:00 pm from 16 Dec
+    result = Requests::AcceptSeries.new(coach, request, now: now).call
+
+    series = request.reload
+    assert_equal [ "active", Date.new(2027, 3, 3) ], [ series.status, series.ends_on ]
+    ending = result.ending
+    assert_equal [ t("2026-12-16 19:00"), t("2027-03-03 19:00"), t("2027-03-10 19:00"), "Beginners' clinic" ],
+                 [ ending.first_at, ending.last_at, ending.class_from, ending.class_series.title ]
+    assert_equal 12 - result.skipped_dates.size, ending.lessons   # 16 Dec to 3 Mar is 12 Wednesdays
+    assert_equal "Marcus's weekly lesson runs from Wed 16 Dec to Wed 3 Mar, #{ending.lessons} lessons. It stops there because "                  "your weekly class Beginners' clinic has this time from Wed 10 Mar.",
+                 Copy.series_ends("Marcus's weekly lesson", ending)
+
+    told = Notification.find_by!(user: users(:marcus), kind: "series_accepted", recurring_series: series).data
+    assert_equal [ "2027-03-03T19:00:00+08:00", ending.lessons, "2027-03-10T19:00:00+08:00" ], told.values_at("last_at", "lessons", "class_from")
+    assert_equal "Your weekly lesson runs from Wed 16 Dec to Wed 3 Mar, #{ending.lessons} lessons. It stops there because "                  "Daniel's weekly class Beginners' clinic has this time from Wed 10 Mar.", told["line"]
+
+    # It holds its time up to its last week and no further, and has no week after it.
+    assert_equal series, Series::Holds.holder(coach, t("2027-03-03 19:00"), t("2027-03-03 20:00"))
+    assert_nil Series::Holds.holder(coach, t("2027-03-10 19:00"), t("2027-03-10 20:00"))
+    assert_empty Series::Occurrences.new(series).between(t("2027-03-04 00:00"), t("2027-06-01 00:00"))
+    assert_nil Series::Occurrences.new(series).for_usual(t("2027-03-10 19:00"))
+  end
+
+  test "with fewer than two weeks before the class, or at another time: refused, or accepted with no end" do
+    make_weekly(starts_at: "2026-12-23T19:30:00+08:00", duration_minutes: 60)
     error = assert_raises(Requests::Refused) { Requests::AcceptSeries.new(coach, weekly_request, now: now).call }
-    assert_equal "held_by_class", error.code
+    assert_equal [ "held_by_class", HELD_BY_CLASS ], [ error.code, error.message ]
 
     other_time = weekly_request(start_minute: 17 * 60)
-    assert_equal "active", Requests::AcceptSeries.new(coach, other_time, now: now).call.series.status
+    result = Requests::AcceptSeries.new(coach, other_time, now: now).call
+    assert_equal [ "active", nil, nil ], [ result.series.status, result.series.ends_on, result.ending ]
+  end
+
+  test "a weekly lesson that has ended is marked ended once its last lesson is over" do
+    make_weekly(starts_at: "2027-01-13T19:30:00+08:00", duration_minutes: 60)
+    series = Requests::AcceptSeries.new(coach, weekly_request, now: now).call.series
+    assert_equal Date.new(2027, 1, 6), series.ends_on
+
+    travel_to(t("2027-01-06 03:17")) { ExtendSeriesJob.perform_now }
+    assert_equal "active", series.reload.status, "its last lesson is still to come"
+    travel_to(t("2027-01-07 03:17")) { ExtendSeriesJob.perform_now }
+    assert_equal "ended", series.reload.status
+    assert_nil series.lessons.where("starts_at > ?", t("2027-01-07 00:00")).first
+  end
+
+  test "a second weekly class before one that starts later ends the week before it, or on its own end date" do
+    make_weekly(starts_at: "2027-03-10T08:00:00+08:00")
+    short = make_weekly(ends_on: "2026-12-30", title: "Short clinic").group_class_series
+    assert_equal Date.new(2026, 12, 30), short.ends_on, "its own end date is sooner"
+
+    time = { starts_at: "2027-01-06T08:00:00+08:00", duration_minutes: 90, repeats: true }
+    check = LessonLinks::Check.new(GroupClasses::Form.time(coach, ActionController::Parameters.new(time), now: now), noun: "class").call
+    assert_equal [ nil, "2027-03-03" ], check.values_at(:refusal, :ends_on)
+    assert_includes check[:warnings], "This weekly class runs from Wed 6 Jan to Wed 3 Mar, 9 classes. It stops there because "                                       "your weekly class Beginners' clinic has this time from Wed 10 Mar."
+
+    winter = make_weekly(starts_at: time[:starts_at], title: "Winter clinic").group_class_series
+    assert_equal [ Date.new(2027, 3, 3), "Every Wednesday until Wed 3 Mar 2027" ], [ winter.ends_on, winter.repeats_line ]
   end
 
   test "a second weekly class can't be made where a weekly class is; a one-off class there is just taken" do

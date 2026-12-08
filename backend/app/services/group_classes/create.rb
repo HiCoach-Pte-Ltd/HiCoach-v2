@@ -7,7 +7,9 @@ module GroupClasses
   # A weekly class (repeats; spec, "Weekly classes") holds its time every week from now on: its
   # first 4 weeks are made (ExtendWeekly; the first must be free, a later one that is taken is
   # skipped), and every request waiting for one of those times is declined and a lesson link there
-  # closes (Requests::DeclineCompeting), as when a lesson is confirmed.
+  # closes (Requests::DeclineCompeting), as when a lesson is confirmed. When another of the coach's
+  # weekly classes starts later at its time, it ends the week before that class's first one, or on
+  # its own end date if that is sooner (LessonLinks::Check#ends_on).
   class Create
     def initialize(coach_profile, params, now:)
       @coach = coach_profile
@@ -19,9 +21,10 @@ module GroupClasses
     def call
       CoachLock.with(@coach) do
         form = Form.new(@coach, @params, now: @now)
-        refusal = LessonLinks::Check.new(form.time, until_date: form.ends_on).call[:refusal]
+        check = LessonLinks::Check.new(form.time, until_date: form.ends_on, noun: "class")
+        refusal = check.call[:refusal]
         raise Requests::Refused.new(refusal[:code], refusal[:message]) if refusal
-        next weekly(form) if form.repeats
+        next weekly(form, [ form.ends_on, check.ends_on ].compact.min) if form.repeats
 
         GroupClass.create!(coach_profile: @coach, sport: form.sport, starts_at: form.starts_at, ends_at: form.ends_at, **shared(form))
       end
@@ -34,11 +37,11 @@ module GroupClasses
         title: form.title, description: form.description, prerequisite: form.prerequisite }
     end
 
-    def weekly(form)
+    def weekly(form, ends_on)
       first = form.starts_at.in_time_zone
       series = GroupClassSeries.create!(coach_profile: @coach, sport: form.sport, weekday: first.to_date.cwday,
                                         start_minute: first.hour * 60 + first.min, duration_minutes: form.duration_minutes,
-                                        starts_on: first.to_date, ends_on: form.ends_on, **shared(form))
+                                        starts_on: first.to_date, ends_on: ends_on, **shared(form))
       weeks = ExtendWeekly.new(series, now: @now).call
       weeks.each { Requests::DeclineCompeting.call(@coach, starts_at: _1.starts_at, ends_at: _1.ends_at, except: [], now: @now) }
       weeks.first

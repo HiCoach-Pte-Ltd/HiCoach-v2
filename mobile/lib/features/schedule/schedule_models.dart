@@ -210,6 +210,7 @@ class RequestAnswer {
     required this.requestsWaiting,
     required this.declinedNames,
     required this.skippedDates,
+    this.endsLine,
   });
 
   final List<CoachRequest> requests;
@@ -219,6 +220,11 @@ class RequestAnswer {
   /// Singapore dates (midnight UTC, as [ScheduleHoliday]) of the series weeks
   /// skipped; empty for anything but accepting a series.
   final List<DateTime> skippedDates;
+
+  /// For a weekly lesson that stops where one of the coach's weekly classes
+  /// starts: the server's sentence saying the dates it runs between, how many
+  /// lessons that is, and why. Null otherwise.
+  final String? endsLine;
 
   factory RequestAnswer.fromJson(Map<String, dynamic> json) {
     final names = json['declined_names'];
@@ -238,6 +244,7 @@ class RequestAnswer {
         for (final d in (skipped as List?) ?? const [])
           _date({'skipped_dates': d}, 'skipped_dates'),
       ],
+      endsLine: _optString(json, 'ends_line'),
     );
   }
 }
