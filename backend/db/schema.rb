@@ -442,6 +442,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_100000) do
     t.index ["lesson_id"], name: "index_penalty_points_on_lesson_id", unique: true
   end
 
+  create_table "places", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "google_place_id", null: false
+    t.string "address"
+    t.decimal "latitude", precision: 9, scale: 6
+    t.decimal "longitude", precision: 9, scale: 6
+    t.datetime "position_fetched_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["google_place_id"], name: "index_places_on_google_place_id", unique: true
+    t.index ["position_fetched_at"], name: "index_places_on_position_fetched_at"
+  end
+
   create_table "price_changes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "sport_id", null: false
