@@ -26,8 +26,19 @@ module ActiveSupport
       Payments.gateway = nil
     end
 
-    # A saved card for a fixture user: Visa ending 4242, good until the end of 2030.
+    # Turns place search on for the block, with Places::Fake standing in for Google.
+    def with_places
+      fake = Places::Fake.new
+      Places.finder = fake
+      yield fake
+    ensure
+      Places.finder = nil
+    end
+
+    # A saved card for a fixture user: Visa ending 4242, good until the end of 2030. Saving a card
+    # makes the login a customer at Airwallex, so the user gets that id too.
     def give_card(user, **attributes)
+      user.update!(airwallex_customer_id: "cus_#{SecureRandom.hex(4)}") unless user.airwallex_customer_id
       PaymentCard.create!({ user: user, consent_id: "cst_#{SecureRandom.hex(4)}", brand: "visa", last4: "4242",
                             expiry_month: 12, expiry_year: 2030 }.merge(attributes))
     end

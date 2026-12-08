@@ -576,12 +576,23 @@ void main() {
       // No group class, no search, and only who Lisa books for.
       expect(find.text('Group class'), findsNothing);
       expect(find.text('Search your students'), findsNothing);
-      expect(find.text('Chloe'), findsOneWidget);
       expect(find.text('Marcus Tan'), findsNothing);
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/students').single.queryParameters,
+        {'payer_id': _lisaPerson},
+      );
+      // Lisa books for Chloe only, so Chloe is picked already.
+      expect(find.text('Chloe'), findsOneWidget);
+      expect(find.text('Change'), findsOneWidget);
+      expect(find.text('Someone new'), findsNothing);
+
+      // "Change" shows the list again, and the pick can be made by hand.
+      await tapText(t, 'Change');
+      expect(find.text('Change'), findsNothing);
       expect(find.text('Someone new'), findsOneWidget);
       expect(find.text('They add the name when they confirm.'), findsOneWidget);
-
       await tapText(t, 'Chloe');
+      expect(find.text('Change'), findsOneWidget);
       await typeIn(t, 'Place', 'Condo court, East Coast');
       await tapText(t, 'Send in chat');
 
@@ -623,7 +634,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('add-lesson')));
     await t.pumpAndSettle();
-    await tapText(t, 'Someone new');
+    // Lisa books for nobody yet, so "Someone new" is picked already.
+    expect(find.text('Someone new'), findsOneWidget);
+    expect(find.text('Change'), findsOneWidget);
+    expect(find.text('For a child'), findsOneWidget);
     await typeIn(t, 'Place', 'Condo court');
     await tapText(t, 'Send in chat');
     expect(
@@ -633,6 +647,50 @@ void main() {
     );
     expect(find.text('test message for link_student'), findsOneWidget);
     expect(find.text('Send a lesson in the chat'), findsOneWidget);
+  });
+
+  testPhone('nobody is picked when the person books for several students', (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '/api/v1/coach/students'): (_) => jsonReply(200, {
+          'students': [
+            {
+              'learner_id': 'l-chloe',
+              'payer_id': _lisaPerson,
+              'name': 'Lisa Moh',
+              'learner_name': 'Chloe',
+              'line': 'Parent of Chloe',
+              'for_child': true,
+            },
+            {
+              'learner_id': 'l-ethan',
+              'payer_id': _lisaPerson,
+              'name': 'Lisa Moh',
+              'learner_name': 'Ethan',
+              'line': 'Parent of Ethan',
+              'for_child': true,
+            },
+          ],
+        }),
+        ('GET', '/api/v1/coach/lesson_links/check'): (_) =>
+            jsonReply(200, checkJson()),
+      },
+    );
+    await openLisa(t, app);
+    await t.tap(find.byKey(const ValueKey('chat-add')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('add-lesson')));
+    await t.pumpAndSettle();
+    // The coach chooses between the two children; neither is guessed.
+    expect(find.text('Chloe'), findsOneWidget);
+    expect(find.text('Ethan'), findsOneWidget);
+    expect(find.text('Someone new'), findsOneWidget);
+    expect(find.text('Change'), findsNothing);
+    await tapText(t, 'Ethan');
+    expect(find.text('Change'), findsOneWidget);
+    expect(find.text('Chloe'), findsNothing);
   });
 
   testPhone('Report this chat sends what happened to HiCoach', (t) async {

@@ -21,6 +21,9 @@
         <nav class="admin-nav" aria-label="Admin">
           <%= link_to "Chats", admin_chats_path, class: ("is-current" if controller_name.in?(%w[chats chat_messages])) %>
           <%= link_to "Chat log", admin_chat_openings_path, class: ("is-current" if controller_name == "chat_openings") %>
+          <% owed = UnpaidCharge.owing.count %>
+          <%= link_to(owed.zero? ? "Unpaid" : "Unpaid (#{owed})", admin_unpaid_lessons_path,
+                      class: ("is-current" if controller_name == "unpaid_lessons")) %>
           <%= link_to "Staff", admin_staff_index_path, class: ("is-current" if controller_name == "staff") %>
         </nav>
         <%= form_with url: admin_sign_in_path, method: :delete, class: "admin-signout" do %>

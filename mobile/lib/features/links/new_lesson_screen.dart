@@ -15,6 +15,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
+import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
 import 'group_class_form.dart';
@@ -58,7 +59,7 @@ class NewLessonScreen extends ConsumerStatefulWidget {
 
 class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   final _query = TextEditingController();
-  final _place = TextEditingController();
+  final _place = PlaceFieldController();
   final _title = TextEditingController();
   final _note = TextEditingController();
   final _private = TextEditingController();
@@ -76,6 +77,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   StudentOption? _chosen;
   bool _newStudent = false;
   bool _forChild = false;
+
+  /// From a chat: the students of the person in it have been asked for.
+  bool _askedForChat = false;
 
   late DateTime _date;
   int _start = 9 * 60;
@@ -101,7 +105,19 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   void initState() {
     super.initState();
     _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
-    _search('');
+    final chatId = widget.chatId;
+    if (chatId == null) {
+      _search('');
+    } else {
+      // From a chat the list is who that person books for, so it waits for
+      // the chat to say who they are.
+      ref.listenManual(chatThreadProvider(chatId), (_, next) {
+        final person = next.value?.personId;
+        if (person == null || _askedForChat) return;
+        _askedForChat = true;
+        _loadFor(person);
+      }, fireImmediately: true);
+    }
     _runCheck();
   }
 
@@ -109,9 +125,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   void dispose() {
     _searchTimer?.cancel();
     _rateTimer?.cancel();
-    for (final c in [_query, _place, _title, _note, _private, _rate]) {
+    for (final c in [_query, _title, _note, _private, _rate]) {
       c.dispose();
     }
+    _place.dispose();
     super.dispose();
   }
 
@@ -162,6 +179,37 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           );
       if (!mounted || _query.text.trim() != query) return;
       setState(() => _students = AsyncData(StudentOption.listFromJson(json)));
+    } on ApiError catch (e, s) {
+      if (mounted) setState(() => _students = AsyncError(e, s));
+    } on FormatException catch (e, s) {
+      if (mounted) setState(() => _students = AsyncError(e, s));
+    }
+  }
+
+  /// From a chat: the students [person] books for. The student is picked for
+  /// the coach when there is nothing to choose: the only one they book for,
+  /// or "Someone new" when they book for nobody yet. With several, the coach
+  /// picks (docs/requirements.md, "Details of the cards").
+  Future<void> _loadFor(String person) async {
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/coach/students', query: {'payer_id': person});
+      if (!mounted) return;
+      final all = StudentOption.listFromJson(json);
+      final theirs = [
+        for (final s in all)
+          if (s.payerId == person) s,
+      ];
+      setState(() {
+        _students = AsyncData(all);
+        if (_chosen != null || _newStudent) return;
+        if (theirs.length == 1) {
+          _chosen = theirs.single;
+        } else if (theirs.isEmpty) {
+          _newStudent = true;
+        }
+      });
     } on ApiError catch (e, s) {
       if (mounted) setState(() => _students = AsyncError(e, s));
     } on FormatException catch (e, s) {
@@ -228,7 +276,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   String? get _missing {
     if (_chosen == null && !_newStudent) return 'Choose the student.';
-    if (!_studentChoosesPlace && _place.text.trim().isEmpty) {
+    if (!_studentChoosesPlace && _place.name.isEmpty) {
       return 'Type the place, or leave it to the student.';
     }
     if (_rateError != null) return _rateError;
@@ -256,7 +304,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       'duration_minutes': _length,
       'repeats': _repeats,
       'place_chosen_by': _studentChoosesPlace ? 'student' : 'coach',
-      'location_name': _studentChoosesPlace ? '' : _place.text.trim(),
+      if (_studentChoosesPlace) 'location_name': '' else ..._place.toJson(),
       'court_booker': _courtBooker,
       'title': _title.text.trim(),
       'note_for_student': _note.text.trim(),
@@ -611,13 +659,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         selectedIndex: _studentChoosesPlace ? 1 : 0,
         onChanged: (i) => setState(() => _studentChoosesPlace = i == 1),
       ),
-      if (!_studentChoosesPlace)
-        HcTextField(
-          label: 'Place',
-          controller: _place,
-          maxLength: 120,
-          textCapitalization: TextCapitalization.sentences,
-        ),
+      if (!_studentChoosesPlace) HcPlaceField(controller: _place),
       Text(
         'Who books the court',
         style: HiCoachText.label.copyWith(color: c.ink),

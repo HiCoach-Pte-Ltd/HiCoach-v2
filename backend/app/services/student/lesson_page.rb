@@ -1,0 +1,111 @@
+module Student
+  # One lesson's page for the person who pays for it, hicoach.app/home/lessons/<id> (spec, "Student
+  # side, 8 Dec 2026"): the booking details the lesson link page shows once confirmed. Every
+  # sentence is written here; the view shows it as given.
+  class LessonPage
+    attr_reader :lesson
+
+    # The lesson, if this login pays for it; else nil.
+    def self.find(user, id)
+      Lesson.where(payer_id: user.id).includes(:sport, :learner, :recurring_series, :cancellation, coach_profile: :user).find_by(id: id)
+    end
+
+    def initialize(lesson, user, now:)
+      @lesson = lesson
+      @user = user
+      @now = now
+    end
+
+    def coach = @lesson.coach_profile
+    def coach_name = coach.user.name
+    def coach_first_name = Copy.first_name(coach_name)
+    def coach_photo_url = coach.photo_link
+    def chat_path = "/chat/#{coach.slug}"
+
+    def title = "#{Coach::LessonDetailLines.title(@lesson)} with #{coach_name}"
+
+    # The word above the title, and whether it reads as good news.
+    def status_word
+      case @lesson.status
+      when "confirmed" then @lesson.ends_at > @now ? "Booked" : "Ended"
+      when "waiting_for_coach" then "Waiting for #{coach_first_name}"
+      when "waiting_for_student" then "Waiting for you"
+      when "completed" then "Completed"
+      when "cancelled" then "Cancelled"
+      when "declined" then "Not booked"
+      end
+    end
+
+    def booked? = @lesson.status == "confirmed" && @lesson.ends_at > @now
+
+    # The sentence under the title, or nil.
+    def intro
+      case @lesson.status
+      when "waiting_for_coach"
+        "#{coach_first_name} hasn't confirmed yet. If someone else is confirmed for this time first, " \
+        "you'll be told and can pick another time."
+      when "declined" then "#{coach_first_name} couldn't take this time."
+      when "cancelled" then cancelled_line
+      end
+    end
+
+    # The address of the page that asks before cancelling; nil when the lesson can't be cancelled
+    # (not booked, or started).
+    def cancel_path
+      "/home/lessons/#{@lesson.id}/cancel" if Lessons::CancelByStudent.cancellable?(@lesson, now: @now)
+    end
+
+    # A lesson link still waiting for the student is confirmed on its own page.
+    def link_path
+      link = @lesson.lesson_link || @lesson.recurring_series&.lesson_link
+      "/l/#{link.display_code}" if link && @lesson.status == "waiting_for_student"
+    end
+
+    # Label and value pairs.
+    def rows
+      [
+        [ "When", Copy.day_time(@lesson.starts_at) ],
+        ([ "Repeats", repeats_line ] if weekly?),
+        [ "Length", Copy.duration(@lesson.duration_minutes) ],
+        [ "Place", @lesson.location_name || "To be agreed with #{coach_first_name}" ],
+        ([ "Court", court_line ] if court_line),
+        ([ "For", @lesson.learner.name ] if @lesson.learner.user_id != @user.id),
+        [ "Price", Copy.money(@lesson.price_cents) ]
+      ].compact
+    end
+
+    def note_for_student = @lesson.coach_note_for_student.presence
+    def note_for_coach = @lesson.student_note_for_coach.presence
+
+    private
+
+    # Who cancelled, and whether it was charged. Other reasons (weather, a holiday, a failed hold) get
+    # their own wording with the pieces that build them.
+    def cancelled_line
+      cancellation = @lesson.cancellation
+      return unless cancellation
+
+      on = Copy.day(cancellation.cancelled_at)
+      case cancellation.reason
+      when "student"
+        who = cancellation.cancelled_by_id == @user.id ? "You" : "#{coach_first_name}, because you asked,"
+        charge = cancellation.charged? ? "It was a late cancellation, so the lesson is charged." : "Nothing is charged."
+        "#{who} cancelled this lesson on #{on}. #{charge}"
+      when "coach"
+        [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",
+          ("#{coach_first_name}'s reason: #{cancellation.note}" if cancellation.note.present?) ].compact.join(" ")
+      end
+    end
+
+    def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)
+
+    def repeats_line = "Every #{Copy.weekday_plural(@lesson.recurring_series.weekday).delete_suffix('s')}"
+
+    def court_line
+      case @lesson.court_booker
+      when "student" then "You book the court"
+      when "coach" then "#{coach_first_name} books the court"
+      end
+    end
+  end
+end

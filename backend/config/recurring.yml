@@ -10,10 +10,22 @@
 #     schedule: at 5am every day
 
 development:
+  card_charges:
+    class: CardChargesJob
+    queue: default
+    schedule: every 5 minutes
+  card_holds:
+    class: CardHoldsJob
+    queue: default
+    schedule: every 5 minutes
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default
     schedule: "41 3 * * * Asia/Singapore"
+  clear_place_positions:
+    class: ClearPlacePositionsJob
+    queue: default
+    schedule: "47 3 * * * Asia/Singapore"
   extend_series:
     class: ExtendSeriesJob
     queue: default
@@ -36,10 +48,22 @@ development:
     schedule: every minute
 
 production:
+  card_charges:
+    class: CardChargesJob
+    queue: default
+    schedule: every 5 minutes
+  card_holds:
+    class: CardHoldsJob
+    queue: default
+    schedule: every 5 minutes
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default
     schedule: "41 3 * * * Asia/Singapore"
+  clear_place_positions:
+    class: ClearPlacePositionsJob
+    queue: default
+    schedule: "47 3 * * * Asia/Singapore"
   extend_series:
     class: ExtendSeriesJob
     queue: default

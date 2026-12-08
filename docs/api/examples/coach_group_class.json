@@ -6,6 +6,7 @@
     "starts_at": "2026-12-16T08:00:00+08:00",
     "ends_at": "2026-12-16T09:30:00+08:00",
     "location_name": "Kallang Tennis Centre",
+    "place": { "id": null, "detail": null, "maps_url": null },
     "description": "Grips, rallying and serving.",
     "prerequisite": "Bring a racket.",
     "status": "open",

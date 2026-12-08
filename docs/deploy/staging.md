@@ -273,6 +273,94 @@ If a key ever leaks, make a new one in the sandbox and store it with
 `printf %s "NEW VALUE" | gcloud secrets versions add staging-airwallex-api-key --data-file=-`
 (typed in Cloud Shell, not in a chat). The live app gets its own keys at cutover.
 
+### 8. The Google Maps key (for picking a lesson's place)
+
+Done by Joshua on 8 Dec 2026. Kept here in case it has to be done again.
+
+A lesson's place is picked from Google's suggestions, so it has a map position (spec, "Lesson places
+from Google Maps, 8 Dec 2026"). The backend asks Google; the app never holds a key. v2 has its own key,
+"HiCoach v2 server". It is not the live app's key, "HiCoach Maps": that one sits inside an app people
+download, and its limits are set for the phone apps, so it is left alone.
+
+Open Cloud Shell as in step 1, paste this block and press Enter. It makes the key, lets it use only
+place search (Places API) and travel distance (Routes API), and copies it straight into Secret Manager.
+The key is never shown, so there is nothing to copy or paste:
+
+```sh
+PROJECT=hicoach-app
+RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+
+# switch on the Google services the backend will ask: place search and travel distance
+gcloud services enable apikeys.googleapis.com places.googleapis.com routes.googleapis.com
+
+# a new key for v2's backend only, allowed to use just those two services
+gcloud services api-keys create --key-id=hicoach-v2-server --display-name="HiCoach v2 server" \
+  --api-target=service=places.googleapis.com --api-target=service=routes.googleapis.com \
+  > /dev/null 2>&1 || echo "Could not create the key"
+
+# copy the key straight into Secret Manager, without showing it
+gcloud services api-keys get-key-string hicoach-v2-server --format="value(keyString)" | tr -d '\n' \
+  | gcloud secrets create staging-google-maps-api-key --data-file=- --replication-policy=automatic
+
+# the test backend may read it
+gcloud secrets add-iam-policy-binding staging-google-maps-api-key \
+  --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
+
+# the check: each of these should list one version marked "enabled"
+gcloud secrets versions list staging-google-maps-api-key
+gcloud secrets versions list staging-openweather-api-key
+```
+
+If the key ever leaks, open console.cloud.google.com, project `hicoach-app`: **APIs & Services →
+Credentials**, open "HiCoach v2 server" and click **Regenerate key**. Then store the new one, typed in
+Cloud Shell and not in a chat:
+`gcloud services api-keys get-key-string hicoach-v2-server --format="value(keyString)" | tr -d '\n' | gcloud secrets versions add staging-google-maps-api-key --data-file=-`
+and run **Actions → Staging → Run workflow** so the backend picks it up. The live app gets its own key
+at cutover.
+
+### 9. Airwallex's messages (so a change at Airwallex reaches HiCoach)
+
+Do this after step 7. Until it is done everything still works; HiCoach just isn't told when
+something changes on Airwallex's side, for example a hold a bank dropped early.
+
+Tell Airwallex where to send its messages (Airwallex calls them webhooks):
+
+1. In the Airwallex sandbox, open **Developer → Webhooks** and choose **New subscription**.
+2. For the address, type the test backend's address (the Staging run's summary shows it) followed by
+   `/webhooks/airwallex`, for example `https://hicoach-staging-abc123.a.run.app/webhooks/airwallex`.
+3. Pick the newest API version offered.
+4. Tick these events: under PaymentIntent, **requires_capture**, **requires_customer_action**,
+   **succeeded** and **cancelled**; under PaymentConsent, **disabled**.
+5. Save. Airwallex then shows the subscription's **secret key**. Don't paste it into a chat, an
+   email or the repository.
+
+Store the secret in Google Cloud. Open Cloud Shell as in step 1, paste this block and press Enter:
+
+```sh
+PROJECT=hicoach-app
+RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+unset AWX_HOOK
+read -r -s -p "Paste the webhook secret key and press Enter: " AWX_HOOK; echo
+
+# the secret, kept in Secret Manager
+printf %s "$AWX_HOOK" | gcloud secrets create staging-airwallex-webhook-secret --data-file=- --replication-policy=automatic
+unset AWX_HOOK
+
+# the test backend may read it
+gcloud secrets add-iam-policy-binding staging-airwallex-webhook-secret --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
+
+echo "Done."
+```
+
+Then add a repository variable in GitHub as in step 7, name `STAGING_AIRWALLEX_WEBHOOK`, value `1`,
+and run the "Staging" workflow again. Add the variable only after the block has run.
+
+To try it: in the sandbox's webhook page, send a test event to the subscription. Airwallex signs a
+test event with a different key, so the test backend answers it with 400; that still shows the
+address is reached. A real hold on a lesson, made through a lesson link, is the full test.
+
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.

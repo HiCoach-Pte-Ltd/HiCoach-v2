@@ -1,0 +1,116 @@
+# Every 5 minutes while payments are on (spec, "Charging and credits"):
+#
+# - A hold that no longer covers its lesson is let go, so the lesson gets a new one: the lesson was
+#   moved to more than 6 days after the hold was placed (most cards drop a hold after 7), or now
+#   costs more than was held.
+# - Confirmed lessons starting within 6 days, with a part to pay by card and no hold yet, get their
+#   hold (Payments::PlaceHold). A declined card cancels the lesson (Payments::HoldFailed).
+# - No lesson goes ahead without its money held (decided 8 Dec 2026): a lesson still without a hold
+#   at its deadline (Payments::PlaceHold.deadline: 24 hours before it starts, or when its free
+#   cancellation ends if that is earlier) is cancelled the same way, whatever the reason: the bank
+#   wants an approval the student hasn't given, Airwallex couldn't be reached, or there is no card.
+#   Until then the hold is tried again every run, and a student whose bank wants to approve it is
+#   told once (lesson_needs_approval). The one lesson left alone is one whose payer was
+#   never set up to pay by card: it was booked before payments were turned on.
+# - Holds left on lessons that are cancelled or declined and not charged for it are released
+#   (Payments::ReleaseHold), and so is a hold left by a lesson link's confirmation that didn't go
+#   through, or a payment still waiting on a lesson that has ended.
+#
+# When Airwallex can't be reached, a release is left for the next run.
+class CardHoldsJob < ApplicationJob
+  queue_as :default
+
+  # A lesson link's hold is placed just before it confirms; one still unconfirmed after this long
+  # was left behind.
+  LEFT_BEHIND_AFTER = 15.minutes
+
+  def perform
+    return unless Payments.on?
+
+    now = Time.current
+    renew(now)
+    place(now)
+    release(now)
+  end
+
+  private
+
+  def renew(now)
+    held = CardPayment.where(status: "held").joins(:lesson).where(lessons: { status: "confirmed" })
+                      .where("lessons.starts_at > ?", now)
+    held.includes(:lesson).find_each do |payment|
+      next unless outdated?(payment, now)
+
+      Payments::ReleaseHold.new(payment, now: now).call
+    rescue Payments::Unavailable => e
+      Rails.logger.warn("CardHoldsJob: outdated hold #{payment.id} not released: #{e.message}")
+    end
+  end
+
+  def outdated?(payment, now)
+    lesson = payment.lesson
+    payment.held_at < lesson.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days ||
+      payment.amount_cents < Lessons::Payment.new(lesson, now: now).card_cents
+  end
+
+  def place(now)
+    due = Lesson.where(status: "confirmed").where.not(payer_id: nil)
+                .where(starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days))
+                .where.not(id: CardPayment.where(status: "held").select(:lesson_id))
+    due.includes(:payer).find_each do |lesson|
+      next unless Payments::PlaceHold.due?(lesson, now) && lesson.payer.airwallex_customer_id
+
+      payment = try_hold(lesson, now)
+      next if payment&.held?
+
+      if payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
+        Payments::HoldFailed.new(lesson, now: now).call
+      elsif payment&.status == "needs_action"
+        ask_to_approve(lesson, payment)
+      end
+    end
+  end
+
+  # The bank wants to approve the hold with the student, who isn't there: they are told once, with
+  # the time to approve it by (lesson_needs_approval; Payments::Approval is where they do it).
+  def ask_to_approve(lesson, payment)
+    return if Notification.exists?(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval")
+
+    Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
+                  data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
+                          amount_cents: payment.amount_cents, coach_name: lesson.coach_profile.user.name,
+                          approve_by: Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 })
+  end
+
+  # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached.
+  def try_hold(lesson, now)
+    Payments::PlaceHold.new(lesson, now: now).call
+  rescue Payments::Unavailable => e
+    Rails.logger.warn("CardHoldsJob: hold for lesson #{lesson.id} not placed: #{e.message}")
+    nil
+  end
+
+  def release(now)
+    CardPayment.open.includes(lesson: :cancellation).find_each do |payment|
+      next unless left_over?(payment, now)
+
+      Payments::ReleaseHold.new(payment, now: now).call
+    rescue Payments::Unavailable => e
+      Rails.logger.warn("CardHoldsJob: hold #{payment.id} not released: #{e.message}")
+    end
+  end
+
+  # A charged cancellation keeps its hold: the charge is taken from it.
+  def left_over?(payment, now)
+    lesson = payment.lesson
+    case lesson.status
+    when "cancelled" then !lesson.cancellation&.charged?
+    # A lesson that ended with its payment still waiting (CardChargesJob charges what is held).
+    when "declined" then true
+    # Not at once: the student may be approving a late payment with their bank (Payments::Approval).
+    when "completed" then !payment.held? && payment.updated_at < now - LEFT_BEHIND_AFTER
+    when "waiting_for_student", "waiting_for_coach" then payment.updated_at < now - LEFT_BEHIND_AFTER
+    else false
+    end
+  end
+end

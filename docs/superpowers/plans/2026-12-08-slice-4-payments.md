@@ -51,7 +51,24 @@ the plan review, 7 Dec 2026" (Money).
   says in words; a failed hold cancels the lesson, and the third in a series ends the series; a
   bank's 3-D Secure request on a hold gives the student a page to approve it on; Airwallex's webhooks;
   "HICOACH" on card statements. The coach's lesson screens then show what really happened ("S$80
-  held", "S$80 charged"), not a projection.
+  held", "S$80 charged"), not a projection. Built in parts: **B1** (8 Dec 2026) the `card_payments`
+  record, the hold at confirming and by `CardHoldsJob`, a failed hold cancelling the lesson and
+  the third ending a series, the release for a cancellation that isn't charged, "HICOACH"; **B2**
+  (8 Dec 2026) the charge at the lesson's end and at a charged cancellation, with the earning
+  (`Payments::Charge`, `CardChargesJob`); **B2b** (8 Dec 2026, open decision 22 answered: a card
+  declined after the lesson must never happen) a lesson still without its hold at its deadline
+  (`Payments::PlaceHold.deadline`: 24 hours before, or when free cancellation ends) is cancelled, and
+  a hold the lesson has outgrown (moved more than 6 days past it, or costing more) is replaced;
+  **B2c** (9 Dec 2026, the safety net Joshua chose for when it still happens) a lesson whose card
+  says no at its end is recorded as unpaid (`UnpaidCharge`, `Payments::Unpaid`): staff see it in the
+  admin panel, the payer can't confirm a lesson link until it is paid on "Your card", and the
+  coach's earning is recorded when the money arrives; **B3a** (9 Dec 2026) Airwallex's messages
+  (`POST /webhooks/airwallex`, `Payments::Webhook`, `Payments::Sync`): a hold dropped at Airwallex
+  is recorded as released and replaced, an approval given is recorded as held, and a saved card
+  whose permission ended stops being the student's card; **B3b** (9 Dec 2026) the 3-D Secure page,
+  "Approve your payment" (`Payments::Approval`, `/account/pay/:lesson_id`): a fresh payment for the
+  lesson that Airwallex's form completes with the student there, reached from a lesson link, the
+  student's lesson page and "Your card".
 - **C, earnings and the wallet:** an earning from each real charge, after the fee; pending until the
   lesson's 48-hour contest window closes, then available; the wallet in the coach app with both
   amounts; a withdrawal takes what is available and is listed for the coming Sunday; the coach's
@@ -78,6 +95,7 @@ whatever differs.
 ## Waiting on Joshua or others
 
 - Airwallex's test keys, stored with the block in `docs/deploy/staging.md`, step 7.
+- Airwallex's message address and its secret, set up with `docs/deploy/staging.md`, step 9.
 - Airwallex: what it needs from each coach, and its written confirmation (open decision 13).
 - The lawyer, before any real payment (open decision 14).
 - Airwallex's prices (open decision 2).

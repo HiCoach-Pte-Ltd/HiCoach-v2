@@ -1,0 +1,105 @@
+module Payments
+  # The student pays for a lesson while they are there, so their bank can approve the payment with
+  # them (3-D Secure; spec, "Approving a payment with the bank", 9 Dec 2026). A hold HiCoach asks for
+  # with the student absent can come back wanting that approval, which only the student can give.
+  #
+  # The approval is a fresh payment for the lesson that Airwallex's own form completes in the
+  # browser: the student picks their card there and answers their bank. HiCoach then asks Airwallex
+  # whether the amount is held, never trusting the browser.
+  #
+  # reason says what there is to approve for this login, or nil:
+  # - :hold    a confirmed lesson within 6 days of starting that has no hold yet;
+  # - :link    a lesson link the login may confirm: the hold a lesson link needs before it confirms;
+  # - :unpaid  a lesson that went ahead and is still unpaid, which the approval pays.
+  class Approval
+    attr_reader :lesson
+
+    def initialize(lesson, user, now:)
+      @lesson = lesson
+      @user = user
+      @now = now
+    end
+
+    # Whether this login pays for the lesson, or may confirm its lesson link.
+    def allowed? = !@user.nil? && (mine? || !link.nil?)
+
+    def reason
+      return @reason if defined?(@reason)
+
+      @reason = find_reason
+    end
+
+    def amount_cents = @amount_cents ||= Lessons::Payment.new(@lesson, now: @now).card_cents
+
+    # A confirmed lesson whose hold is waiting for the student's bank: approve by this time or the
+    # lesson is cancelled (PlaceHold.deadline). Nil otherwise.
+    def approve_by
+      PlaceHold.deadline(@lesson) if reason == :hold && @lesson.card_payments.exists?(status: "needs_action")
+    end
+
+    # What Airwallex's form in the browser needs. An earlier payment for the lesson that is still
+    # waiting is let go first, so the price is never asked for twice. Raises Requests::Refused
+    # (nothing_to_approve, card_needed, card_hold_unavailable) or Unavailable.
+    def start
+      refuse("nothing_to_approve") unless reason
+      card = @user.payment_cards.active.first
+      refuse("card_needed") unless card && @user.airwallex_customer_id
+
+      @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
+      refuse("nothing_to_approve") if @lesson.card_payments.exists?(status: "held")
+      payment = CardPayment.create!(lesson: @lesson, payer: @user, payment_card: card, status: "needs_action",
+                                    amount_cents: amount_cents)
+      setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: amount_cents,
+                                             order_id: "lesson-#{payment.id}")
+      payment.update!(intent_id: setup.intent_id)
+      { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: CURRENCY, env: Payments.gateway.env,
+        customer_id: @user.airwallex_customer_id }
+    rescue ActiveRecord::RecordNotUnique
+      # Another payment for the lesson started a moment ago.
+      refuse("card_hold_unavailable")
+    end
+
+    # The form says the bank approved: Airwallex is asked, and the hold recorded. An unpaid lesson is
+    # paid from it at once. Returns the CardPayment. Raises Requests::Refused (payment_not_approved)
+    # or Unavailable.
+    def finish(intent_id)
+      payment = @lesson.card_payments.find_by(intent_id: intent_id.to_s, payer: @user) if intent_id.present?
+      refuse("payment_not_approved") unless payment
+
+      Sync.new(payment, now: @now).call
+      refuse("payment_not_approved") unless %w[held charged].include?(payment.status)
+      owed = @lesson.unpaid_charge
+      Unpaid.settle(owed, now: @now) if owed && !owed.paid?
+      payment
+    end
+
+    private
+
+    def mine? = @lesson.payer_id == @user.id
+
+    # The lesson link this login may confirm, when this is the lesson it books.
+    def link
+      return @link if defined?(@link)
+
+      found = @lesson.lesson_link || @lesson.recurring_series&.lesson_link
+      usable = found && found.first_lesson == @lesson && LessonLinks::Page.open?(found, @lesson, @now) &&
+               LessonLinks::Page.for_user?(found, @lesson, @user)
+      @link = usable ? found : nil
+    end
+
+    def find_reason
+      return nil unless Payments.on? && @user && amount_cents.positive?
+      return nil if @lesson.card_payments.exists?(status: %w[held charged])
+
+      case @lesson.status
+      when "confirmed" then :hold if mine? && PlaceHold.due?(@lesson, @now)
+      when "completed" then :unpaid if mine? && @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
+      when "waiting_for_student" then :link if link && PlaceHold.due?(@lesson, @now)
+      end
+    end
+
+    def refuse(code)
+      raise ::Requests::Refused.new(code, Copy.refusal(code))
+    end
+  end
+end

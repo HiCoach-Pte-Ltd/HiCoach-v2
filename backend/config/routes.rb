@@ -24,6 +24,7 @@ Rails.application.routes.draw do
       resource :session, only: :destroy, format: false
       resource :me, only: %i[show update], controller: "me", format: false
       resource :live_ticket, only: :create, format: false
+      resources :places, only: %i[index create], format: false
       namespace :coach do
         resource :profile, only: :create, format: false
         resource :setup, only: :show, format: false do
@@ -127,8 +128,12 @@ Rails.application.routes.draw do
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
+      resources :unpaid_lessons, only: :index
     end
   end
+
+  # Airwallex's messages to HiCoach (webhooks): app/controllers/webhooks.
+  post "webhooks/airwallex", to: "webhooks/airwallex#create", format: false
 
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
@@ -143,10 +148,20 @@ Rails.application.routes.draw do
     get "auth/apple", to: "sessions#apple_return"
     delete "auth", to: "sessions#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
+    # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").
+    get "home", to: "home#show", as: :student_home_page
+    get "home/lessons/:id", to: "home#lesson", as: :student_lesson_page
+    get "home/lessons/:id/cancel", to: "home#cancel", as: :student_cancel_page
+    post "home/lessons/:id/cancel", to: "home#cancel_lesson"
     # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page
     post "account/card/setup", to: "cards#setup"
     post "account/card", to: "cards#create"
+    post "account/card/pay", to: "cards#pay"
+    # Paying for a lesson while the student is there, so their bank can approve it (3-D Secure).
+    get "account/pay/:lesson_id", to: "payments#show", as: :payment_page
+    post "account/pay/:lesson_id/setup", to: "payments#setup"
+    post "account/pay/:lesson_id", to: "payments#create"
 
     # The student's chat with a coach, hicoach.app/chat/daniel-reyes.
     scope "chat/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do

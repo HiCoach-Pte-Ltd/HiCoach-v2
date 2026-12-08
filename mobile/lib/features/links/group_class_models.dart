@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import '../places/place_models.dart';
 import 'link_models.dart';
 
 /// The smallest and largest group class, as the API allows.
@@ -158,6 +159,7 @@ class GroupClassDetails {
     required this.startsAt,
     required this.endsAt,
     required this.locationName,
+    required this.place,
     required this.description,
     required this.prerequisite,
     required this.status,
@@ -180,6 +182,10 @@ class GroupClassDetails {
   final DateTime startsAt;
   final DateTime endsAt;
   final String locationName;
+
+  /// The picked place behind the words, and the "Court or meeting point"
+  /// line.
+  final LessonPlace place;
 
   /// What the class covers, or null.
   final String? description;
@@ -231,6 +237,7 @@ class GroupClassDetails {
       startsAt: jsonInstant(j, 'starts_at'),
       endsAt: jsonInstant(j, 'ends_at'),
       locationName: jsonString(j, 'location_name'),
+      place: LessonPlace.fromJson(jsonOptMap(j, 'place')),
       description: _text(j, 'description'),
       prerequisite: _text(j, 'prerequisite'),
       status: jsonString(j, 'status'),

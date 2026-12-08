@@ -1,0 +1,75 @@
+module Payments
+  # One message from Airwallex (spec, "Airwallex's messages to HiCoach"). Airwallex signs each with
+  # the secret of the address it was sent to: the signature is the HMAC-SHA256, in hex, of the
+  # x-timestamp header followed by the body exactly as it arrived.
+  #
+  # A message only says which payment or saved card to look at. What is true is then asked of
+  # Airwallex itself, so a message that arrives twice, late or out of order does no harm:
+  #
+  # - payment_intent.*: the hold it is about is brought in line (Payments::Sync).
+  # - payment_consent.disabled: the saved card can no longer be charged, so it stops being the
+  #   login's card and they are asked for a card again when they next book.
+  #
+  # Anything else is ignored.
+  class Webhook
+    class Rejected < StandardError; end
+
+    # A message older or newer than this is refused, so a copied one can't be sent again later.
+    TOLERANCE = 5.minutes
+
+    def self.secret = ENV["AIRWALLEX_WEBHOOK_SECRET"].presence
+
+    def initialize(body:, timestamp:, signature:, now:)
+      @body = body.to_s
+      @timestamp = timestamp.to_s
+      @signature = signature.to_s
+      @now = now
+    end
+
+    # Raises Rejected for a message that isn't Airwallex's, and Unavailable when Airwallex can't be
+    # asked just now (it sends the message again).
+    def call
+      verify!
+      event = parse
+      id = event.dig("data", "object", "id").to_s
+      name = event["name"].to_s
+      if name.start_with?("payment_intent.") then payment_changed(id)
+      elsif name == "payment_consent.disabled" then card_stopped(id)
+      end
+      nil
+    end
+
+    private
+
+    def verify!
+      raise Rejected, "no timestamp" unless @timestamp.match?(/\A\d{10,16}\z/)
+
+      expected = OpenSSL::HMAC.hexdigest("SHA256", self.class.secret, @timestamp + @body)
+      raise Rejected, "wrong signature" unless ActiveSupport::SecurityUtils.secure_compare(expected, @signature)
+      # x-timestamp is in milliseconds.
+      raise Rejected, "too old or too new" if (@now.to_f - (@timestamp.to_i / 1000.0)).abs > TOLERANCE.to_i
+    end
+
+    def parse
+      event = JSON.parse(@body)
+      raise Rejected, "not an event" unless event.is_a?(Hash) && event["data"].is_a?(Hash)
+
+      event
+    rescue JSON::ParserError
+      raise Rejected, "unreadable"
+    end
+
+    # Payments HiCoach doesn't know (a card being saved is one too) are left alone.
+    def payment_changed(intent_id)
+      payment = CardPayment.find_by(intent_id: intent_id) if intent_id.present?
+      Sync.new(payment, now: @now).call if payment
+    end
+
+    def card_stopped(consent_id)
+      card = PaymentCard.active.find_by(consent_id: consent_id) if consent_id.present?
+      return unless card && Payments.gateway.consent(consent_id).status == "DISABLED"
+
+      card.update!(status: "disabled", replaced_at: @now)
+    end
+  end
+end

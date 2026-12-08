@@ -130,12 +130,18 @@ module LessonLinks
 
     def note_for_student = @lesson.coach_note_for_student.presence
 
-    # Shown under the confirm button. Until charging is built (slice 4's next piece) nothing is taken,
-    # with or without a saved card (answers of 7 Dec 2026).
+    # Shown under the confirm button. While payments are on, the part paid by card is held on the
+    # card 6 days before the lesson, or on confirming a nearer one (spec, "Charging and credits").
+    # The charge is taken from the hold at the lesson's end.
     def payment_line
       return "Payment comes in a later update: on this test site you confirm without paying." unless card_needed?
 
-      "Nothing is charged yet: charging comes in a later update, and this test site only takes test cards."
+      amount = Copy.money(Lessons::Payment.new(@lesson, now: @now).card_cents)
+      held = if Payments::PlaceHold.due?(@lesson, @now) then "#{amount} is held on your card when you confirm."
+      else "#{amount} is held on your card 6 days before the lesson."
+      end
+      test_site = " This test site only takes test cards." if Payments.gateway.env == "sandbox"
+      "#{held} It is charged when the lesson ends.#{test_site}"
     end
 
     # While payments are on, a lesson with a part to pay by card needs a saved card to confirm.
@@ -149,6 +155,9 @@ module LessonLinks
     def card = @user&.usable_card(@now.in_time_zone("Asia/Singapore").to_date)
 
     def card_missing? = card_needed? && !@user.nil? && card.nil?
+
+    # Someone with a lesson that is still unpaid can't book until it is paid.
+    def owes? = Payments.on? && UnpaidCharge.owing_by?(@user)
     def card_page = "/account/card?return_to=/l/#{@link.display_code}"
 
     # The open link, for the account it's for: what the confirm form asks.

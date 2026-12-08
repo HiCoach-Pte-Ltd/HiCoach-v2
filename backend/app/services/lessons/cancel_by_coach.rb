@@ -80,6 +80,20 @@ module Lessons
       [ lesson, *later ]
     end
 
+    # The lesson's series ends from this lesson on ("all later", by the coach or the student): it
+    # holds no more time and creates no more weeks. A series change still waiting
+    # whose weeks include this lesson's has nothing left to change, so it lapses (no notification, as
+    # Reschedules::LapseWaiting); one-lesson requests and periods ending before this week stay.
+    # Run it inside the coach's lock.
+    def self.end_series!(lesson, now:)
+      series = lesson.recurring_series
+      series.update!(status: "cancelled")
+      RescheduleRequest.joins(:lesson).includes(:lesson)
+                       .where(status: "waiting", scope: Coach::SeriesChangeOptions::SCOPES, lessons: { recurring_series_id: series.id })
+                       .select { Coach::RescheduleOptions.covers?(_1, lesson) }
+                       .each { _1.update!(status: "lapsed", updated_at: now) }
+    end
+
     def initialize(coach_profile, lesson, reason:, scope:, now:, note: nil)
       @coach = coach_profile
       @lesson = lesson
@@ -101,7 +115,7 @@ module Lessons
 
         lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
         decisions = lessons.map { cancel(_1, kind, note) }
-        end_series if @scope == "all_later"
+        self.class.end_series!(@lesson, now: @now) if @scope == "all_later"
         notify(lessons, decisions.first, kind, note)
         lessons
       end
@@ -123,18 +137,6 @@ module Lessons
       raise ::Requests::Refused.new("reason_needed", Copy.refusal("reason_too_long")) if @note.length > NOTE_MAX_LENGTH
 
       @note
-    end
-
-    # The series ends: it holds no more time and creates no more weeks. A series change still waiting
-    # whose weeks include this lesson's has nothing left to change, so it lapses (no notification, as
-    # Reschedules::LapseWaiting); one-lesson requests and periods ending before this week stay.
-    def end_series
-      series = @lesson.recurring_series
-      series.update!(status: "cancelled")
-      RescheduleRequest.joins(:lesson).includes(:lesson)
-                       .where(status: "waiting", scope: Coach::SeriesChangeOptions::SCOPES, lessons: { recurring_series_id: series.id })
-                       .select { Coach::RescheduleOptions.covers?(_1, @lesson) }
-                       .each { _1.update!(status: "lapsed", updated_at: @now) }
     end
 
     # The decision recorded.

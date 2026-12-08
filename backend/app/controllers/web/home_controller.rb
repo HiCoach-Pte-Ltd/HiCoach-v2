@@ -1,0 +1,65 @@
+module Web
+  # The student's home, hicoach.app/home, and a lesson's own page under it, with cancelling (spec,
+  # "Student side, 8 Dec 2026"). Signed out, the home shows the sign-in buttons; a lesson someone
+  # else pays for is "not found", the same as one that doesn't exist.
+  class HomeController < BaseController
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
+
+    before_action -> { ask_for_number(request.path) }
+
+    # GET /home
+    def show
+      @home = ::Student::Home.new(current_user, now: Time.current) if current_user
+    end
+
+    # GET /home/lessons/:id
+    def lesson
+      return redirect_to("/home") unless current_user
+
+      lesson = ::Student::LessonPage.find(current_user, params[:id])
+      return not_found unless lesson
+
+      @page = ::Student::LessonPage.new(lesson, current_user, now: Time.current)
+      # A hold waiting for the student's bank: the page asks them to approve it (Payments::Approval).
+      @approve_by = Payments::Approval.new(lesson, current_user, now: Time.current).approve_by
+      @approve_path = payment_page_path(lesson.id, return_to: request.path)
+      redirect_to @page.link_path if @page.link_path
+    end
+
+    # GET /home/lessons/:id/cancel {scope}: asks first, and says what cancelling costs.
+    def cancel
+      return unless (lesson = find_lesson)
+      return redirect_to(lesson_path(lesson)) unless ::Lessons::CancelByStudent.cancellable?(lesson, now: Time.current)
+
+      scope = params[:scope].presence_in(::Lessons::CancelByStudent::SCOPES)
+      scope = nil if scope == "all_later" && !::Lessons::CancelByStudent.series?(lesson)
+      @cancel = ::Student::CancelPage.new(lesson, scope: scope, now: Time.current)
+    end
+
+    # POST /home/lessons/:id/cancel {scope, note}
+    def cancel_lesson
+      return unless (lesson = find_lesson)
+
+      lessons = ::Lessons::CancelByStudent.new(current_user, lesson, scope: params[:scope], note: params[:note], now: Time.current).call
+      flash[:notice] = ::Student::CancelPage.done_notice(lessons, Copy.first_name(lesson.coach_profile.user.name))
+      redirect_to lesson_path(lesson)
+    rescue Requests::Refused => e
+      flash[:error] = e.message
+      redirect_to lesson_path(lesson)
+    end
+
+    private
+
+    # The lesson, if the signed-in login pays for it; else the home (signed out) or "not found".
+    def find_lesson
+      unless current_user
+        redirect_to("/home")
+        return
+      end
+
+      ::Student::LessonPage.find(current_user, params[:id]) || (not_found && nil)
+    end
+
+    def lesson_path(lesson) = "/home/lessons/#{lesson.id}"
+  end
+end
