@@ -187,6 +187,17 @@ The coach has the chat on screen and has read it. `200` `{"unread": 2}`: the new
 
 The coach sends a message. Body: `{"text": "On my way."}`; spaces and line breaks at its ends are dropped. `201` `{"message": {...}}`, as in `messages` above. `422 invalid_message` for an empty message or one over 2,000 characters; `404 not_found` as above. A message can't be changed or deleted.
 
+### Live updates for an open chat: POST /api/v1/live_ticket, then `/cable`
+
+While a chat is on screen the app keeps a live connection (a web socket, Rails Action Cable) so a new message and "Seen" show at once. It is open only while a chat screen is.
+
+1. `POST /api/v1/live_ticket` (any signed-in login). `200` `{"ticket": "...", "expires_in": 60}`. A ticket stops working after a minute; ask for a new one each time the app connects. `401 unauthorized` when signed out.
+2. Open `wss://<this server>/cable?ticket=<ticket>` with the subprotocol `actioncable-v1-json`. The server sends `{"type": "welcome"}` (and a `{"type": "ping"}` every 3 seconds). A missing, made-up or old ticket is refused: the server sends `{"type": "disconnect", "reason": "unauthorized", "reconnect": false}` and closes.
+3. Send `{"command": "subscribe", "identifier": "{\"channel\":\"ChatChannel\",\"id\":\"<conversation id>\"}"}`. The answer has that same `identifier` and `"type": "confirm_subscription"`, or `"reject_subscription"` for a chat that isn't this login's.
+4. Signals arrive as `{"identifier": "...", "message": {"event": "message", "by": "student"}}`. `event` is `message` (a new message) or `read` (someone has read the chat, so "Seen" may now show); `by` is `coach`, `student` or `staff`. A signal never carries the message: ask for the chat again (`GET /api/v1/coach/conversations/:id`).
+
+The connection can drop at any time (the server cuts it after an hour at most). The app connects again with a new ticket and asks for the chat again once it is back, in case a signal was missed.
+
 ### GET /api/v1/coach/home
 
 The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forbidden` for any other login; `404 not_found` for a coach login that has no coach profile yet. Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_home.json`](examples/coach_home.json). A test checks the real answer has the same keys and kinds of values as that file.

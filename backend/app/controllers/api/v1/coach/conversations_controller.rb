@@ -44,6 +44,7 @@ module Api
           return chat_not_found unless conversation
 
           conversation.update!(coach_read_at: Time.current)
+          ::Chat::Live.read(conversation, by: "coach")
           render json: unread_total
         end
 

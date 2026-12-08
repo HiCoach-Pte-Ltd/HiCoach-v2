@@ -499,6 +499,117 @@ void main() {
     expect(find.bySemanticsLabel('Messages, 5 unread'), findsOneWidget);
   });
 
+  test('a refreshed chat keeps the earlier messages already loaded', () {
+    ChatThread thread(List<String> ids, {String? earlier}) =>
+        ChatThread.fromJson(
+          _thread(
+            earlier: earlier,
+            messages: [for (final id in ids) _message(id, 'Message $id')],
+          ),
+        );
+    List<String> ids(ChatThread t) => [for (final m in t.messages) m.id];
+
+    // "Earlier messages" was tapped once: m1 and m2 came before the page.
+    final shown = thread(['m1', 'm2', 'm3', 'm4'], earlier: 'm1');
+    final fresh = shown.refreshedWith(
+      thread(['m3', 'm4', 'm5'], earlier: 'm3'),
+    );
+    expect(ids(fresh), ['m1', 'm2', 'm3', 'm4', 'm5']);
+    expect(fresh.earlier, 'm1');
+
+    // The latest page starts where the shown one does: it is taken whole.
+    final same = thread([
+      'm3',
+      'm4',
+    ], earlier: 'm3').refreshedWith(thread(['m3', 'm4', 'm5'], earlier: 'm3'));
+    expect(ids(same), ['m3', 'm4', 'm5']);
+    expect(same.earlier, 'm3');
+
+    // More than a page arrived: the latest page stands alone.
+    final gap = shown.refreshedWith(thread(['m8', 'm9'], earlier: 'm8'));
+    expect(ids(gap), ['m8', 'm9']);
+    expect(gap.earlier, 'm8');
+
+    // A sent message the live connection already brought is not added twice.
+    final sent = ChatMessage.fromJson(_message('m4', 'Message m4'));
+    expect(ids(shown.withMessage(sent)), ['m1', 'm2', 'm3', 'm4']);
+  });
+
+  testPhone('a message that arrives while the chat is open shows at once', (
+    t,
+  ) async {
+    var arrived = false;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) {
+          final json = _thread();
+          (json['conversation'] as Map)['unread'] = arrived ? 1 : 0;
+          if (arrived) {
+            (json['messages'] as List).add(
+              _message('m-live', 'Running 5 minutes late.', mine: false),
+            );
+          }
+          return jsonReply(200, json);
+        },
+      },
+    );
+    await openLisa(t, app);
+    // The live connection is open while the chat is.
+    expect(app.live.listening, {_lisa});
+    expect(find.text('Running 5 minutes late.'), findsNothing);
+    expect(app.requestsTo('POST', '$_chats/$_lisa/read'), isEmpty);
+
+    arrived = true;
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(find.text('Running 5 minutes late.'), findsOneWidget);
+    // It is on screen, so it is read.
+    expect(app.requestsTo('POST', '$_chats/$_lisa/read'), hasLength(1));
+
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    await t.pump();
+    expect(app.live.listening, isEmpty);
+  });
+
+  testPhone('Seen shows as soon as the other person has read the chat', (
+    t,
+  ) async {
+    var read = false;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) => jsonReply(
+          200,
+          _thread(messages: [_message('m-1', 'On my way.')..['seen'] = read]),
+        ),
+      },
+    );
+    await openLisa(t, app);
+    expect(find.text('8:45 am'), findsOneWidget);
+
+    read = true;
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(find.text('8:45 am · Seen'), findsOneWidget);
+  });
+
+  testPhone('a change that fails to load leaves the chat as it was', (t) async {
+    var fail = false;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) =>
+            fail ? errorReply(500, 'server_error') : jsonReply(200, _thread()),
+      },
+    );
+    await openLisa(t, app);
+    fail = true;
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(find.text('Great, see you at 11.'), findsOneWidget);
+    expect(find.text("Couldn't load this chat."), findsNothing);
+    expect(find.text('test message for server_error'), findsNothing);
+  });
+
   testWidgets('on a computer the chats open beside the side menu', (t) async {
     t.view.physicalSize = const Size(1280, 900);
     t.view.devicePixelRatio = 1;

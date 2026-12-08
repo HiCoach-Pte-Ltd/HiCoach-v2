@@ -23,6 +23,7 @@ Rails.application.routes.draw do
       end
       resource :session, only: :destroy, format: false
       resource :me, only: %i[show update], controller: "me", format: false
+      resource :live_ticket, only: :create, format: false
       namespace :coach do
         resource :profile, only: :create, format: false
         resource :setup, only: :show, format: false do
