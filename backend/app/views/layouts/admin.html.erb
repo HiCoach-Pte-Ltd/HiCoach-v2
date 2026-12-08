@@ -19,8 +19,10 @@
       </span>
       <% if current_staff %>
         <nav class="admin-nav" aria-label="Admin">
-          <%= link_to "Chats", admin_chats_path, class: ("is-current" if controller_name.in?(%w[chats chat_messages])) %>
+          <%= link_to "Chats", admin_chats_path, class: ("is-current" if controller_name.in?(%w[chats chat_messages chat_reports])) %>
           <%= link_to "Chat log", admin_chat_openings_path, class: ("is-current" if controller_name == "chat_openings") %>
+          <%= link_to "Coaches", admin_coaches_path, class: ("is-current" if controller_name.in?(%w[coaches coach_verifications penalty_points coach_media coach_sports])) %>
+          <%= link_to "Sports", admin_sports_path, class: ("is-current" if controller_name == "sports") %>
           <% owed = UnpaidCharge.owing.count %>
           <%= link_to(owed.zero? ? "Unpaid" : "Unpaid (#{owed})", admin_unpaid_lessons_path,
                       class: ("is-current" if controller_name == "unpaid_lessons")) %>

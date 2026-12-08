@@ -1,0 +1,37 @@
+module Admin
+  # Staff adding and removing a coach's penalty points (spec, Decided by Joshua 9 Dec 2026). Each needs
+  # a reason; a removed point stays on record. The coach is hidden from search while they have 5 or
+  # more, and shows again as soon as they have fewer (CoachProfile#hidden_from_search?).
+  class PenaltyPoints
+    def initialize(coach_profile, by:, now: Time.current)
+      @coach = coach_profile
+      @by = by
+      @now = now
+    end
+
+    def add!(note)
+      note = checked(note, "Write why the point is added.")
+      CoachLock.with(@coach) do
+        @coach.penalty_points.create!(reason: "added_by_staff", added_by: @by, note: note, given_at: @now)
+      end
+    end
+
+    def remove!(point, note)
+      raise Refused, "That point was already removed." if point.removed?
+
+      note = checked(note, "Write why the point is removed.")
+      CoachLock.with(@coach) { point.update!(removed_at: @now, removed_by: @by, removed_note: note) }
+      point
+    end
+
+    private
+
+    def checked(note, missing)
+      note = note.to_s.strip
+      raise Refused, missing if note.empty?
+      raise Refused, "Keep the reason under #{PenaltyPoint::NOTE_MAX} characters." if note.length > PenaltyPoint::NOTE_MAX
+
+      note
+    end
+  end
+end

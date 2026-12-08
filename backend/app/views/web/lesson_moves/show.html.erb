@@ -6,7 +6,30 @@
   <% if flash[:error] %>
     <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
   <% end %>
-  <% if @move.days.empty? %>
+  <% if @move.ask_scope? %>
+    <div class="web-form">
+      <% @move.scope_choices.each_with_index do |(scope, label, hint), i| %>
+        <div class="web-choice">
+          <a class="web-button <%= "web-button-secondary" unless i.zero? %>" href="<%= @move.move_path %>?scope=<%= scope %>"><%= label %></a>
+          <p class="web-hint"><%= hint %></p>
+        </div>
+      <% end %>
+    </div>
+  <% elsif @move.ask_until? %>
+    <p class="web-intro"><%= @move.until_hint %></p>
+    <%= form_with url: @move.move_path, method: :get, class: "web-form" do %>
+      <%= hidden_field_tag :scope, "until", id: nil %>
+      <label class="web-field">
+        <span class="web-label">Last lesson to move</span>
+        <select name="until_on">
+          <% @move.until_choices.each do |value, label| %>
+            <option value="<%= value %>"><%= label %></option>
+          <% end %>
+        </select>
+      </label>
+      <button type="submit" class="web-button">Continue</button>
+    <% end %>
+  <% elsif @move.days.empty? %>
     <p class="web-intro"><%= @move.none_line %></p>
     <a class="web-button" href="<%= @move.chat_path %>">Message <%= @move.coach_first_name %></a>
   <% else %>
@@ -14,14 +37,21 @@
       <p class="web-intro"><%= line %></p>
     <% end %>
     <%= form_with url: @move.move_path, method: :post, class: "web-form" do %>
+      <%= hidden_field_tag :scope, @move.scope, id: nil %>
+      <% if @move.until_on %>
+        <%= hidden_field_tag :until_on, @move.until_on.iso8601, id: nil %>
+      <% end %>
       <% @move.days.each do |day| %>
         <fieldset class="web-day">
           <legend><%= day.label %></legend>
-          <div class="web-slots">
+          <div class="web-slots <%= "web-slots-noted" if @move.series_change? %>">
             <% day.slots.each do |slot| %>
               <label class="web-slot">
                 <input type="<%= @move.one_time? ? "radio" : "checkbox" %>" name="times[]" value="<%= slot.value %>">
                 <span><%= slot.label %></span>
+                <% if slot.note %>
+                  <span class="web-slot-note"><%= slot.note %></span>
+                <% end %>
               </label>
             <% end %>
           </div>

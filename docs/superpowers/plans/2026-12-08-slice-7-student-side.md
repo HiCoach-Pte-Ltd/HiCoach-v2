@@ -92,3 +92,4 @@ student's pages"). Piece 2 is four pull requests:
 - 9 Dec 2026: piece 1 merged (pull request 90). Piece 2's questions answered; 2a (cancelling) begun.
 - 9 Dec 2026: 2a (cancelling) is pull request 102. 2b (answering the coach's request) built on top of it: `Student::RequestCard`, `Web::LessonRequestsController`.
 - 9 Dec 2026: 2a merged (pull request 102). 2b (pull request 104) was merged into 2a's branch, not main, so it is carried into 2c's pull request. 2c built: `Reschedules::Ask`, `Reschedules::TakeBack`, `Student::MovePage`, `Student::OwnRequestCard`, `Web::LessonMovesController`. Left: 2d.
+- 9 Dec 2026: 2b and 2c merged (pull request 108). 2d built: `Reschedules::Ask` takes scope and until_on, `Student::MovePage` asks the three choices, `Student::ChangeLines`. Piece 2 is complete with it; piece 3 (booking from the booking page) is next.

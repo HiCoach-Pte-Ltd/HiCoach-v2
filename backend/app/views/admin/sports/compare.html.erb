@@ -1,0 +1,61 @@
+<% content_for :title, "#{@from.name} and #{@into.name}" %>
+<p class="admin-back"><%= link_to "← Sports", admin_sports_path %></p>
+<h1 class="admin-title">Coaches who teach both <%= @from.name %> and <%= @into.name %></h1>
+
+<% if @rows.empty? %>
+  <p class="admin-empty">Nobody teaches both <%= @from.name %> and <%= @into.name %> now.</p>
+  <%= form_with url: merge_admin_sport_path(@from), method: :post, class: "admin-inline-form",
+                html: { onsubmit: "return confirm('Merge #{j @from.name} into #{j @into.name}? #{j @from.name} will be gone.')" } do %>
+    <%= hidden_field_tag :into_id, @into.id %>
+    <button type="submit" class="admin-button">Merge <%= @from.name %> into <%= @into.name %></button>
+  <% end %>
+<% else %>
+  <p class="admin-hint">Each of these coaches has two listings, with a rate for each, so the two sports can't be merged yet.
+    For each coach, compare the two and keep one. The other listing is removed, and its lessons, weekly lessons, classes and
+    price changes move to the one you keep. Lessons already booked keep the price they were booked at.</p>
+
+  <% @rows.each do |coach, sides| %>
+    <% totals = sides.map { _1.lessons_to_come + _1.lessons_done } %>
+    <section class="admin-card" id="coach-<%= coach.id %>">
+      <h2 class="admin-subtitle"><%= link_to coach.user.name, admin_coach_path(coach) %> <span class="admin-muted"><%= coach.user.email %></span></h2>
+      <table class="admin-table admin-compare">
+        <thead>
+          <tr>
+            <th></th>
+            <% sides.each_with_index do |side, i| %>
+              <th><%= side.sport.name %><% if totals[i] > totals[1 - i] %> <span class="admin-pill">More lessons</span><% end %></th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th>Hourly rate</th><% sides.each do |s| %><td><%= s.rate_cents ? Copy.money(s.rate_cents) : "Not set yet" %></td><% end %></tr>
+          <tr><th>Listing added</th><% sides.each do |s| %><td><%= sg_time(s.added_at) %></td><% end %></tr>
+          <tr><th>Lessons to come</th><% sides.each do |s| %><td><strong><%= s.lessons_to_come %></strong><% if s.next_lesson_at %> <span class="admin-muted">next <%= sg_time(s.next_lesson_at) %></span><% end %></td><% end %></tr>
+          <tr><th>Lessons done</th><% sides.each do |s| %><td><strong><%= s.lessons_done %></strong><% if s.last_lesson_at %> <span class="admin-muted">last <%= sg_time(s.last_lesson_at) %></span><% end %></td><% end %></tr>
+          <tr><th>Students</th><% sides.each do |s| %><td><%= s.students %></td><% end %></tr>
+          <tr><th>Weekly lessons running</th><% sides.each do |s| %><td><%= s.weekly_lessons %></td><% end %></tr>
+          <tr><th>Classes to come</th><% sides.each do |s| %><td><%= s.classes_to_come %></td><% end %></tr>
+          <tr><th>Price rise waiting</th><% sides.each do |s| %><td><%= s.waiting_rise ? "#{Copy.money(s.waiting_rise.rate_cents)} from #{sg_time(s.waiting_rise.rises_from)}" : "None" %></td><% end %></tr>
+          <tr>
+            <th></th>
+            <% sides.each_with_index do |side, i| %>
+              <% other = sides[1 - i] %>
+              <td>
+                <%= form_with url: keep_admin_sport_path(side.sport), method: :post,
+                              html: { onsubmit: "return confirm('Keep #{j side.sport.name} for #{j coach.user.name} and remove their #{j other.sport.name} listing?')" } do %>
+                  <%= hidden_field_tag :coach_id, coach.id %>
+                  <%= hidden_field_tag :drop_id, other.sport.id %>
+                  <%= hidden_field_tag :from_id, @from.id %>
+                  <%= hidden_field_tag :into_id, @into.id %>
+                  <button type="submit" class="admin-button admin-button-secondary">Keep <%= side.sport.name %></button>
+                <% end %>
+                <p class="admin-muted">New bookings cost <%= side.rate_cents ? "#{Copy.money(side.rate_cents)} an hour" : "nothing until the coach sets a rate" %>.
+                  The <%= other.sport.name %> listing is removed<% if other.lessons_to_come + other.weekly_lessons + other.classes_to_come > 0 %>, and what is booked on it becomes <%= side.sport.name %><% end %>.</p>
+              </td>
+            <% end %>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  <% end %>
+<% end %>

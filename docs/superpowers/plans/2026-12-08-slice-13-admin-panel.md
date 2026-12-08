@@ -10,9 +10,9 @@ from `main`, apart from the payments branches, and touches none of their files.
 
 | Piece | What | State |
 | --- | --- | --- |
-| A | Staff sign-in with Google (@hicoach.app only, staff list only), the staff list, the chats: every chat, "not answering", reported, reading one (each opening logged), the log of openings, a "HiCoach" message | Merged (pull request #93); opening at the root of admin.hicoach.app follows in its own pull request |
+| A | Staff sign-in with Google (@hicoach.app only, staff list only), the staff list, the chats: every chat, "not answering", reported, reading one (each opening logged), the log of openings, a "HiCoach" message | Merged (pull requests #93 and #98) |
 | B | Sunday payouts: the list for Joshua to approve, then sent through Airwallex | After slice 4's wallet and withdrawals are merged |
-| C | Coaches: verifying (the badge), removing a photo or video, penalty points, renaming and merging sports, moving a listing to another sport | Questions first |
+| C | Coaches: verifying (the badge), removing a photo or video, penalty points, renaming and merging sports, moving a listing to another sport; and a reported chat marked as dealt with | Being built, branch `feature/admin-coaches` |
 | D | Disputes: the dispute log and contests | With slice 7's contests |
 | E | Promo codes and banners; settings | With slice 11 |
 
@@ -42,12 +42,37 @@ from `main`, apart from the payments branches, and touches none of their files.
   doesn't take the chat off "not answering" (spec, "HiCoach staff in a chat").
 - Times are Singapore time. The pages follow `docs/brand.md` tokens and are laid out for a computer.
 
+## Piece C: how it works (Joshua's answers, 9 Dec 2026)
+
+- Verified badge: staff give it on their own judgement with a note of what they checked; staff take it
+  away with a reason. `coach_profiles.verified_at` holds the badge; `coach_verifications` keeps every
+  giving and taking away (who, when, note).
+- Penalty points: staff add a point (reason `added_by_staff`, with a note, for no lesson) and remove
+  any point with a reason; a removed point stays on record and no longer counts. The points that count
+  now are those since the last gap of more than 14 days, and none once 14 days have passed since the
+  last (`PenaltyPoint.count_now`). A coach with 5 or more is hidden from search and shows again as soon
+  as they have fewer (`CoachProfile#hidden_from_search?`, for the search slice to use). This replaces
+  "out of search for 1 month".
+- Photo and video: staff remove either (`Coach::Media#remove!`); the file is deleted.
+- Sports: rename (a name another sport has is refused, with a pointer to merging); merge one sport
+  into another, moving coaches, lessons, series, classes and price changes, then the merged sport goes;
+  move one coach's listing, with their lessons and the rest for that sport.
+- Reported chats: "Mark as dealt with" records who and when; the Reported list shows the open ones,
+  and "Dealt with" the rest.
+- Staff sign-ins aren't cut off after a set time (Joshua didn't choose the 12-hour sign-out).
+
+A coach who teaches both sports (Decided, Joshua, 9 Dec 2026): a merge waits while any coach teaches
+both, since they have a rate for each. Staff are taken to a compare page that shows each such coach's
+two listings side by side (rate, when added, lessons to come and done, students, weekly lessons
+running, classes to come, a waiting price rise) and choose "Keep" on one. The other listing is removed
+and what hangs on it moves to the kept sport (`Admin::Sports#keep_one!`); lessons and weekly lessons
+already booked keep their price. Moving a coach's listing onto a sport they already teach leads to
+the same page. When nobody teaches both, the page offers the merge.
+
 ## Questions for Joshua (Recommended until he answers)
 
-1. Reported chats have no "dealt with" mark yet: the list only grows. Recommended: a "Mark as dealt
-   with" button that records who and when, and moves the report to a "Dealt with" list.
-2. How long a staff sign-in lasts. Recommended: signed out after 12 hours, or when the browser is
-   closed. Not built until decided; today the sign-in lasts as long as the browser keeps its cookie.
+1. Answered 9 Dec 2026: reported chats get "Mark as dealt with".
+2. Answered 9 Dec 2026: no set time; a staff sign-in lasts as long as the browser keeps its cookie.
 3. Whether staff may remove themselves. Built: nobody can remove themselves, so the list can't end up
    empty.
 

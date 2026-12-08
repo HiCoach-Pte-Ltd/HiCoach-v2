@@ -9,8 +9,8 @@ module Reschedules
     def coach = coach_profiles(:daniel)
     def lesson = lessons(:chloe_dec_19)
 
-    def ask(*times, by: :lisa, note: nil, at: now, on: lesson)
-      Ask.new(users(by), on, times: times, note: note, now: at).call
+    def ask(*times, by: :lisa, note: nil, at: now, on: lesson, **change)
+      Ask.new(users(by), on, times: times, note: note, now: at, **change).call
     end
 
     def refusal(*times, **options) = assert_raises(::Requests::Refused) { ask(*times, **options) }
@@ -66,6 +66,45 @@ module Reschedules
       assert_equal "not_reschedulable", refusal(t("2026-12-16 07:00"), by: :priya, on: lessons(:priya_request)).code
       assert_equal "not_reschedulable", refusal(t("2026-12-20 09:00"), on: lessons(:chloe_today), at: t("2026-12-12 11:00")).code
       assert_raises(ArgumentError) { ask(t("2026-12-16 07:00"), by: :alex) }
+    end
+
+    test "this and all later lessons: a series change the coach accepts, leaving out a week that is taken" do
+      create_confirmed(learner: :alex, starts_at: t("2027-01-03 09:00"), ends_at: t("2027-01-03 10:00"))
+      r = ask(t("2026-12-20 09:00"), scope: "all_later")
+      assert_equal [ "all_later", nil, t("2026-12-20 09:00"), t("2026-12-20 10:00") ], [ r.scope, r.until_on, r.new_starts_at, r.new_ends_at ]
+      assert_includes r.reschedule_request_weeks.map { [ _1.usual_starts_at, _1.choice ] }, [ t("2027-01-02 11:00"), "skip" ]
+      n = Notification.find_by!(kind: "reschedule_requested")
+      assert_equal [ users(:daniel), "all_later", nil ], [ n.user, n.data["scope"], n.data["until_on"] ]
+      entry = Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == r.id }
+      assert_equal "From Sat 19 Dec, every Sun at 9:00 am.", entry[:change][:line]
+
+      Answer.new(r, by: users(:daniel), accept: true, now: now).call
+      assert_equal t("2026-12-20 09:00"), lesson.reload.starts_at
+      assert_equal t("2026-12-12 11:00"), lessons(:chloe_today).reload.starts_at
+      assert SeriesWeek.exists?(recurring_series: recurring_series(:chloe_saturdays), usual_starts_at: t("2027-01-02 11:00"), status: "skipped")
+    end
+
+    test "until a date: the period's last week, one of the series' weeks" do
+      r = ask(t("2026-12-20 09:00"), scope: "until", until_on: Date.new(2027, 1, 2))
+      assert_equal [ "until", Date.new(2027, 1, 2) ], [ r.scope, r.until_on ]
+      assert_equal "2027-01-02", Notification.find_by!(kind: "reschedule_requested").data["until_on"]
+    end
+
+    test "a series change is refused: several times, a bad date or scope, a one-off lesson, a time outside the week, another change waiting" do
+      assert_equal "one_time_for_series", refusal(t("2026-12-20 09:00"), t("2026-12-20 10:00"), scope: "all_later").code
+      assert_equal "invalid_date", refusal(t("2026-12-20 09:00"), scope: "until").code
+      assert_equal "invalid_date", refusal(t("2026-12-20 09:00"), scope: "until", until_on: Date.new(2027, 1, 3)).code
+      assert_equal "invalid_scope", refusal(t("2026-12-20 09:00"), scope: "everything").code
+      one_off = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-18 07:00"), ends_at: t("2026-12-18 08:00"))
+      assert_equal "invalid_scope", refusal(t("2026-12-20 09:00"), scope: "all_later", on: one_off).code
+      assert_equal "slot_not_offered", refusal(t("2026-12-28 07:00"), scope: "all_later").code # more than 6 days from the usual day
+      assert_equal "slot_not_offered", refusal(scope: "all_later").code
+      coach.update!(minimum_notice_hours: 24)
+      assert_equal "slot_not_offered", refusal(t("2026-12-13 07:00"), scope: "all_later", on: lessons(:chloe_today)).code
+      assert_equal 0, RescheduleRequest.where(requested_by: users(:lisa)).count
+
+      ask(t("2026-12-13 09:00"), scope: "all_later", on: lessons(:chloe_today))
+      assert_equal "reschedule_waiting", refusal(t("2026-12-20 09:00"), scope: "all_later").code
     end
 
     test "taking a request back: it stops waiting, and another can be sent" do
