@@ -99,3 +99,60 @@ p.web-label { margin: 0; }
 .web-apple svg { width: 15px; height: 18px; }
 .web-email summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
 .web-email .web-form { margin-top: var(--space-2); }
+
+/* The student's chat with a coach (web/chats). The coach's messages sit left, the reader's right. */
+.web-chat-head { padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.web-chat-who { min-width: 0; }
+.web-chat-who .web-coach-name { margin: 0; font: 600 16px/22px var(--font-body); }
+.web-notice {
+  margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  background: var(--emerald-50); color: var(--emerald-800); font-size: 14px;
+}
+.web-chat-messages { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
+.web-chat-empty { margin: var(--space-6) 0; text-align: center; color: var(--grey); }
+.web-chat-day {
+  margin: var(--space-3) 0 var(--space-1); text-align: center; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--grey);
+}
+.web-chat-page { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; }
+.web-msg { align-self: flex-start; max-width: 85%; display: flex; flex-direction: column; align-items: flex-start; }
+.web-msg-mine { align-self: flex-end; align-items: flex-end; }
+.web-msg p { margin: 0; }
+.web-msg-from { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--emerald-700); margin-bottom: 2px !important; }
+.web-msg-text {
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--paper-2);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.web-msg-mine .web-msg-text { background: var(--emerald-100); }
+.web-msg-time { margin-top: 2px !important; font-size: 12px; line-height: 16px; color: var(--grey); }
+.web-msg-card {
+  min-width: 220px; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: var(--paper); display: flex; flex-direction: column; gap: var(--space-1);
+}
+.web-msg-card-title { font-weight: 600; }
+.web-msg-card-line { font-size: 14px; color: var(--grey); }
+.web-msg-card .web-button { margin-top: var(--space-3); min-height: 44px; }
+.web-msg-card-status { margin-top: var(--space-2) !important; font-size: 14px; font-weight: 700; color: var(--grey); }
+.web-msg-card-done { color: var(--emerald-800); }
+
+.web-chat-box { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.web-chat-write { display: flex; flex-direction: column; gap: var(--space-1); }
+.web-chat textarea {
+  width: 100%; min-height: 72px; padding: var(--space-3) var(--space-4); border: 1px solid var(--line);
+  border-radius: var(--radius-md); background: var(--paper); font: 400 16px/24px var(--font-body); color: var(--ink); resize: vertical;
+}
+.web-chat textarea:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
+.web-chat-box .web-button { margin-top: 0; }
+.web-chat .web-error { margin-bottom: var(--space-3); }
+.web-chat-whatsapp { margin-top: var(--space-3); }
+.web-chat-blocked {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding-top: var(--space-4); border-top: 1px solid var(--line); color: var(--grey); font-size: 14px;
+}
+.web-chat-blocked p { margin: 0; }
+.web-chat-more { margin-top: var(--space-5); padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.web-chat-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--grey); }
+.web-chat-more .web-form { margin-top: var(--space-3); }
+.web-button-danger { background: var(--paper); border: 1px solid var(--danger); color: var(--danger); }
+.web-button-danger:active { background: var(--paper-2); }
+.web-reply-time { margin-top: var(--space-2); }
+.web-message-coach { margin: var(--space-4) 0 0; }

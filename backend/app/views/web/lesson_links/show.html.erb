@@ -80,4 +80,8 @@
     <a class="web-button" href="<%= @page.booking_page_url %>" rel="noreferrer">Go to <%= @page.coach_first_name %>'s booking page</a>
     <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
   <% end %>
+
+  <% unless current_user && current_user.id == @link.coach_profile.user_id %>
+    <p class="web-center web-message-coach"><a class="web-chat-page" href="/chat/<%= @link.coach_profile.slug %>">Message <%= @page.coach_first_name %></a></p>
+  <% end %>
 </section>

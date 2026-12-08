@@ -11,4 +11,8 @@
   <h1 class="web-title"><%= name %></h1>
   <p class="web-intro">Ask <%= first %> for a lesson link.</p>
   <p class="web-hint">Booking a time straight from this page comes in a later update.</p>
+  <a class="web-button web-button-secondary" href="/chat/<%= @coach.slug %>">Message <%= first %></a>
+  <% if (reply_time = Chat::ResponseTime.new(@coach).line) %>
+    <p class="web-hint web-reply-time"><%= reply_time %></p>
+  <% end %>
 </section>

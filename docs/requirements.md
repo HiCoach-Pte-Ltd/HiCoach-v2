@@ -831,6 +831,15 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
   - Where it shows: to students on the coach's booking page and at the top of the chat; to the coach in "Your profile and settings". It shows only once the coach has at least 5 timed replies.
 - Coaches who aren't answering (Decided; answers open decision 6): a student's message with no reply from the coach after 24 hours puts the chat on the admin panel's "not answering" list, for staff to judge. Nothing about it is shown to students. The coach doesn't need to have the last word in a chat: only a student's message left 24 hours without any reply is listed.
 - Usual defaults (Recommended, taken without a question): a message is up to 2,000 characters; messages are never edited.
+- The student's chat page (Recommended):
+  - Its address is `hicoach.app/chat/` plus the coach's booking page name, for example `hicoach.app/chat/daniel-reyes`: one page for each coach. "Message Daniel" on a lesson link and on the booking page opens it. A coach who opens their own is told to answer in the coach app.
+  - Anyone signed in, with their WhatsApp number given, can write to the coach there. The chat starts with their first message, so a coach's Messages list never holds an empty chat.
+  - It shows the coach's name and "Usually replies within 1 hour" (once there is a figure), the messages by day with "Seen" under the student's last message once the coach has read it, HiCoach's messages by name, and the cards.
+  - A lesson card's "Confirm" opens the lesson link page, which shows the full details and what will be paid; the student confirms there. Afterwards the card reads "Confirmed" with "See the lesson", or "No longer open". A booking page card has "Open Daniel's booking page".
+  - "Send a photo or video on WhatsApp" opens the coach's WhatsApp chat. It shows only to someone who has a chat, a lesson or a lesson link with the coach, since a coach's number is for those people.
+  - "Report or block" sits under the messages: the same Report (what happened, up to 500 characters) and Block as in the coach's app.
+  - The page updates by itself while it is open: a new message, "Seen" and a block show without reloading. If the live connection can't be made, it checks every 20 seconds instead.
+  - Older messages load 30 at a time with "Earlier messages".
 
 ## Data migration
 

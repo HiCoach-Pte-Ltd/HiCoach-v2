@@ -120,6 +120,17 @@ Rails.application.routes.draw do
     get "auth/apple", to: "sessions#apple_return"
     delete "auth", to: "sessions#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
+
+    # The student's chat with a coach, hicoach.app/chat/daniel-reyes.
+    scope "chat/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do
+      get "", to: "chats#show", as: :chat_page
+      get "messages", to: "chats#messages"
+      post "messages", to: "chats#create"
+      post "report", to: "chats#report"
+      post "block", to: "chats#block"
+      delete "block", to: "chats#unblock"
+      post "live_ticket", to: "chats#live_ticket"
+    end
   end
 
   # A coach's booking page, hicoach.app/daniel-reyes; last, so every other address wins.

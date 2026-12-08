@@ -12,5 +12,16 @@ module Chat
 
     # The number on the Messages tab.
     def self.total_for_coach(coach_profile) = for_coach(coach_profile).values.sum
+
+    # The person in the chat has it open on their page: if there is something from the coach or
+    # HiCoach they hadn't read, it is read now, and the coach's screen is told so that "Seen" shows.
+    def self.read_by_person(conversation, now: Time.current)
+      unread = conversation.messages.where.not(sent_by: "student")
+      unread = unread.where("messages.created_at > ?", conversation.person_read_at) if conversation.person_read_at
+      return unless unread.exists?
+
+      conversation.update!(person_read_at: now)
+      Live.read(conversation, by: "student")
+    end
   end
 end
