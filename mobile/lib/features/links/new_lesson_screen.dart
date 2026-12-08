@@ -78,6 +78,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   bool _newStudent = false;
   bool _forChild = false;
 
+  /// From a chat: the students of the person in it have been asked for.
+  bool _askedForChat = false;
+
   late DateTime _date;
   int _start = 9 * 60;
   int _length = 60;
@@ -102,7 +105,19 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   void initState() {
     super.initState();
     _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
-    _search('');
+    final chatId = widget.chatId;
+    if (chatId == null) {
+      _search('');
+    } else {
+      // From a chat the list is who that person books for, so it waits for
+      // the chat to say who they are.
+      ref.listenManual(chatThreadProvider(chatId), (_, next) {
+        final person = next.value?.personId;
+        if (person == null || _askedForChat) return;
+        _askedForChat = true;
+        _loadFor(person);
+      }, fireImmediately: true);
+    }
     _runCheck();
   }
 
@@ -164,6 +179,37 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           );
       if (!mounted || _query.text.trim() != query) return;
       setState(() => _students = AsyncData(StudentOption.listFromJson(json)));
+    } on ApiError catch (e, s) {
+      if (mounted) setState(() => _students = AsyncError(e, s));
+    } on FormatException catch (e, s) {
+      if (mounted) setState(() => _students = AsyncError(e, s));
+    }
+  }
+
+  /// From a chat: the students [person] books for. The student is picked for
+  /// the coach when there is nothing to choose: the only one they book for,
+  /// or "Someone new" when they book for nobody yet. With several, the coach
+  /// picks (docs/requirements.md, "Details of the cards").
+  Future<void> _loadFor(String person) async {
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/coach/students', query: {'payer_id': person});
+      if (!mounted) return;
+      final all = StudentOption.listFromJson(json);
+      final theirs = [
+        for (final s in all)
+          if (s.payerId == person) s,
+      ];
+      setState(() {
+        _students = AsyncData(all);
+        if (_chosen != null || _newStudent) return;
+        if (theirs.length == 1) {
+          _chosen = theirs.single;
+        } else if (theirs.isEmpty) {
+          _newStudent = true;
+        }
+      });
     } on ApiError catch (e, s) {
       if (mounted) setState(() => _students = AsyncError(e, s));
     } on FormatException catch (e, s) {

@@ -572,7 +572,7 @@ The coach changes a lesson's details (spec, "Class title and notes"). Body: any 
 
 ### GET /api/v1/coach/students
 
-The coach's students, for New lesson's student picker. Query: `query` (optional; matches the student's or the parent's name, any case). `200` `{"students": [{"learner_id", "payer_id", "name": "Lisa Moh", "learner_name": "Chloe", "line": "Parent of Chloe", "for_child": true}]}`: one entry per learner and payer pair, by payer name, at most 50. `name` is who pays; `line` is `null` and `for_child` `false` when the learner pays.
+The coach's students, for New lesson's student picker. Query: `query` (optional; matches the student's or the parent's name, any case) and `payer_id` (optional; only the students that person books for, which is what New lesson asks for when it is opened from their chat). `200` `{"students": [{"learner_id", "payer_id", "name": "Lisa Moh", "learner_name": "Chloe", "line": "Parent of Chloe", "for_child": true}]}`: one entry per learner and payer pair, by payer name, at most 50. `name` is who pays; `line` is `null` and `for_child` `false` when the learner pays.
 
 ### GET /api/v1/coach/lesson_links/check
 
