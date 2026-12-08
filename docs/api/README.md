@@ -743,7 +743,12 @@ Pages a student opens in a browser, served by the same backend at `WEB_BASE_URL`
 - `GET /g/:code`: a group class's link. While it can be joined: the class, its description, how many places are taken, what each student pays by class size and the fewest students it needs, then sign in and join. Until payments (slice 4) joining takes no payment. Afterwards: "Your place is booked" with who it is for (and the form again while there is space), "This class is full", "This class has started", "This time has been taken" with the coach's booking page, or that the coach cancelled it.
 - `POST /g/:code/join` (`myself`, `child_names[]`): joins (`GroupClasses::Join`) for the account itself, for one or more children, or both; each learner takes one place, and nobody is added twice. A child is found by name among the account's children, or added to them. More people than places left are refused whole. The first student to join takes the coach's time: requests waiting for it are declined and a lesson link there closes, as when a lesson is confirmed. If the time was taken before anyone joined, the class closes as taken and the coach is told (`class_taken`). Each learner joins the coach's students; the coach is told (`class_joined`).
 - `POST /auth/password`, `POST /auth/google` (`credential`), `POST /auth/apple` (`id_token`, `name`), `DELETE /auth`: signing in and out.
-- `GET /:slug`: the coach's booking page; until slice 7 the coach's name and photo and "Ask Daniel for a lesson link". An old address forwards (301) to the current one.
+- `GET /:slug`: the coach's booking page; until slice 7 the coach's name and photo, "Ask Daniel for a lesson link", "Message Daniel" (the chat page below) and, once there is a figure, "Usually replies within 1 hour". An old address forwards (301) to the current one.
+- `GET /chat/:slug[?before=<message id>]`: the student's chat with that coach (`Chat::StudentView`). Signed out: the sign-in. Signed in: a page of 30 messages, oldest first, with "Seen", HiCoach's messages by name and the cards; the box to write in, or the block notice. Opening the latest page reads the chat (the coach's screen gets the live signal `{"event": "read", "by": "student"}`). The coach themself is told to answer in the app. A lesson link page has "Message Daniel" too.
+- `POST /chat/:slug/messages` (`text`): sends a message as the student (`Chat::Post`); the first one makes the chat. Refused (empty, over 2,000 characters, blocked): the page again with the reason and what was typed, `422`, and nothing is made.
+- `GET /chat/:slug/messages`: the latest messages alone, which the open page swaps in when the live connection says something changed. Signed out, it sends the browser back to the chat page.
+- `POST /chat/:slug/live_ticket`: `{"ticket": "...", "id": "<conversation id>"}` for the page's live connection (`/cable?ticket=`, then subscribe to `ChatChannel` with that id, as the coach app does). `404` until there is a chat, `403` signed out. These two allow 120 requests a minute from one address.
+- `POST /chat/:slug/report` (`reason`): "Report this chat" from the student's side (`reported_by` is `student`). `POST /chat/:slug/block` and `DELETE /chat/:slug/block`: the student blocks the coach, or lifts their own block.
 
 ## Notifications recorded (not delivered yet)
 
@@ -780,7 +785,7 @@ A reschedule request that lapses at its deadline tells the side that asked (`res
 
 ## Development login (sample week)
 
-In development, `bin/rails db:seed` loads the design's sample world: Daniel Reyes the coach, his students, lessons, four waiting requests, a holiday (Thu 24 - Sun 27 Dec), earnings and a withdrawal. Every date is moved by whole weeks so the sample Saturday (12 Dec 2026) becomes this week's Saturday (Singapore); weekdays and clock times stay as designed.
+In development, `bin/rails db:seed` loads the design's sample world: Daniel Reyes the coach, his students, lessons, four waiting requests, a holiday (Thu 24 - Sun 27 Dec), earnings, a withdrawal and three chats (all read; nobody has a WhatsApp number). Every date is moved by whole weeks so the sample Saturday (12 Dec 2026) becomes this week's Saturday (Singapore); weekdays and clock times stay as designed.
 
 ```
 SAMPLE_COACH_PASSWORD='choose-a-password' bin/rails db:seed

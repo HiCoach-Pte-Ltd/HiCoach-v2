@@ -1,0 +1,358 @@
+require "test_helper"
+
+# The student's chat with a coach in a browser, hicoach.app/chat/daniel-reyes (spec, "Chat, 8 Dec 2026").
+class WebChatPagesTest < ActionDispatch::IntegrationTest
+  include ActionCable::TestHelper
+
+  NOW = "2026-12-12 08:45"
+  PATH = "/chat/daniel-reyes".freeze
+
+  def coach = coach_profiles(:daniel)
+  def lisa = users(:lisa)
+  def chat = coach.conversations.find_by(person: lisa)
+  def at_sample_time(&) = travel_to(t(NOW), &)
+
+  def sign_in_as(name)
+    post "/auth/password", params: { email: users(name).email, password: "correct-horse", return_to: PATH }
+  end
+
+  # A chat that already holds messages: [who, text, when].
+  def chat_with(*messages)
+    conversation = Conversation.create!(coach_profile: coach, person: lisa)
+    messages.each do |as, text, at|
+      sender = { "coach" => users(:daniel), "student" => lisa, "staff" => users(:nina) }.fetch(as)
+      Chat::Post.new(conversation, sender: sender, as: as, text: text, now: t(at)).call
+    end
+    conversation
+  end
+
+  def lesson_params
+    ActionController::Parameters.new(
+      student: { learner_id: learners(:chloe).id, payer_id: lisa.id },
+      starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: false,
+      place_chosen_by: "coach", location_name: "Condo court, East Coast", court_booker: "student", title: "Chloe's serve"
+    )
+  end
+
+  test "signed out, the page asks to sign in and shows no messages; it is kept private" do
+    chat_with([ "coach", "See you Saturday.", "2026-12-11 18:00" ])
+    at_sample_time { get PATH }
+    assert_response :ok
+    assert_includes response.body, "Daniel Reyes"
+    assert_includes response.body, "Sign in to message Daniel"
+    refute_includes response.body, "See you Saturday."
+    assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
+    assert_equal "strict-origin", response.headers["Referrer-Policy"]
+  end
+
+  test "an address nobody has is not found; one the coach used before forwards" do
+    get "/chat/nobody-here"
+    assert_response :not_found
+
+    Coach::BookingPage.new(coach).change!("coach-daniel")
+    get PATH
+    assert_redirected_to "/chat/coach-daniel"
+    assert_response :moved_permanently
+  end
+
+  test "someone without a WhatsApp number is asked for it before the chat" do
+    lisa.update!(whatsapp_number: nil)
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_includes response.body, "Your WhatsApp number"
+      refute_includes response.body, "Message Daniel"
+
+      post "#{PATH}/messages", params: { text: "Hello" }
+      assert_redirected_to PATH
+      get "#{PATH}/messages"
+      assert_redirected_to PATH
+    end
+    assert_nil chat
+  end
+
+  test "the first message starts the chat, and the coach hears of it" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_response :ok
+      assert_includes response.body, "No messages yet. Ask Daniel a question, or message about a lesson."
+      assert_nil chat, "opening the page makes no chat"
+
+      post "#{PATH}/messages", params: { text: "  Hi Daniel, do you teach beginners?  " }
+      assert_redirected_to PATH
+      follow_redirect!
+    end
+    assert_includes response.body, "Hi Daniel, do you teach beginners?"
+    message = chat.messages.sole
+    assert_equal [ "student", lisa.id, "Hi Daniel, do you teach beginners?" ], [ message.sent_by, message.sender_id, message.body ]
+    assert_equal t(NOW), chat.waiting_since
+    assert_equal 1, Chat::Unread.total_for_coach(coach)
+  end
+
+  test "a message tells the coach's open screen" do
+    conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    at_sample_time do
+      sign_in_as(:lisa)
+      assert_broadcast_on(ChatChannel.broadcasting_for(conversation), { event: "message", by: "student" }) do
+        post "#{PATH}/messages", params: { text: "Hi!" }
+      end
+    end
+  end
+
+  test "an empty message, or one too long, comes back with the reason and makes no chat" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      post "#{PATH}/messages", params: { text: "   " }
+      assert_response :unprocessable_entity
+      assert_includes response.body, "Type a message."
+
+      post "#{PATH}/messages", params: { text: "a" * 2001 }
+      assert_response :unprocessable_entity
+      assert_includes response.body, "Keep a message to 2,000 characters."
+      assert_includes response.body, "a" * 2001, "what was typed is kept"
+    end
+    assert_nil chat
+  end
+
+  test "the chat shows both sides by day, HiCoach by name, and Seen once the coach has read" do
+    conversation = chat_with(
+      [ "student", "Is Saturday still on if it rains?", "2026-12-11 18:05" ],
+      [ "coach", "Yes. If the court is wet I'll message you by 10.", "2026-12-11 18:20" ],
+      [ "staff", "Hi both, HiCoach here.", "2026-12-12 08:00" ],
+      [ "student", "Great, see you at 11.", "2026-12-12 08:30" ]
+    )
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+    end
+    assert_response :ok
+    [ "Yesterday", "Today", "Is Saturday still on if it rains?", "If the court is wet I&#39;ll message you by 10.",
+      "HiCoach", "Hi both, HiCoach here.", "6:20 pm", "Great, see you at 11.", "8:30 am" ].each do |text|
+      assert_includes response.body, text
+    end
+    refute_includes response.body, "Seen"
+    refute_includes response.body, users(:nina).name, "which staff member wrote it stays on the server"
+
+    conversation.update!(coach_read_at: t("2026-12-12 08:40"))
+    at_sample_time { get PATH }
+    assert_includes response.body, "8:30 am · Seen"
+  end
+
+  test "opening the chat reads it, and the coach's screen is told once" do
+    conversation = chat_with([ "coach", "See you Saturday.", "2026-12-11 18:00" ])
+    at_sample_time do
+      sign_in_as(:lisa)
+      assert_broadcast_on(ChatChannel.broadcasting_for(conversation), { event: "read", by: "student" }) { get PATH }
+      assert_equal t(NOW), conversation.reload.person_read_at
+      # Nothing new: nothing to tell.
+      assert_no_broadcasts(ChatChannel.broadcasting_for(conversation)) { get "#{PATH}/messages" }
+    end
+  end
+
+  test "the open page fetches the messages alone" do
+    chat_with([ "coach", "See you Saturday.", "2026-12-11 18:00" ])
+    at_sample_time do
+      sign_in_as(:lisa)
+      get "#{PATH}/messages"
+    end
+    assert_response :ok
+    assert_includes response.body, "See you Saturday."
+    assert_includes response.body, 'id="chat-messages"'
+    refute_includes response.body, "<html"
+
+    # Signed out since: back to the page, which shows the sign-in.
+    delete "/auth", params: { return_to: PATH }
+    get "#{PATH}/messages"
+    assert_redirected_to PATH
+  end
+
+  test "earlier messages come a page at a time" do
+    conversation = Conversation.create!(coach_profile: coach, person: lisa)
+    start = t("2026-12-10 09:00")
+    31.times { |i| Chat::Post.new(conversation, sender: users(:daniel), as: "coach", text: "Note number #{i + 1}.", now: start + i.minutes).call }
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_includes response.body, "Earlier messages"
+      assert_includes response.body, "Note number 31."
+      refute_includes response.body, "Note number 1."
+
+      second = conversation.messages.order(:created_at).second
+      get PATH, params: { before: second.id }
+    end
+    assert_includes response.body, "Note number 1."
+    refute_includes response.body, "Note number 2."
+    assert_includes response.body, "Latest messages"
+    refute_includes response.body, "Earlier messages"
+  end
+
+  test "a lesson card has Confirm, which opens the lesson link; afterwards it says Confirmed" do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CoachStudent.create!(coach_profile: coach, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    conversation = Conversation.create!(coach_profile: coach, person: lisa)
+    message = Chat::LessonCard.new(conversation, lesson_params, sender: users(:daniel), now: t(NOW)).call
+    link_path = "/l/#{message.lesson_link.display_code}"
+
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_includes response.body, "Chloe&#39;s serve"
+      assert_includes response.body, "Wed 16 Dec, 8:00 am"
+      assert_includes response.body, "Condo court, East Coast"
+      assert_includes response.body, "S$80"
+      assert_includes response.body, %(#{link_path}">Confirm</a>)
+      refute_includes response.body, "Waiting for Lisa to confirm"
+
+      post "#{link_path}/confirm"
+      get PATH
+    end
+    assert_includes response.body, "Confirmed"
+    refute_includes response.body, ">Confirm</a>"
+    assert_includes response.body, "See the lesson"
+  end
+
+  test "a booking page card opens the coach's booking page" do
+    conversation = Conversation.create!(coach_profile: coach, person: lisa)
+    Chat::Post.new(conversation, sender: users(:daniel), as: "coach", text: "Booking page", card: "booking_page", now: t(NOW)).call
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+    end
+    assert_includes response.body, "Book a lesson with Daniel"
+    assert_includes response.body, "hicoach.app/daniel-reyes"
+    assert_includes response.body, "Open booking page"
+  end
+
+  test "the coach's WhatsApp chat is offered only to someone with a chat or a lesson with them" do
+    at_sample_time do
+      # Ben has no lesson with Daniel.
+      sign_in_as(:new_coach)
+      get PATH
+      refute_includes response.body, "wa.me"
+
+      post "#{PATH}/messages", params: { text: "Hello" }
+      get PATH
+    end
+    assert_includes response.body, "Send a photo or video on WhatsApp"
+    assert_includes response.body, "https://wa.me/6591230001"
+  end
+
+  test "Report sends the chat to HiCoach with what happened" do
+    conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    at_sample_time do
+      sign_in_as(:lisa)
+      post "#{PATH}/report", params: { reason: "  " }
+      follow_redirect!
+      assert_includes response.body, "Say what happened, in up to 500 characters."
+      assert_empty conversation.reports
+
+      post "#{PATH}/report", params: { reason: " He was rude about a late payment. " }
+      follow_redirect!
+    end
+    assert_includes response.body, "Sent to HiCoach. We&#39;ll look at this chat."
+    report = conversation.reports.sole
+    assert_equal [ "student", lisa.id, "He was rude about a late payment." ], [ report.reported_by, report.reporter_id, report.reason ]
+    refute conversation.reload.blocked?, "reporting doesn't block"
+  end
+
+  test "Block stops both sides until the one who blocked unblocks" do
+    conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    at_sample_time do
+      sign_in_as(:lisa)
+      assert_broadcast_on(ChatChannel.broadcasting_for(conversation), { event: "block", by: "student" }) do
+        post "#{PATH}/block"
+      end
+      follow_redirect!
+      assert_includes response.body, "You blocked Daniel. Neither of you can send messages here."
+      assert_includes response.body, "Unblock"
+      refute_includes response.body, 'name="text"'
+      assert conversation.reload.blocked_by_person_at
+
+      # Neither side can send.
+      post "#{PATH}/messages", params: { text: "Hello?" }
+      assert_response :unprocessable_entity
+      assert_includes response.body, "You blocked Daniel. Unblock to send a message."
+      assert_raises(Requests::Refused) do
+        Chat::Post.new(conversation, sender: users(:daniel), as: "coach", text: "Hello?").call
+      end
+
+      delete "#{PATH}/block"
+      follow_redirect!
+    end
+    assert_includes response.body, 'name="text"'
+    assert_nil conversation.reload.blocked_by_person_at
+  end
+
+  test "a chat the coach blocked says so, and only the coach can lift it" do
+    conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    Chat::Blocks.block(conversation, "coach")
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_includes response.body, "You can't send messages in this chat."
+      refute_includes response.body, 'name="text"'
+
+      delete "#{PATH}/block"
+    end
+    assert conversation.reload.blocked_by_coach_at
+  end
+
+  test "the live ticket opens the connection for the person in the chat only" do
+    at_sample_time do
+      post "#{PATH}/live_ticket"
+      assert_response :forbidden
+
+      sign_in_as(:lisa)
+      post "#{PATH}/live_ticket"
+      assert_response :not_found, "no chat yet"
+
+      conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+      post "#{PATH}/live_ticket"
+      assert_response :ok
+      assert_equal conversation.id, response.parsed_body["id"]
+      assert_equal lisa, Chat::Live.user_for(response.parsed_body["ticket"])
+    end
+  end
+
+  test "the coach's own page tells them to answer in the app" do
+    at_sample_time do
+      sign_in_as(:daniel)
+      get PATH
+      assert_response :ok
+      assert_includes response.body, "You read and answer in the HiCoach coach app"
+
+      post "#{PATH}/messages", params: { text: "Hello me" }
+      assert_redirected_to PATH
+    end
+    assert_empty coach.conversations
+  end
+
+  test "the booking page and a lesson link offer Message Daniel, with how fast Daniel replies" do
+    get "/daniel-reyes"
+    assert_includes response.body, %(href="/chat/daniel-reyes")
+    assert_includes response.body, "Message Daniel"
+    refute_includes response.body, "Usually replies"
+
+    # Five replies, each 20 minutes after the student's message.
+    conversation = Conversation.create!(coach_profile: coach, person: lisa)
+    5.times do |i|
+      asked = t("2026-12-11 12:00") + i.hours
+      Chat::Post.new(conversation, sender: lisa, as: "student", text: "Question #{i}", now: asked).call
+      Chat::Post.new(conversation, sender: users(:daniel), as: "coach", text: "Answer #{i}", now: asked + 20.minutes).call
+    end
+    at_sample_time do
+      get "/daniel-reyes"
+      assert_includes response.body, "Usually replies within 30 minutes"
+      get PATH
+      assert_includes response.body, "Usually replies within 30 minutes"
+    end
+
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CoachStudent.create!(coach_profile: coach, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    link = LessonLinks::Create.new(coach, lesson_params, now: t(NOW)).call
+    at_sample_time { get "/l/#{link.display_code}" }
+    assert_includes response.body, %(href="/chat/daniel-reyes")
+    assert_includes response.body, "Message Daniel"
+  end
+end

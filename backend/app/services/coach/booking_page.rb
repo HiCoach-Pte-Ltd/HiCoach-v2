@@ -8,7 +8,7 @@ module Coach
     RESERVED = %w[
       l p explore admin api up coach coaches help about terms privacy login logout signin signup sign-in sign-up
       book booking bookings lesson lessons package packages invite student students parent parents assets rails
-      cable web www app hicoach support contact pay payments wallet settings account
+      cable web www app hicoach support contact pay payments wallet settings account chat
     ].freeze
 
     def initialize(coach_profile)

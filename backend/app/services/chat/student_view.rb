@@ -1,0 +1,98 @@
+module Chat
+  # The student's side of their chat with a coach, as the page at hicoach.app/chat/daniel-reyes
+  # draws it (spec, "Chat, 8 Dec 2026"): who the coach is and how fast they usually reply, then a
+  # page of 30 messages, the oldest first. person is the one signed in: the student, or the parent
+  # who books for a child. There is no chat until they send their first message, so `conversation`
+  # may be nil; a coach can also have started it.
+  class StudentView
+    PER_PAGE = 30
+
+    # One message as the page shows it. `from` is "HiCoach" on a staff message; `card` is nil for
+    # plain text (Chat::Cards).
+    Row = Struct.new(:id, :text, :mine, :from, :time, :day, :seen, :card, keyword_init: true)
+
+    attr_reader :conversation
+
+    def initialize(coach_profile, person, before: nil, now: Time.current)
+      @coach = coach_profile
+      @person = person
+      @before = before
+      @now = now
+      @conversation = coach_profile.conversations.find_by(person: person)
+    end
+
+    def coach_name = @coach.user.name
+    def coach_first_name = Copy.first_name(coach_name)
+    def coach_photo_url = @coach.photo_link
+
+    # "by_you" (the person blocked the coach, and can unblock), "by_them", or nil.
+    def blocked = @conversation&.blocked_for("student")
+
+    # The coach's WhatsApp chat, for photos and videos. A coach's number is only for someone with a
+    # lesson, a lesson link or a chat with them.
+    def whatsapp_url
+      number = @coach.user.whatsapp_number
+      return nil if number.blank?
+      return nil unless @conversation || People.new(@coach).include?(@person)
+
+      WhatsappNumber.chat_url(number)
+    end
+
+    # The page of messages: the latest, or the ones before `before`.
+    def messages
+      @messages ||= begin
+        seen = seen_message_id
+        shown.map do |m|
+          Row.new(id: m.id, text: m.body, mine: m.sent_by == "student", from: (Message::STAFF_NAME if m.sent_by == "staff"),
+                  time: Copy.time(m.created_at), day: Labels.day(m.created_at, @now), seen: m.id == seen,
+                  card: Cards.json(m, @conversation, viewer: "student", now: @now))
+        end
+      end
+    end
+
+    # The id to ask for the page before this one with, or nil at the start of the chat.
+    def earlier
+      shown.first.id if found.size > PER_PAGE
+    end
+
+    # True while this is a page of earlier messages, not the latest.
+    def earlier_page? = anchor.present?
+
+    private
+
+    def shown = @shown ||= found.first(PER_PAGE).reverse
+
+    # One message more than a page, to know whether there are earlier ones.
+    def found
+      @found ||= if @conversation
+        page.includes(lesson_link: %i[lesson recurring_series]).order(created_at: :desc, id: :desc).limit(PER_PAGE + 1).to_a
+      else
+        []
+      end
+    end
+
+    def page
+      return @conversation.messages unless anchor
+
+      @conversation.messages.where("(messages.created_at, messages.id) < (?, ?)", anchor.created_at, anchor.id)
+    end
+
+    # The message `before` names, when it is one of this chat's.
+    def anchor
+      return @anchor if defined?(@anchor)
+
+      @anchor = (@conversation.messages.find_by(id: @before) if @conversation && uuid?(@before))
+    end
+
+    def uuid?(value) = value.to_s.match?(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/)
+
+    # The person's last message, if the coach has read it.
+    def seen_message_id
+      read_at = @conversation&.coach_read_at
+      return nil unless read_at
+
+      last_id, sent_at = @conversation.messages.where(sent_by: "student").order(created_at: :desc, id: :desc).pick(:id, :created_at)
+      last_id if sent_at && sent_at <= read_at
+    end
+  end
+end

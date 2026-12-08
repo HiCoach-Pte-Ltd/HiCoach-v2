@@ -1,0 +1,164 @@
+<%# The student's chat with a coach, hicoach.app/chat/daniel-reyes (spec, "Chat, 8 Dec 2026"). %>
+<% name = @coach.user.name %>
+<% first = Copy.first_name(name) %>
+<% content_for :title, "Chat with #{name} · HiCoach" %>
+
+<section class="web-card web-chat">
+  <div class="web-coach web-chat-head">
+    <% if (photo = @coach.photo_link) %>
+      <img class="web-avatar" src="<%= photo %>" alt="" referrerpolicy="no-referrer">
+    <% else %>
+      <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= name.first %></span>
+    <% end %>
+    <div class="web-chat-who">
+      <h1 class="web-coach-name"><%= name %></h1>
+      <% if (line = Chat::ResponseTime.new(@coach).line) %>
+        <p class="web-hint"><%= line %></p>
+      <% end %>
+    </div>
+  </div>
+
+  <% if current_user.nil? %>
+    <p class="web-intro">Ask <%= first %> a question, or message about a lesson.</p>
+    <%= render "web/shared/sign_in", heading: "Sign in to message #{first}", return_to: page_path %>
+  <% elsif !person? %>
+    <p class="web-intro">This is where students message you. You read and answer in the HiCoach coach app, under Messages.</p>
+  <% else %>
+    <% if flash[:chat_notice] %>
+      <p class="web-notice" role="status"><%= flash[:chat_notice] %></p>
+    <% end %>
+
+    <%= render "web/chats/messages", chat: @chat %>
+
+    <% error = @error || flash[:chat_error] %>
+    <% if error %>
+      <p class="web-error" role="alert"><%= error %></p>
+    <% end %>
+
+    <% if @chat.blocked == "by_you" %>
+      <div class="web-chat-blocked">
+        <p>You blocked <%= first %>. Neither of you can send messages here.</p>
+        <%= form_with url: "#{page_path}/block", method: :delete do %>
+          <button type="submit" class="web-link-button">Unblock</button>
+        <% end %>
+      </div>
+    <% elsif @chat.blocked %>
+      <div class="web-chat-blocked"><p>You can't send messages in this chat.</p></div>
+    <% else %>
+      <%= form_with url: "#{page_path}/messages", method: :post, class: "web-chat-box" do %>
+        <label class="web-chat-write">
+          <span class="web-label">Message <%= first %></span>
+          <textarea name="text" rows="2" maxlength="<%= Message::MAX_LENGTH %>" required><%= @typed %></textarea>
+        </label>
+        <button type="submit" class="web-button">Send</button>
+      <% end %>
+      <% if (whatsapp = @chat.whatsapp_url) %>
+        <p class="web-hint web-center web-chat-whatsapp">
+          Chat here is for messages.
+          <a href="<%= whatsapp %>" target="_blank" rel="noopener noreferrer">Send a photo or video on WhatsApp</a>
+        </p>
+      <% end %>
+    <% end %>
+
+    <% if @chat.conversation %>
+      <details class="web-chat-more">
+        <summary>Report or block</summary>
+        <%= form_with url: "#{page_path}/report", method: :post, class: "web-form" do %>
+          <label class="web-field">
+            <span class="web-label">Report this chat: what happened?</span>
+            <textarea name="reason" rows="3" maxlength="<%= ChatReport::REASON_MAX %>" required></textarea>
+            <span class="web-hint">HiCoach reads the chat and what you write here. <%= first %> isn't told.</span>
+          </label>
+          <button type="submit" class="web-button web-button-secondary">Send to HiCoach</button>
+        <% end %>
+        <% if @chat.blocked != "by_you" %>
+          <%= form_with url: "#{page_path}/block", method: :post, class: "web-form" do %>
+            <p class="web-hint">Blocking stops both of you from sending messages in this chat until you unblock. Lessons already booked stay as they are.</p>
+            <button type="submit" class="web-button web-button-danger">Block <%= first %></button>
+          <% end %>
+        <% end %>
+      </details>
+    <% end %>
+  <% end %>
+</section>
+
+<% if person? && @chat && !@chat.earlier_page? %>
+<script>
+  (function () {
+    var box = document.getElementById("chat-messages");
+    if (!box || !window.fetch) return;
+    var path = "<%= j page_path %>";
+    var token = document.querySelector('meta[name="csrf-token"]');
+    var busy = false, again = false, live = false, wait = 2000;
+
+    function toEnd() {
+      var end = document.getElementById("chat-end");
+      if (end && end.scrollIntoView) end.scrollIntoView(false);
+    }
+    toEnd();
+
+    // Asks for the messages again and swaps them in; what is being typed stays.
+    function refresh() {
+      if (document.hidden || busy) { again = true; return; }
+      busy = true; again = false;
+      fetch(path + "/messages", { credentials: "same-origin", headers: { "Accept": "text/html" } })
+        .then(function (r) {
+          // Sent back to the page: signed out since. The page then shows the sign-in.
+          if (r.redirected) window.location.reload();
+          if (!r.ok || r.redirected) throw new Error();
+          return r.text();
+        })
+        .then(function (html) {
+          var holder = document.createElement("div");
+          holder.innerHTML = html;
+          var fresh = holder.firstElementChild;
+          if (!fresh || fresh.id !== "chat-messages") return;
+          // Blocked or unblocked: the box to write in changes too.
+          if (fresh.getAttribute("data-blocked") !== box.getAttribute("data-blocked")) { window.location.reload(); return; }
+          var grew = fresh.getAttribute("data-last") !== box.getAttribute("data-last");
+          box.parentNode.replaceChild(fresh, box);
+          box = fresh;
+          if (grew) toEnd();
+        })
+        .catch(function () {})
+        .then(function () { busy = false; if (again && !document.hidden) refresh(); });
+    }
+
+    // The live connection says when something changed, never what: the page then asks again.
+    function connect() {
+      if (!window.WebSocket || !token) return;
+      fetch(path + "/live_ticket", { method: "POST", credentials: "same-origin",
+                                     headers: { "X-CSRF-Token": token.content, "Accept": "application/json" } })
+        .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+        .then(function (j) {
+          var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
+          var socket = new WebSocket(scheme + window.location.host + "/cable?ticket=" + encodeURIComponent(j.ticket),
+                                     ["actioncable-v1-json"]);
+          var chat = JSON.stringify({ channel: "ChatChannel", id: j.id });
+          socket.onmessage = function (e) {
+            var m;
+            try { m = JSON.parse(e.data); } catch (x) { return; }
+            if (m.type === "welcome") {
+              socket.send(JSON.stringify({ command: "subscribe", identifier: chat }));
+            } else if (m.type === "confirm_subscription") {
+              live = true; wait = 2000; refresh();
+            } else if (!m.type && m.message && !(m.message.event === "read" && m.message.by === "student")) {
+              refresh();
+            }
+          };
+          socket.onclose = function () { live = false; later(); };
+        })
+        .catch(later);
+    }
+    function later() {
+      setTimeout(connect, wait);
+      wait = Math.min(wait * 2, 30000);
+    }
+    connect();
+
+    // Without the live connection the page still asks now and then, and whenever it is looked at again.
+    setInterval(function () { if (!live) refresh(); }, 20000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
+  })();
+</script>
+<% end %>
