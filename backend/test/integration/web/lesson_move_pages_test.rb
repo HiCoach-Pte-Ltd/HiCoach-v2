@@ -25,7 +25,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
   test "the move page lists Daniel's free times to tick" do
     at_sample_time do
       sign_in_as_lisa
-      get "#{page}/move"
+      get "#{page}/move", params: { scope: "this_lesson" }
       assert_response :ok
       assert_includes response.body, "Move Sat 19 Dec, 11:00 am"
       assert_includes response.body, "Pick one or more times that suit you. Daniel accepts one of them, or declines."
@@ -44,7 +44,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
     coach.update!(reschedule_times_limit: 1)
     at_sample_time do
       sign_in_as_lisa
-      get "#{page}/move"
+      get "#{page}/move", params: { scope: "this_lesson" }
       assert_includes response.body, "Pick a time that suits you. Daniel accepts it, or declines."
       assert_includes response.body, %(type="radio" name="times[]")
     end
@@ -113,6 +113,100 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to page
       post "#{page}/move", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
       assert_redirected_to page
+      assert_equal 0, RescheduleRequest.where(lesson: lesson).count
+    end
+  end
+
+  test "a weekly lesson first asks what to move, then for a period until when" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{page}/move"
+      assert_response :ok
+      assert_includes response.body, "What do you want to move?"
+      assert_includes response.body, %(href="#{page}/move?scope=this_lesson">This lesson only)
+      assert_includes response.body, %(href="#{page}/move?scope=until">Until a date)
+      assert_includes response.body, %(href="#{page}/move?scope=all_later">This and all later lessons)
+      assert_includes response.body, "The weekly lesson stays on Saturdays at 11:00 am."
+      assert_not_includes response.body, "Ask Daniel"
+
+      get "#{page}/move", params: { scope: "until" }
+      assert_includes response.body, "Until when?"
+      assert_includes response.body, "The lessons from Sat 19 Dec to the date you pick move. After it they go back to Saturdays at 11:00 am."
+      assert_includes response.body, %(<option value="2026-12-26">Sat 26 Dec</option>)
+      assert_includes response.body, %(<option value="2027-01-02">Sat 2 Jan</option>)
+      # A date that isn't one of the series' weeks asks again.
+      get "#{page}/move", params: { scope: "until", until_on: "2027-01-03" }
+      assert_includes response.body, "Until when?"
+    end
+  end
+
+  test "a one-off lesson goes straight to the times" do
+    at_sample_time do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+      one_off = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-18 07:00"), ends_at: t("2026-12-18 08:00"))
+      get "/home/lessons/#{one_off.id}/move", params: { scope: "all_later" }
+      assert_response :ok
+      assert_includes response.body, "Move Fri 18 Dec, 7:00 am"
+      assert_includes response.body, %(type="checkbox" name="times[]")
+    end
+  end
+
+  test "moving this and all later lessons: one time to pick, naming the weeks it leaves out" do
+    at_sample_time do
+      # Someone else has Sun 3 Jan 9:00 am, so that week has no lesson at the new time.
+      create_confirmed(learner: :alex, starts_at: t("2027-01-03 09:00"), ends_at: t("2027-01-03 10:00"))
+      sign_in_as_lisa
+      get "#{page}/move", params: { scope: "all_later" }
+      assert_response :ok
+      assert_includes response.body, "Move every lesson from Sat 19 Dec"
+      assert_includes response.body, "Pick the new time for Sat 19 Dec&#39;s lesson: the later ones move with it. Daniel accepts it, or declines."
+      assert_includes response.body, "Until Daniel accepts, the lessons stay on Saturdays at 11:00 am. Moving a lesson is free."
+      assert_includes response.body, %(type="radio" name="times[]" value="2026-12-20T09:00:00+08:00")
+      assert_match(/No lesson on (Sun 27 Dec and )?Sun 3 Jan: Daniel isn&#39;t free then\./, response.body)
+      # Only the days within 6 days of the usual one.
+      assert_not_includes response.body, %(value="2026-12-27)
+
+      post "#{page}/move", params: { scope: "all_later", times: [ "2026-12-20T09:00:00+08:00" ] }
+      assert_redirected_to page
+      follow_redirect!
+      request = RescheduleRequest.find_by!(lesson: lesson, requested_by: users(:lisa))
+      assert_equal [ "all_later", "waiting", t("2026-12-20 09:00") ], [ request.scope, request.status, request.new_starts_at ]
+      assert_includes request.reschedule_request_weeks.map { [ _1.usual_starts_at, _1.choice ] }, [ t("2027-01-02 11:00"), "skip" ]
+      assert_includes response.body, "You asked to change the weekly lesson"
+      assert_includes response.body, "From Sat 19 Dec, every Sun at 9:00 am."
+      assert_includes response.body, "No lesson in the week of Sat 2 Jan: Daniel isn&#39;t free at the new time."
+      assert_includes response.body, "Take back request"
+    end
+  end
+
+  test "moving the lessons until a date" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{page}/move", params: { scope: "until", until_on: "2027-01-02" }
+      assert_includes response.body, "Move the lessons from Sat 19 Dec to Sat 2 Jan"
+      assert_includes response.body, "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am."
+      assert_includes response.body, %(name="until_on" value="2027-01-02")
+
+      post "#{page}/move", params: { scope: "until", until_on: "2027-01-02", times: [ "2026-12-20T09:00:00+08:00" ] }
+      follow_redirect!
+      request = RescheduleRequest.find_by!(lesson: lesson, requested_by: users(:lisa))
+      assert_equal [ "until", Date.new(2027, 1, 2) ], [ request.scope, request.until_on ]
+      assert_includes response.body, "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am. The first new time is Sun 20 Dec, 9:00 am."
+
+      Reschedules::Answer.new(request, by: users(:daniel), accept: true, now: Time.current).call
+      assert_equal [ t("2026-12-20 09:00"), t("2027-01-03 09:00") ], [ lesson.reload.starts_at, lessons(:chloe_jan_2).reload.starts_at ]
+    end
+  end
+
+  test "a time that isn't free for a weekly change goes back to the same picker" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{page}/move", params: { scope: "all_later", times: [ "2026-12-13T08:00:00+08:00" ] }
+      assert_redirected_to "#{page}/move?scope=all_later"
+      post "#{page}/move", params: { scope: "until", until_on: "2027-01-02", times: [ "2026-12-20T09:00:00+08:00", "2026-12-20T10:00:00+08:00" ] }
+      assert_redirected_to page
+      follow_redirect!
+      assert_includes response.body, "A change to a series offers one new time. To offer several, move this lesson only."
       assert_equal 0, RescheduleRequest.where(lesson: lesson).count
     end
   end

@@ -77,26 +77,10 @@ module Student
       return "Pick the time that suits you, or decline." if several?
       return "New time: #{Copy.day_time(@request.new_starts_at)}." unless series_change?
 
-      from_on = @lesson.series_usual_starts_at.in_time_zone.to_date
-      if @request.scope == "all_later"
-        Coach::RescheduleLines.all_later(from_on, @request.new_starts_at)
-      else
-        series = @lesson.recurring_series
-        back = Series::Occurrences.new(series).pattern_start((@request.until_on + 7).in_time_zone + series.start_minute.minutes)
-        "#{Coach::RescheduleLines.period(from_on, @request.until_on, back)} The first new time is #{Copy.day_time(@request.new_starts_at)}."
-      end
+      ChangeLines.change(@request)
     end
 
-    # The weeks the coach isn't free at the new time: left out, or given another time.
-    def week_lines
-      @request.reschedule_request_weeks.sort_by(&:usual_starts_at).map do |week|
-        if week.choice == "move"
-          "The lesson of the week of #{Copy.day(week.usual_starts_at)} is at #{Copy.day_time(week.new_starts_at)} instead."
-        else
-          "No lesson in the week of #{Copy.day(week.usual_starts_at)}: #{coach_first_name} isn't free at the new time."
-        end
-      end
-    end
+    def week_lines = ChangeLines.weeks(@request)
 
     def stays_line
       "If you don't answer by #{Copy.day_time(@request.answer_by)}, the lesson stays at #{Copy.day_time(@lesson.starts_at)}."
