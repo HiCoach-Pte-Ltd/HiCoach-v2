@@ -1,0 +1,75 @@
+<% content_for :title, "Chats" %>
+<h1 class="admin-title">Chats</h1>
+
+<nav class="admin-tabs" aria-label="Chat lists">
+  <%= link_to admin_chats_path(view: "not_answering"), class: ("is-current" if @view == "not_answering") do %>
+    Not answering <span class="admin-count"><%= @not_answering_count %></span>
+  <% end %>
+  <%= link_to "Reported", admin_chats_path(view: "reported"), class: ("is-current" if @view == "reported") %>
+  <%= link_to "All chats", admin_chats_path(view: "all"), class: ("is-current" if @view == "all") %>
+</nav>
+
+<% case @view %>
+<% when "not_answering" %>
+  <p class="admin-hint">A student's message with no reply from the coach for 24 hours or more. Students don't see this list.
+    A HiCoach message doesn't take a chat off it; the coach's reply does.</p>
+  <% if @chats.empty? %>
+    <p class="admin-empty">Every student has had a reply within 24 hours.</p>
+  <% else %>
+    <table class="admin-table">
+      <thead><tr><th>Chat</th><th>Waiting since</th><th>Waiting</th></tr></thead>
+      <tbody>
+        <% @chats.each do |chat| %>
+          <tr>
+            <td><%= link_to admin_chat_path(chat), class: "admin-row-link" do %><%= render "people", chat: chat %><% end %></td>
+            <td><%= sg_time(chat.waiting_since) %></td>
+            <td><%= distance_of_time_in_words(chat.waiting_since, @now) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+<% when "reported" %>
+  <p class="admin-hint">Someone in the chat pressed "Report". Newest first.</p>
+  <% if @reports.empty? %>
+    <p class="admin-empty">No chat has been reported.</p>
+  <% else %>
+    <table class="admin-table">
+      <thead><tr><th>Chat</th><th>Reported by</th><th>Reason</th><th>When</th></tr></thead>
+      <tbody>
+        <% @reports.each do |report| %>
+          <tr>
+            <td><%= link_to admin_chat_path(report.conversation), class: "admin-row-link" do %><%= render "people", chat: report.conversation %><% end %></td>
+            <td><%= report.reporter.name %> <span class="admin-muted"><%= report.reported_by %></span></td>
+            <td class="admin-text"><%= report.reason %></td>
+            <td><%= sg_time(report.created_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+<% else %>
+  <%= form_with url: admin_chats_path, method: :get, class: "admin-inline-form" do %>
+    <%= hidden_field_tag :view, "all" %>
+    <label class="admin-field">
+      <span class="admin-label">Find a coach or student</span>
+      <input type="search" name="q" value="<%= @query %>" placeholder="Name or email">
+    </label>
+    <button type="submit" class="admin-button admin-button-secondary">Search</button>
+  <% end %>
+  <% if @chats.empty? %>
+    <p class="admin-empty"><%= @query.empty? ? "No chats yet." : "No chat matches “#{@query}”." %></p>
+  <% else %>
+    <table class="admin-table">
+      <thead><tr><th>Chat</th><th>Last message</th></tr></thead>
+      <tbody>
+        <% @chats.each do |chat| %>
+          <tr>
+            <td><%= link_to admin_chat_path(chat), class: "admin-row-link" do %><%= render "people", chat: chat %><% end %></td>
+            <td><%= sg_time(chat.last_message_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+<% end %>
