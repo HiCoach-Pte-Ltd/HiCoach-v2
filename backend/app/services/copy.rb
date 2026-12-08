@@ -144,6 +144,14 @@ module Copy
       "Move or cancel that week's lesson first."
   end
 
+  # The refusal for a weekly lesson or class at a time a weekly class has (held_by_class), named by
+  # the class and its weekday: "Your weekly class Beginners' clinic has this time every Wednesday.
+  # Another weekly lesson or class can't take it."
+  def self.held_by_class(class_series)
+    "Your weekly class #{class_series.shown_title} has this time every #{class_series.weekday_name}. " \
+      "Another weekly lesson or class can't take it."
+  end
+
   # The refusal (reschedule_waiting) while a change to a series waits for an answer: "A change to
   # Chloe's series is already waiting for an answer."
   def self.series_change_waiting(series)

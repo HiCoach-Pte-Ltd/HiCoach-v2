@@ -14,8 +14,9 @@ module Requests
   #     moved onto it for a period or for one week (a confirmed move; a move still waiting holds
   #     nothing), is skipped the same way, and its date is in skipped_dates too (spec, 7 Dec 2026).
   # Refused when the series isn't waiting (a second call changes nothing), at or after its first
-  # lesson's answer deadline, or when another active series holds the time for good (the two weekly
-  # times still meet once every series is back in its weekly pattern).
+  # lesson's answer deadline, when another active series holds the time for good (the two weekly
+  # times still meet once every series is back in its weekly pattern), or when a weekly group class
+  # has a class at any of its weeks to come (held_by_class; spec, "Weekly classes", 8 Dec 2026).
   #
   # from_link: the student confirms a series lesson link (LessonLinks::Confirm), which runs the same
   # steps: the series must be waiting for the student, there is no answer deadline (the link closes
@@ -35,6 +36,7 @@ module Requests
       CoachLock.with(@coach) do
         @series.reload
         refuse_unless_waiting!
+        refuse_if_weekly_class!
         held = held_weeks!
 
         @series.update!(status: "active")
@@ -65,6 +67,12 @@ module Requests
 
     def occurrences
       Series::Occurrences.new(@series)
+    end
+
+    # A weekly class at any week of the series still to come refuses it outright, naming the class.
+    def refuse_if_weekly_class!
+      class_series = Series::Clash.weekly_class(@coach, occurrences, from: @now)
+      raise Refused.new("held_by_class", Copy.held_by_class(class_series)) if class_series
     end
 
     # A period or a moved week can put a week up to this many days after its usual date, so the weekly

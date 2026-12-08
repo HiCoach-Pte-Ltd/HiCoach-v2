@@ -128,6 +128,72 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
     assert_not held?("2027-03-03 08:00", "2027-03-03 09:30"), "before its first class"
   end
 
+  # Nothing else weekly can be set or accepted where a weekly class is (spec, 8 Dec 2026).
+  HELD_BY_CLASS = "Your weekly class Beginners' clinic has this time every Wednesday. Another weekly lesson or class can't take it.".freeze
+
+  # A weekly lesson request like Sarah Koh's (Wednesdays 7:00 pm from 16 Dec), asked for just now.
+  def weekly_request(**attributes)
+    recurring_series(:sarah_koh_wednesdays).dup.tap do |series|
+      series.update!({ learner: learners(:marcus), payer: users(:marcus), status: "waiting_for_coach", created_at: now }.merge(attributes))
+    end
+  end
+
+  test "a weekly lesson request can't be accepted at a weekly class's time: refused, naming the class" do
+    make_weekly(starts_at: "2026-12-16T19:00:00+08:00", duration_minutes: 60)
+    assert_equal "declined", recurring_series(:sarah_koh_wednesdays).reload.status, "the request waiting when the class was made"
+
+    later = weekly_request
+    error = assert_raises(Requests::Refused) { Requests::AcceptSeries.new(coach, later, now: now).call }
+    assert_equal [ "held_by_class", 409, HELD_BY_CLASS ], [ error.code, error.http_status, error.message ]
+    assert_equal [ "waiting_for_coach", 0 ], [ later.reload.status, later.lessons.count ]
+  end
+
+  test "a weekly lesson request is refused too when the class starts later, and accepted at another time" do
+    make_weekly(starts_at: "2027-03-10T19:30:00+08:00", duration_minutes: 60)
+    error = assert_raises(Requests::Refused) { Requests::AcceptSeries.new(coach, weekly_request, now: now).call }
+    assert_equal "held_by_class", error.code
+
+    other_time = weekly_request(start_minute: 17 * 60)
+    assert_equal "active", Requests::AcceptSeries.new(coach, other_time, now: now).call.series.status
+  end
+
+  test "a second weekly class can't be made where a weekly class is; a one-off class there is just taken" do
+    make_weekly
+    [ "2026-12-16T08:00:00+08:00", "2026-12-23T09:00:00+08:00", "2027-03-10T07:00:00+08:00" ].each do |starts_at|
+      error = assert_raises(Requests::Refused) { make_weekly(starts_at: starts_at, title: "Advanced") }
+      assert_equal [ "held_by_class", HELD_BY_CLASS ], [ error.code, error.message ]
+    end
+    assert_equal "time_taken", assert_raises(Requests::Refused) { make_weekly(starts_at: "2026-12-23T09:00:00+08:00", repeats: false) }.code
+    assert_equal 1, GroupClassSeries.count
+  end
+
+  test "a weekly class that ends leaves its time to another weekly class afterwards" do
+    make_weekly(ends_on: "2026-12-30")
+    assert_equal "held_by_class", assert_raises(Requests::Refused) { make_weekly(starts_at: "2026-12-30T08:00:00+08:00") }.code
+    assert_equal t("2027-01-06 08:00"), make_weekly(starts_at: "2027-01-06T08:00:00+08:00").starts_at
+  end
+
+  # Chloe's Saturdays 11:00 am to Sundays 9:00 am, where a weekly class runs from Sun 20 Dec.
+  test "a weekly lesson can't be moved for good onto a weekly class's time" do
+    make_weekly(starts_at: "2026-12-20T09:00:00+08:00", duration_minutes: 60)
+    error = assert_raises(Requests::Refused) do
+      Reschedules::Propose.new(coach, lessons(:chloe_today), starts_at: t("2026-12-13 09:00"), scope: "all_later", until_on: nil,
+                                                             weeks: [], now: now).call
+    end
+    assert_equal "slot_not_offered", error.code
+  end
+
+  test "a change to a weekly lesson is refused when a weekly class has come to have its new time" do
+    lesson = lessons(:chloe_today)
+    request = Reschedules::Propose.new(coach, lesson, starts_at: t("2026-12-13 09:00"), scope: "all_later", until_on: nil, weeks: [],
+                                                      now: now).call
+    make_weekly(starts_at: "2026-12-20T09:00:00+08:00", duration_minutes: 60, title: "Sunday clinic")
+    error = assert_raises(Requests::Refused) { Reschedules::Answer.new(request, by: lesson.payer, accept: true, now: now).call }
+    assert_equal [ "held_by_class", "Your weekly class Sunday clinic has this time every Sunday. Another weekly lesson or class can't take it." ],
+                 [ error.code, error.message ]
+    assert_equal [ t("2026-12-12 11:00"), "waiting" ], [ lesson.reload.starts_at, request.reload.status ]
+  end
+
   test "the daily job makes the next week with every member in it, once, and skips a holiday week" do
     series = make_weekly.group_class_series
     GroupClassMember.create!(group_class_series: series, learner: learners(:chloe), payer: users(:lisa))

@@ -18,9 +18,38 @@ module GroupClasses
       Checker.new(series.includes(:sport).order(:created_at, :id).to_a)
     end
 
+    # Days past today (or a class's first date) by which every weekly class has reached a week not
+    # made yet, whose time it holds whatever happened to the weeks made (4 weeks ahead).
+    CHECK_DAYS = 35
+
     class Checker
       def initialize(series_list)
         @series = series_list
+      end
+
+      def any? = @series.any?
+
+      # The date to check weekly times up to, from that date: far enough to meet every weekly class
+      # if they ever meet, the ones that haven't started too.
+      def check_until(from_date)
+        ([ from_date ] + @series.map(&:starts_on)).max + CHECK_DAYS
+      end
+
+      # The weekly class that has a class at the time: a week made and still open, or its hold on a
+      # week not made yet. A week that was skipped or cancelled has none. Nothing else weekly can be
+      # set at such a time (spec, "Weekly classes", 8 Dec 2026).
+      def class_at(starts_at, ends_at)
+        made = made_weeks.find { |_, from, to| Overlap.overlaps?(from, to, starts_at, ends_at) }
+        made ? @series.find { _1.id == made.first } : holder(starts_at, ends_at)
+      end
+
+      # The first of these weekly times (each a start, `length` long) a weekly class has, or nil.
+      def class_at_any(starts, length)
+        starts.each do |starts_at|
+          found = class_at(starts_at, starts_at + length)
+          return found if found
+        end
+        nil
       end
 
       def holder(starts_at, ends_at)
@@ -35,6 +64,18 @@ module GroupClasses
             Overlap.overlaps?(from, from + series.duration_minutes.minutes, starts_at, ends_at)
           end
         end
+      end
+
+      private
+
+      # [series id, starts_at, ends_at] of the open weeks made, read once.
+      def made_weeks
+        @made_weeks ||=
+          if @series.empty?
+            []
+          else
+            GroupClass.where(group_class_series_id: @series.map(&:id), status: "open").pluck(:group_class_series_id, :starts_at, :ends_at)
+          end
       end
     end
   end

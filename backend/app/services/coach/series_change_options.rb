@@ -91,7 +91,7 @@ module Coach
     end
 
     # The day's slots within a week of this week's usual start; a free one another series holds in a
-    # later week is that series'.
+    # later week is that series', and one a weekly group class has in a later week is that class's.
     def day_slots(date)
       result = super
       slots = result[:slots].filter_map do |slot|
@@ -100,7 +100,10 @@ module Coach
         next slot unless slot[:state] == "free"
 
         holder = taken_weeks.held_by(offset)
-        holder ? slot.merge(state: "series", learner_name: holder.learner.name) : slot.merge(offset: offset)
+        next slot.merge(state: "series", learner_name: holder.learner.name) if holder
+
+        class_series = taken_weeks.weekly_class_at(offset)
+        class_series ? slot.merge(state: "lesson", learner_name: class_series.shown_title) : slot.merge(offset: offset)
       end
       result.merge(slots: slots)
     end

@@ -33,6 +33,15 @@ module Series
       assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 2) ], taken
     end
 
+    test "a group class with a student in it takes the week; an empty one-off class doesn't" do
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-20 09:00"),
+                                       ends_at: t("2026-12-20 10:00"), location_name: "Kallang Tennis Centre", capacity: 4,
+                                       min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+      assert_empty taken
+      GroupClassPlace.create!(group_class: group_class, learner: learners(:marcus), payer: users(:marcus))
+      assert_equal [ Date.new(2026, 12, 19) ], taken
+    end
+
     test "a time that only touches the new time does not take it" do
       create_confirmed(learner: :marcus, starts_at: t("2026-12-20 08:00"), ends_at: t("2026-12-20 09:00"))
       assert_empty taken

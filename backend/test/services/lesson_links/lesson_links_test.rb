@@ -52,6 +52,29 @@ module LessonLinks
       assert_equal "on_holiday", check(starts_at: "2026-12-24T09:00:00+08:00")[:refusal][:code]
     end
 
+    # A 90-minute class every Wednesday at 8:00 am.
+    def weekly_class(**overrides)
+      form = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, repeats: true, location_name: "Kallang Tennis Centre",
+               capacity: 2, min_students: 2, title: "Beginners' clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+      GroupClasses::Create.new(coach, ActionController::Parameters.new(form.merge(overrides)), now: now).call
+    end
+
+    test "a weekly lesson can't be set where a weekly class is, in any week: refused, naming the class" do
+      weekly_class
+      held = check(starts_at: "2026-12-23T09:00:00+08:00", repeats: true)[:refusal]   # shares 9:00 to 9:30 am
+      assert_equal [ "held_by_class", "Your weekly class Beginners' clinic has this time every Wednesday. Another weekly lesson or class can't take it." ], held.values_at(:code, :message)
+      assert_no_difference -> { LessonLink.count } do
+        assert_equal "held_by_class", refusal_code { create(starts_at: "2026-12-23T09:00:00+08:00", repeats: true) }
+      end
+      assert_equal "time_taken", check(starts_at: "2026-12-23T09:00:00+08:00")[:refusal][:code]   # one lesson there: just taken
+    end
+
+    test "a weekly class that hasn't started yet stops a weekly lesson; one that ends leaves its time afterwards" do
+      weekly_class(starts_at: "2027-03-10T08:00:00+08:00", ends_on: "2027-03-31")
+      assert_equal "held_by_class", check(repeats: true)[:refusal][:code]   # Wednesdays 8:00 am from 16 Dec meet it in March
+      assert_nil check(starts_at: "2027-04-07T08:00:00+08:00", repeats: true)[:refusal]
+    end
+
     test "a series: a later week that is taken is skipped, and said so" do
       result = check(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
       assert_nil result[:refusal]
