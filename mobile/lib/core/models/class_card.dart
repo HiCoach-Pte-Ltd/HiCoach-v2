@@ -12,6 +12,7 @@ class ClassCard {
     required this.capacity,
     required this.joined,
     required this.joinedLine,
+    this.weekly = false,
   });
 
   final String id;
@@ -31,9 +32,13 @@ class ClassCard {
   /// "2 of 4 joined".
   final String joinedLine;
 
-  /// The class holds the coach's time once a student has joined; until then
-  /// other students can still book it.
-  bool get held => joined > 0;
+  /// One week of a class that repeats every week.
+  final bool weekly;
+
+  /// A weekly class holds the coach's time from the day it is made. A one-off
+  /// class holds it once a student has joined; until then other students can
+  /// still book the time.
+  bool get held => weekly || joined > 0;
 
   Duration get duration => endsAt.difference(startsAt);
 
@@ -46,6 +51,8 @@ class ClassCard {
     capacity: jsonInt(j, 'capacity'),
     joined: jsonInt(j, 'joined'),
     joinedLine: jsonString(j, 'joined_line'),
+    // Not sent by a server from before weekly classes.
+    weekly: j['weekly'] == true,
   );
 
   /// The cards under [key]; none from a server that does not send them yet.

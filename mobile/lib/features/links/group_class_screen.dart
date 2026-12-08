@@ -179,6 +179,8 @@ class _Body extends StatelessWidget {
                   icon: Icons.schedule,
                   text: _range(details.startsAt, details.endsAt),
                 ),
+                if (details.repeatsLine != null)
+                  _Fact(icon: Icons.repeat, text: details.repeatsLine!),
                 _Fact(icon: Icons.place_outlined, text: details.locationName),
               ],
             ),
@@ -210,8 +212,11 @@ class _Body extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Each student pays the rate for how many have joined when '
-                  'the class starts.',
+                  details.repeatsLine != null
+                      ? 'Each week, a student pays the rate for how many are '
+                            "in that week's class when it starts."
+                      : 'Each student pays the rate for how many have joined '
+                            'when the class starts.',
                   style: HiCoachText.caption.copyWith(color: c.grey),
                 ),
               ],

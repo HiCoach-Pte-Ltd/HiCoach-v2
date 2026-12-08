@@ -27,6 +27,14 @@ Map<String, dynamic> classExample({String? status}) {
   return j;
 }
 
+/// The example as one week of a class that repeats every Wednesday.
+Map<String, dynamic> weeklyExample() {
+  final j = classExample();
+  (j['group_class'] as Map<String, dynamic>)['repeats_line'] =
+      'Every Wednesday';
+  return j;
+}
+
 /// What the form starts with after the coach's last class: 2 to 4 students.
 const lastClass = {
   'sport_id': 's1',
@@ -112,6 +120,16 @@ void main() {
       4: 5500,
     });
     expect(ClassDefaults.fromJson(noClassYet).capacity, isNull);
+    expect(details.repeatsLine, isNull);
+  });
+
+  test('a week of a weekly class says when it repeats', () {
+    final details = GroupClassDetails.fromJson(weeklyExample());
+    expect(details.repeatsLine, 'Every Wednesday');
+    // A server from before weekly classes does not send the line.
+    final old = classExample();
+    (old['group_class'] as Map<String, dynamic>).remove('repeats_line');
+    expect(GroupClassDetails.fromJson(old).repeatsLine, isNull);
   });
 
   group('New lesson, Group class', () {
@@ -264,6 +282,64 @@ void main() {
       ]);
     });
 
+    testPhone('a weekly class repeats until stopped, or to an end date', (
+      t,
+    ) async {
+      final app = await openClassForm(t, classApp());
+      Map<String, dynamic> lastCheck() =>
+          app.requestsTo('GET', '$classesPath/check').last.queryParameters;
+      expect(find.text('Off: one class.'), findsOneWidget);
+      expect(
+        find.textContaining('Other students can still book this time'),
+        findsOneWidget,
+      );
+
+      await tapText(t, 'Repeats');
+      expect(
+        find.text('Every week on Sundays, from Sun 13 Dec.'),
+        findsOneWidget,
+      );
+      expect(find.text('First class'), findsOneWidget);
+      expect(
+        find.text('The class runs every week until you stop it.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('This time is held for the class every week'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining("that week's class is cancelled"),
+        findsOneWidget,
+      );
+      expect(lastCheck(), {
+        'starts_at': '2026-12-13T09:00:00+08:00',
+        'duration_minutes': '60',
+        'repeats': 'true',
+      });
+
+      // The end date starts 12 weeks after the first class.
+      await tapText(t, 'No end date');
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+      expect(find.text('Sun 7 Mar 2027'), findsOneWidget);
+      expect(lastCheck()['ends_on'], '2027-03-07');
+
+      await tapText(t, 'Remove the end date');
+      expect(find.text('No end date'), findsOneWidget);
+      expect(lastCheck().containsKey('ends_on'), isFalse);
+
+      await tapText(t, 'No end date');
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      final body = sentBody(app, 'POST', classesPath);
+      expect(body['repeats'], isTrue);
+      expect(body['ends_on'], '2027-03-07');
+      expect(body['starts_at'], '2026-12-13T09:00:00+08:00');
+    });
+
     testPhone('a time the coach cannot use shows why', (t) async {
       await openClassForm(
         t,
@@ -310,6 +386,20 @@ void main() {
       await t.tap(find.text('Copy'));
       await t.pumpAndSettle();
       expect(sharing.copied, ['https://hicoach.app/g/K7QM4-XP2RD']);
+    });
+
+    testPhone('a week of a weekly class says when it repeats', (t) async {
+      await open(
+        t,
+        classApp(details: weeklyExample()),
+        Routes.groupClass(classId),
+      );
+      expect(find.text('Wed 16 Dec, 8:00 am to 9:30 am'), findsOneWidget);
+      expect(find.text('Every Wednesday'), findsOneWidget);
+      expect(
+        find.textContaining("in that week's class when it starts"),
+        findsOneWidget,
+      );
     });
 
     testPhone('a class whose time was booked first has no link to share', (

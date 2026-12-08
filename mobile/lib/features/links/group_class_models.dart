@@ -101,6 +101,7 @@ class GroupClassDetails {
     required this.lines,
     required this.rates,
     required this.share,
+    this.repeatsLine,
   });
 
   final String id;
@@ -131,6 +132,10 @@ class GroupClassDetails {
   /// The class link and its ready-made message.
   final LinkShare share;
 
+  /// "Every Wednesday" for one week of a weekly class (with "until Wed 31
+  /// Mar 2027" when it has an end date); null for a one-off class.
+  final String? repeatsLine;
+
   bool get open => status == 'open';
 
   factory GroupClassDetails.fromJson(Map<String, dynamic> body) {
@@ -149,6 +154,10 @@ class GroupClassDetails {
       lines: jsonStrings(j, 'lines'),
       rates: jsonList(j, 'rates', ClassRate.fromJson),
       share: LinkShare.fromJson(jsonMap(j, 'link')),
+      // Not sent by a server from before weekly classes.
+      repeatsLine: j.containsKey('repeats_line')
+          ? _text(j, 'repeats_line')
+          : null,
     );
   }
 }

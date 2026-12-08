@@ -13,6 +13,23 @@ String sgStartsAt(DateTime day, int minutes) {
       'T${two(minutes ~/ 60)}:${two(minutes % 60)}:00+08:00';
 }
 
+/// "2026-12-16" for a Singapore date.
+String sgDateIso(DateTime day) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${day.year}-${two(day.month)}-${two(day.day)}';
+}
+
+/// "Mondays" .. "Sundays", for `DateTime.weekday` 1 to 7.
+const weekdayPlurals = [
+  'Mondays',
+  'Tuesdays',
+  'Wednesdays',
+  'Thursdays',
+  'Fridays',
+  'Saturdays',
+  'Sundays',
+];
+
 /// "8:00 am" for minutes after midnight.
 String clock(int minutes) =>
     SgFormat.time(DateTime.utc(2000, 1, 1, minutes ~/ 60, minutes % 60));

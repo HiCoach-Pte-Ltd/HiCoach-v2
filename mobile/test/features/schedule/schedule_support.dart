@@ -27,6 +27,7 @@ Map<String, dynamic> classCard({
   String start = '2026-12-12T15:00:00+08:00',
   String end = '2026-12-12T16:30:00+08:00',
   int joined = 2,
+  bool weekly = false,
 }) => {
   'id': id,
   'title': "Beginners' clinic",
@@ -36,6 +37,7 @@ Map<String, dynamic> classCard({
   'capacity': 4,
   'joined': joined,
   'joined_line': '$joined of 4 joined',
+  'weekly': weekly,
 };
 
 /// A signed-in coach on Home. [lessonPages] maps `list:page` (for example

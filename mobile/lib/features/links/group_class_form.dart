@@ -20,9 +20,12 @@ const _rateHint = r'Type a rate from S$1.04 to S$1,000 an hour, such as 60.';
 
 /// New lesson's "Group class" side: when and where, how many students, what
 /// each pays an hour by how many join, and what the class is about, then
-/// "Create class link". One link is shared with everyone; the class takes the
-/// time once the first student joins (spec, Group classes, 8 Dec 2026).
-/// The rates start from the coach's last class, so they are typed once.
+/// "Create class link". One link is shared with everyone; a one-off class
+/// takes the time once the first student joins (spec, Group classes, 8 Dec
+/// 2026). With "Repeats" on, the class runs every week until the coach stops
+/// it or its end date, and holds its time every week from the day it is made
+/// (spec, Weekly classes). The rates start from the coach's last class, so
+/// they are typed once.
 class GroupClassForm extends ConsumerStatefulWidget {
   const GroupClassForm({super.key});
 
@@ -45,6 +48,10 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   late DateTime _date;
   int _start = 9 * 60;
   int _length = 60;
+
+  /// The class runs every week, until [_endsOn] when the coach set one.
+  bool _repeats = false;
+  DateTime? _endsOn;
 
   int _capacity = firstClassSize;
   int _minimum = 1;
@@ -124,6 +131,8 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
             query: {
               'starts_at': sgStartsAt(_date, _start),
               'duration_minutes': '$_length',
+              if (_repeats) 'repeats': 'true',
+              if (_repeats && _endsOn != null) 'ends_on': sgDateIso(_endsOn!),
             },
           );
       if (mounted && seq == _checkSeq) {
@@ -154,8 +163,26 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       lastDate: today.add(const Duration(days: 365)),
     );
     if (picked != null) {
+      _setTime(() {
+        _date = DateTime.utc(picked.year, picked.month, picked.day);
+        // An end date before the first class no longer makes sense.
+        if (_endsOn != null && _endsOn!.isBefore(_date)) _endsOn = null;
+      });
+    }
+  }
+
+  /// The last day the weekly class runs: from the first class, up to 2 years
+  /// on. Starts 12 weeks after the first class.
+  Future<void> _pickEndDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _endsOn ?? _date.add(const Duration(days: 7 * 12)),
+      firstDate: _date,
+      lastDate: _date.add(const Duration(days: 730)),
+    );
+    if (picked != null) {
       _setTime(
-        () => _date = DateTime.utc(picked.year, picked.month, picked.day),
+        () => _endsOn = DateTime.utc(picked.year, picked.month, picked.day),
       );
     }
   }
@@ -192,6 +219,8 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
             body: {
               'starts_at': sgStartsAt(_date, _start),
               'duration_minutes': _length,
+              if (_repeats) 'repeats': true,
+              if (_repeats && _endsOn != null) 'ends_on': sgDateIso(_endsOn!),
               'location_name': _place.text.trim(),
               'capacity': _capacity,
               'min_students': _minimum,
@@ -277,9 +306,10 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   List<Widget> _when(BuildContext context) {
     final c = context.colors;
+    final endsOn = _endsOn;
     return [
       LinkFieldButton(
-        label: 'Date',
+        label: _repeats ? 'First class' : 'Date',
         value: SgFormat.day(_date),
         icon: Icons.calendar_today_outlined,
         onTap: _pickDate,
@@ -312,6 +342,45 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         '${clock(_start)} to ${clock(_start + _length)}',
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _repeats,
+        onChanged: (v) => _setTime(() => _repeats = v),
+        title: Text(
+          'Repeats',
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
+        subtitle: Text(
+          _repeats
+              ? 'Every week on ${weekdayPlurals[_date.weekday - 1]}, '
+                    'from ${SgFormat.day(_date)}.'
+              : 'Off: one class.',
+          style: HiCoachText.caption.copyWith(color: c.grey),
+        ),
+      ),
+      if (_repeats) ...[
+        LinkFieldButton(
+          label: 'Ends',
+          value: endsOn == null
+              ? 'No end date'
+              : '${SgFormat.day(endsOn)} ${endsOn.year}',
+          icon: Icons.event_outlined,
+          onTap: _pickEndDate,
+        ),
+        if (endsOn == null)
+          Text(
+            'The class runs every week until you stop it.',
+            style: HiCoachText.caption.copyWith(color: c.grey),
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => _setTime(() => _endsOn = null),
+              child: const Text('Remove the end date'),
+            ),
+          ),
+      ],
       _timeCheck(context),
     ];
   }
@@ -348,8 +417,11 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         for (final w in check.warnings) LinkNotice(text: w),
         if (check.refusal == null)
           Text(
-            'Other students can still book this time until the first student '
-            'joins the class.',
+            _repeats
+                ? 'This time is held for the class every week, so nobody '
+                      'else can book it.'
+                : 'Other students can still book this time until the first '
+                      'student joins the class.',
             style: HiCoachText.caption.copyWith(color: c.grey),
           ),
       ],
@@ -397,6 +469,10 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       Text(
         _minimum == 1
             ? 'The class runs with any number of students, up to $_capacity.'
+            : _repeats
+            ? 'Each week, if fewer than $_minimum have joined by 8 pm the '
+                  "night before, that week's class is cancelled and nobody "
+                  'is charged.'
             : 'If fewer than $_minimum have joined by 8 pm the night before, '
                   'the class is cancelled and nobody is charged.',
         style: HiCoachText.caption.copyWith(color: c.grey),
