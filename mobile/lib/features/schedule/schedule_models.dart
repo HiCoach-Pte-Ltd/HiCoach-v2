@@ -236,6 +236,11 @@ class RequestAnswer {
         (skipped is! List || skipped.any((d) => d is! String))) {
       throw FormatException('"skipped_dates" must be a list of dates');
     }
+    // Sent only when a series is accepted, and null unless it stops.
+    final endsLine = json['ends_line'];
+    if (endsLine != null && endsLine is! String) {
+      throw FormatException('"ends_line" must be a sentence or null');
+    }
     return RequestAnswer(
       requests: CoachRequest.listFromJson(json),
       requestsWaiting: _count(json, 'requests_waiting'),
@@ -244,7 +249,7 @@ class RequestAnswer {
         for (final d in (skipped as List?) ?? const [])
           _date({'skipped_dates': d}, 'skipped_dates'),
       ],
-      endsLine: _optString(json, 'ends_line'),
+      endsLine: endsLine as String?,
     );
   }
 }

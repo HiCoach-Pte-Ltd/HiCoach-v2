@@ -151,6 +151,7 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
 
   test "a weekly lesson accepted where a weekly class starts later runs until the week before it, and says so" do
     make_weekly(starts_at: "2027-03-10T19:30:00+08:00", duration_minutes: 60)   # Wednesdays 7:30 pm from 10 Mar
+    assert_equal "waiting_for_coach", recurring_series(:sarah_koh_wednesdays).reload.status, "a request with room before the class stays"
     request = weekly_request                                                    # Wednesdays 7:00 pm from 16 Dec
     result = Requests::AcceptSeries.new(coach, request, now: now).call
 
