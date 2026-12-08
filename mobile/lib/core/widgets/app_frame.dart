@@ -93,6 +93,7 @@ bool _hasMenu(String path) =>
     path.isNotEmpty &&
     path != Routes.starting &&
     path != Routes.holding &&
+    path != Routes.yourNumber &&
     !path.startsWith(Routes.signIn);
 
 const _tabPaths = [

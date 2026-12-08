@@ -22,7 +22,7 @@ Rails.application.routes.draw do
         end
       end
       resource :session, only: :destroy, format: false
-      resource :me, only: :show, controller: "me", format: false
+      resource :me, only: %i[show update], controller: "me", format: false
       namespace :coach do
         resource :profile, only: :create, format: false
         resource :setup, only: :show, format: false do
@@ -104,6 +104,7 @@ Rails.application.routes.draw do
     post "auth/apple", to: "sessions#apple"
     get "auth/apple", to: "sessions#apple_return"
     delete "auth", to: "sessions#destroy"
+    post "account/whatsapp_number", to: "accounts#whatsapp_number"
   end
 
   # A coach's booking page, hicoach.app/daniel-reyes; last, so every other address wins.

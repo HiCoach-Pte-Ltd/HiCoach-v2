@@ -54,10 +54,14 @@ ResponseBody offline(RequestOptions o) =>
     throw DioException.connectionError(requestOptions: o, reason: 'offline');
 
 /// The user object the API returns.
-Map<String, dynamic> userJson({List<String> roles = const ['coach']}) => {
+Map<String, dynamic> userJson({
+  List<String> roles = const ['coach'],
+  String? whatsappNumber = '+6591234567',
+}) => {
   'id': 'u1',
   'name': 'Mei Tan',
   'roles': roles,
+  'whatsapp_number': whatsappNumber,
 };
 
 Map<String, dynamic> sessionJson({List<String> roles = const ['coach']}) => {

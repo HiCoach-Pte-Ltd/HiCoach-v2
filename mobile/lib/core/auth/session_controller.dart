@@ -5,17 +5,27 @@ import '../api/api_error.dart';
 
 /// The signed-in person, as the API returns them.
 class User {
-  const User({required this.id, required this.name, required this.roles});
+  const User({
+    required this.id,
+    required this.name,
+    required this.roles,
+    this.whatsappNumber,
+  });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
     id: json['id'] as String,
     name: json['name'] as String,
     roles: List<String>.from(json['roles'] as List),
+    whatsappNumber: json['whatsapp_number'] as String?,
   );
 
   final String id;
   final String name;
   final List<String> roles;
+
+  /// "+6591234567"; null until the person has given it (they are asked right
+  /// after signing in).
+  final String? whatsappNumber;
 
   bool get isCoach => roles.contains('coach');
 }
@@ -175,6 +185,20 @@ class SessionController extends Notifier<SessionState> {
     final answer = await ref
         .read(apiClientProvider)
         .post('/api/v1/coach/profile');
+    final user = answer['user'];
+    if (user is! Map<String, dynamic>) {
+      throw const FormatException('"user" must be an object');
+    }
+    if (state is SignedIn) state = SignedIn(User.fromJson(user));
+  }
+
+  /// Saves the WhatsApp number as [typed] ("9123 4567" or with a country
+  /// code). Throws [ApiError] (`422 invalid_number`, with the API's message)
+  /// when it doesn't look like a number; nothing changes here then.
+  Future<void> saveWhatsappNumber(String typed) async {
+    final answer = await ref
+        .read(apiClientProvider)
+        .patch('/api/v1/me', body: {'whatsapp_number': typed.trim()});
     final user = answer['user'];
     if (user is! Map<String, dynamic>) {
       throw const FormatException('"user" must be an object');

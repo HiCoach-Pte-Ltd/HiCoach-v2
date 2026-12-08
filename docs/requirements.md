@@ -447,7 +447,7 @@ Lesson links and Invite: answers of 7 Dec 2026 (Joshua; slice 3):
 
 ### Booking from chat (Decided)
 
-Either the coach or the student can start a booking in chat (Decided). The coach can send an interactive booking card showing their schedule, which the student books from. Or the student can open the coach's interactive booking screen straight from the chat.
+Either the coach or the student can start a booking in chat (Decided). The coach can send an interactive booking card showing their schedule, which the student books from. Or the student can open the coach's interactive booking screen straight from the chat. What is built first, and everything else about chat, is under "Chat, 8 Dec 2026".
 
 ### Google Calendar sync (Decided)
 
@@ -796,6 +796,38 @@ Earnings dashboard:
 - The figures come from the backend; the app never works them out.
 - What it needs: real charges (slice 4), packages and credits (slice 5), and lesson places from Google Maps for the distances. It is built with Coach insights (slice 12).
 
+### Chat, 8 Dec 2026
+
+Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12-08-slice-10-chat.md`).
+
+- Where students chat until their app is built (Decided): a simple chat page at `hicoach.app`, with the same Google or Apple sign-in as a lesson link. It opens from "Message Daniel" on the lesson link page and on the coach's booking page.
+- Who chats with whom (Decided): a coach chats with the person who books and pays. That is the student, or the parent when the lesson is for a child: one chat with Lisa, not one for each child. There is one chat for each coach and person, whatever the number of lessons. A coach can start a chat with anyone who has a lesson, a lesson link or credits with them and has signed in at least once. A student can start one with a coach whose lesson link or booking page they have opened while signed in, so they can ask a question before booking.
+- Cards (Decided), two for now:
+  - A lesson card: from a chat the coach taps "New lesson" and fills in the usual form; it lands in the chat as a card with the time, place and price and a "Confirm" button for the student. Afterwards the card shows "Confirmed" or "No longer open".
+  - A booking page card: "Book a lesson with Daniel", which opens the coach's booking page. The page becomes the schedule to book from when the student's booking page is built (slice 7), with no change to the card.
+- No photos or videos in chat (Decided, Joshua: to keep the cost low). Messages are text and cards only, and HiCoach stores no chat photos or videos. Instead the chat has a button, "Send a photo or video on WhatsApp", which opens the other person's WhatsApp chat directly (a `wa.me` link with their number), so the coach's technique clip goes there. This replaces "with media" in the roadmap's line for chat.
+- WhatsApp numbers (Decided): the button needs both people's numbers, so a number is part of signing up and is not optional.
+  - Coaches give theirs in the coach app straight after signing in, before anything else: "Your WhatsApp number". A coach who signed up before this is asked the next time they open the app. They can change it in "Your profile and settings".
+  - Students give theirs on the student web pages straight after signing in, before a lesson link or class can be confirmed. For a child's lesson it is the parent's number, since the parent is the one who signs in.
+  - A Singapore number is typed as its 8 digits ("9123 4567"); a number from another country is typed with its country code ("+60 12 345 6789"). There is no SMS code to prove it: the app only checks that it looks like a real number.
+  - Who sees a coach's number: students who have a lesson, a lesson link or a chat with that coach, and HiCoach staff. It is not on the public booking page.
+  - Who sees a student's number: coaches the student has a lesson or a chat with, and HiCoach staff.
+  - The privacy policy says this.
+  - The sample data on the test site has no numbers: a made-up number could open a stranger's WhatsApp chat.
+- "Seen" (Decided): each side sees "Seen" under their last message once the other has read it. There is no "typing…" sign, which costs server traffic for little gain.
+- Hearing about a new message before notifications are built (Decided): the Messages tab and Home show the unread count, updated whenever the app is opened or brought back to the front, and at once while the chat screen is open. Push and email come with notifications (slice 8).
+- Deleting, reporting and blocking (Decided): nobody can delete a message, since chat is evidence in a dispute. "Report" sends the chat to HiCoach (shown in the admin panel) and "Block" stops that person's messages; a block doesn't change lessons already booked. Both are built with the chat, as Apple's App Store rules ask for them.
+- HiCoach staff in a chat (Decided): from the admin panel, staff can read every chat and can send a message into a coach's chat with a student. The message appears in the same chat; the coach and the student both see it labelled "HiCoach", never as the coach's own, and the server records which staff member sent it. A HiCoach message is not a reply from the coach: it doesn't count toward the coach's response time and doesn't take the chat off the "not answering" list. The admin screens come with the admin panel (slice 13); the chat is built now so that it can hold staff messages.
+- The coach's response time (Decided):
+  - What is timed: from a student's message to the coach's next reply. When the student sends several messages in a row, the clock starts at the first.
+  - Only messages the coach replied to count, over the last 30 days.
+  - The hours from 10 pm to 10 am Singapore time aren't counted. A message at 11 pm answered at 10:30 am took 30 minutes; one at 9:30 pm answered at 10:15 am took 45 minutes.
+  - The figure is the coach's typical reply, the middle one when their reply times are put in order (the median), not a strict average, so one slow weekend doesn't spoil it. It reads "Usually replies within 1 hour".
+  - The steps (Recommended): the typical time is rounded up to 15 minutes, 30 minutes, 1 hour, 2 hours, 4 hours, 8 hours or 1 day; anything longer reads "Usually replies in more than a day".
+  - Where it shows: to students on the coach's booking page and at the top of the chat; to the coach in "Your profile and settings". It shows only once the coach has at least 5 timed replies.
+- Coaches who aren't answering (Decided; answers open decision 6): a student's message with no reply from the coach after 24 hours puts the chat on the admin panel's "not answering" list, for staff to judge. Nothing about it is shown to students. The coach doesn't need to have the last word in a chat: only a student's message left 24 hours without any reply is listed.
+- Usual defaults (Recommended, taken without a question): a message is up to 2,000 characters; messages are never edited.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
@@ -889,7 +921,7 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 3 | Answered 7 Dec 2026: a coach who proposes a reschedule can offer several times too, under the same limit as students (no limit unless the coach sets one) | Decisions from the plan review |
 | 4 | What counts as an obligation that stops a coach leaving, besides students' unused credits. Recommended: upcoming confirmed lessons and a wallet balance below zero | Decisions from the plan review |
 | 5 | Who covers students when HiCoach removes a coach whose wallet holds less than the unused credits on "Paid upfront" packages | Decisions from the plan review |
-| 6 | Unresponsive coaches in the admin panel: how long without an answer puts a coach on the list | Decisions from the plan review |
+| 6 | Answered 8 Dec 2026: a student's message with no reply from the coach after 24 hours puts the chat on the list | Chat, 8 Dec 2026 |
 | 7 | What the notification settings screen lets users change | Decisions from the plan review |
 | 8 | Group classes: the first design answers are in (8 Dec 2026, under Group classes); still open are the points marked Recommended there and its "Still open, for later pieces" list | Group classes |
 | 9 | Slice 2's wording list, and the wording added with the 7 Dec answers, best judged on a phone once staging is up (question 6 is answered: "credits") | Slice 2 handover, sections 6.2 and 11.3 |
@@ -903,3 +935,4 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 17 | Answered 8 Dec 2026: Home's money card opens "Earnings" and must show clearly that it can be tapped; Home also shows a few figures, students and rankings first | Coach Home, lesson cards and earnings data, 8 Dec 2026 |
 | 18 | Answered 8 Dec 2026: only trips to lessons count as distance travelled, not the trip home; a lesson more than 1 hour after the previous one is measured from where the coach's trips start | Coach Home, lesson cards and earnings data, 8 Dec 2026 |
 | 19 | Answered 8 Dec 2026: Joshua said to continue the build, so the Recommended details of the 8 Dec feedback stand until he changes one: which lesson a previous note comes from, the lesson card's money wording, the lines on a package lesson, and Home's "Your students" card | Coach Home, lesson cards and earnings data, 8 Dec 2026 |
+| 20 | v1's chat photos and videos: v2 chat has none (Chat, 8 Dec 2026), so whether the old ones are carried over, and where they would show. Recommended: the text history is carried over and the photos and videos are not | Data migration |

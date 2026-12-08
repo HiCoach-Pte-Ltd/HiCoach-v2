@@ -3,6 +3,7 @@ daniel:
   # Test-only password: "correct-horse"
   encrypted_password: <%= User.new(password: "correct-horse").encrypted_password %>
   name: Daniel Reyes
+  whatsapp_number: "+6591230001"
   roles: ["coach"]
 
 daniel_two:
@@ -10,21 +11,25 @@ daniel_two:
   encrypted_password: <%= User.new(password: "correct-horse").encrypted_password %>
   email: daniel.two@example.sg
   name: Daniel Reyes
+  whatsapp_number: "+6591230002"
   roles: ["coach"]
 
 priya:
   email: priya@example.sg
   name: Priya Lim
+  whatsapp_number: "+6591230003"
   roles: ["student"]
 
 alex:
   email: alex@example.sg
   name: Alex Tan
+  whatsapp_number: "+6591230004"
   roles: ["student"]
 
 james_wong:
   email: james.wong@example.sg
   name: James Wong
+  whatsapp_number: "+6591230005"
   roles: ["student"]
 
 lisa:
@@ -32,21 +37,25 @@ lisa:
   encrypted_password: <%= User.new(password: "correct-horse").encrypted_password %>
   email: lisa.moh@example.sg
   name: Lisa Moh
+  whatsapp_number: "+6591230006"
   roles: ["student", "parent"]
 
 marcus:
   email: marcus.tan@example.sg
   name: Marcus Tan
+  whatsapp_number: "+6591230007"
   roles: ["student"]
 
 james_wu:
   email: james.wu@example.sg
   name: James Wu
+  whatsapp_number: "+6591230008"
   roles: ["student"]
 
 sarah_koh:
   email: sarah.koh@example.sg
   name: Sarah Koh
+  whatsapp_number: "+6591230009"
   roles: ["student"]
 
 new_coach:
@@ -54,16 +63,19 @@ new_coach:
   encrypted_password: <%= User.new(password: "correct-horse").encrypted_password %>
   email: new.coach@example.sg
   name: Ben Ong
+  whatsapp_number: "+6591230010"
   roles: ["coach"]
 
 ravi_nair:
   email: ravi.nair@example.sg
   name: Ravi Nair
+  whatsapp_number: "+6591230011"
   roles: ["student"]
 
 sarah_chen:
   email: sarah.chen@example.sg
   name: Sarah Chen
+  whatsapp_number: "+6591230012"
   roles: ["student"]
 
 other_coach:
@@ -71,9 +83,11 @@ other_coach:
   encrypted_password: <%= User.new(password: "correct-horse").encrypted_password %>
   email: mei.tan@example.sg
   name: Mei Tan
+  whatsapp_number: "+6591230013"
   roles: ["coach"]
 
 nina:
   email: nina.park@example.sg
   name: Nina Park
+  whatsapp_number: "+6591230014"
   roles: ["student"]

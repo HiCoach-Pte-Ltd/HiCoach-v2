@@ -11,6 +11,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
 import 'settings_controller.dart';
 import 'settings_models.dart';
 import 'settings_sheets.dart';
@@ -28,6 +29,7 @@ class SettingsScreen extends ConsumerWidget {
     void leave() => context.canPop() ? context.pop() : context.go(Routes.home);
     final session = ref.watch(sessionControllerProvider);
     final name = session is SignedIn ? session.user.name : null;
+    final number = session is SignedIn ? session.user.whatsappNumber : null;
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -88,6 +90,15 @@ class SettingsScreen extends ConsumerWidget {
                         onTap: () => context.push(
                           Routes.fromSettings(Routes.setupPhoto),
                         ),
+                      ),
+                      HcListRow(
+                        key: const ValueKey('settings-number'),
+                        icon: Icons.phone_outlined,
+                        title: 'WhatsApp number',
+                        sub: number == null
+                            ? 'Not added yet'
+                            : whatsappNumberLabel(number),
+                        onTap: () => context.push(Routes.settingsNumber),
                       ),
                       HcListRow(
                         icon: Icons.sports_tennis,
