@@ -179,3 +179,24 @@ p.web-label { margin: 0; }
 .web-card-form { margin: var(--space-4) 0; }
 .web-card-back { margin-top: var(--space-4); }
 .web-pay-card { margin-bottom: var(--space-2); }
+
+/* The student's home (hicoach.app/home): the next lesson, lists of lessons, the coach cards. */
+.web-card + .web-card { margin-top: var(--space-4); }
+.web-home-link { font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: none; margin-right: var(--space-3); }
+.web-back { margin: 0 0 var(--space-3); font-size: 14px; }
+.web-back a { color: var(--grey); text-decoration: none; }
+.web-back a::before { content: "\2039\00a0"; }
+.web-next, .web-item { display: flex; flex-direction: column; gap: var(--space-1); color: var(--ink); text-decoration: none; }
+.web-next-when { font: 700 26px/32px var(--font-display); letter-spacing: -0.01em; }
+.web-next-title { font-weight: 600; }
+.web-items { list-style: none; margin: var(--space-3) 0 0; padding: 0; border-top: 1px solid var(--line); }
+.web-items li { border-bottom: 1px solid var(--line); }
+.web-items li:last-child { border-bottom: 0; }
+.web-item { padding: var(--space-3) 0; min-height: 44px; }
+.web-item-when { font-size: 14px; color: var(--grey); }
+.web-item-title { font-weight: 600; }
+.web-item-detail { font-size: 14px; color: var(--grey); }
+.web-coach-card { margin-top: var(--space-4); }
+.web-coach-card .web-coach { margin-bottom: var(--space-3); }
+.web-coach-actions { display: flex; gap: var(--space-3); }
+.web-coach-actions .web-button { margin-top: 0; flex: 1; text-align: center; }

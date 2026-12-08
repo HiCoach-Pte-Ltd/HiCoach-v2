@@ -1,0 +1,66 @@
+<% content_for :title, "Your lessons · HiCoach" %>
+
+<% if @home.nil? %>
+  <section class="web-card">
+    <h1 class="web-title">Your lessons</h1>
+    <p class="web-intro">Sign in to see your lessons and your coach.</p>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/home" %>
+  </section>
+<% else %>
+  <section class="web-card">
+    <p class="web-eyebrow">Next lesson</p>
+    <% if (item = @home.next_lesson) %>
+      <a class="web-next" href="<%= item.path %>">
+        <span class="web-next-when"><%= item.when_line %></span>
+        <span class="web-next-title"><%= item.title %></span>
+        <% if item.detail %><span class="web-item-detail"><%= item.detail %></span><% end %>
+      </a>
+    <% elsif @home.empty? %>
+      <h1 class="web-title">Hi <%= @home.first_name %></h1>
+      <p class="web-intro">You have no lessons yet. Open the link your coach sent you, or ask them for their HiCoach booking page.</p>
+    <% else %>
+      <p class="web-intro">Nothing booked in the next <%= Student::Home::WEEKS_AHEAD %> weeks.</p>
+    <% end %>
+  </section>
+
+  <% [ [ "Waiting for you", @home.waiting_for_you ], [ "Waiting for your coach", @home.waiting_for_coach ],
+       [ "Coming up", @home.later_lessons ] ].each do |heading, items| %>
+    <% next if items.empty? %>
+    <section class="web-card web-card-list">
+      <h2 class="web-subtitle"><%= heading %></h2>
+      <ul class="web-items">
+        <% items.each do |item| %>
+          <li>
+            <a class="web-item" href="<%= item.path %>">
+              <span class="web-item-when"><%= item.when_line %></span>
+              <span class="web-item-title"><%= item.title %></span>
+              <% if item.detail %><span class="web-item-detail"><%= item.detail %></span><% end %>
+            </a>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% unless @home.coaches.empty? %>
+    <section class="web-card web-card-list">
+      <h2 class="web-subtitle"><%= @home.coaches.one? ? "Your coach" : "Your coaches" %></h2>
+      <% @home.coaches.each do |coach| %>
+        <div class="web-coach-card">
+          <div class="web-coach">
+            <% if coach.photo_url.present? %>
+              <img class="web-avatar" src="<%= coach.photo_url %>" alt="" referrerpolicy="no-referrer">
+            <% else %>
+              <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= coach.name.first %></span>
+            <% end %>
+            <span class="web-coach-name"><%= coach.name %></span>
+          </div>
+          <div class="web-coach-actions">
+            <a class="web-button" href="<%= coach.booking_path %>">Book</a>
+            <a class="web-button web-button-secondary" href="<%= coach.chat_path %>">Message</a>
+          </div>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+<% end %>

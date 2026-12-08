@@ -1,0 +1,72 @@
+require "test_helper"
+
+# The student's home in a browser, hicoach.app/home, and a lesson's own page (spec, "Student side,
+# 8 Dec 2026").
+class WebHomePagesTest < ActionDispatch::IntegrationTest
+  def coach = coach_profiles(:daniel)
+  def at_sample_time(&) = travel_to(t("2026-12-12 08:45"), &)
+
+  def sign_in_as_lisa
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    assert_redirected_to "/home"
+  end
+
+  test "signed out, the home asks to sign in and is kept private" do
+    get "/home"
+    assert_response :ok
+    assert_includes response.body, "Sign in to see your lessons"
+    assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
+  end
+
+  test "Lisa sees her next lesson, the lessons coming up and her coach" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "/home"
+    end
+    assert_response :ok
+    assert_includes response.body, "Next lesson"
+    assert_includes response.body, "Sat 12 Dec, 11:00 am"
+    assert_includes response.body, "Chloe&#39;s backhand with Daniel, for Chloe"
+    assert_includes response.body, "Coming up"
+    assert_includes response.body, "Sat 19 Dec, 11:00 am"
+    assert_includes response.body, "Your coach"
+    assert_includes response.body, %(href="/chat/#{coach.slug}")
+    assert_includes response.body, %(href="/#{coach.slug}")
+    assert_includes response.body, %(href="/home/lessons/#{lessons(:chloe_today).id}")
+    assert_includes response.body, %(href="/home">Your lessons)
+  end
+
+  test "a lesson's page shows the booking details and the notes" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "/home/lessons/#{lessons(:chloe_today).id}"
+    end
+    assert_response :ok
+    assert_includes response.body, "Booked"
+    assert_includes response.body, "Chloe&#39;s backhand with Daniel Reyes"
+    assert_includes response.body, "Condo court, East Coast"
+    assert_includes response.body, "You book the court"
+    assert_includes response.body, "Every Saturday"
+    assert_includes response.body, "S$80"
+    assert_includes response.body, "Two-handed backhand today. Bring water."
+    assert_includes response.body, "Chloe has school team trials in January."
+    assert_not_includes response.body, "tell the guard"
+  end
+
+  test "a lesson someone else pays for isn't found" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "/home/lessons/#{lessons(:marcus_today).id}"
+    end
+    assert_response :not_found
+  end
+
+  test "signed out, a lesson's page goes to the home" do
+    get "/home/lessons/#{lessons(:chloe_today).id}"
+    assert_redirected_to "/home"
+  end
+
+  test "no coach can take home as a booking page name" do
+    assert_includes Coach::BookingPage::RESERVED, "home"
+  end
+end

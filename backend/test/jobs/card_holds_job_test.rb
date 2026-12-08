@@ -11,6 +11,9 @@ class CardHoldsJobTest < ActiveJob::TestCase
 
   def run_job = travel_to(now) { CardHoldsJob.perform_now }
 
+  # 24 hours before the lesson of Tue 15 Dec, 10 am.
+  def day_before = t("2026-12-14 10:00")
+
   test "with payments off it does nothing" do
     give_card(sarah)
     lesson
@@ -48,11 +51,133 @@ class CardHoldsJobTest < ActiveJob::TestCase
     assert_equal "failed", booked.card_payments.sole.status
   end
 
-  test "a lesson whose payer never saved a card is left as it is" do
+  test "a lesson whose payer was never set up to pay by card is left as it is, even a day before" do
     booked = lesson
-    with_payments { run_job }
+    with_payments do
+      run_job
+      travel_to(day_before) { CardHoldsJob.perform_now }
+    end
     assert_equal "confirmed", booked.reload.status
     assert_empty booked.card_payments
+  end
+
+  test "a lesson still without its hold 24 hours before it starts is cancelled" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.down = true
+      run_job
+      travel_to(day_before - 10.minutes) { CardHoldsJob.perform_now }
+      assert_equal "confirmed", booked.reload.status
+
+      travel_to(day_before) { CardHoldsJob.perform_now }
+      assert_equal "cancelled", booked.reload.status
+      assert_equal "failed_hold", booked.cancellation.reason
+      assert_not booked.cancellation.charged?
+      assert_equal %w[lesson_hold_failed lesson_hold_failed], Notification.where(lesson: booked).pluck(:kind)
+
+      # The payment that never got its hold is closed, not left waiting.
+      fake.down = false
+      travel_to(day_before + 5.minutes) { CardHoldsJob.perform_now }
+      assert_equal "released", booked.card_payments.sole.status
+      assert_empty fake.held
+    end
+  end
+
+  test "a hold the bank wants approved waits for the student until the day before, then the lesson is cancelled" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      run_job
+      assert_equal [ "confirmed", "needs_action" ], [ booked.reload.status, booked.card_payments.sole.status ]
+
+      travel_to(day_before) { CardHoldsJob.perform_now }
+      assert_equal [ "cancelled", "released" ], [ booked.reload.status, booked.card_payments.sole.status ]
+      assert_equal "failed_hold", booked.cancellation.reason
+    end
+  end
+
+  test "a payer with no card to hold loses the lesson the day before, not sooner" do
+    give_card(sarah, status: "replaced")
+    booked = lesson
+    with_payments do
+      run_job
+      assert_equal "confirmed", booked.reload.status
+
+      travel_to(day_before) { CardHoldsJob.perform_now }
+      assert_equal "cancelled", booked.reload.status
+      assert_empty booked.card_payments
+    end
+  end
+
+  test "with a 72-hour cancellation window the hold must be there when the window closes" do
+    give_card(sarah)
+    booked = lesson(cancellation_window_hours: 72)
+    with_payments do |fake|
+      fake.down = true
+      travel_to(booked.starts_at - 73.hours) { CardHoldsJob.perform_now }
+      assert_equal "confirmed", booked.reload.status
+
+      travel_to(booked.starts_at - 72.hours) { CardHoldsJob.perform_now }
+      assert_equal "cancelled", booked.reload.status
+    end
+  end
+
+  test "a lesson that gets its hold in time goes ahead" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.down = true
+      run_job
+      fake.down = false
+      travel_to(day_before - 5.minutes) { CardHoldsJob.perform_now }
+      travel_to(day_before + 5.minutes) { CardHoldsJob.perform_now }
+      assert_equal [ "confirmed", "held" ], [ booked.reload.status, booked.card_payments.sole.status ]
+    end
+  end
+
+  test "a lesson moved to more than 6 days after its hold gets a new hold when its new time is 6 days away" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      run_job
+      first = booked.card_payments.sole
+      booked.move_to!(t("2026-12-22 10:00"), t("2026-12-22 11:00"))
+
+      run_job
+      assert_equal "released", first.reload.status
+      assert_empty fake.held
+      assert_equal "confirmed", booked.reload.status
+
+      travel_to(t("2026-12-16 10:05")) { CardHoldsJob.perform_now }
+      assert_equal %w[held released], booked.card_payments.pluck(:status).sort
+      assert_equal 1, fake.held.size
+    end
+  end
+
+  test "a lesson moved a little later keeps its hold" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      run_job
+      booked.move_to!(t("2026-12-17 10:00"), t("2026-12-17 11:00"))
+      run_job
+      assert_equal "held", booked.card_payments.sole.status
+      assert_empty fake.released
+    end
+  end
+
+  test "a hold for less than the lesson now costs is replaced by one for the whole amount" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      run_job
+      booked.update!(rate_cents: 9000)
+      run_job
+      assert_equal [ [ "held", 9000 ], [ "released", 8000 ] ], booked.card_payments.pluck(:status, :amount_cents).sort
+      assert_equal [ 9000 ], fake.held.map(&:last)
+    end
   end
 
   test "when Airwallex can't be reached the lesson stays, and the next run holds it" do

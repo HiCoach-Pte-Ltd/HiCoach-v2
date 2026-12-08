@@ -3,8 +3,9 @@
 #
 # - A confirmed lesson whose end time has passed is charged for the part credits don't cover
 #   (Payments::Charge) and becomes completed. With nothing to pay by card, or a payer who has never
-#   saved a card, it just becomes completed. A card declined at this point leaves the lesson
-#   completed with a failed payment and no earning (logged, for HiCoach to follow up).
+#   saved a card, it just becomes completed. The money is already held, so this can't be declined;
+#   a lesson that got here with no hold (the holds check wasn't running) and is declined now is
+#   completed with a failed payment and no earning, and logged as an error for HiCoach.
 # - A cancelled lesson whose cancellation is charged (weather, or the student cancelling inside the
 #   coach's window) is charged from its hold.
 #
@@ -26,7 +27,7 @@ class CardChargesJob < ApplicationJob
     Lesson.where(status: "confirmed", ends_at: ..now).find_each do |lesson|
       payment = Payments::Charge.new(lesson, now: now).call
       if payment && payment.status != "charged"
-        Rails.logger.warn("CardChargesJob: lesson #{lesson.id} ended and its card payment is #{payment.status}")
+        Rails.logger.error("CardChargesJob: lesson #{lesson.id} ended without a hold and its card payment is #{payment.status}")
       end
       lesson.update!(status: "completed")
     rescue Payments::Unavailable => e
