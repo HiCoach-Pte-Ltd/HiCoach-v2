@@ -130,10 +130,26 @@ module LessonLinks
 
     def note_for_student = @lesson.coach_note_for_student.presence
 
-    # Shown under the confirm button until payments are built (answers of 7 Dec 2026).
+    # Shown under the confirm button. Until charging is built (slice 4's next piece) nothing is taken,
+    # with or without a saved card (answers of 7 Dec 2026).
     def payment_line
-      "Payment comes in a later update: on this test site you confirm without paying."
+      return "Payment comes in a later update: on this test site you confirm without paying." unless card_needed?
+
+      "Nothing is charged yet: charging comes in a later update, and this test site only takes test cards."
     end
+
+    # While payments are on, a lesson with a part to pay by card needs a saved card to confirm.
+    def card_needed? = self.class.card_needed?(@lesson, @now)
+
+    def self.card_needed?(lesson, now)
+      Payments.on? && Lessons::Payment.new(lesson, now: now).card_cents.positive?
+    end
+
+    # The signed-in person's card, when it can still be charged.
+    def card = @user&.usable_card(@now.in_time_zone("Asia/Singapore").to_date)
+
+    def card_missing? = card_needed? && !@user.nil? && card.nil?
+    def card_page = "/account/card?return_to=/l/#{@link.display_code}"
 
     # The open link, for the account it's for: what the confirm form asks.
     def needs_name? = @lesson.payer_id.nil? && @link.claimed_by_id.nil?

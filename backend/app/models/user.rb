@@ -14,12 +14,19 @@ class User < ApplicationRecord
   has_many :calendar_connections, dependent: :destroy
   has_many :calendar_busy_blocks, dependent: :destroy
   has_many :notifications, dependent: :delete_all
+  has_many :payment_cards, dependent: :destroy
 
   validates :email, presence: true, uniqueness: { case_sensitive: false }
   validates :name, presence: true
   # "+6591234567" (WhatsappNumber.normalize); nil until the person has been asked.
   validates :whatsapp_number, format: { with: WhatsappNumber::FORMAT }, allow_nil: true
   validate :roles_are_known
+
+  # The saved card that can be charged: the active one, unless it has expired.
+  def usable_card(today = Time.current.in_time_zone("Asia/Singapore").to_date)
+    card = payment_cards.active.first
+    card unless card.nil? || card.expired?(today)
+  end
 
   def has_role?(role)
     roles.include?(role.to_s)

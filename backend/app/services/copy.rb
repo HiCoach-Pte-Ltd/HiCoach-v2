@@ -91,6 +91,10 @@ module Copy
     "link_other_account" => "This link is for another HiCoach account.",
     "link_name" => "Type the name of the student the lesson is for.",
     "link_place_needed" => "Type where you'd like the lesson.",
+    # Payments (slice 4)
+    "card_needed" => "Add a card before you confirm.",
+    "card_not_saved" => "That card wasn't saved. Try adding it again.",
+    "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
     # Coach set-up (slice 6)
     "sport_unknown" => "That sport isn't on HiCoach's list.",
     "sport_name" => "Type the sport's name, 2 to 40 letters.",

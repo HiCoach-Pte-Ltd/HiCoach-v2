@@ -216,6 +216,63 @@ the new one with the same block, changing `gcloud secrets create staging-openwea
 `gcloud secrets versions add staging-openweather-api-key` and leaving out `--replication-policy=automatic`.
 The live app gets its own key at cutover.
 
+### 7. Airwallex test keys (for adding a card on the student pages)
+
+Until this is done, payments are off on the test site: lesson links are confirmed without a card.
+These are **test** keys. They can only use Airwallex's test cards and can't move real money.
+
+Get the keys:
+
+1. Sign in to Airwallex's test environment (Airwallex calls it the sandbox). It is separate from
+   HiCoach's real Airwallex account. If HiCoach has no sandbox account yet, create one yourself at
+   `https://www.sandbox.airwallex.com/global/signup`; Airwallex says it is ready straight away.
+2. In the sandbox, open **Account → Developer → API keys** (Airwallex's pages also call the first
+   step **Settings**). Create a key if there is none. You need two values: the **Client ID** and the
+   **API key**.
+3. Don't paste either into a chat, an email or the repository.
+
+Store them in Google Cloud. Open Cloud Shell as in step 1, paste this block and press Enter. It asks
+for each value, which doesn't show while you paste it:
+
+```sh
+PROJECT=hicoach-app
+RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+unset AWX_ID AWX_KEY
+read -r -s -p "Paste the sandbox Client ID and press Enter: " AWX_ID; echo
+read -r -s -p "Paste the sandbox API key and press Enter: " AWX_KEY; echo
+
+# the keys, kept in Secret Manager
+printf %s "$AWX_ID" | gcloud secrets create staging-airwallex-client-id --data-file=- --replication-policy=automatic
+printf %s "$AWX_KEY" | gcloud secrets create staging-airwallex-api-key --data-file=- --replication-policy=automatic
+unset AWX_ID AWX_KEY
+
+# the test backend may read them
+for s in staging-airwallex-client-id staging-airwallex-api-key; do
+  gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
+done
+
+echo "Done."
+```
+
+Then tell GitHub the keys are there: in the HiCoach-v2 repository, **Settings → Secrets and variables →
+Actions → Variables → New repository variable**, name `STAGING_AIRWALLEX`, value `1`. It is not a
+secret; it only says the keys exist. Run the "Staging" workflow again (or merge anything) and the test
+backend starts with payments on.
+
+Add the variable only after the block has run. With the variable set and no keys stored, the test
+backend can't start.
+
+To try it: open a lesson link as a student, choose **Add a card to confirm**, and use one of
+[Airwallex's test cards](https://www.airwallex.com/docs/payments/test-and-go-live/test-card-numbers):
+`4035 5010 0000 0008` is always accepted, and `4012 0003 0000 0088` asks for the bank's code first
+(type `1234`). Any later expiry date and any 3 digits on the back work. Never type a real card on the
+test site.
+
+If a key ever leaks, make a new one in the sandbox and store it with
+`printf %s "NEW VALUE" | gcloud secrets versions add staging-airwallex-api-key --data-file=-`
+(typed in Cloud Shell, not in a chat). The live app gets its own keys at cutover.
+
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.
