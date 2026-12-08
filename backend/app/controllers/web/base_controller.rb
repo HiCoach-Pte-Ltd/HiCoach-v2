@@ -37,6 +37,18 @@ module Web
       @current_user = nil
     end
 
+    # Someone signed in who hasn't given their WhatsApp number is asked for it before anything else
+    # (spec, "Chat, 8 Dec 2026": it is part of signing up). page: where to come back to.
+    def ask_for_number(page)
+      return unless current_user && current_user.whatsapp_number.blank?
+
+      if request.get?
+        render "web/shared/whatsapp_number", locals: { return_to: page }
+      else
+        redirect_to page
+      end
+    end
+
     def slow_down
       render "web/shared/slow_down", status: :too_many_requests
     end

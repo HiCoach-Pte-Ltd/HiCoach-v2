@@ -43,7 +43,7 @@ module Api
       end
 
       def user_json(user)
-        { id: user.id, name: user.name, roles: user.roles }
+        { id: user.id, name: user.name, roles: user.roles, whatsapp_number: user.whatsapp_number }
       end
     end
   end
