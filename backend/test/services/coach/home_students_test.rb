@@ -1,0 +1,110 @@
+require "test_helper"
+
+class Coach::HomeStudentsTest < ActiveSupport::TestCase
+  # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now".
+  def now = t("2026-12-12 08:45")
+  def coach = coach_profiles(:daniel)
+  def students(at: now, for_coach: coach) = Coach::HomeStudents.new(for_coach, now: at).call
+
+  # An S$80 lesson pays the coach S$76.28 after HiCoach's fee.
+  LESSON = 7_628
+
+  def earn(lesson, cents: LESSON, at: now - 1.hour, for_coach: coach)
+    CoachEarning.create!(coach_profile: for_coach, lesson: lesson, amount_cents: cents, source: "lesson_charge", earned_at: at)
+  end
+
+  def past_lesson(learner, starts_at, **attributes)
+    create_confirmed(learner: learner, starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, status: "completed", **attributes)
+  end
+
+  test "the sample Saturday: December's top three by what the coach earned from each, no lines" do
+    assert_equal({ heading: "Top by earnings in December",
+                   top: [ { name: "Alex Tan", earned_cents: 4 * LESSON },
+                          { name: "Priya Lim", earned_cents: 4 * LESSON },
+                          { name: "Chloe", earned_cents: 3 * LESSON } ],
+                   lines: [] }, students)
+  end
+
+  test "the same amount ranks by name" do
+    earn(lessons(:nov_7_ninety_minutes))
+    assert_equal [ "Alex Tan", "Marcus Tan", "Priya Lim" ], students[:top].map { _1[:name] }
+  end
+
+  test "a late cancellation that was charged counts for its student" do
+    2.times { earn(lessons(:james_wong_cancelled)) }
+    assert_equal({ name: "James Wong", earned_cents: 5 * LESSON }, students[:top].first)
+  end
+
+  test "money with no lesson, like a package paid upfront, is in nobody's total" do
+    CoachEarning.create!(coach_profile: coach, amount_cents: 70_000, source: "package_upfront", earned_at: now - 1.hour)
+    assert_equal [ 4 * LESSON, 4 * LESSON, 3 * LESSON ], students[:top].map { _1[:earned_cents] }
+  end
+
+  test "only this calendar month counts, by Singapore time" do
+    earn(lessons(:chloe_jan_2), at: t("2027-01-01 00:10"))
+    earn(lessons(:marcus_today), cents: 900, at: t("2026-12-31 23:50"))
+    january = students(at: t("2027-01-01 00:30"))
+    assert_equal "Top by earnings in January", january[:heading]
+    assert_equal [ { name: "Chloe", earned_cents: LESSON } ], january[:top]
+  end
+
+  test "a student whose month adds up to nothing or less is left out" do
+    earn(lessons(:chloe_jan_2), at: t("2027-01-02 12:00"))
+    earn(lessons(:marcus_today), cents: -500, at: t("2027-01-02 12:00"))
+    earn(lessons(:priya_done), cents: 0, at: t("2027-01-02 12:00"))
+    assert_equal [ "Chloe" ], students(at: t("2027-01-02 12:30"))[:top].map { _1[:name] }
+  end
+
+  test "another coach's earnings and students are not this coach's" do
+    earn(lessons(:mei_nina_completed), cents: 99_999, for_coach: coach_profiles(:mei))
+    assert_equal [ "Alex Tan", "Priya Lim", "Chloe" ], students[:top].map { _1[:name] }
+    assert_equal [ { name: "Nina Park", earned_cents: 99_999 } ], students(for_coach: coach_profiles(:mei))[:top]
+  end
+
+  test "there is no card when there is nothing to show" do
+    assert_nil students(for_coach: coach_profiles(:new_coach))
+    assert_nil students(at: t("2027-01-01 00:30")), "a new month with nothing earned yet"
+  end
+
+  test "a student whose last lesson was more than 30 days ago, with nothing booked, gets a line" do
+    past_lesson(:sarah_koh, "2026-11-01 10:00")
+    assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
+    past_lesson(:nina, "2026-10-20 10:00")
+    assert_equal [ "2 students haven't booked in 30 days" ], students[:lines]
+  end
+
+  test "exactly 30 days ago is not yet more than 30 days" do
+    lesson = past_lesson(:sarah_koh, "2026-11-12 08:45")
+    assert_equal [], students[:lines]
+    lesson.update!(starts_at: t("2026-11-12 08:44"), ends_at: t("2026-11-12 09:44"))
+    assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
+  end
+
+  test "a lesson ahead or a request waiting means the student is booking" do
+    past_lesson(:sarah_koh, "2026-11-01 10:00")
+    past_lesson(:nina, "2026-11-01 11:00")
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+    create_request(learner: :nina, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 11:00"))
+    assert_equal [], students[:lines]
+  end
+
+  test "a cancelled or declined lesson is not a booking" do
+    past_lesson(:sarah_koh, "2026-11-01 10:00")
+    past_lesson(:nina, "2026-11-01 11:00")
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"), status: "cancelled")
+    create_confirmed(learner: :nina, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 11:00"), status: "declined")
+    assert_equal [ "2 students haven't booked in 30 days" ], students[:lines]
+  end
+
+  test "someone who only ever asked, and never had a lesson, is not the coach's student yet" do
+    create_request(learner: :sarah_koh, starts_at: t("2026-11-01 10:00"), ends_at: t("2026-11-01 11:00"), created_at: t("2026-10-30 09:00"))
+    assert_equal [], students[:lines]
+  end
+
+  test "with nothing earned this month the card still carries the line" do
+    card = students(at: t("2027-02-04 12:00"))
+    assert_equal [], card[:top]
+    assert_equal 1, card[:lines].size
+    assert_match(/\A\d+ students haven't booked in 30 days\z/, card[:lines].first)
+  end
+end

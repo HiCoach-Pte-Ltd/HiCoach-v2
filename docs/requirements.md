@@ -633,7 +633,8 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 ### Requests on Home, 8 Dec 2026
 
 - The coach's Home shows the lesson requests waiting at a glance, easy to see and to answer (Decided, Joshua, 8 Dec 2026).
-- How (Recommended, built in the app): when requests wait, Home's day starts with "3 requests waiting" and the two oldest as the same cards as on Requests, with Accept and Decline, so the coach answers without leaving Home. "See all 3 requests" opens Schedule on Requests. With none waiting, Home shows nothing for them. On a computer they sit above the day's lessons.
+- They take little room until the coach opens them, and the number waiting always shows (Decided, Joshua, 8 Dec 2026).
+- How (Recommended, built in the app): when requests wait, Home's day starts with one row, closed: the number waiting, "Requests waiting", and who asked ("James Wu, Sarah Koh and 2 more"). Tapping the row opens it: the two oldest as the same cards as on Requests, with Accept and Decline, so the coach answers without leaving Home, and "See all 4 requests", which opens Schedule on Requests. Tapping the row again closes it. It starts closed each time the app opens. With none waiting, Home shows nothing for them. On a computer the row sits above the day's lessons.
 
 ### New lesson button, 8 Dec 2026
 
@@ -761,6 +762,8 @@ Earnings dashboard:
   - The top 3 students by earnings this month, as small ranked bars with each student's amount.
   - Up to two lines the coach can act on, shown only when they apply: "2 packages about to finish" and "3 students haven't booked in 30 days".
   - Tapping the card opens the students part of "Earnings", with the full rankings.
+  - Built 8 Dec 2026 (Recommended details): on a phone the card sits under the day's lessons, so the day stays first; on a computer it sits under the money card. A student's earnings are what reached the coach's wallet this calendar month from that student's lessons, after HiCoach's fee, a charged late cancellation included; the same amount ranks by name. Each bar is drawn against the first student's. "Haven't booked in 30 days" counts students who have had a lesson with the coach, whose last lesson started more than 30 days ago and who have nothing booked or requested ahead; it has no upper limit, so a student who left long ago still counts. With nothing to show there is no card.
+  - Still to come: package money in a student's total and the "packages about to finish" line (with packages), and the tap through to "Earnings" (with the dashboard).
 - Monthly averages (Recommended): the coach's average earnings a month, after HiCoach's fee, over the last 3 and the last 12 full calendar months, with this month shown against it. Months before the coach's first lesson are left out. Hours taught and lessons given get the same averages.
 - What a lost lesson is worth (Decided, 8 Dec 2026):
   - Paid by card: what the coach would have received for it, after the fee.

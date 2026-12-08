@@ -18,6 +18,7 @@ class HomeSummary {
     required this.earnedCents,
     required this.bookedCents,
     required this.bestMonthCents,
+    required this.students,
     required this.requestsWaiting,
     required this.calendarConnected,
     required this.setup,
@@ -53,6 +54,10 @@ class HomeSummary {
 
   /// The best earlier month. Null when there is no earlier month.
   final int? bestMonthCents;
+
+  /// The "Your students" card. Null when there is nothing to show (and from a
+  /// server that doesn't send it yet): Home then draws no card.
+  final HomeStudents? students;
   final int requestsWaiting;
   final bool calendarConnected;
 
@@ -87,11 +92,73 @@ class HomeSummary {
       earnedCents: _optCents(month, 'earned_cents'),
       bookedCents: _cents(month, 'booked_cents'),
       bestMonthCents: _optCents(month, 'best_month_cents'),
+      students: json['students'] == null
+          ? null
+          : HomeStudents.fromJson(_map(json, 'students')),
       requestsWaiting: _count(json, 'requests_waiting'),
       calendarConnected: _bool(json, 'calendar_connected'),
       setup: SetupProgress.fromJson(_map(json, 'setup')),
     );
   }
+}
+
+/// Home's "Your students" card (docs/requirements.md, "Coach Home, lesson
+/// cards and earnings data, 8 Dec 2026"), worked out by the backend.
+class HomeStudents {
+  const HomeStudents({
+    required this.heading,
+    required this.top,
+    required this.lines,
+  });
+
+  /// "Top by earnings in December".
+  final String heading;
+
+  /// Up to three students, the one the coach earned most from first.
+  final List<TopStudent> top;
+
+  /// Sentences the coach can act on, shown as sent; empty when none apply.
+  final List<String> lines;
+
+  factory HomeStudents.fromJson(Map<String, dynamic> json) {
+    final top = json['top'];
+    final lines = json['lines'];
+    if (top is! List) {
+      throw FormatException('"top" must be a list, got $top');
+    }
+    if (lines is! List) {
+      throw FormatException('"lines" must be a list, got $lines');
+    }
+    return HomeStudents(
+      heading: _string(json, 'heading'),
+      top: [
+        for (final s in top)
+          if (s is Map<String, dynamic>)
+            TopStudent(
+              name: _string(s, 'name'),
+              earnedCents: _cents(s, 'earned_cents'),
+            )
+          else
+            throw FormatException('a student must be an object, got $s'),
+      ],
+      lines: [
+        for (final l in lines)
+          if (l is String)
+            l
+          else
+            throw FormatException('a line must be a string, got $l'),
+      ],
+    );
+  }
+}
+
+/// One student in the ranking, with what the coach earned from their lessons
+/// this month, after HiCoach's fee.
+class TopStudent {
+  const TopStudent({required this.name, required this.earnedCents});
+
+  final String name;
+  final int earnedCents;
 }
 
 // Strict readers: a missing key or a wrong type is a FormatException.

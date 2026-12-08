@@ -16,6 +16,7 @@ module Coach
         today: { date: today.iso8601, lessons: LessonCard.for_list(todays_lessons.to_a, now: @now), next_lesson: next_lesson },
         money: money,
         month: month,
+        students: HomeStudents.new(@coach, now: @now).call,
         requests_waiting: requests_waiting,
         calendar_connected: @coach.user.calendar_connections.exists?,
         setup: SetupProgress.new(@coach).call
