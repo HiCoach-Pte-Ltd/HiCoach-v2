@@ -1,0 +1,130 @@
+module Student
+  # A coach's booking page, hicoach.app/daniel-reyes (spec, "Booking a lesson" and "Student side,
+  # 8 Dec 2026"): the coach, what a lesson costs, the cancellation rule, and the coach's free 1-hour
+  # times for the next 4 weeks. Anyone with the link sees the times; signing in is needed to ask for
+  # one. Every sentence is written here; the view shows it as given.
+  class BookingPage
+    Day = Data.define(:label, :slots)
+    # value: what the form sends (ISO 8601).
+    Slot = Data.define(:label, :value)
+
+    attr_reader :coach
+
+    def initialize(coach_profile, user, now:)
+      @coach = coach_profile
+      @user = user
+      @now = now
+    end
+
+    def coach_name = @coach.user.name
+    def coach_first_name = Copy.first_name(coach_name)
+    def coach_photo_url = @coach.photo_link
+    def path = "/#{@coach.slug}"
+    def book_path = "#{path}/book"
+    def chat_path = "/chat/#{@coach.slug}"
+    def reply_time_line = Chat::ResponseTime.new(@coach).line
+
+    # :own (the coach looking at their own page), :closed (not taking bookings here yet), :signed_out
+    # (the times, and sign in to ask), :owes (a lesson still unpaid), :card (a card is needed first)
+    # or :open.
+    def state
+      return :own if @user && @coach.user_id == @user.id
+      return :closed unless Requests::Book.open?(@coach)
+      return :signed_out unless @user
+      return :owes if Payments.on? && UnpaidCharge.owing_by?(@user)
+      return :card if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+
+      :open
+    end
+
+    def own_line = "This is your booking page. Students pick a time here; you answer in the coach app."
+    def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
+    def owes_line = "A lesson you've had isn't paid for yet. Pay for it on Your card, then book."
+    def card_line = "Lessons are paid by card. Nothing is taken when you add it."
+    def card_page = "/account/card?return_to=#{path}"
+
+    # "Tennis · S$80 an hour" for each sport the coach has a rate for.
+    def price_lines = sports.map { |_, label| label }
+
+    # [sport id, label] for the form, when there is more than one to choose from.
+    def sports
+      @sports ||= Requests::Book.coach_sports(@coach).map { [ _1.sport_id, "#{_1.sport.name} · #{Copy.money(_1.hourly_rate_cents)} an hour" ] }
+    end
+
+    def choose_sport? = sports.size > 1
+
+    # The cancellation rule, then rescheduling (unless the coach takes no requests to move a lesson).
+    def policy_lines
+      [ "Free to cancel until #{window_line} the lesson. After that you pay for the lesson in full.",
+        ("Rescheduling is always free, if #{coach_first_name} accepts the new time." if Reschedules::Ask.taken_by?(@coach)) ].compact
+    end
+
+    def pick_line = "Pick one or more times. Times next to each other make one longer lesson."
+
+    # The days with a free time, earliest first.
+    def days
+      @days ||= begin
+        today = @now.in_time_zone.to_date
+        last = Requests::Book.last_date(@now)
+        diary = Coach::FreeSlots::Diary.new(@coach, from: today, to: last)
+        earliest = Requests::Book.earliest(@coach, @now)
+        (today..last).filter_map do |date|
+          slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: 60, now: @now, diary: diary).call[:slots]
+          free = slots.select { _1[:state] == "free" }.map { Time.iso8601(_1[:starts_at]) }.select { _1 >= earliest }
+          Day.new(label: Copy.day(date), slots: free.map { Slot.new(label: Copy.time(_1), value: _1.in_time_zone.iso8601) }) if free.any?
+        end
+      end
+    end
+
+    def none_line
+      "#{coach_first_name} has no free times before #{Copy.day(Requests::Book.last_date(@now) + 1)}. Message #{coach_first_name} to find a time."
+    end
+
+    # [learner id or "", name] when the login already pays for a child's lessons: who the lesson is for.
+    def people
+      @people ||= begin
+        children = @user ? Requests::Book.children_of(@user) : []
+        children.any? ? [ [ "", "Me" ], *children.map { [ _1.id, _1.name ] } ] : []
+      end
+    end
+
+    # [what the form sends, label] for who books the court.
+    def court_choices
+      [ [ "", "Not sure yet" ], [ "student", "I book the court" ], [ "coach", "#{coach_first_name} books the court" ] ]
+    end
+
+    def place_label = "Where? (optional)"
+    def place_placeholder = "For example, your condo court"
+    def place_hint = "Leave it empty to agree the place with #{coach_first_name}."
+    def place_max = Requests::Book::PLACE_MAX
+    def note_label = "Note for #{coach_first_name} (optional)"
+    def note_max = Requests::Book::NOTE_MAX
+    def button = "Ask #{coach_first_name}"
+
+    def waiting_line
+      "Your lesson is booked once #{coach_first_name} accepts. If someone else is booked for a time first, " \
+        "we'll tell you and you can pick another time."
+    end
+
+    # What the next page says once the request is sent. made: lessons or series requests.
+    def self.sent_notice(coach_profile, made, weekly:)
+      coach = Copy.first_name(coach_profile.user.name)
+      what = if made.size > 1 then "your #{made.size} #{weekly ? 'weekly requests' : 'requests'}"
+      else weekly ? "your weekly request" : "your request"
+      end
+      "#{coach} has #{what}. You'll be told when #{coach} answers."
+    end
+
+    private
+
+    # "24 hours before" or "8 pm the night before".
+    def window_line
+      if @coach.cancellation_night_before_minute
+        "#{CancellationWindow.clock(@coach.cancellation_night_before_minute)} the night before"
+      else
+        hours = @coach.cancellation_window_hours
+        "#{hours} #{'hour'.pluralize(hours)} before"
+      end
+    end
+  end
+end

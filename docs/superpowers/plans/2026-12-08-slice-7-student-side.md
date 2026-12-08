@@ -86,6 +86,20 @@ student's pages"). Piece 2 is four pull requests:
   the coach's limit and "no reschedules", and "Take back request".
 - 2d, asking to move a weekly lesson until a date or for good.
 
+## Piece 3 in detail
+
+Joshua's answers of 9 Dec 2026 are in the spec ("Student side", "Booking from the coach's booking
+page"). Two pull requests:
+
+- 3a, booking: `Requests::Book` (one or more 1-hour times; times next to each other make one
+  lesson; each becomes a lesson waiting for the coach, or with "Repeat every week" a series request),
+  `Student::BookingPage` (every sentence of `hicoach.app/<coach>`), `POST /<coach>/book`. The coach
+  gets `booking_requested` or `series_requested` and answers on the Requests tab with the services
+  that already exist (`Requests::AcceptBooking`, `Requests::AcceptSeries`).
+- 3b: holding the card at booking for a lesson less than 6 days away (today `CardHoldsJob` lets go
+  of a hold on a lesson still waiting for the coach after 15 minutes, so it holds once the coach
+  accepts), and the student taking back a booking the coach hasn't answered.
+
 ## Progress
 
 - 8 Dec 2026: questions answered; the spec section, the roadmap and this plan written. Piece 1 begun.
@@ -93,3 +107,4 @@ student's pages"). Piece 2 is four pull requests:
 - 9 Dec 2026: 2a (cancelling) is pull request 102. 2b (answering the coach's request) built on top of it: `Student::RequestCard`, `Web::LessonRequestsController`.
 - 9 Dec 2026: 2a merged (pull request 102). 2b (pull request 104) was merged into 2a's branch, not main, so it is carried into 2c's pull request. 2c built: `Reschedules::Ask`, `Reschedules::TakeBack`, `Student::MovePage`, `Student::OwnRequestCard`, `Web::LessonMovesController`. Left: 2d.
 - 9 Dec 2026: 2b and 2c merged (pull request 108). 2d built: `Reschedules::Ask` takes scope and until_on, `Student::MovePage` asks the three choices, `Student::ChangeLines`. Piece 2 is complete with it; piece 3 (booking from the booking page) is next.
+- 9 Dec 2026: 2d is pull request 114 (open). Piece 3's questions answered; 3a (booking) begun.
