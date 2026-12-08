@@ -63,18 +63,18 @@ module Series
     end
 
     # The coach's weekly group class with a class at a covered week's new time, or nil. A change for
-    # good is checked on past the weeks covered, to where every weekly class holds its time. The
-    # weekly classes are read on first use.
+    # good is checked on past the weeks covered, to where every weekly class holds its time (or to
+    # the series' own end date). The weekly classes are read on first use.
     def weekly_class_at(offset_minutes)
       return unless weekly_classes.any?
 
       starts = new_times(offset_minutes).map(&:last)
       if @until_on.nil?
-        last_on = weekly_classes.check_until(@now.in_time_zone.to_date)
-        time = (starts.last || @usual + offset_minutes.minutes) + 7.days
-        while time.in_time_zone.to_date <= last_on
-          starts << time
-          time += 7.days
+        last_on = [ weekly_classes.check_until(@now.in_time_zone.to_date), @series.ends_on ].compact.min
+        usual = (@weeks.last&.usual_starts_at || @usual) + 7.days
+        while usual.in_time_zone.to_date <= last_on
+          starts << usual + offset_minutes.minutes
+          usual += 7.days
         end
       end
       weekly_classes.class_at_any(starts, @length)

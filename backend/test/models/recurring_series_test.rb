@@ -32,10 +32,15 @@ class RecurringSeriesTest < ActiveSupport::TestCase
     assert_equal "waiting_for_coach", RecurringSeries.new.status
   end
 
-  test "status is waiting_for_coach, waiting_for_student, active, declined or cancelled" do
-    assert_equal %w[waiting_for_coach waiting_for_student active declined cancelled], RecurringSeries::STATUSES
+  test "status is waiting_for_coach, waiting_for_student, active, declined, cancelled or ended" do
+    assert_equal %w[waiting_for_coach waiting_for_student active declined cancelled ended], RecurringSeries::STATUSES
     RecurringSeries::STATUSES.each { |s| assert build(status: s).valid?, s }
     assert_not build(status: "paused").valid?
+  end
+
+  test "an end date can't be before the first lesson" do
+    assert build(starts_on: Date.new(2026, 12, 16), weekday: 3, ends_on: Date.new(2026, 12, 16)).valid?
+    assert_not build(starts_on: Date.new(2026, 12, 16), weekday: 3, ends_on: Date.new(2026, 12, 15)).valid?
   end
 
   test "a series keeps a snapshot of the rate, the cancellation window and the credits reserved for each lesson" do
