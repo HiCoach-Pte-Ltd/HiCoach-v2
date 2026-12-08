@@ -42,10 +42,11 @@ module Web
     def ask_for_number(page)
       return unless current_user && current_user.whatsapp_number.blank?
 
-      if request.get?
-        render "web/shared/whatsapp_number", locals: { return_to: page }
-      else
+      # A form sent without a number goes back to the page, which then asks.
+      if request.post?
         redirect_to page
+      else
+        render "web/shared/whatsapp_number", locals: { return_to: page }
       end
     end
 
