@@ -115,6 +115,7 @@ module Copy
     "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
     "payment_not_taken" => "That payment didn't go through. Try a different card.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
+    "card_not_singapore" => "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.",
     "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
     "card_hold_unavailable" => "Your card couldn't be checked right now. Try again in a minute.",
     "card_declined" => "Your card was declined, so the lesson isn't booked. Change your card and confirm again.",

@@ -11,6 +11,9 @@ module Payments
   #   cancels the lesson by the usual rules.
   # - Held at Airwallex, though HiCoach had let it go or seen it fail: let go at Airwallex too, so
   #   the student's money isn't kept blocked for nothing.
+  # - Held at Airwallex after the student's bank approved it, but on a card that isn't Singapore's
+  #   (Airwallex's form lets a student type any card): recorded as failed and let go at once. Only
+  #   cards issued in Singapore are taken (decided 9 Dec 2026).
   #
   # A charge is never made or undone here.
   class Sync
@@ -27,7 +30,7 @@ module Payments
       stray = false
       @payment.with_lock do
         case intent.status
-        when "REQUIRES_CAPTURE" then stray = record_held
+        when "REQUIRES_CAPTURE" then stray = record_held(intent)
         when "REQUIRES_CUSTOMER_ACTION" then @payment.update!(status: "needs_action") if @payment.status == "starting"
         when "CANCELLED" then @payment.update!(status: "released", settled_at: @now) if open?
         end
@@ -40,14 +43,28 @@ module Payments
 
     def open? = CardPayment::OPEN_STATUSES.include?(@payment.status)
 
-    # True when Airwallex holds money for a payment HiCoach had given up on.
-    def record_held
-      if %w[starting needs_action].include?(@payment.status)
+    NOT_SINGAPORE = "card_not_singapore".freeze
+
+    # True when Airwallex holds money HiCoach won't keep held: for a payment it had given up on, or
+    # on a card it doesn't take.
+    def record_held(intent)
+      if @payment.status == "needs_action" && !card_taken?(intent)
+        @payment.update!(status: "failed", failure_code: NOT_SINGAPORE, settled_at: @now)
+        true
+      elsif %w[starting needs_action].include?(@payment.status)
         @payment.update!(status: "held", held_at: @now)
         false
       else
         %w[failed released].include?(@payment.status)
       end
+    end
+
+    # The card the student's bank approved the payment on: one issued in Singapore or, when Airwallex
+    # doesn't say where, the saved card itself, which was checked when it was saved.
+    def card_taken?(intent)
+      return Payments.card_allowed?(intent.issuer_country) if intent.issuer_country
+
+      intent.consent_id.present? && intent.consent_id == @payment.payment_card.consent_id
     end
   end
 end

@@ -85,6 +85,40 @@ class PaymentsSaveCardTest < ActiveSupport::TestCase
     end
   end
 
+  # Only cards issued in Singapore are taken (decided 9 Dec 2026).
+  test "a card issued outside Singapore is refused, given up at Airwallex, and the old card stays" do
+    with_payments do |fake|
+      old = save(lisa, start(fake, lisa))
+      assert_equal "SG", old.issuer_country
+
+      foreign = start(fake, lisa, last4: "0008", issuer_country: "US")
+      error = assert_raises(Requests::Refused) { save(lisa, foreign) }
+      assert_equal [ "card_not_singapore", "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank." ],
+                   [ error.code, error.message ]
+      assert_equal [ old ], lisa.payment_cards.to_a
+      assert_equal "active", old.reload.status
+      assert_equal [ fake.intent(foreign).consent_id ], fake.disabled
+    end
+  end
+
+  test "a card whose country Airwallex doesn't give is refused too" do
+    with_payments do |fake|
+      error = assert_raises(Requests::Refused) { save(lisa, start(fake, lisa, issuer_country: nil)) }
+      assert_equal "card_not_singapore", error.code
+      assert_equal 0, PaymentCard.count
+    end
+  end
+
+  test "the test site's own test-card countries are added, and never with the live keys" do
+    assert_equal %w[SG], Payments.countries_from(nil, nil)
+    assert_equal %w[SG US TH], Payments.countries_from(nil, "us, TH,,usa,1")
+    assert_equal %w[SG], Payments.countries_from("1", "US")
+    assert_equal %w[SG], Payments.card_countries
+    assert Payments.card_allowed?("sg")
+    assert_not Payments.card_allowed?("US")
+    assert_not Payments.card_allowed?(nil)
+  end
+
   test "nobody saves a card before starting one" do
     with_payments do |fake|
       theirs = start(fake, users(:marcus))

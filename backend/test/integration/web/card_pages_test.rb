@@ -39,6 +39,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         assert_includes response.body, "Add a card"
         assert_includes response.body, "Nothing is taken when you add a card"
         assert_includes response.body, "HiCoach never sees your card number"
+        assert_includes response.body, "Only cards issued in Singapore are taken."
 
         post "/account/card/setup", as: :json
         assert_response :ok
@@ -145,6 +146,19 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     with_payments do
       post "/account/card/pay"
       assert_response :forbidden
+    end
+  end
+
+  test "a card issued outside Singapore isn't saved, and the page says why" do
+    with_payments do |fake|
+      sign_in_lisa
+      post "/account/card/setup", as: :json
+      intent = response.parsed_body["intent_id"]
+      fake.complete_setup(intent, issuer_country: "MY")
+      post "/account/card", params: { intent_id: intent }, as: :json
+      assert_response :unprocessable_entity
+      assert_equal "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.", response.parsed_body["error"]
+      assert_equal 0, PaymentCard.count
     end
   end
 
