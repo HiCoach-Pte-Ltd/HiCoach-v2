@@ -7,6 +7,8 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/class_card.dart';
+import '../../core/widgets/class_card.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -15,7 +17,8 @@ import '../../core/widgets/pressable.dart';
 import 'schedule_models.dart';
 import 'week_view.dart';
 
-/// One day: a strip for its week, then the day's lessons
+/// One day: a strip for its week, then the day's lessons and group classes
+/// in time order
 /// (design/canvas/project/Schedule-day.dc.html).
 class DayView extends StatelessWidget {
   const DayView({
@@ -41,6 +44,31 @@ class DayView extends StatelessWidget {
       for (final l in data.lessons)
         if (sgDay(l.startsAt) == day) l,
     ];
+    final classes = [
+      for (final g in data.groupClasses)
+        if (sgDay(g.startsAt) == day) g,
+    ];
+    // Lessons and classes together, by start time.
+    final cards = <(DateTime, Widget)>[
+      for (final l in lessons)
+        (
+          l.startsAt,
+          HcLessonCard(
+            lesson: l,
+            onTap: () => context.push(Routes.lesson(l.id)),
+          ),
+        ),
+      for (final g in classes)
+        (
+          g.startsAt,
+          HcClassCard(
+            groupClass: g,
+            over: day.isBefore(today),
+            onTap: () => context.push(Routes.groupClass(g.id)),
+          ),
+        ),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    final count = lessonsAndClasses(lessons.length, classes.length);
     final busy = [
       for (final b in data.busy)
         if (sgDay(b.startsAt) == day) b,
@@ -71,11 +99,8 @@ class DayView extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Flexible(child: HcEyebrow(title)),
-            if (lessons.isNotEmpty)
-              Text(
-                lessons.length == 1 ? '1 lesson' : '${lessons.length} lessons',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
+            if (count != null)
+              Text(count, style: HiCoachText.caption.copyWith(color: c.grey)),
           ],
         ),
         const SizedBox(height: HiCoachShape.space8),
@@ -88,14 +113,11 @@ class DayView extends StatelessWidget {
           ),
           const SizedBox(height: HiCoachShape.space8),
         ],
-        for (var i = 0; i < lessons.length; i++) ...[
+        for (final (i, card) in cards.indexed) ...[
           if (i > 0) const SizedBox(height: HiCoachShape.space8),
-          HcLessonCard(
-            lesson: lessons[i],
-            onTap: () => context.push(Routes.lesson(lessons[i].id)),
-          ),
+          card.$2,
         ],
-        if (lessons.isEmpty)
+        if (cards.isEmpty)
           Column(
             children: [
               const _Note('Free day'),

@@ -1,3 +1,4 @@
+import '../../core/models/class_card.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 import '../lesson/reschedule_options.dart' show sgWire;
@@ -45,6 +46,7 @@ class ScheduleData {
     required this.from,
     required this.to,
     required this.lessons,
+    this.groupClasses = const [],
     required this.holidays,
     required this.busy,
     required this.calendarConnected,
@@ -56,6 +58,10 @@ class ScheduleData {
   final DateTime from;
   final DateTime to;
   final List<LessonCard> lessons;
+
+  /// The coach's group classes in the range, in start order; none from a
+  /// server that does not send them yet.
+  final List<ClassCard> groupClasses;
   final List<ScheduleHoliday> holidays;
 
   /// Always empty when no calendar is connected.
@@ -67,6 +73,7 @@ class ScheduleData {
     from: _date(json, 'from'),
     to: _date(json, 'to'),
     lessons: _list(json, 'lessons', LessonCard.fromJson),
+    groupClasses: ClassCard.listFromJson(json, 'group_classes'),
     holidays: _list(json, 'holidays', ScheduleHoliday.fromJson),
     busy: _list(json, 'busy', ScheduleBusy.fromJson),
     calendarConnected: _bool(json, 'calendar_connected'),

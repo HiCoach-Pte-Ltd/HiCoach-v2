@@ -20,6 +20,24 @@ Object? deepCopy(Object? v) => switch (v) {
 Map<String, dynamic> example(String name) =>
     deepCopy(readExample(name)) as Map<String, dynamic>;
 
+/// A group class card as Schedule and Home list it: 90 minutes for up to 4,
+/// this afternoon unless told otherwise.
+Map<String, dynamic> classCard({
+  String id = 'c1',
+  String start = '2026-12-12T15:00:00+08:00',
+  String end = '2026-12-12T16:30:00+08:00',
+  int joined = 2,
+}) => {
+  'id': id,
+  'title': "Beginners' clinic",
+  'starts_at': start,
+  'ends_at': end,
+  'location_name': 'Kallang Tennis Centre',
+  'capacity': 4,
+  'joined': joined,
+  'joined_line': '$joined of 4 joined',
+};
+
 /// A signed-in coach on Home. [lessonPages] maps `list:page` (for example
 /// `completed:1`) to the body the API sends for it.
 TestApp scheduleApp({

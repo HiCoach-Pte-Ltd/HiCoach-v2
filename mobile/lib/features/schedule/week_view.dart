@@ -8,7 +8,9 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/class_card.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/widgets/class_card.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
@@ -234,7 +236,7 @@ class _Grid extends StatelessWidget {
                 children: [
                   _Legend(
                     mark: _Dot(color: c.emerald700),
-                    label: 'A lesson',
+                    label: 'A lesson or class',
                   ),
                   _Legend(
                     mark: Container(
@@ -320,6 +322,9 @@ class _GridWeek extends StatelessWidget {
               lessons: grid.data.lessons
                   .where((l) => sgDay(l.startsAt) == days[k])
                   .length,
+              classes: grid.data.groupClasses
+                  .where((g) => sgDay(g.startsAt) == days[k])
+                  .length,
               holiday: off,
               onTap: () => grid.onPickDay(days[k]),
             ),
@@ -382,6 +387,7 @@ class _Cell extends StatelessWidget {
     required this.day,
     required this.today,
     required this.lessons,
+    required this.classes,
     required this.holiday,
     required this.onTap,
   });
@@ -389,6 +395,9 @@ class _Cell extends StatelessWidget {
   final DateTime day;
   final DateTime today;
   final int lessons;
+
+  /// Group classes that day; each has a dot, like a lesson.
+  final int classes;
   final bool holiday;
   final VoidCallback onTap;
 
@@ -400,7 +409,7 @@ class _Cell extends StatelessWidget {
       SgFormat.day(day),
       if (isToday) 'today',
       if (holiday) 'holiday',
-      if (lessons > 0) lessons == 1 ? '1 lesson' : '$lessons lessons',
+      ?lessonsAndClasses(lessons, classes),
     ].join(', ');
     return Semantics(
       button: true,
@@ -442,7 +451,7 @@ class _Cell extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 3,
                   children: [
-                    for (var i = 0; i < lessons.clamp(0, 3); i++)
+                    for (var i = 0; i < (lessons + classes).clamp(0, 3); i++)
                       _Dot(color: c.emerald700),
                   ],
                 ),
@@ -484,6 +493,16 @@ class _Week extends StatelessWidget {
           _Entry(
             SgFormat.toSingapore(l.startsAt),
             _LessonRow(lesson: l, monday: monday),
+          ),
+      for (final g in data.groupClasses)
+        if (inWeek(sgDay(g.startsAt)))
+          _Entry(
+            SgFormat.toSingapore(g.startsAt),
+            _ClassRow(
+              groupClass: g,
+              monday: monday,
+              over: sgDay(g.startsAt).isBefore(today),
+            ),
           ),
       for (final b in data.busy)
         if (inWeek(sgDay(b.startsAt)))
@@ -627,6 +646,69 @@ class _LessonRow extends StatelessWidget {
                         ],
                       ),
                     ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A group class in a week's list: its name, place and how many have joined.
+class _ClassRow extends StatelessWidget {
+  const _ClassRow({
+    required this.groupClass,
+    required this.monday,
+    required this.over,
+  });
+
+  final ClassCard groupClass;
+  final DateTime monday;
+
+  /// The class was on an earlier day.
+  final bool over;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final start = SgFormat.toSingapore(groupClass.startsAt);
+    final day = sgDay(groupClass.startsAt);
+    final date = day.month == monday.month
+        ? _weekdayAndDate(day)
+        : SgFormat.day(day);
+    return HcPressable(
+      onTap: () => context.push(Routes.groupClass(groupClass.id)),
+      builder: (context, pressed) => Semantics(
+        button: true,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          color: pressed ? c.emerald50 : null,
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _DateAndTime(date: date, time: SgFormat.time(start)),
+              const SizedBox(width: HiCoachShape.space12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      groupClass.title,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                    Text(
+                      groupClass.locationName,
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                    const SizedBox(height: 6),
+                    HcClassMark(groupClass: groupClass, over: over),
                   ],
                 ),
               ),

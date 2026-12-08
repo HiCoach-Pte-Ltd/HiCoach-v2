@@ -11,12 +11,14 @@ import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/models/class_card.dart';
 import '../../core/models/lesson_card.dart';
 import '../schedule/requests_view.dart';
 import '../schedule/schedule_controller.dart';
@@ -348,7 +350,9 @@ class _HomeBody extends StatelessWidget {
               const _Requests(),
               _Today(
                 lessons: s.lessons,
+                groupClasses: s.groupClasses,
                 nextLesson: s.nextLesson,
+                nextClass: s.nextClass,
                 now: now,
                 hoursSet: _hoursSet(s),
               ),
@@ -419,7 +423,9 @@ class _WideHome extends StatelessWidget {
           const _Requests(),
           _Today(
             lessons: s.lessons,
+            groupClasses: s.groupClasses,
             nextLesson: s.nextLesson,
+            nextClass: s.nextClass,
             now: now,
             hoursSet: _hoursSet(s),
           ),
@@ -442,7 +448,9 @@ class _WideHome extends StatelessWidget {
                 const _Requests(),
                 _Today(
                   lessons: s.lessons,
+                  groupClasses: s.groupClasses,
                   nextLesson: s.nextLesson,
+                  nextClass: s.nextClass,
                   now: now,
                   hoursSet: _hoursSet(s),
                 ),
@@ -876,38 +884,68 @@ class _SetupCard extends StatelessWidget {
   );
 }
 
+/// One thing in today's list: a lesson or a group class.
+class _TodayItem {
+  _TodayItem.lesson(LessonCard this.lesson)
+    : groupClass = null,
+      startsAt = lesson.startsAt,
+      endsAt = lesson.endsAt,
+      on =
+          lesson.status == LessonStatus.confirmed ||
+          lesson.status == LessonStatus.waitingForStudent;
+
+  /// A class nobody has joined does not hold the time, so it is never what
+  /// is next.
+  _TodayItem.groupClass(ClassCard this.groupClass)
+    : lesson = null,
+      startsAt = groupClass.startsAt,
+      endsAt = groupClass.endsAt,
+      on = groupClass.held;
+
+  final LessonCard? lesson;
+  final ClassCard? groupClass;
+  final DateTime startsAt;
+  final DateTime endsAt;
+
+  /// Still planned to happen.
+  final bool on;
+}
+
 class _Today extends StatelessWidget {
   const _Today({
     required this.lessons,
+    required this.groupClasses,
     required this.nextLesson,
+    required this.nextClass,
     required this.now,
     required this.hoursSet,
   });
 
   final List<LessonCard> lessons;
+  final List<ClassCard> groupClasses;
   final LessonCard? nextLesson;
+
+  /// A class on a later day that comes before [nextLesson].
+  final ClassCard? nextClass;
   final DateTime now;
 
   /// False on day one: with no weekly hours, students can't book yet.
   final bool hoursSet;
 
-  /// The first of today's lessons that has not ended and is still on.
-  int? get _nextIndex {
-    for (var i = 0; i < lessons.length; i++) {
-      final l = lessons[i];
-      final on =
-          l.status == LessonStatus.confirmed ||
-          l.status == LessonStatus.waitingForStudent;
-      if (on && l.endsAt.isAfter(now)) return i;
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final next = nextLesson;
-    final nextIndex = _nextIndex;
+    final nextLesson = this.nextLesson;
+    final nextClass = this.nextClass;
+    // Lessons and classes together, by start time.
+    final items = [
+      for (final l in lessons) _TodayItem.lesson(l),
+      for (final g in groupClasses) _TodayItem.groupClass(g),
+    ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    // The first of today's that has not ended and is still on.
+    final nextIndex = items.indexWhere((i) => i.on && i.endsAt.isAfter(now));
+    final count = lessonsAndClasses(lessons.length, groupClasses.length);
+    final later = nextClass?.startsAt ?? nextLesson?.startsAt;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -917,12 +955,9 @@ class _Today extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const HcEyebrow('Today'),
-            if (lessons.isNotEmpty)
-              Text(
-                lessons.length == 1 ? '1 lesson' : '${lessons.length} lessons',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              )
-            else if (next != null)
+            if (count != null)
+              Text(count, style: HiCoachText.caption.copyWith(color: c.grey))
+            else if (later != null)
               Text(
                 'Free today',
                 style: HiCoachText.caption.copyWith(color: c.grey),
@@ -930,25 +965,33 @@ class _Today extends StatelessWidget {
           ],
         ),
         const SizedBox(height: HiCoachShape.space8),
-        if (lessons.isEmpty && next != null) ...[
+        if (items.isEmpty && later != null) ...[
           Text(
-            'Next lesson · ${SgFormat.day(SgFormat.toSingapore(next.startsAt))}',
+            '${nextClass != null ? 'Next class' : 'Next lesson'} · '
+            '${SgFormat.day(SgFormat.toSingapore(later))}',
             style: HiCoachText.caption.copyWith(color: c.grey),
           ),
           const SizedBox(height: HiCoachShape.space8),
-          HcLessonCard(
-            lesson: next,
-            next: true,
-            onTap: () => context.push(Routes.lesson(next.id)),
-          ),
-        ] else if (lessons.isEmpty && !hoursSet)
+          if (nextClass != null)
+            HcClassCard(
+              groupClass: nextClass,
+              next: true,
+              onTap: () => context.push(Routes.groupClass(nextClass.id)),
+            )
+          else if (nextLesson != null)
+            HcLessonCard(
+              lesson: nextLesson,
+              next: true,
+              onTap: () => context.push(Routes.lesson(nextLesson.id)),
+            ),
+        ] else if (items.isEmpty && !hoursSet)
           HcEmptyStateCard(
             title: 'Set your hours so students can book',
             text: '',
             actionLabel: 'Set your hours',
             onAction: () => context.push(Routes.setupHours),
           )
-        else if (lessons.isEmpty)
+        else if (items.isEmpty)
           HcEmptyStateCard(
             title: 'Fill your week',
             text:
@@ -958,13 +1001,21 @@ class _Today extends StatelessWidget {
             onAction: () => context.go(Routes.lessonLinkFrom(0)),
           )
         else
-          for (var i = 0; i < lessons.length; i++) ...[
+          for (final (i, item) in items.indexed) ...[
             if (i > 0) const SizedBox(height: HiCoachShape.space8),
-            HcLessonCard(
-              lesson: lessons[i],
-              next: i == nextIndex,
-              onTap: () => context.push(Routes.lesson(lessons[i].id)),
-            ),
+            if (item.lesson case final lesson?)
+              HcLessonCard(
+                lesson: lesson,
+                next: i == nextIndex,
+                onTap: () => context.push(Routes.lesson(lesson.id)),
+              )
+            else if (item.groupClass case final groupClass?)
+              HcClassCard(
+                groupClass: groupClass,
+                next: i == nextIndex,
+                over: !groupClass.endsAt.isAfter(now),
+                onTap: () => context.push(Routes.groupClass(groupClass.id)),
+              ),
           ],
       ],
     );

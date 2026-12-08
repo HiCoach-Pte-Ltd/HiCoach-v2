@@ -130,7 +130,7 @@ class HcLessonCard extends StatelessWidget {
                           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                         ),
                         if (place != null)
-                          _IconLine(
+                          HcIconLine(
                             icon: Icons.place_outlined,
                             text: place,
                             textColor: c.grey,
@@ -142,7 +142,7 @@ class HcLessonCard extends StatelessWidget {
                                 ? 'Previous private note: $note'
                                 : 'Private note: $note',
                             excludeSemantics: true,
-                            child: _IconLine(
+                            child: HcIconLine(
                               icon: previous
                                   ? Icons.history
                                   : Icons.lock_outline,
@@ -174,9 +174,11 @@ class HcLessonCard extends StatelessWidget {
   }
 }
 
-/// Icon (always Grey) and a line of text, 6px apart.
-class _IconLine extends StatelessWidget {
-  const _IconLine({
+/// Icon (always Grey) and a line of text, 6px apart: a line of a lesson card
+/// or a class card.
+class HcIconLine extends StatelessWidget {
+  const HcIconLine({
+    super.key,
     required this.icon,
     required this.text,
     required this.textColor,

@@ -204,6 +204,91 @@ void main() {
     expect(find.text('Marcus Tan'), findsOneWidget);
   });
 
+  group('group classes', () {
+    Map<String, dynamic> withClasses() =>
+        example('coach_schedule')
+          ..['group_classes'] = [
+            classCard(),
+            // Early on Sunday, nobody in it yet.
+            classCard(
+              id: 'c2',
+              start: '2026-12-13T06:00:00+08:00',
+              end: '2026-12-13T07:30:00+08:00',
+              joined: 0,
+            ),
+          ];
+
+    testPhone('Day view lists a class with the lessons, by start time', (
+      t,
+    ) async {
+      final handle = t.ensureSemantics();
+      final app = scheduleApp(schedule: withClasses());
+      await openSchedule(t, app);
+      await t.tap(find.text('Day'));
+      await t.pumpAndSettle();
+      expect(find.text('2 lessons, 1 class'), findsOneWidget);
+      expect(find.text('Group class · 2 of 4 joined'), findsOneWidget);
+      expect(find.byIcon(Icons.groups_outlined), findsOneWidget);
+      // The 3 pm class comes after the 11 am lesson.
+      expect(
+        t.getTopLeft(find.text("Beginners' clinic")).dy,
+        greaterThan(t.getTopLeft(find.text('Chloe (Lisa Moh)')).dy),
+      );
+
+      // Sunday's class has nobody in it: it waits, before the 8 am lesson.
+      await t.tap(semantic('Sun 13 Dec'));
+      await t.pumpAndSettle();
+      expect(find.text('Group class · 0 of 4 joined'), findsOneWidget);
+      expect(find.byIcon(Icons.hourglass_empty), findsWidgets);
+      expect(
+        t.getTopLeft(find.text("Beginners' clinic")).dy,
+        lessThan(t.getTopLeft(find.text('Priya Lim')).dy),
+      );
+
+      // Tapping it opens the class.
+      await t.tap(find.text("Beginners' clinic"));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/group_classes/c2'),
+        isNotEmpty,
+      );
+      handle.dispose();
+    });
+
+    testPhone('Week view lists classes and counts them on the grid', (t) async {
+      final handle = t.ensureSemantics();
+      await openSchedule(t, scheduleApp(schedule: withClasses()));
+      expect(find.text("Beginners' clinic"), findsNWidgets(2));
+      expect(find.text('Group class · 2 of 4 joined'), findsOneWidget);
+      expect(find.text('Group class · 0 of 4 joined'), findsOneWidget);
+      expect(semantic('Sat 12 Dec, today, 2 lessons, 1 class'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testPhone('a day with only a class is not a free day', (t) async {
+      final handle = t.ensureSemantics();
+      final schedule = example('coach_schedule')
+        ..['group_classes'] = [
+          classCard(
+            start: '2026-12-08T15:00:00+08:00',
+            end: '2026-12-08T16:30:00+08:00',
+          ),
+        ];
+      await openSchedule(t, scheduleApp(schedule: schedule));
+      await t.tap(semantic('Tue 8 Dec, 1 class'));
+      await t.pumpAndSettle();
+      expect(find.text('1 class'), findsOneWidget);
+      expect(find.text('Free day'), findsNothing);
+      handle.dispose();
+    });
+
+    testPhone('an answer without classes still loads', (t) async {
+      final schedule = example('coach_schedule')..remove('group_classes');
+      await openSchedule(t, scheduleApp(schedule: schedule));
+      expect(find.text('Marcus Tan'), findsOneWidget);
+    });
+  });
+
   testPhone('the Schedule badge shows on every tab', (t) async {
     await scheduleApp().pump(t);
     await t.tap(find.text('Students'));

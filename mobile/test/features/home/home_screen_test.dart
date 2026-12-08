@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hi_coach/app/app.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/home/home_screen.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
@@ -13,12 +14,14 @@ import 'package:material_ui/material_ui.dart'
         CircularProgressIndicator,
         FilledButton,
         FractionallySizedBox,
+        Icons,
         OutlinedButton,
         TextButton,
         ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../schedule/schedule_support.dart' show classCard;
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -578,6 +581,89 @@ void main() {
       await appWith(home()..remove('students')).pump(t);
       expect(find.text('YOUR STUDENTS'), findsNothing);
       expect(find.text('Month to date'), findsOneWidget);
+    });
+  });
+
+  group('group classes', () {
+    testPhone('a class today sits with the lessons and is counted', (t) async {
+      await appWith(
+        home({
+          'today.group_classes': [classCard()],
+        }),
+      ).pump(t);
+      expect(find.text('2 lessons, 1 class'), findsOneWidget);
+      expect(find.text("Beginners' clinic"), findsOneWidget);
+      expect(find.text('Group class · 2 of 4 joined'), findsOneWidget);
+      // The 9 am lesson is still what is next.
+      expect(
+        find.ancestor(
+          of: find.text('NEXT'),
+          matching: find.byType(HcLessonCard),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('once the lessons are over, the 3 pm class is Next', (t) async {
+      await appWith(
+        home({
+          'today.group_classes': [classCard()],
+        }),
+        now: DateTime.utc(2026, 12, 12, 4, 30), // 12:30 pm in Singapore
+      ).pump(t);
+      expect(
+        find.ancestor(
+          of: find.text('NEXT'),
+          matching: find.byType(HcClassCard),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('a class nobody has joined waits and is never Next', (t) async {
+      await appWith(
+        home({
+          'today.lessons': <Object?>[],
+          'today.group_classes': [classCard(joined: 0)],
+        }),
+      ).pump(t);
+      expect(find.text('1 class'), findsOneWidget);
+      expect(find.text('Group class · 0 of 4 joined'), findsOneWidget);
+      expect(find.byIcon(Icons.hourglass_empty), findsOneWidget);
+      expect(find.text('NEXT'), findsNothing);
+      expect(find.text('Free today'), findsNothing);
+    });
+
+    testPhone('a free day shows the class that is next', (t) async {
+      await appWith(
+        home({
+          'today.lessons': <Object?>[],
+          'today.next_class': classCard(
+            start: '2026-12-13T06:00:00+08:00',
+            end: '2026-12-13T07:30:00+08:00',
+          ),
+        }),
+      ).pump(t);
+      expect(find.text('Free today'), findsOneWidget);
+      expect(find.text('Next class · Sun 13 Dec'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(HcClassCard),
+          matching: find.text("Beginners' clinic"),
+        ),
+        findsOneWidget,
+      );
+      // The class comes first, so the next lesson's card is not drawn.
+      expect(find.byType(HcLessonCard), findsNothing);
+    });
+
+    testPhone('an answer without classes still loads', (t) async {
+      final body = home();
+      (body['today'] as Map<String, dynamic>)
+        ..remove('group_classes')
+        ..remove('next_class');
+      await appWith(body).pump(t);
+      expect(find.text('2 lessons'), findsOneWidget);
     });
   });
 
