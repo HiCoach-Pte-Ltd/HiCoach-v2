@@ -15,9 +15,10 @@ module Web
 
     before_action :find_coach
     before_action -> { ask_for_number(page_path) }, only: %i[show create report block unblock]
-    # The open page's own requests are refused; a form sent goes back to the page, which says why.
-    before_action -> { head :forbidden unless writer? }, only: %i[messages live_ticket]
-    before_action -> { redirect_to page_path unless writer? }, only: %i[create report block unblock]
+    # Someone who can't write here (signed out, no number yet, the coach themself) goes back to the
+    # page, which says why. The open page reloads itself when that happens to its own request.
+    before_action -> { redirect_to page_path unless writer? }, only: %i[messages create report block unblock]
+    before_action -> { head :forbidden unless writer? }, only: :live_ticket
 
     # GET /chat/:slug?before=<message id>
     def show

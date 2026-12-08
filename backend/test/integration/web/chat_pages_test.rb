@@ -66,7 +66,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       post "#{PATH}/messages", params: { text: "Hello" }
       assert_redirected_to PATH
       get "#{PATH}/messages"
-      assert_response :forbidden
+      assert_redirected_to PATH
     end
     assert_nil chat
   end
@@ -161,9 +161,10 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, 'id="chat-messages"'
     refute_includes response.body, "<html"
 
+    # Signed out since: back to the page, which shows the sign-in.
     delete "/auth", params: { return_to: PATH }
     get "#{PATH}/messages"
-    assert_response :forbidden
+    assert_redirected_to PATH
   end
 
   test "earlier messages come a page at a time" do
