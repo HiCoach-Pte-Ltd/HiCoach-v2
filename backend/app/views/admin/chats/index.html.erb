@@ -5,7 +5,10 @@
   <%= link_to admin_chats_path(view: "not_answering"), class: ("is-current" if @view == "not_answering") do %>
     Not answering <span class="admin-count"><%= @not_answering_count %></span>
   <% end %>
-  <%= link_to "Reported", admin_chats_path(view: "reported"), class: ("is-current" if @view == "reported") %>
+  <%= link_to admin_chats_path(view: "reported"), class: ("is-current" if @view == "reported") do %>
+    Reported <span class="admin-count"><%= @reported_count %></span>
+  <% end %>
+  <%= link_to "Dealt with", admin_chats_path(view: "dealt_with"), class: ("is-current" if @view == "dealt_with") %>
   <%= link_to "All chats", admin_chats_path(view: "all"), class: ("is-current" if @view == "all") %>
 </nav>
 
@@ -29,13 +32,13 @@
       </tbody>
     </table>
   <% end %>
-<% when "reported" %>
-  <p class="admin-hint">Someone in the chat pressed "Report". Newest first.</p>
+<% when "reported", "dealt_with" %>
+  <p class="admin-hint"><%= @view == "reported" ? %(Someone in the chat pressed "Report", and nobody has marked it dealt with yet. Newest first.) : "Reports staff have marked as dealt with, most recent first." %></p>
   <% if @reports.empty? %>
-    <p class="admin-empty">No chat has been reported.</p>
+    <p class="admin-empty"><%= @view == "reported" ? "No reports are waiting." : "No report has been marked as dealt with yet." %></p>
   <% else %>
     <table class="admin-table">
-      <thead><tr><th>Chat</th><th>Reported by</th><th>Reason</th><th>When</th></tr></thead>
+      <thead><tr><th>Chat</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "" : "Dealt with" %></th></tr></thead>
       <tbody>
         <% @reports.each do |report| %>
           <tr>
@@ -43,6 +46,7 @@
             <td><%= report.reporter.name %> <span class="admin-muted"><%= report.reported_by %></span></td>
             <td class="admin-text"><%= report.reason %></td>
             <td><%= sg_time(report.created_at) %></td>
+            <td class="admin-actions"><%= render "admin/chat_reports/state", report: report %></td>
           </tr>
         <% end %>
       </tbody>

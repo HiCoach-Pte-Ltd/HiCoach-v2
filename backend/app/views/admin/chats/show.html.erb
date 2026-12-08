@@ -20,7 +20,8 @@
     <ul class="admin-list">
       <% @reports.each do |report| %>
         <li><strong><%= report.reporter.name %></strong> (<%= report.reported_by %>), <%= sg_time(report.created_at) %>:
-          <span class="admin-text"><%= report.reason %></span></li>
+          <span class="admin-text"><%= report.reason %></span>
+          <%= render "admin/chat_reports/state", report: report %></li>
       <% end %>
     </ul>
   </section>
