@@ -71,6 +71,21 @@ module Places
     fetch!(place, place.google_place_id, session: nil, now: now)
   end
 
+  # What a lesson's or class's screen shows about its place beyond the words: the saved place's id
+  # (nil for a place that was only typed), the "Court or meeting point" line, and the address that
+  # opens Google Maps at the place for directions.
+  def self.shown(record)
+    { id: record.place_id, detail: record.location_detail, maps_url: maps_url(record) }
+  end
+
+  # Google's own link format (developers.google.com/maps/documentation/urls): the words to search
+  # for and, so the right place opens, Google's id for it. It needs no key and costs nothing.
+  def self.maps_url(record)
+    return nil unless record.place && record.location_name.present?
+
+    "https://www.google.com/maps/search/?#{{ api: 1, query: record.location_name, query_place_id: record.place.google_place_id }.to_query}"
+  end
+
   def self.clean_session(session) = session.to_s.match?(SESSION) ? session.to_s : nil
 
   # Google sometimes answers with a newer id for the same place; the row keeps the id it was found by.

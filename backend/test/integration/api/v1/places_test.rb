@@ -27,7 +27,7 @@ class PlacesApiTest < ActionDispatch::IntegrationTest
       [ nil, "", "ka", "  k  " ].each do |typed|
         get "/api/v1/places", params: { q: typed }.compact, headers: auth(:daniel)
         assert_response :ok
-        assert_equal({ "suggestions" => [], "credit" => "Google Maps", "min_letters" => 3 }, response.parsed_body)
+        assert_equal({ "suggestions" => [], "recent" => [], "credit" => "Google Maps", "min_letters" => 3 }, response.parsed_body)
       end
       assert_empty google.searches
     end

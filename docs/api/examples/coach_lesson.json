@@ -18,6 +18,7 @@
   "title": "Chloe's backhand",
   "sport_name": "Tennis",
   "court_booker": "student",
+  "place": { "id": null, "detail": null, "maps_url": null },
   "payment": {
     "credit_minutes": 60,
     "card_cents": 0,

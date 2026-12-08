@@ -13,6 +13,8 @@ class Lesson < ApplicationRecord
   # stays without one if it closes unclaimed.
   belongs_to :payer, class_name: "User", optional: true
   belongs_to :recurring_series, optional: true
+  # The place picked from Google's suggestions; nil for a place that was only typed.
+  belongs_to :place, optional: true
   has_one :lesson_link, dependent: :destroy
   has_many :reschedule_requests, dependent: :destroy
   has_one :cancellation, dependent: :destroy

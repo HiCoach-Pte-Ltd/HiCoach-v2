@@ -111,6 +111,7 @@ module Copy
     "media_missing" => "The upload didn't arrive. Try again.",
     "media_unavailable" => "Uploads aren't working right now. Try again soon.",
     "places_unavailable" => "Place search isn't working right now. Try again soon.",
+    "place_pick" => "Pick the place from the suggestions.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "price_applies_to" => "Pick who the new price is for.",
