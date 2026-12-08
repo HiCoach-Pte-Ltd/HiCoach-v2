@@ -122,6 +122,10 @@ Rails.application.routes.draw do
     get "auth/apple", to: "sessions#apple_return"
     delete "auth", to: "sessions#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
+    # The card a student or parent pays with (only while payments are on).
+    get "account/card", to: "cards#show", as: :card_page
+    post "account/card/setup", to: "cards#setup"
+    post "account/card", to: "cards#create"
 
     # The student's chat with a coach, hicoach.app/chat/daniel-reyes.
     scope "chat/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do

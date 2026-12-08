@@ -1,0 +1,113 @@
+require "net/http"
+
+module Payments
+  # Airwallex's Payments API (https://www.airwallex.com/docs/api). Signs in with the client id and
+  # API key for a token that lasts 30 minutes, and keeps it until shortly before it runs out.
+  # Nothing here ever holds a card number: the card form in the browser sends it to Airwallex.
+  class Airwallex
+    SANDBOX = "https://api.sandbox.airwallex.com".freeze
+    LIVE = "https://api.airwallex.com".freeze
+
+    # http: what sends a request and returns the response (tests pass their own).
+    def initialize(client_id:, api_key:, live: false, http: nil)
+      @client_id = client_id
+      @api_key = api_key
+      @live = live
+      @base = live ? LIVE : SANDBOX
+      @http = http || method(:send_request)
+      @lock = Mutex.new
+    end
+
+    def env = @live ? "prod" : "sandbox"
+
+    # Airwallex knows the login only by HiCoach's id for it: no name, email or phone number is sent.
+    def create_customer(user)
+      post("/api/v1/pa/customers/create", request_id: SecureRandom.uuid, merchant_customer_id: user.id).fetch("id")
+    end
+
+    def card_setup(customer_id)
+      answer = post("/api/v1/pa/payment_intents/create", request_id: SecureRandom.uuid, amount: 0, currency: CURRENCY,
+                                                         merchant_order_id: "card-#{SecureRandom.uuid}", customer_id: customer_id)
+      CardSetup.new(intent_id: answer.fetch("id"), client_secret: answer.fetch("client_secret"))
+    end
+
+    def intent(id)
+      answer = get("/api/v1/pa/payment_intents/#{path_part(id)}")
+      consent_id = answer["payment_consent_id"] || answer.dig("latest_payment_attempt", "payment_consent_id")
+      Intent.new(id: answer.fetch("id"), status: answer["status"], customer_id: answer["customer_id"], consent_id: consent_id,
+                 amount_cents: (BigDecimal(answer["amount"].to_s.presence || "0") * 100).to_i)
+    end
+
+    def consent(id)
+      answer = get("/api/v1/pa/payment_consents/#{path_part(id)}")
+      card = answer.dig("payment_method", "card") || {}
+      Consent.new(id: answer.fetch("id"), status: answer["status"], customer_id: answer["customer_id"],
+                  next_triggered_by: answer["next_triggered_by"], payment_method_id: answer.dig("payment_method", "id"),
+                  brand: card["brand"], last4: card["last4"], expiry_month: card["expiry_month"].to_i,
+                  expiry_year: card["expiry_year"].to_i)
+    end
+
+    def disable_consent(id)
+      post("/api/v1/pa/payment_consents/#{path_part(id)}/disable", request_id: SecureRandom.uuid)
+      nil
+    end
+
+    private
+
+    # An id goes into the address, so it may only be what Airwallex's ids are made of.
+    def path_part(id)
+      raise Unavailable, "not an Airwallex id" unless id.to_s.match?(/\A[A-Za-z0-9_-]{1,80}\z/)
+
+      id
+    end
+
+    def get(path) = call(Net::HTTP::Get, path)
+    def post(path, body) = call(Net::HTTP::Post, path, body)
+
+    def call(verb, path, body = nil)
+      request = verb.new(URI("#{@base}#{path}"))
+      request["Authorization"] = "Bearer #{token}"
+      if body
+        request["Content-Type"] = "application/json"
+        request.body = body.to_json
+      end
+      parse(@http.call(request))
+    end
+
+    def token
+      @lock.synchronize do
+        next @token if @token && Time.current < @token_until
+
+        request = Net::HTTP::Post.new(URI("#{@base}/api/v1/authentication/login"))
+        request["x-client-id"] = @client_id
+        request["x-api-key"] = @api_key
+        answer = parse(@http.call(request))
+        @token_until = expiry(answer["expires_at"]) - 2.minutes
+        @token = answer.fetch("token")
+      end
+    end
+
+    def expiry(text)
+      Time.zone.parse(text.to_s) || 20.minutes.from_now
+    rescue ArgumentError
+      20.minutes.from_now
+    end
+
+    # Only Airwallex's error code goes into the message (and so the logs), never the body.
+    def parse(response)
+      body = JSON.parse(response.body.presence || "{}")
+      raise Unavailable, "Airwallex answered #{response.code} #{body['code']}".strip unless response.is_a?(Net::HTTPSuccess)
+
+      body
+    rescue JSON::ParserError
+      raise Unavailable, "Airwallex answered #{response.code} with something unreadable"
+    end
+
+    def send_request(request)
+      uri = request.uri
+      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 20) { _1.request(request) }
+    rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError => e
+      raise Unavailable, "Airwallex couldn't be reached (#{e.class})"
+    end
+  end
+end

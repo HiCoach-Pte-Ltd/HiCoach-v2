@@ -40,7 +40,15 @@
   <% end %>
 
   <% if state == :waiting %>
-    <% if current_user %>
+    <% if current_user && @page.card_missing? %>
+      <div class="web-form">
+        <% if flash[:confirm_error] %>
+          <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
+        <% end %>
+        <a class="web-button" href="<%= @page.card_page %>">Add a card to confirm</a>
+        <p class="web-hint web-center">Lessons are paid by card. Nothing is taken when you add it.</p>
+      </div>
+    <% elsif current_user %>
       <%= form_with url: "/l/#{@link.display_code}/confirm", method: :post, class: "web-form" do %>
         <% if flash[:confirm_error] %>
           <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
@@ -59,6 +67,9 @@
             <input type="text" name="location_name" maxlength="120" required value="<%= flash[:location_name] %>"
                    placeholder="For example, Condo court, East Coast">
           </label>
+        <% end %>
+        <% if @page.card_needed? && @page.card %>
+          <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
         <button type="submit" class="web-button"><%= @page.confirm_button %></button>
         <p class="web-hint web-center"><%= @page.payment_line %></p>

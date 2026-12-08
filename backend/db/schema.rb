@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000080) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -377,6 +377,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
     t.index ["user_id"], name: "index_notifications_on_user_id"
   end
 
+  create_table "payment_cards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "consent_id", null: false
+    t.string "payment_method_id"
+    t.string "brand"
+    t.string "last4", null: false
+    t.integer "expiry_month", null: false
+    t.integer "expiry_year", null: false
+    t.string "status", default: "active", null: false
+    t.datetime "replaced_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["consent_id"], name: "index_payment_cards_on_consent_id", unique: true
+    t.index ["user_id"], name: "index_payment_cards_on_active_user", unique: true, where: "((status)::text = 'active'::text)"
+    t.index ["user_id"], name: "index_payment_cards_on_user_id"
+  end
+
   create_table "penalty_points", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "lesson_id", null: false
@@ -534,6 +551,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "whatsapp_number"
+    t.string "airwallex_customer_id"
+    t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true
     t.index ["apple_uid"], name: "index_users_on_apple_uid", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["google_uid"], name: "index_users_on_google_uid", unique: true
@@ -632,6 +651,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
   add_foreign_key "notifications", "lessons"
   add_foreign_key "notifications", "recurring_series"
   add_foreign_key "notifications", "users"
+  add_foreign_key "payment_cards", "users"
   add_foreign_key "penalty_points", "coach_profiles"
   add_foreign_key "penalty_points", "lessons"
   add_foreign_key "price_changes", "coach_profiles"

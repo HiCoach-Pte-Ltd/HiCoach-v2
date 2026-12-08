@@ -174,3 +174,8 @@ p.web-label { margin: 0; }
 .web-button-danger:active { background: var(--paper-2); }
 .web-reply-time { margin-top: var(--space-2); }
 .web-message-coach { margin: var(--space-4) 0 0; }
+
+/* Your card (hicoach.app/account/card): Airwallex's card form is drawn inside .web-card-form. */
+.web-card-form { margin: var(--space-4) 0; }
+.web-card-back { margin-top: var(--space-4); }
+.web-pay-card { margin-bottom: var(--space-2); }

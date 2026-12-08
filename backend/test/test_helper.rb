@@ -17,6 +17,21 @@ module ActiveSupport
       ActiveSupport::TimeZone["Asia/Singapore"].parse(text)
     end
 
+    # Turns card payments on for the block, with Payments::Fake standing in for Airwallex.
+    def with_payments
+      fake = Payments::Fake.new
+      Payments.gateway = fake
+      yield fake
+    ensure
+      Payments.gateway = nil
+    end
+
+    # A saved card for a fixture user: Visa ending 4242, good until the end of 2030.
+    def give_card(user, **attributes)
+      PaymentCard.create!({ user: user, consent_id: "cst_#{SecureRandom.hex(4)}", brand: "visa", last4: "4242",
+                            expiry_month: 12, expiry_year: 2030 }.merge(attributes))
+    end
+
     # A confirmed one-off lesson with Daniel, for states the fixtures don't have (a 90-minute lesson,
     # a low rate, part paid with credits). The learner pays for themselves.
     def create_confirmed(learner:, starts_at:, ends_at:, rate_cents: 8000, reserved_credit_minutes: 0, **attributes)

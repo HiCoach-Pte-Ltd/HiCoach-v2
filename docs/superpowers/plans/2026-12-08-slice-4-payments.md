@@ -1,0 +1,81 @@
+# Slice 4: payments with Airwallex
+
+Plan of 8 Dec 2026. Joshua said to build payments "as a payment facilitator", with HiCoach as "the
+business tool for these individual coaches". What that means, and the details Claude chose, are in
+the spec, `docs/requirements.md`, under "Payments: HiCoach as the coaches' business tool, 8 Dec
+2026". Other parts of the spec this slice carries out: "Fees and payments", "Charging and credits",
+"Distance surcharges", "Recurring lessons" (failed holds), "Payouts and earnings" and "Decisions from
+the plan review, 7 Dec 2026" (Money).
+
+## What already exists
+
+- Lessons record how they would be paid, not a payment: `Lessons::Payment` works out the card part
+  from the rate, the length and the reserved credit, and projects the hold from the 6-day rule.
+  Cancellations, waivers and weather reports record their decision ("hold released", "charged in
+  full") in words only.
+- `Fees` holds the fee and the S$1.04 minimum charge.
+- `coach_earnings` and `withdrawals` exist for Home's month figures and the sample data. Nothing
+  creates an earning from a real payment, and there is no pending and available split.
+- Students have no app yet (slice 7). They confirm lesson links and join group classes on web pages
+  served by the backend, signed in with a session cookie. Those pages confirm without paying.
+- Jobs run on Solid Queue (`config/recurring.yml`): on the test site inside the web server, so only
+  while it is awake.
+- Notifications are recorded but not sent (slice 8). The admin panel is slice 13.
+- There are no Airwallex keys anywhere yet, so nothing has been tried against Airwallex.
+
+## How Airwallex is used
+
+- One HiCoach account takes every payment; the coach is recorded on HiCoach's side. If Airwallex
+  wants each coach registered with it (open decision 13), that is added to the payout piece.
+- A login becomes an Airwallex "customer", known to Airwallex only by HiCoach's id for it.
+- A saved card is an Airwallex "payment consent": permission to charge the card later with the
+  student absent. It is made by a zero-amount payment that Airwallex's own card form completes in
+  the browser, 3-D Secure included.
+- A hold is a payment that is authorised and not captured. The charge at the lesson's end captures
+  it, for the same amount or less. Releasing a hold cancels the payment.
+- Airwallex tells HiCoach about changes through webhooks (signed messages to an address on the
+  backend). HiCoach also asks Airwallex directly before it believes anything the browser says.
+- `Payments.gateway` is the one place that talks to Airwallex (`Payments::Airwallex`); tests use
+  `Payments::Fake`. Without keys payments are off and the pages work as before.
+
+## Pieces (each its own pull request)
+
+- **A, saving a card (this pull request):** the Airwallex connection; the saved card; "Your card" at
+  `hicoach.app/account/card`; a lesson link needs a card before it can be confirmed when part of it
+  is paid by card; the Cloud Shell block for the test keys.
+- **B, the money on a lesson:** a `payments` record for each hold and charge; the card check at
+  booking for a card saved earlier; the hold 6 days before (at booking when the lesson is nearer); the
+  charge at the lesson's end for what credits don't cover, with the minimum charge and the
+  nothing-to-pay rule; a hold replaced when the place or time changes the amount; the hold released
+  or the charge made when a lesson is cancelled, waived or stopped for weather, as each rule already
+  says in words; a failed hold cancels the lesson, and the third in a series ends the series; a
+  bank's 3-D Secure request on a hold gives the student a page to approve it on; Airwallex's webhooks;
+  "HICOACH" on card statements. The coach's lesson screens then show what really happened ("S$80
+  held", "S$80 charged"), not a projection.
+- **C, earnings and the wallet:** an earning from each real charge, after the fee; pending until the
+  lesson's 48-hour contest window closes, then available; the wallet in the coach app with both
+  amounts; a withdrawal takes what is available and is listed for the coming Sunday; the coach's
+  bank account, kept with Airwallex.
+- **D, chargebacks:** Airwallex's dispute messages; the amount comes off the coach's wallet, which
+  can go below zero and then pauses withdrawals; the evidence kept for each lesson.
+- **E, Apple Pay and Google Pay** on the card page, once HiCoach's web address is registered with
+  Airwallex and Apple.
+- **With the admin panel (slice 13):** Joshua approves the Sunday list and the transfers are sent
+  from Airwallex; the buffer kept for refunds and chargebacks.
+- **With the group classes work:** the card step on a class's join page, and what a class charges.
+
+Packages, credits and PayNow are slice 5.
+
+## What can't be checked until the test keys exist
+
+Piece A's tests run against a stand-in for Airwallex, written from Airwallex's documentation. The
+real card form in the browser and the real answers from Airwallex have not been seen. The first thing
+to do once the keys are stored is to add one of Airwallex's test cards on the test site and fix
+whatever differs.
+
+## Waiting on Joshua or others
+
+- Airwallex's test keys, stored with the block in `docs/deploy/staging.md`, step 7.
+- Airwallex: what it needs from each coach, and its written confirmation (open decision 13).
+- The lawyer, before any real payment (open decision 14).
+- Airwallex's prices (open decision 2).

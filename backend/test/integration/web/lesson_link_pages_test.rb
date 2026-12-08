@@ -56,6 +56,55 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_includes users(:lisa).reload.roles, "parent"
   end
 
+  test "with payments on, Lisa needs a card before she can confirm" do
+    with_payments do
+      at_sample_time do
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+        get path
+        assert_includes response.body, "Add a card to confirm"
+        assert_includes response.body, %(href="/account/card?return_to=#{path}")
+        assert_not_includes response.body, "Confirm lesson"
+
+        post "#{path}/confirm"
+        assert_redirected_to path
+        get path
+      end
+      assert_includes response.body, "Add a card before you confirm."
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+    end
+  end
+
+  test "with payments on and a saved card, Lisa confirms and nothing is charged yet" do
+    give_card(users(:lisa))
+    with_payments do
+      at_sample_time do
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+        get path
+        assert_includes response.body, "Paying with Visa ending 4242"
+        assert_includes response.body, "Nothing is charged yet"
+        assert_not_includes response.body, "Add a card to confirm"
+
+        post "#{path}/confirm"
+        get path
+      end
+      assert_includes response.body, "Your lesson is booked"
+      assert_equal "confirmed", @link.lesson.reload.status
+    end
+  end
+
+  test "an expired card counts as no card" do
+    give_card(users(:lisa), expiry_month: 11, expiry_year: 2026)
+    with_payments do
+      at_sample_time do
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+        get path
+        assert_includes response.body, "Add a card to confirm"
+        post "#{path}/confirm"
+      end
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+    end
+  end
+
   test "a wrong password says so on the page" do
     at_sample_time do
       post "/auth/password", params: { email: users(:lisa).email, password: "wrong", return_to: path }
