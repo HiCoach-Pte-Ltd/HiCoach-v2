@@ -163,13 +163,15 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 |---|---|
 | `coach` | `first_name`, `photo_url` (may be null) |
 | `today` | `date` (Singapore date) and `lessons`: the coach's lessons that start today with status `confirmed`, `completed` or `waiting_for_student`, in start order, as lesson cards |
+| `today.group_classes` | The coach's group classes that start today, in start order, as group class cards (below). The app shows them with the lessons, by start time |
+| `today.next_class` | The first group class with a student in it that starts on a later Singapore day than today, as a group class card, when it starts before `next_lesson` (or there is no next lesson): Home then shows the class as what is next. `null` otherwise |
 | `today.next_lesson` | The coach's first lesson with status `confirmed` or `waiting_for_student` that starts on a later Singapore day than today, as a lesson card; `null` when there is none. Always sent, whether or not today has lessons. Lessons waiting for the coach, cancelled, declined and completed lessons are skipped |
 | `money.wallet_cents` | Earnings (after fees) minus withdrawals. There is no weekly figure |
 | `money.withdraw_by` | The coming Saturday 11:59 pm Singapore time (tonight when today is Saturday), ISO 8601 |
 | `money.paid_on` | The Sunday after `withdraw_by`, `YYYY-MM-DD` |
 | `month.name` | English name of the current calendar month (Singapore) |
 | `month.earned_cents` | "Earned so far": everything that reached the coach's wallet this calendar month (Singapore), by `earned_at`, after HiCoach's fee (3.4% rounded up to the cent, plus S$1, on each payment): lesson charges, cancellation charges (waived or not: the coach keeps the money), and package money as it is earned. `null` when the coach has never earned anything, so the app shows no figure instead of S$0; `0` for a coach with earlier earnings and none this month |
-| `month.booked_cents` | "More booked": confirmed lessons that start this calendar month and have not ended yet (a lesson is charged at its end time), each at what the coach would receive after the fee (until credits exist, as a card payment). Requests, lessons waiting for the student, cancelled and declined lessons do not count. `0` when there are none |
+| `month.booked_cents` | "More booked": confirmed lessons that start this calendar month and have not ended yet (a lesson is charged at its end time), each at what the coach would receive after the fee (until credits exist, as a card payment). Requests, lessons waiting for the student, cancelled and declined lessons do not count. Group classes that start this month and have not ended add what the students who have joined would pay: each pays the rate for the number joined, so a class counts that many payments, each after the fee. A class nobody has joined, or with fewer students than it needs, adds nothing. `0` when there are none |
 | `month.best_month_cents` | The highest total earned (as `earned_cents`) in any earlier calendar month, `null` when no earlier month has earnings |
 | `students` | Home's "Your students" card, or `null` when there is nothing to show (the app then draws no card). `heading` ("Top by earnings in December"); `top`: up to 3 students, each `{name, earned_cents}`, by what reached the coach's wallet this calendar month (Singapore) from that student's lessons, after HiCoach's fee, the highest first and the same amount by name (money with no lesson, like a package paid upfront, is in nobody's total; a student whose month adds up to S$0 or less is left out); `lines`: sentences the coach can act on, shown as sent, `[]` when none apply. Today the only one is "3 students haven't booked in 30 days": students who have had a lesson with the coach and whose latest lesson, cancelled and declined ones aside, started more than 30 days ago, so nothing since and nothing booked ahead |
 | `requests_waiting` | Lessons waiting for the coach, plus series waiting for the coach, plus reschedule requests waiting |
@@ -197,6 +199,23 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 
 `payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. On Home, Schedule, the lesson lists and lesson details, a lesson still to come with no private note of its own carries the one from the student's previous lesson; `private_note_from` then holds that lesson's day (`"Sat 5 Dec"`) and the card says "Previous". It is `null` everywhere else. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson and for a lesson of a series that has ended (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
 
+**Group class card.** Schedule and Home list the coach's group classes in this shape:
+
+```json
+{
+  "id": "<uuid>",
+  "title": "Beginners' clinic",
+  "starts_at": "2026-12-16T08:00:00+08:00",
+  "ends_at": "2026-12-16T09:30:00+08:00",
+  "location_name": "Kallang Tennis Centre",
+  "capacity": 4,
+  "joined": 2,
+  "joined_line": "2 of 4 joined"
+}
+```
+
+`title` is the class's own, or "Tennis group class". With `joined` 0 the class does not hold the coach's time yet (other students can still book it), so the app draws it as waiting. Listed: open classes still to start, and open classes with a student in. A class that started with nobody in it, that lost its time to another booking, or that was cancelled is not listed. `id` opens `GET /api/v1/coach/group_classes/:id`.
+
 ### GET /api/v1/coach/schedule
 
 The coach's Day and Week schedule. Needs the `coach` role (`403`; `404 not_found` without a coach profile).
@@ -209,6 +228,7 @@ Query: `from` and `to`, Singapore dates `YYYY-MM-DD`, both included (`to` is the
 |---|---|
 | `from`, `to` | The range actually used, `YYYY-MM-DD` |
 | `lessons` | Lesson cards for lessons that start in the range with status `confirmed`, `completed` or `waiting_for_student` (a lesson link waiting for the student; it does not block time), in start order. Cancelled and declined lessons are not listed. A confirmed lesson with a reschedule request waiting shows `reschedule` on its card |
+| `group_classes` | Group class cards (above) for classes that start in the range, in start order |
 | `holidays` | The coach's holidays that overlap the range, whole: `{"id", "starts_on", "ends_on"}` (`id` is what removing or changing one takes) |
 | `busy` | The coach's Google Calendar busy time that overlaps the range: `{"starts_at", "ends_at"}`. Always `[]` when no calendar is connected |
 | `calendar_connected` | The coach has connected a Google Calendar |

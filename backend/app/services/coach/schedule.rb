@@ -1,6 +1,6 @@
 module Coach
   # The coach's Schedule screen for a range of Singapore dates (from and to are both included):
-  # lessons, holidays, Google Calendar busy time, and how many requests wait.
+  # lessons, group classes, holidays, Google Calendar busy time, and how many requests wait.
   class Schedule
     MAX_DAYS = 42
     DEFAULT_DAYS = 28
@@ -30,6 +30,7 @@ module Coach
         from: @from.iso8601,
         to: @to.iso8601,
         lessons: LessonCard.for_list(lessons.to_a, now: @now),
+        group_classes: GroupClasses::Card.between(@coach, range_start, range_end, now: @now),
         holidays: holidays,
         busy: busy,
         calendar_connected: calendar_connected?,

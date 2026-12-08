@@ -692,6 +692,12 @@ Built next (8 Dec 2026), the link page where students join (`hicoach.app/g/CODE`
 - Once a class is full its page says so. Once it has started nobody can join.
 - Not built yet: a student leaving a class, the coach cancelling one, and a coach's holiday over a class.
 
+Classes in Schedule and Home (Decided, Joshua, 8 Dec 2026):
+
+- Schedule: a class shows at its time in the day list and the week view, with its name and how many have joined ("2 of 4 joined"). Tapping it opens the class. A class nobody has joined yet shows too, marked as waiting like a lesson link the student hasn't confirmed, because it doesn't hold the time yet. A class that started with nobody in it, that lost its time to another booking, or that was cancelled is not shown.
+- Home: today's classes sit in today's list with the lessons, by start time. A class with at least one student can be what is next, today or on a later day.
+- Money on Home ("booked this month"): a class counts what the students who have joined would pay at the current class size, after HiCoach's fee. An empty class counts nothing. A class with fewer students than it needs counts nothing either, since it is cancelled the night before unless more join (Recommended).
+
 Still open, for later pieces: what a subscription includes (every class, or a number of classes) and what happens to classes not taken; how a subscription is charged each month, and HiCoach's fee on it; what is charged when one student cancels late or doesn't show up, and when weather stops the class, when there are no credits to give back; a waiting list; students finding classes in the app, and hiding a class from particular students.
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026
