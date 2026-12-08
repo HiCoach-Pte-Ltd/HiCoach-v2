@@ -96,7 +96,7 @@ class CardChargesJobTest < ActiveJob::TestCase
       run_at("2026-12-15 11:05")
       fake.decline_with = nil
       # Paying got as far as the hold before Airwallex stopped answering.
-      Payments::PlaceHold.new(booked, now: t("2026-12-16 09:00")).call
+      travel_to(t("2026-12-16 09:00")) { Payments::PlaceHold.new(booked, now: Time.current).call }
 
       run_at("2026-12-16 09:05")
       assert_equal t("2026-12-16 09:05"), booked.unpaid_charge.reload.paid_at
