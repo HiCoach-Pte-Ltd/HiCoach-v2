@@ -13,6 +13,8 @@ class CoachSettings {
     required this.tags,
     required this.surchargeTiers,
     required this.tripsStartFrom,
+    this.tripsStartPlaceId,
+    this.tripsStartAddress,
     required this.surchargeWhenNoTrip,
     required this.lines,
     required this.responseTime,
@@ -34,6 +36,11 @@ class CoachSettings {
   /// Nearest first.
   final List<SurchargeTier> surchargeTiers;
   final String? tripsStartFrom;
+
+  /// The saved place the start was picked as, and its address; null for a
+  /// start that was only typed.
+  final String? tripsStartPlaceId;
+  final String? tripsStartAddress;
   final bool surchargeWhenNoTrip;
   final SettingsLines lines;
 
@@ -112,6 +119,13 @@ class CoachSettings {
             SurchargeTier(km: jsonInt(t, 'km'), dollars: jsonInt(t, 'dollars')),
       ),
       tripsStartFrom: jsonOptString(s, 'trips_start_from'),
+      // Read only when sent, so an answer from before they existed loads.
+      tripsStartPlaceId: s.containsKey('trips_start_place_id')
+          ? jsonOptString(s, 'trips_start_place_id')
+          : null,
+      tripsStartAddress: s.containsKey('trips_start_address')
+          ? jsonOptString(s, 'trips_start_address')
+          : null,
       surchargeWhenNoTrip: jsonBool(s, 'surcharge_when_no_trip'),
       lines: SettingsLines.fromJson(jsonMap(json, 'lines')),
       responseTime: switch (json['response_time']) {

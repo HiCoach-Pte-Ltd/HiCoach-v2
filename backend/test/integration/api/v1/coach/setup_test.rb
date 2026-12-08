@@ -50,7 +50,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_matches_example "coach_settings.json", body
     assert_equal({ "cancellation_window_hours" => 24, "cancellation_night_before" => nil, "minimum_notice_hours" => 0,
                    "travel_minutes" => 0, "weather_step_minutes" => 15, "reschedule_times_limit" => nil,
-                   "trips_start_from" => nil, "surcharge_tiers" => [], "surcharge_when_no_trip" => false, "tags" => [] }, body["settings"])
+                   "trips_start_from" => nil, "trips_start_place_id" => nil, "trips_start_address" => nil, "surcharge_tiers" => [], "surcharge_when_no_trip" => false, "tags" => [] }, body["settings"])
     assert_equal [ "2 hours before", "4 hours before", "6 hours before", "12 hours before", "24 hours before", "48 hours before",
                    "72 hours before", "6 pm the night before", "7 pm the night before", "8 pm the night before",
                    "9 pm the night before", "10 pm the night before" ], body.dig("choices", "cancellation").map { _1["label"] }
@@ -95,6 +95,66 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal "Pick one of the cancellation windows.", error_message
     ben = coach_profiles(:new_coach).reload
     assert_equal [ 0, 24 ], [ ben.travel_minutes, ben.cancellation_window_hours ]
+  end
+
+  test "where trips start is picked while place search works, and the same words keep their place" do
+    with_places do
+      post "/api/v1/places", params: { google_place_id: "ChIJkallang01" }, headers: auth(:new_coach), as: :json
+      place = Place.sole
+
+      # Only typed: refused, and nothing is saved.
+      patch_settings(:new_coach, trips_start_from: "Tampines Street 81", surcharge_when_no_trip: true)
+      assert_response :unprocessable_entity
+      assert_equal [ "place_pick", "Pick the place from the suggestions." ], [ error_code, error_message ]
+      ben = coach_profiles(:new_coach).reload
+      assert_equal [ nil, false ], [ ben.trips_start_from, ben.surcharge_when_no_trip ]
+
+      # An id that is no saved place.
+      patch_settings(:new_coach, trips_start_from: "Kallang Tennis Centre", trips_start_place_id: SecureRandom.uuid)
+      assert_response :unprocessable_entity
+      assert_equal "place_pick", error_code
+
+      patch_settings(:new_coach, trips_start_from: "Kallang Tennis Centre", trips_start_place_id: place.id)
+      assert_response :ok
+      assert_equal [ "Kallang Tennis Centre", place.id, "Kallang Tennis Centre, 52 Stadium Rd, Singapore" ],
+                   body["settings"].values_at("trips_start_from", "trips_start_place_id", "trips_start_address")
+
+      # The sheet saves the other surcharge settings with the same words and no id: the place stays.
+      patch_settings(:new_coach, trips_start_from: "Kallang Tennis Centre", surcharge_when_no_trip: true)
+      assert_response :ok
+      assert_equal [ place.id, true ], body["settings"].values_at("trips_start_place_id", "surcharge_when_no_trip")
+
+      # A setting that isn't the start leaves it alone.
+      patch_settings(:new_coach, travel_minutes: 15)
+      assert_response :ok
+      assert_equal place.id, body.dig("settings", "trips_start_place_id")
+
+      # Other words are another place: they need a pick of their own.
+      patch_settings(:new_coach, trips_start_from: "Kallang Squash Centre")
+      assert_response :unprocessable_entity
+      assert_equal [ "Kallang Tennis Centre", place ], coach_profiles(:new_coach).reload.then { [ _1.trips_start_from, _1.trips_start_place ] }
+
+      # Blank clears the words and the place.
+      patch_settings(:new_coach, trips_start_from: "  ")
+      assert_response :ok
+      assert_equal [ nil, nil, nil ], body["settings"].values_at("trips_start_from", "trips_start_place_id", "trips_start_address")
+    end
+  end
+
+  test "where trips start may be typed while place search can't be reached, and a typed one is kept" do
+    with_places do |google|
+      google.down = true
+      patch_settings(:new_coach, trips_start_from: "Tampines Street 81")
+      assert_response :ok
+      assert_equal [ "Tampines Street 81", nil ], body["settings"].values_at("trips_start_from", "trips_start_place_id")
+
+      # Search is back: the start typed earlier stays as it is when the other settings are saved.
+      google.down = false
+      patch_settings(:new_coach, trips_start_from: "Tampines Street 81", surcharge_when_no_trip: true)
+      assert_response :ok
+      assert_equal [ "Tampines Street 81", nil, true ],
+                   body["settings"].values_at("trips_start_from", "trips_start_place_id", "surcharge_when_no_trip")
+    end
   end
 
   test "distance surcharges: tiers are saved nearest first, with the start and the no-trip choice" do
