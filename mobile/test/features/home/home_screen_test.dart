@@ -257,6 +257,8 @@ void main() {
   });
 
   testPhone('See all requests opens Requests on Schedule', (t) async {
+    // Taller than the other tests, so the open list ends above New lesson.
+    t.view.physicalSize = const Size(390, 2000);
     final requests = readExample('coach_requests') as Map<String, dynamic>;
     await appWith(home(), requests: requests).pump(t);
     await t.tap(find.byKey(const ValueKey('home-requests-row')));
@@ -311,6 +313,7 @@ void main() {
         'month.best_month_cents': null,
         'month.booked_cents': 0,
         'money.wallet_cents': 0,
+        'students': null,
       }),
     ).pump(t);
     expect(find.textContaining('S\$'), findsNothing);
