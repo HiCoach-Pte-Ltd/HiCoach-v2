@@ -119,6 +119,32 @@ class LessonRain {
   }
 }
 
+/// What a card-paid lesson earns (docs/api/README.md, "Money on a lesson
+/// card"). The amounts and the sentence come from the backend; the app never
+/// works them out.
+class LessonMoney {
+  const LessonMoney({
+    required this.line,
+    required this.cardCents,
+    required this.coachReceivesCents,
+  });
+
+  /// What the card shows: "S$80 on Marcus's card · you receive S$76.28".
+  final String line;
+
+  /// What the student's card pays for the lesson.
+  final int cardCents;
+
+  /// What reaches the coach after HiCoach's fee.
+  final int coachReceivesCents;
+
+  factory LessonMoney.fromJson(Map<String, dynamic> json) => LessonMoney(
+    line: _string(json, 'line'),
+    cardCents: _int(json, 'card_cents'),
+    coachReceivesCents: _int(json, 'coach_receives_cents'),
+  );
+}
+
 /// The lesson card every coach endpoint returns (docs/api/README.md).
 /// Times are instants (UTC); show them through `SgFormat.toSingapore`.
 class LessonCard {
@@ -136,6 +162,7 @@ class LessonCard {
     required this.reschedule,
     this.privateNoteFrom,
     this.rain,
+    this.money,
   });
 
   final String id;
@@ -157,6 +184,10 @@ class LessonCard {
   /// The chance of rain and the rain check; null when there is nothing to say.
   final LessonRain? rain;
 
+  /// What the lesson earns, for a card-paid lesson still to be taught; null
+  /// when the card shows no money.
+  final LessonMoney? money;
+
   Duration get duration => endsAt.difference(startsAt);
 
   /// "Chloe (Lisa Moh)" when someone else pays, else the learner's name.
@@ -168,6 +199,7 @@ class LessonCard {
     final reschedule = _optMap(json, 'reschedule');
     // Read only when sent, so a response from before it existed still loads.
     final rain = json.containsKey('rain') ? _optMap(json, 'rain') : null;
+    final money = json.containsKey('money') ? _optMap(json, 'money') : null;
     return LessonCard(
       id: _string(json, 'id'),
       startsAt: _time(json, 'starts_at'),
@@ -187,6 +219,7 @@ class LessonCard {
           ? null
           : LessonReschedule.fromJson(reschedule),
       rain: rain == null ? null : LessonRain.fromJson(rain),
+      money: money == null ? null : LessonMoney.fromJson(money),
     );
   }
 }

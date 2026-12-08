@@ -1,0 +1,29 @@
+module Coach
+  # What a lesson card says about money (spec, "Money on the lesson card", 8 Dec 2026): for a lesson
+  # that a card pays for, the amount on the card and what the coach receives after HiCoach's fee,
+  # "S$80 on Marcus's card · you receive S$76.28", so the coach sees at a glance what the lesson earns.
+  #
+  # Shown while the lesson is still to be taught or answered (waiting for the coach, waiting for the
+  # student, confirmed). A lesson that is over says what happened on the card on its own screen.
+  # A lesson partly paid with credit names the card's part only; one that credit covers in full has
+  # no line yet (the package's progress comes with packages and credits, slice 5).
+  #
+  # The amounts are the ones the charge will use: Lessons::Payment for the card's part, Fees for
+  # what the coach receives.
+  class LessonMoney
+    STATUSES = %w[waiting_for_coach waiting_for_student confirmed].freeze
+
+    # { line:, card_cents:, coach_receives_cents: }, or nil when the card shows no money.
+    def self.for(lesson, now: Time.current)
+      return nil unless STATUSES.include?(lesson.status)
+
+      payment = Lessons::Payment.new(lesson, now: now)
+      card_cents = payment.card_cents
+      return nil unless card_cents.positive?
+
+      receives_cents = Fees.coach_receives_cents(card_cents)
+      { line: Copy.card_money_line(card_cents, receives_cents, payment.payer_first_name),
+        card_cents: card_cents, coach_receives_cents: receives_cents }
+    end
+  end
+end

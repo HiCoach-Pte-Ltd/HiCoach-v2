@@ -60,7 +60,7 @@ module Coach
           .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
           .map do |lesson|
         Entry.new(kind: "booking", id: lesson.id, made_at: lesson.created_at, learner: lesson.learner,
-                  starts_at: lesson.starts_at, ends_at: lesson.ends_at, card: LessonCard.call(lesson),
+                  starts_at: lesson.starts_at, ends_at: lesson.ends_at, card: LessonCard.call(lesson, money: true),
                   note: lesson.student_note_for_coach, series: nil)
       end
     end
@@ -82,7 +82,7 @@ module Coach
         lesson = request.lesson
         series_change = request.scope != "this_lesson"
         Entry.new(kind: "reschedule", id: request.id, made_at: request.created_at, learner: lesson.learner,
-                  starts_at: request.new_starts_at, ends_at: request.new_ends_at, card: LessonCard.call(lesson),
+                  starts_at: request.new_starts_at, ends_at: request.new_ends_at, card: LessonCard.call(lesson, money: true),
                   note: request.student_note_for_coach, series: nil,
                   occurrences: (Series::Occurrences.for_change(request) if series_change),
                   change: (change(request) if series_change),
