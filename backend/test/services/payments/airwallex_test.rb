@@ -123,6 +123,67 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal "prod", live.env
   end
 
+  test "a lesson's payment is made in dollars and cents, with HICOACH for the card statement" do
+    @replies.push(signed_in, reply(201, id: "int_9"))
+    assert_equal "int_9", @gateway.create_payment(customer_id: "cus_1", amount_cents: 7628, order_id: "lesson-abc")
+    assert_equal "/api/v1/pa/payment_intents/create", @requests.last.path
+    assert_equal [ 76.28, "SGD", "cus_1", "lesson-abc", "HICOACH" ],
+                 sent(1).values_at("amount", "currency", "customer_id", "merchant_order_id", "descriptor")
+  end
+
+  test "a hold asks the saved card to set the money aside, with the student absent" do
+    @replies.push(signed_in, reply(200, id: "int_9", status: "REQUIRES_CAPTURE"))
+    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+    assert_equal [ "held", nil ], [ hold.status, hold.failure_code ]
+    assert_equal "/api/v1/pa/payment_intents/int_9/confirm", @requests.last.path
+    assert_equal [ "cus_1", "cst_1", "merchant" ], sent(1).values_at("customer_id", "payment_consent_id", "triggered_by")
+    assert_equal({ "id" => "mtd_1", "type" => "card" }, sent(1)["payment_method"])
+    assert_equal false, sent(1).dig("payment_method_options", "card", "auto_capture")
+  end
+
+  test "a bank that wants the student's approval is needs_action" do
+    @replies.push(signed_in, reply(200, id: "int_9", status: "REQUIRES_CUSTOMER_ACTION"))
+    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: nil)
+    assert_equal "needs_action", hold.status
+    assert_not sent(1).key?("payment_method")
+  end
+
+  test "the bank saying no is a declined hold with its reason" do
+    @replies.push(signed_in, reply(400, code: "issuer_declined", message: "private detail"))
+    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+    assert_equal [ "declined", "issuer_declined" ], [ hold.status, hold.failure_code ]
+  end
+
+  test "any other refusal of a hold, or a status nobody expected, is not a decline" do
+    @replies.push(signed_in, reply(400, code: "validation_error"))
+    error = assert_raises(Payments::Unavailable) do
+      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+    end
+    assert_equal "validation_error", error.code
+
+    @replies.push(reply(200, id: "int_9", status: "REQUIRES_PAYMENT_METHOD"))
+    assert_raises(Payments::Unavailable) do
+      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+    end
+
+    @replies.push(reply(503, "down"))
+    assert_raises(Payments::Unavailable) do
+      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+    end
+  end
+
+  test "releasing a hold cancels the payment; one already cancelled counts as released" do
+    @replies.push(signed_in, reply(200, id: "int_9", status: "CANCELLED"))
+    assert_nil @gateway.release("int_9")
+    assert_equal "/api/v1/pa/payment_intents/int_9/cancel", @requests.last.path
+
+    @replies.push(reply(400, code: "invalid_status_for_operation"), reply(200, id: "int_9", status: "CANCELLED"))
+    assert_nil @gateway.release("int_9")
+
+    @replies.push(reply(400, code: "invalid_status_for_operation"), reply(200, id: "int_9", status: "SUCCEEDED"))
+    assert_raises(Payments::Unavailable) { @gateway.release("int_9") }
+  end
+
   test "payments are off without keys" do
     assert_nil Payments.build
   end

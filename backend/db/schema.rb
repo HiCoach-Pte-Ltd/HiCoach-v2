@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000080) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -67,6 +67,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
     t.index ["lesson_id"], name: "index_cancellations_on_lesson_id", unique: true
     t.index ["student_holiday_id"], name: "index_cancellations_on_student_holiday_id"
     t.index ["waived_by_id"], name: "index_cancellations_on_waived_by_id"
+  end
+
+  create_table "card_payments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.uuid "payer_id", null: false
+    t.uuid "payment_card_id", null: false
+    t.string "intent_id"
+    t.integer "amount_cents", null: false
+    t.integer "charged_cents"
+    t.string "status", default: "starting", null: false
+    t.string "failure_code"
+    t.datetime "held_at"
+    t.datetime "settled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["intent_id"], name: "index_card_payments_on_intent_id", unique: true
+    t.index ["lesson_id"], name: "index_card_payments_on_lesson_id"
+    t.index ["lesson_id"], name: "index_card_payments_on_open_lesson", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'held'::character varying, 'needs_action'::character varying])::text[]))"
+    t.index ["payer_id"], name: "index_card_payments_on_payer_id"
+    t.index ["payment_card_id"], name: "index_card_payments_on_payment_card_id"
   end
 
   create_table "chat_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -600,6 +620,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
   add_foreign_key "cancellations", "student_holidays"
   add_foreign_key "cancellations", "users", column: "cancelled_by_id"
   add_foreign_key "cancellations", "users", column: "waived_by_id"
+  add_foreign_key "card_payments", "lessons"
+  add_foreign_key "card_payments", "payment_cards"
+  add_foreign_key "card_payments", "users", column: "payer_id"
   add_foreign_key "chat_reports", "conversations"
   add_foreign_key "chat_reports", "users", column: "reporter_id"
   add_foreign_key "coach_earnings", "coach_profiles"

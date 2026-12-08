@@ -1,0 +1,125 @@
+require "test_helper"
+require "fugit"
+
+class CardHoldsJobTest < ActiveJob::TestCase
+  def now = t("2026-12-12 08:45")
+  def sarah = users(:sarah_koh)
+
+  def lesson(starts_at: t("2026-12-15 10:00"), **attributes)
+    create_confirmed(learner: :sarah_koh, starts_at: starts_at, ends_at: starts_at + 1.hour, **attributes)
+  end
+
+  def run_job = travel_to(now) { CardHoldsJob.perform_now }
+
+  test "with payments off it does nothing" do
+    give_card(sarah)
+    lesson
+    run_job
+    assert_equal 0, CardPayment.count
+  end
+
+  test "lessons within 6 days get their hold; later ones and those paid with credits don't" do
+    give_card(sarah)
+    near = lesson
+    far = lesson(starts_at: t("2026-12-19 10:00"))
+    credits = lesson(starts_at: t("2026-12-16 10:00"), reserved_credit_minutes: 60)
+    with_payments do |fake|
+      run_job
+      assert_equal [ near ], CardPayment.all.map(&:lesson)
+      assert_equal [ "held", 8000 ], [ near.card_payments.sole.status, near.card_payments.sole.amount_cents ]
+      assert_equal 1, fake.held.size
+
+      # A second run holds nothing twice.
+      run_job
+      assert_equal 1, fake.held.size
+    end
+    assert_equal %w[confirmed confirmed confirmed], [ near, far, credits ].map { _1.reload.status }
+  end
+
+  test "a declined card cancels the lesson" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      run_job
+    end
+    assert_equal "cancelled", booked.reload.status
+    assert_equal "failed_hold", booked.cancellation.reason
+    assert_equal "failed", booked.card_payments.sole.status
+  end
+
+  test "a lesson whose payer never saved a card is left as it is" do
+    booked = lesson
+    with_payments { run_job }
+    assert_equal "confirmed", booked.reload.status
+    assert_empty booked.card_payments
+  end
+
+  test "when Airwallex can't be reached the lesson stays, and the next run holds it" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.down = true
+      run_job
+      assert_equal [ "confirmed", "starting" ], [ booked.reload.status, booked.card_payments.sole.status ]
+
+      fake.down = false
+      run_job
+      assert_equal "held", booked.card_payments.sole.status
+    end
+  end
+
+  test "a hold is released when its lesson is cancelled without a charge" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      run_job
+      Cancellation.create!(lesson: booked, reason: "coach", inside_window: false, cancelled_at: now)
+      booked.update!(status: "cancelled")
+      run_job
+      assert_equal "released", booked.card_payments.sole.status
+      assert_empty fake.held
+    end
+  end
+
+  test "a hold is kept for a cancellation that is charged" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      run_job
+      Cancellation.create!(lesson: booked, reason: "student", inside_window: true, cancelled_at: now)
+      booked.update!(status: "cancelled")
+      run_job
+      assert_equal "held", booked.card_payments.sole.status
+      assert_equal 1, fake.held.size
+    end
+  end
+
+  test "a hold left by a lesson link that never confirmed is released after 15 minutes" do
+    card = give_card(sarah)
+    waiting = lesson(status: "waiting_for_student")
+    with_payments do |fake|
+      id = fake.create_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 8000, order_id: "lesson-x")
+      fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id, payment_method_id: nil)
+      payment = CardPayment.create!(lesson: waiting, payer: sarah, payment_card: card, amount_cents: 8000, status: "held",
+                                    intent_id: id, held_at: now, created_at: now, updated_at: now)
+
+      travel_to(now + 14.minutes) { CardHoldsJob.perform_now }
+      assert_equal "held", payment.reload.status
+
+      travel_to(now + 16.minutes) { CardHoldsJob.perform_now }
+      assert_equal "released", payment.reload.status
+      assert_equal [ id ], fake.released
+    end
+  end
+
+  test "runs every 5 minutes in development and production" do
+    config = YAML.load_file(Rails.root.join("config/recurring.yml"))
+    %w[development production].each do |env|
+      task = config.fetch(env).fetch("card_holds")
+      assert_equal "CardHoldsJob", task["class"]
+      next_run = Fugit.parse(task["schedule"]).next_time(t("2026-12-15 16:57:30")).to_t
+      assert_equal t("2026-12-15 17:00"), next_run.in_time_zone
+    end
+  end
+end

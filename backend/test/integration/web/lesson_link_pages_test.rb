@@ -74,13 +74,14 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "with payments on and a saved card, Lisa confirms and nothing is charged yet" do
+  test "with payments on and a saved card, Lisa confirms: the price is held on her card and nothing is charged yet" do
     give_card(users(:lisa))
-    with_payments do
+    with_payments do |fake|
       at_sample_time do
         post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
         get path
         assert_includes response.body, "Paying with Visa ending 4242"
+        assert_includes response.body, "S$80 is held on your card when you confirm."
         assert_includes response.body, "Nothing is charged yet"
         assert_not_includes response.body, "Add a card to confirm"
 
@@ -89,6 +90,77 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       end
       assert_includes response.body, "Your lesson is booked"
       assert_equal "confirmed", @link.lesson.reload.status
+      payment = @link.lesson.card_payments.sole
+      assert_equal [ "held", 8000, users(:lisa) ], [ payment.status, payment.amount_cents, payment.payer ]
+      assert_equal [ [ payment.intent_id, 8000 ] ], fake.held
+    end
+  end
+
+  test "a declined card confirms nothing, and says so" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      at_sample_time do
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+        post "#{path}/confirm"
+        assert_redirected_to path
+        get path
+      end
+      assert_includes response.body, "Your card was declined, so the lesson isn&#39;t booked."
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+      assert_equal "failed", @link.lesson.card_payments.sole.status
+      assert_empty fake.held
+
+      # A card that works confirms it afterwards.
+      fake.decline_with = nil
+      at_sample_time { post "#{path}/confirm" }
+      assert_equal "confirmed", @link.lesson.reload.status
+      assert_equal %w[failed held], @link.lesson.card_payments.order(:created_at).map(&:status)
+    end
+  end
+
+  test "a bank that wants the student's approval confirms nothing, and the hold is let go" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+        post "#{path}/confirm"
+        get path
+      end
+      assert_includes response.body, "Your bank wants to approve this payment with you"
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+      assert_equal "released", @link.lesson.card_payments.sole.status
+      assert_equal 1, fake.released.size
+    end
+  end
+
+  test "when Airwallex can't be reached nothing is confirmed" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      at_sample_time do
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+        fake.down = true
+        post "#{path}/confirm"
+        get path
+      end
+      assert_includes response.body, "Your card couldn&#39;t be checked right now."
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+    end
+  end
+
+  test "a lesson more than 6 days away confirms with no hold yet" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      travel_to(t("2026-12-09 08:00")) do
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+        get path
+        assert_includes response.body, "S$80 is held on your card 6 days before the lesson."
+        post "#{path}/confirm"
+      end
+      assert_equal "confirmed", @link.lesson.reload.status
+      assert_empty @link.lesson.card_payments
+      assert_empty fake.held
     end
   end
 
