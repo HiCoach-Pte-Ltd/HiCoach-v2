@@ -83,7 +83,7 @@ module Coach
     # A class with fewer students than it needs counts nothing: it is cancelled the night before
     # unless more join.
     def booked_class_cents
-      classes = @coach.group_classes.holding_time.where(starts_at: month_start...(month_start + 1.month))
+      classes = @coach.group_classes.with_students.where(starts_at: month_start...(month_start + 1.month))
                       .where("ends_at > ?", @now).to_a
       joined = GroupClasses::Card.joined_counts(classes)
       classes.sum do |group_class|
@@ -129,7 +129,7 @@ module Coach
     # lesson: Home then shows the class as what is next. nil when a lesson comes first, or when
     # there is no such class.
     def next_class_card
-      group_class = @coach.group_classes.holding_time.where(starts_at: (day_start + 1.day)..)
+      group_class = @coach.group_classes.with_students.where(starts_at: (day_start + 1.day)..)
                           .includes(:sport).order(:starts_at, :id).first
       return nil if group_class.nil? || (next_lesson && next_lesson.starts_at <= group_class.starts_at)
 

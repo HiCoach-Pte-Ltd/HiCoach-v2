@@ -13,9 +13,11 @@ module LessonLinks
       new(Form.new(coach_profile, params, now: now, time_only: true)).call
     end
 
-    def initialize(form)
+    # until_date: a weekly class's end date, when it has one: weeks after it aren't checked.
+    def initialize(form, until_date: nil)
       @form = form
       @coach = form.coach
+      @until_date = until_date
     end
 
     # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line:, hourly_rate_cents:,
@@ -36,7 +38,8 @@ module LessonLinks
 
     def weeks
       count = @form.repeats ? WEEKS_CHECKED : 1
-      Array.new(count) { |i| @form.starts_at + (7 * i).days }
+      all = Array.new(count) { |i| @form.starts_at + (7 * i).days }
+      @until_date ? all.select { _1.in_time_zone.to_date <= @until_date } : all
     end
 
     private

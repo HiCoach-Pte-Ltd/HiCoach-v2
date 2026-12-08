@@ -1,8 +1,9 @@
 # A class several students join through one link (spec, "Group classes", answers of 8 Dec 2026):
-# anyone with the link can join while there is space, and each student confirms separately. The
-# coach's time is held only once one student has joined. rates is the coach's hourly rate per
-# student by class size (GroupClasses::Rates), with a rate for every size from min_students to
-# capacity.
+# anyone with the link can join while there is space, and each student confirms separately. A
+# one-off class holds the coach's time only once one student has joined. One week of a weekly
+# class (group_class_series) holds it from the day the class is made, and is shared through the
+# series' link. rates is the coach's hourly rate per student by class size (GroupClasses::Rates),
+# with a rate for every size from min_students to capacity.
 class GroupClass < ApplicationRecord
   include LinkCode
 
@@ -13,10 +14,17 @@ class GroupClass < ApplicationRecord
 
   belongs_to :coach_profile
   belongs_to :sport
+  belongs_to :group_class_series, optional: true
   has_many :places, class_name: "GroupClassPlace", dependent: :destroy
 
-  # The classes that hold their coach's time: open, with at least one student in.
-  scope :holding_time, -> { where(status: "open").where(id: GroupClassPlace.confirmed.select(:group_class_id)) }
+  # Open classes with at least one student in.
+  scope :with_students, -> { where(status: "open").where(id: GroupClassPlace.confirmed.select(:group_class_id)) }
+  # The classes that hold their coach's time: open, and either a week of a weekly class or a
+  # one-off class with at least one student in.
+  scope :holding_time, lambda {
+    where(status: "open").where("group_classes.group_class_series_id IS NOT NULL OR group_classes.id IN (?)",
+                                GroupClassPlace.confirmed.select(:group_class_id))
+  }
 
   validates :starts_at, :ends_at, :location_name, presence: true
   validates :capacity, inclusion: { in: CAPACITIES }
@@ -24,7 +32,12 @@ class GroupClass < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
   validate :minimum_fits, :ends_after_it_starts
 
-  def url = WebAddress.url("g/#{display_code}")
+  def weekly? = group_class_series_id.present?
+
+  # The code in the link students join through: the series' for a week of a weekly class.
+  def shared_code = weekly? ? group_class_series.display_code : display_code
+
+  def url = WebAddress.url("g/#{shared_code}")
 
   # The class's own title, or "Tennis group class".
   def shown_title = title.presence || "#{sport.name} group class"

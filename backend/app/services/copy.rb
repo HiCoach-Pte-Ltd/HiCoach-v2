@@ -58,6 +58,7 @@ module Copy
     "class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from the fewest students " \
                      "the class needs to the most it takes.",
     "class_place" => "Type where the class is.",
+    "class_ends_on" => "Pick an end date on or after the first class, or leave it empty to run every week until you stop it.",
     "class_text" => "Keep the title to 60 characters, the place to 120, the description to 600 and the prerequisite to 300.",
     # Joining a group class on its link page
     "class_closed" => "This class can't be joined any more.",

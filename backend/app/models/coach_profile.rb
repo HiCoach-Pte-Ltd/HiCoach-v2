@@ -34,6 +34,7 @@ class CoachProfile < ApplicationRecord
   has_many :old_slugs, class_name: "CoachProfileOldSlug", dependent: :destroy
   has_many :lesson_links, dependent: :destroy
   has_many :group_classes, dependent: :destroy
+  has_many :group_class_series, dependent: :destroy
   has_many :invited_students, dependent: :destroy
 
   before_validation :generate_slug, on: :create, if: -> { slug.blank? }

@@ -80,6 +80,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
 | 422 | `link_rate` | A lesson link (and its check): `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) |
 | 422 | `class_place` | A group class: `location_name` is empty |
+| 422 | `class_ends_on` | A weekly group class: `ends_on` is not a date, or is before the first class |
 | 422 | `class_capacity` | A group class: `capacity` (or, when it isn't sent, the largest size in `rates`) isn't a whole number from 2 to 30 |
 | 422 | `class_minimum` | A group class: `min_students` isn't a whole number from 1 to `capacity` |
 | 422 | `class_rates` | A group class: `rates` is empty, has a row whose `students` isn't 1 to 30 or whose `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000), has a size twice, or has no rate for one of the sizes from `min_students` to `capacity` |
@@ -210,11 +211,12 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
   "location_name": "Kallang Tennis Centre",
   "capacity": 4,
   "joined": 2,
-  "joined_line": "2 of 4 joined"
+  "joined_line": "2 of 4 joined",
+  "weekly": false
 }
 ```
 
-`title` is the class's own, or "Tennis group class". With `joined` 0 the class does not hold the coach's time yet (other students can still book it), so the app draws it as waiting. Listed: open classes still to start, and open classes with a student in. A class that started with nobody in it, that lost its time to another booking, or that was cancelled is not listed. `id` opens `GET /api/v1/coach/group_classes/:id`.
+`title` is the class's own, or "Tennis group class". `weekly` is true for one week of a weekly class. With `joined` 0 a one-off class does not hold the coach's time yet (other students can still book it), so the app draws it as waiting; a weekly class holds its time every week from the day it is made, whoever has joined. Listed: open classes still to start, and open classes with a student in. A class that started with nobody in it, that lost its time to another booking, or that was cancelled is not listed. `id` opens `GET /api/v1/coach/group_classes/:id`.
 
 ### GET /api/v1/coach/schedule
 
@@ -537,9 +539,9 @@ What a new class starts with. Query: `sport_id` (only when the coach teaches mor
 
 ### GET /api/v1/coach/group_classes/check
 
-What the class form shows about a time; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes` and `sport_id` (only when the coach teaches more than one sport). A class starts on the hour or half hour and runs 30 minutes to 3 hours, as a lesson link. Errors: `422 link_time`, `422 link_length`, `422 link_sport`.
+What the class form shows about a time; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes`, `sport_id` (only when the coach teaches more than one sport), and for a weekly class `repeats=true` and, when it has one, `ends_on` (as the POST below). A class starts on the hour or half hour and runs 30 minutes to 3 hours, as a lesson link. Errors: `422 link_time`, `422 link_length`, `422 link_sport`, `422 class_ends_on`.
 
-`200` `{"refusal", "warnings"}`, as `GET /api/v1/coach/lesson_links/check`: `refusal` is `null`, or `{"code", "message"}` when a class can't be made for this time (`time_taken`, `held_by_series`, `on_holiday`); `warnings` don't stop it ("Outside your weekly hours.", "Your Google Calendar is busy then.").
+`200` `{"refusal", "warnings"}`, as `GET /api/v1/coach/lesson_links/check`: `refusal` is `null`, or `{"code", "message"}` when a class can't be made for this time (`time_taken`, `held_by_series`, `on_holiday`); `warnings` don't stop it ("Outside your weekly hours.", "Your Google Calendar is busy then."). For a weekly class the first 4 weeks are checked, as for a series link: the first must be free, and a later week that is taken or on holiday only warns ("Wed 23 Dec is taken, so that week is skipped.").
 
 ### POST /api/v1/coach/group_classes
 
@@ -565,7 +567,7 @@ The coach makes a class. Body:
 }
 ```
 
-`capacity` is how many students the class takes, 2 to 30 (optional: the largest size in `rates` when not sent). `min_students` is the fewest it needs (optional, 1 when not sent): with fewer by 8 pm the night before, the class is cancelled and nobody is charged (that check comes with a later piece). `rates` needs a rate for every size from `min_students` to `capacity`; a rate for a size outside those is kept and not used. `sport_id`, `title`, `description` and `prerequisite` are optional. Errors: the 422 `class_*` codes, `link_time`, `link_length` and `link_sport`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday` for the time (as the check).
+`repeats: true` makes it a weekly class (below); `ends_on` (`"2027-03-31"`, optional, only read with `repeats`) is the date it stops, on or after the first class (`422 class_ends_on`). `capacity` is how many students the class takes, 2 to 30 (optional: the largest size in `rates` when not sent). `min_students` is the fewest it needs (optional, 1 when not sent): with fewer by 8 pm the night before, the class is cancelled and nobody is charged (that check comes with a later piece). `rates` needs a rate for every size from `min_students` to `capacity`; a rate for a size outside those is kept and not used. `sport_id`, `title`, `description` and `prerequisite` are optional. Errors: the 422 `class_*` codes, `link_time`, `link_length` and `link_sport`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday` for the time (as the check).
 
 `201` `{"group_class": {...}}`, [examples/coach_group_class.json](examples/coach_group_class.json):
 
@@ -573,14 +575,17 @@ The coach makes a class. Body:
 |---|---|
 | `title` | The class's title, or "Tennis group class" |
 | `status` | `open`, `taken` (its time was booked before anyone joined) or `cancelled` |
+| `repeats_line` | For a week of a weekly class, "Every Wednesday", or "Every Wednesday until Wed 31 Mar 2027" when it has an end date. `null` for a one-off class |
 | `joined`, `joined_line` | How many students have joined: 0, "0 of 4 joined" |
-| `lines` | What the coach should know while the class fills: "Other students can still book this time until the first student joins." (until one has) and, when `min_students` is over 1, "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is charged." |
+| `lines` | What the coach should know while the class fills: "Other students can still book this time until the first student joins." (until one has) and, when `min_students` is over 1, "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is charged." For a weekly class: "This time is held for the class every week, so nobody else can book it." and, when `min_students` is over 1, "Needs at least 2 students each week. A week with fewer by 8 pm the night before is cancelled, and nobody is charged for it." |
 | `rates` | What each student pays by class size, for the sizes the class can run at (`min_students` to `capacity`), one row per size: `students`, `label` ("2 students"), `hourly_rate_cents`, `hourly_rate` ("S$55"), and one student's price for a class of this length, `price_cents` and `price` ("S$82.50") |
 | `link` | How to share it, as a lesson link: `url`, `shown`, `code`, `heading` ("Beginners' clinic with Daniel Reyes") and `message`, ready for WhatsApp |
 
 ### GET /api/v1/coach/group_classes, GET /api/v1/coach/group_classes/:id
 
 The coach's classes that haven't ended, soonest first: `200` `{"group_classes": [...]}`, each as above. One class: `200` `{"group_class": {...}}`; `404 not_found` for another coach's class or an id that is no class.
+
+**Weekly classes.** A class made with `repeats: true` runs at the same time every week from its first date, until the coach stops it or its `ends_on`. Each week is a class of its own (its own `id`, `starts_at`, `joined`), made 4 weeks ahead by a daily job; the POST answers the first week's class, and the list has one entry per week made. All weeks share one link (`link` is the same in each): a student who joins through it has a place in every week's class. The class holds the coach's time every week from the day it is made, with or without students, in the weeks made and in every later week: `time_taken` for anything else at that time, and the slot shows as taken in the reschedule picker. A later week whose time is already taken when its class would be made (a confirmed lesson, another class, a holiday) is skipped: it has no class and holds nothing. When the class is made, every request waiting for the time of one of its first weeks is declined and a lesson link there closes, as when a lesson is confirmed.
 
 ### GET /api/v1/coach/booking_page, PATCH /api/v1/coach/booking_page
 
