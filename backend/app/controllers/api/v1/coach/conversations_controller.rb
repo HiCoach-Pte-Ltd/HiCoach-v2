@@ -48,6 +48,39 @@ module Api
           render json: unread_total
         end
 
+        # POST /api/v1/coach/conversations/:id/report {reason}: sends the chat to HiCoach.
+        def report
+          conversation = find_conversation
+          return chat_not_found unless conversation
+
+          reason = params[:reason].to_s.strip
+          unless reason.present? && reason.length <= ChatReport::REASON_MAX
+            return render_error(:unprocessable_entity, "invalid_report", Copy.refusal("report_reason"))
+          end
+
+          conversation.reports.create!(reporter: current_user, reported_by: "coach", reason: reason)
+          render json: { reported: true }, status: :created
+        end
+
+        # POST /api/v1/coach/conversations/:id/block: the coach blocks the person in the chat. The
+        # answer is the chat screen again.
+        def block
+          conversation = find_conversation
+          return chat_not_found unless conversation
+
+          ::Chat::Blocks.block(conversation, "coach")
+          render json: view(conversation)
+        end
+
+        # DELETE /api/v1/coach/conversations/:id/block: the coach unblocks them.
+        def unblock
+          conversation = find_conversation
+          return chat_not_found unless conversation
+
+          ::Chat::Blocks.unblock(conversation, "coach")
+          render json: view(conversation)
+        end
+
         private
 
         def find_conversation = coach_profile.conversations.find_by(id: params[:id])
