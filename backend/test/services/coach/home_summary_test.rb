@@ -53,7 +53,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "next lesson is the first confirmed lesson on a later Singapore day, as a lesson card" do
-    assert_equal Coach::LessonCard.call(lessons(:priya_next_sunday)), summary.dig(:today, :next_lesson)
+    assert_equal Coach::LessonCard.call(lessons(:priya_next_sunday), money: true), summary.dig(:today, :next_lesson)
     assert_equal "Priya Lim", summary.dig(:today, :next_lesson, :learner_name)
   end
 

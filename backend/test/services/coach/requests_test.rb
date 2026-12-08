@@ -127,7 +127,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
 
   test "a booking entry carries the lesson card, note, photo and no series" do
     james = entry("James Wu")
-    assert_equal Coach::LessonCard.call(lessons(:james_wu_request)), james[:lesson]
+    assert_equal Coach::LessonCard.call(lessons(:james_wu_request), money: true), james[:lesson]
+    assert_equal "S$80 on James's card · you receive S$76.28", james.dig(:lesson, :money, :line)
     assert_equal "waiting_for_coach", james.dig(:lesson, :status)
     assert_equal "First lesson. I'd like to work on my serve.", james[:student_note]
     assert_equal "https://hicoach.app/images/learners/james-wu.jpg", james[:learner_photo_url]

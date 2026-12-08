@@ -329,7 +329,15 @@ void main() {
         'students': null,
       }),
     ).pump(t);
-    expect(find.textContaining('S\$'), findsNothing);
+    // Today's card-paid lesson still says what it earns; nothing else names
+    // an amount.
+    expect(
+      find.byWidgetPredicate((w) {
+        final text = w is Text ? w.data ?? '' : '';
+        return text.contains('S\$') && !text.contains("'s card");
+      }),
+      findsNothing,
+    );
     expect(find.text('MONEY COMING IN'), findsOneWidget);
     expect(find.text('Invite a student'), findsOneWidget);
     expect(find.text('Wallet'), findsOneWidget); // the tab only
