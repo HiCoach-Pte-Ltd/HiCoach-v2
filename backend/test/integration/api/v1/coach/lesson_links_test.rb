@@ -25,6 +25,17 @@ class CoachLessonLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Lisa Moh", "Chloe", "Parent of Chloe", true ], student.values_at("name", "learner_name", "line", "for_child")
   end
 
+  test "the student picker can list only who one person books for" do
+    at_sample_time { get "/api/v1/coach/students", params: { payer_id: users(:lisa).id }, headers: auth(:daniel) }
+    assert_response :ok
+    students = response.parsed_body["students"]
+    assert_equal [ users(:lisa).id ], students.pluck("payer_id").uniq
+    assert_includes students.pluck("learner_name"), "Chloe"
+
+    at_sample_time { get "/api/v1/coach/students", params: { payer_id: SecureRandom.uuid }, headers: auth(:daniel) }
+    assert_equal [], response.parsed_body["students"]
+  end
+
   test "checking a time answers the price, and a bad length is refused" do
     at_sample_time do
       get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
