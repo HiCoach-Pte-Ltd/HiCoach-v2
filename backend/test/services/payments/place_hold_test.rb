@@ -102,7 +102,9 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
       assert_equal 0, CardPayment.count
 
       give_card(sarah, expiry_month: 11, expiry_year: 2026)
-      assert_equal "held", place(lesson(starts_at: t("2026-12-16 10:00"))).status
+      # Read afresh, so its payer is Sarah as she is now.
+      later = Lesson.find(lesson(starts_at: t("2026-12-16 10:00")).id)
+      assert_equal "held", place(later).status
       assert_equal 1, fake.held.size
     end
   end
