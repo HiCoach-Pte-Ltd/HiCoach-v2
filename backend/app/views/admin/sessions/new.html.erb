@@ -1,0 +1,38 @@
+<% content_for :title, "Sign in" %>
+<section class="admin-card admin-sign-in">
+  <h1 class="admin-title">Sign in to HiCoach admin</h1>
+  <p class="admin-hint">Use your @<%= StaffMember.domain %> Google account. You need to be on the staff list.</p>
+  <p class="admin-flash admin-flash-error" role="alert" id="sign-in-error" hidden></p>
+
+  <% if google_client_id %>
+    <script src="https://accounts.google.com/gsi/client" async></script>
+    <div id="g_id_onload" data-client_id="<%= google_client_id %>" data-callback="hicoachStaffGoogle"
+         data-hd="<%= StaffMember.domain %>" data-auto_prompt="false" data-ux_mode="popup"></div>
+    <div class="g_id_signin" data-type="standard" data-text="signin_with" data-shape="rectangular"
+         data-width="320" data-logo_alignment="center"></div>
+  <% else %>
+    <p class="admin-hint">Google sign-in isn't set up here: GOOGLE_WEB_CLIENT_ID is missing.</p>
+  <% end %>
+</section>
+
+<script>
+  (function () {
+    var token = document.querySelector('meta[name="csrf-token"]').content;
+    var error = document.getElementById("sign-in-error");
+    function show(message) { error.textContent = message; error.hidden = false; }
+    window.hicoachStaffGoogle = function (response) {
+      error.hidden = true;
+      fetch("<%= j admin_google_sign_in_path %>", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": token, "Accept": "application/json" },
+        body: JSON.stringify({ credential: response.credential })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j.ok) { window.location.href = "<%= j admin_root_path %>"; return; }
+          show(j.error || "That sign-in didn't work. Try again.");
+        })
+        .catch(function () { show("That sign-in didn't work. Try again."); });
+    };
+  })();
+</script>

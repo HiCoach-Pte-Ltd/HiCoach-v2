@@ -26,6 +26,7 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except the i
 | Removing or changing a coach holiday | Merged (pull request #36) |
 | Coach app in the browser, with a layout for computers | Merged (pull requests #37 and #39) |
 | Staging and coach.hicoach.app | Written (`.github/workflows/staging.yml`, `docs/deploy/staging.md`); waits for Joshua's one-time setup |
+| Slice 13, admin panel, piece A: staff sign-in, the staff list, the chats (8 Dec, asked by Joshua ahead of the order) | Built on `feature/admin-sign-in-chats`; plan `docs/superpowers/plans/2026-12-08-slice-13-admin-panel.md` |
 | Everything below slice 2 | Not planned |
 
 ## Next, in order (Decided 7 Dec 2026)
@@ -166,6 +167,9 @@ previous notes, the chance of rain and rain check, and the package progress (spe
 cards and earnings data). The weather lines need a weather source (open decision 16) and the chat.
 
 ### Slice 13: admin panel
+
+Started 8 Dec 2026 at Joshua's request; piece A (sign-in, staff list, chats) is being built. The plan is
+`docs/superpowers/plans/2026-12-08-slice-13-admin-panel.md`.
 
 Staff sign-in with HiCoach Google accounts and 2-step verification; reading chats, with every chat
 opened logged; the dispute log and contests; coaches who aren't answering; verifying coaches; promo
