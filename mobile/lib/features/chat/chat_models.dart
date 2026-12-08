@@ -150,9 +150,25 @@ class ChatThread {
   /// What to ask for to get the messages before these; null at the start.
   final String? earlier;
 
-  /// With [message] added at the end (the coach just sent it).
+  /// With [message] added at the end (the coach just sent it). Once only:
+  /// the live connection may have brought it already.
   ChatThread withMessage(ChatMessage message) =>
-      _with(messages: [...messages, message], earlier: earlier);
+      messages.any((m) => m.id == message.id)
+      ? this
+      : _with(messages: [...messages, message], earlier: earlier);
+
+  /// As the API now has it ([fresh], the latest page), with the earlier
+  /// messages already loaded kept in front.
+  ChatThread refreshedWith(ChatThread fresh) {
+    if (fresh.messages.isEmpty) return fresh;
+    final at = messages.indexWhere((m) => m.id == fresh.messages.first.id);
+    // The latest page starts where these do, or after a gap: it stands alone.
+    if (at <= 0) return fresh;
+    return fresh._with(
+      messages: [...messages.take(at), ...fresh.messages],
+      earlier: earlier,
+    );
+  }
 
   /// With an [older] page put in front.
   ChatThread withEarlier(ChatThread older) =>

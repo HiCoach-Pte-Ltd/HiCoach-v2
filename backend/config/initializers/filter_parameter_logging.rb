@@ -6,7 +6,9 @@
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
   # Apple's web sign-in callback (Android): authorization code and the first-sign-in name blob.
-  :code, /\Auser\z/
+  :code, /\Auser\z/,
+  # The live connection's ticket (wss://.../cable?ticket=...).
+  :ticket
 ]
 
 # The Apple callback redirects to an intent URL that repeats those values in its query.

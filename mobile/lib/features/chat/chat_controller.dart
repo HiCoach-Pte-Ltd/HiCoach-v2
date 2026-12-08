@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
+import 'chat_live.dart';
 import 'chat_models.dart';
 
 const _chats = '/api/v1/coach/conversations';
@@ -47,7 +48,9 @@ class ChatListController extends AsyncNotifier<ChatList> {
 }
 
 /// One chat, by its id. Loading it tells the API the coach has read it: the
-/// screen is the only thing that watches this.
+/// screen is the only thing that watches this. While it is watched the live
+/// connection is open, and the chat is asked for again each time the server
+/// says it changed.
 final chatThreadProvider = AsyncNotifierProvider.autoDispose
     .family<ChatThreadController, ChatThread, String>(ChatThreadController.new);
 
@@ -58,13 +61,52 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
 
   String get _path => '$_chats/$id';
 
+  bool _refreshing = false;
+  bool _changedMeanwhile = false;
+
   @override
   Future<ChatThread> build() async {
+    final live = ref
+        .watch(chatLiveProvider)
+        .changes(id)
+        .listen((_) => unawaited(_refresh()));
+    ref.onDispose(live.cancel);
     final thread = ChatThread.fromJson(
       await ref.watch(apiClientProvider).get(_path),
     );
     if (thread.unread > 0) unawaited(_markRead());
     return thread;
+  }
+
+  /// The server says the chat changed: shows it as the API now has it. One
+  /// request at a time; a change during it is asked for after. A failure
+  /// leaves what is shown, and the next change tries again.
+  Future<void> _refresh() async {
+    // Still loading for the first time: that answer will have it.
+    if (state.value == null) return;
+    if (_refreshing) {
+      _changedMeanwhile = true;
+      return;
+    }
+    _refreshing = true;
+    try {
+      do {
+        _changedMeanwhile = false;
+        final fresh = ChatThread.fromJson(
+          await ref.read(apiClientProvider).get(_path),
+        );
+        if (!ref.mounted) return;
+        final shown = state.value;
+        if (shown != null) state = AsyncData(shown.refreshedWith(fresh));
+        if (fresh.unread > 0) unawaited(_markRead());
+      } while (_changedMeanwhile);
+    } on ApiError {
+      // Keep what is shown.
+    } on FormatException {
+      // Keep what is shown.
+    } finally {
+      _refreshing = false;
+    }
   }
 
   /// A failure leaves the count as it was; the next visit tries again.
