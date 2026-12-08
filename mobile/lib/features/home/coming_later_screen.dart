@@ -9,8 +9,8 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/tab_bar.dart';
 
-/// Stands in for a tab that a later update builds (Students, Messages,
-/// Wallet), so every tab in the bar goes somewhere. Also the stand-in for an
+/// Stands in for a tab that a later update builds (Students), so every tab in
+/// the bar goes somewhere. Also the stand-in for an
 /// action whose journey is built later (a lesson link, inviting students):
 /// pass [message] to say so in its own words. [tabIndex] is the tab to keep lit.
 class ComingLaterScreen extends ConsumerWidget {

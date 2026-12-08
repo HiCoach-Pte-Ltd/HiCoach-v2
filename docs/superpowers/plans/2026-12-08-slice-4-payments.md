@@ -55,7 +55,9 @@ the plan review, 7 Dec 2026" (Money).
 - **C, earnings and the wallet:** an earning from each real charge, after the fee; pending until the
   lesson's 48-hour contest window closes, then available; the wallet in the coach app with both
   amounts; a withdrawal takes what is available and is listed for the coming Sunday; the coach's
-  bank account, kept with Airwallex.
+  bank account, kept with Airwallex. Built on 8 Dec 2026, ahead of B: the wallet's two amounts,
+  withdrawing (`Coach::Wallet`, `Coach::Withdraw`) and the Wallet tab in the app. Still to come:
+  the earning from each real charge (with B) and the bank account.
 - **D, chargebacks:** Airwallex's dispute messages; the amount comes off the coach's wallet, which
   can go below zero and then pauses withdrawals; the evidence kept for each lesson.
 - **E, Apple Pay and Google Pay** on the card page, once HiCoach's web address is registered with

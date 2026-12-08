@@ -25,6 +25,7 @@ import '../features/lesson/series_scope_sheet.dart';
 import '../features/links/group_class_screen.dart';
 import '../features/links/invite_screen.dart';
 import '../features/links/new_lesson_screen.dart';
+import '../features/payments/wallet_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/settings/price_change_screen.dart';
 import '../features/settings/rates_screen.dart';
@@ -325,10 +326,7 @@ GoRouter buildRouter({
         message: lessonLaterMessage(state.pathParameters['action']!),
       ),
     ),
-    GoRoute(
-      path: Routes.wallet,
-      builder: (_, _) => const ComingLaterScreen(tabIndex: 4, name: 'Wallet'),
-    ),
+    GoRoute(path: Routes.wallet, builder: (_, _) => const WalletScreen()),
   ],
 );
 
