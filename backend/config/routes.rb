@@ -150,6 +150,8 @@ Rails.application.routes.draw do
     get "home/lessons/:id", to: "home#lesson", as: :student_lesson_page
     get "home/lessons/:id/cancel", to: "home#cancel", as: :student_cancel_page
     post "home/lessons/:id/cancel", to: "home#cancel_lesson"
+    post "home/lessons/:id/requests/:request_id/accept", to: "lesson_requests#accept"
+    post "home/lessons/:id/requests/:request_id/decline", to: "lesson_requests#decline"
     # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page
     post "account/card/setup", to: "cards#setup"

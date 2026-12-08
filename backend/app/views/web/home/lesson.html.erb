@@ -23,6 +23,28 @@
     <p class="web-intro"><%= @page.intro %></p>
   <% end %>
 
+  <% if (card = @page.request_card) %>
+    <div class="web-request">
+      <p class="web-request-title"><%= card.title %></p>
+      <% card.lines.each do |line| %>
+        <p><%= line %></p>
+      <% end %>
+      <% card.choices.each do |choice| %>
+        <% if choice.free %>
+          <%= form_with url: card.accept_path, method: :post, class: "web-form" do %>
+            <%= hidden_field_tag :starts_at, choice.starts_at, id: nil %>
+            <button type="submit" class="web-button"><%= card.accept_label(choice) %></button>
+          <% end %>
+        <% else %>
+          <p class="web-request-gone"><%= choice.label %>: <%= Student::RequestCard::NO_LONGER_FREE %></p>
+        <% end %>
+      <% end %>
+      <%= form_with url: card.decline_path, method: :post, class: "web-form" do %>
+        <button type="submit" class="web-button web-button-secondary"><%= card.decline_label %></button>
+      <% end %>
+    </div>
+  <% end %>
+
   <dl class="web-rows">
     <% @page.rows.each do |label, value| %>
       <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>

@@ -1009,6 +1009,12 @@ Details of cancelling (Recommended: Claude's choices, for Joshua to change):
 - A cancelled lesson's page says who cancelled it and whether it was charged.
 - A request the student sent that the coach hasn't answered (a booking) is withdrawn with piece 3, not here.
 
+Details of answering the coach's request (Recommended: Claude's choices, for Joshua to change):
+
+- A lesson the coach has asked to move shows the request at the top of its page: "Daniel asks to move this lesson", the new time, until when the student can answer and that the lesson stays as booked otherwise, and "Moving a lesson is free." with Accept and Decline.
+- When the coach offered several times, each has its own button ("Accept Sun 13 Dec, 9:00 am"); one that has been taken since shows "No longer free".
+- A change to the weekly lesson reads "Daniel asks to change the weekly lesson", with the coach app's own sentence for it ("From Sat 12 Dec, every Sun at 9:00 am.") and one line for each week the coach isn't free at the new time: no lesson that week, or the other time the coach picked for it.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
@@ -1121,4 +1127,4 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 21 | Payments: the Recommended details of 8 Dec 2026 stand until Joshua changes one: building before the lawyer answers, a bank account only from each coach until Airwallex says more, Sunday payouts sent once the admin panel exists, and how a card is saved (one card per login, replaced but not removed), and how a hold is placed (every 5 minutes, at confirming for a near lesson, 3 failed holds over a whole series end it, a lesson booked before payments were on gets no hold) | Payments: HiCoach as the coaches' business tool, 8 Dec 2026 |
 | 23 | Answered 8 Dec 2026: a new lesson place must be picked from Google's suggestions and can't only be typed, with an optional "Court or meeting point" line for what Google can't know | Lesson places from Google Maps, 8 Dec 2026 |
 | 24 | Student side: the Recommended details of the home (which lessons it lists, a lesson's own page, what waits, the coach card) stand until Joshua changes one | Student side, 8 Dec 2026 |
-| 25 | Student side: the Recommended details of cancelling (the cancel page and its wording, each lesson of an ended series listed with its own charge, who is told) stand until Joshua changes one | Student side, 8 Dec 2026 |
+| 25 | Student side: the Recommended details of cancelling (the cancel page and its wording, each lesson of an ended series listed with its own charge, who is told) and of answering the coach's request (the wording on the lesson's page) stand until Joshua changes one | Student side, 8 Dec 2026 |
