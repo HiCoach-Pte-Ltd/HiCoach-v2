@@ -129,6 +129,9 @@ Rails.application.routes.draw do
     end
   end
 
+  # Airwallex's messages to HiCoach (webhooks): app/controllers/webhooks.
+  post "webhooks/airwallex", to: "webhooks/airwallex#create", format: false
+
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page

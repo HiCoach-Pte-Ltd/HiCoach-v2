@@ -58,6 +58,15 @@ module Payments
       nil
     end
 
+    # What happens on Airwallex's side without HiCoach asking: a hold the bank dropped (CANCELLED),
+    # an approval the student gave (REQUIRES_CAPTURE), a saved card whose permission ended.
+    def intent_becomes(id, status) = @intents[id] = @intents.fetch(id).with(status: status)
+
+    def consent_becomes(id, status, customer_id: "cus_test")
+      @consents[id] = Consent.new(id: id, status: status, customer_id: customer_id, next_triggered_by: "merchant",
+                                  payment_method_id: nil, brand: "visa", last4: "4242", expiry_month: 12, expiry_year: 2030)
+    end
+
     def create_payment(customer_id:, amount_cents:, order_id:)
       check!
       id = "int_test_#{@count += 1}"

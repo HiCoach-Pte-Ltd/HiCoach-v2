@@ -1,0 +1,161 @@
+require "test_helper"
+require "minitest/mock"
+
+# Airwallex's messages to HiCoach (spec, "Airwallex's messages to HiCoach"): only a signed message
+# is read, and what it says is then asked of Airwallex itself.
+class AirwallexWebhookTest < ActionDispatch::IntegrationTest
+  SECRET = "whsec_for_tests".freeze
+
+  def sarah = users(:sarah_koh)
+  def now = t("2026-12-12 08:45")
+
+  # Sarah Koh's lesson on Tue 15 Dec with its payment, as PlaceHold leaves it.
+  def payment_for_lesson
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    Payments::PlaceHold.new(lesson, now: now).call
+  end
+
+  def event(name, id) = { id: "evt_#{SecureRandom.hex(4)}", name: name, data: { object: { id: id } }, created_at: now.iso8601 }
+
+  # Sends a message the way Airwallex does: signed with the address's secret over timestamp + body.
+  def deliver(message, signed_with: SECRET, sent_at: now, stamp: (sent_at.to_f * 1000).to_i.to_s)
+    body = message.is_a?(String) ? message : message.to_json
+    signature = OpenSSL::HMAC.hexdigest("SHA256", signed_with, stamp + body)
+    Payments::Webhook.stub(:secret, SECRET) do
+      travel_to(now) do
+        post "/webhooks/airwallex", params: body,
+                                    headers: { "CONTENT_TYPE" => "application/json", "x-timestamp" => stamp, "x-signature" => signature }
+      end
+    end
+    response.status
+  end
+
+  test "the address isn't there without the message secret, or while payments are off" do
+    with_payments do
+      post "/webhooks/airwallex", params: "{}", headers: { "CONTENT_TYPE" => "application/json" }
+      assert_response :not_found
+    end
+    assert_equal 404, deliver(event("payment_intent.cancelled", "int_1"))
+  end
+
+  test "a message that isn't Airwallex's is refused and changes nothing" do
+    give_card(sarah)
+    with_payments do |fake|
+      payment = payment_for_lesson
+      fake.intent_becomes(payment.intent_id, "CANCELLED")
+      message = event("payment_intent.cancelled", payment.intent_id)
+
+      assert_equal 400, deliver(message, signed_with: "someone-elses-secret")
+      assert_equal 400, deliver(message, sent_at: now - 6.minutes)
+      assert_equal 400, deliver(message, sent_at: now + 6.minutes)
+      assert_equal 400, deliver(message, stamp: "yesterday")
+      assert_equal 400, deliver("this is not an event")
+      assert_equal 400, deliver([ 1, 2 ].to_json)
+      assert_equal "held", payment.reload.status
+    end
+  end
+
+  test "a hold Airwallex has dropped is recorded as released, and the holds check places a new one" do
+    give_card(sarah)
+    with_payments do |fake|
+      payment = payment_for_lesson
+      fake.intent_becomes(payment.intent_id, "CANCELLED")
+
+      assert_equal 200, deliver(event("payment_intent.cancelled", payment.intent_id))
+      assert_equal [ "released", now ], [ payment.reload.status, payment.settled_at ]
+
+      travel_to(now + 5.minutes) { CardHoldsJob.perform_now }
+      assert_equal %w[held released], payment.lesson.card_payments.pluck(:status).sort
+      assert_equal "confirmed", payment.lesson.reload.status
+    end
+  end
+
+  test "an approval the bank has since given is recorded as held" do
+    give_card(sarah)
+    with_payments do |fake|
+      fake.needs_action = true
+      payment = payment_for_lesson
+      assert_equal "needs_action", payment.status
+      fake.intent_becomes(payment.intent_id, "REQUIRES_CAPTURE")
+
+      assert_equal 200, deliver(event("payment_intent.requires_capture", payment.intent_id))
+      assert_equal [ "held", now ], [ payment.reload.status, payment.held_at ]
+    end
+  end
+
+  test "only what Airwallex itself says is believed, whatever the message is called" do
+    give_card(sarah)
+    with_payments do |fake|
+      payment = payment_for_lesson
+      # The message says cancelled; Airwallex says it is still held.
+      assert_equal 200, deliver(event("payment_intent.cancelled", payment.intent_id))
+      assert_equal "held", payment.reload.status
+      assert_empty fake.released
+    end
+  end
+
+  test "the same message twice, one about a payment HiCoach doesn't know, and other kinds are answered and ignored" do
+    give_card(sarah)
+    with_payments do |fake|
+      payment = payment_for_lesson
+      fake.intent_becomes(payment.intent_id, "CANCELLED")
+      message = event("payment_intent.cancelled", payment.intent_id)
+      assert_equal [ 200, 200 ], [ deliver(message), deliver(message) ]
+      assert_equal "released", payment.reload.status
+
+      assert_equal 200, deliver(event("payment_intent.succeeded", "int_a_card_being_saved"))
+      assert_equal 200, deliver(event("payment_attempt.settled", "att_1"))
+      assert_equal 200, deliver({ name: "payment_intent.cancelled", data: {} })
+      assert_equal 1, CardPayment.count
+    end
+  end
+
+  test "when Airwallex can't be asked the message is answered 503, so it is sent again" do
+    give_card(sarah)
+    with_payments do |fake|
+      payment = payment_for_lesson
+      fake.intent_becomes(payment.intent_id, "CANCELLED")
+      message = event("payment_intent.cancelled", payment.intent_id)
+
+      fake.down = true
+      assert_equal 503, deliver(message)
+      assert_equal "held", payment.reload.status
+
+      fake.down = false
+      assert_equal 200, deliver(message)
+      assert_equal "released", payment.reload.status
+    end
+  end
+
+  test "money still held for a hold HiCoach had let go is let go at Airwallex too" do
+    give_card(sarah)
+    with_payments do |fake|
+      payment = payment_for_lesson
+      payment.update!(status: "released", settled_at: now)
+
+      assert_equal 200, deliver(event("payment_intent.requires_capture", payment.intent_id))
+      assert_equal [ payment.intent_id ], fake.released
+      assert_equal "released", payment.reload.status
+    end
+  end
+
+  test "a saved card whose permission has ended stops being the login's card" do
+    card = give_card(sarah)
+    today = now.in_time_zone("Asia/Singapore").to_date
+    with_payments do |fake|
+      # Airwallex says the permission still stands: nothing changes.
+      fake.consent_becomes(card.consent_id, "VERIFIED")
+      assert_equal 200, deliver(event("payment_consent.disabled", card.consent_id))
+      assert_equal card, sarah.reload.usable_card(today)
+
+      fake.consent_becomes(card.consent_id, "DISABLED")
+      assert_equal 200, deliver(event("payment_consent.disabled", card.consent_id))
+      assert_equal [ "disabled", now ], [ card.reload.status, card.replaced_at ]
+      assert_nil sarah.reload.usable_card(today)
+
+      # A message about a card HiCoach has already replaced is ignored.
+      assert_equal 200, deliver(event("payment_consent.disabled", card.consent_id))
+      assert_equal 200, deliver(event("payment_consent.disabled", "cst_unknown"))
+    end
+  end
+end

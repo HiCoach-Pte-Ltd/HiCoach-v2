@@ -1,7 +1,9 @@
 # A saved card. Airwallex keeps the card itself; this row is what HiCoach may show (brand, last 4
-# digits, expiry) and the consent to charge it later. One active card per login.
+# digits, expiry) and the consent to charge it later. One active card per login. A card stops being
+# active when the login saves another (replaced), or when Airwallex says its permission has ended
+# (disabled: Payments::Webhook); replaced_at is when, for both.
 class PaymentCard < ApplicationRecord
-  STATUSES = %w[active replaced].freeze
+  STATUSES = %w[active replaced disabled].freeze
   BRANDS = { "visa" => "Visa", "mastercard" => "Mastercard", "american express" => "American Express",
              "amex" => "American Express", "union pay" => "UnionPay", "unionpay" => "UnionPay", "jcb" => "JCB",
              "diners" => "Diners Club", "discover" => "Discover" }.freeze
