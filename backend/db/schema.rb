@@ -187,6 +187,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000200) do
     t.string "status", default: "confirmed", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "cancelled_at"
     t.index ["group_class_series_id", "learner_id"], name: "index_group_class_members_on_series_and_learner", unique: true
     t.index ["group_class_series_id"], name: "index_group_class_members_on_group_class_series_id"
     t.index ["learner_id"], name: "index_group_class_members_on_learner_id"
@@ -200,6 +201,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000200) do
     t.string "status", default: "confirmed", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "cancelled_at"
     t.index ["group_class_id", "learner_id"], name: "index_group_class_places_on_group_class_id_and_learner_id", unique: true
     t.index ["group_class_id"], name: "index_group_class_places_on_group_class_id"
     t.index ["learner_id"], name: "index_group_class_places_on_learner_id"
@@ -226,6 +228,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000200) do
     t.date "weeks_created_until"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "cancellation_window_hours", default: 24, null: false
+    t.integer "cancellation_night_before_minute"
     t.index ["coach_profile_id"], name: "index_group_class_series_on_coach_profile_id"
     t.index ["code"], name: "index_group_class_series_on_code", unique: true
     t.index ["sport_id"], name: "index_group_class_series_on_sport_id"
@@ -248,6 +252,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000200) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "group_class_series_id"
+    t.string "cancelled_reason"
+    t.string "cancelled_note"
+    t.datetime "cancelled_at"
+    t.integer "cancellation_window_hours", default: 24, null: false
+    t.integer "cancellation_night_before_minute"
+    t.datetime "window_checked_at"
     t.index ["coach_profile_id", "starts_at"], name: "index_group_classes_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_group_classes_on_coach_profile_id"
     t.index ["code"], name: "index_group_classes_on_code", unique: true
@@ -392,12 +402,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000200) do
 
   create_table "penalty_points", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
-    t.uuid "lesson_id", null: false
+    t.uuid "lesson_id"
     t.string "reason", null: false
     t.datetime "given_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "group_class_id"
     t.index ["coach_profile_id"], name: "index_penalty_points_on_coach_profile_id"
+    t.index ["group_class_id"], name: "index_penalty_points_on_group_class_id", unique: true
     t.index ["lesson_id"], name: "index_penalty_points_on_lesson_id", unique: true
   end
 
@@ -661,6 +673,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000200) do
   add_foreign_key "notifications", "users"
   add_foreign_key "payment_cards", "users"
   add_foreign_key "penalty_points", "coach_profiles"
+  add_foreign_key "penalty_points", "group_classes"
   add_foreign_key "penalty_points", "lessons"
   add_foreign_key "price_changes", "coach_profiles"
   add_foreign_key "price_changes", "sports"

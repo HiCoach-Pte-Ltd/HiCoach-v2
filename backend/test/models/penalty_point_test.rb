@@ -19,6 +19,12 @@ class PenaltyPointTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::RecordInvalid) { give_point(:marcus_today, reason: "weather") }
   end
 
+  test "a point is for a lesson or for a class: one with neither is refused" do
+    point = PenaltyPoint.new(coach_profile: coach_profiles(:daniel), reason: "cancelled_within_24_hours")
+    assert_not point.valid?
+    assert_equal [ "is for a lesson or for a class" ], point.errors[:base]
+  end
+
   test "a coach's points" do
     give_point(:priya_next_sunday)
     assert_equal 1, coach_profiles(:daniel).penalty_points.count

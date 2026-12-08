@@ -26,6 +26,14 @@ development:
     class: ExtendWeeklyClassesJob
     queue: default
     schedule: "23 3 * * * Asia/Singapore"
+  cancel_small_classes:
+    class: CancelSmallClassesJob
+    queue: default
+    schedule: "0 20 * * * Asia/Singapore"
+  check_class_windows:
+    class: CheckClassWindowsJob
+    queue: default
+    schedule: every 5 minutes
   lapse_requests:
     class: LapseRequestsJob
     queue: default
@@ -48,6 +56,14 @@ production:
     class: ExtendWeeklyClassesJob
     queue: default
     schedule: "23 3 * * * Asia/Singapore"
+  cancel_small_classes:
+    class: CancelSmallClassesJob
+    queue: default
+    schedule: "0 20 * * * Asia/Singapore"
+  check_class_windows:
+    class: CheckClassWindowsJob
+    queue: default
+    schedule: every 5 minutes
   lapse_requests:
     class: LapseRequestsJob
     queue: default
