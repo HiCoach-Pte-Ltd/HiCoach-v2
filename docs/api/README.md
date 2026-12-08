@@ -779,7 +779,7 @@ A reschedule request that lapses at its deadline tells the side that asked (`res
 
 ## Development login (sample week)
 
-In development, `bin/rails db:seed` loads the design's sample world: Daniel Reyes the coach, his students, lessons, four waiting requests, a holiday (Thu 24 - Sun 27 Dec), earnings and a withdrawal. Every date is moved by whole weeks so the sample Saturday (12 Dec 2026) becomes this week's Saturday (Singapore); weekdays and clock times stay as designed.
+In development, `bin/rails db:seed` loads the design's sample world: Daniel Reyes the coach, his students, lessons, four waiting requests, a holiday (Thu 24 - Sun 27 Dec), earnings, a withdrawal and three chats (all read; nobody has a WhatsApp number). Every date is moved by whole weeks so the sample Saturday (12 Dec 2026) becomes this week's Saturday (Singapore); weekdays and clock times stay as designed.
 
 ```
 SAMPLE_COACH_PASSWORD='choose-a-password' bin/rails db:seed

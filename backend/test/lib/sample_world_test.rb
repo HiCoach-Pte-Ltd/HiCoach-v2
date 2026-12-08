@@ -270,6 +270,22 @@ class SampleWorldTest < ActiveSupport::TestCase
     Chat::Post.new(chat, sender: daniel.user, as: "coach", text: "Yes, see you at 11.", now: t("2026-12-11 18:20")).call
 
     assert_nothing_raised { SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY) }
-    assert_equal [ 0, 0 ], [ Conversation.count, Message.count ]
+    # Only the sample chats are left.
+    assert_equal [ 3, 6 ], [ Conversation.count, Message.count ]
+    refute Message.exists?(body: "Is Saturday still on?")
+  end
+
+  test "the sample world has three chats Daniel has read, and nobody has a WhatsApp number" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    list = Coach::ConversationList.new(daniel, page: nil, now: now_for(DESIGN_SATURDAY)).call
+    assert_equal [ "Lisa Moh", "Marcus Tan", "Priya Lim" ], list[:conversations].map { _1[:name] }
+    assert_equal "Great, see you at 11.", list[:conversations].first[:last_message][:text]
+    assert_equal 0, Chat::Unread.total_for_coach(daniel)
+    assert_empty User.where(email: SampleWorld::EMAILS).where.not(whatsapp_number: nil)
+
+    # Lisa has read Daniel's reply, so his screen shows "Seen" under it.
+    lisa = Conversation.find_by!(person: User.find_by!(email: "lisa.moh@example.sg"))
+    view = Coach::ConversationView.new(daniel, lisa, now: now_for(DESIGN_SATURDAY)).call
+    assert_equal [ false, true, false ], view[:messages].map { _1[:seen] }
   end
 end

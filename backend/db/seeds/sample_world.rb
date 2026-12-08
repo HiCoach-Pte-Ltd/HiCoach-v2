@@ -114,6 +114,7 @@ module SampleWorld
       create_lessons
       create_requests_and_cancellations
       create_money
+      create_chats
     end
 
     private
@@ -285,6 +286,35 @@ module SampleWorld
                            source: "cancellation_charge", earned_at: cancellation.cancelled_at)
       Withdrawal.create!(coach_profile: @coach, amount_cents: 503_456, requested_at: at("2026-12-05 21:00"),
                          paid_on: on("2026-12-06"), status: "paid")
+    end
+
+    # Three chats for the Messages tab, each [who wrote, when, what]. Daniel has read them all, so
+    # Home's count of unread messages stays 0. Nobody has a WhatsApp number (a made-up one could open
+    # a stranger's chat), so the WhatsApp button stays off.
+    CHATS = {
+      priya: [
+        [ :coach, "2026-12-09 17:10", "Hi Priya, bring the new racket on Monday and we'll try it." ]
+      ],
+      marcus: [
+        [ :student, "2026-12-10 19:40", "Hi Daniel, can I bring a friend to try a lesson next week?" ],
+        [ :coach, "2026-12-10 19:55", "Sure. Tell me which day suits you both and I'll send a lesson for it." ]
+      ],
+      lisa: [
+        [ :student, "2026-12-11 18:05", "Hi Daniel, is Saturday's lesson still on if it rains in the morning?" ],
+        [ :coach, "2026-12-11 18:20", "Hi Lisa, yes. If the court is wet I'll message you by 10." ],
+        [ :student, "2026-12-12 08:30", "Great, see you at 11." ]
+      ]
+    }.freeze
+
+    def create_chats
+      CHATS.each do |who, messages|
+        chat = Conversation.create!(coach_profile: @coach, person: @users[who])
+        messages.each do |as, time, text|
+          sender = as == :coach ? @users[:daniel] : @users[who]
+          Chat::Post.new(chat, sender: sender, as: as.to_s, text: text, now: at(time)).call
+        end
+        chat.update!(coach_read_at: at(messages.last[1]) + 5.minutes)
+      end
     end
   end
 end
