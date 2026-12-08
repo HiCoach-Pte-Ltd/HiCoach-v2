@@ -1,0 +1,33 @@
+{
+  "group_class": {
+    "id": "0d6f8a44-1c2b-4e7a-9a53-6b1f2c3d4e5f",
+    "title": "Beginners' clinic",
+    "sport_name": "Tennis",
+    "starts_at": "2026-12-16T08:00:00+08:00",
+    "ends_at": "2026-12-16T09:30:00+08:00",
+    "location_name": "Kallang Tennis Centre",
+    "description": "Grips, rallying and serving.",
+    "prerequisite": "Bring a racket.",
+    "status": "open",
+    "capacity": 4,
+    "min_students": 2,
+    "joined": 0,
+    "joined_line": "0 of 4 joined",
+    "lines": [
+      "Other students can still book this time until the first student joins.",
+      "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is charged."
+    ],
+    "rates": [
+      { "students": 2, "label": "2 students", "hourly_rate_cents": 6000, "hourly_rate": "S$60", "price_cents": 9000, "price": "S$90" },
+      { "students": 3, "label": "3 students", "hourly_rate_cents": 5000, "hourly_rate": "S$50", "price_cents": 7500, "price": "S$75" },
+      { "students": 4, "label": "4 students", "hourly_rate_cents": 5500, "hourly_rate": "S$55", "price_cents": 8250, "price": "S$82.50" }
+    ],
+    "link": {
+      "url": "https://hicoach.app/g/K7QM4-XP2RD",
+      "shown": "hicoach.app/g/K7QM4-XP2RD",
+      "code": "K7QM4-XP2RD",
+      "heading": "Beginners' clinic with Daniel Reyes",
+      "message": "Hi, I'm running a group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis Centre, for up to 4 students. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
+    }
+  }
+}

@@ -79,7 +79,7 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
         onPressed: sports == null || sports.sports.isEmpty || _sending
             ? null
             : () => setupStepSaved(context, ref, 'Sports saved'),
-        child: const Text('Save and continue'),
+        child: Text(setupSaveLabel(context)),
       ),
       children: sports == null
           ? [

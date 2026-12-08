@@ -1,0 +1,193 @@
+import '../../core/models/json_fields.dart';
+
+/// The coach's settings (`GET /api/v1/coach/settings`): each lesson rule's
+/// choices with the one in use marked, the distance surcharges, the tags, and
+/// the sentence the API writes under each rule.
+class CoachSettings {
+  const CoachSettings({
+    required this.cancellation,
+    required this.minimumNotice,
+    required this.travel,
+    required this.weatherStep,
+    required this.rescheduleTimes,
+    required this.tags,
+    required this.surchargeTiers,
+    required this.tripsStartFrom,
+    required this.surchargeWhenNoTrip,
+    required this.lines,
+  });
+
+  /// "2 hours before" to "72 hours before", then "6 pm the night before" to
+  /// "10 pm the night before".
+  final List<RuleChoice> cancellation;
+  final List<RuleChoice> minimumNotice;
+  final List<RuleChoice> travel;
+  final List<RuleChoice> weatherStep;
+  final List<RuleChoice> rescheduleTimes;
+  final List<TagChoice> tags;
+
+  /// Nearest first.
+  final List<SurchargeTier> surchargeTiers;
+  final String? tripsStartFrom;
+  final bool surchargeWhenNoTrip;
+  final SettingsLines lines;
+
+  /// The cancellation window is a time the night before, not hours.
+  bool get nightBefore => cancellation.any((c) => c.selected && c.nightBefore);
+
+  factory CoachSettings.fromJson(Map<String, dynamic> json) {
+    final s = jsonMap(json, 'settings');
+    final choices = jsonMap(json, 'choices');
+    final windowHours = jsonOptInt(s, 'cancellation_window_hours');
+    final nightBefore = jsonOptString(s, 'cancellation_night_before');
+    final notice = jsonInt(s, 'minimum_notice_hours');
+    final travel = jsonInt(s, 'travel_minutes');
+    final step = jsonInt(s, 'weather_step_minutes');
+    final limit = jsonOptInt(s, 'reschedule_times_limit');
+    final tags = jsonStrings(s, 'tags');
+    return CoachSettings(
+      cancellation: jsonList(choices, 'cancellation', (c) {
+        final hours = jsonOptInt(c, 'hours');
+        final time = jsonOptString(c, 'night_before');
+        return RuleChoice(
+          label: jsonString(c, 'label'),
+          body: hours != null
+              ? {'cancellation_window_hours': hours}
+              : {'cancellation_night_before': time},
+          selected: hours != null
+              ? nightBefore == null && hours == windowHours
+              : time == nightBefore,
+          nightBefore: hours == null,
+        );
+      }),
+      minimumNotice: jsonList(choices, 'minimum_notice', (c) {
+        final hours = jsonInt(c, 'hours');
+        return RuleChoice(
+          label: jsonString(c, 'label'),
+          body: {'minimum_notice_hours': hours},
+          selected: hours == notice,
+        );
+      }),
+      travel: jsonList(choices, 'travel', (c) {
+        final minutes = jsonInt(c, 'minutes');
+        return RuleChoice(
+          label: jsonString(c, 'label'),
+          body: {'travel_minutes': minutes},
+          selected: minutes == travel,
+        );
+      }),
+      weatherStep: jsonList(choices, 'weather_step', (c) {
+        final minutes = jsonInt(c, 'minutes');
+        return RuleChoice(
+          label: jsonString(c, 'label'),
+          body: {'weather_step_minutes': minutes},
+          selected: minutes == step,
+        );
+      }),
+      rescheduleTimes: jsonList(choices, 'reschedule_times', (c) {
+        final times = jsonOptInt(c, 'limit');
+        return RuleChoice(
+          label: jsonString(c, 'label'),
+          body: {'reschedule_times_limit': times},
+          selected: times == limit,
+        );
+      }),
+      tags: jsonList(choices, 'tags', (c) {
+        final tag = jsonString(c, 'tag');
+        return TagChoice(
+          tag: tag,
+          label: jsonString(c, 'label'),
+          selected: tags.contains(tag),
+        );
+      }),
+      surchargeTiers: jsonList(
+        s,
+        'surcharge_tiers',
+        (t) =>
+            SurchargeTier(km: jsonInt(t, 'km'), dollars: jsonInt(t, 'dollars')),
+      ),
+      tripsStartFrom: jsonOptString(s, 'trips_start_from'),
+      surchargeWhenNoTrip: jsonBool(s, 'surcharge_when_no_trip'),
+      lines: SettingsLines.fromJson(jsonMap(json, 'lines')),
+    );
+  }
+}
+
+/// One value a lesson rule can take.
+class RuleChoice {
+  const RuleChoice({
+    required this.label,
+    required this.body,
+    required this.selected,
+    this.nightBefore = false,
+  });
+
+  final String label;
+
+  /// What `PATCH /api/v1/coach/settings` sends to pick it.
+  final Map<String, Object?> body;
+
+  /// The value in use.
+  final bool selected;
+
+  /// A cancellation window at a time the night before.
+  final bool nightBefore;
+}
+
+/// The label of the choice in use, or null when none matches.
+String? selectedLabel(List<RuleChoice> choices) =>
+    choices.where((c) => c.selected).firstOrNull?.label;
+
+/// One of the six tags students can filter coaches by.
+class TagChoice {
+  const TagChoice({
+    required this.tag,
+    required this.label,
+    required this.selected,
+  });
+
+  final String tag;
+  final String label;
+  final bool selected;
+}
+
+/// A distance surcharge: [dollars] more for a lesson [km] away.
+class SurchargeTier {
+  const SurchargeTier({required this.km, required this.dollars});
+
+  final int km;
+  final int dollars;
+
+  Map<String, Object?> toBody() => {'km': km, 'dollars': dollars};
+
+  /// "5 km: +S$30".
+  String get label => '$km km: +S\$$dollars';
+}
+
+/// The sentence the API writes under each setting.
+class SettingsLines {
+  const SettingsLines({
+    required this.cancellation,
+    required this.minimumNotice,
+    required this.travel,
+    required this.weatherStep,
+    required this.rescheduleTimes,
+    required this.surcharges,
+  });
+
+  final String cancellation;
+  final String minimumNotice;
+  final String travel;
+  final String weatherStep;
+  final String rescheduleTimes;
+  final String surcharges;
+
+  factory SettingsLines.fromJson(Map<String, dynamic> json) => SettingsLines(
+    cancellation: jsonString(json, 'cancellation'),
+    minimumNotice: jsonString(json, 'minimum_notice'),
+    travel: jsonString(json, 'travel'),
+    weatherStep: jsonString(json, 'weather_step'),
+    rescheduleTimes: jsonString(json, 'reschedule_times'),
+    surcharges: jsonString(json, 'surcharges'),
+  );
+}

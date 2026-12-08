@@ -33,6 +33,7 @@ class CoachProfile < ApplicationRecord
   has_many :penalty_points, dependent: :destroy
   has_many :old_slugs, class_name: "CoachProfileOldSlug", dependent: :destroy
   has_many :lesson_links, dependent: :destroy
+  has_many :group_classes, dependent: :destroy
   has_many :invited_students, dependent: :destroy
 
   before_validation :generate_slug, on: :create, if: -> { slug.blank? }
@@ -60,6 +61,13 @@ class CoachProfile < ApplicationRecord
   # can always offer one, even when students can't ask to reschedule (spec, 7 Dec 2026).
   def reschedule_times_for_coach
     reschedule_times_limit && [ reschedule_times_limit, 1 ].max
+  end
+
+  # The sport a form is for, from the sport_id it sent: a coach with one sport needn't say which.
+  # nil when it isn't one of the coach's sports.
+  def sport_for(sport_id)
+    list = sports.to_a
+    list.one? && sport_id.blank? ? list.first : list.find { _1.id == sport_id.to_s }
   end
 
   # The booking page's address, e.g. "https://hicoach.app/daniel-reyes" (WebAddress).

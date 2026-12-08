@@ -3,7 +3,7 @@ module Requests
   # becomes active and holds its weekly time in every future week; its lessons are created 4 weeks
   # ahead at once (Series::Extend), each knowing its week (series_usual_starts_at).
   #   - A week whose time a confirmed lesson already takes (a one-off confirmed before the series
-  #     existed) is skipped, in any week ahead, not only the 4 created: the student is told
+  #     existed), or a group class with a student in it, is skipped, in any week ahead, not only the 4 created: the student is told
   #     (week_skipped) and the dates are returned (skipped_dates, usual dates).
   #   - A week in a coach or student holiday is skipped by Extend, as any series week is; a lesson
   #     link waiting for the student does not skip a week.
@@ -100,8 +100,9 @@ module Requests
 
     # The usual starts of the weeks skipped because a confirmed lesson is at their time.
     def skip_taken_weeks
-      Lesson.where(coach_profile: @coach, status: "confirmed").where("ends_at > ?", @now).order(:starts_at)
-            .each_with_object([]) do |lesson, skipped|
+      booked = Lesson.where(coach_profile: @coach, status: "confirmed").where("ends_at > ?", @now).to_a +
+               GroupClass.holding_time.where(coach_profile: @coach).where("ends_at > ?", @now).to_a
+      booked.sort_by(&:starts_at).each_with_object([]) do |lesson, skipped|
         week = Series::Clash.week_at(occurrences, lesson.starts_at, lesson.ends_at)
         next unless week && week.starts_at > @now
 

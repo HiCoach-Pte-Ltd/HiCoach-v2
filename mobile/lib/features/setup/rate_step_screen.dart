@@ -101,7 +101,7 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
           ? null
           : FilledButton(
               onPressed: _sending ? null : () => _save(unrated),
-              child: const Text('Save and continue'),
+              child: Text(setupSaveLabel(context)),
             ),
       children: sports == null
           ? [

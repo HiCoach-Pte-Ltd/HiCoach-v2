@@ -1,0 +1,156 @@
+require "test_helper"
+
+# A group class's link page in a browser: reading the class, signing in and joining.
+class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
+  def coach = coach_profiles(:daniel)
+  def now = t("2026-12-12 08:45")
+  def at_sample_time(&) = travel_to(now, &)
+  def path = "/g/#{@class.display_code}"
+
+  setup do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    @class = make_class
+  end
+
+  # A 90-minute class on Wed 16 Dec for up to 4, needing 2.
+  def make_class(**overrides)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, location_name: "Kallang Tennis Centre",
+               capacity: 4, min_students: 2, title: "Beginners' clinic", description: "Grips, rallying and serving.",
+               prerequisite: "Bring a racket.",
+               rates: [ { students: 1, hourly_rate_cents: 10_000 }, { students: 2, hourly_rate_cents: 6000 },
+                        { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }.merge(overrides)
+    GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+  end
+
+  def sign_in_on_the_page(user)
+    post "/auth/password", params: { email: users(user).email, password: "correct-horse", return_to: path }
+  end
+
+  test "the class page shows the class, each size's price and the sign-in, and is kept private" do
+    at_sample_time { get path }
+    assert_response :ok
+    [ "Beginners&#39; clinic with Daniel Reyes", "Grips, rallying and serving.", "Wed 16 Dec, 8:00 am", "1 h 30 min",
+      "Kallang Tennis Centre", "0 of 4 taken", "S$75 to S$90 each", "2 students: S$90 each (S$60 an hour)",
+      "4 students: S$82.50 each (S$55 an hour)", "This class needs at least 2 students. If fewer have joined by 8 pm the night",
+      "Bring a racket.", "Sign in to join" ].each { assert_includes response.body, _1 }
+    assert_not_includes response.body, "1 student:"
+    assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
+    assert_equal "strict-origin", response.headers["Referrer-Policy"]
+  end
+
+  test "a wrong code says the link isn't right, and the code reads in lower case without the hyphen" do
+    at_sample_time { get "/g/AAAAA-BBBBB" }
+    assert_response :not_found
+    at_sample_time { get "/g/#{@class.code.downcase}" }
+    assert_response :ok
+  end
+
+  test "Lisa signs in and joins for herself and her daughter: two places, and Daniel is told" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      get path
+      assert_includes response.body, "Who is joining?"
+      assert_includes response.body, "on this test site you join without paying"
+
+      post "#{path}/join", params: { myself: "1", child_names: [ "chloe", "" ] }
+      assert_redirected_to path
+      get path
+    end
+    assert_includes response.body, "Your places are booked"
+    assert_includes response.body, "Lisa Moh and Chloe are in Beginners&#39; clinic on Wed 16 Dec, 8:00 am."
+    assert_includes response.body, "2 of 4 taken"
+    assert_includes response.body, "Add to the class"
+
+    places = @class.places.confirmed.includes(:learner)
+    assert_equal [ users(:lisa).id ], places.map(&:payer_id).uniq
+    assert_equal [ learners(:chloe), Learner.find_by!(user: users(:lisa)) ].sort_by(&:id), places.map(&:learner).sort_by(&:id)
+    assert GuardianLink.exists?(parent: users(:lisa), learner: learners(:chloe))
+    assert CoachStudent.exists?(coach_profile: coach, payer: users(:lisa), learner: Learner.find_by!(user: users(:lisa)))
+    note = Notification.find_by!(user: users(:daniel), kind: "class_joined")
+    assert_equal [ @class.id, "Beginners' clinic", [ "Lisa Moh", "Chloe" ], "Lisa Moh", 2, 4 ],
+                 note.data.values_at("group_class_id", "title", "learner_names", "payer_name", "joined", "capacity")
+  end
+
+  test "joining again adds nobody twice, and a new child gets a place" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { child_names: [ "Chloe" ] }
+      post "#{path}/join", params: { child_names: [ "Chloe", "Ethan" ] }
+    end
+    assert_equal %w[Chloe Ethan], @class.places.confirmed.includes(:learner).map { _1.learner.name }.sort
+    assert_equal 2, Notification.where(kind: "class_joined").count
+  end
+
+  test "the class holds Daniel's time only once someone has joined" do
+    lesson_check = lambda do
+      get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T09:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
+      response.parsed_body.dig("refusal", "code")
+    end
+    at_sample_time { assert_nil lesson_check.call }
+    waiting = create_request(learner: :marcus, starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
+
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { myself: "1" }
+      assert_equal "time_taken", lesson_check.call
+    end
+    assert_equal "declined", waiting.reload.status
+    assert Requests::TimeCheck.class_at?(coach, t("2026-12-16 09:00"), t("2026-12-16 10:00"))
+    assert_not Requests::TimeCheck.class_at?(coach, t("2026-12-16 09:30"), t("2026-12-16 10:30"))
+  end
+
+  test "if the time was booked before anyone joined, the class closes as taken and Daniel is told" do
+    create_confirmed(learner: :marcus, starts_at: t("2026-12-16 09:00"), ends_at: t("2026-12-16 10:00"))
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { myself: "1" }
+      get path
+    end
+    assert_includes response.body, "This time has been taken"
+    assert_includes response.body, "booking page"
+    assert_equal [ "taken", 0 ], [ @class.reload.status, @class.places.count ]
+    assert_equal @class.id, Notification.find_by!(user: users(:daniel), kind: "class_taken").data["group_class_id"]
+  end
+
+  test "more people than places are refused whole; a full class says so to everyone else" do
+    small = make_class(capacity: 2, min_students: 1, starts_at: "2026-12-17T08:00:00+08:00")
+    small_path = "/g/#{small.display_code}"
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      assert_no_difference([ "Learner.count", "GroupClassPlace.count" ]) do
+        post "#{small_path}/join", params: { myself: "1", child_names: %w[Chloe Ethan] }
+      end
+      follow_redirect!
+      assert_includes response.body, "There aren&#39;t enough places left for everyone you added."
+
+      post "#{small_path}/join", params: { child_names: %w[Chloe Ethan] }
+      delete "/auth", params: { return_to: small_path }
+      get small_path
+    end
+    assert_includes response.body, "This class is full"
+    assert_not_includes response.body, "Sign in to join"
+  end
+
+  test "joining with nobody named is refused, and so is joining once the class has started" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { child_names: [ " " ] }
+      follow_redirect!
+    end
+    assert_includes response.body, "Tick yourself, or type a child&#39;s name."
+
+    travel_to(t("2026-12-16 08:00")) do
+      post "#{path}/join", params: { myself: "1" }
+      follow_redirect!
+    end
+    assert_includes response.body, "This class has started"
+    assert_equal 0, @class.places.count
+  end
+
+  test "joining without signing in changes nothing" do
+    at_sample_time { post "#{path}/join", params: { myself: "1" } }
+    assert_redirected_to path
+    assert_equal 0, @class.places.count
+  end
+end

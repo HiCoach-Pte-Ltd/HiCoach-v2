@@ -1,0 +1,240 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/settings/price_models.dart';
+import 'package:material_ui/material_ui.dart'
+    show FilledButton, Size, TextField, ValueKey;
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+
+/// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
+final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
+
+const _tennis = '6f1d2c3a-0c55-4a8e-9d1e-2b7c5a9e1f01';
+const _chloe = '4c2a8e60-1f3b-4d5c-9e7a-0b2c4d6e8f13';
+const _rise = '8d3f1b72-5e6a-4c7b-9d8e-1f2a3b4c5d60';
+
+/// A signed-in coach: the examples answer, and any of [replies] (by method
+/// and path) answers instead.
+TestApp ratesApp({
+  Map<(String, String), ResponseBody Function(RequestOptions)> replies =
+      const {},
+}) => TestApp(
+  token: 'tok',
+  now: _saturdayMorning,
+  reply: (o) {
+    final own = replies[(o.method, o.path)];
+    if (own != null) return own(o);
+    return switch ((o.method, o.path)) {
+      (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+      ('GET', '/api/v1/coach/home') => jsonReply(
+        200,
+        readExample('coach_home'),
+      ),
+      ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+        'requests': <Object?>[],
+      }),
+      ('GET', '/api/v1/coach/sports') => jsonReply(
+        200,
+        readExample('coach_sports'),
+      ),
+      ('GET', '/api/v1/coach/sports/$_tennis/price_change') => jsonReply(
+        200,
+        readExample('coach_price_change'),
+      ),
+      ('PATCH', '/api/v1/coach/sports/$_tennis') => jsonReply(
+        200,
+        readExample('coach_sport_rate'),
+      ),
+      ('GET', '/api/v1/coach/price_changes') => jsonReply(
+        200,
+        readExample('coach_price_changes'),
+      ),
+      ('DELETE', '/api/v1/coach/price_changes/$_rise') => jsonReply(200, {
+        'price_changes': <Object?>[],
+      }),
+      _ => errorReply(404, 'not_found'),
+    };
+  },
+);
+
+/// Opens Settings' Rates over Home.
+Future<void> openRates(WidgetTester t, TestApp app) async {
+  await app.pump(t);
+  app.container.read(routerProvider).push(Routes.settingsRates);
+  await t.pumpAndSettle();
+}
+
+void testPhone(String name, Future<void> Function(WidgetTester t) body) {
+  testWidgets(name, (t) async {
+    t.view.physicalSize = const Size(390, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await body(t);
+  });
+}
+
+Finder rateBox() => find.descendant(
+  of: find.byKey(const ValueKey('price-rate')),
+  matching: find.byType(TextField),
+);
+
+/// Opens Tennis's price sheet and asks what S$90 would do.
+Future<void> askNinety(WidgetTester t, TestApp app) async {
+  await openRates(t, app);
+  await t.tap(find.byKey(const ValueKey('rate-$_tennis')));
+  await t.pumpAndSettle();
+  await t.enterText(rateBox(), '90');
+  await t.tap(find.text('Continue'));
+  await t.pumpAndSettle();
+}
+
+bool saveEnabled(WidgetTester t) =>
+    t
+        .widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Save new rate'),
+        )
+        .onPressed !=
+    null;
+
+void main() {
+  test('the examples parse', () {
+    final p = PricePreview.fromJson(
+      readExample('coach_price_change')! as Map<String, dynamic>,
+    );
+    expect(p.sportName, 'Tennis');
+    expect(p.earliestRiseOn, DateTime.utc(2026, 12, 27));
+    expect(p.series.map((s) => s.rises), [true, true]);
+    expect(p.series.last.plannedLine, isNotNull);
+    final rises = PlannedRise.listFromJson(
+      readExample('coach_price_changes')! as Map<String, dynamic>,
+    );
+    expect(rises.single.series, ['Ravi, Mondays at 7:00 pm']);
+  });
+
+  testPhone('Rates shows each sport and the planned rises', (t) async {
+    final app = ratesApp();
+    await openRates(t, app);
+    expect(find.text('S\$80 an hour'), findsOneWidget);
+    expect(find.text('Rate not set yet'), findsOneWidget);
+    expect(
+      find.text('A rise to S\$90 an hour starts on Sun 27 Dec.'),
+      findsOneWidget,
+    );
+    expect(find.text('Ravi, Mondays at 7:00 pm'), findsOneWidget);
+  });
+
+  testPhone('the price sheet starts with the rate now, and refuses it', (
+    t,
+  ) async {
+    final app = ratesApp();
+    await openRates(t, app);
+    await t.tap(find.byKey(const ValueKey('rate-$_tennis')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(rateBox()).controller!.text, '80');
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(find.text('That is your rate now.'), findsOneWidget);
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/sports/$_tennis/price_change'),
+      isEmpty,
+    );
+  });
+
+  testPhone('a rise for some classes sends them and the start day', (t) async {
+    final app = ratesApp();
+    await askNinety(t, app);
+    expect(
+      app
+          .requestsTo('GET', '/api/v1/coach/sports/$_tennis/price_change')
+          .single
+          .queryParameters,
+      {'hourly_rate_cents': '9000'},
+    );
+    expect(find.text('Ravi, Mondays at 7:00 pm'), findsOneWidget);
+    expect(find.textContaining('Replaces: A rise to S\$85'), findsOneWidget);
+    // Nothing chosen yet.
+    expect(saveEnabled(t), isFalse);
+
+    await t.tap(find.byKey(const ValueKey('applies-some_series')));
+    await t.pumpAndSettle();
+    expect(saveEnabled(t), isFalse);
+    expect(find.text('Tick the classes the new rate reaches.'), findsOne);
+    expect(find.text('Rises start'), findsNothing);
+
+    await t.tap(find.byKey(const ValueKey('series-$_chloe')));
+    await t.pumpAndSettle();
+    expect(find.text('Rises start'), findsOneWidget);
+    expect(find.text('Sun 27 Dec'), findsOneWidget);
+    expect(find.text('Keeps S\$80 an hour.'), findsOneWidget); // Ravi
+    expect(saveEnabled(t), isTrue);
+
+    await t.tap(find.text('Save new rate'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis').single.data,
+      {
+        'hourly_rate_cents': 9000,
+        'applies_to': 'some_series',
+        'series_ids': [_chloe],
+        'starts_on': '2026-12-27',
+      },
+    );
+    // Back on Rates, with what changed.
+    expect(
+      find.text('Tennis is now S\$90 an hour for new bookings.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('rate-done')), findsOneWidget);
+  });
+
+  testPhone('new bookings only reaches no class and has no start day', (
+    t,
+  ) async {
+    final app = ratesApp();
+    await askNinety(t, app);
+    await t.tap(find.byKey(const ValueKey('applies-new_bookings')));
+    await t.pumpAndSettle();
+    expect(find.text('Rises start'), findsNothing);
+    expect(find.text('Keeps S\$80 an hour.'), findsNWidgets(2));
+    await t.tap(find.text('Save new rate'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis').single.data,
+      {'hourly_rate_cents': 9000, 'applies_to': 'new_bookings'},
+    );
+  });
+
+  testPhone('a refused rate shows the message; typing again starts over', (
+    t,
+  ) async {
+    final app = ratesApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports/$_tennis/price_change'): (_) =>
+            errorReply(422, 'invalid_rate'),
+      },
+    );
+    await askNinety(t, app);
+    expect(find.text('test message for invalid_rate'), findsOneWidget);
+    expect(find.text('Save new rate'), findsNothing);
+    await t.enterText(rateBox(), '95');
+    await t.pump();
+    expect(find.text('test message for invalid_rate'), findsNothing);
+  });
+
+  testPhone('a planned rise can be called off', (t) async {
+    final app = ratesApp();
+    await openRates(t, app);
+    await t.tap(find.text('Call off'));
+    await t.pumpAndSettle();
+    expect(find.text('Call off this rise?'), findsOneWidget);
+    await t.tap(find.text('Call it off'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('DELETE', '/api/v1/coach/price_changes/$_rise'),
+      hasLength(1),
+    );
+    expect(find.text('No rises planned.'), findsOneWidget);
+  });
+}

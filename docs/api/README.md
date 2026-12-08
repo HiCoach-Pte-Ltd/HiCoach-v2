@@ -45,7 +45,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `not_skippable` | Skipping a series week: the week has started or passed, is already skipped (a second call gets this and changes nothing), its lesson is no longer open, or the series is not active |
 | 409 | `holiday_overlaps` | Setting a holiday (and its preview): one of the coach's holidays already shares a day with the dates. A second call for the same dates gets this and changes nothing |
 | 409 | `not_editable` | Editing a lesson's details: the lesson has ended, or isn't confirmed or a lesson link waiting for the student |
-| 409 | `rate_needed` | A lesson link (and its check) for a sport whose hourly rate isn't set yet: "Set your hourly rate for Tennis first." |
+| 409 | `rate_needed` | A lesson link (and its check), or a new group class's starting values, for a sport whose hourly rate isn't set yet: "Set your hourly rate for Tennis first." |
 | 409 | `media_missing` | Attaching a photo or video: the `key` isn't one this coach was given for that kind, or no file arrived at it |
 | 409 | `not_planned` | Calling off a price rise that has started or was already called off |
 | 409 | `sport_in_use` | Removing a sport with lessons still to come, or a series waiting or active: "You have Tennis lessons still to come. Cancel them, or let them finish, first." |
@@ -60,9 +60,9 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `one_time_for_series` | Proposing a series change (`scope` `until` or `all_later`) with more than one time: several times are for one lesson only |
 | 422 | `pick_a_time` | Accepting a reschedule request that offers several times without `starts_at`, or with a time it doesn't offer |
 | 422 | `slot_not_offered` | Proposing a new time: the time is not a free slot the reschedule picker offers for this lesson and scope (taken, not on the hour, outside the weekly hours or the picker's dates, started, where the lesson already is; for a series change also more than 6 days from the lesson's usual date, or held by another series in a later week), or `starts_at` can't be read; a week's other time in `weeks` is neither a suggestion nor a free slot of that week's options |
-| 422 | `link_time` | A lesson link: `starts_at` can't be read, has passed, or isn't on the hour or half hour |
-| 422 | `link_length` | A lesson link: `duration_minutes` isn't 30 to 180 in 30-minute steps |
-| 422 | `link_sport` | A lesson link: `sport_id` isn't one of the coach's sports (needed only when the coach teaches more than one) |
+| 422 | `link_time` | A lesson link or a group class: `starts_at` can't be read, has passed, or isn't on the hour or half hour |
+| 422 | `link_length` | A lesson link or a group class: `duration_minutes` isn't 30 to 180 in 30-minute steps |
+| 422 | `link_sport` | A lesson link or a group class: `sport_id` isn't one of the coach's sports (needed only when the coach teaches more than one) |
 | 422 | `link_student` | A lesson link: `student` is neither `{"new": true}` nor a `learner_id` and `payer_id` pair from `GET /api/v1/coach/students` |
 | 422 | `link_place` | A lesson link: `place_chosen_by` isn't `coach` or `student`, or the coach chooses and `location_name` is empty |
 | 422 | `link_court` | A lesson link or editing a lesson: `court_booker` isn't `student` or `coach` |
@@ -79,6 +79,11 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `sport_unknown` | Adding a sport by `sport_id`: no such sport |
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
 | 422 | `link_rate` | A lesson link (and its check): `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) |
+| 422 | `class_place` | A group class: `location_name` is empty |
+| 422 | `class_capacity` | A group class: `capacity` (or, when it isn't sent, the largest size in `rates`) isn't a whole number from 2 to 30 |
+| 422 | `class_minimum` | A group class: `min_students` isn't a whole number from 1 to `capacity` |
+| 422 | `class_rates` | A group class: `rates` is empty, has a row whose `students` isn't 1 to 30 or whose `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000), has a size twice, or has no rate for one of the sizes from `min_students` to `capacity` |
+| 422 | `class_text` | A group class: the title is over 60 characters, the place over 120, the description over 600 or the prerequisite over 300 |
 | 422 | `price_applies_to` | A new rate's `applies_to` isn't `new_bookings`, `all_series` or `some_series` |
 | 422 | `price_series` | `some_series` with no `series_ids`, or one that isn't the coach's running recurring class for that sport |
 | 422 | `rise_date` | A rise's `starts_on` sooner than the earliest day: "Pick a start from Sun 27 Dec, at least 14 days after your students are told." |
@@ -501,6 +506,61 @@ A link closes (its lessons cancelled, no charge, no penalty point):
 
 A series link closes whole.
 
+### Group classes
+
+A class several students join through one link (spec, "Group classes", answers of 8 Dec 2026). The coach sets an hourly rate per student by how many are in the class: S$100 for one, S$60 each for two, S$50 each for three. The largest size with a rate is the most a class takes. The class doesn't hold the coach's time until the first student joins; from then it takes the time as a confirmed lesson does (`time_taken` for a lesson link, a booking or a reschedule there, a skipped week for a recurring class, and a taken slot in the reschedule picker, named by the class's title). Students join on the link's page, `hicoach.app/g/CODE` (Student pages, below).
+
+### GET /api/v1/coach/group_classes/defaults
+
+What a new class starts with. Query: `sport_id` (only when the coach teaches more than one sport; `422 link_sport`). `200` `{"sport_id", "capacity", "min_students", "rates": [{"students": 1, "hourly_rate_cents": 8000}]}`: the rates, size and minimum of the coach's last class in that sport, so the rates are typed once. With no class yet: `capacity` `null`, `min_students` 1 and one rate, the sport's hourly rate for one student (`409 rate_needed` when the sport has no rate yet).
+
+### GET /api/v1/coach/group_classes/check
+
+What the class form shows about a time; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes` and `sport_id` (only when the coach teaches more than one sport). A class starts on the hour or half hour and runs 30 minutes to 3 hours, as a lesson link. Errors: `422 link_time`, `422 link_length`, `422 link_sport`.
+
+`200` `{"refusal", "warnings"}`, as `GET /api/v1/coach/lesson_links/check`: `refusal` is `null`, or `{"code", "message"}` when a class can't be made for this time (`time_taken`, `held_by_series`, `on_holiday`); `warnings` don't stop it ("Outside your weekly hours.", "Your Google Calendar is busy then.").
+
+### POST /api/v1/coach/group_classes
+
+The coach makes a class. Body:
+
+```json
+{
+  "sport_id": "...",
+  "starts_at": "2026-12-16T08:00:00+08:00",
+  "duration_minutes": 90,
+  "location_name": "Kallang Tennis Centre",
+  "capacity": 4,
+  "min_students": 2,
+  "rates": [
+    {"students": 1, "hourly_rate_cents": 10000},
+    {"students": 2, "hourly_rate_cents": 6000},
+    {"students": 3, "hourly_rate_cents": 5000},
+    {"students": 4, "hourly_rate_cents": 5500}
+  ],
+  "title": "Beginners' clinic",
+  "description": "Grips, rallying and serving.",
+  "prerequisite": "Bring a racket."
+}
+```
+
+`capacity` is how many students the class takes, 2 to 30 (optional: the largest size in `rates` when not sent). `min_students` is the fewest it needs (optional, 1 when not sent): with fewer by 8 pm the night before, the class is cancelled and nobody is charged (that check comes with a later piece). `rates` needs a rate for every size from `min_students` to `capacity`; a rate for a size outside those is kept and not used. `sport_id`, `title`, `description` and `prerequisite` are optional. Errors: the 422 `class_*` codes, `link_time`, `link_length` and `link_sport`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday` for the time (as the check).
+
+`201` `{"group_class": {...}}`, [examples/coach_group_class.json](examples/coach_group_class.json):
+
+| Field | What it is |
+|---|---|
+| `title` | The class's title, or "Tennis group class" |
+| `status` | `open`, `taken` (its time was booked before anyone joined) or `cancelled` |
+| `joined`, `joined_line` | How many students have joined: 0, "0 of 4 joined" |
+| `lines` | What the coach should know while the class fills: "Other students can still book this time until the first student joins." (until one has) and, when `min_students` is over 1, "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is charged." |
+| `rates` | What each student pays by class size, for the sizes the class can run at (`min_students` to `capacity`), one row per size: `students`, `label` ("2 students"), `hourly_rate_cents`, `hourly_rate` ("S$55"), and one student's price for a class of this length, `price_cents` and `price` ("S$82.50") |
+| `link` | How to share it, as a lesson link: `url`, `shown`, `code`, `heading` ("Beginners' clinic with Daniel Reyes") and `message`, ready for WhatsApp |
+
+### GET /api/v1/coach/group_classes, GET /api/v1/coach/group_classes/:id
+
+The coach's classes that haven't ended, soonest first: `200` `{"group_classes": [...]}`, each as above. One class: `200` `{"group_class": {...}}`; `404 not_found` for another coach's class or an id that is no class.
+
 ### GET /api/v1/coach/booking_page, PATCH /api/v1/coach/booking_page
 
 The coach's booking page address (spec, "Link addresses"). `200` `{"slug": "daniel-reyes", "url": "https://hicoach.app/daniel-reyes", "shown": "hicoach.app/daniel-reyes", "message": "Hi, I've moved my bookings to HiCoach. Book your next lesson with me here: hicoach.app/daniel-reyes"}`. PATCH body `{"slug": "coach-daniel"}` changes it (`400 bad_request` without `slug`, `422 address_format`, `409 address_taken`) and answers the same shape. The old address keeps forwarding to the new one and is never given to another coach; a coach can take back one of their own old addresses.
@@ -575,6 +635,8 @@ Pages a student opens in a browser, served by the same backend at `WEB_BASE_URL`
 
 - `GET /l/:code`: the lesson link. Open: the lesson, its price and who books the court, then sign in (Google, Apple, or an existing email and password) and confirm; a new student gives their name (for a child, the child's), and a link that leaves the place to the student asks for it. Until payments (slice 4) confirming takes no payment, and the page says so. Other states: for another account, booked (the details for the account it's for), the time taken (with the coach's booking page), closed at the lesson's end, cancelled by the coach.
 - `POST /l/:code/confirm`: confirms (`LessonLinks::Confirm`): the lesson is confirmed and requests waiting for its time are declined, or a series link becomes an active series; the student joins the coach's students; the coach is told (`link_confirmed`). If the time was taken meanwhile, the link closes as taken and the coach is told (`link_taken`).
+- `GET /g/:code`: a group class's link. While it can be joined: the class, its description, how many places are taken, what each student pays by class size and the fewest students it needs, then sign in and join. Until payments (slice 4) joining takes no payment. Afterwards: "Your place is booked" with who it is for (and the form again while there is space), "This class is full", "This class has started", "This time has been taken" with the coach's booking page, or that the coach cancelled it.
+- `POST /g/:code/join` (`myself`, `child_names[]`): joins (`GroupClasses::Join`) for the account itself, for one or more children, or both; each learner takes one place, and nobody is added twice. A child is found by name among the account's children, or added to them. More people than places left are refused whole. The first student to join takes the coach's time: requests waiting for it are declined and a lesson link there closes, as when a lesson is confirmed. If the time was taken before anyone joined, the class closes as taken and the coach is told (`class_taken`). Each learner joins the coach's students; the coach is told (`class_joined`).
 - `POST /auth/password`, `POST /auth/google` (`credential`), `POST /auth/apple` (`id_token`, `name`), `DELETE /auth`: signing in and out.
 - `GET /:slug`: the coach's booking page; until slice 7 the coach's name and photo and "Ask Daniel for a lesson link". An old address forwards (301) to the current one.
 
@@ -601,6 +663,8 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `cancellation_waived`, `weather_waived` | The payer | The coach waives, or changes a waiver, with `minutes` and `previous_minutes` |
 | `link_confirmed` | The coach | The student confirmed a lesson link, with `starts_at`, `learner_name` and `payer_name` (the series for a series link) |
 | `link_taken` | The coach | A lesson link closed because the coach accepted another booking for the time, with `starts_at`, `ends_at` and `learner_name` |
+| `class_joined` | The coach | Students joined a group class, with `group_class_id`, `title`, `starts_at`, `learner_names`, `payer_name`, and how full it now is (`joined`, `capacity`) |
+| `class_taken` | The coach | A group class closed because its time was booked before anyone joined, with `group_class_id`, `title` and `starts_at` |
 | `price_rise` | The payer | A new rate rises their recurring class (the series), with `rate_cents`, `previous_rate_cents` and `starts_on` |
 | `price_drop` | The payer | A new rate lowers their recurring class from its next lesson, with `rate_cents` and `previous_rate_cents` |
 | `price_rise_cancelled` | The payer | A rise planned for their recurring class is called off, or replaced by a change that leaves its rate as it is, with `rate_cents` (kept) and `cancelled_rate_cents` |

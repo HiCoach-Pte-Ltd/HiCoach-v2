@@ -6,7 +6,8 @@ module Requests
                              one_time_for_series pick_a_time link_time link_length link_sport link_student link_place
                              link_court text_too_long address_format invite_name invite_mobile link_name
                              link_place_needed sport_unknown sport_name invalid_rate invalid_setting invalid_hours
-                             too_many_times media_kind media_type media_size link_rate price_applies_to price_series rise_date].freeze
+                             too_many_times media_kind media_type media_size link_rate price_applies_to price_series rise_date
+                             class_capacity class_minimum class_rates class_place class_text class_who class_name].freeze
 
     attr_reader :code
 

@@ -1,0 +1,369 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/settings/settings_models.dart';
+import 'package:material_ui/material_ui.dart'
+    show CheckboxListTile, Size, TextField, ValueKey;
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+
+/// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
+final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
+
+/// The settings example with [settings] and [lines] changed.
+Map<String, dynamic> settingsWith({
+  Map<String, Object?> settings = const {},
+  Map<String, String> lines = const {},
+}) {
+  final json = readExample('coach_settings')! as Map<String, dynamic>;
+  (json['settings'] as Map<String, dynamic>).addAll(settings);
+  (json['lines'] as Map<String, dynamic>).addAll(lines);
+  return json;
+}
+
+/// A signed-in coach on Home: the examples answer, and any of [replies] (by
+/// method and path) answers instead.
+TestApp settingsApp({
+  Map<(String, String), ResponseBody Function(RequestOptions)> replies =
+      const {},
+}) => TestApp(
+  token: 'tok',
+  now: _saturdayMorning,
+  reply: (o) {
+    final own = replies[(o.method, o.path)];
+    if (own != null) return own(o);
+    return switch ((o.method, o.path)) {
+      (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+      ('DELETE', '/api/v1/session') => ResponseBody.fromString('', 204),
+      ('GET', '/api/v1/coach/home') => jsonReply(
+        200,
+        readExample('coach_home'),
+      ),
+      ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+        'requests': <Object?>[],
+      }),
+      ('GET', '/api/v1/coach/settings') => jsonReply(200, settingsWith()),
+      ('GET', '/api/v1/coach/setup') => jsonReply(
+        200,
+        readExample('coach_setup'),
+      ),
+      ('GET', '/api/v1/coach/weekly_hours') => jsonReply(
+        200,
+        readExample('coach_weekly_hours'),
+      ),
+      _ => errorReply(404, 'not_found'),
+    };
+  },
+);
+
+/// Opens Settings from the photo at the top of Home.
+Future<void> openSettings(WidgetTester t, TestApp app) async {
+  await app.pump(t);
+  await t.tap(find.byKey(const ValueKey('home-profile')));
+  await t.pumpAndSettle();
+}
+
+void testPhone(String name, Future<void> Function(WidgetTester t) body) {
+  testWidgets(name, (t) async {
+    t.view.physicalSize = const Size(390, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await body(t);
+  });
+}
+
+Map<String, dynamic>? patchSent(TestApp app) =>
+    app.requestsTo('PATCH', '/api/v1/coach/settings').lastOrNull?.data
+        as Map<String, dynamic>?;
+
+void main() {
+  test('the example parses, with the choice in use marked', () {
+    final s = CoachSettings.fromJson(settingsWith());
+    expect(selectedLabel(s.cancellation), '24 hours before');
+    expect(s.nightBefore, isFalse);
+    expect(selectedLabel(s.minimumNotice), 'None');
+    expect(selectedLabel(s.travel), '15 minutes');
+    expect(selectedLabel(s.weatherStep), '15 minutes');
+    expect(selectedLabel(s.rescheduleTimes), 'No limit');
+    expect(
+      [
+        for (final t in s.tags)
+          if (t.selected) t.tag,
+      ],
+      ['balls_provided', 'kid_friendly'],
+    );
+    expect(s.surchargeTiers.map((t) => t.label), [
+      '5 km: +S\$30',
+      '10 km: +S\$40',
+    ]);
+
+    final night = CoachSettings.fromJson(
+      settingsWith(
+        settings: {
+          'cancellation_window_hours': null,
+          'cancellation_night_before': '20:00',
+        },
+      ),
+    );
+    expect(night.nightBefore, isTrue);
+    expect(selectedLabel(night.cancellation), '8 pm the night before');
+  });
+
+  testPhone('the photo on Home opens Your profile and settings', (t) async {
+    final app = settingsApp();
+    await openSettings(t, app);
+    expect(find.text('Your profile and settings'), findsOneWidget);
+    expect(find.text('Mei Tan'), findsOneWidget);
+    for (final row in [
+      'Photo and showcase video',
+      'Sports',
+      'Rates',
+      'Weekly hours',
+      'Booking page',
+    ]) {
+      expect(find.text(row), findsOneWidget);
+    }
+    expect(find.text('24 hours before'), findsOneWidget);
+    expect(find.text('No limit'), findsOneWidget);
+    expect(find.text('5 km: +S\$30, 10 km: +S\$40'), findsOneWidget);
+    final ticked = [
+      for (final tile in t.widgetList<CheckboxListTile>(
+        find.byType(CheckboxListTile),
+      ))
+        if (tile.value ?? false) (tile.key! as ValueKey<String>).value,
+    ];
+    expect(ticked, ['tag-balls_provided', 'tag-kid_friendly']);
+    expect(find.text('Sign out'), findsOneWidget);
+  });
+
+  testPhone('a rule saves as soon as a choice is picked, and shows its '
+      'sentence', (t) async {
+    final app = settingsApp(
+      replies: {
+        ('PATCH', '/api/v1/coach/settings'): (_) => jsonReply(
+          200,
+          settingsWith(
+            settings: {'minimum_notice_hours': 2},
+            lines: {
+              'minimum_notice':
+                  'Students can book a time that starts 2 hours or more '
+                  'from now.',
+            },
+          ),
+        ),
+      },
+    );
+    await openSettings(t, app);
+    await t.tap(find.byKey(const ValueKey('rule-minimumNotice')));
+    await t.pumpAndSettle();
+    expect(
+      find.text('How soon before a lesson can students book it?'),
+      findsOneWidget,
+    );
+    await t.tap(find.byKey(const ValueKey('choice-2 hours')));
+    await t.pumpAndSettle();
+    expect(patchSent(app), {'minimum_notice_hours': 2});
+    expect(
+      find.text(
+        'Students can book a time that starts 2 hours or more from now.',
+      ),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+    // The row shows the new choice.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('rule-minimumNotice')),
+        matching: find.text('2 hours'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('the cancellation window is hours before, or a time the night '
+      'before', (t) async {
+    final app = settingsApp(
+      replies: {
+        ('PATCH', '/api/v1/coach/settings'): (_) => jsonReply(
+          200,
+          settingsWith(
+            settings: {
+              'cancellation_window_hours': null,
+              'cancellation_night_before': '20:00',
+            },
+          ),
+        ),
+      },
+    );
+    await openSettings(t, app);
+    await t.tap(find.byKey(const ValueKey('rule-cancellation')));
+    await t.pumpAndSettle();
+    expect(find.text('72 hours before'), findsOneWidget);
+    expect(find.text('8 pm the night before'), findsNothing);
+    await t.tap(find.text('The night before'));
+    await t.pumpAndSettle();
+    expect(find.text('72 hours before'), findsNothing);
+    await t.tap(find.text('8 pm the night before'));
+    await t.pumpAndSettle();
+    expect(patchSent(app), {'cancellation_night_before': '20:00'});
+  });
+
+  testPhone('a refused choice shows the message and keeps the old one', (
+    t,
+  ) async {
+    final app = settingsApp(
+      replies: {
+        ('PATCH', '/api/v1/coach/settings'): (_) =>
+            errorReply(422, 'invalid_setting'),
+      },
+    );
+    await openSettings(t, app);
+    await t.tap(find.byKey(const ValueKey('rule-rescheduleTimes')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('No reschedules'));
+    await t.pumpAndSettle();
+    expect(patchSent(app), {'reschedule_times_limit': 0});
+    expect(find.text('test message for invalid_setting'), findsOneWidget);
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+    expect(find.text('No limit'), findsOneWidget);
+  });
+
+  testPhone('ticking a tag sends every tag ticked', (t) async {
+    final app = settingsApp(
+      replies: {
+        ('PATCH', '/api/v1/coach/settings'): (_) => jsonReply(
+          200,
+          settingsWith(
+            settings: {
+              'tags': ['balls_provided', 'kid_friendly', 'trial_class'],
+            },
+          ),
+        ),
+      },
+    );
+    await openSettings(t, app);
+    await t.tap(find.byKey(const ValueKey('tag-trial_class')));
+    await t.pumpAndSettle();
+    expect(patchSent(app), {
+      'tags': ['balls_provided', 'kid_friendly', 'trial_class'],
+    });
+    await t.tap(find.byKey(const ValueKey('tag-kid_friendly')));
+    await t.pumpAndSettle();
+    expect(patchSent(app), {
+      'tags': ['balls_provided', 'trial_class'],
+    });
+  });
+
+  testPhone('distance surcharges are saved together', (t) async {
+    final app = settingsApp(
+      replies: {
+        ('PATCH', '/api/v1/coach/settings'): (_) =>
+            jsonReply(200, settingsWith()),
+      },
+    );
+    await openSettings(t, app);
+    await t.tap(find.byKey(const ValueKey('rule-surcharges')));
+    await t.pumpAndSettle();
+    TextField box(String key) => t.widget<TextField>(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(box('tier-0-km').controller!.text, '5');
+    expect(box('tier-1-dollars').controller!.text, '40');
+
+    await t.tap(find.text('Add a distance'));
+    await t.pumpAndSettle();
+    Finder field(String key) => find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(TextField),
+    );
+    // The same distance twice is refused here.
+    await t.enterText(field('tier-2-km'), '10');
+    await t.enterText(field('tier-2-dollars'), '60');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.text('Use a different distance for each charge.'), findsOne);
+    expect(patchSent(app), isNull);
+
+    await t.enterText(field('tier-2-km'), '15');
+    await t.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('surcharge-start')),
+        matching: find.byType(TextField),
+      ),
+      '238801',
+    );
+    await t.tap(find.byKey(const ValueKey('surcharge-no-trip')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(patchSent(app), {
+      'surcharge_tiers': [
+        {'km': 5, 'dollars': 30},
+        {'km': 10, 'dollars': 40},
+        {'km': 15, 'dollars': 60},
+      ],
+      'trips_start_from': '238801',
+      'surcharge_when_no_trip': true,
+    });
+    expect(find.text('Distance surcharges saved'), findsOneWidget);
+  });
+
+  testPhone('a set-up step opened from Settings has no step count or Skip', (
+    t,
+  ) async {
+    final app = settingsApp();
+    await openSettings(t, app);
+    await t.tap(find.text('Weekly hours'));
+    await t.pumpAndSettle();
+    expect(find.text('Step 5 of 6'), findsNothing);
+    expect(find.text('Skip'), findsNothing);
+    expect(find.text('Save'), findsOneWidget);
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Your profile and settings'), findsOneWidget);
+  });
+
+  testPhone('settings that fail to load can be tried again', (t) async {
+    var fail = true;
+    final app = settingsApp(
+      replies: {
+        ('GET', '/api/v1/coach/settings'): (_) => fail
+            ? errorReply(500, 'server_error')
+            : jsonReply(200, settingsWith()),
+      },
+    );
+    await openSettings(t, app);
+    expect(find.text("Couldn't load your settings."), findsOneWidget);
+    fail = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text('24 hours before'), findsOneWidget);
+  });
+
+  testPhone('Sign out signs out', (t) async {
+    final app = settingsApp();
+    await openSettings(t, app);
+    await t.tap(find.byKey(const ValueKey('settings-sign-out')));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));
+    expect(find.text('Continue with Google'), findsOneWidget);
+  });
+
+  testWidgets('on a computer the side menu opens it too', (t) async {
+    t.view.physicalSize = const Size(1280, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = settingsApp();
+    await app.pump(t);
+    await t.tap(find.byKey(const ValueKey('side-menu-settings')));
+    await t.pumpAndSettle();
+    expect(find.text('Your profile and settings'), findsOneWidget);
+    expect(app.container.read(routerProvider).state.uri.path, Routes.settings);
+  });
+}

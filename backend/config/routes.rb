@@ -46,6 +46,12 @@ Rails.application.routes.draw do
         resources :lesson_links, only: :create, format: false do
           get :check, on: :collection
         end
+        resources :group_classes, only: %i[index create show], format: false do
+          collection do
+            get :defaults
+            get :check
+          end
+        end
         resource :booking_page, only: %i[show update], format: false
         resources :invited_students, only: %i[index create destroy], format: false do
           post :sent, on: :member
@@ -87,10 +93,12 @@ Rails.application.routes.draw do
     end
   end
 
-  # The pages students open in a browser (app/controllers/web): lesson links and signing in.
+  # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
+    get "g/:code", to: "group_classes#show", as: :group_class_page
+    post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
     post "auth/password", to: "sessions#create"
     post "auth/google", to: "sessions#google"
     post "auth/apple", to: "sessions#apple"

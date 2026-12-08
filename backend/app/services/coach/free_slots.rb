@@ -3,7 +3,8 @@ module Coach
   # made"): they start on the hour inside the coach's weekly hours, are as long as the lesson, fit in
   # one block of hours, and have not started. Each says what takes it:
   #   free     nothing
-  #   lesson   a confirmed lesson or a lesson link waiting for the student (named)
+  #   lesson   a confirmed lesson or a lesson link waiting for the student (named), or a group class
+  #            with a student in it (learner_name is then the class's title)
   #   series   a time an active series holds beyond its created lessons (Series::Holds, named)
   #   busy     Google Calendar busy time (while a calendar is connected)
   #   holiday  one of the coach's holidays (whole days)
@@ -75,6 +76,9 @@ module Coach
       return [ "current", moving.first.learner.name ] if moving.any? { _1.starts_at == starts_at }
       return [ "lesson", others.first.learner.name ] if others.any?
 
+      group_class = @diary.class_overlapping(starts_at, ends_at)
+      return [ "lesson", group_class.shown_title ] if group_class
+
       holder = @diary.holder(starts_at, ends_at)
       return [ "series", holder.learner.name ] if holder
       return [ "busy", nil ] if @diary.busy?(starts_at, ends_at)
@@ -97,6 +101,8 @@ module Coach
         @hours = coach_profile.weekly_availabilities.to_a.group_by(&:weekday)
         @lessons = Lesson.where(coach_profile: coach_profile, status: LESSON_STATUSES)
                          .where("starts_at < ? AND ends_at > ?", range_end, range_start).where.not(id: except_lessons).includes(:learner).to_a
+        @classes = GroupClass.holding_time.where(coach_profile: coach_profile).where("starts_at < ? AND ends_at > ?", range_end, range_start)
+                             .includes(:sport).to_a
         @holidays = CoachHoliday.where(coach_profile: coach_profile).where("starts_on <= ? AND ends_on >= ?", to, from).to_a
         @busy = coach_profile.user.calendar_connections.exists? ? busy_blocks(range_start, range_end) : []
       end
@@ -114,6 +120,11 @@ module Coach
 
       def lessons_overlapping(starts_at, ends_at)
         @lessons.select { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
+      end
+
+      # A group class with a student in it at that time, or nil.
+      def class_overlapping(starts_at, ends_at)
+        @classes.find { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
       end
 
       def busy?(starts_at, ends_at)
