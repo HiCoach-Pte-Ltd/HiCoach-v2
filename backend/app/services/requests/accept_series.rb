@@ -13,17 +13,23 @@ module Requests
   #   - A week whose time another active series holds for a while only, because that series was
   #     moved onto it for a period or for one week (a confirmed move; a move still waiting holds
   #     nothing), is skipped the same way, and its date is in skipped_dates too (spec, 7 Dec 2026).
+  #   - A weekly group class whose first date is still ahead and that has the series' time (spec,
+  #     "Weekly classes", 8 Dec 2026) ends the series the week before the class's first one
+  #     (RecurringSeries#ends_on): it runs in the weeks before, and the student is told the dates
+  #     and how many lessons that is (ending, Series::Ending).
   # Refused when the series isn't waiting (a second call changes nothing), at or after its first
   # lesson's answer deadline, when another active series holds the time for good (the two weekly
   # times still meet once every series is back in its weekly pattern), or when a weekly group class
-  # has a class at any of its weeks to come (held_by_class; spec, "Weekly classes", 8 Dec 2026).
+  # has its time with no room before it: the class has started by the series' first week, or fewer
+  # than two weeks come before it (held_by_class).
   #
   # from_link: the student confirms a series lesson link (LessonLinks::Confirm), which runs the same
   # steps: the series must be waiting for the student, there is no answer deadline (the link closes
   # at its first lesson's end), its lessons waiting for the student are confirmed, and the payer
   # isn't told (they confirmed it themselves; the coach is told instead).
   class AcceptSeries
-    Result = Data.define(:series, :lessons, :skipped_dates, :declined_names)
+    # ending: a Series::Ending::Summary when the series has an end date, else nil.
+    Result = Data.define(:series, :lessons, :skipped_dates, :declined_names, :ending)
 
     def initialize(coach_profile, series, now:, from_link: false)
       @coach = coach_profile
@@ -36,7 +42,7 @@ module Requests
       CoachLock.with(@coach) do
         @series.reload
         refuse_unless_waiting!
-        refuse_if_weekly_class!
+        stop_before_weekly_class!
         held = held_weeks!
 
         @series.update!(status: "active")
@@ -47,10 +53,11 @@ module Requests
         made = Series::Extend.new(@series, now: @now, links_take_time: false).call
         @series.reload
         declined = DeclineCompeting.for_series(@coach, @series, except: [ @series, *@series.lessons ], now: @now)
-        tell_payer(skipped) unless @from_link
+        ending = Series::Ending.summary(@series, from: @now)
+        tell_payer(skipped, ending) unless @from_link
 
         Result.new(series: @series.reload, lessons: (confirmed + made).sort_by(&:starts_at),
-                   skipped_dates: skipped.map { _1.to_date.iso8601 }, declined_names: declined)
+                   skipped_dates: skipped.map { _1.to_date.iso8601 }, declined_names: declined, ending: ending)
       end
     end
 
@@ -69,10 +76,15 @@ module Requests
       Series::Occurrences.new(@series)
     end
 
-    # A weekly class at any week of the series still to come refuses it outright, naming the class.
-    def refuse_if_weekly_class!
-      class_series = Series::Clash.weekly_class(@coach, occurrences, from: @now)
-      raise Refused.new("held_by_class", Copy.held_by_class(class_series)) if class_series
+    # A weekly class with the series' time ends the series the week before the class's first one,
+    # or refuses it, naming the class, when there is no room before it. The end date is saved when
+    # the series becomes active.
+    def stop_before_weekly_class!
+      stop = Series::Clash.stop_for_class(@coach, occurrences, from: @now)
+      return unless stop
+      raise Refused.new("held_by_class", Copy.held_by_class(stop.class_series)) unless stop.ends_on
+
+      @series.ends_on = stop.ends_on
     end
 
     # A period or a moved week can put a week up to this many days after its usual date, so the weekly
@@ -128,12 +140,18 @@ module Requests
 
     # Told with the first week that happens (not a skipped one; nil if none does) and the dates of the
     # weeks skipped because a lesson, or another series for a while, is there already.
-    def tell_payer(skipped)
+    # A series that stops for a weekly class also says its last lesson, how many lessons it has and
+    # when the class starts (last_at, lessons, class_from).
+    def tell_payer(skipped, ending)
       weeks = occurrences
       first = weeks.between(@now, (weeks.settled_on + Series::Clash::SETTLED_MARGIN_DAYS).in_time_zone)
                    .find { _1.status != "skipped" }
-      Notify.record(user: @series.payer, kind: "series_accepted", series: @series,
-                    data: { starts_at: first&.starts_at&.iso8601, skipped_dates: skipped.map { _1.to_date.iso8601 } })
+      data = { starts_at: first&.starts_at&.iso8601, skipped_dates: skipped.map { _1.to_date.iso8601 } }
+      if ending
+        data.merge!(last_at: ending.last_at.iso8601, lessons: ending.lessons, class_from: ending.class_from&.iso8601,
+                    line: Copy.series_ends("Your weekly lesson", ending, whose: "#{Copy.first_name(@coach.user.name)}'s"))
+      end
+      Notify.record(user: @series.payer, kind: "series_accepted", series: @series, data: data)
     end
   end
 end

@@ -5,8 +5,12 @@ module LessonLinks
   # Google Calendar, only warns: the coach is choosing. Other links and requests waiting for the time
   # don't count: whoever confirms first gets it. For a series, its first 4 weeks are checked: the
   # first must be free, a later week another series holds stops it, and a later week that is taken or
-  # on holiday is skipped (said in the warnings). A weekly class at any of its weeks stops it too
-  # (held_by_class), and stops a second weekly class the same way.
+  # on holiday is skipped (said in the warnings).
+  #
+  # Nothing else weekly can share a weekly class's time (spec, "Weekly classes", 8 Dec 2026), for a
+  # weekly lesson and a second weekly class alike. When the class's first date is still ahead, it
+  # runs in the weeks before and stops there: ends_on is its last date, and a warning says the dates,
+  # how many lessons that is, and why. With no room before the class it is refused (held_by_class).
   class Check
     WEEKS_CHECKED = Series::Extend::AHEAD_DAYS / 7
 
@@ -15,21 +19,26 @@ module LessonLinks
     end
 
     # until_date: a weekly class's end date, when it has one: weeks after it aren't checked.
-    def initialize(form, until_date: nil)
+    # noun: what the warnings call it, "lesson" or "class".
+    def initialize(form, until_date: nil, noun: "lesson")
       @form = form
       @coach = form.coach
       @until_date = until_date
+      @noun = noun
     end
 
     # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line:, hourly_rate_cents:,
-    #   usual_hourly_rate_cents: } (the rate the price is at, and the coach's rate for the sport)
+    #   usual_hourly_rate_cents:, ends_on: } (the rate the price is at, and the coach's rate for the
+    #   sport; ends_on: the last date when it stops for a weekly class, else nil)
     def call
       warnings = []
       refusal = refusal_or_skipped_weeks(warnings)
+      warnings << stops_line(skipped: warnings.size) if refusal.nil? && ends_on
       warnings.unshift(Copy.refusal("calendar_busy")) if calendar_busy?
       warnings.unshift(Copy.refusal("outside_hours")) if outside_hours?
       { refusal: refusal, warnings: warnings, price: Copy.money(@form.price_cents), price_line: "No travel fee for this place.",
-        hourly_rate_cents: @form.rate_cents, usual_hourly_rate_cents: @form.usual_rate_cents }
+        hourly_rate_cents: @form.rate_cents, usual_hourly_rate_cents: @form.usual_rate_cents,
+        ends_on: (ends_on&.iso8601 unless refusal) }
     end
 
     # The weeks a series link makes lessons for now: the first 4 whose time is free (Create).
@@ -40,14 +49,22 @@ module LessonLinks
     def weeks
       count = @form.repeats ? WEEKS_CHECKED : 1
       all = Array.new(count) { |i| @form.starts_at + (7 * i).days }
-      @until_date ? all.select { _1.in_time_zone.to_date <= @until_date } : all
+      last_on = [ @until_date, ends_on ].compact.min
+      last_on ? all.select { _1.in_time_zone.to_date <= last_on } : all
+    end
+
+    # The last date of a weekly lesson or class that stops where one of the coach's weekly classes
+    # starts, or nil: no class is met, or it is refused.
+    def ends_on
+      ahead = class_ahead
+      @weekly_starts[ahead.weeks_before - 1].in_time_zone.to_date if ahead&.room?
     end
 
     private
 
     def refusal_or_skipped_weeks(warnings)
-      class_series = weekly_class if @form.repeats
-      return { code: "held_by_class", message: Copy.held_by_class(class_series) } if class_series
+      ahead = class_ahead
+      return { code: "held_by_class", message: Copy.held_by_class(ahead.class_series) } if ahead && !ahead.room?
 
       weeks.each_with_index do |starts_at, i|
         Requests::TimeCheck.refuse_unless_free!(@coach, starts_at, starts_at + @form.duration_minutes.minutes)
@@ -59,17 +76,46 @@ module LessonLinks
       nil
     end
 
-    # The coach's weekly class that has a class at one of this weekly lesson's or class's weeks, or
-    # nil: nothing weekly can be set where a weekly class is (spec, "Weekly classes", 8 Dec 2026).
-    # Checked far enough to meet a class that hasn't started yet, or to the end date.
-    def weekly_class
+    # What one of the coach's weekly classes does to this weekly lesson or class (Series::Clash::
+    # ClassAhead), or nil when it meets none. Its weekly starts are checked far enough to meet a
+    # class that hasn't started yet, or to the end date.
+    def class_ahead
+      return @class_ahead if defined?(@class_ahead)
+
+      @class_ahead = find_class_ahead
+    end
+
+    def find_class_ahead
+      return unless @form.repeats
+
       checker = GroupClasses::WeeklyHolds.checker(@coach)
       return unless checker.any?
 
       first_on = @form.starts_at.in_time_zone.to_date
       last_on = [ checker.check_until(first_on), @until_date ].compact.min
-      starts = (first_on..last_on).step(7).map { @form.starts_at + (_1 - first_on).to_i.days }
-      checker.class_at_any(starts, @form.duration_minutes.minutes)
+      @weekly_starts = (first_on..last_on).step(7).map { @form.starts_at + (_1 - first_on).to_i.days }
+      Series::Clash.class_ahead(checker, @weekly_starts, @form.duration_minutes.minutes)
+    end
+
+    # "This weekly lesson runs from Wed 16 Dec to Wed 24 Feb, 11 lessons. It stops there because
+    # your weekly class Beginners' clinic has this time from Wed 3 Mar." skipped: how many of its
+    # first weeks are skipped as taken; a later week in one of the coach's holidays isn't counted
+    # either.
+    def stops_line(skipped:)
+      ahead = class_ahead
+      starts = @weekly_starts.first(ahead.weeks_before)
+      count = starts.size - skipped - holiday_weeks(starts.drop(WEEKS_CHECKED))
+      "This weekly #{@noun} runs #{Copy.run(starts.first, starts.last, count, @noun)}. " +
+        Copy.stops_for_class(ahead.class_series, @weekly_starts[ahead.weeks_before])
+    end
+
+    def holiday_weeks(starts)
+      return 0 if starts.empty?
+
+      length = @form.duration_minutes.minutes
+      holidays = CoachHoliday.where(coach_profile: @coach)
+                             .where("starts_on <= ? AND ends_on >= ?", (starts.last + length).in_time_zone.to_date, starts.first.in_time_zone.to_date).to_a
+      starts.count { |at| holidays.any? { Overlap.overlaps?(_1.starts_on.in_time_zone, (_1.ends_on + 1).in_time_zone, at, at + length) } }
     end
 
     def free?(starts_at)

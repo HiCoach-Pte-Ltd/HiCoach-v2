@@ -34,7 +34,7 @@ module LessonLinks
 
     test "a free time inside the coach's hours: no refusal, no warnings, the price" do
       assert_equal({ refusal: nil, warnings: [], price: "S$80", price_line: "No travel fee for this place.",
-                     hourly_rate_cents: 8000, usual_hourly_rate_cents: 8000 }, check)
+                     hourly_rate_cents: 8000, usual_hourly_rate_cents: 8000, ends_on: nil }, check)
     end
 
     test "outside the weekly hours, or busy in Google Calendar, only warns" do
@@ -69,10 +69,25 @@ module LessonLinks
       assert_equal "time_taken", check(starts_at: "2026-12-23T09:00:00+08:00")[:refusal][:code]   # one lesson there: just taken
     end
 
-    test "a weekly class that hasn't started yet stops a weekly lesson; one that ends leaves its time afterwards" do
+    test "a weekly lesson before a weekly class that starts later runs until the week before it, and says so" do
       weekly_class(starts_at: "2027-03-10T08:00:00+08:00", ends_on: "2027-03-31")
-      assert_equal "held_by_class", check(repeats: true)[:refusal][:code]   # Wednesdays 8:00 am from 16 Dec meet it in March
-      assert_nil check(starts_at: "2027-04-07T08:00:00+08:00", repeats: true)[:refusal]
+      result = check(repeats: true)   # Wednesdays 8:00 am from 16 Dec meet it on 10 Mar
+      assert_equal [ nil, "2027-03-03" ], result.values_at(:refusal, :ends_on)
+      assert_equal [ "This weekly lesson runs from Wed 16 Dec to Wed 3 Mar, 12 lessons. It stops there because your weekly class "                      "Beginners' clinic has this time from Wed 10 Mar." ], result[:warnings]
+
+      link = create(repeats: true)
+      assert_equal Date.new(2027, 3, 3), link.recurring_series.ends_on
+      assert_includes Share.call(link)[:message], "Wednesdays at 8:00 am from Wed 16 Dec to Wed 3 Mar, 12 lessons, at Condo court, East Coast."
+      page = Page.new(link, users(:lisa), now: now)
+      assert_equal "Wednesdays at 8:00 am, from Wed 16 Dec to Wed 3 Mar, 12 lessons", page.when_line
+      assert_equal "It stops there because Daniel's weekly class Beginners' clinic has this time from Wed 10 Mar.", page.ends_line
+    end
+
+    test "with fewer than two weeks before the class it is refused; once the class has ended its time is free" do
+      weekly_class(starts_at: "2027-03-10T08:00:00+08:00", ends_on: "2027-03-31")
+      assert_equal "held_by_class", check(starts_at: "2027-03-03T08:00:00+08:00", repeats: true)[:refusal][:code]
+      after = check(starts_at: "2027-04-07T08:00:00+08:00", repeats: true)
+      assert_equal [ nil, nil ], after.values_at(:refusal, :ends_on)
     end
 
     test "a series: a later week that is taken is skipped, and said so" do

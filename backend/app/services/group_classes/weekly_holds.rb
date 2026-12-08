@@ -36,8 +36,8 @@ module GroupClasses
       end
 
       # The weekly class that has a class at the time: a week made and still open, or its hold on a
-      # week not made yet. A week that was skipped or cancelled has none. Nothing else weekly can be
-      # set at such a time (spec, "Weekly classes", 8 Dec 2026).
+      # week not made yet. A week that was skipped or cancelled has none. Nothing else weekly can
+      # share such a time (spec, "Weekly classes", 8 Dec 2026).
       def class_at(starts_at, ends_at)
         made = made_weeks.find { |_, from, to| Overlap.overlaps?(from, to, starts_at, ends_at) }
         made ? @series.find { _1.id == made.first } : holder(starts_at, ends_at)
@@ -45,9 +45,14 @@ module GroupClasses
 
       # The first of these weekly times (each a start, `length` long) a weekly class has, or nil.
       def class_at_any(starts, length)
-        starts.each do |starts_at|
+        first_class_at(starts, length)&.first
+      end
+
+      # The same, with where it is: [the weekly class, the index of the first start it has], or nil.
+      def first_class_at(starts, length)
+        starts.each_with_index do |starts_at, index|
           found = class_at(starts_at, starts_at + length)
-          return found if found
+          return [ found, index ] if found
         end
         nil
       end
