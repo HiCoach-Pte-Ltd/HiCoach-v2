@@ -38,6 +38,7 @@ class HolidayChange {
     required this.staying,
     required this.stayingLine,
     required this.cancelled,
+    this.classes = const [],
     required this.requests,
     required this.students,
     required this.whatHappens,
@@ -65,6 +66,9 @@ class HolidayChange {
 
   /// For days added: what they cancel, as a new holiday's review shows it.
   final List<HolidayLesson> cancelled;
+
+  /// For days added: the group classes in them, which are cancelled.
+  final List<HolidayClass> classes;
   final HolidayRequests requests;
   final List<HolidayStudent> students;
   final List<String> whatHappens;
@@ -85,6 +89,7 @@ class HolidayChange {
       staying: jsonList(json, 'staying', _card),
       stayingLine: jsonOptString(json, 'staying_line'),
       cancelled: jsonList(json, 'cancelled', HolidayLesson.fromJson),
+      classes: HolidayClass.listFromJson(json),
       requests: HolidayRequests.fromJson(jsonMap(json, 'requests')),
       students: jsonList(json, 'students', HolidayStudent.fromJson),
       whatHappens: jsonStrings(json, 'what_happens'),

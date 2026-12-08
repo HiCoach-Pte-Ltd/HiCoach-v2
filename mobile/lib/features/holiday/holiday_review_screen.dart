@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
@@ -134,6 +135,12 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final n = _cancelled(preview);
+    final classes = preview.classes.length;
+    // "2 lessons and 1 class"; empty when the holiday cancels nothing.
+    final what = [
+      if (n > 0) n == 1 ? '1 lesson' : '$n lessons',
+      if (classes > 0) classes == 1 ? '1 class' : '$classes classes',
+    ].join(' and ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
@@ -143,9 +150,9 @@ class _Footer extends StatelessWidget {
       ),
       child: SizedBox(
         width: double.infinity,
-        // Cancelling lessons is the destructive way; a holiday that cancels
-        // none is the one primary button.
-        child: n == 0
+        // Cancelling lessons or classes is the destructive way; a holiday
+        // that cancels none is the one primary button.
+        child: what.isEmpty
             ? FilledButton(onPressed: onSet, child: const Text('Set holiday'))
             : OutlinedButton(
                 onPressed: onSet,
@@ -159,11 +166,7 @@ class _Footer extends StatelessWidget {
                     width: 1.5,
                   ),
                 ),
-                child: Text(
-                  n == 1
-                      ? 'Set holiday and cancel 1 lesson'
-                      : 'Set holiday and cancel $n lessons',
-                ),
+                child: Text('Set holiday and cancel $what'),
               ),
       ),
     );
@@ -179,7 +182,9 @@ class _Review extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final n = _cancelled(preview);
-    final shortNotice = preview.lessons.any((l) => l.within24Hours);
+    final shortNotice =
+        preview.lessons.any((l) => l.within24Hours) ||
+        preview.classes.any((k) => k.within24Hours);
     final setAt = SgFormat.toSingapore(preview.setAt);
     final whatHappens = [?preview.requests.line, ...preview.whatHappens];
     return SingleChildScrollView(
@@ -280,6 +285,24 @@ class _Review extends StatelessWidget {
                 for (final row in preview.lessons) ...[_Row(row: row)],
               ],
             ),
+          if (preview.classes.isNotEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HiCoachShape.space8,
+              children: [
+                HcEyebrow('Classes to cancel · ${preview.classes.length}'),
+                for (final row in preview.classes) ...[
+                  HcClassCard(groupClass: row.card),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: HiCoachShape.space4,
+                    ),
+                    child: _OutcomeLine(row.outcome),
+                  ),
+                  const SizedBox(height: HiCoachShape.space4),
+                ],
+              ],
+            ),
           if (preview.students.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -356,34 +379,37 @@ class _Row extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: HiCoachShape.space4,
-            children: [
-              for (final line in row.outcome)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: HiCoachShape.space8,
-                  children: [
-                    ExcludeSemantics(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: Icon(
-                          Icons.chevron_right,
-                          size: 18,
-                          color: c.grey,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        line,
-                        style: HiCoachText.label.copyWith(color: c.ink),
-                      ),
-                    ),
-                  ],
-                ),
-            ],
+            children: [for (final line in row.outcome) _OutcomeLine(line)],
           ),
         ),
         const SizedBox(height: HiCoachShape.space4),
+      ],
+    );
+  }
+}
+
+/// What a lesson's or a class's cancelling means, under its card.
+class _OutcomeLine extends StatelessWidget {
+  const _OutcomeLine(this.line);
+
+  final String line;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space8,
+      children: [
+        ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(Icons.chevron_right, size: 18, color: c.grey),
+          ),
+        ),
+        Expanded(
+          child: Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
+        ),
       ],
     );
   }

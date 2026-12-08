@@ -1,3 +1,4 @@
+import '../../core/models/class_card.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 
@@ -37,6 +38,39 @@ class HolidayLesson {
       outcome: jsonStrings(json, 'outcome'),
     );
   }
+}
+
+/// A group class in the holiday's dates, which the holiday cancels, with what
+/// that means for its students (the API's sentence).
+class HolidayClass {
+  const HolidayClass({
+    required this.card,
+    required this.outcome,
+    this.within24Hours = false,
+  });
+
+  final ClassCard card;
+
+  /// "Cancelled. Its 3 students are told, and nobody is charged.", with "You
+  /// get 1 penalty point." when the class is less than 24 hours away.
+  final String outcome;
+
+  /// The class has a student in it and is less than 24 hours away, so
+  /// cancelling it gets the coach a penalty point, as for a lesson.
+  final bool within24Hours;
+
+  factory HolidayClass.fromJson(Map<String, dynamic> json) => HolidayClass(
+    card: ClassCard.fromJson(json),
+    outcome: jsonString(json, 'outcome'),
+    // A server from before class penalty points does not send it.
+    within24Hours: json['within_24_hours'] == true,
+  );
+
+  /// The classes under `classes`; none from a server that does not send them.
+  static List<HolidayClass> listFromJson(Map<String, dynamic> json) =>
+      json.containsKey('classes')
+      ? jsonList(json, 'classes', HolidayClass.fromJson)
+      : const [];
 }
 
 /// The waiting requests the holiday would decline. [line] is null when none.
@@ -104,6 +138,7 @@ class HolidayPreview {
     required this.students,
     required this.whatHappens,
     required this.done,
+    this.classes = const [],
   });
 
   /// Midnight UTC of the Singapore date (read year, month, day directly).
@@ -119,6 +154,9 @@ class HolidayPreview {
   /// right?"); else null.
   final String? warning;
   final List<HolidayLesson> lessons;
+
+  /// The group classes in the dates: the holiday cancels them.
+  final List<HolidayClass> classes;
   final HolidayRequests requests;
   final List<HolidayStudent> students;
   final List<String> whatHappens;
@@ -133,6 +171,7 @@ class HolidayPreview {
       setAt: jsonInstant(json, 'set_at'),
       warning: jsonOptString(json, 'warning'),
       lessons: jsonList(json, 'lessons', HolidayLesson.fromJson),
+      classes: HolidayClass.listFromJson(json),
       requests: HolidayRequests.fromJson(jsonMap(json, 'requests')),
       students: jsonList(json, 'students', HolidayStudent.fromJson),
       whatHappens: jsonStrings(json, 'what_happens'),

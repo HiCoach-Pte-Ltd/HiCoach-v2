@@ -1,0 +1,120 @@
+module Coach
+  # The coach's wallet (spec, "Payouts and earnings" and "Decisions from the plan review, 7 Dec 2026",
+  # Money): what the coach has earned after HiCoach's fee and not yet withdrawn, in two amounts.
+  #
+  # - Pending: money from a lesson (a lesson charge, a charged cancellation, a package credit used)
+  #   until 48 hours after that lesson's end time, the contest window.
+  # - Available: everything else, less what has been withdrawn. Upfront package money has no lesson
+  #   and is available at once. A withdrawal takes all of it.
+  #
+  # A withdrawal asked for by Saturday 11:59 pm Singapore time is paid that Sunday.
+  class Wallet
+    CONTEST_HOURS = 48
+    SATURDAY = 6 # Date#cwday, Monday = 1
+    EARNINGS_SHOWN = 30
+    WITHDRAWALS_SHOWN = 20
+    # Until coaches can add a bank account and payouts are sent (slice 4's later pieces).
+    NOTICE = "Bank accounts come in a later update: on this test site no money is sent.".freeze
+
+    def self.available_earnings(coach, now)
+      coach.coach_earnings.left_joins(:lesson).where("lessons.id IS NULL OR lessons.ends_at <= ?", now - CONTEST_HOURS.hours)
+    end
+
+    def self.pending_earnings(coach, now)
+      coach.coach_earnings.joins(:lesson).where("lessons.ends_at > ?", now - CONTEST_HOURS.hours)
+    end
+
+    # Can be below zero once chargebacks exist; then nothing can be withdrawn.
+    def self.available_cents(coach, now)
+      available_earnings(coach, now).sum("coach_earnings.amount_cents") - coach.withdrawals.sum(:amount_cents)
+    end
+
+    # The Saturday whose midnight a withdrawal made now must beat: today on a Saturday.
+    def self.withdraw_on(now)
+      today = now.in_time_zone.to_date
+      today + ((SATURDAY - today.cwday) % 7)
+    end
+
+    def initialize(coach_profile, now: Time.current)
+      @coach = coach_profile
+      @now = now.in_time_zone
+    end
+
+    def call
+      available = self.class.available_cents(@coach, @now)
+      pending = self.class.pending_earnings(@coach, @now).includes(:lesson).to_a
+      {
+        available_cents: available,
+        pending_cents: pending.sum(&:amount_cents),
+        pending: pending_lines(pending),
+        withdraw: withdraw(available),
+        on_the_way: on_the_way,
+        notice: NOTICE,
+        withdrawals: withdrawals,
+        earnings: earnings
+      }
+    end
+
+    private
+
+    def available_on(earning)
+      (earning.lesson.ends_at + CONTEST_HOURS.hours).in_time_zone.to_date
+    end
+
+    # One line for each day pending money becomes available: "S$160 available from Mon 14 Dec".
+    def pending_lines(pending)
+      pending.group_by { available_on(_1) }.sort.map do |date, earnings|
+        cents = earnings.sum(&:amount_cents)
+        { amount_cents: cents, available_on: date.iso8601, line: "#{Copy.money(cents)} available from #{Copy.day(date)}" }
+      end
+    end
+
+    # What a withdrawal made now would take, and when it would be paid.
+    def withdraw(available)
+      on = self.class.withdraw_on(@now)
+      by = Time.zone.local(on.year, on.month, on.day, 23, 59)
+      { amount_cents: [ available, 0 ].max, withdraw_by: by.iso8601, paid_on: (on + 1).iso8601,
+        line: "Withdraw by #{Copy.day_time(by)} to be paid on #{Copy.day(on + 1)}." }
+    end
+
+    # Withdrawals asked for and not paid yet, as one amount; nil when there are none.
+    def on_the_way
+      waiting = @coach.withdrawals.where(status: "requested").to_a
+      return nil if waiting.empty?
+
+      cents = waiting.sum(&:amount_cents)
+      paid_on = waiting.map(&:paid_on).max
+      line = paid_on >= @now.to_date ? "#{Copy.money(cents)} is to be paid on #{Copy.day(paid_on)}." : "#{Copy.money(cents)} is waiting to be paid."
+      { amount_cents: cents, paid_on: paid_on.iso8601, line: line }
+    end
+
+    def withdrawals
+      @coach.withdrawals.order(requested_at: :desc, id: :desc).limit(WITHDRAWALS_SHOWN).map do |withdrawal|
+        paid = withdrawal.status == "paid"
+        { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
+          requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
+          line: "#{paid ? 'Paid on' : 'To be paid on'} #{Copy.day(withdrawal.paid_on)}" }
+      end
+    end
+
+    # The latest earnings, newest first; available_on is set while one is still pending.
+    def earnings
+      limit = @now - CONTEST_HOURS.hours
+      @coach.coach_earnings.includes(lesson: :learner).order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
+        pending = earning.lesson && earning.lesson.ends_at > limit
+        { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
+          earned_at: earning.earned_at.in_time_zone.iso8601, available_on: (available_on(earning).iso8601 if pending) }
+      end
+    end
+
+    def title(earning)
+      name = earning.lesson&.learner&.name
+      case earning.source
+      when "lesson_charge" then name ? "Lesson with #{name}" : "Lesson"
+      when "cancellation_charge" then name ? "Cancelled lesson, #{name}" : "Cancelled lesson"
+      when "package_credit_used" then name ? "Lesson with #{name}, from a package" : "Lesson from a package"
+      else "Package paid upfront"
+      end
+    end
+  end
+end

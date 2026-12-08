@@ -10,13 +10,31 @@
 #   intent(id)                 -> Intent
 #   consent(id)                -> Consent: a saved card and the permission to charge it later
 #   disable_consent(id)
+#   create_payment(customer_id:, amount_cents:, order_id:) -> Airwallex's id for a payment not yet held
+#   confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
+#                              -> Hold: the amount set aside on the saved card, the student absent
+#   release(intent_id)         -> lets a hold go; nothing is taken
+#   capture(intent_id, amount_cents) -> takes the money from a hold: all of it or less
 module Payments
   CURRENCY = "SGD".freeze
+  # What a student sees on their card statement (spec, "Chargebacks").
+  DESCRIPTOR = "HICOACH".freeze
 
-  # Airwallex couldn't be reached, or refused the request.
-  class Unavailable < StandardError; end
+  # Airwallex couldn't be reached, or refused the request. code is Airwallex's word for why, when
+  # it gave one.
+  class Unavailable < StandardError
+    attr_reader :code
+
+    def initialize(message = nil, code: nil)
+      super(message)
+      @code = code
+    end
+  end
 
   CardSetup = Data.define(:intent_id, :client_secret)
+  # status: "held", "needs_action" (the bank wants the student to approve it) or "declined", with
+  # Airwallex's failure_code.
+  Hold = Data.define(:status, :failure_code)
   Intent = Data.define(:id, :status, :customer_id, :consent_id, :amount_cents)
   Consent = Data.define(:id, :status, :customer_id, :next_triggered_by, :payment_method_id, :brand, :last4,
                         :expiry_month, :expiry_year)

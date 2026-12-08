@@ -3,23 +3,99 @@ module GroupClasses
   # by class size, and how to share it. Times are ISO 8601 Singapore time. A week of a weekly class
   # has repeats_line ("Every Wednesday", or "Every Wednesday until Wed 31 Mar 2027"; null for a
   # one-off class), counts the students in that week, and shares the weekly class's one link.
+  #   students        who is in it, in the order they joined: learner_name, and payer_name when a
+  #                   parent pays
+  #   can_cancel      whether the coach can still cancel it: open and not started
+  #   cancel_choices  what Cancel asks, each {scope, label, reasons}: "this_class", and for a
+  #                   weekly class "all_later" too; empty when it can't be cancelled. reasons are
+  #                   the ones the coach picks from for that scope, each {reason, label,
+  #                   penalty_line}: "weather" (one class only, from 2 hours before it starts) and
+  #                   "other", which needs a typed note. penalty_line says what the reason does to
+  #                   the coach's penalty points, or is null. reasons is empty when nobody is in
+  #                   the classes: no reason is asked for
+  #   cancel_line     under the choices: who is told and that nobody is charged
+  #   cancelled_line  why a cancelled class isn't happening, else null
   module Details
-    # When a class too small to run is cancelled: this time on the day before it (Recommended in the
-    # spec; the check itself is a later piece).
+    # When a class too small to run is first checked: this time on the day before it (MinimumCheck).
     MINIMUM_CHECK = "8 pm".freeze
 
-    def self.call(group_class)
-      joined = group_class.joined
+    # When the class is checked a second time, in words ("2 hours before it starts", "10 pm the
+    # night before"), or nil when 8 pm the night before is its only check (GroupClass#window_check_at).
+    def self.second_check(group_class)
+      return unless group_class.window_check_at
+
+      minute = group_class.cancellation_night_before_minute
+      return "#{CancellationWindow.clock(minute)} the night before" if minute
+
+      hours = group_class.cancellation_window_hours
+      "#{hours} #{'hour'.pluralize(hours)} before it starts"
+    end
+
+    def self.call(group_class, now: Time.current)
+      places = group_class.places.confirmed.includes(:learner, :payer).order(:created_at, :id).to_a
+      joined = places.size
       { id: group_class.id, title: group_class.shown_title, sport_name: group_class.sport.name,
         starts_at: group_class.starts_at.in_time_zone.iso8601, ends_at: group_class.ends_at.in_time_zone.iso8601,
         location_name: group_class.location_name, description: group_class.description,
         prerequisite: group_class.prerequisite, status: group_class.status,
         repeats_line: group_class.group_class_series&.repeats_line,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
-        joined_line: group_class.joined_line(joined), lines: lines(group_class, joined),
+        joined_line: group_class.joined_line(joined), lines: lines(group_class, joined).compact,
         rates: group_class.rate_card.rows(from: group_class.min_students, up_to: group_class.capacity,
                                           minutes: group_class.duration_minutes),
+        students: places.map { { learner_name: _1.learner.name, payer_name: (_1.payer.name if _1.learner.user_id != _1.payer_id) } },
+        can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
+        cancel_line: cancel_line(joined), cancelled_line: cancelled_line(group_class),
         link: Share.call(group_class) }
+    end
+
+    def self.cancel_choices(group_class, now)
+      return [] unless group_class.to_come?(now)
+      return [ cancel_choice(group_class, "this_class", "Cancel this class", now) ] unless group_class.weekly?
+
+      [ cancel_choice(group_class, "this_class", "Just this class (#{Copy.day(group_class.starts_at)})", now),
+        cancel_choice(group_class, "all_later", "This and all later classes", now) ]
+    end
+
+    def self.cancel_choice(group_class, scope, label, now)
+      classes = Cancel.classes_for(group_class, scope)
+      joined = Card.joined_counts(classes)
+      reasons = Cancel.reasons_for(group_class, scope: scope, joined: joined.values.sum, now: now)
+      { scope: scope, label: label,
+        reasons: reasons.map do |reason|
+          { reason: reason, label: Cancel::LABELS.fetch(reason), penalty_line: Cancel.penalty_line(classes, joined, reason: reason, now: now) }
+        end }
+    end
+
+    # "Its 3 students are told, and nobody is charged.", or "Nobody has joined yet, so nobody is told."
+    def self.cancel_line(joined)
+      return "Nobody has joined yet, so nobody is told." if joined.zero?
+
+      "#{joined == 1 ? 'Its student is' : "Its #{joined} students are"} told, and nobody is charged."
+    end
+
+    def self.cancelled_line(group_class)
+      return unless group_class.status == "cancelled"
+
+      point = " You got 1 penalty point." if group_class.penalty_point
+      case group_class.cancelled_reason
+      when "holiday" then "Cancelled for your holiday. The students were told, and nobody was charged.#{point}"
+      when "too_few" then too_few_line(group_class)
+      when "weather" then "You cancelled this class for the weather. The students were told, and nobody was charged."
+      else
+        why = " Your reason: \"#{group_class.cancelled_note}\"." if group_class.cancelled_note
+        "You cancelled this class. The students were told, and nobody was charged.#{point}#{why}"
+      end
+    end
+
+    # "Cancelled: fewer than 3 students had joined by 8 pm the night before. Nobody was charged.",
+    # or, for the second check, "Cancelled: fewer than 3 students were in it when your cancellation
+    # window closed. Nobody was charged."
+    def self.too_few_line(group_class)
+      fewer = "fewer than #{group_class.min_students == 1 ? '1 student' : "#{group_class.min_students} students"}"
+      return "Cancelled: #{fewer} were in it when your cancellation window closed. Nobody was charged." if group_class.window_checked_at
+
+      "Cancelled: #{fewer} had joined by #{MINIMUM_CHECK} the night before. Nobody was charged."
     end
 
     # What the coach should know while the class fills:
@@ -30,20 +106,24 @@ module GroupClasses
     #   "This time is held for the class every week, so nobody else can book it."
     #   "Needs at least 3 students each week. A week with fewer by 8 pm the night before is
     #   cancelled, and nobody is charged for it."
+    # When the class's cancellation window closes later than 8 pm the night before, either is
+    # followed by "It is checked again 2 hours before it starts, when your cancellation window closes."
     def self.lines(group_class, joined)
       minimum = group_class.min_students
-      return weekly_lines(minimum) if group_class.weekly?
+      again = second_check(group_class)
+      again = " It is checked again #{again}, when your cancellation window closes." if again
+      return weekly_lines(minimum, again) if group_class.weekly?
 
       [ ("Other students can still book this time until the first student joins." if joined.zero?),
         ("Needs at least #{minimum} students. If fewer have joined by #{MINIMUM_CHECK} the night before, " \
-         "the class is cancelled and nobody is charged." if minimum > 1) ].compact
+         "the class is cancelled and nobody is charged.#{again}" if minimum > 1) ]
     end
 
-    def self.weekly_lines(minimum)
+    def self.weekly_lines(minimum, again)
       [ "This time is held for the class every week, so nobody else can book it.",
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
-         "cancelled, and nobody is charged for it." if minimum > 1) ].compact
+         "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :lines, :weekly_lines
+    private_class_method :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :too_few_line
   end
 end

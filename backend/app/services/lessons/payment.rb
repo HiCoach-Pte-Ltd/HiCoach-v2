@@ -1,7 +1,8 @@
 module Lessons
-  # How a lesson is paid, before the payments and credits slices exist: the credit reserved at booking
-  # (a snapshot on the lesson, in minutes), then the card for the rest of the price. The hold is a
-  # projection from the 6-day rule (spec, "Charging and credits"), not a record of a real hold.
+  # How a lesson is paid: the credit reserved at booking (a snapshot on the lesson, in minutes, until
+  # the credits slice), then the card for the rest of the price. While payments are on, the hold is
+  # the real one (a CardPayment that is held); while they are off it is a projection from the 6-day
+  # rule (spec, "Charging and credits").
   class Payment
     HOLD_DAYS_BEFORE = 6
 
@@ -26,6 +27,8 @@ module Lessons
     # The card is held 6 days before a confirmed lesson (or at booking when closer than that); a lesson
     # link waiting for the student has no hold yet. Only meaningful for a lesson still to come.
     def hold_placed?
+      return lesson.card_payments.any?(&:held?) if Payments.on?
+
       lesson.status == "confirmed" && card_cents.positive? && lesson.starts_at <= @now + HOLD_DAYS_BEFORE.days
     end
 
