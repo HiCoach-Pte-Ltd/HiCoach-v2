@@ -1,0 +1,18 @@
+import '../../core/format/sg_format.dart';
+
+/// The lengths a lesson link can have: 30 minutes to 3 hours.
+const linkLengths = [30, 60, 90, 120, 150, 180];
+
+/// The start times offered: on the hour and half hour, 5:00 am to 10:30 pm.
+final linkStartMinutes = [for (var m = 5 * 60; m <= 22 * 60 + 30; m += 30) m];
+
+/// "2026-12-16T08:00:00+08:00" for a Singapore date and a time of day.
+String sgStartsAt(DateTime day, int minutes) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${day.year}-${two(day.month)}-${two(day.day)}'
+      'T${two(minutes ~/ 60)}:${two(minutes % 60)}:00+08:00';
+}
+
+/// "8:00 am" for minutes after midnight.
+String clock(int minutes) =>
+    SgFormat.time(DateTime.utc(2000, 1, 1, minutes ~/ 60, minutes % 60));

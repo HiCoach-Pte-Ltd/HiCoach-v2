@@ -1,0 +1,140 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+
+/// A titled group of fields on New lesson and the group class form.
+class LinkSection extends StatelessWidget {
+  const LinkSection({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space12,
+      children: [
+        Text(title, style: HiCoachText.title2.copyWith(color: c.ink)),
+        ...children,
+      ],
+    );
+  }
+}
+
+/// A labelled button that shows a value and opens its picker (the date).
+class LinkFieldButton extends StatelessWidget {
+  const LinkFieldButton({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        OutlinedButton.icon(
+          onPressed: onTap,
+          icon: Icon(icon, size: 18),
+          label: Text(value),
+          style: OutlinedButton.styleFrom(
+            alignment: Alignment.centerLeft,
+            minimumSize: const Size.fromHeight(HiCoachShape.tapTarget),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A labelled dropdown.
+class LinkDropdown<T> extends StatelessWidget {
+  const LinkDropdown({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final String label;
+  final T value;
+  final Map<T, String> items;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        DropdownButtonFormField<T>(
+          initialValue: value,
+          isExpanded: true,
+          items: [
+            for (final e in items.entries)
+              DropdownMenuItem(value: e.key, child: Text(e.value)),
+          ],
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// What the API says about a time: a warning, or in Danger why it can't be
+/// used.
+class LinkNotice extends StatelessWidget {
+  const LinkNotice({super.key, required this.text, this.danger = false});
+
+  final String text;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final color = danger ? c.danger : c.ink;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(HiCoachShape.space12),
+      decoration: BoxDecoration(
+        color: c.paper2,
+        border: Border.all(color: danger ? c.danger : c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [
+          Icon(
+            danger ? Icons.block : Icons.info_outline,
+            size: 18,
+            color: color,
+          ),
+          Expanded(
+            child: Text(text, style: HiCoachText.label.copyWith(color: color)),
+          ),
+        ],
+      ),
+    );
+  }
+}

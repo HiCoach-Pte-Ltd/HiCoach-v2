@@ -16,20 +16,10 @@ import '../../core/widgets/segmented_control.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
+import 'group_class_form.dart';
+import 'link_form_widgets.dart';
 import 'link_models.dart';
-
-/// The lengths a lesson link can have: 30 minutes to 3 hours.
-const linkLengths = [30, 60, 90, 120, 150, 180];
-
-/// The start times offered: on the hour and half hour, 5:00 am to 10:30 pm.
-final linkStartMinutes = [for (var m = 5 * 60; m <= 22 * 60 + 30; m += 30) m];
-
-/// "2026-12-16T08:00:00+08:00" for a Singapore date and a time of day.
-String sgStartsAt(DateTime day, int minutes) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${day.year}-${two(day.month)}-${two(day.day)}'
-      'T${two(minutes ~/ 60)}:${two(minutes % 60)}:00+08:00';
-}
+import 'link_times.dart';
 
 const _weekdays = [
   'Mondays',
@@ -41,15 +31,12 @@ const _weekdays = [
   'Sundays',
 ];
 
-/// "8:00 am" for minutes after midnight.
-String clock(int minutes) =>
-    SgFormat.time(DateTime.utc(2000, 1, 1, minutes ~/ 60, minutes % 60));
-
 /// New lesson (design/canvas/project/New-lesson): who it's for, when, where,
 /// who books the court, a title and notes, and the price, then "Send lesson
 /// link". Package stays hidden until packages are built (spec, 7 Dec 2026).
 /// The rate box starts with the coach's rate; a different rate is for this
-/// link only (spec, 8 Dec 2026).
+/// link only (spec, 8 Dec 2026). "Group class" at the top swaps the form for
+/// [GroupClassForm]: one link that many students join.
 class NewLessonScreen extends ConsumerStatefulWidget {
   const NewLessonScreen({super.key, this.tabIndex = 0});
 
@@ -93,6 +80,13 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   int _checkSeq = 0;
   bool _sending = false;
   String? _error;
+
+  /// "Lesson" (false) or "Group class" (true).
+  bool _groupClass = false;
+
+  /// The class form stays built once opened, so switching back and forth
+  /// keeps what was typed in it.
+  bool _classOpened = false;
 
   @override
   void initState() {
@@ -293,8 +287,6 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final check = _check?.value;
-    final refusal = check?.refusal;
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -314,62 +306,36 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                   HiCoachShape.space24,
                 ),
                 children: [
+                  HcSegmentedControl(
+                    segments: const [
+                      HcSegment('Lesson'),
+                      HcSegment('Group class'),
+                    ],
+                    selectedIndex: _groupClass ? 1 : 0,
+                    onChanged: (i) => setState(() {
+                      _groupClass = i == 1;
+                      _classOpened = _classOpened || _groupClass;
+                    }),
+                  ),
+                  const SizedBox(height: HiCoachShape.space20),
+                  // One child holding both forms, each with a key, so the
+                  // class form keeps its place (and what was typed) when the
+                  // lesson form comes and goes above it.
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: HiCoachShape.space20,
                     children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Send a lesson link',
-                          style: HiCoachText.title1.copyWith(color: c.ink),
+                      if (!_groupClass)
+                        KeyedSubtree(
+                          key: const ValueKey('lesson-form'),
+                          child: _lessonForm(context),
                         ),
-                      ),
-                      _Section(
-                        title: 'Student',
-                        children: [_studentPicker(context)],
-                      ),
-                      _Section(title: 'When', children: _when(context)),
-                      _Section(
-                        title: 'Place and court',
-                        children: _placeAndCourt(context),
-                      ),
-                      _Section(
-                        title: 'Title and notes',
-                        children: _titleAndNotes(context),
-                      ),
-                      _Section(
-                        title: 'Price',
-                        children: [
-                          ..._rateBox(context),
-                          _price(context, check),
-                        ],
-                      ),
-                      if (_error != null)
-                        Text(
-                          _error!,
-                          style: HiCoachText.label.copyWith(color: c.danger),
+                      if (_classOpened)
+                        Visibility(
+                          key: const ValueKey('class-form'),
+                          visible: _groupClass,
+                          maintainState: true,
+                          child: const GroupClassForm(),
                         ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: HiCoachShape.space8,
-                        children: [
-                          FilledButton.icon(
-                            onPressed: _sending || refusal != null
-                                ? null
-                                : _send,
-                            icon: const Icon(Icons.send_outlined, size: 18),
-                            label: Text(
-                              _sending ? 'Sending…' : 'Send lesson link',
-                            ),
-                          ),
-                          Text(
-                            'Next, choose where to send it, such as WhatsApp.',
-                            textAlign: TextAlign.center,
-                            style: HiCoachText.caption.copyWith(color: c.grey),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ],
@@ -378,6 +344,57 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _lessonForm(BuildContext context) {
+    final c = context.colors;
+    final check = _check?.value;
+    final refusal = check?.refusal;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space20,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            'Send a lesson link',
+            style: HiCoachText.title1.copyWith(color: c.ink),
+          ),
+        ),
+        LinkSection(title: 'Student', children: [_studentPicker(context)]),
+        LinkSection(title: 'When', children: _when(context)),
+        LinkSection(
+          title: 'Place and court',
+          children: _placeAndCourt(context),
+        ),
+        LinkSection(
+          title: 'Title and notes',
+          children: _titleAndNotes(context),
+        ),
+        LinkSection(
+          title: 'Price',
+          children: [..._rateBox(context), _price(context, check)],
+        ),
+        if (_error != null)
+          Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space8,
+          children: [
+            FilledButton.icon(
+              onPressed: _sending || refusal != null ? null : _send,
+              icon: const Icon(Icons.send_outlined, size: 18),
+              label: Text(_sending ? 'Sending…' : 'Send lesson link'),
+            ),
+            Text(
+              'Next, choose where to send it, such as WhatsApp.',
+              textAlign: TextAlign.center,
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -475,7 +492,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final c = context.colors;
     final endLabel = clock(_start + _length);
     return [
-      _FieldButton(
+      LinkFieldButton(
         label: 'Date',
         value: SgFormat.day(_date),
         icon: Icons.calendar_today_outlined,
@@ -485,7 +502,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         spacing: HiCoachShape.space12,
         children: [
           Expanded(
-            child: _Dropdown<int>(
+            child: LinkDropdown<int>(
               label: 'Start',
               value: _start,
               items: {for (final m in linkStartMinutes) m: clock(m)},
@@ -493,7 +510,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             ),
           ),
           Expanded(
-            child: _Dropdown<int>(
+            child: LinkDropdown<int>(
               label: 'Length',
               value: _length,
               items: {
@@ -662,8 +679,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               : '$_who sees the price before confirming.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
-        if (check.refusal != null) _Notice(text: check.refusal!, danger: true),
-        for (final w in check.warnings) _Notice(text: w),
+        if (check.refusal != null)
+          LinkNotice(text: check.refusal!, danger: true),
+        for (final w in check.warnings) LinkNotice(text: w),
       ],
     );
   }
@@ -704,26 +722,6 @@ class _Header extends StatelessWidget {
           const SizedBox(width: 48),
         ],
       ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: HiCoachShape.space12,
-      children: [
-        Text(title, style: HiCoachText.title2.copyWith(color: c.ink)),
-        ...children,
-      ],
     );
   }
 }
@@ -787,114 +785,6 @@ class _ChoiceTile extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _FieldButton extends StatelessWidget {
-  const _FieldButton({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
-        OutlinedButton.icon(
-          onPressed: onTap,
-          icon: Icon(icon, size: 18),
-          label: Text(value),
-          style: OutlinedButton.styleFrom(
-            alignment: Alignment.centerLeft,
-            minimumSize: const Size.fromHeight(HiCoachShape.tapTarget),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Dropdown<T> extends StatelessWidget {
-  const _Dropdown({
-    required this.label,
-    required this.value,
-    required this.items,
-    required this.onChanged,
-  });
-
-  final String label;
-  final T value;
-  final Map<T, String> items;
-  final ValueChanged<T> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
-        DropdownButtonFormField<T>(
-          initialValue: value,
-          isExpanded: true,
-          items: [
-            for (final e in items.entries)
-              DropdownMenuItem(value: e.key, child: Text(e.value)),
-          ],
-          onChanged: (v) {
-            if (v != null) onChanged(v);
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _Notice extends StatelessWidget {
-  const _Notice({required this.text, this.danger = false});
-
-  final String text;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final color = danger ? c.danger : c.ink;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(HiCoachShape.space12),
-      decoration: BoxDecoration(
-        color: c.paper2,
-        border: Border.all(color: danger ? c.danger : c.line),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: HiCoachShape.space8,
-        children: [
-          Icon(
-            danger ? Icons.block : Icons.info_outline,
-            size: 18,
-            color: color,
-          ),
-          Expanded(
-            child: Text(text, style: HiCoachText.label.copyWith(color: color)),
-          ),
-        ],
       ),
     );
   }

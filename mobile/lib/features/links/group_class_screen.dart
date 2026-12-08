@@ -1,0 +1,365 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/format/sg_format.dart';
+import 'group_class_controller.dart';
+import 'group_class_models.dart';
+import 'link_form_widgets.dart';
+import 'share_link_sheet.dart';
+
+/// One group class of the coach: when and where, how many have joined, what
+/// each student pays by how many join, and "Share the link". Shows what the
+/// API returns; the sentences and the prices come ready-made.
+class GroupClassScreen extends ConsumerStatefulWidget {
+  const GroupClassScreen({super.key, required this.id, this.openShare = false});
+
+  final String id;
+
+  /// Opens "Share the link" once the class loads: the class form's last step.
+  final bool openShare;
+
+  @override
+  ConsumerState<GroupClassScreen> createState() => _GroupClassScreenState();
+}
+
+class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
+  bool _shareOpened = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final state = ref.watch(groupClassProvider(widget.id));
+    final details = state.value;
+    if (widget.openShare && !_shareOpened && details != null && details.open) {
+      _shareOpened = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showShareLinkSheet(context, details.share);
+      });
+    }
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const _Header(),
+            Expanded(
+              child: details != null
+                  ? _Body(details: details)
+                  : state.hasError && !_isSignOut(state.error)
+                  ? _Failed(
+                      onRetry: () =>
+                          ref.invalidate(groupClassProvider(widget.id)),
+                    )
+                  : Center(
+                      child: CircularProgressIndicator(color: c.emerald500),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
+
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space8,
+        HiCoachShape.space4,
+        HiCoachShape.space8,
+        0,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 48,
+            child: IconButton(
+              tooltip: 'Back',
+              onPressed: () => context.canPop()
+                  ? context.pop()
+                  : context.go(Routes.schedule),
+              icon: Icon(Icons.chevron_left, color: c.ink),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              'Group class',
+              textAlign: TextAlign.center,
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+          ),
+          const SizedBox(width: 48),
+        ],
+      ),
+    );
+  }
+}
+
+class _Failed extends StatelessWidget {
+  const _Failed({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(HiCoachShape.margin),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              "Couldn't load this class.",
+              textAlign: TextAlign.center,
+              style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
+            ),
+            const SizedBox(height: HiCoachShape.space16),
+            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Wed 16 Dec, 8:00 am to 9:30 am".
+String _range(DateTime start, DateTime end) {
+  final s = SgFormat.toSingapore(start);
+  final e = SgFormat.toSingapore(end);
+  return '${SgFormat.day(s)}, ${SgFormat.time(s)} to ${SgFormat.time(e)}';
+}
+
+class _Body extends StatelessWidget {
+  const _Body({required this.details});
+
+  final GroupClassDetails details;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final description = details.description;
+    final prerequisite = details.prerequisite;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        HiCoachShape.space8,
+        HiCoachShape.space20,
+        HiCoachShape.space24,
+      ),
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space20,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space8,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    details.title,
+                    style: HiCoachText.title1.copyWith(color: c.ink),
+                  ),
+                ),
+                _Fact(
+                  icon: Icons.schedule,
+                  text: _range(details.startsAt, details.endsAt),
+                ),
+                _Fact(icon: Icons.place_outlined, text: details.locationName),
+              ],
+            ),
+            if (details.open)
+              _Joined(
+                details: details,
+                onShare: () => showShareLinkSheet(context, details.share),
+              )
+            else
+              LinkNotice(
+                text: details.status == 'taken'
+                    ? 'A student booked this time before anyone joined, so '
+                          'the class link is closed.'
+                    : 'This class was cancelled.',
+              ),
+            LinkSection(
+              title: 'What each student pays',
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: c.line),
+                    borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+                  ),
+                  child: Column(
+                    children: [
+                      for (final (i, rate) in details.rates.indexed)
+                        _RateRow(rate: rate, first: i == 0),
+                    ],
+                  ),
+                ),
+                Text(
+                  'Each student pays the rate for how many have joined when '
+                  'the class starts.',
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
+              ],
+            ),
+            if (description != null)
+              LinkSection(
+                title: 'What the class covers',
+                children: [
+                  Text(
+                    description,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
+                ],
+              ),
+            if (prerequisite != null)
+              LinkSection(
+                title: 'What students need first',
+                children: [
+                  Text(
+                    prerequisite,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space8,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 18, color: c.grey),
+        ),
+        Expanded(
+          child: Text(text, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+        ),
+      ],
+    );
+  }
+}
+
+/// How the class is filling, on Emerald 50, with "Share the link".
+class _Joined extends StatelessWidget {
+  const _Joined({required this.details, required this.onShare});
+
+  final GroupClassDetails details;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(HiCoachShape.space16),
+      decoration: BoxDecoration(
+        color: c.emerald50,
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          Row(
+            spacing: HiCoachShape.space8,
+            children: [
+              Icon(Icons.groups_outlined, size: 20, color: c.emerald800),
+              Expanded(
+                child: Text(
+                  details.joinedLine,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.emerald800),
+                ),
+              ),
+            ],
+          ),
+          if (details.lines.isNotEmpty)
+            Text(
+              details.lines.join(' '),
+              style: HiCoachText.label.copyWith(color: c.emerald800),
+            ),
+          const SizedBox(height: HiCoachShape.space4),
+          FilledButton.icon(
+            onPressed: onShare,
+            icon: const Icon(Icons.ios_share, size: 18),
+            label: const Text('Share the link'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "2 students" on the left; "S$90 each" and "S$60 an hour" on the right.
+class _RateRow extends StatelessWidget {
+  const _RateRow({required this.rate, required this.first});
+
+  final ClassRate rate;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space16,
+        vertical: HiCoachShape.space12,
+      ),
+      decoration: BoxDecoration(
+        border: first ? null : Border(top: BorderSide(color: c.line)),
+      ),
+      child: Row(
+        spacing: HiCoachShape.space12,
+        children: [
+          Expanded(
+            child: Text(
+              rate.label,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: 2,
+            children: [
+              Text(
+                rate.students == 1 ? rate.price : '${rate.price} each',
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+              Text(
+                '${rate.hourlyRate} an hour',
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

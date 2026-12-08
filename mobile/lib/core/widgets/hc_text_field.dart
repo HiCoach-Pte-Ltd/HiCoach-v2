@@ -22,6 +22,7 @@ class HcTextField extends StatelessWidget {
     this.maxLength,
     this.textCapitalization = TextCapitalization.none,
     this.inputFormatters = const [],
+    this.maxLines = 1,
   });
 
   final String label;
@@ -42,6 +43,9 @@ class HcTextField extends StatelessWidget {
   /// Applied before [maxLength].
   final List<TextInputFormatter> inputFormatters;
 
+  /// How many lines the box grows to as the text wraps (one line by default).
+  final int maxLines;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -52,6 +56,8 @@ class HcTextField extends StatelessWidget {
         const SizedBox(height: 6),
         TextField(
           controller: controller,
+          minLines: 1,
+          maxLines: maxLines,
           enabled: enabled,
           keyboardType: keyboardType,
           textInputAction: textInputAction,

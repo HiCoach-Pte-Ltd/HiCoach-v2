@@ -1,0 +1,348 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/features/links/group_class_models.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart' show readExample;
+import '../lesson/lesson_support.dart';
+import 'links_test.dart'
+    show FakeSharing, enabled, field, linksApp, open, sentBody, tapText, typeIn;
+
+/// The id of the class in docs/api/examples/coach_group_class.json.
+const classId = '0d6f8a44-1c2b-4e7a-9a53-6b1f2c3d4e5f';
+
+const classesPath = '/api/v1/coach/group_classes';
+
+const rateHint = r'Type a rate from S$1.04 to S$1,000 an hour, such as 60.';
+
+Map<String, dynamic> classExample({String? status}) {
+  final j = deepCopy(readExample('coach_group_class')) as Map<String, dynamic>;
+  if (status != null) {
+    (j['group_class'] as Map<String, dynamic>)['status'] = status;
+  }
+  return j;
+}
+
+/// What the form starts with after the coach's last class: 2 to 4 students.
+const lastClass = {
+  'sport_id': 's1',
+  'capacity': 4,
+  'min_students': 2,
+  'rates': [
+    {'students': 2, 'hourly_rate_cents': 6000},
+    {'students': 3, 'hourly_rate_cents': 5000},
+    {'students': 4, 'hourly_rate_cents': 5500},
+  ],
+};
+
+/// What the form starts with before the coach's first class.
+const noClassYet = {
+  'sport_id': 's1',
+  'capacity': null,
+  'min_students': 1,
+  'rates': [
+    {'students': 1, 'hourly_rate_cents': 8000},
+  ],
+};
+
+/// The signed-in coach's app, answering the group class calls from [reply]
+/// first, then as a coach whose last class was [defaults].
+TestApp classApp({
+  ResponseBody? Function(RequestOptions)? reply,
+  Map<String, dynamic> defaults = lastClass,
+  Map<String, dynamic>? details,
+  List<Override> overrides = const [],
+}) => linksApp(
+  overrides: overrides,
+  reply: (o) {
+    final own = reply?.call(o);
+    if (own != null) return own;
+    if (o.method == 'POST' && o.path == classesPath) {
+      return jsonReply(201, classExample());
+    }
+    if (o.method != 'GET') return null;
+    if (o.path == '$classesPath/defaults') return jsonReply(200, defaults);
+    if (o.path == '$classesPath/check') {
+      return jsonReply(200, {
+        'refusal': null,
+        'warnings': ['Outside your weekly hours.'],
+      });
+    }
+    if (o.path == '$classesPath/$classId') {
+      return jsonReply(200, details ?? classExample());
+    }
+    return null;
+  },
+);
+
+/// New lesson, switched to "Group class".
+Future<TestApp> openClassForm(WidgetTester t, TestApp app) async {
+  await open(t, app, Routes.lessonLink);
+  await tapText(t, 'Group class');
+  return app;
+}
+
+Future<void> pick(WidgetTester t, String key, String choice) async {
+  final box = find.descendant(
+    of: find.byKey(ValueKey(key)),
+    matching: find.byType(DropdownButtonFormField<int>),
+  );
+  await t.ensureVisible(box);
+  await t.pumpAndSettle();
+  await t.tap(box);
+  await t.pumpAndSettle();
+  await t.tap(find.text(choice).last);
+  await t.pumpAndSettle();
+}
+
+void main() {
+  test('the group class example parses', () {
+    final details = GroupClassDetails.fromJson(classExample());
+    expect(details.id, classId);
+    expect(details.open, isTrue);
+    expect(details.rates.map((r) => r.price), [r'S$90', r'S$75', r'S$82.50']);
+    expect(details.share.shown, 'hicoach.app/g/K7QM4-XP2RD');
+    expect(ClassDefaults.fromJson(lastClass).rates, {
+      2: 6000,
+      3: 5000,
+      4: 5500,
+    });
+    expect(ClassDefaults.fromJson(noClassYet).capacity, isNull);
+  });
+
+  group('New lesson, Group class', () {
+    testPhone('switches between the two forms and keeps what was typed', (
+      t,
+    ) async {
+      final app = await open(t, classApp(), Routes.lessonLink);
+      expect(find.text('Send a lesson link'), findsOneWidget);
+      // Nothing is asked about classes until the coach opens that side.
+      expect(app.requestsTo('GET', '$classesPath/defaults'), isEmpty);
+
+      await tapText(t, 'Group class');
+      expect(find.text('Create a group class'), findsOneWidget);
+      expect(find.text('Send a lesson link'), findsNothing);
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+
+      await tapText(t, 'Lesson');
+      expect(find.text('Send a lesson link'), findsOneWidget);
+      expect(find.text('Create a group class'), findsNothing);
+      expect(find.text('Kallang Tennis Centre'), findsNothing);
+
+      await tapText(t, 'Group class');
+      expect(find.text('Kallang Tennis Centre'), findsOneWidget);
+      expect(app.requestsTo('GET', '$classesPath/defaults'), hasLength(1));
+    });
+
+    testPhone('starts from the last class, makes the class and shares it', (
+      t,
+    ) async {
+      final sharing = FakeSharing();
+      final app = await openClassForm(
+        t,
+        classApp(overrides: [sharingProvider.overrideWithValue(sharing)]),
+      );
+      expect(find.text('Sun 13 Dec'), findsOneWidget); // tomorrow
+      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+      expect(find.text('Outside your weekly hours.'), findsOneWidget);
+      expect(app.requestsTo('GET', '$classesPath/check').last.queryParameters, {
+        'starts_at': '2026-12-13T09:00:00+08:00',
+        'duration_minutes': '60',
+      });
+      // The last class took 2 to 4 students.
+      expect(field('1 student'), findsNothing);
+      expect(find.text('60'), findsOneWidget);
+      expect(find.text('50'), findsOneWidget);
+      expect(find.text('55'), findsOneWidget);
+      expect(
+        find.textContaining('If fewer than 2 have joined by 8 pm'),
+        findsOneWidget,
+      );
+
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await typeIn(t, 'Title', "Beginners' clinic");
+      await typeIn(t, 'What the class covers', 'Grips, rallying and serving.');
+      await tapText(t, 'Create class link');
+
+      expect(sentBody(app, 'POST', classesPath), {
+        'starts_at': '2026-12-13T09:00:00+08:00',
+        'duration_minutes': 60,
+        'location_name': 'Kallang Tennis Centre',
+        'capacity': 4,
+        'min_students': 2,
+        'rates': [
+          {'students': 2, 'hourly_rate_cents': 6000},
+          {'students': 3, 'hourly_rate_cents': 5000},
+          {'students': 4, 'hourly_rate_cents': 5500},
+        ],
+        'title': "Beginners' clinic",
+        'description': 'Grips, rallying and serving.',
+        'prerequisite': '',
+      });
+      // The class opens with "Share the link" up.
+      expect(find.text("Beginners' clinic with Daniel Reyes"), findsOneWidget);
+      expect(find.text('hicoach.app/g/K7QM4-XP2RD'), findsOneWidget);
+      await t.tap(find.text('WhatsApp'));
+      await t.pumpAndSettle();
+      expect(sharing.opened.single.host, 'wa.me');
+      expect(
+        sharing.opened.single.queryParameters['text'],
+        contains('hicoach.app/g/K7QM4-XP2RD'),
+      );
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      expect(find.text('0 of 4 joined'), findsOneWidget);
+      expect(find.text('Share the link'), findsOneWidget);
+    });
+
+    testPhone('a first class needs a place and a rate for every size', (
+      t,
+    ) async {
+      final app = await openClassForm(
+        t,
+        classApp(
+          defaults: noClassYet,
+          reply: (o) => o.method == 'POST' && o.path == classesPath
+              ? errorReply(409, 'time_taken')
+              : null,
+        ),
+      );
+      // The coach's hourly rate for one student; the other sizes are empty.
+      expect(find.text('80'), findsOneWidget);
+      expect(
+        find.text('The class runs with any number of students, up to 4.'),
+        findsOneWidget,
+      );
+
+      await tapText(t, 'Create class link');
+      expect(find.text('Type the place.'), findsOneWidget);
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      expect(find.text('Type a rate for every class size.'), findsOneWidget);
+      expect(find.text(rateHint), findsNWidgets(3));
+      expect(app.requestsTo('POST', classesPath), isEmpty);
+
+      await typeIn(t, '2 students', '60');
+      await typeIn(t, '3 students', '50');
+      await typeIn(t, '4 students', '55.50');
+      await t.pump();
+      expect(find.text(rateHint), findsNothing);
+      await tapText(t, 'Create class link');
+      final body = sentBody(app, 'POST', classesPath);
+      expect(body['min_students'], 1);
+      expect(body['rates'], [
+        {'students': 1, 'hourly_rate_cents': 8000},
+        {'students': 2, 'hourly_rate_cents': 6000},
+        {'students': 3, 'hourly_rate_cents': 5000},
+        {'students': 4, 'hourly_rate_cents': 5550},
+      ]);
+      // The API's sentence shows, and the form stays.
+      expect(find.text('test message for time_taken'), findsOneWidget);
+      expect(find.text('Create a group class'), findsOneWidget);
+    });
+
+    testPhone('a smaller class asks for fewer rates', (t) async {
+      final app = await openClassForm(t, classApp(defaults: noClassYet));
+      expect(field('4 students'), findsOneWidget);
+      await pick(t, 'most-4', '2');
+      expect(field('2 students'), findsOneWidget);
+      expect(field('3 students'), findsNothing);
+      expect(field('4 students'), findsNothing);
+
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await typeIn(t, '2 students', '60');
+      await tapText(t, 'Create class link');
+      final body = sentBody(app, 'POST', classesPath);
+      expect(body['capacity'], 2);
+      expect(body['rates'], [
+        {'students': 1, 'hourly_rate_cents': 8000},
+        {'students': 2, 'hourly_rate_cents': 6000},
+      ]);
+    });
+
+    testPhone('a time the coach cannot use shows why', (t) async {
+      await openClassForm(
+        t,
+        classApp(
+          reply: (o) => o.path == '$classesPath/check'
+              ? jsonReply(200, {
+                  'refusal': {
+                    'code': 'time_taken',
+                    'message': 'You already have a lesson then.',
+                  },
+                  'warnings': <String>[],
+                })
+              : null,
+        ),
+      );
+      expect(find.text('You already have a lesson then.'), findsOneWidget);
+      expect(enabled(t, 'Create class link'), isFalse);
+    });
+  });
+
+  group('the group class screen', () {
+    testPhone('shows the class as the API returns it', (t) async {
+      final sharing = FakeSharing();
+      await open(
+        t,
+        classApp(overrides: [sharingProvider.overrideWithValue(sharing)]),
+        Routes.groupClass(classId),
+      );
+      expect(find.text("Beginners' clinic"), findsOneWidget);
+      expect(find.text('Wed 16 Dec, 8:00 am to 9:30 am'), findsOneWidget);
+      expect(find.text('Kallang Tennis Centre'), findsOneWidget);
+      expect(find.text('0 of 4 joined'), findsOneWidget);
+      expect(find.textContaining('Needs at least 2 students.'), findsOneWidget);
+      expect(find.text('2 students'), findsOneWidget);
+      expect(find.text(r'S$90 each'), findsOneWidget);
+      expect(find.text(r'S$60 an hour'), findsOneWidget);
+      expect(find.text(r'S$82.50 each'), findsOneWidget);
+      expect(find.text('Grips, rallying and serving.'), findsOneWidget);
+      expect(find.text('Bring a racket.'), findsOneWidget);
+      // Opened from a list, the share sheet waits for the button.
+      expect(find.text('Copy'), findsNothing);
+
+      await tapText(t, 'Share the link');
+      await t.tap(find.text('Copy'));
+      await t.pumpAndSettle();
+      expect(sharing.copied, ['https://hicoach.app/g/K7QM4-XP2RD']);
+    });
+
+    testPhone('a class whose time was booked first has no link to share', (
+      t,
+    ) async {
+      await open(
+        t,
+        classApp(details: classExample(status: 'taken')),
+        Routes.groupClassShare(classId),
+      );
+      expect(
+        find.textContaining('A student booked this time before anyone joined'),
+        findsOneWidget,
+      );
+      expect(find.text('Share the link'), findsNothing);
+      expect(find.text('Copy'), findsNothing);
+    });
+
+    testPhone('a class that does not load can be tried again', (t) async {
+      var fail = true;
+      await open(
+        t,
+        classApp(
+          reply: (o) => fail && o.path == '$classesPath/$classId'
+              ? errorReply(404, 'not_found')
+              : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      expect(find.text("Couldn't load this class."), findsOneWidget);
+      fail = false;
+      await tapText(t, 'Try again');
+      expect(find.text("Beginners' clinic"), findsOneWidget);
+    });
+  });
+}
