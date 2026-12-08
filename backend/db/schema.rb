@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -163,7 +163,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
     t.datetime "invite_step_done_at"
     t.string "photo_key"
     t.string "video_key"
+    t.uuid "trips_start_place_id"
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
+    t.index ["trips_start_place_id"], name: "index_coach_profiles_on_trips_start_place_id"
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true
   end
 
@@ -723,6 +725,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
   add_foreign_key "coach_earnings", "withdrawals"
   add_foreign_key "coach_holidays", "coach_profiles"
   add_foreign_key "coach_profile_old_slugs", "coach_profiles"
+  add_foreign_key "coach_profiles", "places", column: "trips_start_place_id"
   add_foreign_key "coach_profiles", "users"
   add_foreign_key "coach_sports", "coach_profiles"
   add_foreign_key "coach_sports", "sports"

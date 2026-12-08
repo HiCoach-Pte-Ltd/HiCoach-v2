@@ -31,11 +31,16 @@ String newPlaceSession() {
 /// and the "Court or meeting point" line (spec, "Lesson places from Google
 /// Maps, 8 Dec 2026"). Dispose it with the form.
 class PlaceFieldController extends ChangeNotifier {
-  PlaceFieldController({String name = '', String? placeId, String detail = ''})
-    : text = TextEditingController(text: name),
-      detail = TextEditingController(text: detail),
-      _placeId = placeId,
-      _pickedName = placeId == null ? null : name.trim();
+  PlaceFieldController({
+    String name = '',
+    String? placeId,
+    String detail = '',
+    String? address,
+  }) : text = TextEditingController(text: name),
+       detail = TextEditingController(text: detail),
+       _placeId = placeId,
+       _pickedName = placeId == null ? null : name.trim(),
+       _address = address;
 
   final TextEditingController text;
   final TextEditingController detail;
@@ -90,10 +95,19 @@ class HcPlaceField extends ConsumerStatefulWidget {
     super.key,
     required this.controller,
     this.label = 'Place',
+    this.withDetail = true,
+    this.withRecent = true,
   });
 
   final PlaceFieldController controller;
   final String label;
+
+  /// The "Court or meeting point" line under the box. Off for a place that
+  /// is no lesson's, such as where the coach's trips start.
+  final bool withDetail;
+
+  /// The coach's last lesson places, offered before anything is typed.
+  final bool withRecent;
 
   @override
   ConsumerState<HcPlaceField> createState() => _HcPlaceFieldState();
@@ -193,7 +207,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
   }
 
   Future<void> _loadRecent() async {
-    if (_recentAsked) return;
+    if (_recentAsked || !widget.withRecent) return;
     _recentAsked = true;
     try {
       final json = await ref.read(apiClientProvider).get('/api/v1/places');
@@ -271,7 +285,8 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
     final c = context.colors;
     final typed = _place.name;
     final picked = _place.placeId != null;
-    final showRecent = _focused && typed.isEmpty && _recent.isNotEmpty;
+    final showRecent =
+        widget.withRecent && _focused && typed.isEmpty && _recent.isNotEmpty;
     // One tap region with the text boxes, so that on a computer a click on a
     // suggestion doesn't first take the cursor out of the box and close the
     // list under the pointer.
@@ -342,12 +357,13 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
                 color: _searchDown ? c.ink2 : c.danger,
               ),
             ),
-          HcTextField(
-            label: 'Court or meeting point (optional)',
-            controller: _place.detail,
-            maxLength: 60,
-            textCapitalization: TextCapitalization.sentences,
-          ),
+          if (widget.withDetail)
+            HcTextField(
+              label: 'Court or meeting point (optional)',
+              controller: _place.detail,
+              maxLength: 60,
+              textCapitalization: TextCapitalization.sentences,
+            ),
         ],
       ),
     );
