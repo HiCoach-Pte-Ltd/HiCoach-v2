@@ -141,6 +141,7 @@ Rails.application.routes.draw do
         post :merge, on: :member
       end
       resources :unpaid_lessons, only: :index
+      resources :disputes, only: :index
     end
   end
 

@@ -1,0 +1,83 @@
+module Payments
+  # A student disputed a card charge with their bank (spec, "Chargebacks": "the coach pays", "the
+  # amount is recovered from the coach's next payouts", and "Chargebacks in the app", 9 Dec 2026).
+  #
+  # Airwallex's message only names the dispute; what is true is asked of Airwallex, so a message
+  # that comes twice, late or out of order does no harm. The dispute is recorded (CardDispute) and
+  # the coach's wallet is made to match it:
+  #
+  # - While the bank has the money (CardDispute#money_taken?), the disputed amount is off the wallet:
+  #   a CoachEarning below zero (chargeback), available at once. If that takes the wallet below
+  #   zero, withdrawals asked for and not yet paid are reduced first, the latest first.
+  # - When the dispute is won or dropped, the amount goes back (chargeback_returned).
+  #
+  # The coach is told each time money moves. A dispute of a payment HiCoach doesn't know is left
+  # alone.
+  class Chargeback
+    def initialize(airwallex_id, now:)
+      @airwallex_id = airwallex_id
+      @now = now
+    end
+
+    # The CardDispute, or nil. Raises Unavailable when Airwallex can't be asked.
+    def call
+      found = Payments.gateway.dispute(@airwallex_id)
+      payment = CardPayment.find_by(intent_id: found.intent_id, status: "charged") if found.intent_id.present?
+      return unless payment
+
+      coach = payment.lesson.coach_profile
+      CoachLock.with(coach) do
+        dispute = record(found, payment)
+        settle(dispute, payment.lesson, coach)
+        dispute
+      end
+    end
+
+    private
+
+    def record(found, payment)
+      dispute = CardDispute.find_or_initialize_by(airwallex_id: found.id)
+      dispute.update!(card_payment: payment, stage: found.stage, status: found.status, reason: found.reason,
+                      amount_cents: amount(found, payment), respond_by: found.respond_by, opened_at: dispute.opened_at || @now)
+      dispute
+    end
+
+    # What is disputed, never more than was charged; the whole charge when Airwallex gives no
+    # amount in Singapore dollars.
+    def amount(found, payment)
+      charged = payment.charged_cents
+      found.currency == CURRENCY && found.amount_cents.positive? ? [ found.amount_cents, charged ].min : charged
+    end
+
+    # Makes the wallet's entries for this dispute add up to what it takes now.
+    def settle(dispute, lesson, coach)
+      change = (dispute.money_taken? ? -dispute.amount_cents : 0) - dispute.coach_earnings.sum(:amount_cents)
+      return if change.zero?
+
+      taken = change.negative?
+      CoachEarning.create!(coach_profile: coach, lesson: lesson, card_dispute: dispute, earned_at: @now,
+                           source: taken ? "chargeback" : "chargeback_returned", amount_cents: change)
+      recover(coach) if taken
+      Notify.record(user: coach.user, kind: taken ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: lesson,
+                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
+                            amount_cents: change.abs, student_name: lesson.learner.name })
+    end
+
+    # A wallet below zero is made up from withdrawals not yet paid, the latest first: one that is
+    # used up is removed, and its earnings can be withdrawn again later.
+    def recover(coach)
+      short = -Coach::Wallet.available_cents(coach, @now)
+      coach.withdrawals.where(status: "requested").order(requested_at: :desc, id: :desc).each do |withdrawal|
+        break unless short.positive?
+
+        take = [ short, withdrawal.amount_cents ].min
+        if take == withdrawal.amount_cents
+          withdrawal.destroy!
+        else
+          withdrawal.update!(amount_cents: withdrawal.amount_cents - take, reduced_cents: withdrawal.reduced_cents + take)
+        end
+        short -= take
+      end
+    end
+  end
+end

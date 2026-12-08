@@ -5,8 +5,9 @@ module Coach
   # and weather step they were booked with (CoachProfile#booked_settings).
   #
   # Travel time and minimum notice shape the times students can book, from the student booking page
-  # (slice 7); the coach's own pickers don't use them. Distance surcharges are saved here and priced
-  # once lesson places come from Google Maps.
+  # (slice 7); the coach's own pickers don't use them. Distance surcharges are saved here; no price
+  # includes them yet. Where the coach's trips start is picked from Google's suggestions, like a
+  # lesson's place, so the distance to a lesson can be measured from it.
   class Settings
     FIELDS = %w[cancellation_window_hours cancellation_night_before minimum_notice_hours travel_minutes weather_step_minutes
                 reschedule_times_limit trips_start_from surcharge_tiers surcharge_when_no_trip tags].freeze
@@ -56,6 +57,8 @@ module Coach
         weather_step_minutes: c.weather_step_minutes,
         reschedule_times_limit: c.reschedule_times_limit,
         trips_start_from: c.trips_start_from,
+        trips_start_place_id: c.trips_start_place_id,
+        trips_start_address: c.trips_start_place&.address,
         surcharge_tiers: c.surcharge_tiers.map { { km: _1["km"], dollars: _1["cents"] / 100 } },
         surcharge_when_no_trip: c.surcharge_when_no_trip,
         tags: CoachProfile::TAGS.keys & c.tags }
@@ -87,7 +90,7 @@ module Coach
                 end,
         weather_step: weather_step_line,
         reschedule_times: reschedule_line,
-        surcharges: "Saved for when lesson places are picked from Google Maps. Until then no distance charge is added." }
+        surcharges: "Saved for when distance charges are added to prices. Until then no distance charge is added." }
     end
 
     def window_phrase
@@ -154,7 +157,7 @@ module Coach
         when "reschedule_times_limit"
           attributes[:reschedule_times_limit] = value.nil? ? nil : whole(value, field)
         when "trips_start_from"
-          attributes[:trips_start_from] = value.to_s.squish.presence
+          attributes.merge!(trips_start(value, params["trips_start_place_id"]))
         when "surcharge_tiers"
           attributes[:surcharge_tiers] = tiers(value)
         when "surcharge_when_no_trip"
@@ -165,6 +168,25 @@ module Coach
           attributes[:tags] = value
         end
       end
+    end
+
+    # Where the coach's trips start: the words and, sent with them as trips_start_place_id, the saved
+    # place they were picked as. While place search works a new start must be picked, not only typed
+    # (as for a lesson's place: the distance is measured from its position); the same words keep the
+    # place they had. Blank words clear both.
+    def trips_start(value, place_id)
+      words = value.to_s.squish.presence
+      return { trips_start_from: nil, trips_start_place: nil } unless words
+
+      id = place_id.to_s.presence
+      place = id && Place.find_by(id: id)
+      same = words == @coach.trips_start_from
+      place ||= @coach.trips_start_place if id.nil? && same
+      if (id && place.nil?) || (place.nil? && !same && Places.working?)
+        raise ::Requests::Refused.new("place_pick", Copy.refusal("place_pick"))
+      end
+
+      { trips_start_from: words, trips_start_place: place }
     end
 
     def whole(value, field)

@@ -772,7 +772,7 @@ The coach's settings (spec, "Coach set-up, 7 Dec 2026"). `200`, example `docs/ap
 - `minimum_notice_hours` (0, 1, 2, 3, 6, 12 or 24) and `travel_minutes` (0 to 30 in 5s) shape the times students can book, from the student booking page (slice 7).
 - `weather_step_minutes`: 15, 20, 30 or 60, which time played rounds up to when weather stops a lesson, or `0`, "Whole lesson": the whole lesson counts as played however early it stops, so no credit comes back (`weather_options` then offers every time, each with nothing to give back).
 - `reschedule_times_limit`: how many times one reschedule request can offer; `null` is no limit (the default), `0` is no reschedule requests from students (the coach can still offer one time).
-- Distance surcharges: `surcharge_tiers` `[{"km": 5, "dollars": 30}]` (up to 5, whole km and dollars, saved nearest first), `trips_start_from` (an address or postal code, up to 120 characters; blank clears it) and `surcharge_when_no_trip`. They are saved only: no price includes them until lesson places come from Google Maps.
+- Distance surcharges: `surcharge_tiers` `[{"km": 5, "dollars": 30}]` (up to 5, whole km and dollars, saved nearest first), `trips_start_from` (an address or postal code, up to 120 characters; blank clears it) and `surcharge_when_no_trip`. They are saved only: no price includes them yet. Where the trips start is searched like a lesson's place (`GET` and `POST /api/v1/places`): send `trips_start_place_id`, the saved place's `id`, with `trips_start_from`, the words that were picked. While place search works, new words with no `trips_start_place_id`, or an id that is no saved place, are refused with `422 place_pick`; the same words as before keep the place they had, so the other surcharge settings can be saved without picking again. GET answers `trips_start_place_id` and `trips_start_address` (the picked place's address), both `null` for a start that was only typed.
 - `tags`: any of the six tag keys in `choices.tags`; GET lists them in that order.
 
 ### GET /api/v1/coach/weekly_hours, PUT /api/v1/coach/weekly_hours
@@ -797,13 +797,14 @@ The Wallet tab (`Coach::Wallet`; spec, "Payouts and earnings"). Example (Sat 12 
 
 | Field | Meaning |
 | --- | --- |
-| `available_cents` | What a withdrawal can take: earnings after HiCoach's fee whose wait is over, less every withdrawal. Can be below zero once chargebacks exist |
+| `available_cents` | What a withdrawal can take: earnings after HiCoach's fee whose wait is over, less every withdrawal. Below zero after a chargeback the wallet couldn't cover (spec, "Chargebacks in the app") |
 | `pending_cents`, `pending` | Money from a lesson (a lesson charge, a charged cancellation, a package credit used) until 48 hours after that lesson's end time. `pending` has one entry for each day money becomes available: `amount_cents`, `available_on` (`YYYY-MM-DD`) and the `line` to show ("S$76.28 available from Mon 14 Dec"). Upfront package money is never pending |
 | `withdraw` | What withdrawing now would do: `amount_cents` (0 when there is nothing to take; the app then turns the button off), `withdraw_by` (the coming Saturday 11:59 pm Singapore time), `paid_on` (the Sunday after it) and a `line` |
 | `on_the_way` | `null`, or the withdrawals asked for and not paid yet as one amount: `amount_cents`, `paid_on`, `line` ("S$1,409.72 is to be paid on Sun 13 Dec.") |
+| `owed_line` | `null`, or what a disputed payment left the coach owing while `available_cents` is below zero: "You owe S$30 for a disputed payment. It comes off your next earnings, and you can withdraw again once it's cleared." |
 | `notice` | A line shown until coaches can add a bank account and payouts are sent: on the test site no money moves |
-| `withdrawals` | The latest 20, newest first: `id`, `amount_cents`, `status` (`requested` or `paid`), `requested_at`, `paid_on`, `line` ("To be paid on Sun 13 Dec", "Paid on Sun 6 Dec") |
-| `earnings` | The latest 30, newest first: `id`, `amount_cents` (after the fee), `title` ("Lesson with Alex Tan", "Cancelled lesson, James Wong", "Package paid upfront", "Lesson with Alex Tan, from a package"), `earned_at`, and `available_on` while it is still pending (else `null`) |
+| `withdrawals` | The latest 20, newest first: `id`, `amount_cents`, `status` (`requested` or `paid`), `requested_at`, `paid_on`, `line` ("To be paid on Sun 13 Dec", "Paid on Sun 6 Dec"; a withdrawal a chargeback was recovered from adds ", less S$80 for a disputed payment") |
+| `earnings` | The latest 30, newest first: `id`, `amount_cents` (after the fee), `title` ("Lesson with Alex Tan", "Cancelled lesson, James Wong", "Package paid upfront", "Lesson with Alex Tan, from a package"; for a chargeback "Disputed payment, Sarah Koh" with an amount below zero, and "Disputed payment returned, Sarah Koh"), `earned_at`, and `available_on` while it is still pending (else `null`) |
 
 ### POST /api/v1/coach/withdrawals
 

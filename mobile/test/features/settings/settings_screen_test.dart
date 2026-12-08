@@ -348,6 +348,138 @@ void main() {
     expect(find.text('Distance surcharges saved'), findsOneWidget);
   });
 
+  test(
+    'where trips start: a picked place, a typed one, and an older answer',
+    () {
+      final picked = CoachSettings.fromJson(
+        settingsWith(
+          settings: {
+            'trips_start_from': 'Kallang Tennis Centre',
+            'trips_start_place_id': 'place-1',
+            'trips_start_address': '52 Stadium Rd, Singapore',
+          },
+        ),
+      );
+      expect(picked.tripsStartPlaceId, 'place-1');
+      expect(picked.tripsStartAddress, '52 Stadium Rd, Singapore');
+
+      final typed = CoachSettings.fromJson(
+        settingsWith(settings: {'trips_start_from': '238801'}),
+      );
+      expect(typed.tripsStartFrom, '238801');
+      expect(typed.tripsStartPlaceId, isNull);
+
+      final older = settingsWith();
+      (older['settings'] as Map<String, dynamic>)
+        ..remove('trips_start_place_id')
+        ..remove('trips_start_address');
+      expect(CoachSettings.fromJson(older).tripsStartPlaceId, isNull);
+    },
+  );
+
+  testPhone('where your trips start is searched and picked', (t) async {
+    final app = settingsApp(
+      replies: {
+        ('GET', '/api/v1/places'): (_) => jsonReply(200, readExample('places')),
+        ('POST', '/api/v1/places'): (_) => jsonReply(200, {
+          'place': {
+            'id': 'place-1',
+            'address': 'Kallang Tennis Centre, 52 Stadium Rd, Singapore',
+          },
+        }),
+        ('PATCH', '/api/v1/coach/settings'): (_) =>
+            jsonReply(200, settingsWith()),
+      },
+    );
+    await openSettings(t, app);
+    await t.tap(find.byKey(const ValueKey('rule-surcharges')));
+    await t.pumpAndSettle();
+    final start = find.descendant(
+      of: find.byKey(const ValueKey('surcharge-start')),
+      matching: find.byType(TextField),
+    );
+    // Not a lesson's place: one box, with no court line, and the coach's
+    // last lesson places are not offered.
+    expect(start, findsOneWidget);
+    await t.tap(start);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', '/api/v1/places'), isEmpty);
+
+    await t.enterText(start, 'kall');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('GET', '/api/v1/places').single.queryParameters['q'],
+      'kall',
+    );
+    expect(find.text('Pick the place'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('place-suggestion-0')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('place-picked')), findsOneWidget);
+
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(patchSent(app), {
+      'surcharge_tiers': [
+        {'km': 5, 'dollars': 30},
+        {'km': 10, 'dollars': 40},
+      ],
+      'trips_start_from': 'Kallang Tennis Centre',
+      'trips_start_place_id': 'place-1',
+      'surcharge_when_no_trip': false,
+    });
+    expect(find.text('Distance surcharges saved'), findsOneWidget);
+  });
+
+  testPhone('a picked start shows its address, and other words lose the '
+      'place', (t) async {
+    final app = settingsApp(
+      replies: {
+        ('GET', '/api/v1/coach/settings'): (_) => jsonReply(
+          200,
+          settingsWith(
+            settings: {
+              'trips_start_from': 'Kallang Tennis Centre',
+              'trips_start_place_id': 'place-1',
+              'trips_start_address': '52 Stadium Rd, Singapore',
+            },
+          ),
+        ),
+        ('PATCH', '/api/v1/coach/settings'): (o) =>
+            (o.data as Map).containsKey('trips_start_place_id')
+            ? jsonReply(200, settingsWith())
+            : errorReply(422, 'place_pick'),
+      },
+    );
+    await openSettings(t, app);
+    await t.tap(find.byKey(const ValueKey('rule-surcharges')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('place-picked')), findsOneWidget);
+    expect(find.text('52 Stadium Rd, Singapore'), findsOneWidget);
+
+    // Other words are no longer that place; the server's refusal shows.
+    final start = find.descendant(
+      of: find.byKey(const ValueKey('surcharge-start')),
+      matching: find.byType(TextField),
+    );
+    await t.enterText(start, 'My home');
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('place-picked')), findsNothing);
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(patchSent(app)!.containsKey('trips_start_place_id'), isFalse);
+    expect(patchSent(app)!['trips_start_from'], 'My home');
+    expect(find.text('test message for place_pick'), findsOneWidget);
+
+    // The words that were picked are that place again.
+    await t.enterText(start, 'Kallang Tennis Centre');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(patchSent(app)!['trips_start_place_id'], 'place-1');
+    expect(find.text('Distance surcharges saved'), findsOneWidget);
+  });
+
   testPhone('a set-up step opened from Settings has no step count or Skip', (
     t,
   ) async {

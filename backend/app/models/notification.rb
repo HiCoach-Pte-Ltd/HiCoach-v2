@@ -9,6 +9,7 @@ class Notification < ApplicationRecord
     class_left class_cancelled class_too_few
     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings lesson_hold_failed lesson_unpaid lesson_needs_approval
     lesson_cancelled_by_student series_cancelled_by_student reschedule_requested
+    lesson_charge_disputed lesson_dispute_returned
   ].freeze
   CHANNELS = %w[in_app push email].freeze
 

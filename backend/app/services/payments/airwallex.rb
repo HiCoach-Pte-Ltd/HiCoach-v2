@@ -111,7 +111,23 @@ module Payments
       nil
     end
 
+    def dispute(id)
+      answer = get("/api/v1/pa/payment_disputes/#{path_part(id)}")
+      reason = answer["reason"].is_a?(Hash) ? answer["reason"] : {}
+      Dispute.new(id: answer.fetch("id"), intent_id: answer["payment_intent_id"], stage: answer["stage"].to_s,
+                  status: answer["status"].to_s, currency: answer["currency"].to_s,
+                  amount_cents: (BigDecimal(answer["amount"].to_s.presence || "0") * 100).to_i,
+                  reason: (reason["type"].presence || reason["description"]).to_s.first(200).presence,
+                  respond_by: time(answer["due_at"]))
+    end
+
     private
+
+    def time(text)
+      Time.zone.parse(text.to_s)
+    rescue ArgumentError
+      nil
+    end
 
     # An id goes into the address, so it may only be what Airwallex's ids are made of.
     def path_part(id)

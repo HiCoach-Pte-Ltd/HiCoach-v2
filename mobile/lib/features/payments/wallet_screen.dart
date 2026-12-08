@@ -184,6 +184,31 @@ class _WalletBody extends StatelessWidget {
                 ),
                 const SizedBox(height: HiCoachShape.space16),
               ],
+              if (w.owedLine != null) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: ExcludeSemantics(
+                        child: Icon(
+                          Icons.error_outline,
+                          size: 18,
+                          color: c.danger,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: HiCoachShape.space8),
+                    Expanded(
+                      child: Text(
+                        w.owedLine!,
+                        style: HiCoachText.label.copyWith(color: c.ink),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: HiCoachShape.space12),
+              ],
               if (w.notice != null)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

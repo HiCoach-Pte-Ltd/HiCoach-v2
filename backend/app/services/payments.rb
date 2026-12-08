@@ -17,6 +17,7 @@
 #                              -> Hold: the amount set aside on the saved card, the student absent
 #   release(intent_id)         -> lets a hold go; nothing is taken
 #   capture(intent_id, amount_cents) -> takes the money from a hold: all of it or less
+#   dispute(id)                -> Dispute: a student's dispute of a charge with their bank
 module Payments
   CURRENCY = "SGD".freeze
   # What a student sees on their card statement (spec, "Chargebacks").
@@ -40,6 +41,9 @@ module Payments
   Intent = Data.define(:id, :status, :customer_id, :consent_id, :amount_cents)
   Consent = Data.define(:id, :status, :customer_id, :next_triggered_by, :payment_method_id, :brand, :last4,
                         :expiry_month, :expiry_year)
+  # stage and status are Airwallex's words (CardDispute); reason is its type of reason, such as
+  # "FRAUDULENT"; respond_by is when it needs HiCoach's answer.
+  Dispute = Data.define(:id, :intent_id, :stage, :status, :amount_cents, :currency, :reason, :respond_by)
 
   def self.gateway
     return @gateway if defined?(@gateway)

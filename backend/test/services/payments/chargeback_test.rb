@@ -1,0 +1,175 @@
+require "test_helper"
+
+# A student disputes a card charge with their bank (spec, "Chargebacks", and "Chargebacks in the
+# app", 9 Dec 2026): the dispute is recorded, and while the bank has the money it is off the coach's
+# wallet.
+class PaymentsChargebackTest < ActiveSupport::TestCase
+  # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now". Daniel's wallet then has
+  # S$1,409.72 available; the lesson below adds S$76.28, so S$1,486.00.
+  def now = t("2026-12-12 08:45")
+  def sarah = users(:sarah_koh)
+  def daniel = coach_profiles(:daniel)
+  def available(at: now) = Coach::Wallet.available_cents(daniel, at)
+  def wallet(at: now) = Coach::Wallet.new(daniel, now: at).call
+
+  # Sarah Koh's lesson with Daniel on Tue 8 Dec, charged S$80 at its end. Returns the CardPayment.
+  def charged_payment
+    give_card(sarah)
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-08 10:00"), ends_at: t("2026-12-08 11:00"))
+    Payments::PlaceHold.new(lesson, now: t("2026-12-05 10:00")).call
+    payment = Payments::Charge.new(lesson, now: t("2026-12-08 11:02")).call
+    lesson.update!(status: "completed")
+    payment
+  end
+
+  # What Airwallex says about the dispute now, then its message arriving.
+  def dispute(fake, payment, stage, status, at: now, **attributes)
+    fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: 8000,
+                                  respond_by: t("2026-12-20 10:00"), **attributes)
+    Payments::Chargeback.new("dst_1", now: at).call
+  end
+
+  def told(kind) = Notification.where(user: daniel.user, kind: kind)
+
+  test "the bank only asking for information is recorded, and the wallet doesn't change" do
+    with_payments do |fake|
+      payment = charged_payment
+      assert_equal 148_600, available
+
+      recorded = dispute(fake, payment, "RFI", "REQUIRES_RESPONSE")
+      assert_equal [ payment, "RFI", "REQUIRES_RESPONSE", 8000, "FRAUDULENT", t("2026-12-20 10:00"), now ],
+                   [ recorded.card_payment, recorded.stage, recorded.status, recorded.amount_cents, recorded.reason,
+                     recorded.respond_by, recorded.opened_at ]
+      assert_not recorded.money_taken?
+      assert_equal 148_600, available
+      assert_empty recorded.coach_earnings
+      assert_empty told("lesson_charge_disputed")
+    end
+  end
+
+  test "a chargeback takes the disputed amount off the wallet at once, and the coach is told once" do
+    with_payments do |fake|
+      payment = charged_payment
+      recorded = dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
+      assert recorded.money_taken?
+      entry = recorded.coach_earnings.sole
+      assert_equal [ -8000, "chargeback", payment.lesson, now ], [ entry.amount_cents, entry.source, entry.lesson, entry.earned_at ]
+      assert_equal 140_600, available
+
+      note = told("lesson_charge_disputed").sole
+      assert_equal payment.lesson, note.lesson
+      assert_equal [ 8000, "Sarah Koh" ], note.data.values_at("amount_cents", "student_name")
+
+      # The same message again, and the dispute answered: nothing more happens.
+      dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE", at: now + 1.hour)
+      dispute(fake, payment, "CHARGEBACK", "CHALLENGED", at: now + 2.hours)
+      assert_equal 1, CardDispute.count
+      assert_equal 1, recorded.coach_earnings.count
+      assert_equal 1, told("lesson_charge_disputed").count
+      assert_equal now, recorded.reload.opened_at
+
+      first = wallet[:earnings].first
+      assert_equal [ "Disputed payment, Sarah Koh", -8000, nil ], first.values_at(:title, :amount_cents, :available_on)
+      assert_nil wallet[:owed_line]
+    end
+  end
+
+  test "a dispute that is won gives the amount back, and one taken further takes it again" do
+    with_payments do |fake|
+      payment = charged_payment
+      dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
+      recorded = dispute(fake, payment, "CHARGEBACK", "WON", at: now + 1.hour)
+      assert_not recorded.money_taken?
+      assert_equal [ -8000, 8000 ], recorded.coach_earnings.order(:earned_at).pluck(:amount_cents)
+      assert_equal "chargeback_returned", recorded.coach_earnings.order(:earned_at).last.source
+      assert_equal 148_600, available(at: now + 1.hour)
+      assert_equal 8000, told("lesson_dispute_returned").sole.data["amount_cents"]
+      assert_equal "Disputed payment returned, Sarah Koh", wallet(at: now + 1.hour)[:earnings].first[:title]
+
+      dispute(fake, payment, "PRE_ARBITRATION", "PENDING_CLOSURE", at: now + 2.hours)
+      assert_equal 140_600, available(at: now + 2.hours)
+      dispute(fake, payment, "PRE_ARBITRATION", "LOST", at: now + 3.hours)
+      assert_equal 140_600, available(at: now + 3.hours)
+      assert_equal 3, recorded.coach_earnings.count
+      assert_equal 2, told("lesson_charge_disputed").count
+    end
+  end
+
+  test "before a chargeback nothing is taken unless the dispute is given up; a dropped one gives it back" do
+    with_payments do |fake|
+      payment = charged_payment
+      dispute(fake, payment, "PRE_CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal 148_600, available
+      dispute(fake, payment, "PRE_CHARGEBACK", "ACCEPTED")
+      assert_equal 140_600, available
+      dispute(fake, payment, "PRE_CHARGEBACK", "REVERSED")
+      assert_equal 148_600, available
+    end
+  end
+
+  test "the amount is what is disputed, never more than was charged" do
+    with_payments do |fake|
+      payment = charged_payment
+      assert_equal 3000, dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE", amount_cents: 3000).amount_cents
+      assert_equal 145_600, available
+      # More than the charge, or not in Singapore dollars: the whole charge.
+      assert_equal 8000, dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE", amount_cents: 9500).amount_cents
+      assert_equal 140_600, available
+      assert_equal 8000, dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE", amount_cents: 5900, currency: "USD").amount_cents
+    end
+  end
+
+  test "a dispute of a payment HiCoach doesn't know is left alone" do
+    with_payments do |fake|
+      charged_payment
+      fake.dispute_becomes("dst_9", intent_id: "int_someone_elses", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+      assert_nil Payments::Chargeback.new("dst_9", now: now).call
+      assert_equal 0, CardDispute.count
+      assert_raises(Payments::Unavailable) { Payments::Chargeback.new("dst_unknown", now: now).call }
+    end
+  end
+
+  test "it is recovered from a withdrawal not yet paid, which says so" do
+    with_payments do |fake|
+      payment = charged_payment
+      asked = Coach::Withdraw.new(daniel, now: now).call
+      assert_equal [ 148_600, 0 ], [ asked.amount_cents, available ]
+
+      dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
+      asked.reload
+      assert_equal [ 140_600, 8000 ], [ asked.amount_cents, asked.reduced_cents ]
+      assert_equal 0, available
+      shown = wallet
+      assert_equal "To be paid on Sun 13 Dec, less S$80 for a disputed payment", shown[:withdrawals].first[:line]
+      assert_equal 140_600, shown.dig(:on_the_way, :amount_cents)
+      assert_nil shown[:owed_line]
+    end
+  end
+
+  test "with nothing left to recover it from the wallet goes below zero and withdrawals stop" do
+    with_payments do |fake|
+      payment = charged_payment
+      Coach::Withdraw.new(daniel, now: now).call.update!(status: "paid")
+      CoachEarning.create!(coach_profile: daniel, amount_cents: 5000, source: "package_upfront", earned_at: now)
+      small = Coach::Withdraw.new(daniel, now: now).call
+      assert_equal 5000, small.amount_cents
+
+      dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
+      # The S$50 withdrawal is used up and removed; S$30 is still owed.
+      assert_not Withdrawal.exists?(small.id)
+      assert_equal(-3000, available)
+      shown = wallet
+      assert_equal [ -3000, 0 ], [ shown[:available_cents], shown.dig(:withdraw, :amount_cents) ]
+      assert_equal "You owe S$30 for a disputed payment. It comes off your next earnings, and you can withdraw again once it's cleared.",
+                   shown[:owed_line]
+      assert_nil shown[:on_the_way]
+      error = assert_raises(Requests::Refused) { Coach::Withdraw.new(daniel, now: now).call }
+      assert_equal "nothing_to_withdraw", error.code
+
+      # The next earning makes it up.
+      CoachEarning.create!(coach_profile: daniel, amount_cents: 7628, source: "package_upfront", earned_at: now)
+      assert_equal 4628, available
+      assert_nil wallet[:owed_line]
+    end
+  end
+end

@@ -7,6 +7,8 @@
     "weather_step_minutes": 15,
     "reschedule_times_limit": null,
     "trips_start_from": null,
+    "trips_start_place_id": null,
+    "trips_start_address": null,
     "surcharge_tiers": [
       { "km": 5, "dollars": 30 },
       { "km": 10, "dollars": 40 }
@@ -77,7 +79,7 @@
     "travel": "Students can't book the 15 minutes after a lesson, so you have time to travel.",
     "weather_step": "If weather stops a lesson, time played rounds up to the next 15 minutes. Lessons already booked keep their choice.",
     "reschedule_times": "A student asking to move a lesson can offer as many times as they like.",
-    "surcharges": "Saved for when lesson places are picked from Google Maps. Until then no distance charge is added."
+    "surcharges": "Saved for when distance charges are added to prices. Until then no distance charge is added."
   },
   "response_time": null
 }
