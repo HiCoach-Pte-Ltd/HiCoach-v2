@@ -62,6 +62,14 @@ module Copy
     "class_text" => "Keep the title to 60 characters, the place to 120, the description to 600 and the prerequisite to 300.",
     # Joining a group class on its link page
     "class_closed" => "This class can't be joined any more.",
+    "class_started" => "This class has started or been cancelled, so it can't be changed now.",
+    "class_no_place" => "You don't have a place in this class.",
+    "class_scope" => "Choose just this class, or every week.",
+    # invalid_reason and reason_needed, for a group class the coach cancels
+    "class_reason" => "That isn't a reason a class can be cancelled for.",
+    "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
+    "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
+    "class_reason_needed" => "Type the reason, so your students and HiCoach know why.",
     "class_full" => "There aren't enough places left for everyone you added.",
     "class_who" => "Tick yourself, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",

@@ -704,7 +704,36 @@ Built next (8 Dec 2026), the link page where students join (`hicoach.app/g/CODE`
 - The first student to join takes the coach's time. From then the class blocks that time as a confirmed lesson does: a lesson link, booking or reschedule there is refused, a recurring class skips that week, and requests waiting for the time are declined.
 - If someone books the time before anyone has joined, the class closes: its page says the time has been taken and shows the coach's booking page, and the coach is told.
 - Once a class is full its page says so. Once it has started nobody can join.
-- Not built yet: a student leaving a class, the coach cancelling one, and a coach's holiday over a class.
+- A student leaving a class, the coach cancelling one, a coach's holiday over a class and the checks for too few students are under "Leaving and cancelling a class" below.
+
+Leaving and cancelling a class (8 Dec 2026):
+
+- Classes and lessons follow the same rules (Decided, Joshua, 8 Dec 2026: "classes and lessons follow the same rules"). A class keeps the cancellation window the coach had when it was made, as a lesson does (a weekly class keeps it for every week). A coach who cancels a class less than 24 hours before it gets a penalty point, as with a lesson. What follows says how each rule is applied to a class.
+
+- A student leaves (Decided, Joshua, 8 Dec 2026). A student with a place has "Cancel my place" on the class page (one button for each learner the account pays for). For a weekly class a pop-up asks "Do you want to cancel just this class, or the entire series?", with "Just this class" and "The entire series". Just this class gives up that week's place and keeps the place in every other week. The entire series gives up the place in every week still to come, and later weeks are made without the student. For a one-off class the pop-up asks only "Cancel your place in this class?". The coach is told who left and how full the class now is.
+  - A place can be cancelled any time before the class starts, and the student can join again while the class is open (Recommended).
+  - Nothing is charged for leaving until payments for classes are built. By the rule above, a student who leaves after the coach's cancellation window has closed will then be charged as for a late lesson cancellation; the amounts are on the "Still open" list below and are decided with payments.
+  - A one-off class that nobody is in any more stops holding the coach's time, as before its first student joined (Recommended).
+  - On the link page the pop-up is about the next class of a weekly class. Giving up one later week only comes with the student's own list of classes in the student app (Recommended).
+- The coach cancels a class (Recommended, 8 Dec 2026; Joshua has not answered this one yet). The class's screen in the app has "Cancel class". A week of a weekly class asks "Cancel which classes?", with "Just this class (Wed 16 Dec)" and "This and all later classes". The students in the classes cancelled are told once, nobody is charged, and the time is free again.
+  - "This and all later classes" ends the weekly class the day before that week: no later week is made or held. Earlier weeks still to come go ahead.
+  - A class can't be cancelled once it has started.
+  - The coach gives a reason, as for a lesson (Recommended, from "the same rules"): "Why are you cancelling?" with Weather or Other. Weather cancels one class only, and only from 2 hours before it starts. Other needs a typed reason, which the students and HiCoach see. "The student asked" isn't offered: a class has several students, and each can cancel their own place.
+  - Penalty point (Decided, Joshua, 8 Dec 2026). Cancelling for Other less than 24 hours before the class starts gives the coach 1 penalty point: one for the class, however many students are in it (Recommended). Weather gives none. The sheet says so before the coach confirms ("You get 1 penalty point, because the class is less than 24 hours away.").
+  - A class nobody is in is taken back with no reason and no penalty point, like a lesson link nobody has accepted (Recommended). It asks only "Cancel this class?".
+  - Until payments for classes are built, nobody is charged whatever the reason. Whether a weather cancellation then charges the students and gives the class back as credit, as it does for a lesson, is decided with payments.
+- The coach's holiday (Decided, Joshua, 8 Dec 2026: "The holiday trumps the classes"). Setting a holiday cancels every group class in its dates that hasn't started, one-off or a week of a weekly class. The students are told and nobody is charged. The review lists the classes before the coach confirms ("Classes to cancel"), and the button counts them ("Set holiday and cancel 2 lessons and 1 class"). A weekly class carries on after the holiday.
+  - Removing the holiday later, or changing its dates, doesn't bring a cancelled class back; the coach makes it again if they want it (Recommended).
+  - A holiday set less than 24 hours before a class that has a student in it gives the coach 1 penalty point for that class, as for a lesson (Decided, Joshua, 8 Dec 2026). The review says so on that class and shows the short-notice warning. A class nobody is in gives none (Recommended).
+- The checks for too few students (Decided, Joshua, 8 Dec 2026). A class with fewer students than it needs is cancelled: its students are told, the coach is told, and nobody is charged. A week of a weekly class is cancelled for that week only. There are two checks:
+  - The 8 pm check. At 8 pm every evening, Singapore time, each class that starts the next day is checked.
+  - One more check by the coach's cancellation policy (Decided, Joshua, 8 Dec 2026: "one more check to be done according to the coach's cancellation policy"). A class is checked again when its cancellation window closes, because until then a student can still leave for free and leave the class short. Example: with a 2-hour window, a class at 8:00 am is checked at 8 pm the night before and again at 6:00 am.
+  - The second check only happens when the window closes later than 8 pm the night before: a window of a few hours, or "the night before" at 9 pm or 10 pm (Recommended). With the default 24-hour window, or any window that has closed by 8 pm the night before, the 8 pm check is the only one: nobody can leave for free after it, so the class can't fall short without the student paying. The window is never checked before 8 pm the night before, so a class keeps until then to fill.
+  - After its last check a class runs with whoever is in it (Recommended).
+  - A class nobody is in at a check is cancelled too, even when it needs only 1 student (Recommended).
+  - A class made after a check has passed isn't given that check (Recommended).
+  - The class's screen and its link page say when a second check comes ("It is checked again 2 hours before it starts.").
+- A cancelled class's page says why: the coach cancelled it (with the coach's typed reason, or "for the weather"), the coach is away then, or fewer students than it needed were in it at one of the checks. For a weekly class the page moves on to the next week's class.
 
 Classes in Schedule and Home (Decided, Joshua, 8 Dec 2026):
 

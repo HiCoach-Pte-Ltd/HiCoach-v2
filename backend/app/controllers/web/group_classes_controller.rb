@@ -1,7 +1,7 @@
 module Web
   # A group class's link page, hicoach.app/g/CODE (spec, "Group classes"): the class and its prices,
-  # signing in, and joining; afterwards who has a place, or why it closed. A weekly class's link
-  # shows its next class to come.
+  # signing in, and joining; afterwards who has a place and a way to cancel it, or why it closed. A
+  # weekly class's link shows its next class to come.
   class GroupClassesController < BaseController
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
 
@@ -22,6 +22,18 @@ module Web
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:join_error] = e.message
+      redirect_to page_path
+    end
+
+    # POST /g/:code/leave {learner_id, scope}: scope this_class, or every_week for a weekly class.
+    def leave
+      return redirect_to(page_path) unless current_user
+
+      GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope], now: Time.current).call
+      flash[:left_notice] = params[:scope] == "every_week" ? "The entire series is cancelled." : "The place is cancelled."
+      redirect_to page_path
+    rescue Requests::Refused => e
+      flash[:leave_error] = e.message
       redirect_to page_path
     end
 

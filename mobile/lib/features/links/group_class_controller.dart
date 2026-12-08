@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/models/json_fields.dart';
+import '../home/home_controller.dart';
+import '../schedule/schedule_controller.dart';
 import 'group_class_models.dart';
 
 /// One group class of the coach, as its screen shows it. Dropped when the
@@ -22,5 +25,28 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
         .watch(apiClientProvider)
         .get('/api/v1/coach/group_classes/$id');
     return GroupClassDetails.fromJson(json);
+  }
+
+  /// Cancels the class: [scope] is one of its `cancelChoices` ("this_class",
+  /// or "all_later" for a week of a weekly class), [reason] one of that
+  /// choice's reasons (none when nobody is in the classes) and [note] the
+  /// coach's own words for Other. The screen then shows the class as
+  /// cancelled; answers the API's sentence saying who was told and any penalty
+  /// point ("Class cancelled. Marcus Tan has been told.").
+  Future<String> cancel(String scope, {String? reason, String? note}) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(
+          '/api/v1/coach/group_classes/$id/cancel',
+          body: {'scope': scope, 'reason': ?reason, 'note': ?note},
+        );
+    final details = GroupClassDetails.fromJson(json);
+    final said = jsonString(json, 'said');
+    state = AsyncData(details);
+    // The class leaves Schedule and Home.
+    ref
+      ..invalidate(scheduleProvider)
+      ..invalidate(homeControllerProvider);
+    return said;
   }
 }
