@@ -69,6 +69,17 @@ module Cancellations
       reason == "weather" && !free ? lesson_minutes : 0
     end
 
+    # The penalty point for a group class the coach cancels, a PenaltyPoint reason or nil. A class
+    # follows the lesson rules (spec, "Leaving and cancelling a class", 8 Dec 2026): one point for
+    # the class when it is less than 24 hours away, counted from set_at (now, or when the holiday was
+    # set), and the coach cancelled it for another reason than the weather or set a holiday over it.
+    # A class nobody is in gives none, as a lesson link nobody accepted gives none.
+    def self.class_penalty_reason(group_class, kind:, joined:, set_at:)
+      return if joined.zero?
+
+      penalty_reason(kind, group_class.starts_at - set_at < PENALTY_HOURS.hours)
+    end
+
     def self.penalty_reason(kind, within_24_hours)
       return unless within_24_hours
 
