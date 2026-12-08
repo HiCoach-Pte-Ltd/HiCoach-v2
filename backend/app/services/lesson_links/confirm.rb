@@ -1,6 +1,7 @@
 module LessonLinks
   # The student confirms a lesson link on its page (spec, "Payment links", "New students" and "Lesson
-  # links and Invite: answers of 7 Dec 2026"). Until payments are built (slice 4) nothing is paid.
+  # links and Invite: answers of 7 Dec 2026"). Nothing is paid yet: while payments are on, a lesson
+  # with a part to pay by card needs a saved card (card_needed); holds and charges are slice 4's next piece.
   #
   # - Only the account the link is for may confirm: the payer the coach picked, or for a new student
   #   whoever claims it first. Claiming fills in the learner: the student's own name, or for a link
@@ -29,13 +30,14 @@ module LessonLinks
     end
 
     # Result status :confirmed or :taken. Raises Requests::Refused (link_closed, link_other_account,
-    # link_name, link_place_needed, text_too_long).
+    # card_needed, link_name, link_place_needed, text_too_long).
     def call
       CoachLock.with(@coach) do
         @link.reload
         lesson = @link.first_lesson
         refuse("link_closed") unless Page.open?(@link, lesson, @now)
         refuse("link_other_account") unless Page.for_user?(@link, lesson, @user)
+        refuse("card_needed") if Page.card_needed?(lesson, @now) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
         read_inputs(lesson)
         next taken(lesson) unless free?(lesson)
 

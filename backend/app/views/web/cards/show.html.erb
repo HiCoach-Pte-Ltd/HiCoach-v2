@@ -1,0 +1,107 @@
+<% content_for :title, "Your card · HiCoach" %>
+
+<section class="web-card">
+  <h1 class="web-title">Your card</h1>
+
+  <% if current_user.nil? %>
+    <p class="web-intro">Lessons are paid by card. Sign in to add yours.</p>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/account/card" %>
+  <% else %>
+    <% if @card %>
+      <dl class="web-rows">
+        <div class="web-row"><dt>Card</dt><dd><%= @card.label %></dd></div>
+        <div class="web-row"><dt>Expires</dt><dd><%= @card.expiry_label %></dd></div>
+      </dl>
+      <% if @expired %>
+        <p class="web-error" role="alert">This card has expired. Add a new one to keep booking lessons.</p>
+      <% end %>
+    <% else %>
+      <p class="web-intro">Lessons are paid by card. Add yours once and it is used for every lesson you book.</p>
+    <% end %>
+
+    <p class="web-error" id="card-error" role="alert" hidden></p>
+    <div id="card-form" class="web-card-form" hidden></div>
+    <button type="button" class="web-button<%= " web-button-secondary" if @card && !@expired %>" id="card-start"
+            data-return="<%= @return_to %>"><%= @card ? "Use a different card" : "Add a card" %></button>
+    <p class="web-hint web-center">Nothing is taken when you add a card. Your card details go straight to Airwallex, the
+      payment company HiCoach uses. HiCoach never sees your card number.</p>
+
+    <% if @return_to %>
+      <p class="web-center web-card-back"><a href="<%= @return_to %>">Back to your booking</a></p>
+    <% end %>
+
+    <script>
+      (function () {
+        var button = document.getElementById("card-start");
+        var box = document.getElementById("card-form");
+        var error = document.getElementById("card-error");
+        if (!button || !window.fetch || !window.Promise) return;
+        var token = document.querySelector('meta[name="csrf-token"]');
+        var back = button.getAttribute("data-return") || "/account/card";
+        var sorry = "<%= j Copy.refusal("card_unavailable") %>";
+        var setup = null, finished = false;
+
+        function say(text) { error.textContent = text || ""; error.hidden = !text; }
+
+        function send(path, body) {
+          return fetch(path, { method: "POST", credentials: "same-origin",
+                               headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
+                                          "Content-Type": "application/json" },
+                               body: JSON.stringify(body || {}) })
+            .then(function (r) {
+              return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || sorry); return j; },
+                                   function () { throw new Error(sorry); });
+            });
+        }
+
+        // Airwallex's own script draws the card form, so the card number never touches HiCoach.
+        function loadForm() {
+          return new Promise(function (resolve, reject) {
+            if (window.AirwallexComponentsSDK) { resolve(); return; }
+            var script = document.createElement("script");
+            script.src = "https://static.airwallex.com/components/sdk/v1/index.js";
+            script.onload = resolve;
+            script.onerror = function () { reject(new Error(sorry)); };
+            document.head.appendChild(script);
+          });
+        }
+
+        // The form says the card is saved; HiCoach checks with Airwallex before believing it.
+        function done() {
+          if (finished) return;
+          finished = true;
+          send("/account/card", { intent_id: setup.intent_id })
+            .then(function () { window.location.assign(back); })
+            .catch(function (e) { finished = false; say(e.message); });
+        }
+
+        function failed(event) {
+          var detail = event && event.detail;
+          say((detail && detail.error && detail.error.message) || "That card couldn't be saved. Check the details and try again.");
+        }
+
+        button.addEventListener("click", function () {
+          button.disabled = true;
+          say("");
+          send("/account/card/setup")
+            .then(function (j) { setup = j; return loadForm(); })
+            .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
+            .then(function () {
+              return window.AirwallexComponentsSDK.createElement("dropIn", {
+                intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency, methods: ["card"],
+                payment_consent: { next_triggered_by: "merchant", merchant_trigger_reason: "unscheduled" }
+              });
+            })
+            .then(function (form) {
+              box.hidden = false;
+              button.hidden = true;
+              form.mount("card-form");
+              form.on("success", done);
+              form.on("error", failed);
+            })
+            .catch(function (e) { button.disabled = false; say((e && e.message) || sorry); });
+        });
+      })();
+    </script>
+  <% end %>
+</section>

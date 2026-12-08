@@ -96,7 +96,12 @@ the booking details page; when links close; the coach's public booking page addr
 editing a lesson's title, notes and place; who books the court. This is the first page a student
 sees, and the Airwallex trial uses it.
 
-### Slice 4: payments with Airwallex
+### Slice 4: payments with Airwallex (being built)
+
+Joshua said on 8 Dec 2026 to build it, with HiCoach as the coaches' business tool and payment
+facilitator (spec, "Payments: HiCoach as the coaches' business tool"). The plan is
+`docs/superpowers/plans/2026-12-08-slice-4-payments.md`; the trial of the money loop (step 3 above)
+happens piece by piece on the test site once the Airwallex test keys are stored.
 
 Saving a card with 3-D Secure; Apple Pay and Google Pay; the zero-amount card check at booking; the
 hold 6 days ahead; the charge at the lesson's end; failed holds, and a series ending after 3; the
@@ -188,10 +193,11 @@ check (spec, Cutover plan).
 
 | What | Needed for |
 | --- | --- |
-| Confirm Airwallex's prices (open decision 2) | Before the payments slice is planned |
-| Airwallex test keys, in the cloud environment's secrets | The Airwallex trial |
+| Confirm Airwallex's prices (open decision 2) | Before launch: HiCoach's fee is fixed, so the prices change what HiCoach keeps, not what is built |
+| Airwallex test keys, stored with the Cloud Shell block in `docs/deploy/staging.md`, step 7 | Trying cards on the test site (slice 4) |
+| Ask Airwallex what it needs from each coach when HiCoach is their payment facilitator (open decision 13) | Slice 4's wallet and payout pieces |
 | The Codemagic settings, Apple Developer changes and backend secrets in the handover's section 8 | Staging and the test build |
 | The one-time setup in `docs/deploy/staging.md` (Cloud Shell script, the coach site in Firebase, the DNS record for coach.hicoach.app, one GitHub variable) | Staging and coach.hicoach.app |
 | Start Google's verification for the Calendar permission | Slice 9, but it takes weeks |
-| Airwallex's written confirmation of the wallet setup, and the lawyer's review | Before launch |
+| Airwallex's written confirmation of the wallet setup, and the lawyer's review (open decision 14) | Before any real payment is taken |
 | Confirm the data retention draft with the accountant or lawyer | Slice 15 |
