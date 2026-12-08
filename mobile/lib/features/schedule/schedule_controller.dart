@@ -116,6 +116,8 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
         '${one ? 'a lesson' : 'lessons'} then.',
       );
     }
+    final endsLine = a.endsLine;
+    if (endsLine != null) parts.add(endsLine);
     if (a.declinedNames.isNotEmpty) {
       final one = a.declinedNames.length == 1;
       parts.add(
