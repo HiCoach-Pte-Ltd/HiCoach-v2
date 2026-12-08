@@ -19,6 +19,7 @@ import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/status_chip.dart';
 import '../home/home_controller.dart';
 import '../places/open_in_maps.dart';
+import '../rain/rain.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/schedule_models.dart' show RequestAnswer;
 import 'lesson_controller.dart';
@@ -298,7 +299,9 @@ class _Body extends ConsumerWidget {
               onOpenMap: mapsUrl == null
                   ? null
                   : () => openInMaps(ref, mapsUrl),
+              onAskAboutRain: () => askAboutRain(context, card),
             ),
+            if (card.rain != null) const RainCredit(),
             if (openWaiver != null)
               WaiveSection(
                 lessonId: details.card.id,
@@ -721,6 +724,7 @@ class _Facts extends StatelessWidget {
     required this.waiting,
     required this.onChangeWaiver,
     required this.onOpenMap,
+    required this.onAskAboutRain,
   });
 
   final LessonDetails details;
@@ -733,6 +737,10 @@ class _Facts extends StatelessWidget {
 
   /// Opens Google Maps at the place; null for a place that was only typed.
   final VoidCallback? onOpenMap;
+
+  /// Opens the chat with the student with the question about the court as a
+  /// draft; the row shows only when it has rained near the place.
+  final VoidCallback onAskAboutRain;
 
   /// "James cancelled at 8:30 am today".
   String _cancelledLine(CancellationInfo c) {
@@ -771,6 +779,8 @@ class _Facts extends StatelessWidget {
       null => null,
     };
     final place = card.locationName;
+    final rain = card.rain;
+    final rainCheck = rain?.check;
     // "Court 3 · You book the court".
     final placeLines = [?details.place.detail, ?booker];
     final payment = details.paymentLine;
@@ -800,6 +810,24 @@ class _Facts extends StatelessWidget {
             icon: Icons.map_outlined,
             title: 'Open in Google Maps',
             onTap: onOpenMap,
+          ),
+        if (rain?.line case final line?)
+          HcListRow(
+            icon: Icons.water_drop_outlined,
+            caption: 'Rain forecast',
+            title: line,
+          ),
+        if (rainCheck != null)
+          HcListRow(
+            icon: Icons.umbrella_outlined,
+            caption: 'Rain check',
+            title: rainCheck.line,
+          ),
+        if (rainCheck?.ask case final ask?)
+          HcListRow(
+            icon: Icons.chat_bubble_outline,
+            title: ask.label,
+            onTap: onAskAboutRain,
           ),
         if (cancellation != null)
           HcListRow(

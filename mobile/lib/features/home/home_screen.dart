@@ -20,6 +20,7 @@ import '../../core/widgets/pressable.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/lesson_card.dart';
+import '../rain/rain.dart';
 import '../schedule/requests_view.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/schedule_models.dart';
@@ -947,6 +948,10 @@ class _Today extends StatelessWidget {
     final nextIndex = items.indexWhere((i) => i.on && i.endsAt.isAfter(now));
     final count = lessonsAndClasses(lessons.length, groupClasses.length);
     final later = nextClass?.startsAt ?? nextLesson?.startsAt;
+    // A card below shows a forecast or a rain check: its sources are named.
+    final showsRain = items.isEmpty
+        ? nextClass == null && nextLesson?.rain != null
+        : lessons.any((l) => l.rain != null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -984,6 +989,7 @@ class _Today extends StatelessWidget {
               lesson: nextLesson,
               next: true,
               onTap: () => context.push(Routes.lesson(nextLesson.id)),
+              onAskAboutRain: () => askAboutRain(context, nextLesson),
             ),
         ] else if (items.isEmpty && !hoursSet)
           HcEmptyStateCard(
@@ -1009,6 +1015,7 @@ class _Today extends StatelessWidget {
                 lesson: lesson,
                 next: i == nextIndex,
                 onTap: () => context.push(Routes.lesson(lesson.id)),
+                onAskAboutRain: () => askAboutRain(context, lesson),
               )
             else if (item.groupClass case final groupClass?)
               HcClassCard(
@@ -1018,6 +1025,7 @@ class _Today extends StatelessWidget {
                 onTap: () => context.push(Routes.groupClass(groupClass.id)),
               ),
           ],
+        if (showsRain) const RainCredit(),
       ],
     );
   }

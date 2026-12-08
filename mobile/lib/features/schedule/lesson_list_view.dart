@@ -11,6 +11,7 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
+import '../rain/rain.dart';
 import 'schedule_controller.dart';
 import 'week_view.dart';
 
@@ -50,6 +51,7 @@ class LessonListView extends StatelessWidget {
         HcLessonCard(
           lesson: lesson,
           onTap: () => context.push(Routes.lesson(lesson.id)),
+          onAskAboutRain: () => askAboutRain(context, lesson),
         ),
       );
     }
@@ -79,6 +81,7 @@ class LessonListView extends StatelessWidget {
             )
         else
           ...children,
+        if (lessons.any((l) => l.rain != null)) const RainCredit(),
         if (state.moreFailed)
           Padding(
             padding: const EdgeInsets.only(top: HiCoachShape.space12),

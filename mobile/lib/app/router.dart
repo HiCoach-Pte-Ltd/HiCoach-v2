@@ -239,12 +239,15 @@ GoRouter buildRouter({
     GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
     GoRoute(
       path: '/messages/chat/:id',
-      builder: (_, state) => ChatScreen(id: state.pathParameters['id']!),
+      builder: (_, state) =>
+          ChatScreen(id: state.pathParameters['id']!, draft: _draft(state)),
     ),
     GoRoute(
       path: '/messages/lesson/:lessonId',
-      builder: (_, state) =>
-          ChatFromLessonScreen(lessonId: state.pathParameters['lessonId']!),
+      builder: (_, state) => ChatFromLessonScreen(
+        lessonId: state.pathParameters['lessonId']!,
+        draft: _draft(state),
+      ),
     ),
     GoRoute(
       path: Routes.lessonLink,
@@ -345,6 +348,13 @@ SeriesScope? _rescheduleScope(GoRouterState state) {
 }
 
 /// The tab named by `?tab=` (0 to 4), Home when it is missing or wrong.
+/// Words handed to a chat to start its message box with (the question about
+/// the court after rain). They travel beside the address, never in it.
+String? _draft(GoRouterState state) {
+  final extra = state.extra;
+  return extra is String && extra.isNotEmpty ? extra : null;
+}
+
 int _tabParam(GoRouterState state) {
   final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '');
   return tab != null && tab >= 0 && tab <= 4 ? tab : 0;
