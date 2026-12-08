@@ -59,7 +59,7 @@ otherwise.
 1. **What sizes can a package be?** The spec says "packages of 10 or 20 lessons" and that the coach
    "sets the hours". Recommended: a package is a number of hours of one sport. The coach picks 5,
    10 or 20 hours or types another number from 2 to 100, and the credit can be spent on lessons of
-   any length. Asked on 9 Dec 2026.
+   any length. Answered by Joshua on 9 Dec 2026: yes, as recommended.
 2. **How long does credit last when it doesn't come from a package?** For example the credit a
    student gets when weather cancels a lesson they paid for by card. Recommended: 52 weeks.
 3. **Whose lessons can a parent's credit pay for?** Recommended: any of that parent's children,
