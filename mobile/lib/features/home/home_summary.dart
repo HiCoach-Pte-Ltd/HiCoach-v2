@@ -23,6 +23,7 @@ class HomeSummary {
     required this.bestMonthCents,
     required this.students,
     required this.requestsWaiting,
+    required this.unreadMessages,
     required this.calendarConnected,
     required this.setup,
   });
@@ -70,6 +71,9 @@ class HomeSummary {
   /// server that doesn't send it yet): Home then draws no card.
   final HomeStudents? students;
   final int requestsWaiting;
+
+  /// Chat messages the coach hasn't read, for the Messages tab's badge.
+  final int unreadMessages;
   final bool calendarConnected;
 
   /// The set-up path; Home shows "Get set up" while it isn't complete.
@@ -109,6 +113,10 @@ class HomeSummary {
           ? null
           : HomeStudents.fromJson(_map(json, 'students')),
       requestsWaiting: _count(json, 'requests_waiting'),
+      // An answer from before chat was built has none.
+      unreadMessages: json['unread_messages'] == null
+          ? 0
+          : _count(json, 'unread_messages'),
       calendarConnected: _bool(json, 'calendar_connected'),
       setup: SetupProgress.fromJson(_map(json, 'setup')),
     );

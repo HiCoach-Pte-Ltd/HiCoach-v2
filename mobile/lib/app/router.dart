@@ -9,6 +9,9 @@ import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/auth/whatsapp_number_screen.dart';
+import '../features/chat/chat_screen.dart';
+import '../features/chat/messages_screen.dart';
+import '../features/chat/new_chat_screen.dart';
 import '../features/home/coming_later_screen.dart';
 import '../features/holiday/holiday_change_screens.dart';
 import '../features/holiday/holiday_dates_screen.dart';
@@ -74,6 +77,15 @@ abstract final class Routes {
   static const scheduleRequests = '/schedule?show=requests';
   static const students = '/students';
   static const messages = '/messages';
+
+  /// "New message": picking who to write to.
+  static const newChat = '/messages/new';
+
+  /// One chat.
+  static String chat(String id) => '/messages/chat/$id';
+
+  /// The chat with whoever pays for a lesson ("Message" on the lesson).
+  static String chatFromLesson(String lessonId) => '/messages/lesson/$lessonId';
   static const wallet = '/wallet';
 
   /// Set a holiday: pick the dates, review, done. Open each with `push`; "Back
@@ -218,9 +230,16 @@ GoRouter buildRouter({
       path: Routes.students,
       builder: (_, _) => const ComingLaterScreen(tabIndex: 2, name: 'Students'),
     ),
+    GoRoute(path: Routes.messages, builder: (_, _) => const MessagesScreen()),
+    GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
     GoRoute(
-      path: Routes.messages,
-      builder: (_, _) => const ComingLaterScreen(tabIndex: 3, name: 'Messages'),
+      path: '/messages/chat/:id',
+      builder: (_, state) => ChatScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/messages/lesson/:lessonId',
+      builder: (_, state) =>
+          ChatFromLessonScreen(lessonId: state.pathParameters['lessonId']!),
     ),
     GoRoute(
       path: Routes.lessonLink,

@@ -209,6 +209,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 | `month.best_month_cents` | The highest total earned (as `earned_cents`) in any earlier calendar month, `null` when no earlier month has earnings |
 | `students` | Home's "Your students" card, or `null` when there is nothing to show (the app then draws no card). `heading` ("Top by earnings in December"); `top`: up to 3 students, each `{name, earned_cents}`, by what reached the coach's wallet this calendar month (Singapore) from that student's lessons, after HiCoach's fee, the highest first and the same amount by name (money with no lesson, like a package paid upfront, is in nobody's total; a student whose month adds up to S$0 or less is left out); `lines`: sentences the coach can act on, shown as sent, `[]` when none apply. Today the only one is "3 students haven't booked in 30 days": students who have had a lesson with the coach and whose latest lesson, cancelled and declined ones aside, started more than 30 days ago, so nothing since and nothing booked ahead |
 | `requests_waiting` | Lessons waiting for the coach, plus series waiting for the coach, plus reschedule requests waiting |
+| `unread_messages` | Chat messages the coach hasn't read, for the Messages tab's number (the same as `GET /api/v1/coach/conversations/unread`) |
 | `calendar_connected` | The coach has connected a Google Calendar |
 | `setup` | The set-up path, as `GET /api/v1/coach/setup` answers it. While `complete` is false Home shows the "Get set up" card |
 

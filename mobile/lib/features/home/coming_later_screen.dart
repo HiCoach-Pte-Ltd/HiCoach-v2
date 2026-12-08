@@ -43,6 +43,7 @@ class ComingLaterScreen extends ConsumerWidget {
       bottomNavigationBar: HcTabBar(
         currentIndex: tabIndex,
         requestsWaiting: ref.watch(requestsWaitingProvider),
+        unreadMessages: ref.watch(unreadMessagesProvider),
         onSelected: (i) => context.go(Routes.forTab(i)),
       ),
     );

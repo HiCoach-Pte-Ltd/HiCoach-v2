@@ -107,6 +107,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       bottomNavigationBar: HcTabBar(
         currentIndex: HcTabBar.scheduleIndex,
         requestsWaiting: waiting,
+        unreadMessages: ref.watch(unreadMessagesProvider),
         onSelected: (i) => context.go(Routes.forTab(i)),
       ),
     );

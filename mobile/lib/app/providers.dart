@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_client.dart';
+import '../core/api/api_error.dart';
 import '../core/auth/session_controller.dart';
 import '../core/auth/social_sign_in.dart';
 import '../core/auth/token_store.dart';
@@ -67,4 +68,37 @@ class RequestsWaiting extends Notifier<int> {
   }
 
   void set(int count) => state = count;
+}
+
+/// How many chat messages the coach hasn't read, as the API last said (Home
+/// and the Messages tab carry it; reading a chat answers with the new number).
+/// Lives for the whole session so the Messages tab's badge is the same on
+/// every tab; the app never counts it.
+final unreadMessagesProvider = NotifierProvider<UnreadMessages, int>(
+  UnreadMessages.new,
+);
+
+class UnreadMessages extends Notifier<int> {
+  @override
+  int build() {
+    // A new sign-in starts from nothing.
+    ref.watch(sessionControllerProvider);
+    return 0;
+  }
+
+  void set(int count) => state = count;
+
+  /// Asks the API again: the app has come back to the front. A failure keeps
+  /// the last number.
+  Future<void> refresh() async {
+    try {
+      final answer = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/coach/conversations/unread');
+      final count = answer['unread'];
+      if (ref.mounted && count is int && count >= 0) state = count;
+    } on ApiError {
+      // Keep the last number.
+    }
+  }
 }

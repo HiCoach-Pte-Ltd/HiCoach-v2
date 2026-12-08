@@ -75,6 +75,7 @@
     "lines": []
   },
   "requests_waiting": 4,
+  "unread_messages": 0,
   "calendar_connected": true,
   "setup": {
     "done_count": 6,
