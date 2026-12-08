@@ -11,14 +11,15 @@ module LessonLinks
   #   (Requests::DeclineCompeting); a series link becomes an active series, as when a coach accepts a
   #   series request (Requests::AcceptSeries, from_link).
   # - If the time has been taken meanwhile (a confirmed lesson, a series' held week, a holiday, or
-  #   for a series link a weekly class at any of its weeks), the
+  #   for a series link a weekly class at its time with no room before it), the
   #   link closes as taken instead, and the coach is told (link_taken), as when they accept another
   #   booking for it.
   # - The student joins the coach's students; the coach is told (link_confirmed).
   class Confirm
     NAME_MAX = 80
 
-    Result = Data.define(:status, :skipped_dates)
+    # ending: a Series::Ending::Summary for a series link whose series has an end date, else nil.
+    Result = Data.define(:status, :skipped_dates, :ending)
 
     def initialize(link, user, now:, learner_name: nil, location_name: nil)
       @link = link
@@ -42,12 +43,12 @@ module LessonLinks
         next taken(lesson) unless free?(lesson)
 
         claim(lesson)
-        skipped = @link.recurring_series ? confirm_series : confirm_lesson(lesson.reload)
+        skipped, ending = @link.recurring_series ? confirm_series : [ confirm_lesson(lesson.reload), nil ]
         CoachStudent.find_or_create_by!(coach_profile: @coach, payer: @user, learner: lesson.reload.learner) do |pair|
           pair.joined_on = @now.in_time_zone.to_date
         end
         tell_coach(lesson)
-        Result.new(status: :confirmed, skipped_dates: skipped)
+        Result.new(status: :confirmed, skipped_dates: skipped, ending: ending)
       end
     end
 
@@ -66,11 +67,15 @@ module LessonLinks
       refuse("text_too_long") if @location_name.length > Form::PLACE_MAX
     end
 
-    # A series link is taken as well when a weekly class has come to have one of its weeks.
+    # A series link is taken as well when a weekly class has come to have its time with no room
+    # before it (one with room ends the series there: Requests::AcceptSeries).
     def free?(lesson)
       Requests::TimeCheck.refuse_unless_free!(@coach, lesson.starts_at, lesson.ends_at, except_lesson: lesson)
       series = @link.recurring_series
-      series.nil? || Series::Clash.weekly_class(@coach, Series::Occurrences.new(series), from: @now).nil?
+      return true unless series
+
+      stop = Series::Clash.stop_for_class(@coach, Series::Occurrences.new(series), from: @now)
+      stop.nil? || stop.ends_on.present?
     rescue Requests::Refused
       false
     end
@@ -80,7 +85,7 @@ module LessonLinks
       Notify.record(user: @coach.user, kind: "link_taken", lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             learner_name: lesson.learner.name })
-      Result.new(status: :taken, skipped_dates: [])
+      Result.new(status: :taken, skipped_dates: [], ending: nil)
     end
 
     # The lessons and series the link covers.
@@ -122,8 +127,10 @@ module LessonLinks
       []
     end
 
+    # [the dates skipped, the series' ending or nil]
     def confirm_series
-      Requests::AcceptSeries.new(@coach, @link.recurring_series, now: @now, from_link: true).call.skipped_dates
+      result = Requests::AcceptSeries.new(@coach, @link.recurring_series, now: @now, from_link: true).call
+      [ result.skipped_dates, result.ending ]
     end
 
     def tell_coach(lesson)

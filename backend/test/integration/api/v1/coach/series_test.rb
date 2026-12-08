@@ -17,6 +17,20 @@ class CoachSeriesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "Marcus Tan" ], 3, [ "2026-12-23" ] ], body.values_at("declined_names", "requests_waiting", "skipped_dates")
     assert_not_includes body["requests"].map { _1["id"] }, sarah_koh.id
     assert_equal [ "active", "declined" ], [ sarah_koh.reload.status, far.reload.status ]
+    assert_nil body["ends_line"]
+  end
+
+  test "POST accept says where the series stops when a weekly class starts later at its time" do
+    daniel = coach_profiles(:daniel)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    form = { starts_at: "2027-03-10T19:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre",
+             capacity: 2, min_students: 2, title: "Evening clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+    GroupClasses::Create.new(daniel, ActionController::Parameters.new(form), now: t("2026-12-12 08:45")).call
+
+    answer "/api/v1/coach/series/#{sarah_koh.id}/accept"
+    assert_response :ok
+    assert_equal "Sarah's weekly lesson runs from Wed 16 Dec to Wed 3 Mar, 12 lessons. It stops there because your weekly class "                  "Evening clinic has this time from Wed 10 Mar.", response.parsed_body["ends_line"]
+    assert_equal Date.new(2027, 3, 3), sarah_koh.reload.ends_on
   end
 
   test "POST decline on a series" do

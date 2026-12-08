@@ -2,8 +2,9 @@ class RecurringSeries < ApplicationRecord
   include CancellationWindow
 
   REPEATS = %w[weekly].freeze
-  # waiting_for_student: sent by the coach as a lesson link, not confirmed yet.
-  STATUSES = %w[waiting_for_coach waiting_for_student active declined cancelled].freeze
+  # waiting_for_student: sent by the coach as a lesson link, not confirmed yet. ended: its end date
+  # has passed and none of its lessons is still to come (Series::Extend).
+  STATUSES = %w[waiting_for_coach waiting_for_student active declined cancelled ended].freeze
 
   belongs_to :coach_profile
   belongs_to :sport
@@ -32,6 +33,9 @@ class RecurringSeries < ApplicationRecord
   validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
   validates :reserved_credit_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :court_booker, inclusion: { in: Lesson::COURT_BOOKERS }, allow_nil: true
+  # ends_on: the usual date of the last week, for a weekly lesson that stops where one of the coach's
+  # weekly group classes starts (spec, "Weekly classes", 8 Dec 2026); nil runs until it is cancelled.
+  validate :ends_on_or_after_first_week
 
   # The first lesson's usual date: starts_on, or the first of the series' weekday after it (a Singapore date).
   def first_usual_date
@@ -59,5 +63,11 @@ class RecurringSeries < ApplicationRecord
   # The coach answers a series request by its first lesson's deadline, the booking rule (Lesson.answer_by_for).
   def answer_by
     Lesson.answer_by_for(first_starts_at, asked_at: created_at)
+  end
+
+  private
+
+  def ends_on_or_after_first_week
+    errors.add(:ends_on, "can't be before the first lesson") if ends_on && starts_on && weekday && ends_on < first_usual_date
   end
 end

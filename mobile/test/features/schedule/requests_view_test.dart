@@ -21,6 +21,7 @@ ResponseBody answered(
   int waiting = 2,
   List<String> declinedNames = const [],
   List<String>? skippedDates,
+  String? endsLine,
 }) {
   final requests = example('coach_requests')['requests'] as List;
   return jsonReply(200, {
@@ -31,6 +32,7 @@ ResponseBody answered(
     'requests_waiting': waiting,
     'declined_names': declinedNames,
     'skipped_dates': ?skippedDates,
+    'ends_line': ?endsLine,
   });
 }
 
@@ -172,6 +174,21 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  testPhone('a weekly lesson that stops for a weekly class says so', (t) async {
+    const line =
+        "Sarah's weekly lesson runs from Wed 16 Dec to Wed 3 Mar, 12 lessons. "
+        'It stops there because your weekly class Evening clinic has this '
+        'time from Wed 10 Mar.';
+    final app = scheduleApp(
+      answerReply: (_) =>
+          answered({sarahSeries}, skippedDates: [], endsLine: line),
+    );
+    await openRequests(t, app);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Accept every Wed'));
+    await t.pumpAndSettle();
+    expect(find.text('Every Wed confirmed. $line'), findsOneWidget);
   });
 
   testPhone('Decline posts to the booking and says who is told', (t) async {

@@ -2,7 +2,8 @@ module Series
   # A series' weekly lessons, worked out rather than stored: the usual weekday and time from
   # starts_on; then the latest SeriesPeriod covering the usual date shifts it by its offset; then a
   # SeriesWeek (keyed by the usual start) skips that week or moves it to its own time. Works for
-  # waiting and active series, any number of weeks ahead.
+  # waiting and active series, any number of weeks ahead. A series with an end date (ends_on) has no
+  # week whose usual date is after it.
   class Occurrences
     # usual_starts_at: the week's usual start, which it is known by. status: normal (at the usual
     # time, or shifted by a period), moved or skipped (starts_at is then the time it would have had).
@@ -29,7 +30,7 @@ module Series
     def between(from_time, to_time)
       margin = max_shift_days + 1
       first = [ from_time.in_time_zone.to_date - margin, first_usual_date ].max
-      last = to_time.in_time_zone.to_date + margin
+      last = [ to_time.in_time_zone.to_date + margin, @series.ends_on ].compact.min
       return [] if first > last
 
       offset = (first - first_usual_date) % 7
@@ -59,7 +60,7 @@ module Series
     # The occurrence known by this usual start, or nil when it is not one of the series' weeks.
     def for_usual(usual_starts_at)
       date = usual_starts_at.in_time_zone.to_date
-      return if date < first_usual_date || (date - first_usual_date) % 7 != 0
+      return if date < first_usual_date || (date - first_usual_date) % 7 != 0 || (@series.ends_on && date > @series.ends_on)
 
       occurrence = occurrence_on(date)
       occurrence if occurrence.usual_starts_at == usual_starts_at

@@ -5,7 +5,8 @@ module LessonLinks
   #   message  "Hi Lisa, here's Chloe's next lesson with me: Wed 16 Dec, 8:00 am at Condo court, East
   #            Coast. Check the details and confirm here: hicoach.app/l/K7QM4-XP2RD"
   #            (a series: "Hi Lisa, here's Chloe's weekly lesson with me: Wednesdays at 8:00 am from
-  #            Wed 16 Dec, at Condo court, East Coast. ...")
+  #            Wed 16 Dec, at Condo court, East Coast. ..."; one that stops: "... Wednesdays at 8:00 am
+  #            from Wed 16 Dec to Wed 24 Feb, 11 lessons, at Condo court, East Coast. ...")
   module Share
     def self.call(link)
       lesson = link.first_lesson
@@ -28,9 +29,11 @@ module LessonLinks
     def self.when_and_where(link, lesson)
       starts_at = lesson.starts_at.in_time_zone
       place = lesson.location_name
-      if link.recurring_series
+      if (series = link.recurring_series)
+        ending = Series::Ending.summary(series, from: series.first_starts_at)
+        run = ending ? Copy.run(ending.first_at, ending.last_at, ending.lessons) : "from #{Copy.day(starts_at)}"
         "weekly lesson with me: #{Copy.weekday_plural(starts_at.to_date.cwday)} at #{Copy.time(starts_at)} " \
-          "from #{Copy.day(starts_at)}#{", at #{place}" if place}"
+          "#{run}#{", at #{place}" if place}"
       else
         "next lesson with me: #{Copy.day_time(starts_at)}#{" at #{place}" if place}"
       end
