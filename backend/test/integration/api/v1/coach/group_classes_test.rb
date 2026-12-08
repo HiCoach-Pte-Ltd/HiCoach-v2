@@ -181,11 +181,11 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     create_class(repeats: true)
     body = response.parsed_body["group_class"]
     assert_equal [ { "scope" => "this_class", "label" => "Just this class (Wed 16 Dec)", "reasons" => [] },
-                   { "scope" => "all_later", "label" => "This and all later classes", "reasons" => [] } ], body["cancel_choices"]
+                   { "scope" => "all_later", "label" => "This and all future classes", "reasons" => [] } ], body["cancel_choices"]
 
     at_sample_time { post "/api/v1/coach/group_classes/#{body['id']}/cancel", params: { scope: "all_later" }, headers: auth(:daniel), as: :json }
     assert_response :ok
-    assert_equal "This class and all later ones are cancelled.", response.parsed_body["said"]
+    assert_equal "This class and all future ones are cancelled.", response.parsed_body["said"]
     assert_equal "cancelled", GroupClassSeries.sole.status
     assert_equal [ "cancelled" ], GroupClass.distinct.pluck(:status)
   end

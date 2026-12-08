@@ -43,7 +43,7 @@ void main() {
       "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec.",
       'This lesson only',
       'From this lesson until…',
-      'This and all later lessons',
+      'This and all future lessons',
       'Go back',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
@@ -56,7 +56,7 @@ void main() {
       'Cancel which lessons?',
       "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec.",
       'This lesson only',
-      'This and all later lessons',
+      'This and all future lessons',
       'Go back',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
@@ -67,7 +67,7 @@ void main() {
   for (final (label, scope) in [
     ('This lesson only', SeriesScope.thisLesson),
     ('From this lesson until…', SeriesScope.until),
-    ('This and all later lessons', SeriesScope.allLater),
+    ('This and all future lessons', SeriesScope.allLater),
     ('Go back', null),
   ]) {
     testPhone('"$label" answers $scope and closes the sheet', (t) async {

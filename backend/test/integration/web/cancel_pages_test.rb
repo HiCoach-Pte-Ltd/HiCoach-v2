@@ -27,9 +27,9 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
       get "/home/lessons/#{dec_19.id}/cancel"
     end
     assert_response :ok
-    assert_includes response.body, "Do you want to cancel just this lesson, or this and all later lessons?"
+    assert_includes response.body, "Do you want to cancel just this lesson, or this and all future lessons?"
     assert_includes response.body, %(href="/home/lessons/#{dec_19.id}/cancel?scope=this_lesson">Just this lesson)
-    assert_includes response.body, %(href="/home/lessons/#{dec_19.id}/cancel?scope=all_later">This and all later lessons)
+    assert_includes response.body, %(href="/home/lessons/#{dec_19.id}/cancel?scope=all_later">This and all future lessons)
     assert_not_includes response.body, "Tell Daniel why"
   end
 
@@ -55,7 +55,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Free to cancel until"
   end
 
-  test "this and all later lessons lists each lesson with what it costs" do
+  test "this and all future lessons lists each lesson with what it costs" do
     at_sample_time do
       sign_in_as_lisa
       get "/home/lessons/#{today.id}/cancel", params: { scope: "all_later" }
@@ -82,7 +82,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Cancel lesson"
   end
 
-  test "cancelling this and all later lessons ends the weekly lesson" do
+  test "cancelling this and all future lessons ends the weekly lesson" do
     at_sample_time do
       sign_in_as_lisa
       post "/home/lessons/#{today.id}/cancel", params: { scope: "all_later" }

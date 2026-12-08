@@ -76,7 +76,7 @@ class CoachSeriesChangeApiTest < ActionDispatch::IntegrationTest
     assert_response :created
     r = response.parsed_body["reschedule"]
     assert_equal [ "2026-12-19" ], r["skipped_dates"]
-    assert_equal [ "This and all later lessons.", "Skipped: Sat 19 Dec." ], r["lines"].first(2)
+    assert_equal [ "This and all future lessons.", "Skipped: Sat 19 Dec." ], r["lines"].first(2)
   end
 
   test "POST refusals: a move outside the week, a bad week choice, a second change" do

@@ -1,7 +1,7 @@
 module Student
   # The page that asks before a student cancels, hicoach.app/home/lessons/<id>/cancel (spec,
   # "Student side, 8 Dec 2026", and the wording of the plan review, 7 Dec 2026): what cancelling
-  # costs, for this lesson or for this and all later lessons. Every sentence is written here; the
+  # costs, for this lesson or for this and all future lessons. Every sentence is written here; the
   # view shows it as given.
   class CancelPage
     Line = Data.define(:when_line, :cost_line, :charged)
@@ -25,11 +25,11 @@ module Student
     # A lesson of a weekly series first picks what to cancel.
     def ask_scope? = @scope.nil?
 
-    def scope_question = "Do you want to cancel just this lesson, or this and all later lessons?"
+    def scope_question = "Do you want to cancel just this lesson, or this and all future lessons?"
 
     # [scope, label] for the two buttons.
     def scope_choices
-      [ [ "this_lesson", "Just this lesson" ], [ "all_later", "This and all later lessons" ] ]
+      [ [ "this_lesson", "Just this lesson" ], [ "all_later", "This and all future lessons" ] ]
     end
 
     def all_later? = @scope == "all_later"
@@ -46,7 +46,7 @@ module Student
       [ "Your #{weekly_time} lessons with #{coach_first_name} stop, and #{coach_first_name} can give the time to someone else." ]
     end
 
-    # For this and all later lessons: each lesson with what it costs.
+    # For this and all future lessons: each lesson with what it costs.
     def lines
       return [] unless all_later?
 

@@ -362,7 +362,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Cancel which lessons?'), findsOneWidget);
     expect(find.text('From this lesson until…'), findsNothing);
-    await t.tap(find.text('This and all later lessons'));
+    await t.tap(find.text('This and all future lessons'));
     await t.pumpAndSettle();
     expect(find.text('Why are you cancelling?'), findsOneWidget);
     // Weather cancels one lesson, never a series.

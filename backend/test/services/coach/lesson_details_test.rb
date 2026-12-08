@@ -229,7 +229,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "a change to all later lessons" do
     RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
                               new_ends_at: t("2026-12-13 10:00"), scope: "all_later")
-    assert_equal "This and all later lessons.", details(:chloe_today).dig(:reschedule, :lines).first
+    assert_equal "This and all future lessons.", details(:chloe_today).dig(:reschedule, :lines).first
   end
 
   test "the latest request is shown, whatever its status" do

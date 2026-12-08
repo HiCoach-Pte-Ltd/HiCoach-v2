@@ -1,5 +1,5 @@
 module Cancellations
-  # The cancel sheet's outcome sentences for "This and all later lessons" of a series: the lessons
+  # The cancel sheet's outcome sentences for "This and all future lessons" of a series: the lessons
   # cancelled, what the payer is charged or gets back summed over them, the penalty points and the
   # calendar line. Same rules and sentence shapes as OutcomeLines (one lesson); the summed wording is
   # the slice 2 plan's ("3 lessons are cancelled. Lisa isn't charged; 3 h of credit goes back to Lisa's
