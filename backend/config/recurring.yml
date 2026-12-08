@@ -18,6 +18,10 @@ development:
     class: ExtendSeriesJob
     queue: default
     schedule: "17 3 * * * Asia/Singapore"
+  extend_weekly_classes:
+    class: ExtendWeeklyClassesJob
+    queue: default
+    schedule: "23 3 * * * Asia/Singapore"
   lapse_requests:
     class: LapseRequestsJob
     queue: default
@@ -32,6 +36,10 @@ production:
     class: ExtendSeriesJob
     queue: default
     schedule: "17 3 * * * Asia/Singapore"
+  extend_weekly_classes:
+    class: ExtendWeeklyClassesJob
+    queue: default
+    schedule: "23 3 * * * Asia/Singapore"
   lapse_requests:
     class: LapseRequestsJob
     queue: default

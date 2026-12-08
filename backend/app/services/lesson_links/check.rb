@@ -5,7 +5,8 @@ module LessonLinks
   # Google Calendar, only warns: the coach is choosing. Other links and requests waiting for the time
   # don't count: whoever confirms first gets it. For a series, its first 4 weeks are checked: the
   # first must be free, a later week another series holds stops it, and a later week that is taken or
-  # on holiday is skipped (said in the warnings).
+  # on holiday is skipped (said in the warnings). A weekly class at any of its weeks stops it too
+  # (held_by_class), and stops a second weekly class the same way.
   class Check
     WEEKS_CHECKED = Series::Extend::AHEAD_DAYS / 7
 
@@ -13,9 +14,11 @@ module LessonLinks
       new(Form.new(coach_profile, params, now: now, time_only: true)).call
     end
 
-    def initialize(form)
+    # until_date: a weekly class's end date, when it has one: weeks after it aren't checked.
+    def initialize(form, until_date: nil)
       @form = form
       @coach = form.coach
+      @until_date = until_date
     end
 
     # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line:, hourly_rate_cents:,
@@ -36,12 +39,16 @@ module LessonLinks
 
     def weeks
       count = @form.repeats ? WEEKS_CHECKED : 1
-      Array.new(count) { |i| @form.starts_at + (7 * i).days }
+      all = Array.new(count) { |i| @form.starts_at + (7 * i).days }
+      @until_date ? all.select { _1.in_time_zone.to_date <= @until_date } : all
     end
 
     private
 
     def refusal_or_skipped_weeks(warnings)
+      class_series = weekly_class if @form.repeats
+      return { code: "held_by_class", message: Copy.held_by_class(class_series) } if class_series
+
       weeks.each_with_index do |starts_at, i|
         Requests::TimeCheck.refuse_unless_free!(@coach, starts_at, starts_at + @form.duration_minutes.minutes)
       rescue Requests::Refused => e
@@ -50,6 +57,19 @@ module LessonLinks
         warnings << "#{Copy.day(starts_at)} is taken, so that week is skipped."
       end
       nil
+    end
+
+    # The coach's weekly class that has a class at one of this weekly lesson's or class's weeks, or
+    # nil: nothing weekly can be set where a weekly class is (spec, "Weekly classes", 8 Dec 2026).
+    # Checked far enough to meet a class that hasn't started yet, or to the end date.
+    def weekly_class
+      checker = GroupClasses::WeeklyHolds.checker(@coach)
+      return unless checker.any?
+
+      first_on = @form.starts_at.in_time_zone.to_date
+      last_on = [ checker.check_until(first_on), @until_date ].compact.min
+      starts = (first_on..last_on).step(7).map { @form.starts_at + (_1 - first_on).to_i.days }
+      checker.class_at_any(starts, @form.duration_minutes.minutes)
     end
 
     def free?(starts_at)

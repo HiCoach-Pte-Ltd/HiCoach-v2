@@ -265,6 +265,18 @@ void main() {
       handle.dispose();
     });
 
+    testPhone('an empty weekly class holds its time, so it does not wait', (
+      t,
+    ) async {
+      final schedule = example('coach_schedule')
+        ..['group_classes'] = [classCard(joined: 0, weekly: true)];
+      await openSchedule(t, scheduleApp(schedule: schedule));
+      await t.tap(find.text('Day'));
+      await t.pumpAndSettle();
+      expect(find.text('Weekly class · 0 of 4 joined'), findsOneWidget);
+      expect(find.byIcon(Icons.groups_outlined), findsOneWidget);
+    });
+
     testPhone('a day with only a class is not a free day', (t) async {
       final handle = t.ensureSemantics();
       final schedule = example('coach_schedule')

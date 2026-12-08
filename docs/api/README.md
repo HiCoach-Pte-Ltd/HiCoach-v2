@@ -32,6 +32,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint but `POST /coach/profile`); a coach sport that isn't the signed-in coach's; a lesson, series or reschedule request that is not the signed-in coach's (including the coach's own reschedule proposal, which the student answers), or an id that is no lesson, series or request |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
 | 409 | `held_by_series` | Accepting: an active series holds the time in that week, beyond its created lessons (for a series request, when the other series holds the time for good; weeks it holds only for a while are skipped instead, see the series endpoint; for a series change, in any later week it covers, and then nothing changes and the request keeps waiting). The message names the series: "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first." |
+| 409 | `held_by_class` | A weekly group class has the time in a week still to come, so nothing else weekly can be set there: accepting a series request, checking or sending a series lesson link, checking or making a second weekly class, and accepting a series change whose new time meets the class in any later week it covers (then nothing changes and the request keeps waiting). It is checked far enough ahead to meet a class that hasn't started yet; a class that has ended holds nothing. The message names the class: "Your weekly class Beginners' clinic has this time every Wednesday. Another weekly lesson or class can't take it." One lesson or one-off class at a week of the class gets `time_taken` |
 | 409 | `not_waiting` | Accepting or declining: the request isn't waiting for the coach any more (answered, declined, lapsed; for a booking, its lesson is no longer open; for a reschedule, its lesson isn't confirmed; for a series change, its series has ended, and the change lapses). A second call gets this and changes nothing |
 | 409 | `on_holiday` | Accepting: the time is in one of the coach's holidays (whole Singapore days) |
 | 409 | `time_taken` | Accepting: a confirmed lesson shares at least a minute with the time. A lesson link waiting for the student does not refuse it: the link closes instead |
@@ -84,6 +85,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
 | 422 | `link_rate` | A lesson link (and its check): `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) |
 | 422 | `class_place` | A group class: `location_name` is empty |
+| 422 | `class_ends_on` | A weekly group class: `ends_on` is not a date, or is before the first class |
 | 422 | `class_capacity` | A group class: `capacity` (or, when it isn't sent, the largest size in `rates`) isn't a whole number from 2 to 30 |
 | 422 | `class_minimum` | A group class: `min_students` isn't a whole number from 1 to `capacity` |
 | 422 | `class_rates` | A group class: `rates` is empty, has a row whose `students` isn't 1 to 30 or whose `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000), has a size twice, or has no rate for one of the sizes from `min_students` to `capacity` |
@@ -288,11 +290,12 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
   "location_name": "Kallang Tennis Centre",
   "capacity": 4,
   "joined": 2,
-  "joined_line": "2 of 4 joined"
+  "joined_line": "2 of 4 joined",
+  "weekly": false
 }
 ```
 
-`title` is the class's own, or "Tennis group class". With `joined` 0 the class does not hold the coach's time yet (other students can still book it), so the app draws it as waiting. Listed: open classes still to start, and open classes with a student in. A class that started with nobody in it, that lost its time to another booking, or that was cancelled is not listed. `id` opens `GET /api/v1/coach/group_classes/:id`.
+`title` is the class's own, or "Tennis group class". `weekly` is true for one week of a weekly class. With `joined` 0 a one-off class does not hold the coach's time yet (other students can still book it), so the app draws it as waiting; a weekly class holds its time every week from the day it is made, whoever has joined. Listed: open classes still to start, and open classes with a student in. A class that started with nobody in it, that lost its time to another booking, or that was cancelled is not listed. `id` opens `GET /api/v1/coach/group_classes/:id`.
 
 ### GET /api/v1/coach/schedule
 
@@ -351,12 +354,12 @@ The coach answers a booking (a `booking` request; `:id` is its `id`). No body. S
 The coach answers a student's reschedule request (a `reschedule` request; `:id` is its `id`), for one lesson or a series change (`scope` `until` or `all_later`). No body, except when accepting a request that offers several times: `{"starts_at": "2026-12-16T07:00:00+08:00"}`, the time picked. Without it, or with a time the request doesn't offer, `422 pick_a_time`; a time that can't be picked any more, `409 time_not_free` (the others still can). Same errors and answer as the bookings above; `404 not_found` also for a request the coach made (the student answers those). `409 not_waiting` also when the lesson is not confirmed. The deadline is the booking rule on the new time (for a series change, the new time of its first lesson; for several times, the latest of them), and never after the lesson's current start.
 
 - Accept: the lesson moves to the new time (`original_starts_at` keeps where it was first booked); for a lesson of a series, that week moves and the series holds the new time for it. Requests waiting for the new time are declined as above. The student is told.
-- Accept a series change: as `POST /api/v1/coach/lessons/:id/reschedule_requests` describes for the student's answer; the first new time is checked as above, and `409 held_by_series` when another series has come to hold a later week's new time (nothing changes).
+- Accept a series change: as `POST /api/v1/coach/lessons/:id/reschedule_requests` describes for the student's answer; the first new time is checked as above, and `409 held_by_series` when another series has come to hold a later week's new time, or `409 held_by_class` when a weekly group class has come to have one (nothing changes).
 - Decline: the lesson stays where it is. The student is told.
 
 ### POST /api/v1/coach/series/:id/accept, POST /api/v1/coach/series/:id/decline
 
-The coach answers a series request (a `series` request; `:id` is its `id`) once, for every week. No body. Same errors as above, `404 not_found` for a series that is not the signed-in coach's (or an id that is no series), and `409` `not_waiting`, `too_late`, and for accepting `held_by_series` (see Errors). The deadline is the booking rule on the series' first lesson.
+The coach answers a series request (a `series` request; `:id` is its `id`) once, for every week. No body. Same errors as above, `404 not_found` for a series that is not the signed-in coach's (or an id that is no series), and `409` `not_waiting`, `too_late`, and for accepting `held_by_series` and `held_by_class` (see Errors). The deadline is the booking rule on the series' first lesson.
 
 - Accept: the series is active and holds its weekly time in every future week; its lessons for the next 4 weeks are created at once, `confirmed`. A week whose time a confirmed lesson already takes (in any week ahead) is skipped, not refused: it is not charged, the student is told and can pick another time for it, and its usual date is in `skipped_dates`. A week whose time another active series holds only for a while, because that series was moved onto it for a period or for one week (a move the other side has accepted; one still waiting holds nothing), is skipped the same way and listed in `skipped_dates` (decided 7 Dec 2026). A week in a holiday is skipped too, but is not listed. A lesson link waiting for the student never skips a week. Every other request waiting for a time that shares at least a minute with a week that still happens (not skipped, for any reason) is declined as for a booking (other bookings, other series requests with any week at that time, reschedule requests to that time, and lesson links, which close), and named in `declined_names`; one in a skipped week (a holiday) stays open. Refused only when another active series holds the time for good: the two weekly times still meet once every series is back in its weekly pattern. The student is told (notification `series_accepted`, with the first week that happens and `skipped_dates`).
 - Decline: the series is `declined` (no lessons are made) and the student is told, with the first time they wanted.
@@ -432,7 +435,7 @@ A series change (`scope` `until` or `all_later`, decided 6 Dec 2026) changes thi
 - The days are those within 6 days of this lesson's usual date (and from today to 33 days ahead), as a change moves each week by less than a week: the page starts at `from` (default the first of them) and stops at the last, so it can be shorter than seven days. Any other `from` is `422 invalid_date`.
 - `409 reschedule_waiting` ("A change to Chloe's series is already waiting for an answer.") while a series change waits on any lesson of the series.
 - A free slot whose new time another active series holds in a later week the change covers (beyond its created lessons) reads `series`, named, and can't be sent.
-- Every slot has `taken_weeks` (`[]` unless free): the later weeks whose new time is taken (by a confirmed lesson, a lesson link, a holiday or Google Calendar busy time), `{"date": "2026-12-19", "line": "Sun 20 Dec is taken"}`, `date` being the week's usual date and the line naming the date at the new time. They don't stop the change: each is skipped unless another time is picked for it (`week_options`). For `all_later` the weeks are checked up to the last thing in the coach's diary or the series' last created lesson. For `until`, the series' first week after `until_on` (which keeps its time) takes the new time too.
+- Every slot has `taken_weeks` (`[]` unless free): the later weeks whose new time is taken (by a confirmed lesson, a lesson link, a group class with a student in it, a holiday or Google Calendar busy time), `{"date": "2026-12-19", "line": "Sun 20 Dec is taken"}`, `date` being the week's usual date and the line naming the date at the new time. They don't stop the change: each is skipped unless another time is picked for it (`week_options`). A slot whose new time a weekly group class has in any later week the change covers is not offered at all: it is a `lesson` slot named after the class. For `all_later` the weeks are checked up to the last thing in the coach's diary or the series' last created lesson. For `until`, the series' first week after `until_on` (which keeps its time) takes the new time too.
 - Every slot has `scope_line`: for `all_later`, on a free slot, "From Sat 12 Dec, every Sun at 9:00 am." (the line to show once that slot is chosen); else `null`.
 
 ### GET /api/v1/coach/lessons/:id/week_options
@@ -554,7 +557,7 @@ The coach's students, for New lesson's student picker. Query: `query` (optional;
 
 What New lesson shows about a time before the link is sent; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes`, `repeats` (`true` for a weekly series), `sport_id` (only when the coach teaches more than one sport) and `hourly_rate_cents` (only for a rate the coach sets for this link). Errors: `422 link_time`, `422 link_length`, `422 link_sport`, `422 link_rate`.
 
-`200` `{"refusal", "warnings", "price", "price_line", "hourly_rate_cents", "usual_hourly_rate_cents"}`. `refusal` is `null`, or `{"code", "message"}` when the link can't be sent for this time: `time_taken` (a confirmed lesson), `held_by_series` or `on_holiday`, as Errors. Other links and requests waiting for the time don't stop it: whoever confirms first gets it. `warnings` don't stop it: "Outside your weekly hours.", "Your Google Calendar is busy then." and, for a series, one line per later week of its first 4 that is taken or on holiday, "Thu 24 Dec is taken, so that week is skipped." `price` is the lesson's price at `hourly_rate_cents` ("S$80"), `price_line` "No travel fee for this place." (travel fees come with the place slice). `hourly_rate_cents` is the rate sent, or the coach's rate for the sport, `usual_hourly_rate_cents` (New lesson's rate box starts with it).
+`200` `{"refusal", "warnings", "price", "price_line", "hourly_rate_cents", "usual_hourly_rate_cents"}`. `refusal` is `null`, or `{"code", "message"}` when the link can't be sent for this time: `time_taken` (a confirmed lesson), `held_by_series`, `on_holiday` or, for a series, `held_by_class`, as Errors. Other links and requests waiting for the time don't stop it: whoever confirms first gets it. `warnings` don't stop it: "Outside your weekly hours.", "Your Google Calendar is busy then." and, for a series, one line per later week of its first 4 that is taken or on holiday, "Thu 24 Dec is taken, so that week is skipped." `price` is the lesson's price at `hourly_rate_cents` ("S$80"), `price_line` "No travel fee for this place." (travel fees come with the place slice). `hourly_rate_cents` is the rate sent, or the coach's rate for the sport, `usual_hourly_rate_cents` (New lesson's rate box starts with it).
 
 ### POST /api/v1/coach/lesson_links
 
@@ -577,7 +580,7 @@ The coach sends a lesson, or a weekly series, as a link the student confirms (sp
 }
 ```
 
-`student` is a pair from `GET /api/v1/coach/students`, or `{"new": true, "for_child": false}` for someone not on HiCoach yet (the lesson's learner is "New student" until they confirm). `place_chosen_by` `student` leaves the place to the student (`location_name` is then ignored). `title`, the notes and `sport_id` are optional. `hourly_rate_cents` is optional: a rate for this link only, from 104 to 100000 like a sport's rate (`422 link_rate`); without it the link uses the coach's rate for the sport. The lesson, or the series and its lessons, keep the link's rate, and a later change to the coach's rate doesn't touch a link already sent. Errors: the 422 `link_*` codes and `text_too_long`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday` for the time (as the check).
+`student` is a pair from `GET /api/v1/coach/students`, or `{"new": true, "for_child": false}` for someone not on HiCoach yet (the lesson's learner is "New student" until they confirm). `place_chosen_by` `student` leaves the place to the student (`location_name` is then ignored). `title`, the notes and `sport_id` are optional. `hourly_rate_cents` is optional: a rate for this link only, from 104 to 100000 like a sport's rate (`422 link_rate`); without it the link uses the coach's rate for the sport. The lesson, or the series and its lessons, keep the link's rate, and a later change to the coach's rate doesn't touch a link already sent. Errors: the 422 `link_*` codes and `text_too_long`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday`, `409 held_by_class` for the time (as the check).
 
 The lesson waits for the student (`waiting_for_student`); it shows on the Schedule, Home and the lists, but doesn't hold the time. A series makes a `waiting_for_student` series and lessons for its first 4 free weeks. Answer `201`:
 
@@ -615,9 +618,9 @@ What a new class starts with. Query: `sport_id` (only when the coach teaches mor
 
 ### GET /api/v1/coach/group_classes/check
 
-What the class form shows about a time; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes` and `sport_id` (only when the coach teaches more than one sport). A class starts on the hour or half hour and runs 30 minutes to 3 hours, as a lesson link. Errors: `422 link_time`, `422 link_length`, `422 link_sport`.
+What the class form shows about a time; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes`, `sport_id` (only when the coach teaches more than one sport), and for a weekly class `repeats=true` and, when it has one, `ends_on` (as the POST below). A class starts on the hour or half hour and runs 30 minutes to 3 hours, as a lesson link. Errors: `422 link_time`, `422 link_length`, `422 link_sport`, `422 class_ends_on`.
 
-`200` `{"refusal", "warnings"}`, as `GET /api/v1/coach/lesson_links/check`: `refusal` is `null`, or `{"code", "message"}` when a class can't be made for this time (`time_taken`, `held_by_series`, `on_holiday`); `warnings` don't stop it ("Outside your weekly hours.", "Your Google Calendar is busy then.").
+`200` `{"refusal", "warnings"}`, as `GET /api/v1/coach/lesson_links/check`: `refusal` is `null`, or `{"code", "message"}` when a class can't be made for this time (`time_taken`, `held_by_series`, `on_holiday`, and for a weekly class `held_by_class` when another weekly class has the time in any week); `warnings` don't stop it ("Outside your weekly hours.", "Your Google Calendar is busy then."). For a weekly class the first 4 weeks are checked, as for a series link: the first must be free, and a later week that is taken or on holiday only warns ("Wed 23 Dec is taken, so that week is skipped.").
 
 ### POST /api/v1/coach/group_classes
 
@@ -643,7 +646,7 @@ The coach makes a class. Body:
 }
 ```
 
-`capacity` is how many students the class takes, 2 to 30 (optional: the largest size in `rates` when not sent). `min_students` is the fewest it needs (optional, 1 when not sent): with fewer by 8 pm the night before, the class is cancelled and nobody is charged (that check comes with a later piece). `rates` needs a rate for every size from `min_students` to `capacity`; a rate for a size outside those is kept and not used. `sport_id`, `title`, `description` and `prerequisite` are optional. Errors: the 422 `class_*` codes, `link_time`, `link_length` and `link_sport`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday` for the time (as the check).
+`repeats: true` makes it a weekly class (below); `ends_on` (`"2027-03-31"`, optional, only read with `repeats`) is the date it stops, on or after the first class (`422 class_ends_on`). `capacity` is how many students the class takes, 2 to 30 (optional: the largest size in `rates` when not sent). `min_students` is the fewest it needs (optional, 1 when not sent): with fewer by 8 pm the night before, the class is cancelled and nobody is charged (that check comes with a later piece). `rates` needs a rate for every size from `min_students` to `capacity`; a rate for a size outside those is kept and not used. `sport_id`, `title`, `description` and `prerequisite` are optional. Errors: the 422 `class_*` codes, `link_time`, `link_length` and `link_sport`, and `409 time_taken`, `409 held_by_series`, `409 on_holiday`, `409 held_by_class` for the time (as the check).
 
 `201` `{"group_class": {...}}`, [examples/coach_group_class.json](examples/coach_group_class.json):
 
@@ -651,14 +654,17 @@ The coach makes a class. Body:
 |---|---|
 | `title` | The class's title, or "Tennis group class" |
 | `status` | `open`, `taken` (its time was booked before anyone joined) or `cancelled` |
+| `repeats_line` | For a week of a weekly class, "Every Wednesday", or "Every Wednesday until Wed 31 Mar 2027" when it has an end date. `null` for a one-off class |
 | `joined`, `joined_line` | How many students have joined: 0, "0 of 4 joined" |
-| `lines` | What the coach should know while the class fills: "Other students can still book this time until the first student joins." (until one has) and, when `min_students` is over 1, "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is charged." |
+| `lines` | What the coach should know while the class fills: "Other students can still book this time until the first student joins." (until one has) and, when `min_students` is over 1, "Needs at least 2 students. If fewer have joined by 8 pm the night before, the class is cancelled and nobody is charged." For a weekly class: "This time is held for the class every week, so nobody else can book it." and, when `min_students` is over 1, "Needs at least 2 students each week. A week with fewer by 8 pm the night before is cancelled, and nobody is charged for it." |
 | `rates` | What each student pays by class size, for the sizes the class can run at (`min_students` to `capacity`), one row per size: `students`, `label` ("2 students"), `hourly_rate_cents`, `hourly_rate` ("S$55"), and one student's price for a class of this length, `price_cents` and `price` ("S$82.50") |
 | `link` | How to share it, as a lesson link: `url`, `shown`, `code`, `heading` ("Beginners' clinic with Daniel Reyes") and `message`, ready for WhatsApp |
 
 ### GET /api/v1/coach/group_classes, GET /api/v1/coach/group_classes/:id
 
 The coach's classes that haven't ended, soonest first: `200` `{"group_classes": [...]}`, each as above. One class: `200` `{"group_class": {...}}`; `404 not_found` for another coach's class or an id that is no class.
+
+**Weekly classes.** A class made with `repeats: true` runs at the same time every week from its first date, until the coach stops it or its `ends_on`. Each week is a class of its own (its own `id`, `starts_at`, `joined`), made 4 weeks ahead by a daily job; the POST answers the first week's class, and the list has one entry per week made. All weeks share one link (`link` is the same in each): a student who joins through it has a place in every week's class. The class holds the coach's time every week from the day it is made, with or without students, in the weeks made and in every later week: `time_taken` for anything else at that time, and the slot shows as taken in the reschedule picker. A later week whose time is already taken when its class would be made (a confirmed lesson, another class, a holiday) is skipped: it has no class and holds nothing. When the class is made, every request waiting for the time of one of its first weeks is declined and a lesson link there closes, as when a lesson is confirmed.
 
 ### GET /api/v1/coach/booking_page, PATCH /api/v1/coach/booking_page
 

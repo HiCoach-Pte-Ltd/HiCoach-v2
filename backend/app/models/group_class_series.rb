@@ -1,0 +1,61 @@
+# A weekly group class (spec, "Weekly classes", 8 Dec 2026): it runs at the same time every week
+# from starts_on until the coach stops it, or until ends_on when the coach set an end date. It has
+# the one link students join through, and what every week's class is made from. Each week is a
+# GroupClass row, made 4 weeks ahead (GroupClasses::ExtendWeekly); a week past weeks_created_until
+# has no row yet and holds its time all the same (GroupClasses::WeeklyHolds). A student who joins
+# is a member, with a place in every week's class.
+class GroupClassSeries < ApplicationRecord
+  include LinkCode
+
+  # active: running. ended: its end date has passed.
+  STATUSES = %w[active ended].freeze
+
+  belongs_to :coach_profile
+  belongs_to :sport
+  has_many :group_classes, dependent: :destroy
+  has_many :members, class_name: "GroupClassMember", dependent: :destroy
+
+  validates :weekday, inclusion: { in: 1..7 }
+  validates :start_minute, inclusion: { in: 0...1440 }
+  validates :duration_minutes, numericality: { only_integer: true, greater_than: 0 }
+  validates :starts_on, :location_name, presence: true
+  validates :capacity, inclusion: { in: GroupClass::CAPACITIES }
+  validates :min_students, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
+  validates :status, inclusion: { in: STATUSES }
+  validate :ends_after_it_starts
+
+  def url = WebAddress.url("g/#{display_code}")
+
+  # The class's own title, or "Tennis group class".
+  def shown_title = title.presence || "#{sport.name} group class"
+
+  def rate_card = GroupClasses::Rates.new(rates)
+
+  # "Wednesday".
+  def weekday_name = Copy::WEEKDAY_NAMES.fetch(weekday - 1)
+
+  # When the class on that Singapore date starts.
+  def starts_at_on(date) = date.in_time_zone + start_minute.minutes
+
+  # Whether the class runs on that date: its weekday, from its first date to its end date.
+  def runs_on?(date)
+    date.cwday == weekday && date >= starts_on && (ends_on.nil? || date <= ends_on)
+  end
+
+  # "Every Wednesday", or "Every Wednesday until Wed 31 Mar 2027".
+  def repeats_line
+    ends_on ? "Every #{weekday_name} until #{Copy.day(ends_on)} #{ends_on.year}" : "Every #{weekday_name}"
+  end
+
+  # The week's class a student opening the link sees: the next one to come, or the last one made.
+  def class_to_show(now)
+    group_classes.where(status: "open").where("starts_at > ?", now).order(:starts_at).first ||
+      group_classes.order(:starts_at).last
+  end
+
+  private
+
+  def ends_after_it_starts
+    errors.add(:ends_on, "can't be before the first class") if starts_on && ends_on && ends_on < starts_on
+  end
+end

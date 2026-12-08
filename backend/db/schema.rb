@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000040) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000050) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -180,6 +180,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000040) do
     t.index ["waiting_since"], name: "index_conversations_on_waiting_since"
   end
 
+  create_table "group_class_members", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "group_class_series_id", null: false
+    t.uuid "learner_id", null: false
+    t.uuid "payer_id", null: false
+    t.string "status", default: "confirmed", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["group_class_series_id", "learner_id"], name: "index_group_class_members_on_series_and_learner", unique: true
+    t.index ["group_class_series_id"], name: "index_group_class_members_on_group_class_series_id"
+    t.index ["learner_id"], name: "index_group_class_members_on_learner_id"
+    t.index ["payer_id"], name: "index_group_class_members_on_payer_id"
+  end
+
   create_table "group_class_places", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "group_class_id", null: false
     t.uuid "learner_id", null: false
@@ -191,6 +204,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000040) do
     t.index ["group_class_id"], name: "index_group_class_places_on_group_class_id"
     t.index ["learner_id"], name: "index_group_class_places_on_learner_id"
     t.index ["payer_id"], name: "index_group_class_places_on_payer_id"
+  end
+
+  create_table "group_class_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "code", null: false
+    t.uuid "coach_profile_id", null: false
+    t.uuid "sport_id", null: false
+    t.integer "weekday", null: false
+    t.integer "start_minute", null: false
+    t.integer "duration_minutes", null: false
+    t.date "starts_on", null: false
+    t.date "ends_on"
+    t.string "location_name", null: false
+    t.integer "capacity", null: false
+    t.integer "min_students", default: 1, null: false
+    t.jsonb "rates", default: {}, null: false
+    t.string "title"
+    t.text "description"
+    t.string "prerequisite"
+    t.string "status", default: "active", null: false
+    t.date "weeks_created_until"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_group_class_series_on_coach_profile_id"
+    t.index ["code"], name: "index_group_class_series_on_code", unique: true
+    t.index ["sport_id"], name: "index_group_class_series_on_sport_id"
   end
 
   create_table "group_classes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -209,9 +247,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000040) do
     t.string "status", default: "open", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "group_class_series_id"
     t.index ["coach_profile_id", "starts_at"], name: "index_group_classes_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_group_classes_on_coach_profile_id"
     t.index ["code"], name: "index_group_classes_on_code", unique: true
+    t.index ["group_class_series_id"], name: "index_group_classes_on_group_class_series_id"
     t.index ["sport_id"], name: "index_group_classes_on_sport_id"
   end
 
@@ -556,10 +596,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000040) do
   add_foreign_key "coach_students", "users", column: "payer_id"
   add_foreign_key "conversations", "coach_profiles"
   add_foreign_key "conversations", "users", column: "person_id"
+  add_foreign_key "group_class_members", "group_class_series"
+  add_foreign_key "group_class_members", "learners"
+  add_foreign_key "group_class_members", "users", column: "payer_id"
   add_foreign_key "group_class_places", "group_classes"
   add_foreign_key "group_class_places", "learners"
   add_foreign_key "group_class_places", "users", column: "payer_id"
+  add_foreign_key "group_class_series", "coach_profiles"
+  add_foreign_key "group_class_series", "sports"
   add_foreign_key "group_classes", "coach_profiles"
+  add_foreign_key "group_classes", "group_class_series"
   add_foreign_key "group_classes", "sports"
   add_foreign_key "guardian_links", "learners"
   add_foreign_key "guardian_links", "users", column: "parent_id"

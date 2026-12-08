@@ -25,7 +25,7 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
     group_class = make_class("2026-12-16 08:00")
     assert_equal [ { id: group_class.id, title: "Beginners' clinic", starts_at: "2026-12-16T08:00:00+08:00",
                      ends_at: "2026-12-16T09:30:00+08:00", location_name: "Kallang Tennis Centre", capacity: 4, joined: 0,
-                     joined_line: "0 of 4 joined" } ], schedule[:group_classes]
+                     joined_line: "0 of 4 joined", weekly: false } ], schedule[:group_classes]
 
     GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))
     GroupClassPlace.create!(group_class: group_class, learner: learners(:marcus), payer: users(:lisa))

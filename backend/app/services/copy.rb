@@ -58,6 +58,7 @@ module Copy
     "class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from the fewest students " \
                      "the class needs to the most it takes.",
     "class_place" => "Type where the class is.",
+    "class_ends_on" => "Pick an end date on or after the first class, or leave it empty to run every week until you stop it.",
     "class_text" => "Keep the title to 60 characters, the place to 120, the description to 600 and the prerequisite to 300.",
     # Joining a group class on its link page
     "class_closed" => "This class can't be joined any more.",
@@ -141,6 +142,14 @@ module Copy
   def self.held_by_series(series)
     "#{series.learner.name}'s #{WEEKDAY_NAMES.fetch(series.weekday - 1)} series holds this time. " \
       "Move or cancel that week's lesson first."
+  end
+
+  # The refusal for a weekly lesson or class at a time a weekly class has (held_by_class), named by
+  # the class and its weekday: "Your weekly class Beginners' clinic has this time every Wednesday.
+  # Another weekly lesson or class can't take it."
+  def self.held_by_class(class_series)
+    "Your weekly class #{class_series.shown_title} has this time every #{class_series.weekday_name}. " \
+      "Another weekly lesson or class can't take it."
   end
 
   # The refusal (reschedule_waiting) while a change to a series waits for an answer: "A change to

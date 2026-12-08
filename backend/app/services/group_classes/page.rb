@@ -7,6 +7,9 @@ module GroupClasses
   #   started    it has started (or ended) and this account isn't in it
   #   taken      another booking took the time before anyone joined: the coach's booking page
   #   cancelled  the coach cancelled it
+  # A weekly class's link (spec, "Weekly classes") shows its next class to come: the student joins
+  # the class as a whole, with a place every week, so the page says when it runs each week and the
+  # prices and the minimum are said per week.
   # Every sentence is written here; the view shows it as given.
   class Page
     # How many children's names the join form asks for at once.
@@ -24,6 +27,7 @@ module GroupClasses
       @user = user
       @now = now
       @coach = group_class.coach_profile
+      @series = group_class.group_class_series
       @joined = group_class.joined
     end
 
@@ -52,7 +56,7 @@ module GroupClasses
     def intro
       {
         joined: "#{coach_first_name} has been told. #{my_names.to_sentence} #{my_names.one? ? 'is' : 'are'} in " \
-                "#{@group_class.shown_title} on #{Copy.day_time(@group_class.starts_at)}.",
+                "#{@group_class.shown_title} #{joined_when}.",
         full: "Every place has been taken. Ask #{coach_first_name} if another class is coming up.",
         started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
@@ -66,7 +70,7 @@ module GroupClasses
     # Label and value pairs for the class.
     def rows
       [
-        [ "When", Copy.day_time(@group_class.starts_at) ],
+        *when_rows,
         [ "Length", Copy.duration(@group_class.duration_minutes) ],
         [ "Place", @group_class.location_name ],
         [ "Places", "#{@joined} of #{@group_class.capacity} taken" ],
@@ -80,6 +84,8 @@ module GroupClasses
     end
 
     def price_note
+      return "Each week you pay the price for the number of students in that week's class." if @series
+
       "You pay the price for the number of students in the class when it starts."
     end
 
@@ -88,9 +94,18 @@ module GroupClasses
     def minimum_line
       minimum = @group_class.min_students
       return if minimum <= 1
+      if @series
+        return "This class needs at least #{minimum} students each week. A week with fewer by #{Details::MINIMUM_CHECK} " \
+               "the night before is cancelled, and nobody is charged for it."
+      end
 
       "This class needs at least #{minimum} students. If fewer have joined by #{Details::MINIMUM_CHECK} the night " \
         "before, it is cancelled and nobody is charged."
+    end
+
+    # Under the join button of a weekly class, or nil.
+    def weekly_line
+      "Joining gives you a place in the class every week." if @series
     end
 
     def description = @group_class.description.presence
@@ -117,6 +132,23 @@ module GroupClasses
     def my_names = my_places.map { _1.learner.name }
 
     private
+
+    # "When: Wed 16 Dec, 8:00 am"; for a weekly class "When: Every Wednesday, 8:00 am", "Next class:
+    # Wed 16 Dec", and "Until: Wed 31 Mar 2027" when it has an end date.
+    def when_rows
+      return [ [ "When", Copy.day_time(@group_class.starts_at) ] ] unless @series
+
+      [ [ "When", "Every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}" ],
+        [ "Next class", Copy.day(@group_class.starts_at) ],
+        ([ "Until", "#{Copy.day(@series.ends_on)} #{@series.ends_on.year}" ] if @series.ends_on) ].compact
+    end
+
+    # "on Wed 16 Dec, 8:00 am", or "every Wednesday, 8:00 am. The next class is on Wed 16 Dec".
+    def joined_when
+      return "on #{Copy.day_time(@group_class.starts_at)}" unless @series
+
+      "every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}. The next class is on #{Copy.day(@group_class.starts_at)}"
+    end
 
     def find_state
       return :taken if @group_class.status == "taken"

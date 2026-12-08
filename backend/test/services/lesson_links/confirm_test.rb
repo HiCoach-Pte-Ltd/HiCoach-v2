@@ -108,6 +108,18 @@ module LessonLinks
       assert_equal "Thursdays at 9:00 am, from Thu 17 Dec", page(link, tom).when_line
     end
 
+    test "a series link closes as taken when a weekly class has come to have its time" do
+      link = make_link(starts_at: "2026-12-17T09:00:00+08:00", repeats: true, student: { new: true })
+      form = { starts_at: "2027-03-11T09:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre",
+               capacity: 2, min_students: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+      GroupClasses::Create.new(coach, ActionController::Parameters.new(form), now: now).call
+      assert_nil link.reload.closed_reason   # none of its lessons is at a week of the class made so far
+
+      assert_equal :taken, confirm(link, tom, learner_name: "Tom Lee").status
+      assert_equal [ "taken", "cancelled" ], [ link.reload.closed_reason, link.recurring_series.reload.status ]
+      assert Notification.exists?(user: users(:daniel), kind: "link_taken")
+    end
+
     test "a time taken meanwhile closes the link as taken and tells Daniel" do
       link = make_link
       create_confirmed(learner: :marcus, starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))

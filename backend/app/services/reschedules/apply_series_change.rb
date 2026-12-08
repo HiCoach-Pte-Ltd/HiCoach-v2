@@ -5,7 +5,8 @@ module Reschedules
   # accepted.
   #
   # - Refused (held_by_series), changing nothing, when another series has come to hold a covered
-  #   week's new time since the change was sent.
+  #   week's new time since the change was sent; and (held_by_class) when a weekly group class has
+  #   come to have one.
   # - A SeriesPeriod records the change: its offset is the new time minus this lesson's *usual*
   #   start, so the latest period wins and periods never add up (Series::Occurrences).
   # - This lesson moves to the new time; a move of its week made on its own before gives way.
@@ -32,6 +33,9 @@ module Reschedules
         taken = Series::TakenWeeks.new(series, from_lesson: lesson, until_on: request.until_on, now: now)
         holder = taken.held_by(offset)
         raise ::Requests::Refused.new("held_by_series", Copy.held_by_series(holder)) if holder
+
+        class_series = taken.weekly_class_at(offset)
+        raise ::Requests::Refused.new("held_by_class", Copy.held_by_class(class_series)) if class_series
 
         choices = choices_now(request, taken, offset)
 

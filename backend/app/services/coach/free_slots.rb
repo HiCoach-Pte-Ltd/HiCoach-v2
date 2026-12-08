@@ -122,9 +122,14 @@ module Coach
         @lessons.select { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
       end
 
-      # A group class with a student in it at that time, or nil.
+      # The group class holding that time, or nil: a one-off class with a student in it, a week of
+      # a weekly class, or a weekly class in a week not made yet (read once, on first use).
       def class_overlapping(starts_at, ends_at)
-        @classes.find { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
+        @classes.find { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } || weekly_holds.holder(starts_at, ends_at)
+      end
+
+      def weekly_holds
+        @weekly_holds ||= GroupClasses::WeeklyHolds.checker(@coach)
       end
 
       def busy?(starts_at, ends_at)

@@ -117,11 +117,11 @@ module Coach
       create_confirmed(learner: :marcus, starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"))
       short = picker_queries(scope: "until", until_on: "2026-12-19")
       assert_equal short, picker_queries(scope: "until", until_on: "2027-06-12")
-      all_later = picker_queries(scope: "all_later")   # three more: where the diary ends
+      all_later = picker_queries(scope: "all_later")   # four more: where the diary ends (the last group class too)
       CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2027, 8, 1), ends_on: Date.new(2027, 8, 2), set_at: now)
       create_confirmed(learner: :priya, starts_at: t("2027-03-07 09:00"), ends_at: t("2027-03-07 10:00"))
       assert_equal all_later, picker_queries(scope: "all_later")
-      assert_operator all_later, :<=, 30
+      assert_operator all_later, :<=, 32   # with the group classes that hold a time, and the weekly classes
     end
 
     test "another time for a taken week: that day's nearest free times first, all inside its Monday-to-Sunday week" do

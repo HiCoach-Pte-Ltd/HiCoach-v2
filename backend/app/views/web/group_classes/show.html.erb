@@ -48,7 +48,7 @@
 
   <% if @page.can_join? %>
     <% if current_user %>
-      <%= form_with url: "/g/#{@group_class.display_code}/join", method: :post, class: "web-form" do %>
+      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-form" do %>
         <% if flash[:join_error] %>
           <p class="web-error" role="alert"><%= flash[:join_error] %></p>
         <% end %>
@@ -67,6 +67,9 @@
           </label>
         <% end %>
         <button type="submit" class="web-button"><%= @page.join_button %></button>
+        <% if @page.weekly_line %>
+          <p class="web-hint web-center"><%= @page.weekly_line %></p>
+        <% end %>
         <p class="web-hint web-center"><%= @page.payment_line %></p>
       <% end %>
     <% else %>

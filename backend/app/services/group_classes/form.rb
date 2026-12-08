@@ -2,27 +2,41 @@ module GroupClasses
   # What the coach fills in for a group class (spec, "Group classes", answers of 8 Dec 2026): the
   # sport, date, time and length, the place, the hourly rate per student by class size, how many
   # students it takes (the largest size with a rate when not sent), the fewest it needs, a title, a
-  # description and any prerequisite. The sport and
+  # description and any prerequisite. repeats makes it a weekly class (spec, "Weekly classes"): it
+  # runs every week until the coach stops it, or until ends_on (a date on or after the first class)
+  # when one is sent. The sport and
   # time are read as a lesson link's (LessonLinks::Form: on the hour or half hour, 30 minutes to 3
   # hours). Raises Requests::Refused (422) on anything that isn't allowed.
   class Form
     DESCRIPTION_MAX = 600
     PREREQUISITE_MAX = 300
-    TIME_KEYS = %i[sport_id starts_at duration_minutes].freeze
+    TIME_KEYS = %i[sport_id starts_at duration_minutes repeats].freeze
 
-    attr_reader :coach, :time, :location_name, :capacity, :min_students, :rates, :title, :description, :prerequisite
+    attr_reader :coach, :time, :ends_on, :location_name, :capacity, :min_students, :rates, :title, :description, :prerequisite
 
-    delegate :sport, :starts_at, :ends_at, :duration_minutes, to: :time
+    delegate :sport, :starts_at, :ends_at, :duration_minutes, :repeats, to: :time
 
     # The sport and time alone, as LessonLinks::Check reads them.
     def self.time(coach_profile, params, now:)
       LessonLinks::Form.new(coach_profile, params.slice(*TIME_KEYS), now: now, time_only: true)
     end
 
+    # A weekly class's end date, or nil: none sent (it runs until the coach stops it), or a one-off
+    # class. time: what Form.time read.
+    def self.ends_on(params, time)
+      return nil if !time.repeats || params[:ends_on].blank?
+
+      date = Date.iso8601(params[:ends_on].to_s)
+      date >= time.starts_at.in_time_zone.to_date ? date : raise(Date::Error)
+    rescue Date::Error
+      raise Requests::Refused.new("class_ends_on", Copy.refusal("class_ends_on"))
+    end
+
     def initialize(coach_profile, params, now:)
       @coach = coach_profile
       @params = params
       @time = self.class.time(coach_profile, params, now: now)
+      @ends_on = self.class.ends_on(params, @time)
       @location_name = text(:location_name, LessonLinks::Form::PLACE_MAX) || refuse("class_place")
       @rates = Rates.read(@params[:rates])
       @capacity = @params[:capacity].blank? ? @rates.largest : whole(:capacity)

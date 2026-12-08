@@ -11,7 +11,7 @@ module Api
         # GET /api/v1/coach/group_classes: the classes that haven't ended, soonest first.
         def index
           classes = coach_profile.group_classes.where(status: "open").where("ends_at > ?", Time.current)
-                                 .includes(:sport, coach_profile: :user).order(:starts_at)
+                                 .includes(:sport, :group_class_series, coach_profile: :user).order(:starts_at)
           render json: { group_classes: classes.map { ::GroupClasses::Details.call(_1) } }
         end
 
@@ -20,14 +20,15 @@ module Api
           render json: ::GroupClasses::Defaults.call(coach_profile, params)
         end
 
-        # GET /api/v1/coach/group_classes/check?starts_at=...&duration_minutes=90&sport_id=...
+        # GET /api/v1/coach/group_classes/check?starts_at=...&duration_minutes=90&sport_id=...&repeats=true&ends_on=...
         def check
           form = ::GroupClasses::Form.time(coach_profile, params, now: Time.current)
-          render json: ::LessonLinks::Check.new(form).call.slice(:refusal, :warnings)
+          until_date = ::GroupClasses::Form.ends_on(params, form)
+          render json: ::LessonLinks::Check.new(form, until_date: until_date).call.slice(:refusal, :warnings)
         end
 
-        # POST /api/v1/coach/group_classes {sport_id, starts_at, duration_minutes, location_name, capacity,
-        # min_students, rates, title, description, prerequisite}
+        # POST /api/v1/coach/group_classes {sport_id, starts_at, duration_minutes, repeats, ends_on, location_name,
+        # capacity, min_students, rates, title, description, prerequisite}
         def create
           group_class = ::GroupClasses::Create.new(coach_profile, params, now: Time.current).call
           render json: { group_class: ::GroupClasses::Details.call(group_class) }, status: :created

@@ -8,9 +8,10 @@ import '../models/class_card.dart';
 import 'lesson_card.dart' show HcIconLine;
 import 'pressable.dart';
 
-/// "Group class · 2 of 4 joined", with people for a class that has a student
-/// in it and an hourglass for one still waiting for its first. Emerald 700
-/// when the class is on, Grey while it waits or once it is [over].
+/// "Group class · 2 of 4 joined" ("Weekly class · ..." for a class that
+/// repeats), with people for a class that holds its time and an hourglass for
+/// a one-off class still waiting for its first student. Emerald 700 when the
+/// class is on, Grey while it waits or once it is [over].
 class HcClassMark extends StatelessWidget {
   const HcClassMark({super.key, required this.groupClass, this.over = false});
 
@@ -33,7 +34,8 @@ class HcClassMark extends StatelessWidget {
         const SizedBox(width: HiCoachShape.space4),
         Flexible(
           child: Text(
-            'Group class · ${groupClass.joinedLine}',
+            '${groupClass.weekly ? 'Weekly class' : 'Group class'} · '
+            '${groupClass.joinedLine}',
             style: HiCoachText.caption.copyWith(color: color),
           ),
         ),
@@ -46,9 +48,9 @@ class HcClassMark extends StatelessWidget {
 /// time, the class's name, place, and how many have joined.
 ///
 /// The time block follows docs/brand.md, "Colour means now or yes": Emerald
-/// 500 for the [next] thing on, Emerald 50 for a class with a student in it,
-/// Paper 2 for one nobody has joined yet (it does not hold the time) or one
-/// that is [over].
+/// 500 for the [next] thing on, Emerald 50 for a class that holds its time
+/// (one with a student in it, or a weekly class), Paper 2 for a one-off class
+/// nobody has joined yet (it does not hold the time) or one that is [over].
 class HcClassCard extends StatelessWidget {
   const HcClassCard({
     super.key,

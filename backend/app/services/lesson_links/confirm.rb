@@ -9,7 +9,8 @@ module LessonLinks
   # - The lesson is confirmed and every other request waiting for its time is declined
   #   (Requests::DeclineCompeting); a series link becomes an active series, as when a coach accepts a
   #   series request (Requests::AcceptSeries, from_link).
-  # - If the time has been taken meanwhile (a confirmed lesson, a series' held week or a holiday), the
+  # - If the time has been taken meanwhile (a confirmed lesson, a series' held week, a holiday, or
+  #   for a series link a weekly class at any of its weeks), the
   #   link closes as taken instead, and the coach is told (link_taken), as when they accept another
   #   booking for it.
   # - The student joins the coach's students; the coach is told (link_confirmed).
@@ -63,9 +64,11 @@ module LessonLinks
       refuse("text_too_long") if @location_name.length > Form::PLACE_MAX
     end
 
+    # A series link is taken as well when a weekly class has come to have one of its weeks.
     def free?(lesson)
       Requests::TimeCheck.refuse_unless_free!(@coach, lesson.starts_at, lesson.ends_at, except_lesson: lesson)
-      true
+      series = @link.recurring_series
+      series.nil? || Series::Clash.weekly_class(@coach, Series::Occurrences.new(series), from: @now).nil?
     rescue Requests::Refused
       false
     end

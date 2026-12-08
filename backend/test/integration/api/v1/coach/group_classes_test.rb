@@ -51,6 +51,61 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal group_class, GroupClass.find_by_code(link["code"].downcase)
   end
 
+  test "a weekly class answers its first week, says it repeats, and shares one link for every week" do
+    create_class(repeats: true)
+    assert_response :created
+    assert_matches_example "coach_group_class.json", response.parsed_body
+    body = response.parsed_body["group_class"]
+    assert_equal [ "2026-12-16T08:00:00+08:00", "Every Wednesday", 0 ], body.values_at("starts_at", "repeats_line", "joined")
+    assert_equal [ "This time is held for the class every week, so nobody else can book it.",
+                   "Needs at least 2 students each week. A week with fewer by 8 pm the night before is cancelled, and nobody is charged for it." ],
+                 body["lines"]
+    link = body["link"]
+    assert_equal "Hi, I'm running a weekly group class, Beginners' clinic: every Wednesday, 8:00 am at Kallang Tennis Centre, " \
+                 "for up to 4 students. See the details and join here: #{link['shown']}", link["message"]
+
+    series = GroupClassSeries.find_by_code(link["code"])
+    assert_equal 4, series.group_classes.count
+    assert_equal body["id"], series.group_classes.order(:starts_at).first.id
+
+    at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
+    assert_equal 4, response.parsed_body["group_classes"].size
+    assert_equal [ link["code"] ], response.parsed_body["group_classes"].map { _1.dig("link", "code") }.uniq
+  end
+
+  test "a weekly class can end on a date on or after its first class; a one-off class has no end date" do
+    create_class(repeats: true, ends_on: "2026-12-30")
+    assert_response :created
+    assert_equal "Every Wednesday until Wed 30 Dec 2026", response.parsed_body.dig("group_class", "repeats_line")
+    assert_equal 3, GroupClassSeries.sole.group_classes.count
+
+    [ "2026-12-16", "next year" ].each do |ends_on|
+      create_class(repeats: true, ends_on: ends_on, starts_at: "2026-12-17T08:00:00+08:00")
+      assert_response :unprocessable_entity
+      assert_equal "class_ends_on", error_code
+    end
+
+    create_class(ends_on: "2026-12-16", starts_at: "2026-12-17T08:00:00+08:00")
+    assert_response :created
+    assert_nil response.parsed_body.dig("group_class", "repeats_line")
+    assert_equal 1, GroupClassSeries.count
+  end
+
+  test "checking a weekly class says which of its first weeks is skipped" do
+    create_confirmed(learner: :marcus, starts_at: t("2026-12-23 09:00"), ends_at: t("2026-12-23 10:00"))
+    weekly = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, repeats: true }
+    at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly, headers: auth(:daniel) }
+    assert_response :ok
+    assert_equal({ "refusal" => nil, "warnings" => [ "Wed 23 Dec is taken, so that week is skipped." ] }, response.parsed_body)
+
+    at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly.merge(ends_on: "2026-12-16"), headers: auth(:daniel) }
+    assert_equal({ "refusal" => nil, "warnings" => [] }, response.parsed_body)
+
+    at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly.merge(ends_on: "2026-12-01"), headers: auth(:daniel) }
+    assert_response :unprocessable_entity
+    assert_equal "class_ends_on", error_code
+  end
+
   test "left unsaid: the title is the sport's, one student is enough, and the class takes the largest size with a rate" do
     create_class(title: nil, min_students: nil, capacity: nil,
                  rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 }, { students: 3, hourly_rate_cents: 4500 } ])

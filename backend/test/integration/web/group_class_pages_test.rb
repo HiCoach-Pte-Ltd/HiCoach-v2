@@ -39,6 +39,53 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal "strict-origin", response.headers["Referrer-Policy"]
   end
 
+  test "a weekly class's link shows when it runs each week, and joining gives a place in every week" do
+    series = make_class(repeats: true).group_class_series
+    weekly_path = "/g/#{series.display_code}"
+    at_sample_time do
+      get weekly_path
+      assert_response :ok
+      [ "Beginners&#39; clinic with Daniel Reyes", "Every Wednesday, 8:00 am", "Next class", "Wed 16 Dec", "0 of 4 taken",
+        "Each week you pay the price for the number of students in that week&#39;s class.",
+        "This class needs at least 2 students each week. A week with fewer by 8 pm the night before is cancelled" ]
+        .each { assert_includes response.body, _1 }
+
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: weekly_path }
+      get weekly_path
+      assert_includes response.body, "Joining gives you a place in the class every week."
+      post "#{weekly_path}/join", params: { child_names: [ "Chloe" ] }
+      assert_redirected_to weekly_path
+      get weekly_path
+    end
+    assert_includes response.body, "Your place is booked"
+    assert_includes response.body, "Chloe is in Beginners&#39; clinic every Wednesday, 8:00 am. The next class is on Wed 16 Dec."
+    assert_includes response.body, "1 of 4 taken"
+
+    assert_equal [ [ learners(:chloe).id, users(:lisa).id ] ], series.members.confirmed.pluck(:learner_id, :payer_id)
+    assert_equal 4, GroupClassPlace.confirmed.where(learner: learners(:chloe), group_class: series.group_classes).count
+    assert_equal 1, Notification.where(user: users(:daniel), kind: "class_joined").count
+
+    travel_to(t("2026-12-17 09:00")) { get weekly_path }
+    assert_response :ok
+    assert_includes response.body, "Wed 23 Dec"
+    assert_not_includes response.body, "This class has started"
+  end
+
+  test "a weekly class never closes as taken: its time was held from the day it was made" do
+    series = make_class(repeats: true).group_class_series
+    weekly_path = "/g/#{series.display_code}"
+    at_sample_time do
+      get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-23T09:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
+      assert_equal "time_taken", response.parsed_body.dig("refusal", "code")
+
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: weekly_path }
+      post "#{weekly_path}/join", params: { myself: "1" }
+      get weekly_path
+    end
+    assert_includes response.body, "Your place is booked"
+    assert_equal %w[open], series.group_classes.pluck(:status).uniq
+  end
+
   test "a wrong code says the link isn't right, and the code reads in lower case without the hyphen" do
     at_sample_time { get "/g/AAAAA-BBBBB" }
     assert_response :not_found
