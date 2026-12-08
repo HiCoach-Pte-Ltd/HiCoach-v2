@@ -1,0 +1,114 @@
+/* =============================================================================
+   The admin panel for HiCoach staff. Tokens come from brand.css; reference them,
+   never hex. Laid out for a computer; it still reads on a narrow window.
+   ============================================================================= */
+
+* { box-sizing: border-box; }
+body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: var(--ink); font: 400 15px/1.5 var(--font-body); }
+
+.admin-bar {
+  display: flex; align-items: center; gap: var(--space-6); flex-wrap: wrap;
+  padding: var(--space-3) var(--space-6); background: var(--ink); color: var(--white);
+}
+.admin-logo { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--emerald-500); }
+.admin-logo svg { width: 26px; height: 26px; }
+.admin-wordmark { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.03em; font-size: 19px; color: var(--white); }
+.admin-tag {
+  font: 600 11px var(--font-body); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink); background: var(--gold-soft); border-radius: var(--radius-pill); padding: 2px var(--space-2);
+}
+.admin-nav { display: flex; gap: var(--space-1); flex: 1; }
+.admin-nav a {
+  color: var(--grey-on-dark); text-decoration: none; font-weight: 600; padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+}
+.admin-nav a:hover, .admin-nav a.is-current { color: var(--white); background: var(--ink-2); }
+.admin-signout { display: flex; align-items: center; gap: var(--space-2); color: var(--grey-on-dark); font-size: 13px; }
+.admin-signout .admin-link-button { color: var(--emerald-300); }
+
+.admin-main { max-width: var(--container); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-10); }
+.admin-title { font: 700 26px/1.2 var(--font-display); letter-spacing: -0.02em; margin: 0 0 var(--space-2); }
+.admin-title .admin-muted, .admin-title .admin-with { font: 500 15px var(--font-body); }
+.admin-subtitle { font: 700 18px/1.3 var(--font-display); margin: var(--space-8) 0 var(--space-3); }
+.admin-card .admin-subtitle { margin-top: 0; }
+.admin-hint { color: var(--grey); margin: 0 0 var(--space-5); max-width: 70ch; }
+.admin-muted { color: var(--grey); font-size: 13px; }
+.admin-with { color: var(--grey-2); margin: 0 var(--space-1); }
+.admin-back { margin: 0 0 var(--space-3); }
+.admin-back a, .admin-hint a { color: var(--emerald-700); font-weight: 600; }
+.admin-empty { color: var(--grey); padding: var(--space-6); background: var(--paper); border: 1px dashed var(--line); border-radius: var(--radius-md); }
+.admin-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.admin-flash {
+  margin: 0 0 var(--space-5); padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm);
+  background: var(--emerald-50); border: 1px solid var(--emerald-200); color: var(--emerald-900);
+}
+.admin-flash-error { background: var(--paper); border-color: var(--danger); color: var(--danger); }
+.admin-note {
+  margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm);
+  background: var(--gold-tint); border: 1px solid var(--gold-soft);
+}
+
+.admin-card {
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  padding: var(--space-6); box-shadow: var(--shadow-card); margin-bottom: var(--space-6);
+}
+.admin-sign-in { max-width: 440px; margin: var(--space-10) auto; }
+.admin-list { margin: 0; padding-left: var(--space-5); }
+.admin-list li + li { margin-top: var(--space-2); }
+
+.admin-tabs { display: flex; gap: var(--space-2); margin: var(--space-5) 0; border-bottom: 1px solid var(--line); }
+.admin-tabs a {
+  color: var(--grey); text-decoration: none; font-weight: 600; padding: var(--space-3) var(--space-4);
+  border-bottom: 3px solid transparent; margin-bottom: -1px;
+}
+.admin-tabs a.is-current { color: var(--ink); border-bottom-color: var(--emerald-500); }
+.admin-count {
+  display: inline-block; min-width: 22px; text-align: center; font-size: 12px; padding: 1px var(--space-2);
+  border-radius: var(--radius-pill); background: var(--paper); border: 1px solid var(--line); color: var(--ink);
+}
+
+.admin-table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
+.admin-table th, .admin-table td { text-align: left; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); vertical-align: top; }
+.admin-table th { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--grey); background: var(--paper-2); }
+.admin-table tr:last-child td { border-bottom: 0; }
+.admin-table-quiet td { color: var(--grey); }
+.admin-row-link { color: inherit; text-decoration: none; }
+.admin-row-link:hover strong { color: var(--emerald-700); text-decoration: underline; }
+.admin-actions { text-align: right; }
+.admin-actions form { display: inline; }
+
+.admin-inline-form { display: flex; align-items: flex-end; gap: var(--space-3); margin: 0 0 var(--space-6); flex-wrap: wrap; }
+.admin-field { display: flex; flex-direction: column; gap: var(--space-1); }
+.admin-label { font-weight: 600; font-size: 13px; }
+.admin-field input, .admin-field textarea {
+  font: 400 15px var(--font-body); color: var(--ink); background: var(--white);
+  border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); min-height: 44px; min-width: 320px;
+}
+.admin-field textarea { width: 100%; resize: vertical; }
+.admin-field input:focus, .admin-field textarea:focus { outline: 2px solid var(--emerald-500); outline-offset: 1px; }
+
+.admin-button {
+  min-height: 44px; padding: 0 var(--space-5); border: 0; border-radius: var(--radius-pill); cursor: pointer;
+  font: 700 15px var(--font-body); color: var(--ink); background: var(--emerald-500);
+}
+.admin-button:hover { background: var(--emerald-400); }
+.admin-button-secondary { background: var(--paper); border: 1px solid var(--line); }
+.admin-button-secondary:hover { background: var(--paper-2); }
+.admin-link-button { background: none; border: 0; padding: var(--space-2); font: 600 14px var(--font-body); color: var(--emerald-700); cursor: pointer; }
+.admin-danger { color: var(--danger); }
+
+.admin-chat { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-6) 0; }
+.admin-message {
+  max-width: 72%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  background: var(--paper); border: 1px solid var(--line);
+}
+.admin-message header { display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; font-size: 13px; margin-bottom: var(--space-1); }
+.admin-message time { color: var(--grey-2); margin-left: auto; }
+.admin-message p { margin: 0; }
+.admin-message-coach { align-self: flex-start; }
+.admin-message-student { align-self: flex-end; background: var(--emerald-50); border-color: var(--emerald-100); }
+.admin-message-staff { align-self: center; background: var(--gold-tint); border-color: var(--gold-soft); }
+.admin-card-tag { font-size: 12px; font-weight: 600; color: var(--emerald-700); }
+.admin-reply { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-5); }
+.admin-reply .admin-hint { margin: var(--space-2) 0 var(--space-3); }

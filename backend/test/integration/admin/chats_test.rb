@@ -1,0 +1,129 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# Chats in the admin panel (spec, "Chat, 8 Dec 2026" and "Admin panel sign-in"): the "not answering"
+# list, reported chats, every chat, reading one (each opening logged) and a message from HiCoach.
+class AdminChatsTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+
+  NOW = "2026-12-12 12:00"
+
+  def coach = coach_profiles(:daniel)
+  def at_sample_time(&) = travel_to(t(NOW), &)
+
+  # A chat with Daniel holding messages: [who, text, when].
+  def chat_with(person, *messages)
+    conversation = Conversation.create!(coach_profile: coach, person: users(person))
+    messages.each do |as, text, at|
+      sender = as == "coach" ? users(:daniel) : users(person)
+      Chat::Post.new(conversation, sender: sender, as: as, text: text, now: t(at)).call
+    end
+    conversation
+  end
+
+  setup { @sam = sign_in_staff }
+
+  test "not answering lists chats whose student has waited 24 hours or more, longest wait first" do
+    long = chat_with(:lisa, [ "student", "Can we move Saturday?", "2026-12-10 09:00" ])
+    longer = chat_with(:priya, [ "student", "Hello?", "2026-12-09 09:00" ])
+    chat_with(:marcus, [ "student", "Thanks!", "2026-12-12 08:00" ])
+    chat_with(:alex, [ "student", "Hi", "2026-12-09 09:00" ], [ "coach", "Hi Alex", "2026-12-09 10:00" ])
+
+    at_sample_time { get "/admin/chats" }
+    assert_response :ok
+    body = response.body
+    assert_includes body, "/admin/chats/#{long.id}"
+    assert_includes body, "/admin/chats/#{longer.id}"
+    assert_operator body.index("/admin/chats/#{longer.id}"), :<, body.index("/admin/chats/#{long.id}")
+    assert_not_includes body, users(:marcus).email
+    assert_not_includes body, users(:alex).email
+  end
+
+  test "opening a chat logs who opened it and when, then shows every message with who sent it" do
+    chat = chat_with(:lisa, [ "coach", "See you Saturday.", "2026-12-10 18:00" ], [ "student", "Great", "2026-12-10 18:05" ])
+
+    at_sample_time { get "/admin/chats/#{chat.id}" }
+    assert_response :ok
+    opening = ChatOpening.sole
+    assert_equal [ @sam, chat, t(NOW) ], [ opening.staff, opening.conversation, opening.opened_at ]
+    assert_includes response.body, "See you Saturday."
+    assert_includes response.body, "Great"
+    assert_includes response.body, "Daniel Reyes"
+    assert_includes response.body, users(:lisa).name
+
+    at_sample_time { get "/admin/chats/#{chat.id}" }
+    assert_equal 2, ChatOpening.count
+  end
+
+  test "a message from HiCoach shows as HiCoach to both sides, keeps who wrote it, and isn't the coach's reply" do
+    chat = chat_with(:lisa, [ "student", "Are you there?", "2026-12-10 09:00" ])
+
+    at_sample_time { post "/admin/chats/#{chat.id}/messages", params: { text: "Hi Lisa, we've asked Daniel to reply." } }
+    assert_redirected_to "/admin/chats/#{chat.id}#latest"
+    message = chat.messages.order(:created_at).last
+    assert_equal [ "staff", @sam ], [ message.sent_by, message.sender ]
+    assert_equal t("2026-12-10 09:00"), chat.reload.waiting_since
+    at_sample_time { assert_includes Conversation.not_answered(Time.current), chat }
+
+    at_sample_time { get "/admin/chats/#{chat.id}" }
+    assert_includes response.body, "HiCoach"
+    assert_includes response.body, "written by Sam Staff"
+  end
+
+  test "staff can write in a blocked chat, and the page says who blocked whom" do
+    chat = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
+    chat.update!(blocked_by_coach_at: t("2026-12-11 09:00"))
+
+    at_sample_time { post "/admin/chats/#{chat.id}/messages", params: { text: "HiCoach here." } }
+    assert_equal "Sent as HiCoach.", flash[:notice]
+    at_sample_time { get "/admin/chats/#{chat.id}" }
+    assert_includes response.body, "Daniel Reyes blocked #{users(:lisa).name}"
+  end
+
+  test "an empty message is refused" do
+    chat = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
+    post "/admin/chats/#{chat.id}/messages", params: { text: "   " }
+    assert flash[:alert].present?
+    assert_equal 1, chat.messages.count
+  end
+
+  test "reported chats list each report with its reason, newest first" do
+    chat = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
+    ChatReport.create!(conversation: chat, reporter: users(:lisa), reported_by: "student", reason: "Rude replies", created_at: t("2026-12-11 09:00"))
+
+    at_sample_time { get "/admin/chats", params: { view: "reported" } }
+    assert_response :ok
+    assert_includes response.body, "Rude replies"
+    assert_includes response.body, "/admin/chats/#{chat.id}"
+  end
+
+  test "all chats can be searched by a coach's or student's name or email" do
+    lisa = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
+    priya = chat_with(:priya, [ "student", "Hi", "2026-12-10 10:00" ])
+
+    get "/admin/chats", params: { view: "all", q: users(:priya).email }
+    assert_includes response.body, "/admin/chats/#{priya.id}"
+    assert_not_includes response.body, "/admin/chats/#{lisa.id}"
+
+    get "/admin/chats", params: { view: "all", q: "daniel" }
+    assert_includes response.body, "/admin/chats/#{priya.id}"
+    assert_includes response.body, "/admin/chats/#{lisa.id}"
+  end
+
+  test "the chat log lists every opening, and one chat's openings on their own" do
+    lisa = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
+    priya = chat_with(:priya, [ "student", "Hi", "2026-12-10 10:00" ])
+    get "/admin/chats/#{lisa.id}"
+    get "/admin/chats/#{priya.id}"
+
+    get "/admin/chat_openings"
+    assert_response :ok
+    assert_includes response.body, "/admin/chats/#{lisa.id}"
+    assert_includes response.body, "/admin/chats/#{priya.id}"
+    assert_includes response.body, "Sam Staff"
+
+    get "/admin/chat_openings", params: { chat_id: priya.id }
+    assert_includes response.body, "/admin/chats/#{priya.id}"
+    assert_not_includes response.body, "/admin/chats/#{lisa.id}\""
+  end
+end
