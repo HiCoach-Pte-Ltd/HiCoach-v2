@@ -178,7 +178,7 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
       assert_response :created
       assert_equal({ "id" => farrer.id, "detail" => "Court 2",
                      "maps_url" => "https://www.google.com/maps/search/?api=1&query=Farrer+Park+Tennis+Centre&query_place_id=ChIJfarrer02" },
-                   response.parsed_body["place"])
+                   response.parsed_body.dig("group_class", "place"))
 
       create_class(starts_at: "2026-12-16T08:00:00+08:00", repeats: true, place_id: farrer.id, location_detail: "Court 2")
       assert_response :created
