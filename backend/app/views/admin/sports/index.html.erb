@@ -1,0 +1,34 @@
+<% content_for :title, "Sports" %>
+<h1 class="admin-title">Sports</h1>
+<p class="admin-hint">Coaches add sports themselves, so the list can hold a misspelling, for example "Paddle" for "Padel".
+  Rename a sport, or merge it into the right one: its coaches, lessons, series, classes and price changes all move.</p>
+
+<table class="admin-table">
+  <thead><tr><th>Sport</th><th>Coaches</th><th>Rename</th><th>Merge into</th></tr></thead>
+  <tbody>
+    <% @sports.each do |sport| %>
+      <tr>
+        <td><strong><%= sport.name %></strong></td>
+        <td><%= @coach_counts.fetch(sport.id, 0) %></td>
+        <td>
+          <%= form_with url: admin_sport_path(sport), method: :patch, class: "admin-row-form" do %>
+            <input type="text" name="name" value="<%= sport.name %>" required maxlength="40" aria-label="New name for <%= sport.name %>">
+            <button type="submit" class="admin-link-button">Rename</button>
+          <% end %>
+        </td>
+        <td>
+          <% others = @sports.reject { _1.id == sport.id } %>
+          <% if others.any? %>
+            <%= form_with url: merge_admin_sport_path(sport), method: :post, class: "admin-row-form",
+                          html: { onsubmit: "return confirm('Merge #{j sport.name} into the sport you picked? #{j sport.name} will be gone.')" } do %>
+              <select name="into_id" aria-label="Merge <%= sport.name %> into">
+                <% others.each do |other| %><option value="<%= other.id %>"><%= other.name %></option><% end %>
+              </select>
+              <button type="submit" class="admin-link-button admin-danger">Merge</button>
+            <% end %>
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

@@ -1,0 +1,141 @@
+<% user = @coach.user %>
+<% points = @coach.penalty_points_now(@now) %>
+<% content_for :title, user.name %>
+<p class="admin-back"><%= link_to "← Coaches", admin_coaches_path %></p>
+<h1 class="admin-title"><%= user.name %>
+  <% if @coach.verified? %><span class="admin-pill">Verified</span><% end %>
+  <% if points >= PenaltyPoint::HIDDEN_AT %><span class="admin-pill admin-pill-danger">Hidden from search</span><% end %>
+</h1>
+<p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
+  <%= link_to "Booking page", @coach.booking_page_url, target: "_blank", rel: "noopener" %> · Joined <%= sg_time(@coach.created_at) %></p>
+
+<section class="admin-card" id="badge">
+  <h2 class="admin-subtitle">Verified badge</h2>
+  <% if @coach.verified? %>
+    <p>Verified since <%= sg_time(@coach.verified_at) %>.</p>
+    <%= form_with url: admin_coach_verification_path(@coach), method: :delete, class: "admin-inline-form" do %>
+      <label class="admin-field">
+        <span class="admin-label">Why take it away?</span>
+        <input type="text" name="note" required maxlength="<%= CoachVerification::NOTE_MAX %>">
+      </label>
+      <button type="submit" class="admin-button admin-button-secondary">Take away the badge</button>
+    <% end %>
+  <% else %>
+    <p class="admin-hint">Give the badge once you're satisfied, for example after seeing an ID or a coaching certificate. A verified coach can also offer "Paid upfront" packages.</p>
+    <%= form_with url: admin_coach_verification_path(@coach), method: :post, class: "admin-inline-form" do %>
+      <label class="admin-field">
+        <span class="admin-label">What did you check?</span>
+        <input type="text" name="note" required maxlength="<%= CoachVerification::NOTE_MAX %>" placeholder="Saw ID and coaching certificate">
+      </label>
+      <button type="submit" class="admin-button">Verify</button>
+    <% end %>
+  <% end %>
+  <% if @verifications.any? %>
+    <ul class="admin-list">
+      <% @verifications.each do |v| %>
+        <li><%= v.action == "given" ? "Given" : "Taken away" %> by <%= v.staff.name %>, <%= sg_time(v.created_at) %>: <span class="admin-text"><%= v.note %></span></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
+
+<section class="admin-card" id="points">
+  <h2 class="admin-subtitle">Penalty points: <%= points %> now</h2>
+  <p class="admin-hint">Points reset 14 days after the last one. With <%= PenaltyPoint::HIDDEN_AT %> or more the coach is hidden from search, and shows again as soon as they have fewer.</p>
+  <%= form_with url: admin_coach_penalty_points_path(@coach), method: :post, class: "admin-inline-form" do %>
+    <label class="admin-field">
+      <span class="admin-label">Add a point: why?</span>
+      <input type="text" name="note" required maxlength="<%= PenaltyPoint::NOTE_MAX %>">
+    </label>
+    <button type="submit" class="admin-button admin-button-secondary">Add a point</button>
+  <% end %>
+  <% if @points.empty? %>
+    <p class="admin-empty">No penalty points.</p>
+  <% else %>
+    <table class="admin-table">
+      <thead><tr><th>Given</th><th>Why</th><th>State</th></tr></thead>
+      <tbody>
+        <% @points.each do |point| %>
+          <tr>
+            <td><%= sg_time(point.given_at) %></td>
+            <td>
+              <% if point.added_by_staff? %>
+                Added by <%= point.added_by&.name %>: <span class="admin-text"><%= point.note %></span>
+              <% elsif point.lesson %>
+                <%= point.reason == "holiday_within_24_hours" ? "Holiday set" : "Cancelled" %> less than 24 hours before the lesson on <%= sg_time(point.lesson.starts_at) %>
+              <% elsif point.group_class %>
+                <%= point.reason == "holiday_within_24_hours" ? "Holiday set" : "Cancelled" %> less than 24 hours before the class on <%= sg_time(point.group_class.starts_at) %>
+              <% end %>
+            </td>
+            <td>
+              <% if point.removed? %>
+                <span class="admin-muted">Removed by <%= point.removed_by&.name %>, <%= sg_time(point.removed_at) %>: <%= point.removed_note %></span>
+              <% else %>
+                <%= form_with url: admin_coach_penalty_point_path(@coach, point), method: :delete, class: "admin-row-form" do %>
+                  <input type="text" name="note" required maxlength="<%= PenaltyPoint::NOTE_MAX %>" placeholder="Why remove it?" aria-label="Why remove this point?">
+                  <button type="submit" class="admin-link-button admin-danger">Remove</button>
+                <% end %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>
+
+<section class="admin-card" id="sports">
+  <h2 class="admin-subtitle">Sports</h2>
+  <% if @coach.coach_sports.empty? %>
+    <p class="admin-empty">No sports yet.</p>
+  <% else %>
+    <table class="admin-table">
+      <thead><tr><th>Sport</th><th>Hourly rate</th><th>Move this listing to another sport</th></tr></thead>
+      <tbody>
+        <% @coach.coach_sports.sort_by { _1.sport.name.downcase }.each do |listing| %>
+          <tr>
+            <td><%= listing.sport.name %></td>
+            <td><%= listing.hourly_rate_cents ? Copy.money(listing.hourly_rate_cents) : "Not set yet" %></td>
+            <td>
+              <%= form_with url: admin_coach_sport_path(@coach, listing.sport), method: :patch, class: "admin-row-form" do %>
+                <select name="to_sport_id" aria-label="Move <%= listing.sport.name %> to">
+                  <% @other_sports.reject { _1.id == listing.sport_id }.each do |sport| %>
+                    <option value="<%= sport.id %>"><%= sport.name %></option>
+                  <% end %>
+                </select>
+                <button type="submit" class="admin-link-button">Move</button>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <p class="admin-hint">Moving takes the coach's lessons, series, classes and price changes for that sport with it.</p>
+  <% end %>
+</section>
+
+<section class="admin-card" id="media">
+  <h2 class="admin-subtitle">Photo and showcase video</h2>
+  <div class="admin-media">
+    <div>
+      <% if (photo = @coach.photo_link) %>
+        <img src="<%= photo %>" alt="<%= user.name %>'s photo" class="admin-photo">
+        <% if @coach.photo_key %>
+          <%= button_to "Remove photo", admin_coach_media_path(@coach, kind: "photo"), method: :delete, class: "admin-link-button admin-danger",
+                        form: { onsubmit: "return confirm('Remove this photo? The coach can upload another.')" } %>
+        <% end %>
+      <% else %>
+        <p class="admin-muted">No photo.</p>
+      <% end %>
+    </div>
+    <div>
+      <% if (video = @coach.video_link) %>
+        <video src="<%= video %>" controls preload="metadata" class="admin-video"></video>
+        <%= button_to "Remove video", admin_coach_media_path(@coach, kind: "video"), method: :delete, class: "admin-link-button admin-danger",
+                      form: { onsubmit: "return confirm('Remove this video? The coach can upload another.')" } %>
+      <% else %>
+        <p class="admin-muted">No showcase video.</p>
+      <% end %>
+    </div>
+  </div>
+</section>

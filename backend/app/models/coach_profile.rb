@@ -31,6 +31,7 @@ class CoachProfile < ApplicationRecord
   has_many :coach_earnings, dependent: :destroy
   has_many :withdrawals, dependent: :destroy
   has_many :penalty_points, dependent: :destroy
+  has_many :verifications, class_name: "CoachVerification", dependent: :destroy
   has_many :old_slugs, class_name: "CoachProfileOldSlug", dependent: :destroy
   has_many :lesson_links, dependent: :destroy
   has_many :group_classes, dependent: :destroy
@@ -71,6 +72,16 @@ class CoachProfile < ApplicationRecord
     list = sports.to_a
     list.one? && sport_id.blank? ? list.first : list.find { _1.id == sport_id.to_s }
   end
+
+  # The verified badge, given by HiCoach staff (spec, Decided 9 Dec 2026).
+  def verified? = verified_at.present?
+
+  # The penalty points that count now (PenaltyPoint.count_now).
+  def penalty_points_now(now = Time.current) = PenaltyPoint.count_now(penalty_points.to_a, now)
+
+  # Hidden from search while the coach has 5 or more points (Decided 9 Dec 2026). Existing students can
+  # still book them.
+  def hidden_from_search?(now = Time.current) = penalty_points_now(now) >= PenaltyPoint::HIDDEN_AT
 
   # The booking page's address, e.g. "https://hicoach.app/daniel-reyes" (WebAddress).
   def booking_page_url = WebAddress.url(slug)

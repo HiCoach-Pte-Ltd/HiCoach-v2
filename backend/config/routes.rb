@@ -128,6 +128,18 @@ Rails.application.routes.draw do
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
+      resources :chat_reports, only: [] do
+        post :dealt_with, on: :member
+      end
+      resources :coaches, only: %i[index show] do
+        resource :verification, only: %i[create destroy], controller: "coach_verifications"
+        resources :penalty_points, only: %i[create destroy]
+        delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }
+        resources :sports, only: :update, controller: "coach_sports"
+      end
+      resources :sports, only: %i[index update] do
+        post :merge, on: :member
+      end
       resources :unpaid_lessons, only: :index
     end
   end

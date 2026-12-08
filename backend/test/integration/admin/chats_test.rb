@@ -97,6 +97,22 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "/admin/chats/#{chat.id}"
   end
 
+  test "a report marked as dealt with records who and when, and moves to the Dealt with list" do
+    chat = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
+    report = ChatReport.create!(conversation: chat, reporter: users(:lisa), reported_by: "student", reason: "Rude replies")
+
+    at_sample_time { post "/admin/chat_reports/#{report.id}/dealt_with" }
+    assert_equal "Marked as dealt with.", flash[:notice]
+    report.reload
+    assert_equal [ t(NOW), @sam ], [ report.dealt_with_at, report.dealt_with_by ]
+
+    get "/admin/chats", params: { view: "reported" }
+    assert_not_includes response.body, "Rude replies"
+    get "/admin/chats", params: { view: "dealt_with" }
+    assert_includes response.body, "Rude replies"
+    assert_includes response.body, "Dealt with by Sam Staff"
+  end
+
   test "all chats can be searched by a coach's or student's name or email" do
     lisa = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
     priya = chat_with(:priya, [ "student", "Hi", "2026-12-10 10:00" ])

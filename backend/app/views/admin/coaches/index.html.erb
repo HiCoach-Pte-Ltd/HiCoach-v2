@@ -1,0 +1,41 @@
+<% content_for :title, "Coaches" %>
+<h1 class="admin-title">Coaches</h1>
+
+<nav class="admin-tabs" aria-label="Coach lists">
+  <%= link_to "All coaches", admin_coaches_path, class: ("is-current" if @view == "all") %>
+  <%= link_to "Hidden from search", admin_coaches_path(view: "hidden"), class: ("is-current" if @view == "hidden") %>
+  <%= link_to "Verified", admin_coaches_path(view: "verified"), class: ("is-current" if @view == "verified") %>
+</nav>
+
+<% if @view == "hidden" %>
+  <p class="admin-hint">Coaches with <%= PenaltyPoint::HIDDEN_AT %> or more penalty points right now. They show in search again as soon as they have fewer. Their existing students can still book them.</p>
+<% end %>
+
+<%= form_with url: admin_coaches_path, method: :get, class: "admin-inline-form" do %>
+  <%= hidden_field_tag :view, @view %>
+  <label class="admin-field">
+    <span class="admin-label">Find a coach</span>
+    <input type="search" name="q" value="<%= @query %>" placeholder="Name or email">
+  </label>
+  <button type="submit" class="admin-button admin-button-secondary">Search</button>
+<% end %>
+
+<% if @coaches.empty? %>
+  <p class="admin-empty"><%= @query.empty? ? "No coaches here." : "No coach matches “#{@query}”." %></p>
+<% else %>
+  <table class="admin-table">
+    <thead><tr><th>Coach</th><th>Sports</th><th>Points now</th><th>Verified</th><th>Joined</th></tr></thead>
+    <tbody>
+      <% @coaches.each do |coach| %>
+        <% points = coach.penalty_points_now(@now) %>
+        <tr>
+          <td><%= link_to admin_coach_path(coach), class: "admin-row-link" do %><strong><%= coach.user.name %></strong> <span class="admin-muted"><%= coach.user.email %></span><% end %></td>
+          <td><%= coach.coach_sports.map { _1.sport.name }.sort.join(", ").presence || "None yet" %></td>
+          <td><%= points %><% if points >= PenaltyPoint::HIDDEN_AT %> <span class="admin-pill admin-pill-danger">Hidden</span><% end %></td>
+          <td><% if coach.verified? %><span class="admin-pill">Verified</span><% end %></td>
+          <td><%= sg_time(coach.created_at) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

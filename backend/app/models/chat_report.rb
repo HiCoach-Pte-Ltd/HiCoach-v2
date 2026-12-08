@@ -6,6 +6,11 @@ class ChatReport < ApplicationRecord
 
   belongs_to :conversation
   belongs_to :reporter, class_name: "User"
+  # Staff mark a report dealt with (spec, Decided 9 Dec 2026); the Reported list shows the open ones.
+  belongs_to :dealt_with_by, class_name: "User", optional: true
+
+  scope :not_dealt_with, -> { where(dealt_with_at: nil) }
+  scope :dealt_with, -> { where.not(dealt_with_at: nil) }
 
   validates :reported_by, inclusion: { in: REPORTED_BY }
   validates :reason, presence: true, length: { maximum: REASON_MAX }

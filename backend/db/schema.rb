@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -105,7 +105,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
     t.text "reason", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "dealt_with_at"
+    t.uuid "dealt_with_by_id"
     t.index ["conversation_id"], name: "index_chat_reports_on_conversation_id"
+    t.index ["dealt_with_by_id"], name: "index_chat_reports_on_dealt_with_by_id"
     t.index ["reporter_id"], name: "index_chat_reports_on_reporter_id"
   end
 
@@ -163,6 +166,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
     t.datetime "invite_step_done_at"
     t.string "photo_key"
     t.string "video_key"
+    t.datetime "verified_at"
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true
   end
@@ -190,6 +194,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
     t.index ["coach_profile_id"], name: "index_coach_students_on_coach_profile_id"
     t.index ["learner_id"], name: "index_coach_students_on_learner_id"
     t.index ["payer_id"], name: "index_coach_students_on_payer_id"
+  end
+
+  create_table "coach_verifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "staff_id", null: false
+    t.string "action", null: false
+    t.text "note", null: false
+    t.datetime "created_at", null: false
+    t.index ["coach_profile_id"], name: "index_coach_verifications_on_coach_profile_id"
+    t.index ["staff_id"], name: "index_coach_verifications_on_staff_id"
   end
 
   create_table "conversations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -446,9 +460,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "group_class_id"
+    t.uuid "added_by_id"
+    t.text "note"
+    t.datetime "removed_at"
+    t.uuid "removed_by_id"
+    t.text "removed_note"
+    t.index ["added_by_id"], name: "index_penalty_points_on_added_by_id"
     t.index ["coach_profile_id"], name: "index_penalty_points_on_coach_profile_id"
     t.index ["group_class_id"], name: "index_penalty_points_on_group_class_id", unique: true
     t.index ["lesson_id"], name: "index_penalty_points_on_lesson_id", unique: true
+    t.index ["removed_by_id"], name: "index_penalty_points_on_removed_by_id"
   end
 
   create_table "places", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -717,6 +738,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
   add_foreign_key "chat_openings", "conversations"
   add_foreign_key "chat_openings", "users", column: "staff_id"
   add_foreign_key "chat_reports", "conversations"
+  add_foreign_key "chat_reports", "users", column: "dealt_with_by_id"
   add_foreign_key "chat_reports", "users", column: "reporter_id"
   add_foreign_key "coach_earnings", "coach_profiles"
   add_foreign_key "coach_earnings", "lessons"
@@ -729,6 +751,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
   add_foreign_key "coach_students", "coach_profiles"
   add_foreign_key "coach_students", "learners"
   add_foreign_key "coach_students", "users", column: "payer_id"
+  add_foreign_key "coach_verifications", "coach_profiles"
+  add_foreign_key "coach_verifications", "users", column: "staff_id"
   add_foreign_key "conversations", "coach_profiles"
   add_foreign_key "conversations", "users", column: "person_id"
   add_foreign_key "group_class_members", "group_class_series"
@@ -769,6 +793,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
   add_foreign_key "penalty_points", "coach_profiles"
   add_foreign_key "penalty_points", "group_classes"
   add_foreign_key "penalty_points", "lessons"
+  add_foreign_key "penalty_points", "users", column: "added_by_id"
+  add_foreign_key "penalty_points", "users", column: "removed_by_id"
   add_foreign_key "price_changes", "coach_profiles"
   add_foreign_key "price_changes", "sports"
   add_foreign_key "rain_forecasts", "places"
