@@ -220,7 +220,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     end
     assert_includes response.body, "Book a lesson with Daniel"
     assert_includes response.body, "hicoach.app/daniel-reyes"
-    assert_includes response.body, "Open Daniel&#39;s booking page"
+    assert_includes response.body, "Open booking page"
   end
 
   test "the coach's WhatsApp chat is offered only to someone with a chat or a lesson with them" do

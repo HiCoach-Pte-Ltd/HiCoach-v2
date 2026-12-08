@@ -125,12 +125,12 @@ p.web-label { margin: 0; }
 .web-msg-mine .web-msg-text { background: var(--emerald-100); }
 .web-msg-time { margin-top: 2px !important; font-size: 12px; line-height: 16px; color: var(--grey); }
 .web-msg-card {
-  min-width: 220px; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md);
+  width: 260px; max-width: 100%; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md);
   background: var(--paper); display: flex; flex-direction: column; gap: var(--space-1);
 }
 .web-msg-card-title { font-weight: 600; }
 .web-msg-card-line { font-size: 14px; color: var(--grey); }
-.web-msg-card .web-button { margin-top: var(--space-3); min-height: 44px; }
+.web-msg-card .web-button { margin-top: var(--space-3); min-height: 44px; text-align: center; }
 .web-msg-card-status { margin-top: var(--space-2) !important; font-size: 14px; font-weight: 700; color: var(--grey); }
 .web-msg-card-done { color: var(--emerald-800); }
 
