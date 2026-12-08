@@ -1,0 +1,116 @@
+require "test_helper"
+require "fugit"
+
+class CardChargesJobTest < ActiveJob::TestCase
+  def booked_at = t("2026-12-12 08:45")
+  def sarah = users(:sarah_koh)
+  def daniel = coach_profiles(:daniel)
+
+  def lesson(starts_at: t("2026-12-15 10:00"), **attributes)
+    create_confirmed(learner: :sarah_koh, starts_at: starts_at, ends_at: starts_at + 1.hour, **attributes)
+  end
+
+  def run_at(time) = travel_to(t(time)) { CardChargesJob.perform_now }
+
+  test "with payments off it does nothing" do
+    ended = lesson
+    run_at("2026-12-15 11:05")
+    assert_equal "confirmed", ended.reload.status
+  end
+
+  test "a lesson is charged and completed once its end time has passed, not before" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      Payments::PlaceHold.new(booked, now: booked_at).call
+
+      run_at("2026-12-15 10:59")
+      assert_equal "confirmed", booked.reload.status
+      assert_empty fake.captured
+
+      run_at("2026-12-15 11:00")
+      assert_equal "completed", booked.reload.status
+      assert_equal [ "charged", 8000 ], [ booked.card_payments.sole.status, booked.card_payments.sole.charged_cents ]
+      assert_equal 7628, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
+
+      # A later run charges nothing more.
+      run_at("2026-12-15 11:05")
+      assert_equal 1, fake.captured.size
+      assert_equal 1, CoachEarning.where(lesson: booked).count
+    end
+  end
+
+  test "a lesson paid with credits, or by someone with no saved card, just becomes completed" do
+    credits = lesson(reserved_credit_minutes: 60)
+    no_card = lesson(starts_at: t("2026-12-14 10:00"))
+    with_payments do |fake|
+      assert_no_difference -> { CoachEarning.count } do
+        run_at("2026-12-15 11:05")
+      end
+      assert_empty fake.captured
+    end
+    assert_equal %w[completed completed], [ credits, no_card ].map { _1.reload.status }
+  end
+
+  test "when Airwallex can't be reached the lesson waits for the next run" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      Payments::PlaceHold.new(booked, now: booked_at).call
+      fake.down = true
+      run_at("2026-12-15 11:05")
+      assert_equal [ "confirmed", "held" ], [ booked.reload.status, booked.card_payments.sole.status ]
+
+      fake.down = false
+      run_at("2026-12-15 11:10")
+      assert_equal [ "completed", "charged" ], [ booked.reload.status, booked.card_payments.sole.status ]
+    end
+  end
+
+  test "a card declined at the end leaves the lesson completed with no earning" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      assert_no_difference -> { CoachEarning.count } do
+        run_at("2026-12-15 11:05")
+      end
+      assert_equal [ "completed", "failed" ], [ booked.reload.status, booked.card_payments.sole.status ]
+    end
+  end
+
+  test "a charged cancellation is charged from its hold; a free one is not" do
+    give_card(sarah)
+    late = lesson
+    free = lesson(starts_at: t("2026-12-16 10:00"))
+    with_payments do |fake|
+      [ late, free ].each { Payments::PlaceHold.new(_1, now: booked_at).call }
+      at = t("2026-12-14 12:00")
+      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: at)
+      Cancellation.create!(lesson: free, reason: "student", inside_window: false, cancelled_at: at)
+      [ late, free ].each { _1.update!(status: "cancelled") }
+
+      run_at("2026-12-14 12:05")
+      assert_equal "charged", late.card_payments.sole.status
+      assert_equal "cancellation_charge", daniel.coach_earnings.find_by!(lesson: late).source
+      assert_equal "held", free.card_payments.sole.status
+      assert_nil daniel.coach_earnings.find_by(lesson: free)
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+
+      # The free cancellation's hold is the holds job's to release.
+      travel_to(t("2026-12-14 12:05")) { CardHoldsJob.perform_now }
+      assert_equal "released", free.card_payments.sole.status
+      assert_equal "charged", late.card_payments.sole.status
+    end
+  end
+
+  test "runs every 5 minutes in development and production" do
+    config = YAML.load_file(Rails.root.join("config/recurring.yml"))
+    %w[development production].each do |env|
+      task = config.fetch(env).fetch("card_charges")
+      assert_equal "CardChargesJob", task["class"]
+      next_run = Fugit.parse(task["schedule"]).next_time(t("2026-12-15 16:57:30")).to_t
+      assert_equal t("2026-12-15 17:00"), next_run.in_time_zone
+    end
+  end
+end

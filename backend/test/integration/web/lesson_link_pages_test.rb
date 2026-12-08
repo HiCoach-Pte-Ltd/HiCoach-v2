@@ -74,7 +74,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "with payments on and a saved card, Lisa confirms: the price is held on her card and nothing is charged yet" do
+  test "with payments on and a saved card, Lisa confirms and the price is held on her card" do
     give_card(users(:lisa))
     with_payments do |fake|
       at_sample_time do
@@ -82,7 +82,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes response.body, "Paying with Visa ending 4242"
         assert_includes response.body, "S$80 is held on your card when you confirm."
-        assert_includes response.body, "Nothing is charged yet"
+        assert_includes response.body, "It is charged when the lesson ends. This test site only takes test cards."
         assert_not_includes response.body, "Add a card to confirm"
 
         post "#{path}/confirm"

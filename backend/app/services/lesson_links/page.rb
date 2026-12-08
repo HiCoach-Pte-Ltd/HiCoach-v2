@@ -121,7 +121,7 @@ module LessonLinks
 
     # Shown under the confirm button. While payments are on, the part paid by card is held on the
     # card 6 days before the lesson, or on confirming a nearer one (spec, "Charging and credits").
-    # Until charging is built (slice 4's next piece) nothing is taken (answers of 7 Dec 2026).
+    # The charge is taken from the hold at the lesson's end.
     def payment_line
       return "Payment comes in a later update: on this test site you confirm without paying." unless card_needed?
 
@@ -129,7 +129,8 @@ module LessonLinks
       held = if Payments::PlaceHold.due?(@lesson, @now) then "#{amount} is held on your card when you confirm."
       else "#{amount} is held on your card 6 days before the lesson."
       end
-      "#{held} Nothing is charged yet: charging comes in a later update, and this test site only takes test cards."
+      test_site = " This test site only takes test cards." if Payments.gateway.env == "sandbox"
+      "#{held} It is charged when the lesson ends.#{test_site}"
     end
 
     # While payments are on, a lesson with a part to pay by card needs a saved card to confirm.

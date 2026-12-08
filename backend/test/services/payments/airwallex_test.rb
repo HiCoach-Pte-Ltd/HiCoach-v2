@@ -172,6 +172,20 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     end
   end
 
+  test "the charge takes the amount from the hold; one already taken counts as taken" do
+    @replies.push(signed_in, reply(200, id: "int_9", status: "SUCCEEDED"))
+    assert_nil @gateway.capture("int_9", 7628)
+    assert_equal "/api/v1/pa/payment_intents/int_9/capture", @requests.last.path
+    assert_equal 76.28, sent(1)["amount"]
+    assert sent(1)["request_id"].present?
+
+    @replies.push(reply(400, code: "invalid_status_for_operation"), reply(200, id: "int_9", status: "SUCCEEDED"))
+    assert_nil @gateway.capture("int_9", 7628)
+
+    @replies.push(reply(400, code: "invalid_status_for_operation"), reply(200, id: "int_9", status: "CANCELLED"))
+    assert_raises(Payments::Unavailable) { @gateway.capture("int_9", 7628) }
+  end
+
   test "releasing a hold cancels the payment; one already cancelled counts as released" do
     @replies.push(signed_in, reply(200, id: "int_9", status: "CANCELLED"))
     assert_nil @gateway.release("int_9")

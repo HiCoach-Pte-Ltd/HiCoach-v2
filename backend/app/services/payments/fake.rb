@@ -1,7 +1,7 @@
 module Payments
   # Stands in for Airwallex in tests: customers, card set-ups and consents kept in memory.
   class Fake
-    attr_reader :disabled, :released
+    attr_reader :disabled, :released, :captured
     # down: nothing answers. decline_with: an Airwallex error code every hold is declined with.
     # needs_action: the bank wants every hold approved by the student.
     attr_accessor :down, :decline_with, :needs_action
@@ -12,6 +12,7 @@ module Payments
       @consents = {}
       @disabled = []
       @released = []
+      @captured = []
       @down = false
     end
 
@@ -78,6 +79,18 @@ module Payments
 
     # The payments held now: [intent id, amount in cents].
     def held = @intents.values.select { _1.status == "REQUIRES_CAPTURE" }.map { [ _1.id, _1.amount_cents ] }
+
+    # captured: [intent id, amount in cents] for each hold the money was taken from.
+    def capture(intent_id, amount_cents)
+      check!
+      intent = @intents.fetch(intent_id)
+      raise Unavailable, "nothing is held" unless intent.status == "REQUIRES_CAPTURE"
+      raise Unavailable, "more than was held" if amount_cents > intent.amount_cents
+
+      @intents[intent_id] = intent.with(status: "SUCCEEDED")
+      @captured << [ intent_id, amount_cents ]
+      nil
+    end
 
     def release(intent_id)
       check!
