@@ -9,8 +9,21 @@ class Conversation < ApplicationRecord
   belongs_to :coach_profile
   belongs_to :person, class_name: "User"
   has_many :messages, dependent: :delete_all
+  has_many :reports, class_name: "ChatReport", dependent: :delete_all
 
   # The chats whose student has waited too long: waiting_since is the student's first message the
   # coach hasn't answered. A message from HiCoach staff doesn't clear it.
   scope :not_answered, ->(now) { where(waiting_since: ..(now - NOT_ANSWERED_AFTER)) }
+
+  # A block by either side stops both from sending (spec, "Chat, 8 Dec 2026").
+  def blocked? = blocked_by_coach_at.present? || blocked_by_person_at.present?
+
+  # How a block looks from one side, "coach" or "student": "by_you" (they blocked, and can unblock),
+  # "by_them", or nil when nobody has.
+  def blocked_for(side)
+    mine, theirs = side == "coach" ? [ blocked_by_coach_at, blocked_by_person_at ] : [ blocked_by_person_at, blocked_by_coach_at ]
+    return "by_you" if mine
+
+    "by_them" if theirs
+  end
 end

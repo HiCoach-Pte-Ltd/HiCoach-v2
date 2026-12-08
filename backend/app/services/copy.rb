@@ -78,6 +78,9 @@ module Copy
     "message_empty" => "Type a message.",
     "message_too_long" => "Keep a message to 2,000 characters.",
     "chat_not_found" => "That chat isn't one of yours.",
+    "card_unknown" => "That card can't be sent.",
+    "card_student" => "Pick a student this person books for.",
+    "report_reason" => "Say what happened, in up to 500 characters.",
     # The Invite list
     "invite_name" => "Type the student's name.",
     "invite_mobile" => "Type a mobile number with 8 to 15 digits.",

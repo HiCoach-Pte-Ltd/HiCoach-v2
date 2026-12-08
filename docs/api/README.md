@@ -78,6 +78,8 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `sport_name` | Adding a sport by `name`: not 2 to 40 letters, numbers, spaces, hyphens, apostrophes or `&`, starting with a letter or number |
 | 422 | `sport_unknown` | Adding a sport by `sport_id`: no such sport |
 | 422 | `invalid_message` | Sending a chat message: empty ("Type a message.") or over 2,000 characters |
+| 422 | `invalid_report` | Reporting a chat with no reason, or one over 500 characters |
+| 409 | `chat_blocked` | Sending a message or a card in a chat where either side has blocked the other |
 | 422 | `invalid_number` | Setting the WhatsApp number: not 8 digits, and not a `+` with a country code and 8 to 15 digits in all |
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
 | 422 | `link_rate` | A lesson link (and its check): `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) |
@@ -177,7 +179,7 @@ Opens the chat with a person. Body: `{"person_id": "<user id>"}` (one of `people
 
 ### GET /api/v1/coach/conversations/:id
 
-The chat screen. `conversation`: `name`, `line`, `unread` and `whatsapp_url` (the person's WhatsApp chat, for "Send a photo or video on WhatsApp"; `null` if they have no number yet). `messages`: 30 at most, the oldest first; each has `text`, `sent_by`, `mine` (the coach's own), `from` (`"HiCoach"` on a staff message, else `null`), `sent_at`, `time` ("8:30 am"), `day` ("Today", "Yesterday", "Thu 10 Dec": the app puts it above the first message of each day) and `seen` (`true` on the coach's last message once the other person has read it). `earlier` is the id to send as `before` for the page before these, or `null` at the start of the chat. Reading this marks nothing read. `404 not_found` for a chat that isn't the coach's. Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_conversation.json`](examples/coach_conversation.json).
+The chat screen. `conversation`: `person_id` (the login the coach chats with: the New lesson form in a chat lists the students whose `payer_id` is this), `blocked` (`"by_you"` when the coach has blocked this person, `"by_them"` when they have blocked the coach, else `null`; while it is set nobody can send), `name`, `line`, `unread` and `whatsapp_url` (the person's WhatsApp chat, for "Send a photo or video on WhatsApp"; `null` if they have no number yet). `messages`: 30 at most, the oldest first; each has `text`, `sent_by`, `mine` (the coach's own), `from` (`"HiCoach"` on a staff message, else `null`), `sent_at`, `time` ("8:30 am"), `day` ("Today", "Yesterday", "Thu 10 Dec": the app puts it above the first message of each day) `seen` (`true` on the coach's last message once the other person has read it) and `card` (`null` for a plain message; see Cards below). `earlier` is the id to send as `before` for the page before these, or `null` at the start of the chat. Reading this marks nothing read. `404 not_found` for a chat that isn't the coach's. Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_conversation.json`](examples/coach_conversation.json).
 
 ### POST /api/v1/coach/conversations/:id/read
 
@@ -187,6 +189,35 @@ The coach has the chat on screen and has read it. `200` `{"unread": 2}`: the new
 
 The coach sends a message. Body: `{"text": "On my way."}`; spaces and line breaks at its ends are dropped. `201` `{"message": {...}}`, as in `messages` above. `422 invalid_message` for an empty message or one over 2,000 characters; `404 not_found` as above. A message can't be changed or deleted.
 
+A message in a blocked chat is refused: `409 chat_blocked`, with a message to show ("You blocked Lisa. Unblock to send a message." or "You can't send messages in this chat.").
+
+Body `{"card": "booking_page"}` sends the booking page card instead of text. `422 invalid_message` for any other card.
+
+### Cards: POST /api/v1/coach/conversations/:id/lesson_card
+
+A message can be a card. Its `card` is:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `lesson` or `booking_page` |
+| `title` | "Chloe's serve" (the lesson's title, else "Tennis lesson"), or "Book a lesson with Daniel" |
+| `lines` | What sits under the title, in order: a lesson's time, place (when there is one) and price; the booking page's address |
+| `status` | A lesson card's state: `open` (waiting for the person to confirm), `confirmed`, or `closed` (withdrawn, expired, taken or deleted). `null` on a booking page card |
+| `status_line` | "Waiting for Lisa to confirm", "Confirmed" or "No longer open"; `null` on a booking page card |
+| `lesson_id` | The lesson the coach's app opens from a lesson card; `null` once it is deleted, and on a booking page card |
+| `url` | The lesson link or the booking page |
+
+The message's `text` is the line the chat list shows for it ("Lesson: Wed 16 Dec, 8:00 am", "Booking page"). Example: [`examples/coach_conversation_cards.json`](examples/coach_conversation_cards.json).
+
+`POST /api/v1/coach/conversations/:id/lesson_card` sends a lesson as a card. The body is the New lesson form, exactly as `POST /api/v1/coach/lesson_links` takes it, and it makes the same lesson link, for the person in the chat only: `student` is one of the pairs they pay for (`payer_id` is the chat's `person_id`), or `{"new": true, "for_child": false}`, and then the link is theirs to confirm from the start. `201` `{"message": {...}}`. Refused as a lesson link is, plus `422 link_student` for a student someone else books for, `409 chat_blocked` and `404 not_found`. Nothing is made when it is refused.
+
+### POST /api/v1/coach/conversations/:id/report
+
+"Report this chat": sends the chat to HiCoach. Body: `{"reason": "What happened"}` (needed, up to 500 characters). `201` `{"reported": true}`. `422 invalid_report` without a reason or with one too long. The other person isn't told, and nothing else changes.
+
+### POST /api/v1/coach/conversations/:id/block, DELETE /api/v1/coach/conversations/:id/block
+
+The coach blocks, or unblocks, the person in the chat. `200` with the chat screen again (as `GET /api/v1/coach/conversations/:id`), its `blocked` now `"by_you"` or `null` (or still `"by_them"`: only the one who blocked can lift their block). An open chat on the other side gets the live signal `{"event": "block", "by": "coach"}`.
 ### Live updates for an open chat: POST /api/v1/live_ticket, then `/cable`
 
 While a chat is on screen the app keeps a live connection (a web socket, Rails Action Cable) so a new message and "Seen" show at once. It is open only while a chat screen is.
@@ -194,7 +225,7 @@ While a chat is on screen the app keeps a live connection (a web socket, Rails A
 1. `POST /api/v1/live_ticket` (any signed-in login). `200` `{"ticket": "...", "expires_in": 60}`. A ticket stops working after a minute; ask for a new one each time the app connects. `401 unauthorized` when signed out.
 2. Open `wss://<this server>/cable?ticket=<ticket>` with the subprotocol `actioncable-v1-json`. The server sends `{"type": "welcome"}` (and a `{"type": "ping"}` every 3 seconds). A missing, made-up or old ticket is refused: the server sends `{"type": "disconnect", "reason": "unauthorized", "reconnect": false}` and closes.
 3. Send `{"command": "subscribe", "identifier": "{\"channel\":\"ChatChannel\",\"id\":\"<conversation id>\"}"}`. The answer has that same `identifier` and `"type": "confirm_subscription"`, or `"reject_subscription"` for a chat that isn't this login's.
-4. Signals arrive as `{"identifier": "...", "message": {"event": "message", "by": "student"}}`. `event` is `message` (a new message) or `read` (someone has read the chat, so "Seen" may now show); `by` is `coach`, `student` or `staff`. A signal never carries the message: ask for the chat again (`GET /api/v1/coach/conversations/:id`).
+4. Signals arrive as `{"identifier": "...", "message": {"event": "message", "by": "student"}}`. `event` is `message` (a new message or card), `read` (someone has read the chat, so "Seen" may now show) or `block` (someone blocked or unblocked the other); `by` is `coach`, `student` or `staff`. A signal never carries the message: ask for the chat again (`GET /api/v1/coach/conversations/:id`).
 
 The connection can drop at any time (the server cuts it after an hour at most). The app connects again with a new ticket and asks for the chat again once it is back, in case a signal was missed.
 

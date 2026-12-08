@@ -23,13 +23,21 @@ module Chat
     # by has read the chat: "Seen" may now show on the other side.
     def self.read(conversation, by:) = signal(conversation, event: "read", by: by)
 
-    # A signal that can't be sent loses nothing: the message is saved, and the screen shows it the
-    # next time it asks.
+    # by has blocked or unblocked the other: the box to write in goes or comes back.
+    def self.blocked(conversation, by:) = signal(conversation, event: "block", by: by)
+
+    # Sent once everything around it is saved (a lesson card is made in one go with its lesson), so
+    # the screen that asks for the chat finds it. A signal that can't be sent loses nothing: the
+    # message is saved, and the screen shows it the next time it asks.
     def self.signal(conversation, **data)
+      ActiveRecord.after_all_transactions_commit { send_now(conversation, data) }
+    end
+
+    def self.send_now(conversation, data)
       ChatChannel.broadcast_to(conversation, data)
     rescue StandardError => e
       Rails.logger.warn("Chat::Live: signal not sent for conversation #{conversation.id}: #{e.class}")
     end
-    private_class_method :signal
+    private_class_method :signal, :send_now
   end
 end

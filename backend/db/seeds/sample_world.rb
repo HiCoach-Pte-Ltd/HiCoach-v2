@@ -75,6 +75,7 @@ module SampleWorld
     coach_holidays = CoachHoliday.where(coach_profile: coach)
     # Chats with the sample coach or the sample people, and anything they wrote.
     conversations = Conversation.where(coach_profile: coach).or(Conversation.where(person: users))
+    ChatReport.where(conversation: conversations).or(ChatReport.where(reporter: users)).delete_all
     Message.where(conversation: conversations).or(Message.where(sender: users)).delete_all
     conversations.delete_all
     # What the coach journeys record about sample lessons, series, holidays and people.

@@ -49,8 +49,14 @@ Rails.application.routes.draw do
             get :unread
             get :people
           end
-          post :read, on: :member
+          member do
+            post :read
+            post :report
+            post :block
+            delete :block, action: :unblock
+          end
           resources :messages, only: :create, format: false, controller: "conversation_messages"
+          post :lesson_card, to: "conversation_messages#lesson_card", format: false
         end
         resources :lesson_links, only: :create, format: false do
           get :check, on: :collection

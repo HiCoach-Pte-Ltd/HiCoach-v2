@@ -67,8 +67,9 @@ class CoachConversationsApiTest < ActionDispatch::IntegrationTest
     body = get_at("/api/v1/coach/conversations/#{@lisa.id}")
     assert_response :ok
     assert_matches_example "coach_conversation.json", body
-    assert_equal({ "id" => @lisa.id, "name" => "Lisa Moh", "line" => "Parent of Chloe",
-                   "whatsapp_url" => "https://wa.me/6591230006", "unread" => 2 }, body["conversation"])
+    assert_equal({ "id" => @lisa.id, "person_id" => users(:lisa).id, "name" => "Lisa Moh", "line" => "Parent of Chloe",
+                   "whatsapp_url" => "https://wa.me/6591230006", "blocked" => nil, "unread" => 2 }, body["conversation"])
+    assert_equal [ nil ], body["messages"].map { _1["card"] }.uniq
     assert_equal [ [ "student", false, nil, "6:05 pm", "Yesterday", false ], [ "coach", true, nil, "6:20 pm", "Yesterday", true ],
                    [ "student", false, nil, "8:30 am", "Today", false ], [ "staff", false, "HiCoach", "8:40 am", "Today", false ] ],
                  body["messages"].map { _1.values_at("sent_by", "mine", "from", "time", "day", "seen") }

@@ -8,10 +8,12 @@ module Coach
 
     # One message as the coach's app shows it. A staff message is from "HiCoach"; who wrote it stays
     # on the server.
-    def self.message_json(message, now:, seen: false)
+    # `card` is nil for a plain message (Chat::Cards).
+    def self.message_json(message, conversation, now:, seen: false)
       { id: message.id, text: message.body, sent_by: message.sent_by, mine: message.sent_by == "coach",
         from: (Message::STAFF_NAME if message.sent_by == "staff"), sent_at: message.created_at.in_time_zone.iso8601,
-        time: Copy.time(message.created_at), day: Chat::Labels.day(message.created_at, now), seen: seen }
+        time: Copy.time(message.created_at), day: Chat::Labels.day(message.created_at, now), seen: seen,
+        card: Chat::Cards.json(message, conversation, viewer: "coach", now: now) }
     end
 
     def initialize(coach_profile, conversation, before: nil, now: Time.current)
@@ -23,10 +25,11 @@ module Coach
 
     def call
       # One message more than a page, to know whether there are earlier ones.
-      found = page.order(created_at: :desc, id: :desc).limit(PER_PAGE + 1).to_a
+      found = page.includes(lesson_link: %i[lesson recurring_series]).order(created_at: :desc, id: :desc).limit(PER_PAGE + 1).to_a
       shown = found.first(PER_PAGE).reverse
       seen = seen_message_id
-      { conversation: header, messages: shown.map { self.class.message_json(_1, now: @now, seen: _1.id == seen) },
+      { conversation: header,
+        messages: shown.map { self.class.message_json(_1, @conversation, now: @now, seen: _1.id == seen) },
         earlier: (shown.first.id if found.size > PER_PAGE) }
     end
 
@@ -34,8 +37,9 @@ module Coach
 
     def header
       person = @conversation.person
-      { id: @conversation.id, name: person.name, line: Chat::People.new(@coach).line(person.id),
+      { id: @conversation.id, person_id: person.id, name: person.name, line: Chat::People.new(@coach).line(person.id),
         whatsapp_url: (WhatsappNumber.chat_url(person.whatsapp_number) if person.whatsapp_number),
+        blocked: @conversation.blocked_for("coach"),
         unread: Chat::Unread.for_coach(@coach, conversation_ids: [ @conversation.id ]).fetch(@conversation.id, 0) }
     end
 

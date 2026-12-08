@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000040) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -67,6 +67,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
     t.index ["lesson_id"], name: "index_cancellations_on_lesson_id", unique: true
     t.index ["student_holiday_id"], name: "index_cancellations_on_student_holiday_id"
     t.index ["waived_by_id"], name: "index_cancellations_on_waived_by_id"
+  end
+
+  create_table "chat_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "conversation_id", null: false
+    t.uuid "reporter_id", null: false
+    t.string "reported_by", null: false
+    t.text "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["conversation_id"], name: "index_chat_reports_on_conversation_id"
+    t.index ["reporter_id"], name: "index_chat_reports_on_reporter_id"
   end
 
   create_table "coach_earnings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -161,6 +172,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
     t.datetime "waiting_since"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "blocked_by_coach_at"
+    t.datetime "blocked_by_person_at"
     t.index ["coach_profile_id", "last_message_at"], name: "index_conversations_on_coach_profile_id_and_last_message_at"
     t.index ["coach_profile_id", "person_id"], name: "index_conversations_on_coach_profile_id_and_person_id", unique: true
     t.index ["person_id"], name: "index_conversations_on_person_id"
@@ -295,7 +308,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
     t.integer "reply_seconds"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "card"
+    t.uuid "lesson_link_id"
     t.index ["conversation_id", "created_at"], name: "index_messages_on_conversation_id_and_created_at"
+    t.index ["lesson_link_id"], name: "index_messages_on_lesson_link_id"
     t.index ["sender_id"], name: "index_messages_on_sender_id"
   end
 
@@ -525,6 +541,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
   add_foreign_key "cancellations", "student_holidays"
   add_foreign_key "cancellations", "users", column: "cancelled_by_id"
   add_foreign_key "cancellations", "users", column: "waived_by_id"
+  add_foreign_key "chat_reports", "conversations"
+  add_foreign_key "chat_reports", "users", column: "reporter_id"
   add_foreign_key "coach_earnings", "coach_profiles"
   add_foreign_key "coach_earnings", "lessons"
   add_foreign_key "coach_earnings", "withdrawals"
@@ -557,6 +575,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000030) do
   add_foreign_key "lessons", "sports"
   add_foreign_key "lessons", "users", column: "payer_id"
   add_foreign_key "messages", "conversations"
+  add_foreign_key "messages", "lesson_links", on_delete: :nullify
   add_foreign_key "messages", "users", column: "sender_id"
   add_foreign_key "notifications", "coach_holidays"
   add_foreign_key "notifications", "lessons"

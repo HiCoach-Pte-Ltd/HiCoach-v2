@@ -38,6 +38,7 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Monthly totals per coach (best month, insights) | As long as the coach's account exists | Deleted with the account | Small; replace reading history |
 | Active accounts: profile, WhatsApp number, coach profile, weekly hours, students, settings | While the account is open | See "Closed accounts" | Needed to run the service |
 | Chat messages (text) | 2 years from the message | Deleted | Covers disputes and contests; card disputes can be raised for up to about 18 months |
+| Chat reports and blocks | With the chat's messages: 2 years from the chat's last message | Deleted | A report is part of a dispute's evidence; a block has no use once the chat is gone |
 | Chat photos and videos | v2 chat stores none (spec, Chat, 8 Dec 2026). Any carried over from v1 (open decision 20): 1 year from the message | Deleted (Cloud Storage lifecycle rule) | The largest growing cost; rarely needed after a year |
 | Coach profile picture and showcase video | While the account is open; a replaced file is deleted at once | Deleted | Only the current one is shown |
 | Notifications (in-app list, push and email records) | 90 days | Deleted | Only recent ones are shown |

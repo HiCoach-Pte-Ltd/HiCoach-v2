@@ -8,13 +8,18 @@ module Chat
   # stops it.
   #
   # The screens that have the chat open are told once the message is saved (Chat::Live).
+  #
+  # card: makes the message a card ("lesson", with its lesson_link, or "booking_page"); text is then
+  # the line the chat list shows for it. In a blocked chat only staff can post (chat_blocked).
   class Post
-    def initialize(conversation, sender:, as:, text:, now: Time.current)
+    def initialize(conversation, sender:, as:, text:, now: Time.current, card: nil, lesson_link: nil)
       @conversation = conversation
       @sender = sender
       @as = as
       @text = text
       @now = now
+      @card = card
+      @lesson_link = lesson_link
     end
 
     def call
@@ -23,10 +28,11 @@ module Chat
       refuse("message_too_long") if body.length > Message::MAX_LENGTH
 
       message = @conversation.with_lock do
+        Blocks.check!(@conversation, @as) unless @as == "staff"
         waiting = @conversation.waiting_since
         answered = @as == "coach" && waiting
         message = @conversation.messages.create!(
-          sent_by: @as, sender: @sender, body: body, created_at: @now,
+          sent_by: @as, sender: @sender, body: body, created_at: @now, card: @card, lesson_link: @lesson_link,
           reply_seconds: (AwakeTime.seconds(waiting, @now) if answered)
         )
         @conversation.update!(last_message_at: @now, waiting_since: waiting_after(waiting), **read_mark)
