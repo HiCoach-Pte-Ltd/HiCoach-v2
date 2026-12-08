@@ -68,7 +68,10 @@ the plan review, 7 Dec 2026" (Money).
   whose permission ended stops being the student's card; **B3b** (9 Dec 2026) the 3-D Secure page,
   "Approve your payment" (`Payments::Approval`, `/account/pay/:lesson_id`): a fresh payment for the
   lesson that Airwallex's form completes with the student there, reached from a lesson link, the
-  student's lesson page and "Your card".
+  student's lesson page and "Your card"; **B4** (9 Dec 2026) the coach's lesson screen says what
+  has really happened on the card (`Coach::LessonCardMoney`): held, waiting for the bank, not held
+  yet, charged, unpaid, or cancelled because the hold failed, with a second sentence (`payment.note`)
+  under "Price and payment".
 - **C, earnings and the wallet:** an earning from each real charge, after the fee; pending until the
   lesson's 48-hour contest window closes, then available; the wallet in the coach app with both
   amounts; a withdrawal takes what is available and is listed for the coming Sunday; the coach's

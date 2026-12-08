@@ -20,7 +20,8 @@
   "payment": {
     "credit_minutes": 0,
     "card_cents": 8000,
-    "line": "S$80 charged to James's card"
+    "line": "S$80 charged to James's card",
+    "note": null
   },
   "notes": {
     "private": null,

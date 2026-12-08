@@ -1,0 +1,83 @@
+module Coach
+  # What has really happened on the card for a lesson, for the coach's lesson screen while payments
+  # are on (spec, "The coach's lesson screen and the card", 9 Dec 2026). Read from the lesson's
+  # CardPayments and its UnpaidCharge, not worked out from the 6-day rule.
+  #
+  # call gives nil while payments are off or nothing is paid by card (the screen then keeps its
+  # projection), else:
+  # - state: a LessonDetailLines.payment state (:open, :held, :charging, :charged, :unpaid,
+  #   :not_charged).
+  # - cents: the amount the line names; nil for a line that names the lesson's price or no amount.
+  # - note: a LessonDetailLines.payment_note kind, with at for the ones that name a time; or nil.
+  class LessonCardMoney
+    Money = Struct.new(:state, :cents, :note, :at, keyword_init: true)
+
+    # payment: Lessons::Payment.
+    def initialize(lesson, payment, now:)
+      @lesson = lesson
+      @payment = payment
+      @now = now
+    end
+
+    def call
+      return unless Payments.on? && @payment.card_cents.positive?
+
+      charged = records.find { _1.status == "charged" }
+      return Money.new(state: :charged, cents: charged.charged_cents) if charged
+
+      case @lesson.status
+      when "confirmed" then before_the_end
+      when "completed" then after_the_end
+      when "cancelled" then cancelled
+      when "declined" then Money.new(state: :not_charged)
+      else Money.new(state: :open)
+      end
+    end
+
+    private
+
+    def records = @records ||= @lesson.card_payments.to_a
+
+    def held = records.find(&:held?)
+
+    # What is held, when that is less than the price (the hold is then replaced within minutes).
+    def held_cents = [ held.amount_cents, @payment.card_cents ].min
+
+    # A confirmed lesson: held, waiting for the student's bank, still to be held, or not due yet.
+    def before_the_end
+      return Money.new(state: :held, cents: held_cents) if held
+      return Money.new(state: :open) unless @lesson.starts_at > @now
+      # Booked before payments were on, by someone who has never saved a card: left as it is.
+      return Money.new(state: :open, note: :no_card) unless @lesson.payer&.airwallex_customer_id
+
+      deadline = Payments::PlaceHold.deadline(@lesson)
+      if records.any? { _1.status == "needs_action" }
+        Money.new(state: :open, note: :needs_approval, at: deadline)
+      elsif Payments::PlaceHold.due?(@lesson, @now)
+        Money.new(state: :open, note: :not_held_yet, at: deadline)
+      else
+        Money.new(state: :open, note: :hold_later, at: @lesson.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days)
+      end
+    end
+
+    # A lesson that went ahead, or a cancellation that is charged: unpaid, about to be charged, or
+    # never charged through HiCoach.
+    def after_the_end
+      unpaid = @lesson.unpaid_charge
+      if unpaid && !unpaid.paid?
+        return Money.new(state: :unpaid, cents: unpaid.amount_cents,
+                         note: unpaid.reason == "needs_approval" ? :unpaid_approval : :unpaid_declined)
+      end
+      return Money.new(state: :charging, cents: held_cents, note: :charging) if held
+
+      Money.new(state: :not_charged)
+    end
+
+    def cancelled
+      cancellation = @lesson.cancellation
+      return after_the_end if cancellation&.charged?
+
+      Money.new(state: :not_charged, note: (:hold_failed if cancellation&.reason == "failed_hold"))
+    end
+  end
+end

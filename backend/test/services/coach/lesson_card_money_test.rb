@@ -1,0 +1,169 @@
+require "test_helper"
+
+# The coach's lesson screen says what has really happened on the card while payments are on (spec,
+# "The coach's lesson screen and the card", 9 Dec 2026).
+class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
+  # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now".
+  def now = t("2026-12-12 08:45")
+  def ended_at = t("2026-12-15 11:02")
+  def sarah = users(:sarah_koh)
+  def daniel = coach_profiles(:daniel)
+
+  # Sarah Koh's own one-hour lesson with Daniel at S$80, Tue 15 Dec 10:00 to 11:00: three days away,
+  # so its hold is due, by Mon 14 Dec 10:00 am.
+  def lesson(**attributes)
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), **attributes)
+  end
+
+  # The payment line and the note under it.
+  def money(lesson, at: now) = Coach::LessonDetails.new(daniel, lesson.reload, now: at).call[:payment].values_at(:line, :note)
+
+  def hold(lesson, at: now) = Payments::PlaceHold.new(lesson, now: at).call
+
+  test "payments off: the projection, and no note" do
+    give_card(sarah)
+    assert_equal [ "S$80 on Sarah's card", nil ], money(lesson)
+  end
+
+  test "more than 6 days away: the day the card is held" do
+    give_card(sarah)
+    far = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:00"))
+    with_payments do
+      assert_equal [ "S$80 on Sarah's card", "The card is held from Wed 16 Dec, 6 days before the lesson." ], money(far)
+    end
+  end
+
+  test "due and not held yet: when it must be held by" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do
+      assert_equal [ "S$80 on Sarah's card",
+                     "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by Mon 14 Dec, 10:00 am, " \
+                     "the lesson is cancelled." ], money(booked)
+    end
+  end
+
+  test "held: the amount held, with any credit beside it" do
+    give_card(sarah)
+    booked = lesson
+    part = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), reserved_credit_minutes: 30)
+    with_payments do
+      hold(booked)
+      hold(part)
+      assert_equal [ "S$80 held on Sarah's card", nil ], money(booked)
+      assert_equal [ "30 min of credit reserved, S$40 held on Sarah's card", nil ], money(part)
+
+      # A hold for less than the lesson now costs says what is held (it is replaced within minutes).
+      booked.card_payments.sole.update!(amount_cents: 6000)
+      assert_equal "S$60 held on Sarah's card", money(booked).first
+    end
+  end
+
+  test "the bank wants the student's approval: who must approve, and by when" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      hold(booked)
+      assert_equal [ "S$80 on Sarah's card",
+                     "Sarah's bank wants Sarah to approve the payment. If it isn't approved by Mon 14 Dec, 10:00 am, " \
+                     "the lesson is cancelled." ], money(booked)
+    end
+  end
+
+  test "a student who never saved a card: HiCoach won't take the payment" do
+    booked = lesson
+    with_payments do
+      assert_equal [ "S$80 on Sarah's card", "Sarah hasn't saved a card with HiCoach, so HiCoach won't take this payment." ], money(booked)
+      booked.update!(status: "completed")
+      assert_equal [ "Nothing charged to Sarah's card", nil ], money(booked, at: ended_at)
+    end
+  end
+
+  test "after the lesson: held until it is charged, then charged" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do
+      hold(booked)
+      booked.update!(status: "completed")
+      assert_equal [ "S$80 held on Sarah's card", "It's charged within a few minutes." ], money(booked, at: ended_at)
+
+      Payments::Charge.new(booked, now: ended_at).call
+      assert_equal [ "S$80 charged to Sarah's card", nil ], money(booked, at: ended_at)
+    end
+  end
+
+  test "unpaid: why, and what happens until it is paid" do
+    give_card(sarah)
+    declined = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      payment = Payments::Charge.new(declined, now: ended_at).call
+      fake.decline_with = nil
+      declined.update!(status: "completed")
+      Payments::Unpaid.record(declined, payment, now: ended_at)
+      assert_equal [ "S$80 not paid yet",
+                     "Sarah's card was declined when the lesson ended. Sarah can't book again until it's paid, " \
+                     "and you're paid once the money arrives." ], money(declined, at: ended_at)
+
+      Payments::Unpaid.pay(sarah, now: t("2026-12-18 09:00"))
+      assert_equal [ "S$80 charged to Sarah's card", nil ], money(declined, at: t("2026-12-18 09:00"))
+    end
+  end
+
+  test "unpaid because the bank wanted an approval, with part paid by credit" do
+    give_card(sarah)
+    waiting = lesson(reserved_credit_minutes: 30)
+    with_payments do |fake|
+      fake.needs_action = true
+      payment = Payments::Charge.new(waiting, now: ended_at).call
+      waiting.update!(status: "completed")
+      Payments::Unpaid.record(waiting, payment, now: ended_at)
+      assert_equal [ "30 min of credit used, S$40 not paid yet",
+                     "Sarah's bank wanted Sarah to approve the payment. Sarah can't book again until it's paid, " \
+                     "and you're paid once the money arrives." ], money(waiting, at: ended_at)
+    end
+  end
+
+  test "cancelled because the card couldn't be held" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      hold(booked)
+      Payments::HoldFailed.new(booked, now: now).call
+      assert_equal [ "Nothing charged to Sarah's card", "The lesson was cancelled because Sarah's card couldn't be held." ], money(booked)
+    end
+  end
+
+  test "a cancellation that is charged: held, then charged, on both lines" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do
+      hold(booked)
+      booked.update!(status: "cancelled")
+      Cancellation.create!(lesson: booked, reason: "student", inside_window: true, cancelled_by: sarah)
+      details = Coach::LessonDetails.new(daniel, booked.reload, now: t("2026-12-14 20:00")).call
+      assert_equal [ "S$80 held on Sarah's card", "It's charged within a few minutes." ], details[:payment].values_at(:line, :note)
+      assert_equal "S$80 held on Sarah's card", details.dig(:cancellation, :charged_line)
+
+      Payments::Charge.new(booked, now: t("2026-12-14 20:05")).call
+      details = Coach::LessonDetails.new(daniel, booked.reload, now: t("2026-12-14 20:06")).call
+      assert_equal [ "S$80 charged to Sarah's card", nil ], details[:payment].values_at(:line, :note)
+      assert_equal "S$80 charged to Sarah's card", details.dig(:cancellation, :charged_line)
+    end
+  end
+
+  test "a cancellation that isn't charged, and a lesson paid by credit alone" do
+    give_card(sarah)
+    freed = lesson
+    credit = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), reserved_credit_minutes: 60)
+    with_payments do
+      hold(freed)
+      freed.update!(status: "cancelled")
+      Cancellation.create!(lesson: freed, reason: "coach", inside_window: false)
+      assert_equal [ "Nothing charged to Sarah's card", nil ], money(freed)
+      assert_equal [ "1 h of credit reserved from Sarah's package", nil ], money(credit)
+    end
+  end
+end

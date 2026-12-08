@@ -16,7 +16,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "Chloe's lesson: sport, court, notes, series line and payment figures" do
     d = details(:chloe_today)
     assert_equal [ "Tennis", "student" ], [ d[:sport_name], d[:court_booker] ]
-    assert_equal({ credit_minutes: 60, card_cents: 0, line: "1 h of credit reserved from Lisa's package" }, d[:payment])
+    assert_equal({ credit_minutes: 60, card_cents: 0, line: "1 h of credit reserved from Lisa's package", note: nil }, d[:payment])
     assert_equal({ private: "Unit #12-04, tell the guard it's the tennis coach",
                    for_student: "Two-handed backhand today. Bring water.",
                    from_student: "Chloe has school team trials in January.",
@@ -88,7 +88,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ "student", "2026-12-12T08:30:00+08:00", "student", true, 24 ],
                  c.values_at(:reason, :cancelled_at, :cancelled_by, :inside_window, :window_hours)
     assert_equal [ nil, nil, nil ], c.values_at(:waived_minutes, :waived_at, :waived_line)
-    assert_equal({ credit_minutes: 0, card_cents: 8000, line: "S$80 charged to James's card" }, details(:james_wong_cancelled)[:payment])
+    assert_equal({ credit_minutes: 0, card_cents: 8000, line: "S$80 charged to James's card", note: nil }, details(:james_wong_cancelled)[:payment])
   end
 
   test "a waiver already given is the current amount" do
@@ -248,7 +248,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "payment lines: a card lesson, and part credit and part card" do
     assert_equal "S$80 on Priya's card", details(:priya_next_sunday).dig(:payment, :line)
     ravi = create_confirmed(learner: :ravi_nair, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"), reserved_credit_minutes: 60)
-    assert_equal({ credit_minutes: 60, card_cents: 4000, line: "1 h of credit reserved, S$40 on Ravi's card" }, details(ravi)[:payment])
+    assert_equal({ credit_minutes: 60, card_cents: 4000, line: "1 h of credit reserved, S$40 on Ravi's card", note: nil }, details(ravi)[:payment])
   end
 
   # The line follows the lesson's state: open, charged (completed or a charged cancellation), or not

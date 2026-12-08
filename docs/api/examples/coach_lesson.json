@@ -22,7 +22,8 @@
   "payment": {
     "credit_minutes": 60,
     "card_cents": 0,
-    "line": "1 h of credit reserved from Lisa's package"
+    "line": "1 h of credit reserved from Lisa's package",
+    "note": null
   },
   "notes": {
     "private": "Unit #12-04, tell the guard it's the tennis coach",
