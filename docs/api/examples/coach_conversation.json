@@ -1,0 +1,56 @@
+{
+  "conversation": {
+    "id": "5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a01",
+    "name": "Lisa Moh",
+    "line": "Parent of Chloe",
+    "whatsapp_url": "https://wa.me/6591230006",
+    "unread": 2
+  },
+  "messages": [
+    {
+      "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c01",
+      "text": "Hi Daniel, is Saturday's lesson still on if it rains in the morning?",
+      "sent_by": "student",
+      "mine": false,
+      "from": null,
+      "sent_at": "2026-12-11T18:05:00+08:00",
+      "time": "6:05 pm",
+      "day": "Yesterday",
+      "seen": false
+    },
+    {
+      "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c02",
+      "text": "Hi Lisa, yes. If the court is wet I'll message you by 10.",
+      "sent_by": "coach",
+      "mine": true,
+      "from": null,
+      "sent_at": "2026-12-11T18:20:00+08:00",
+      "time": "6:20 pm",
+      "day": "Yesterday",
+      "seen": true
+    },
+    {
+      "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c03",
+      "text": "Great, see you at 11.",
+      "sent_by": "student",
+      "mine": false,
+      "from": null,
+      "sent_at": "2026-12-12T08:30:00+08:00",
+      "time": "8:30 am",
+      "day": "Today",
+      "seen": false
+    },
+    {
+      "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c04",
+      "text": "Hi both, HiCoach here. Lisa's package was topped up.",
+      "sent_by": "staff",
+      "mine": false,
+      "from": "HiCoach",
+      "sent_at": "2026-12-12T08:40:00+08:00",
+      "time": "8:40 am",
+      "day": "Today",
+      "seen": false
+    }
+  ],
+  "earlier": null
+}

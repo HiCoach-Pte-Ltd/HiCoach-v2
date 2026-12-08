@@ -77,6 +77,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `invalid_hours` | Weekly hours: `days` isn't a list of days each sent once with `weekday` 1 to 7, a block doesn't start and end on the hour or half hour (`"07:30"`, up to `"24:00"`) or is under an hour, two blocks on a day overlap, or a day has more than 6. The message says which; the week stays as it was |
 | 422 | `sport_name` | Adding a sport by `name`: not 2 to 40 letters, numbers, spaces, hyphens, apostrophes or `&`, starting with a letter or number |
 | 422 | `sport_unknown` | Adding a sport by `sport_id`: no such sport |
+| 422 | `invalid_message` | Sending a chat message: empty ("Type a message.") or over 2,000 characters |
 | 422 | `invalid_number` | Setting the WhatsApp number: not 8 digits, and not a `+` with a country code and 8 to 15 digits in all |
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
 | 422 | `link_rate` | A lesson link (and its check): `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) |
@@ -157,6 +158,34 @@ The signed-in user. The app calls this on launch to restore a saved session: `20
 ### PATCH /api/v1/me
 
 Sets the signed-in user's WhatsApp number. Body: `{"whatsapp_number": "9123 4567"}`, as the person typed it: 8 digits are taken as a Singapore number; any other number needs its country code (`"+60 12 345 6789"`). Spaces, dashes and brackets are ignored. It is stored as `+` and 8 to 15 digits (`"+6591234567"`). `200` `{"user": {...}}` with the stored number; `422 invalid_number` when it can't be read as a number, with a message to show as it is; `401 unauthorized` without a valid token.
+
+### GET /api/v1/coach/conversations
+
+The Messages tab (spec, "Chat, 8 Dec 2026"): the coach's chats, the latest first, 30 to a page (`page`, from 1; `next_page` is the next one or `null`). A chat nobody has written in yet isn't listed. Each has the person's `name`, a `line` for a parent ("Parent of Chloe", else `null`), `unread` (the student's and HiCoach's messages since the coach last read the chat) and `last_message`: its `text` (one line, at most 140 characters), `sent_by` (`coach`, `student` or `staff`) and `when` ("8:30 am" for today, "Yesterday", "Wed" for the six days before, then "5 Dec"). The top-level `unread` is the total, for the tab's number. Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_conversations.json`](examples/coach_conversations.json).
+
+### GET /api/v1/coach/conversations/unread
+
+`200` `{"unread": 3}`: the number on the Messages tab. The app asks when it opens or comes back to the front.
+
+### GET /api/v1/coach/conversations/people
+
+Who the coach can start a chat with: the people who book and pay and have a lesson, a lesson link or a class place with the coach. Query: `query`, matched against their name or a child's. `200` `{"people": [{"id": "<user id>", "name": "Lisa Moh", "line": "Parent of Chloe", "conversation_id": null}]}`, sorted by name, at most 50; `conversation_id` is the chat the coach already has with them.
+
+### POST /api/v1/coach/conversations
+
+Opens the chat with a person. Body: `{"person_id": "<user id>"}` (one of `people`), or `{"lesson_id": "<lesson id>"}` for "Message" on a lesson, which opens the chat with whoever pays for it. `201` for a new chat, `200` for the one they already have; the answer is the chat screen (below). `404 not_found` for a person the coach can't write to or a lesson that isn't theirs; `400 bad_request` with neither.
+
+### GET /api/v1/coach/conversations/:id
+
+The chat screen. `conversation`: `name`, `line`, `unread` and `whatsapp_url` (the person's WhatsApp chat, for "Send a photo or video on WhatsApp"; `null` if they have no number yet). `messages`: 30 at most, the oldest first; each has `text`, `sent_by`, `mine` (the coach's own), `from` (`"HiCoach"` on a staff message, else `null`), `sent_at`, `time` ("8:30 am"), `day` ("Today", "Yesterday", "Thu 10 Dec": the app puts it above the first message of each day) and `seen` (`true` on the coach's last message once the other person has read it). `earlier` is the id to send as `before` for the page before these, or `null` at the start of the chat. Reading this marks nothing read. `404 not_found` for a chat that isn't the coach's. Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_conversation.json`](examples/coach_conversation.json).
+
+### POST /api/v1/coach/conversations/:id/read
+
+The coach has the chat on screen and has read it. `200` `{"unread": 2}`: the new total. `404 not_found` as above.
+
+### POST /api/v1/coach/conversations/:id/messages
+
+The coach sends a message. Body: `{"text": "On my way."}`; spaces and line breaks at its ends are dropped. `201` `{"message": {...}}`, as in `messages` above. `422 invalid_message` for an empty message or one over 2,000 characters; `404 not_found` as above. A message can't be changed or deleted.
 
 ### GET /api/v1/coach/home
 
@@ -630,7 +659,7 @@ show the uploaded photo (the older `photo_url` from the profile until one is upl
 
 ### GET /api/v1/coach/settings, PATCH /api/v1/coach/settings
 
-The coach's settings (spec, "Coach set-up, 7 Dec 2026"). `200`, example `docs/api/examples/coach_settings.json`: `settings`, `choices` (every value each setting can take, with its label) and `lines` (the sentence under each setting). PATCH sends any of the settings and changes only those; it answers the same shape, or `422 invalid_setting`.
+The coach's settings (spec, "Coach set-up, 7 Dec 2026"). `200`, example `docs/api/examples/coach_settings.json`: `settings`, `choices` (every value each setting can take, with its label), `lines` (the sentence under each setting) and `response_time` (how fast the coach usually replies in chat, "Usually replies within 1 hour"; `null` until they have 5 timed replies in the last 30 days; spec, "Chat, 8 Dec 2026"). PATCH sends any of the settings and changes only those; it answers the same shape, or `422 invalid_setting`.
 
 - The cancellation window is `cancellation_window_hours` (2, 4, 6, 12, 24, 48 or 72; default 24) or `cancellation_night_before` (`"18:00"` to `"22:00"` on the hour): sending one clears the other, and GET shows the other as `null`. A lesson or series keeps the window, and the weather step, it was booked with.
 - `minimum_notice_hours` (0, 1, 2, 3, 6, 12 or 24) and `travel_minutes` (0 to 30 in 5s) shape the times students can book, from the student booking page (slice 7).

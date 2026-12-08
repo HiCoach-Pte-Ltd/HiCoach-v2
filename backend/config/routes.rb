@@ -43,6 +43,14 @@ Rails.application.routes.draw do
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
         resources :students, only: :index, format: false
+        resources :conversations, only: %i[index create show], format: false do
+          collection do
+            get :unread
+            get :people
+          end
+          post :read, on: :member
+          resources :messages, only: :create, format: false, controller: "conversation_messages"
+        end
         resources :lesson_links, only: :create, format: false do
           get :check, on: :collection
         end

@@ -73,6 +73,10 @@ module SampleWorld
 
     student_holidays = StudentHoliday.where(learner_id: learner_ids).or(StudentHoliday.where(coach_profile: coach)).or(StudentHoliday.where(set_by: users))
     coach_holidays = CoachHoliday.where(coach_profile: coach)
+    # Chats with the sample coach or the sample people, and anything they wrote.
+    conversations = Conversation.where(coach_profile: coach).or(Conversation.where(person: users))
+    Message.where(conversation: conversations).or(Message.where(sender: users)).delete_all
+    conversations.delete_all
     # What the coach journeys record about sample lessons, series, holidays and people.
     PenaltyPoint.where(coach_profile: coach).or(PenaltyPoint.where(lesson: lessons)).delete_all
     WeatherReport.where(lesson: lessons).or(WeatherReport.where(reported_by: users)).or(WeatherReport.where(waived_by: users)).delete_all

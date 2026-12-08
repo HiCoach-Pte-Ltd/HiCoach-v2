@@ -1,0 +1,39 @@
+{
+  "conversations": [
+    {
+      "id": "5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a01",
+      "name": "Lisa Moh",
+      "line": "Parent of Chloe",
+      "unread": 1,
+      "last_message": {
+        "text": "Great, see you at 11.",
+        "sent_by": "student",
+        "when": "8:30 am"
+      }
+    },
+    {
+      "id": "5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a02",
+      "name": "Marcus Tan",
+      "line": null,
+      "unread": 2,
+      "last_message": {
+        "text": "Hi both, HiCoach here. Marcus's refund for Tuesday has gone through.",
+        "sent_by": "staff",
+        "when": "Yesterday"
+      }
+    },
+    {
+      "id": "5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a03",
+      "name": "Priya Lim",
+      "line": null,
+      "unread": 0,
+      "last_message": {
+        "text": "Hi Priya, bring the new racket on Monday and we'll try it.",
+        "sent_by": "coach",
+        "when": "Wed"
+      }
+    }
+  ],
+  "next_page": null,
+  "unread": 3
+}
