@@ -124,6 +124,7 @@ Rails.application.routes.draw do
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
+      resources :unpaid_lessons, only: :index
     end
   end
 
@@ -144,6 +145,7 @@ Rails.application.routes.draw do
     get "account/card", to: "cards#show", as: :card_page
     post "account/card/setup", to: "cards#setup"
     post "account/card", to: "cards#create"
+    post "account/card/pay", to: "cards#pay"
 
     # The student's chat with a coach, hicoach.app/chat/daniel-reyes.
     scope "chat/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do

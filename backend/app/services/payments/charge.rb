@@ -20,7 +20,8 @@ module Payments
 
     # The CardPayment, charged. Nil when there is nothing to take: nothing to pay by card, already
     # charged, or the payer has never saved a card. A card that is declined now, or whose bank wants
-    # the student's approval, is returned as it is, with no earning. Raises Unavailable when Airwallex
+    # the student's approval, is returned as it is, with no earning: the lesson is then unpaid
+    # (Payments::Unpaid) and the earning is recorded when it is paid. Raises Unavailable when Airwallex
     # can't be reached; nothing is recorded and the next call tries again.
     def call
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")

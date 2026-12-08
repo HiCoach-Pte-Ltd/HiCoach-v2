@@ -1,0 +1,131 @@
+require "test_helper"
+
+# A lesson that went ahead but whose card payment didn't go through at its end (spec, "A lesson that
+# is still unpaid", decided 9 Dec 2026): recorded, the payer told and blocked, and paid later.
+class PaymentsUnpaidTest < ActiveSupport::TestCase
+  def ended_at = t("2026-12-15 11:02")
+  def later = t("2026-12-18 09:00")
+  def sarah = users(:sarah_koh)
+  def daniel = coach_profiles(:daniel)
+
+  # Sarah Koh's own one-hour lesson with Daniel at S$80, Tue 15 Dec 10:00 to 11:00.
+  def lesson(**attributes)
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), **attributes)
+  end
+
+  # The lesson reaches its end with no hold and the card says no. Returns the UnpaidCharge.
+  def end_unpaid(fake, lesson)
+    payment = Payments::Charge.new(lesson, now: ended_at).call
+    fake.decline_with = nil
+    fake.needs_action = false
+    lesson.update!(status: "completed")
+    Payments::Unpaid.record(lesson, payment, now: ended_at)
+  end
+
+  def pay(at: later) = Payments::Unpaid.pay(sarah, now: at)
+
+  test "a declined charge is recorded once and the payer is told" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      charge = end_unpaid(fake, ended)
+      assert_equal [ sarah, 8000, "issuer_declined", nil ], [ charge.payer, charge.amount_cents, charge.reason, charge.paid_at ]
+      assert_equal "your card was declined", charge.why
+
+      note = Notification.where(user: sarah, kind: "lesson_unpaid").sole
+      assert_equal ended, note.lesson
+      assert_equal [ 8000, "Daniel Reyes" ], note.data.values_at("amount_cents", "coach_name")
+
+      # Recording it again changes nothing.
+      assert_equal charge, Payments::Unpaid.record(ended, ended.card_payments.sole, now: later)
+      assert_equal 1, Notification.where(kind: "lesson_unpaid").count
+    end
+    assert UnpaidCharge.owing_by?(sarah)
+    assert_not UnpaidCharge.owing_by?(users(:lisa))
+    assert_not UnpaidCharge.owing_by?(nil)
+  end
+
+  test "paying takes the money, records the coach's earning then, and nothing is owed any more" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      end_unpaid(fake, ended)
+      assert_nil daniel.coach_earnings.find_by(lesson: ended)
+
+      paid = pay.sole
+      assert_equal later, paid.paid_at
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal %w[failed charged], ended.card_payments.order(:created_at).map(&:status)
+      earning = daniel.coach_earnings.find_by!(lesson: ended)
+      assert_equal [ 7628, "lesson_charge", later ], [ earning.amount_cents, earning.source, earning.earned_at ]
+      assert_not UnpaidCharge.owing_by?(sarah)
+
+      # Nothing is left to pay, so nothing more is taken.
+      assert_empty pay(at: later + 1.hour)
+      assert_equal 1, fake.captured.size
+    end
+  end
+
+  test "a card that is declined again stays owed, with no earning" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      end_unpaid(fake, ended)
+      fake.decline_with = "risk_declined"
+
+      assert_not pay.sole.paid?
+      assert_equal %w[failed failed], ended.card_payments.order(:created_at).map(&:status)
+      assert_nil daniel.coach_earnings.find_by(lesson: ended)
+      assert UnpaidCharge.owing_by?(sarah)
+    end
+  end
+
+  test "a bank that wanted an approval: that payment is let go and the next try starts afresh" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      charge = end_unpaid(fake, ended)
+      assert_equal [ "needs_approval", "your bank wanted to approve the payment" ], [ charge.reason, charge.why ]
+      waiting = ended.card_payments.sole
+      assert_equal "needs_action", waiting.status
+
+      assert pay.sole.paid?
+      assert_equal [ waiting.intent_id ], fake.released
+      assert_equal %w[released charged], ended.card_payments.order(:created_at).map(&:status)
+    end
+  end
+
+  test "when Airwallex can't be reached it stays owed, and is paid at the next try" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      end_unpaid(fake, ended)
+
+      fake.down = true
+      assert_raises(Payments::Unavailable) { pay }
+      assert UnpaidCharge.owing_by?(sarah)
+
+      fake.down = false
+      assert pay(at: later + 5.minutes).sole.paid?
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal 1, daniel.coach_earnings.where(lesson: ended).count
+    end
+  end
+
+  test "a lesson paid wholly with credits owes nothing" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      payment = Payments::Charge.new(ended, now: ended_at).call
+      ended.update!(reserved_credit_minutes: 60)
+      assert_nil Payments::Unpaid.record(ended, payment, now: ended_at)
+      assert_equal 0, UnpaidCharge.count
+    end
+  end
+end

@@ -40,7 +40,12 @@
   <% end %>
 
   <% if state == :waiting %>
-    <% if current_user && @page.card_missing? %>
+    <% if current_user && @page.owes? %>
+      <div class="web-form">
+        <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you book another.</p>
+        <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>
+      </div>
+    <% elsif current_user && @page.card_missing? %>
       <div class="web-form">
         <% if flash[:confirm_error] %>
           <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>

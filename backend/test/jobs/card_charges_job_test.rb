@@ -67,7 +67,7 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
-  test "a card declined at the end leaves the lesson completed with no earning" do
+  test "a card declined at the end leaves the lesson completed and unpaid, with no earning yet" do
     give_card(sarah)
     booked = lesson
     with_payments do |fake|
@@ -76,6 +76,32 @@ class CardChargesJobTest < ActiveJob::TestCase
         run_at("2026-12-15 11:05")
       end
       assert_equal [ "completed", "failed" ], [ booked.reload.status, booked.card_payments.sole.status ]
+      owed = booked.unpaid_charge
+      assert_equal [ sarah, 8000, "issuer_declined", nil ], [ owed.payer, owed.amount_cents, owed.reason, owed.paid_at ]
+      assert_equal %w[lesson_unpaid], Notification.where(lesson: booked).pluck(:kind)
+
+      # Later runs don't try the card again on their own.
+      fake.decline_with = nil
+      run_at("2026-12-15 11:10")
+      assert_empty fake.captured
+      assert_equal 1, booked.card_payments.count
+    end
+  end
+
+  test "an unpaid lesson whose late payment was held but not yet taken is finished by the next run" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      run_at("2026-12-15 11:05")
+      fake.decline_with = nil
+      # Paying got as far as the hold before Airwallex stopped answering.
+      Payments::PlaceHold.new(booked, now: t("2026-12-16 09:00")).call
+
+      run_at("2026-12-16 09:05")
+      assert_equal t("2026-12-16 09:05"), booked.unpaid_charge.reload.paid_at
+      assert_equal %w[failed charged], booked.card_payments.order(:created_at).map(&:status)
+      assert_equal 7628, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
     end
   end
 

@@ -96,6 +96,32 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "someone with a lesson that isn't paid for can't confirm until it is paid" do
+    give_card(users(:lisa))
+    old = create_confirmed(learner: :chloe, payer: users(:lisa), status: "completed",
+                           starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: old, payer: users(:lisa), amount_cents: 8000, reason: "issuer_declined")
+    with_payments do |fake|
+      at_sample_time do
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+        get path
+        assert_includes response.body, "A lesson you've had isn't paid for yet."
+        assert_includes response.body, "Pay for it"
+        assert_includes response.body, "/account/card?return_to=#{path}"
+
+        post "#{path}/confirm"
+        assert_redirected_to path
+      end
+      assert_equal Copy.refusal("payment_owed"), flash[:confirm_error]
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+      assert_empty fake.held
+
+      owed.update!(paid_at: t("2026-12-12 08:40"))
+      at_sample_time { post "#{path}/confirm" }
+      assert_equal "confirmed", @link.lesson.reload.status
+    end
+  end
+
   test "a declined card confirms nothing, and says so" do
     give_card(users(:lisa))
     with_payments do |fake|
