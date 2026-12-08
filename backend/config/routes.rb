@@ -148,6 +148,8 @@ Rails.application.routes.draw do
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").
     get "home", to: "home#show", as: :student_home_page
     get "home/lessons/:id", to: "home#lesson", as: :student_lesson_page
+    get "home/lessons/:id/cancel", to: "home#cancel", as: :student_cancel_page
+    post "home/lessons/:id/cancel", to: "home#cancel_lesson"
     # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page
     post "account/card/setup", to: "cards#setup"

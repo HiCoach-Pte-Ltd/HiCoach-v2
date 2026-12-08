@@ -1,0 +1,38 @@
+<% content_for :title, "Cancel a lesson · HiCoach" %>
+
+<p class="web-back"><a href="<%= @cancel.lesson_path %>">Back to the lesson</a></p>
+<section class="web-card">
+  <% if @cancel.ask_scope? %>
+    <h1 class="web-title"><%= @cancel.scope_question %></h1>
+    <div class="web-form">
+      <% @cancel.scope_choices.each_with_index do |(scope, label), i| %>
+        <a class="web-button <%= "web-button-secondary" unless i.zero? %>" href="<%= @cancel.cancel_path %>?scope=<%= scope %>"><%= label %></a>
+      <% end %>
+    </div>
+    <a class="web-keep" href="<%= @cancel.lesson_path %>"><%= @cancel.keep_label %></a>
+  <% else %>
+    <h1 class="web-title"><%= @cancel.question %></h1>
+    <% @cancel.intro_lines.each do |line| %>
+      <p class="web-intro"><%= line %></p>
+    <% end %>
+    <% if @cancel.lines.any? %>
+      <ul class="web-cancel-lines">
+        <% @cancel.lines.each do |line| %>
+          <li>
+            <p class="web-cancel-when"><%= line.when_line %></p>
+            <p class="web-cancel-cost <%= "web-cancel-cost-charged" if line.charged %>"><%= line.cost_line %></p>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <%= form_with url: @cancel.cancel_path, method: :post, class: "web-form" do %>
+      <%= hidden_field_tag :scope, @cancel.scope, id: nil %>
+      <label class="web-field">
+        <span class="web-label"><%= @cancel.note_label %></span>
+        <textarea name="note" rows="2" maxlength="<%= @cancel.note_max %>"></textarea>
+      </label>
+      <button type="submit" class="web-button web-button-danger"><%= @cancel.button %></button>
+    <% end %>
+    <a class="web-keep" href="<%= @cancel.lesson_path %>"><%= @cancel.keep_label %></a>
+  <% end %>
+</section>

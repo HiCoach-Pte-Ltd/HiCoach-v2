@@ -13,6 +13,8 @@ module Cancellations
       "coach_other" => "coach",
       "coach_weather" => "weather",
       "coach_student_asked" => "student",
+      # The student (or the parent who pays) cancels on their own pages (Lessons::CancelByStudent).
+      "student" => "student",
       # A lesson link the student has not accepted, taken back: nothing was agreed, so nothing follows.
       "link_withdrawn" => "coach",
       "coach_holiday" => "coach_holiday",

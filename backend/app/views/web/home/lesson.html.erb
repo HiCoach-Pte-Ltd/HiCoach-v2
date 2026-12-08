@@ -13,6 +13,12 @@
 
   <p class="web-eyebrow <%= "web-eyebrow-done" if @page.booked? %>"><%= @page.status_word %></p>
   <h1 class="web-title"><%= @page.title %></h1>
+  <% if flash[:notice] %>
+    <p class="web-notice" role="status"><%= flash[:notice] %></p>
+  <% end %>
+  <% if flash[:error] %>
+    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+  <% end %>
   <% if @page.intro %>
     <p class="web-intro"><%= @page.intro %></p>
   <% end %>
@@ -42,4 +48,7 @@
   <% end %>
 
   <p class="web-center web-message-coach"><a class="web-chat-page" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a></p>
+  <% if @page.cancel_path %>
+    <p class="web-lesson-changes"><a class="web-danger-link" href="<%= @page.cancel_path %>">Cancel lesson</a></p>
+  <% end %>
 </section>

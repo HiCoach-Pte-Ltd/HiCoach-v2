@@ -1,0 +1,102 @@
+require "test_helper"
+
+module Lessons
+  class CancelByStudentTest < ActiveSupport::TestCase
+    # Sat 12 Dec 2026 8:45 am: Chloe's Saturday series (paid by Lisa, with credits) has lessons today
+    # 11:00 am, Sat 19 Dec and Sat 2 Jan; Priya's Sun 13 Dec 8:00 am is less than 24 hours away and
+    # Alex's Sun 13 Dec 10:00 am is more.
+    def now = t("2026-12-12 08:45")
+    def chloe = recurring_series(:chloe_saturdays)
+
+    def cancel(fixture, by:, scope: "this_lesson", note: nil, now: self.now)
+      CancelByStudent.new(users(by), lessons(fixture), scope: scope, note: note, now: now).call
+    end
+
+    def refusal(fixture, **options) = assert_raises(::Requests::Refused) { cancel(fixture, **options) }.code
+
+    test "cancelling before the window closes is free" do
+      cancel(:alex_next_sunday, by: :alex)
+      l = lessons(:alex_next_sunday).reload
+      assert_equal [ "cancelled", "student", false, false ], [ l.status, l.cancellation.reason, l.cancellation.inside_window, l.cancellation.charged? ]
+      assert_equal [ users(:alex), now ], [ l.cancellation.cancelled_by, l.cancellation.cancelled_at ]
+      assert_equal 0, PenaltyPoint.count
+    end
+
+    test "cancelling inside the window is charged, and gives the coach no penalty point" do
+      cancel(:priya_next_sunday, by: :priya)
+      c = lessons(:priya_next_sunday).reload.cancellation
+      assert_equal [ "student", true, true, true ], [ c.reason, c.inside_window, c.charged?, c.late? ]
+      assert_equal 0, PenaltyPoint.count
+    end
+
+    test "the coach is told, with the student's note" do
+      cancel(:alex_next_sunday, by: :alex, note: "  Flying to   Penang.\n")
+      n = Notification.find_by!(kind: "lesson_cancelled_by_student")
+      assert_equal [ users(:daniel), lessons(:alex_next_sunday) ], [ n.user, n.lesson ]
+      assert_equal({ "starts_at" => "2026-12-13T10:00:00+08:00", "ends_at" => "2026-12-13T11:00:00+08:00", "scope" => "this_lesson",
+                     "note" => "Flying to Penang.",
+                     "lessons" => [ { "starts_at" => "2026-12-13T10:00:00+08:00", "ends_at" => "2026-12-13T11:00:00+08:00", "charged" => false } ] }, n.data)
+      assert_equal "Flying to Penang.", lessons(:alex_next_sunday).reload.cancellation.note
+      assert_not Notification.exists?(kind: "series_cancelled_by_student")
+    end
+
+    test "a note is optional, and can't be longer than 300 characters" do
+      assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
+        assert_equal "reason_needed", refusal(:alex_next_sunday, by: :alex, note: "a" * 301)
+      end
+      cancel(:alex_next_sunday, by: :alex, note: "   ")
+      assert_nil lessons(:alex_next_sunday).reload.cancellation.note
+    end
+
+    test "one lesson of a series: the series goes on" do
+      cancel(:chloe_dec_19, by: :lisa)
+      assert_equal "cancelled", lessons(:chloe_dec_19).reload.status
+      assert_equal "active", chloe.reload.status
+      assert_equal %w[confirmed confirmed], [ lessons(:chloe_today), lessons(:chloe_jan_2) ].map { _1.reload.status }
+    end
+
+    test "this and all later lessons ends the series; a lesson inside its window is still charged" do
+      cancelled = cancel(:chloe_today, by: :lisa, scope: "all_later")
+      assert_equal [ lessons(:chloe_today), lessons(:chloe_dec_19), lessons(:chloe_jan_2) ], cancelled
+      assert_equal "cancelled", chloe.reload.status
+      assert_equal [ true, false, false ], cancelled.map { _1.reload.cancellation.charged? }
+      assert_equal %w[student student student], cancelled.map { _1.cancellation.reason }
+
+      coach_told = Notification.find_by!(kind: "lesson_cancelled_by_student")
+      assert_equal [ users(:daniel), chloe, "all_later" ], [ coach_told.user, coach_told.recurring_series, coach_told.data["scope"] ]
+      assert_equal [ true, false, false ], coach_told.data["lessons"].map { _1["charged"] }
+      student_told = Notification.find_by!(kind: "series_cancelled_by_student")
+      assert_equal [ users(:lisa), chloe, 3 ], [ student_told.user, student_told.recurring_series, student_told.data["lessons"].size ]
+    end
+
+    test "all later from a later week leaves the earlier lessons booked" do
+      cancel(:chloe_dec_19, by: :lisa, scope: "all_later")
+      assert_equal %w[confirmed cancelled cancelled], %i[chloe_today chloe_dec_19 chloe_jan_2].map { lessons(_1).reload.status }
+      assert_equal "cancelled", chloe.reload.status
+    end
+
+    test "a waiting reschedule request on the lesson lapses" do
+      lesson = lessons(:alex_next_sunday)
+      request = RescheduleRequest.create!(lesson: lesson, requested_by: users(:daniel), scope: "this_lesson", status: "waiting",
+                                          new_starts_at: t("2026-12-14 10:00"), new_ends_at: t("2026-12-14 11:00"), created_at: now - 1.hour)
+      cancel(:alex_next_sunday, by: :alex)
+      assert_equal "lapsed", request.reload.status
+    end
+
+    test "refused: a second time, a started lesson, a lesson that isn't booked, all later without a series" do
+      cancel(:alex_next_sunday, by: :alex)
+      assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
+        assert_equal "not_cancellable", refusal(:alex_next_sunday, by: :alex)
+        assert_equal "not_cancellable", refusal(:priya_next_sunday, by: :priya, now: t("2026-12-13 08:00"))
+        assert_equal "not_cancellable", refusal(:priya_request, by: :priya)
+        assert_equal "invalid_scope", refusal(:priya_next_sunday, by: :priya, scope: "all_later")
+        assert_equal "invalid_scope", refusal(:priya_next_sunday, by: :priya, scope: "everything")
+      end
+    end
+
+    test "only the person who pays can cancel as the student" do
+      assert_raises(ArgumentError) { cancel(:alex_next_sunday, by: :priya) }
+      assert_equal "confirmed", lessons(:alex_next_sunday).reload.status
+    end
+  end
+end
