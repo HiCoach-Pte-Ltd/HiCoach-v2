@@ -1,7 +1,7 @@
 module Payments
-  # A lesson's card hold failed: the card was declined (spec, "Charging and credits", 5, and
-  # "Recurring lessons": "If a lesson's card hold fails, that lesson is cancelled. After 3 failed
-  # holds the series is cancelled").
+  # A lesson's card hold failed: the card was declined, or the money still wasn't held when it had to
+  # be (PlaceHold.deadline). Spec, "Charging and credits", 5, and "Recurring lessons": "If a lesson's
+  # card hold fails, that lesson is cancelled. After 3 failed holds the series is cancelled".
   #
   # The lesson is cancelled with the reason failed_hold: nothing is charged and the coach gets no
   # penalty point. The third failed hold of a series (counted over the whole series; Recommended)
