@@ -106,6 +106,7 @@ jobs:
       # server (SOLID_QUEUE_IN_PUMA), so they only move while the server is awake, which suits a test
       # server that switches off when idle. The settings are separated by "|" (the ^|^ at the start says
       # so), because their values hold commas (CORS_ORIGINS) and an "@" (MEDIA_SIGNER, an account's email).
+      # GOOGLE_MAPS_API_KEY is the key for place search (docs/deploy/staging.md, step 8; stored 8 Dec 2026).
       # --timeout is the longest one request may last: an hour, so that an open chat's live connection
       # (a web socket, one long request) isn't cut every five minutes. The app connects again after.
       - name: Deploy to Cloud Run
@@ -119,7 +120,7 @@ jobs:
             --service-account "$RUN_ACCOUNT" --add-cloudsql-instances "$CLOUD_SQL" \
             --allow-unauthenticated --min-instances 0 --max-instances 2 --memory 1Gi --cpu 1 --timeout 3600 \
             --set-env-vars "^|^HICOACH_STAGING=1|SOLID_QUEUE_IN_PUMA=1|DATABASE_HOST=$DATABASE_HOST|CORS_ORIGINS=$CORS_ORIGINS|WEB_BASE_URL=$WEB_BASE_URL|GOOGLE_CLIENT_IDS=$GOOGLE_CLIENT_IDS|GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID|APPLE_CLIENT_IDS=$APPLE_CLIENT_IDS|APPLE_WEB_CLIENT_ID=$APPLE_WEB_CLIENT_ID|MEDIA_BUCKET=$MEDIA_BUCKET|MEDIA_SIGNER=$RUN_ACCOUNT" \
-            --set-secrets "HICOACH_DATABASE_PASSWORD=staging-database-password:latest,SECRET_KEY_BASE=staging-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=staging-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=staging-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=staging-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=staging-ar-key-derivation-salt:latest$MORE_SECRETS" \
+            --set-secrets "HICOACH_DATABASE_PASSWORD=staging-database-password:latest,SECRET_KEY_BASE=staging-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=staging-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=staging-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=staging-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=staging-ar-key-derivation-salt:latest,GOOGLE_MAPS_API_KEY=staging-google-maps-api-key:latest$MORE_SECRETS" \
             --quiet
           url=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
           echo "Test backend: $url" >> "$GITHUB_STEP_SUMMARY"

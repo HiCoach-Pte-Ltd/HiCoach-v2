@@ -14,6 +14,10 @@ development:
     class: ClearInvitedStudentsJob
     queue: default
     schedule: "41 3 * * * Asia/Singapore"
+  clear_place_positions:
+    class: ClearPlacePositionsJob
+    queue: default
+    schedule: "47 3 * * * Asia/Singapore"
   extend_series:
     class: ExtendSeriesJob
     queue: default
@@ -32,6 +36,10 @@ production:
     class: ClearInvitedStudentsJob
     queue: default
     schedule: "41 3 * * * Asia/Singapore"
+  clear_place_positions:
+    class: ClearPlacePositionsJob
+    queue: default
+    schedule: "47 3 * * * Asia/Singapore"
   extend_series:
     class: ExtendSeriesJob
     queue: default

@@ -30,6 +30,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
 | 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint but `POST /coach/profile`); a coach sport that isn't the signed-in coach's; a lesson, series or reschedule request that is not the signed-in coach's (including the coach's own reschedule proposal, which the student answers), or an id that is no lesson, series or request |
+| 404 | `not_found` | `POST /api/v1/places`: Google knows no place with that id |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
 | 409 | `held_by_series` | Accepting: an active series holds the time in that week, beyond its created lessons (for a series request, when the other series holds the time for good; weeks it holds only for a while are skipped instead, see the series endpoint; for a series change, in any later week it covers, and then nothing changes and the request keeps waiting). The message names the series: "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first." |
 | 409 | `held_by_class` | One of the coach's weekly group classes has the time, so nothing else weekly can be set there: accepting a series request, checking or sending a series lesson link, checking or making a second weekly class, and accepting a series change whose new time meets the class in any later week it covers (then nothing changes and the request keeps waiting). The message names the class: "Your weekly class Beginners' clinic has this time every Wednesday. Another weekly lesson or class can't take it." A class whose first date is still ahead doesn't refuse a new weekly lesson or class with at least two weeks before it: that one runs until the week before the class (its `ends_on`; see each endpoint). A class that has ended holds nothing. One lesson or one-off class at a week of the class gets `time_taken` |
@@ -96,6 +97,8 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `too_many_times` | Proposing a reschedule with more times than the coach's setting allows (`reschedule_times_limit`; with reschedules off, the coach can still offer one): "Offer up to 2 times." or "Offer one new time." |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
+| 429 | `slow_down` | Place search: more than 30 searches, or 30 saves, in a minute from one login |
+| 503 | `places_unavailable` | Place search: Google couldn't be reached, or the backend has no Google Maps key |
 | 503 | `media_unavailable` | Photo and video uploads: no bucket is set up, or Cloud Storage couldn't be reached |
 | 503 | `provider_unavailable` | Google's or Apple's keys could not be fetched; try again shortly |
 
@@ -231,6 +234,16 @@ While a chat is on screen the app keeps a live connection (a web socket, Rails A
 4. Signals arrive as `{"identifier": "...", "message": {"event": "message", "by": "student"}}`. `event` is `message` (a new message or card), `read` (someone has read the chat, so "Seen" may now show) or `block` (someone blocked or unblocked the other); `by` is `coach`, `student` or `staff`. A signal never carries the message: ask for the chat again (`GET /api/v1/coach/conversations/:id`).
 
 The connection can drop at any time (the server cuts it after an hour at most). The app connects again with a new ticket and asks for the chat again once it is back, in case a signal was missed.
+
+### Searching for a place: GET /api/v1/places, POST /api/v1/places
+
+A lesson's place is picked from Google's suggestions, so it has a map position (spec, "Lesson places from Google Maps, 8 Dec 2026"). The app never talks to Google or holds a key: it asks these two endpoints. Both are for any signed-in login. Nothing uses a saved place yet: lessons take a place's `id` in the piece that follows.
+
+- `GET /api/v1/places?q=kallang&session=<uuid>`: Google's suggestions for what was typed, for Singapore only. `200`, example `docs/api/examples/places.json`: `suggestions`, each `{google_place_id, name, address}` (`address` can be `null`), `credit` (the words to show under the suggestions, "Google Maps", which Google asks for) and `min_letters` (3). Under `min_letters` letters the answer is an empty list and Google isn't asked, so the app should wait for the third letter, and for a short pause in typing, before calling. `q` is cut to 120 characters.
+- `session` is a UUID the app makes up when a search starts and sends with every request of that search, the `POST` included. Google bills the requests of one session together. Start a new one after a place is picked.
+- `POST /api/v1/places` `{"google_place_id": "...", "session": "<uuid>"}`: saves the place picked, with its address and position from Google. `200`, example `docs/api/examples/place.json`: `{"place": {"id", "address"}}`. `id` is HiCoach's id for the place; `address` is Google's full address and can be `null`. A place saved before answers the same and asks Google nothing. `404 not_found` for an id Google doesn't know; `400 bad_request` without one.
+- `503 places_unavailable` when Google can't be reached, or when the backend has no Google Maps key (then place search is off). `429 slow_down` after 30 searches, or 30 saves, in a minute from one login. `401 unauthorized` when signed out.
+- The position isn't sent to the app. Google allows it to be kept for 30 days: a daily job clears positions held that long, and the backend asks Google again when a lesson next needs one.
 
 ### GET /api/v1/coach/home
 
@@ -807,6 +820,7 @@ Sign in as `daniel@example.sg` with that password. The seed refuses to run witho
 | `WEB_BASE_URL` | Where the student pages live, for links and booking page addresses, for example `https://staging.hicoach.app`. Unset: `https://hicoach.app` |
 | `MEDIA_BUCKET` | The private Cloud Storage bucket for coaches' photos and videos. Unset: development and tests keep them in memory; production answers `503 media_unavailable` |
 | `MEDIA_SIGNER` | The service account that signs the upload and viewing links: the one the backend runs as, with `roles/iam.serviceAccountTokenCreator` on itself. Needed with `MEDIA_BUCKET` |
+| `GOOGLE_MAPS_API_KEY` | The Google Maps key for place search, allowed the Places API and the Routes API only (`docs/deploy/staging.md`, step 8). Unset: place search answers `503 places_unavailable` |
 | `CORS_ORIGINS` | Comma-separated addresses of pages allowed to call the API from a browser, for example `https://coach.hicoach.app` (the coach app in the browser). Unset: none. Covers paths under `/api/` only |
 
 If a client id list is empty, every token for that provider is refused.
