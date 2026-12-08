@@ -12,7 +12,7 @@ module GroupClasses
     PREREQUISITE_MAX = 300
     TIME_KEYS = %i[sport_id starts_at duration_minutes repeats].freeze
 
-    attr_reader :coach, :time, :ends_on, :location_name, :capacity, :min_students, :rates, :title, :description, :prerequisite
+    attr_reader :coach, :time, :ends_on, :location_name, :place, :location_detail, :capacity, :min_students, :rates, :title, :description, :prerequisite
 
     delegate :sport, :starts_at, :ends_at, :duration_minutes, :repeats, to: :time
 
@@ -38,6 +38,7 @@ module GroupClasses
       @time = self.class.time(coach_profile, params, now: now)
       @ends_on = self.class.ends_on(params, @time)
       @location_name = text(:location_name, LessonLinks::Form::PLACE_MAX) || refuse("class_place")
+      @place, @location_detail = Places::Choice.read(@params, named: true).values_at(:place, :location_detail)
       @rates = Rates.read(@params[:rates])
       @capacity = @params[:capacity].blank? ? @rates.largest : whole(:capacity)
       refuse("class_capacity") unless GroupClass::CAPACITIES.cover?(@capacity)

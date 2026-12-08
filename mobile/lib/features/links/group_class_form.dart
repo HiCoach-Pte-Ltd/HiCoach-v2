@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../places/place_field.dart';
 import '../schedule/week_view.dart' show sgDay;
 import 'group_class_models.dart';
 import 'link_form_widgets.dart';
@@ -34,7 +35,7 @@ class GroupClassForm extends ConsumerStatefulWidget {
 }
 
 class _GroupClassFormState extends ConsumerState<GroupClassForm> {
-  final _place = TextEditingController();
+  final _place = PlaceFieldController();
   final _title = TextEditingController();
   final _description = TextEditingController();
   final _prerequisite = TextEditingController();
@@ -74,13 +75,8 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   @override
   void dispose() {
-    for (final c in [
-      _place,
-      _title,
-      _description,
-      _prerequisite,
-      ..._rates.values,
-    ]) {
+    _place.dispose();
+    for (final c in [_title, _description, _prerequisite, ..._rates.values]) {
       c.dispose();
     }
     super.dispose();
@@ -200,7 +196,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       for (final n in _sizes)
         if (parseRateCents(_rate(n).text) == null) n,
     };
-    final missing = _place.text.trim().isEmpty
+    final missing = _place.name.isEmpty
         ? 'Type the place.'
         : bad.isNotEmpty
         ? 'Type a rate for every class size.'
@@ -221,7 +217,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
               'duration_minutes': _length,
               if (_repeats) 'repeats': true,
               if (_repeats && _endsOn != null) 'ends_on': sgDateIso(_endsOn!),
-              'location_name': _place.text.trim(),
+              ..._place.toJson(),
               'capacity': _capacity,
               'min_students': _minimum,
               'rates': [
@@ -270,14 +266,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
           title: 'Place',
-          children: [
-            HcTextField(
-              label: 'Place',
-              controller: _place,
-              maxLength: 120,
-              textCapitalization: TextCapitalization.sentences,
-            ),
-          ],
+          children: [HcPlaceField(controller: _place)],
         ),
         LinkSection(title: 'Class size', children: _size(context)),
         LinkSection(title: 'Rates', children: _rateBoxes(context)),

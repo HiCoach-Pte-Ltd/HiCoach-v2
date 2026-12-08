@@ -87,7 +87,8 @@ module Series
         coach_profile_id: @series.coach_profile_id, sport_id: @series.sport_id, learner_id: @series.learner_id,
         payer_id: @series.payer_id, recurring_series: @series, series_usual_starts_at: occurrence.usual_starts_at,
         starts_at: occurrence.starts_at, ends_at: occurrence.ends_at,
-        location_name: @series.location_name, court_booker: @series.court_booker, title: @series.title,
+        location_name: @series.location_name, place_id: @series.place_id, location_detail: @series.location_detail,
+        court_booker: @series.court_booker, title: @series.title,
         status: "confirmed", created_via: "series", rate_cents: @series.rate_for(occurrence.starts_at),
         cancellation_window_hours: @series.cancellation_window_hours, cancellation_night_before_minute: @series.cancellation_night_before_minute,
         weather_step_minutes: @series.weather_step_minutes, reserved_credit_minutes: @series.reserved_credit_minutes

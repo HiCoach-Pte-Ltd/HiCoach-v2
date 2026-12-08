@@ -10,7 +10,8 @@ module Lessons
     FIELDS = { title: [ :title, LessonLinks::Form::TITLE_MAX ], note_for_student: [ :coach_note_for_student, LessonLinks::Form::TEXT_MAX ],
                private_note: [ :coach_private_note, LessonLinks::Form::TEXT_MAX ],
                location_name: [ :location_name, LessonLinks::Form::PLACE_MAX ] }.freeze
-    SERIES_FIELDS = %i[title location_name court_booker].freeze
+    SERIES_FIELDS = %i[title location_name place_id location_detail court_booker].freeze
+    PLACE_PARAMS = %i[location_name place_id location_detail].freeze
     NOTE_COLUMNS = %i[coach_note_for_student coach_private_note].freeze
     SCOPES = %w[this_lesson all_later].freeze
     EDITABLE_STATUSES = %w[confirmed waiting_for_student].freeze
@@ -54,7 +55,23 @@ module Lessons
         refuse("link_court") unless Lesson::COURT_BOOKERS.include?(@params[:court_booker])
         changes[:court_booker] = @params[:court_booker]
       end
+      changes.merge!(place_changes(changes)) if PLACE_PARAMS.any? { @params.key?(_1) }
       changes
+    end
+
+    # The place the words were picked as, and the "Court or meeting point" line. New words need a
+    # picked place while place search is on (Places::Choice); the same words keep the place they had.
+    # No place at all has neither.
+    def place_changes(changes)
+      name = changes.fetch(:location_name) { @lesson.location_name }
+      return { place_id: nil, location_detail: nil } if name.nil?
+
+      moved = name != @lesson.location_name || @params.key?(:place_id)
+      choice = Places::Choice.read(@params, named: true, pick_needed: moved)
+      out = {}
+      out[:place_id] = choice[:place]&.id if moved
+      out[:location_detail] = choice[:location_detail] if moved || @params.key?(:location_detail)
+      out
     end
 
     def later(series)

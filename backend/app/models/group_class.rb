@@ -26,6 +26,8 @@ class GroupClass < ApplicationRecord
   belongs_to :coach_profile
   belongs_to :sport
   belongs_to :group_class_series, optional: true
+  # The place picked from Google's suggestions; nil for a place that was only typed.
+  belongs_to :place, optional: true
   has_many :places, class_name: "GroupClassPlace", dependent: :destroy
   has_one :penalty_point, dependent: :destroy
 

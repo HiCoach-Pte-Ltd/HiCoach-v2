@@ -93,6 +93,7 @@ class HcSideMenu extends StatelessWidget {
                 ],
                 const Spacer(),
                 FilledButton.icon(
+                  key: const ValueKey('side-menu-new-lesson'),
                   onPressed: onNewLesson,
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('New lesson'),
@@ -105,11 +106,16 @@ class HcSideMenu extends StatelessWidget {
                 ),
                 const SizedBox(height: HiCoachShape.space8),
                 OutlinedButton.icon(
+                  key: const ValueKey('side-menu-invite'),
                   onPressed: onInvite,
                   icon: const Icon(Icons.person_add_alt_outlined, size: 18),
                   label: const Text('Invite'),
                   style: OutlinedButton.styleFrom(
                     shape: const StadiumBorder(),
+                    // The app's secondary button is light, made for Paper
+                    // screens. On the dark menu it has to be dark as well,
+                    // or its light text sits on a light fill.
+                    backgroundColor: c.ink2,
                     foregroundColor: c.paper,
                     side: BorderSide(color: c.lineDark),
                     textStyle: HiCoachText.label.copyWith(

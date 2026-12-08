@@ -155,6 +155,9 @@ module LessonLinks
     def card = @user&.usable_card(@now.in_time_zone("Asia/Singapore").to_date)
 
     def card_missing? = card_needed? && !@user.nil? && card.nil?
+
+    # Someone with a lesson that is still unpaid can't book until it is paid.
+    def owes? = Payments.on? && UnpaidCharge.owing_by?(@user)
     def card_page = "/account/card?return_to=/l/#{@link.display_code}"
 
     # The open link, for the account it's for: what the confirm form asks.

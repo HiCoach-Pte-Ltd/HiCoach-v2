@@ -1,0 +1,43 @@
+<% content_for :title, "Unpaid lessons" %>
+<h1 class="admin-title">Unpaid lessons</h1>
+<p class="admin-hint">Lessons that went ahead but whose card payment didn't go through. The student can't book again
+  until it is paid, and the coach is paid once the money arrives. The student pays on their "Your card" page.</p>
+
+<% if @owing.empty? %>
+  <p class="admin-hint">Nothing is owed.</p>
+<% else %>
+  <table class="admin-table">
+    <thead><tr><th>Lesson</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th></tr></thead>
+    <tbody>
+      <% @owing.each do |charge| %>
+        <tr>
+          <td><%= sg_time(charge.lesson.starts_at) %></td>
+          <td><%= charge.payer.name %><br><%= charge.payer.email %></td>
+          <td><%= charge.lesson.learner.name %></td>
+          <td><%= charge.lesson.coach_profile.user.name %></td>
+          <td><%= Copy.money(charge.amount_cents) %></td>
+          <td><%= charge.reason.tr("_", " ") %></td>
+          <td><%= sg_time(charge.created_at) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>
+
+<% if @paid.any? %>
+  <h2 class="admin-subtitle">Paid since</h2>
+  <table class="admin-table admin-table-quiet">
+    <thead><tr><th>Lesson</th><th>Paid by</th><th>Coach</th><th>Amount</th><th>Paid</th></tr></thead>
+    <tbody>
+      <% @paid.each do |charge| %>
+        <tr>
+          <td><%= sg_time(charge.lesson.starts_at) %></td>
+          <td><%= charge.payer.name %></td>
+          <td><%= charge.lesson.coach_profile.user.name %></td>
+          <td><%= Copy.money(charge.amount_cents) %></td>
+          <td><%= sg_time(charge.paid_at) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

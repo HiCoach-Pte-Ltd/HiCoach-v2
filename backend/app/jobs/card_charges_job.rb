@@ -5,9 +5,12 @@
 #   (Payments::Charge) and becomes completed. With nothing to pay by card, or a payer who has never
 #   saved a card, it just becomes completed. The money is already held, so this can't be declined;
 #   a lesson that got here with no hold (the holds check wasn't running) and is declined now is
-#   completed with a failed payment and no earning, and logged as an error for HiCoach.
+#   completed and recorded as unpaid (Payments::Unpaid, decided 9 Dec 2026): staff see it in the
+#   admin panel, the payer can't book until it is paid, and the coach's earning waits for the money.
 # - A cancelled lesson whose cancellation is charged (weather, or the student cancelling inside the
 #   coach's window) is charged from its hold.
+# - An unpaid lesson whose late payment got as far as the hold (Airwallex stopped answering before
+#   the money was taken) has it taken.
 #
 # When Airwallex can't be reached, that lesson is left as it is for the next run.
 class CardChargesJob < ApplicationJob
@@ -19,6 +22,7 @@ class CardChargesJob < ApplicationJob
     now = Time.current
     finish_lessons(now)
     charge_cancellations(now)
+    finish_late_payments(now)
   end
 
   private
@@ -26,10 +30,10 @@ class CardChargesJob < ApplicationJob
   def finish_lessons(now)
     Lesson.where(status: "confirmed", ends_at: ..now).find_each do |lesson|
       payment = Payments::Charge.new(lesson, now: now).call
-      if payment && payment.status != "charged"
-        Rails.logger.error("CardChargesJob: lesson #{lesson.id} ended without a hold and its card payment is #{payment.status}")
+      Lesson.transaction do
+        lesson.update!(status: "completed")
+        Payments::Unpaid.record(lesson, payment, now: now) if payment && payment.status != "charged"
       end
-      lesson.update!(status: "completed")
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: lesson #{lesson.id} not charged yet: #{e.message}")
     end
@@ -43,6 +47,15 @@ class CardChargesJob < ApplicationJob
       Payments::Charge.new(payment.lesson, now: now).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: cancellation of lesson #{payment.lesson_id} not charged yet: #{e.message}")
+    end
+  end
+
+  def finish_late_payments(now)
+    held = CardPayment.where(status: "held").select(:lesson_id)
+    UnpaidCharge.owing.where(lesson_id: held).includes(:lesson).find_each do |charge|
+      Payments::Unpaid.settle(charge, now: now)
+    rescue Payments::Unavailable => e
+      Rails.logger.warn("CardChargesJob: unpaid lesson #{charge.lesson_id} not charged yet: #{e.message}")
     end
   end
 end

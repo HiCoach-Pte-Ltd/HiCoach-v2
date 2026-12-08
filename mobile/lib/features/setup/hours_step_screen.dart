@@ -6,13 +6,20 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/pressable.dart';
 import '../lesson/series_scope_sheet.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
 import 'setup_scaffold.dart';
 
+/// What a day's sheet answers on its button: the day's hours, and the places
+/// in the week of the other days that get the same hours.
+typedef _DayChange = ({List<HoursBlock> blocks, Set<int> alsoDays});
+
 /// Step 5, the weekly hours (design Setup-hours): each day's times, a day
-/// tapped to change them, and the whole week saved at once. The API checks
+/// tapped to change them or to give its hours to other days
+/// (docs/requirements.md, "The same hours on several days"), and the whole
+/// week saved at once. The API checks
 /// the times (on the hour or half hour, an hour or more, not overlapping) and
 /// its message says what to fix.
 class HoursStepScreen extends ConsumerStatefulWidget {
@@ -29,15 +36,17 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
   String? _error;
 
   Future<void> _editDay(List<HoursDay> days, int index) async {
-    final blocks = await showLessonSheet<List<HoursBlock>>(
+    final change = await showLessonSheet<_DayChange>(
       context,
-      (_) => _DaySheet(day: days[index]),
+      (_) => _DaySheet(days: days, index: index),
     );
-    if (blocks == null || !mounted) return;
+    if (change == null || !mounted) return;
     setState(() {
       _days = [
         for (var i = 0; i < days.length; i++)
-          i == index ? days[i].withBlocks(blocks) : days[i],
+          i == index || change.alsoDays.contains(i)
+              ? days[i].withBlocks(change.blocks)
+              : days[i],
       ];
       _error = null;
     });
@@ -191,11 +200,18 @@ class _DayRow extends StatelessWidget {
 final _halfHours = [for (var m = 0; m <= 24 * 60; m += 30) m];
 
 /// One day's times: change a start or end, add a stretch, or make it a day
-/// off. Answers the new blocks, or null when closed without "Done".
+/// off, and tick the other days that get the same. Answers the new blocks and
+/// the days ticked, or null when closed without its button.
 class _DaySheet extends StatefulWidget {
-  const _DaySheet({required this.day});
+  const _DaySheet({required this.days, required this.index});
 
-  final HoursDay day;
+  /// The whole week, Monday first.
+  final List<HoursDay> days;
+
+  /// Which of [days] this sheet is for.
+  final int index;
+
+  HoursDay get day => days[index];
 
   @override
   State<_DaySheet> createState() => _DaySheetState();
@@ -215,6 +231,23 @@ class _DaySheetState extends State<_DaySheet> {
     for (final b in widget.day.blocks) _Stretch(b.startMinute, b.endMinute),
   ];
 
+  /// The other days, as places in the week, that get this day's hours.
+  final _also = <int>{};
+
+  Iterable<int> get _others => [
+    for (var i = 0; i < widget.days.length; i++)
+      if (i != widget.index) i,
+  ];
+
+  bool get _everyDay => _also.length == widget.days.length - 1;
+
+  String get _doneLabel {
+    if (_also.isEmpty) return 'Done';
+    if (_everyDay) return 'Set for every day';
+    final more = _also.length == 1 ? '1 more day' : '${_also.length} more days';
+    return 'Set for ${widget.day.name} and $more';
+  }
+
   void _add() {
     // After the last stretch when there is room, else the morning.
     final last = _blocks.isEmpty ? null : _blocks.last.end;
@@ -227,7 +260,9 @@ class _DaySheetState extends State<_DaySheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return SafeArea(
-      child: Padding(
+      // Scrolls, so a day with many stretches still reaches its button on a
+      // short screen.
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space12,
@@ -303,14 +338,119 @@ class _DaySheetState extends State<_DaySheet> {
                   ),
               ],
             ),
+            const SizedBox(height: HiCoachShape.space12),
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      _blocks.isEmpty ? 'Also a day off on' : 'Same hours on',
+                      style: HiCoachText.label.copyWith(
+                        color: c.grey,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('hours-also-all'),
+                  onPressed: () => setState(() {
+                    final all = _everyDay;
+                    _also.clear();
+                    if (!all) _also.addAll(_others);
+                  }),
+                  child: Text(_everyDay ? 'Clear' : 'Every day'),
+                ),
+              ],
+            ),
+            Row(
+              spacing: 6,
+              children: [
+                for (final i in _others)
+                  Expanded(
+                    child: _DayPick(
+                      key: ValueKey('hours-also-${widget.days[i].weekday}'),
+                      name: widget.days[i].name,
+                      picked: _also.contains(i),
+                      onTap: () => setState(() {
+                        if (!_also.remove(i)) _also.add(i);
+                      }),
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: HiCoachShape.space16),
             FilledButton(
-              onPressed: () => Navigator.of(context).pop([
-                for (final b in _blocks) HoursBlock.fromMinutes(b.start, b.end),
-              ]),
-              child: const Text('Done'),
+              onPressed: () => Navigator.of(context).pop<_DayChange>((
+                blocks: [
+                  for (final b in _blocks)
+                    HoursBlock.fromMinutes(b.start, b.end),
+                ],
+                alsoDays: {..._also},
+              )),
+              child: Text(_doneLabel),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One other day to tick in a day's sheet. Ticked shows a check as well as
+/// Emerald, so the state is never colour alone.
+class _DayPick extends StatelessWidget {
+  const _DayPick({
+    super.key,
+    required this.name,
+    required this.picked,
+    required this.onTap,
+  });
+
+  /// "Tue".
+  final String name;
+  final bool picked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      selected: picked,
+      label: name,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: HcPressable(
+        onTap: onTap,
+        builder: (context, pressed) => Container(
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: picked || pressed ? c.emerald50 : Colors.white,
+            border: Border.all(
+              color: picked || pressed ? c.emerald600 : c.line,
+            ),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (picked) Icon(Icons.check, size: 16, color: c.emerald800),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  style: HiCoachText.label.copyWith(
+                    color: picked ? c.emerald800 : c.ink,
+                    fontWeight: picked ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

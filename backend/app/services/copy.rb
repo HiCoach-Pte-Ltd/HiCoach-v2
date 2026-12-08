@@ -102,6 +102,8 @@ module Copy
     # Payments (slice 4)
     "nothing_to_withdraw" => "There is nothing to withdraw yet.",
     "card_needed" => "Add a card before you confirm.",
+    "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
+    "payment_not_taken" => "That payment didn't go through. Try a different card.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
     "card_hold_unavailable" => "Your card couldn't be checked right now. Try again in a minute.",
@@ -114,7 +116,8 @@ module Copy
     "media_kind" => "That isn't a photo or a video.",
     "media_missing" => "The upload didn't arrive. Try again.",
     "media_unavailable" => "Uploads aren't working right now. Try again soon.",
-    "places_unavailable" => "Place search isn't working right now. Try again soon.",
+    "places_unavailable" => "Place search isn't working right now. Type the place instead.",
+    "place_pick" => "Pick the place from the suggestions.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "price_applies_to" => "Pick who the new price is for.",
