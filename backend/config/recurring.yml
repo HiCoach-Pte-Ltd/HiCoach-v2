@@ -10,6 +10,14 @@
 #     schedule: at 5am every day
 
 development:
+  card_charges:
+    class: CardChargesJob
+    queue: default
+    schedule: every 5 minutes
+  card_holds:
+    class: CardHoldsJob
+    queue: default
+    schedule: every 5 minutes
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default
@@ -22,12 +30,28 @@ development:
     class: ExtendWeeklyClassesJob
     queue: default
     schedule: "23 3 * * * Asia/Singapore"
+  cancel_small_classes:
+    class: CancelSmallClassesJob
+    queue: default
+    schedule: "0 20 * * * Asia/Singapore"
+  check_class_windows:
+    class: CheckClassWindowsJob
+    queue: default
+    schedule: every 5 minutes
   lapse_requests:
     class: LapseRequestsJob
     queue: default
     schedule: every minute
 
 production:
+  card_charges:
+    class: CardChargesJob
+    queue: default
+    schedule: every 5 minutes
+  card_holds:
+    class: CardHoldsJob
+    queue: default
+    schedule: every 5 minutes
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default
@@ -40,6 +64,14 @@ production:
     class: ExtendWeeklyClassesJob
     queue: default
     schedule: "23 3 * * * Asia/Singapore"
+  cancel_small_classes:
+    class: CancelSmallClassesJob
+    queue: default
+    schedule: "0 20 * * * Asia/Singapore"
+  check_class_windows:
+    class: CheckClassWindowsJob
+    queue: default
+    schedule: every 5 minutes
   lapse_requests:
     class: LapseRequestsJob
     queue: default

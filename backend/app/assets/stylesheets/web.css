@@ -153,6 +153,24 @@ p.web-label { margin: 0; }
 .web-chat-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--grey); }
 .web-chat-more .web-form { margin-top: var(--space-3); }
 .web-button-danger { background: var(--paper); border: 1px solid var(--danger); color: var(--danger); }
+
+/* Cancelling a place in a class: a pop-up that asks first (the HTML popover attribute). */
+.web-notice {
+  margin: var(--space-3) 0 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  background: var(--paper-2); border: 1px solid var(--line); font-size: 14px;
+}
+.web-notice-error { margin-top: var(--space-3); }
+.web-leave { margin-top: var(--space-5); padding-top: var(--space-3); border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; }
+.web-leave .web-link-button { padding-left: 0; color: var(--danger); }
+.web-popover {
+  width: min(440px, calc(100vw - 2 * var(--gutter))); margin: auto; padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+.web-popover::backdrop { background: rgb(0 0 0 / 0.4); }
+.web-popover-title { margin: 0 0 var(--space-3); font: 700 20px/26px var(--font-display); letter-spacing: -0.01em; }
+.web-popover .web-form { margin-top: var(--space-4); }
+.web-popover .web-popover-close { display: block; width: 100%; margin-top: var(--space-2); padding-left: var(--space-2); color: var(--emerald-700); text-align: center; }
 .web-button-danger:active { background: var(--paper-2); }
 .web-reply-time { margin-top: var(--space-2); }
 .web-message-coach { margin: var(--space-4) 0 0; }

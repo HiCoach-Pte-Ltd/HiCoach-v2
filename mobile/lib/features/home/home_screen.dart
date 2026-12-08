@@ -1133,9 +1133,9 @@ class _MoneyBand extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: HiCoachShape.space8),
-                // Does nothing yet: withdrawing is built in a later area.
+                // To the Wallet tab, where the withdrawal is made.
                 TextButton(
-                  onPressed: () {},
+                  onPressed: () => context.go(Routes.wallet),
                   style: TextButton.styleFrom(
                     foregroundColor: c.emerald400,
                     padding: const EdgeInsets.symmetric(

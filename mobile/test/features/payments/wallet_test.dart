@@ -1,0 +1,332 @@
+import 'dart:ui' show Size;
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/widgets/tab_bar.dart';
+import 'package:hi_coach/features/payments/wallet_models.dart';
+import 'package:material_ui/material_ui.dart'
+    show AlertDialog, FilledButton, TextButton, ValueKey;
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+
+/// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
+final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
+
+const _wallet = '/api/v1/coach/wallet';
+const _withdrawals = '/api/v1/coach/withdrawals';
+const _notice =
+    'Bank accounts come in a later update: on this test site no money is '
+    'sent.';
+
+Map<String, dynamic> _example(String name) =>
+    readExample(name)! as Map<String, dynamic>;
+
+/// The wallet example after everything available was withdrawn.
+Map<String, dynamic> _withdrawn() {
+  final json = _example('coach_wallet');
+  json['available_cents'] = 0;
+  (json['withdraw'] as Map)['amount_cents'] = 0;
+  json['on_the_way'] = {
+    'amount_cents': 140972,
+    'paid_on': '2026-12-13',
+    'line': r'S$1,409.72 is to be paid on Sun 13 Dec.',
+  };
+  (json['withdrawals'] as List).insert(0, {
+    'id': '7a1e4c0d-2b3f-4d5a-8c6e-9f0a1b2c3d4e',
+    'amount_cents': 140972,
+    'status': 'requested',
+    'requested_at': '2026-12-12T08:45:00+08:00',
+    'paid_on': '2026-12-13',
+    'line': 'To be paid on Sun 13 Dec',
+  });
+  return json;
+}
+
+/// A wallet that has never held anything.
+Map<String, dynamic> _empty() {
+  final json = _example('coach_wallet');
+  json['available_cents'] = 0;
+  json['pending_cents'] = 0;
+  json['pending'] = <Object?>[];
+  (json['withdraw'] as Map)['amount_cents'] = 0;
+  json['withdrawals'] = <Object?>[];
+  json['earnings'] = <Object?>[];
+  return json;
+}
+
+/// A signed-in coach on Home: the examples answer, and any of [replies] (by
+/// method and path) answers instead.
+TestApp walletApp({
+  Map<(String, String), ResponseBody Function(RequestOptions)> replies =
+      const {},
+}) => TestApp(
+  token: 'tok',
+  now: _saturdayMorning,
+  reply: (o) {
+    final own = replies[(o.method, o.path)];
+    if (own != null) return own(o);
+    return switch ((o.method, o.path)) {
+      (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+      ('GET', '/api/v1/coach/home') => jsonReply(200, _example('coach_home')),
+      ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+        'requests': <Object?>[],
+      }),
+      ('GET', _wallet) => jsonReply(200, _example('coach_wallet')),
+      _ => errorReply(404, 'not_found'),
+    };
+  },
+);
+
+void testPhone(String name, Future<void> Function(WidgetTester t) body) {
+  testWidgets(name, (t) async {
+    t.view.physicalSize = const Size(390, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await body(t);
+  });
+}
+
+/// From Home to the Wallet tab.
+Future<void> openWallet(WidgetTester t, TestApp app) async {
+  await app.pump(t);
+  await t.tap(
+    find.descendant(of: find.byType(HcTabBar), matching: find.text('Wallet')),
+  );
+  await t.pumpAndSettle();
+}
+
+void main() {
+  test('the example parses', () {
+    final wallet = Wallet.fromJson(_example('coach_wallet'));
+    expect(wallet.availableCents, 140972);
+    expect(wallet.pendingCents, 7628);
+    expect(wallet.pending.single.amountCents, 7628);
+    expect(wallet.pending.single.line, r'S$76.28 available from Mon 14 Dec');
+    expect(wallet.withdraw.amountCents, 140972);
+    expect(wallet.withdraw.paidOn, DateTime.utc(2026, 12, 13));
+    expect(wallet.canWithdraw, isTrue);
+    expect(wallet.onTheWay, isNull);
+    expect(wallet.notice, _notice);
+    expect(wallet.withdrawals.single.paid, isTrue);
+    expect(wallet.withdrawals.single.amountCents, 503456);
+    expect(wallet.earnings.map((e) => e.title), [
+      'Cancelled lesson, James Wong',
+      'Lesson with Alex Tan',
+    ]);
+    expect(wallet.earnings[0].availableOn, DateTime.utc(2026, 12, 14));
+    expect(wallet.earnings[1].availableOn, isNull);
+
+    final after = Wallet.fromJson(_withdrawn());
+    expect(after.canWithdraw, isFalse);
+    expect(after.onTheWay!.amountCents, 140972);
+    expect(after.withdrawals.first.paid, isFalse);
+  });
+
+  test('a wallet with a field missing or of the wrong kind is refused', () {
+    for (final key in _example('coach_wallet').keys) {
+      final json = _example('coach_wallet')..remove(key);
+      expect(() => Wallet.fromJson(json), throwsFormatException, reason: key);
+    }
+    final json = _example('coach_wallet');
+    json['available_cents'] = '140972';
+    expect(() => Wallet.fromJson(json), throwsFormatException);
+  });
+
+  testPhone('the Wallet tab shows the money, withdrawals and earnings', (
+    t,
+  ) async {
+    await openWallet(t, walletApp());
+    expect(find.text('Available'), findsOneWidget);
+    expect(find.text(r'S$1,409.72'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
+    // The pending amount, and the two earnings of the same amount.
+    expect(find.text(r'S$76.28'), findsNWidgets(3));
+    expect(find.text(r'S$76.28 available from Mon 14 Dec'), findsOneWidget);
+    expect(
+      find.widgetWithText(FilledButton, r'Withdraw S$1,409.72'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec.'),
+      findsOneWidget,
+    );
+    expect(find.text(_notice), findsOneWidget);
+
+    expect(find.text('WITHDRAWALS'), findsOneWidget);
+    expect(find.text('Paid on Sun 6 Dec'), findsOneWidget);
+    expect(find.text(r'S$5,034.56'), findsOneWidget);
+
+    expect(find.text('EARNINGS'), findsOneWidget);
+    expect(find.text('Cancelled lesson, James Wong'), findsOneWidget);
+    expect(find.text('Sat 12 Dec · available from Mon 14 Dec'), findsOneWidget);
+    expect(find.text('Lesson with Alex Tan'), findsOneWidget);
+    expect(find.text('Sun 6 Dec'), findsOneWidget);
+    // The tab bar stays.
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testPhone('withdrawing asks first, then shows the money on its way', (
+    t,
+  ) async {
+    final app = walletApp(
+      replies: {('POST', _withdrawals): (_) => jsonReply(201, _withdrawn())},
+    );
+    await openWallet(t, app);
+
+    await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
+    await t.pumpAndSettle();
+    expect(find.text(r'Withdraw S$1,409.72?'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining(
+          "To be paid on Sun 13 Dec. A withdrawal can't be taken back.",
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining(_notice),
+      ),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Not now'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', _withdrawals), isEmpty);
+    expect(find.byKey(const ValueKey('wallet-withdraw')), findsOneWidget);
+
+    await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
+    await t.pumpAndSettle();
+    final sent = app.requestsTo('POST', _withdrawals);
+    expect(sent, hasLength(1));
+    expect(sent.single.data, isNull);
+
+    expect(find.text('Withdrawal made.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('wallet-withdraw')), findsNothing);
+    expect(find.text(r'S$0'), findsOneWidget);
+    expect(
+      find.text(r'S$1,409.72 is to be paid on Sun 13 Dec.'),
+      findsOneWidget,
+    );
+    expect(find.text('There is nothing more to withdraw yet.'), findsOneWidget);
+    expect(find.text('To be paid on Sun 13 Dec'), findsOneWidget);
+    expect(find.text('Paid on Sun 6 Dec'), findsOneWidget);
+  });
+
+  testPhone('a refused withdrawal says why and loads the wallet again', (
+    t,
+  ) async {
+    final app = walletApp(
+      replies: {
+        ('POST', _withdrawals): (_) => errorReply(409, 'nothing_to_withdraw'),
+      },
+    );
+    await openWallet(t, app);
+    expect(app.requestsTo('GET', _wallet), hasLength(1));
+    await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for nothing_to_withdraw'), findsOneWidget);
+    expect(find.text('Withdrawal made.'), findsNothing);
+    expect(app.requestsTo('GET', _wallet), hasLength(2));
+    expect(find.text(r'S$1,409.72'), findsOneWidget);
+  });
+
+  testPhone('with nothing pending and nothing on the way it says when money '
+      'can be withdrawn', (t) async {
+    final json = _empty();
+    // Only the earning that is already available.
+    json['earnings'] = [(_example('coach_wallet')['earnings'] as List).last];
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
+    );
+    expect(find.text('Available'), findsOneWidget);
+    expect(find.text(r'S$0'), findsOneWidget);
+    expect(find.text('Pending'), findsNothing);
+    expect(find.byKey(const ValueKey('wallet-withdraw')), findsNothing);
+    expect(
+      find.text(
+        'Money from a lesson can be withdrawn 48 hours after the lesson ends.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('WITHDRAWALS'), findsNothing);
+  });
+
+  testPhone('a wallet that has held nothing says what will show here', (
+    t,
+  ) async {
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, _empty())}),
+    );
+    expect(find.text('No earnings yet'), findsOneWidget);
+    expect(find.text('Available'), findsNothing);
+    expect(find.text(r'S$0'), findsNothing);
+    expect(find.byKey(const ValueKey('wallet-withdraw')), findsNothing);
+    expect(find.text('EARNINGS'), findsNothing);
+    expect(find.text(_notice), findsOneWidget);
+  });
+
+  testPhone('an available amount below zero shows with a minus sign', (
+    t,
+  ) async {
+    final json = _empty();
+    json['available_cents'] = -1250;
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
+    );
+    expect(find.text(r'-S$12.50'), findsOneWidget);
+    expect(find.byKey(const ValueKey('wallet-withdraw')), findsNothing);
+  });
+
+  testPhone('a wallet that fails to load can be tried again', (t) async {
+    var fail = true;
+    final app = walletApp(
+      replies: {
+        ('GET', _wallet): (_) => fail
+            ? errorReply(500, 'server_error')
+            : jsonReply(200, _example('coach_wallet')),
+      },
+    );
+    await openWallet(t, app);
+    expect(find.text("Couldn't load your wallet."), findsOneWidget);
+    fail = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text(r'S$1,409.72'), findsOneWidget);
+  });
+
+  testPhone("Home's Withdraw opens the Wallet tab", (t) async {
+    final app = walletApp();
+    await app.pump(t);
+    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
+    await t.pumpAndSettle();
+    expect(find.text('Available'), findsOneWidget);
+    expect(find.byKey(const ValueKey('wallet-withdraw')), findsOneWidget);
+  });
+
+  testWidgets('on a computer the wallet opens beside the side menu', (t) async {
+    t.view.physicalSize = const Size(1280, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = walletApp();
+    await app.pump(t);
+    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
+    await t.pumpAndSettle();
+    expect(find.text('Available'), findsOneWidget);
+    expect(find.text(r'S$1,409.72'), findsOneWidget);
+    expect(find.byKey(const ValueKey('wallet-withdraw')), findsOneWidget);
+    expect(find.text('Lesson with Alex Tan'), findsOneWidget);
+    // The side menu stays.
+    expect(find.text('Schedule'), findsOneWidget);
+  });
+}

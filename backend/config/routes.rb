@@ -41,6 +41,8 @@ Rails.application.routes.draw do
         end
         resources :price_changes, only: %i[index destroy], format: false
         resource :home, only: :show, format: false
+        resource :wallet, only: :show, format: false
+        resources :withdrawals, only: :create, format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
         resources :students, only: :index, format: false
@@ -66,6 +68,7 @@ Rails.application.routes.draw do
             get :defaults
             get :check
           end
+          post :cancel, on: :member
         end
         resource :booking_page, only: %i[show update], format: false
         resources :invited_students, only: %i[index create destroy], format: false do
@@ -108,12 +111,29 @@ Rails.application.routes.draw do
     end
   end
 
+  # The admin panel for HiCoach staff (app/controllers/admin). With ADMIN_HOST set (production:
+  # admin.hicoach.app) it answers on that host only.
+  constraints(->(request) { ENV["ADMIN_HOST"].blank? || request.host == ENV["ADMIN_HOST"] }) do
+    namespace :admin, format: false do
+      root to: redirect("/admin/chats")
+      get "sign_in", to: "sessions#new", as: :sign_in
+      post "sign_in/google", to: "sessions#google", as: :google_sign_in
+      delete "sign_in", to: "sessions#destroy"
+      resources :staff, only: %i[index create destroy]
+      resources :chats, only: %i[index show] do
+        resources :messages, only: :create, controller: "chat_messages"
+      end
+      resources :chat_openings, only: :index
+    end
+  end
+
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
     get "g/:code", to: "group_classes#show", as: :group_class_page
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
+    post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page
     post "auth/password", to: "sessions#create"
     post "auth/google", to: "sessions#google"
     post "auth/apple", to: "sessions#apple"

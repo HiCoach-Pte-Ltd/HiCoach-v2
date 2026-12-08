@@ -4,18 +4,30 @@
 # class (group_class_series) holds it from the day the class is made, and is shared through the
 # series' link. rates is the coach's hourly rate per student by class size (GroupClasses::Rates),
 # with a rate for every size from min_students to capacity.
+# It keeps the cancellation window the coach had when it was made, as a lesson does.
 class GroupClass < ApplicationRecord
   include LinkCode
+  include CancellationWindow
+
+  # When a class too small to run is first checked: this time on the day before it, Singapore time
+  # (GroupClasses::MinimumCheck).
+  NIGHT_CHECK_MINUTE = 20 * 60
 
   # How many students a class can take.
   CAPACITIES = (2..30)
   # open: can be joined until it starts. taken: another booking took its time before anyone joined.
+  # cancelled: it isn't happening, for one of CANCEL_REASONS.
   STATUSES = %w[open taken cancelled].freeze
+  # coach: the coach cancelled it (cancelled_note says why). weather: the coach cancelled it for the
+  # weather. holiday: the coach set a holiday over it. too_few: fewer students than it needs were in
+  # it at one of its two checks (GroupClasses::MinimumCheck).
+  CANCEL_REASONS = %w[coach weather holiday too_few].freeze
 
   belongs_to :coach_profile
   belongs_to :sport
   belongs_to :group_class_series, optional: true
   has_many :places, class_name: "GroupClassPlace", dependent: :destroy
+  has_one :penalty_point, dependent: :destroy
 
   # Open classes with at least one student in.
   scope :with_students, -> { where(status: "open").where(id: GroupClassPlace.confirmed.select(:group_class_id)) }
@@ -30,9 +42,27 @@ class GroupClass < ApplicationRecord
   validates :capacity, inclusion: { in: CAPACITIES }
   validates :min_students, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validates :status, inclusion: { in: STATUSES }
+  validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
   validate :minimum_fits, :ends_after_it_starts
 
   def weekly? = group_class_series_id.present?
+
+  # Open and not started: it can still be joined, left or cancelled.
+  def to_come?(now) = status == "open" && starts_at > now
+
+  # When the students' cancellation window closes: leaving after it is late (CancellationWindow).
+  def cancellation_window_closes_at = cancellation_window_closes_before(starts_at)
+
+  # 8 pm the night before, Singapore time: the first check for too few students.
+  def night_check_at = (starts_at.in_time_zone.to_date - 1).in_time_zone + NIGHT_CHECK_MINUTE.minutes
+
+  # When the class is checked a second time: when the cancellation window closes, if that is later
+  # than 8 pm the night before (a window of a few hours, or a later time that night). nil when the
+  # window has closed by 8 pm: nobody can leave for free after that check, so it is the only one.
+  def window_check_at
+    closes_at = cancellation_window_closes_at
+    closes_at if closes_at > night_check_at
+  end
 
   # The code in the link students join through: the series' for a week of a weekly class.
   def shared_code = weekly? ? group_class_series.display_code : display_code

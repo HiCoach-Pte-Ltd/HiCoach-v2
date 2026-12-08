@@ -62,6 +62,14 @@ module Copy
     "class_text" => "Keep the title to 60 characters, the place to 120, the description to 600 and the prerequisite to 300.",
     # Joining a group class on its link page
     "class_closed" => "This class can't be joined any more.",
+    "class_started" => "This class has started or been cancelled, so it can't be changed now.",
+    "class_no_place" => "You don't have a place in this class.",
+    "class_scope" => "Choose just this class, or every week.",
+    # invalid_reason and reason_needed, for a group class the coach cancels
+    "class_reason" => "That isn't a reason a class can be cancelled for.",
+    "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
+    "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
+    "class_reason_needed" => "Type the reason, so your students and HiCoach know why.",
     "class_full" => "There aren't enough places left for everyone you added.",
     "class_who" => "Tick yourself, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
@@ -92,9 +100,13 @@ module Copy
     "link_name" => "Type the name of the student the lesson is for.",
     "link_place_needed" => "Type where you'd like the lesson.",
     # Payments (slice 4)
+    "nothing_to_withdraw" => "There is nothing to withdraw yet.",
     "card_needed" => "Add a card before you confirm.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
+    "card_hold_unavailable" => "Your card couldn't be checked right now. Try again in a minute.",
+    "card_declined" => "Your card was declined, so the lesson isn't booked. Change your card and confirm again.",
+    "card_needs_approval" => "Your bank wants to approve this payment with you, which this page can't do yet. Change your card and confirm again.",
     # Coach set-up (slice 6)
     "sport_unknown" => "That sport isn't on HiCoach's list.",
     "sport_name" => "Type the sport's name, 2 to 40 letters.",

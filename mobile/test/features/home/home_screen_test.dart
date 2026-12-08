@@ -814,9 +814,9 @@ void main() {
   });
 
   group('tabs', () {
-    testPhone('Students and Wallet open a placeholder', (t) async {
+    testPhone('Students opens a placeholder', (t) async {
       await appWith(home()).pump(t);
-      for (final name in ['Students', 'Wallet']) {
+      for (final name in ['Students']) {
         await t.tap(find.text(name));
         await t.pumpAndSettle();
         expect(

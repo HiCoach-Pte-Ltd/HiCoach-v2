@@ -431,6 +431,21 @@ class _ChangeReview extends StatelessWidget {
             ],
           ),
         ],
+        if (change.classes.isNotEmpty) ...[
+          const HcEyebrow('Classes cancelled by the new dates'),
+          HcList(
+            children: [
+              for (final k in change.classes)
+                HcListRow(
+                  icon: Icons.groups_outlined,
+                  title:
+                      '${k.card.title} · '
+                      '${SgFormat.day(SgFormat.toSingapore(k.card.startsAt))}',
+                  sub: k.outcome,
+                ),
+            ],
+          ),
+        ],
         if (change.requests.line != null)
           Text(
             change.requests.line!,

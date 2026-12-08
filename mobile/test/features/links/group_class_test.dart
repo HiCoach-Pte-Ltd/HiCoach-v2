@@ -30,9 +30,57 @@ Map<String, dynamic> classExample({String? status}) {
 /// The example as one week of a class that repeats every Wednesday.
 Map<String, dynamic> weeklyExample() {
   final j = classExample();
-  (j['group_class'] as Map<String, dynamic>)['repeats_line'] =
-      'Every Wednesday';
+  (j['group_class'] as Map<String, dynamic>)
+    ..['repeats_line'] = 'Every Wednesday'
+    ..['cancel_choices'] = [
+      {'scope': 'this_class', 'label': 'Just this class (Wed 16 Dec)'},
+      {'scope': 'all_later', 'label': 'This and all later classes'},
+    ];
   return j;
+}
+
+const youCancelled =
+    'You cancelled this class. The students were told, and nobody was '
+    'charged.';
+
+const lateLine =
+    'You get 1 penalty point, because the class is less than 24 hours away.';
+const weatherLine = "No penalty point: weather cancellations don't count.";
+const toldLine = 'Its 2 students are told, and nobody is charged.';
+
+/// The example with two students in it, less than 2 hours before it starts:
+/// cancelling asks why, and Other gets a penalty point.
+Map<String, dynamic> classWithStudents() {
+  final j = classExample();
+  (j['group_class'] as Map<String, dynamic>)
+    ..['cancel_line'] = toldLine
+    ..['cancel_choices'] = [
+      {
+        'scope': 'this_class',
+        'label': 'Cancel this class',
+        'reasons': [
+          {
+            'reason': 'weather',
+            'label': 'Weather',
+            'penalty_line': weatherLine,
+          },
+          {'reason': 'other', 'label': 'Other', 'penalty_line': lateLine},
+        ],
+      },
+    ];
+  return j;
+}
+
+/// What cancelling answers: the class cancelled, and the sentence saying so.
+Map<String, dynamic> cancelledAnswer(String said) {
+  final j = classExample(status: 'cancelled');
+  (j['group_class'] as Map<String, dynamic>)
+    ..['can_cancel'] = false
+    ..['cancel_choices'] = <Map<String, dynamic>>[]
+    ..['cancelled_line'] = youCancelled;
+  return j
+    ..['told_names'] = <String>[]
+    ..['said'] = said;
 }
 
 /// What the form starts with after the coach's last class: 2 to 4 students.
@@ -121,6 +169,39 @@ void main() {
     });
     expect(ClassDefaults.fromJson(noClassYet).capacity, isNull);
     expect(details.repeatsLine, isNull);
+    expect(details.students, isEmpty);
+    expect(details.canCancel, isTrue);
+    expect(details.cancelChoices.single.scope, 'this_class');
+    expect(details.cancelChoices.single.reasons, isEmpty);
+    expect(details.cancelLine, 'Nobody has joined yet, so nobody is told.');
+    expect(details.cancelledLine, isNull);
+  });
+
+  test('a class with students parses its cancel reasons', () {
+    final details = GroupClassDetails.fromJson(classWithStudents());
+    final reasons = details.cancelChoices.single.reasons;
+    expect(reasons.map((r) => r.reason), ['weather', 'other']);
+    expect(reasons.map((r) => r.needsNote), [false, true]);
+    expect(reasons.first.label, 'Weather');
+    expect(reasons.last.penaltyLine, lateLine);
+    // A server from before reasons sends none.
+    expect(
+      GroupClassDetails.fromJson(weeklyExample()).cancelChoices.first.reasons,
+      isEmpty,
+    );
+  });
+
+  test('a class from a server that cannot cancel yet has no Cancel', () {
+    final old = classExample();
+    (old['group_class'] as Map<String, dynamic>)
+      ..remove('students')
+      ..remove('can_cancel')
+      ..remove('cancel_choices')
+      ..remove('cancel_line')
+      ..remove('cancelled_line');
+    final details = GroupClassDetails.fromJson(old);
+    expect(details.canCancel, isFalse);
+    expect(details.students, isEmpty);
   });
 
   test('a week of a weekly class says when it repeats', () {
@@ -416,6 +497,216 @@ void main() {
       );
       expect(find.text('Share the link'), findsNothing);
       expect(find.text('Copy'), findsNothing);
+    });
+
+    testPhone('lists who is in the class, and who pays for a child', (t) async {
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['students'] = [
+        {'learner_name': 'Marcus Tan', 'payer_name': null},
+        {'learner_name': 'Chloe', 'payer_name': 'Lisa Moh'},
+      ];
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      expect(find.text("Who's in it"), findsOneWidget);
+      expect(find.text('Marcus Tan'), findsOneWidget);
+      expect(find.text('Chloe'), findsOneWidget);
+      expect(find.text('Lisa Moh pays'), findsOneWidget);
+    });
+
+    testPhone('Cancel class asks first, then says who was told', (t) async {
+      final app = await open(
+        t,
+        classApp(
+          reply: (o) => o.method == 'POST' && o.path.endsWith('/cancel')
+              ? jsonReply(200, cancelledAnswer('Class cancelled.'))
+              : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Cancel class');
+      expect(find.text('Cancel this class?'), findsOneWidget);
+      expect(
+        find.text('Nobody has joined yet, so nobody is told.'),
+        findsOneWidget,
+      );
+
+      // Keeping the class sends nothing.
+      await tapText(t, 'Keep the class');
+      expect(app.requestsTo('POST', '$classesPath/$classId/cancel'), isEmpty);
+
+      await tapText(t, 'Cancel class');
+      await tapText(t, 'Cancel this class');
+      expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
+        'scope': 'this_class',
+      });
+      expect(find.text('Class cancelled.'), findsOneWidget);
+      expect(find.text(youCancelled), findsOneWidget);
+      expect(find.text('Cancel class'), findsNothing);
+      expect(find.text('Share the link'), findsNothing);
+    });
+
+    testPhone('a class with students asks why; Other needs a note', (t) async {
+      const said =
+          'Class cancelled. Marcus Tan and Priya Lim have been told. You got '
+          '1 penalty point.';
+      final app = await open(
+        t,
+        classApp(
+          details: classWithStudents(),
+          reply: (o) => o.method == 'POST' && o.path.endsWith('/cancel')
+              ? jsonReply(200, cancelledAnswer(said))
+              : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      final cancel = find.widgetWithText(OutlinedButton, 'Cancel class').last;
+      await tapText(t, 'Cancel class');
+      expect(find.text('Why are you cancelling?'), findsOneWidget);
+      expect(find.text('Cancel this class?'), findsNothing);
+      // Other is chosen to start with: its penalty point is said first.
+      expect(find.text(toldLine), findsOneWidget);
+      expect(find.text(lateLine), findsOneWidget);
+      expect(find.text('Your students and HiCoach see this.'), findsOneWidget);
+      expect(t.widget<OutlinedButton>(cancel).onPressed, isNull);
+
+      await t.tap(find.text('Weather'));
+      await t.pumpAndSettle();
+      expect(find.text(weatherLine), findsOneWidget);
+      expect(find.text(lateLine), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(t.widget<OutlinedButton>(cancel).onPressed, isNotNull);
+
+      await t.tap(find.text('Other'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), ' The court is closed ');
+      await t.pumpAndSettle();
+      await t.ensureVisible(cancel);
+      await t.tap(cancel);
+      await t.pumpAndSettle();
+      expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
+        'scope': 'this_class',
+        'reason': 'other',
+        'note': 'The court is closed',
+      });
+      expect(find.text(said), findsOneWidget);
+    });
+
+    testPhone('weather sends no note', (t) async {
+      final app = await open(
+        t,
+        classApp(
+          details: classWithStudents(),
+          reply: (o) => o.method == 'POST' && o.path.endsWith('/cancel')
+              ? jsonReply(200, cancelledAnswer('Class cancelled.'))
+              : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Cancel class');
+      await t.tap(find.text('Weather'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(OutlinedButton, 'Cancel class').last);
+      await t.pumpAndSettle();
+      expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
+        'scope': 'this_class',
+        'reason': 'weather',
+      });
+    });
+
+    testPhone('a weekly class with students asks which, then why', (t) async {
+      final details = weeklyExample();
+      const other = {'reason': 'other', 'label': 'Other', 'penalty_line': null};
+      (details['group_class'] as Map<String, dynamic>)['cancel_choices'] = [
+        {
+          'scope': 'this_class',
+          'label': 'Just this class (Wed 16 Dec)',
+          'reasons': [other],
+        },
+        {
+          'scope': 'all_later',
+          'label': 'This and all later classes',
+          'reasons': [other],
+        },
+      ];
+      final app = await open(
+        t,
+        classApp(
+          details: details,
+          reply: (o) => o.method == 'POST' && o.path.endsWith('/cancel')
+              ? jsonReply(200, cancelledAnswer('Cancelled.'))
+              : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Cancel class');
+      await tapText(t, 'This and all later classes');
+      expect(find.text('Why are you cancelling?'), findsOneWidget);
+      expect(
+        find.text("Beginners' clinic · This and all later classes"),
+        findsOneWidget,
+      );
+      expect(app.requestsTo('POST', '$classesPath/$classId/cancel'), isEmpty);
+      await t.enterText(find.byType(TextField), 'Moving away');
+      await t.pumpAndSettle();
+      await tapText(t, 'Cancel classes');
+      expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
+        'scope': 'all_later',
+        'reason': 'other',
+        'note': 'Moving away',
+      });
+    });
+
+    testPhone('a week of a weekly class asks which classes to cancel', (
+      t,
+    ) async {
+      const said = 'This class and all later ones are cancelled.';
+      final app = await open(
+        t,
+        classApp(
+          details: weeklyExample(),
+          reply: (o) => o.method == 'POST' && o.path.endsWith('/cancel')
+              ? jsonReply(200, cancelledAnswer(said))
+              : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Cancel class');
+      expect(find.text('Cancel which classes?'), findsOneWidget);
+      expect(find.text("Beginners' clinic, every Wednesday"), findsOneWidget);
+      expect(find.text('Just this class (Wed 16 Dec)'), findsOneWidget);
+
+      await tapText(t, 'This and all later classes');
+      expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
+        'scope': 'all_later',
+      });
+      expect(find.text(said), findsOneWidget);
+    });
+
+    testPhone('a class that can no longer be cancelled says why', (t) async {
+      await open(
+        t,
+        classApp(
+          reply: (o) => o.method == 'POST' && o.path.endsWith('/cancel')
+              ? errorReply(409, 'class_started')
+              : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Cancel class');
+      await tapText(t, 'Cancel this class');
+      expect(find.text('test message for class_started'), findsOneWidget);
+    });
+
+    testPhone('a cancelled class says why it is not happening', (t) async {
+      const why =
+          'Cancelled: fewer than 2 students had joined by 8 pm the night '
+          'before. Nobody was charged.';
+      final details = classExample(status: 'cancelled');
+      (details['group_class'] as Map<String, dynamic>)
+        ..['cancel_choices'] = <Map<String, dynamic>>[]
+        ..['cancelled_line'] = why;
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      expect(find.text(why), findsOneWidget);
+      expect(find.text('Cancel class'), findsNothing);
     });
 
     testPhone('a class that does not load can be tried again', (t) async {

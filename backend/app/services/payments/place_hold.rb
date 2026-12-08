@@ -1,0 +1,96 @@
+module Payments
+  # Holds the card for a lesson (spec, "Charging and credits", 4 and 5): the part credits don't
+  # cover, on the payer's saved card, with the student absent. Nothing is taken: the charge at the
+  # lesson's end comes from the hold.
+  #
+  # The record is saved before Airwallex is asked and again after each answer, so a request that
+  # dies half way is picked up by the next call: a payment Airwallex already made is looked up, not
+  # made twice. One call at a time works on a lesson's hold (the row is locked while Airwallex
+  # answers).
+  class PlaceHold
+    # A hold is due from 6 days before the lesson until it starts, when part of it is paid by card.
+    def self.due?(lesson, now)
+      Payments.on? && lesson.starts_at > now && lesson.starts_at <= now + Lessons::Payment::HOLD_DAYS_BEFORE.days &&
+        Lessons::Payment.new(lesson, now: now).card_cents.positive?
+    end
+
+    # When a lesson must have its hold: 24 hours before it starts, or when the student's free
+    # cancellation ends if that is earlier (a 48 or 72-hour window), so a cancellation that is
+    # charged always has a hold to charge. A lesson still without one then is cancelled
+    # (CardHoldsJob): no lesson goes ahead without its money held (decided 8 Dec 2026).
+    DEADLINE_BEFORE = 24.hours
+
+    def self.deadline(lesson) = [ lesson.starts_at - DEADLINE_BEFORE, lesson.cancellation_window_closes_at ].min
+
+    # payer: whose card; the lesson's payer unless a lesson link is being confirmed by a new student.
+    def initialize(lesson, now:, payer: lesson.payer)
+      @lesson = lesson
+      @payer = payer
+      @now = now
+    end
+
+    # The CardPayment: held, needs_action or failed. Nil when the payer has never saved a card (a
+    # lesson booked before payments were on). A card that has expired since is still tried, so the
+    # bank's answer decides. Raises Unavailable when Airwallex can't be reached or answers something
+    # unexpected; the record stays "starting" and the next call carries on from it.
+    def call
+      payment = open_payment || start
+      return payment if payment.nil? || payment.status != "starting"
+
+      # What was learned before Airwallex failed (the payment's id there) is kept, so the error is
+      # raised after the lock's transaction ends.
+      error = nil
+      payment.with_lock do
+        next unless payment.status == "starting"
+
+        finish(payment, ask(payment))
+      rescue Unavailable => e
+        error = e
+      end
+      raise error if error
+
+      payment
+    end
+
+    private
+
+    def gateway = Payments.gateway
+
+    def open_payment = @lesson.card_payments.open.first
+
+    def start
+      card = @payer&.payment_cards&.active&.first
+      return nil unless card && @payer.airwallex_customer_id
+
+      CardPayment.create!(lesson: @lesson, payer: @payer, payment_card: card, status: "starting",
+                          amount_cents: Lessons::Payment.new(@lesson, now: @now).card_cents)
+    rescue ActiveRecord::RecordNotUnique
+      # Another call started it a moment ago.
+      open_payment
+    end
+
+    # Makes the payment at Airwallex if it isn't made yet, then asks for the hold. A payment made
+    # earlier whose answer never arrived may already be held.
+    def ask(payment)
+      customer = payment.payer.airwallex_customer_id
+      if payment.intent_id.nil?
+        payment.update!(intent_id: gateway.create_payment(customer_id: customer, amount_cents: payment.amount_cents,
+                                                          order_id: "lesson-#{payment.id}"))
+      elsif gateway.intent(payment.intent_id).status == "REQUIRES_CAPTURE"
+        return Hold.new(status: "held", failure_code: nil)
+      end
+      card = payment.payment_card
+      gateway.confirm_hold(payment.intent_id, customer_id: customer, consent_id: card.consent_id,
+                                              payment_method_id: card.payment_method_id)
+    end
+
+    def finish(payment, hold)
+      case hold.status
+      when "held" then payment.update!(status: "held", held_at: @now)
+      when "needs_action" then payment.update!(status: "needs_action")
+      else payment.update!(status: "failed", failure_code: hold.failure_code, settled_at: @now)
+      end
+      payment
+    end
+  end
+end

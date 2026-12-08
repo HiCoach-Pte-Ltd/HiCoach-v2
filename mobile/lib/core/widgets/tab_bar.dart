@@ -19,6 +19,7 @@ class HcTabBar extends StatelessWidget {
 
   static const scheduleIndex = 1;
   static const messagesIndex = 3;
+  static const walletIndex = 4;
 
   /// Each tab's label and icon, in order; the side menu shows the same.
   static const tabs = [

@@ -1,0 +1,44 @@
+<% content_for :title, "Staff" %>
+<h1 class="admin-title">Staff</h1>
+<p class="admin-hint">Only the people here can sign in, with their @<%= StaffMember.domain %> Google account.
+  Removing someone signs them out at their next click.</p>
+
+<%= form_with url: admin_staff_index_path, method: :post, class: "admin-inline-form" do %>
+  <label class="admin-field">
+    <span class="admin-label">Add someone</span>
+    <input type="email" name="email" required placeholder="name@<%= StaffMember.domain %>" autocomplete="off">
+  </label>
+  <button type="submit" class="admin-button">Add</button>
+<% end %>
+
+<table class="admin-table">
+  <thead><tr><th>Email</th><th>Name</th><th>Added</th><th>Last signed in</th><th></th></tr></thead>
+  <tbody>
+    <% @staff.each do |staff| %>
+      <tr>
+        <td><%= staff.email %></td>
+        <td><%= staff.user&.name || "Not signed in yet" %></td>
+        <td><%= sg_time(staff.created_at) %><% if staff.added_by %> by <%= staff.added_by.name %><% end %></td>
+        <td><%= sg_time(staff.last_signed_in_at) || "Never" %></td>
+        <td class="admin-actions">
+          <% unless staff.user_id == current_staff.id %>
+            <%= button_to "Remove", admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger",
+                          form: { onsubmit: "return confirm('Remove #{j staff.email}?')" } %>
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<% if @removed.any? %>
+  <h2 class="admin-subtitle">Removed</h2>
+  <table class="admin-table admin-table-quiet">
+    <thead><tr><th>Email</th><th>Removed</th></tr></thead>
+    <tbody>
+      <% @removed.each do |staff| %>
+        <tr><td><%= staff.email %></td><td><%= sg_time(staff.removed_at) %><% if staff.removed_by %> by <%= staff.removed_by.name %><% end %></td></tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

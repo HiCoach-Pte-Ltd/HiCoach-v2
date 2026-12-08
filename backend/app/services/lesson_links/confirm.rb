@@ -1,7 +1,9 @@
 module LessonLinks
   # The student confirms a lesson link on its page (spec, "Payment links", "New students" and "Lesson
-  # links and Invite: answers of 7 Dec 2026"). Nothing is paid yet: while payments are on, a lesson
-  # with a part to pay by card needs a saved card (card_needed); holds and charges are slice 4's next piece.
+  # links and Invite: answers of 7 Dec 2026"). While payments are on, a lesson with a part to pay by
+  # card needs a saved card (card_needed), and one starting within 6 days has that part held on the
+  # card first (Payments::PlaceHold): a declined card confirms nothing (card_declined). A later
+  # lesson, and a series' later weeks, are held by CardHoldsJob. The charge is slice 4's next piece.
   #
   # - Only the account the link is for may confirm: the payer the coach picked, or for a new student
   #   whoever claims it first. Claiming fills in the learner: the student's own name, or for a link
@@ -31,15 +33,64 @@ module LessonLinks
     end
 
     # Result status :confirmed or :taken. Raises Requests::Refused (link_closed, link_other_account,
-    # card_needed, link_name, link_place_needed, text_too_long).
+    # card_needed, card_declined, card_needs_approval, card_hold_unavailable, link_name, link_place_needed, text_too_long).
     def call
+      payment = hold_first
+      confirm
+    ensure
+      # A hold placed for a confirmation that didn't go through is let go.
+      let_go(payment) if payment && @link.first_lesson.reload.status != "confirmed"
+    end
+
+    private
+
+    # The hold a lesson starting within 6 days needs, placed before anything is confirmed and outside
+    # the coach's lock (Airwallex can take seconds). Nil when none is due, or when the time has been
+    # taken: confirming then closes the link.
+    def hold_first
+      lesson = @link.first_lesson
+      return unless Payments::PlaceHold.due?(lesson, @now)
+
+      free = CoachLock.with(@coach) do
+        @link.reload
+        check(lesson.reload)
+        free?(lesson)
+      end
+      return unless free
+
+      payment = Payments::PlaceHold.new(lesson, now: @now, payer: @user).call
+      # No payment: the login isn't a customer at Airwallex yet, which adding a card makes it.
+      refuse("card_needed") if payment.nil?
+      return payment if payment.held?
+
+      # A bank that wants the student's approval gets its own page in a later piece; until then
+      # another card is the way on.
+      code = payment.status == "needs_action" ? "card_needs_approval" : "card_declined"
+      let_go(payment)
+      refuse(code)
+    rescue Payments::Unavailable
+      refuse("card_hold_unavailable")
+    end
+
+    def let_go(payment)
+      Payments::ReleaseHold.new(payment, now: @now).call
+    rescue Payments::Unavailable
+      # CardHoldsJob lets it go.
+      nil
+    end
+
+    def check(lesson)
+      refuse("link_closed") unless Page.open?(@link, lesson, @now)
+      refuse("link_other_account") unless Page.for_user?(@link, lesson, @user)
+      refuse("card_needed") if Page.card_needed?(lesson, @now) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+      read_inputs(lesson)
+    end
+
+    def confirm
       CoachLock.with(@coach) do
         @link.reload
         lesson = @link.first_lesson
-        refuse("link_closed") unless Page.open?(@link, lesson, @now)
-        refuse("link_other_account") unless Page.for_user?(@link, lesson, @user)
-        refuse("card_needed") if Page.card_needed?(lesson, @now) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
-        read_inputs(lesson)
+        check(lesson)
         next taken(lesson) unless free?(lesson)
 
         claim(lesson)
@@ -51,8 +102,6 @@ module LessonLinks
         Result.new(status: :confirmed, skipped_dates: skipped, ending: ending)
       end
     end
-
-    private
 
     def new_student?(lesson) = lesson.payer_id.nil?
 
