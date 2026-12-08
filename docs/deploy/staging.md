@@ -273,6 +273,48 @@ If a key ever leaks, make a new one in the sandbox and store it with
 `printf %s "NEW VALUE" | gcloud secrets versions add staging-airwallex-api-key --data-file=-`
 (typed in Cloud Shell, not in a chat). The live app gets its own keys at cutover.
 
+### 8. Airwallex's messages (so a change at Airwallex reaches HiCoach)
+
+Do this after step 7. Until it is done everything still works; HiCoach just isn't told when
+something changes on Airwallex's side, for example a hold a bank dropped early.
+
+Tell Airwallex where to send its messages (Airwallex calls them webhooks):
+
+1. In the Airwallex sandbox, open **Developer → Webhooks** and choose **New subscription**.
+2. For the address, type the test backend's address (the Staging run's summary shows it) followed by
+   `/webhooks/airwallex`, for example `https://hicoach-staging-abc123.a.run.app/webhooks/airwallex`.
+3. Pick the newest API version offered.
+4. Tick these events: under PaymentIntent, **requires_capture**, **requires_customer_action**,
+   **succeeded** and **cancelled**; under PaymentConsent, **disabled**.
+5. Save. Airwallex then shows the subscription's **secret key**. Don't paste it into a chat, an
+   email or the repository.
+
+Store the secret in Google Cloud. Open Cloud Shell as in step 1, paste this block and press Enter:
+
+```sh
+PROJECT=hicoach-app
+RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+unset AWX_HOOK
+read -r -s -p "Paste the webhook secret key and press Enter: " AWX_HOOK; echo
+
+# the secret, kept in Secret Manager
+printf %s "$AWX_HOOK" | gcloud secrets create staging-airwallex-webhook-secret --data-file=- --replication-policy=automatic
+unset AWX_HOOK
+
+# the test backend may read it
+gcloud secrets add-iam-policy-binding staging-airwallex-webhook-secret --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
+
+echo "Done."
+```
+
+Then add a repository variable in GitHub as in step 7, name `STAGING_AIRWALLEX_WEBHOOK`, value `1`,
+and run the "Staging" workflow again. Add the variable only after the block has run.
+
+To try it: in the sandbox's webhook page, send a test event to the subscription. Airwallex signs a
+test event with a different key, so the test backend answers it with 400; that still shows the
+address is reached. A real hold on a lesson, made through a lesson link, is the full test.
+
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.

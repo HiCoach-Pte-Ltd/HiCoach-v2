@@ -69,6 +69,10 @@ env:
   # Airwallex's test keys (docs/deploy/staging.md, "Airwallex test keys"). "1" once the two keys are
   # stored in Secret Manager; until then the backend runs with payments off.
   AIRWALLEX: ${{ vars.STAGING_AIRWALLEX }}
+  # The secret Airwallex signs its messages to the test backend with (docs/deploy/staging.md,
+  # "Airwallex's messages"). "1" once it is stored in Secret Manager; until then the address
+  # Airwallex would send to isn't there.
+  AIRWALLEX_WEBHOOK: ${{ vars.STAGING_AIRWALLEX_WEBHOOK }}
 
 jobs:
   backend:
@@ -113,6 +117,9 @@ jobs:
           MORE_SECRETS=""
           if [ "$AIRWALLEX" = "1" ]; then
             MORE_SECRETS=",AIRWALLEX_CLIENT_ID=staging-airwallex-client-id:latest,AIRWALLEX_API_KEY=staging-airwallex-api-key:latest"
+          fi
+          if [ "$AIRWALLEX_WEBHOOK" = "1" ]; then
+            MORE_SECRETS="$MORE_SECRETS,AIRWALLEX_WEBHOOK_SECRET=staging-airwallex-webhook-secret:latest"
           fi
           gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
             --image "$IMAGE:$GITHUB_SHA" --args=./bin/rails,server \
