@@ -50,6 +50,10 @@ module Web
     def pay
       back = card_page_path(return_to: safe_return_path(params[:return_to]))
       charges = Payments::Unpaid.pay(current_user, now: Time.current)
+      # The bank wants to approve the payment with the student: that happens on its own page.
+      waiting = charges.reject(&:paid?).find { _1.lesson.card_payments.exists?(status: "needs_action") }
+      return redirect_to(payment_page_path(waiting.lesson_id, return_to: "/account/card")) if waiting
+
       if charges.all?(&:paid?)
         flash[:card_paid] = "Paid. Thank you." if charges.any?
       else

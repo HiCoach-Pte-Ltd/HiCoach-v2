@@ -153,6 +153,10 @@ Rails.application.routes.draw do
     post "account/card/setup", to: "cards#setup"
     post "account/card", to: "cards#create"
     post "account/card/pay", to: "cards#pay"
+    # Paying for a lesson while the student is there, so their bank can approve it (3-D Secure).
+    get "account/pay/:lesson_id", to: "payments#show", as: :payment_page
+    post "account/pay/:lesson_id/setup", to: "payments#setup"
+    post "account/pay/:lesson_id", to: "payments#create"
 
     # The student's chat with a coach, hicoach.app/chat/daniel-reyes.
     scope "chat/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do

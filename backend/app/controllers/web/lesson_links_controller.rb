@@ -26,6 +26,9 @@ module Web
       flash[:confirm_error] = e.message
       flash[:learner_name] = params[:learner_name]
       flash[:location_name] = params[:location_name]
+      # The bank wants to approve the hold with the student: that page, then back here to confirm.
+      return redirect_to(payment_page_path(@link.first_lesson.id, return_to: page_path)) if e.code == "card_needs_approval"
+
       redirect_to page_path
     end
 

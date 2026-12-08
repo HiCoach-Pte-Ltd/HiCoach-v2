@@ -1,0 +1,194 @@
+require "test_helper"
+
+# "Approve your payment", hicoach.app/account/pay/LESSON (spec, "Approving a payment with the bank"):
+# the student pays for a lesson while they are there, so their bank can approve it with them.
+class WebPaymentPagesTest < ActionDispatch::IntegrationTest
+  # Sarah Koh has no lessons of her own in the fixtures, so only the lesson made here is touched.
+  def sarah = users(:sarah_koh)
+  def daniel = coach_profiles(:daniel)
+  def at(time, &) = travel_to(t(time), &)
+  def at_sample_time(&) = at("2026-12-12 08:45", &)
+
+  def sign_in_sarah
+    sarah.update!(password: "correct-horse")
+    post "/auth/password", params: { email: sarah.email, password: "correct-horse", return_to: "/home" }
+  end
+
+  # Sarah's own lesson on Tue 15 Dec: S$80 by card.
+  def sarahs_lesson(**attributes)
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), **attributes)
+  end
+
+  def pay_path(lesson) = "/account/pay/#{lesson.id}"
+
+  # Starts the form for the lesson and returns Airwallex's id for the new payment.
+  def start(lesson)
+    post "#{pay_path(lesson)}/setup", as: :json
+    assert_response :ok
+    response.parsed_body.fetch("intent_id")
+  end
+
+  test "there is no page while payments are off, signed out it asks to sign in, and someone else's lesson isn't there" do
+    lesson = sarahs_lesson
+    get pay_path(lesson)
+    assert_response :not_found
+    post "#{pay_path(lesson)}/setup", as: :json
+    assert_response :not_found
+
+    give_card(sarah)
+    with_payments do
+      at_sample_time do
+        get pay_path(lesson)
+        assert_response :ok
+        assert_includes response.body, "Sign in to approve a payment"
+        assert_not_includes response.body, "Daniel Reyes"
+        assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
+        post "#{pay_path(lesson)}/setup", as: :json
+        assert_response :forbidden
+        post pay_path(lesson), params: { intent_id: "int_1" }, as: :json
+        assert_response :forbidden
+
+        sign_in_sarah
+        chloes = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00"))
+        get pay_path(chloes)
+        assert_response :not_found
+        post "#{pay_path(chloes)}/setup", as: :json
+        assert_response :not_found
+        get "/account/pay/not-a-lesson"
+        assert_response :not_found
+      end
+    end
+  end
+
+  test "a hold waiting for the bank: Sarah is told once, approves it, and the lesson has its hold" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time { 2.times { CardHoldsJob.perform_now } }
+      waiting = lesson.card_payments.sole
+      assert_equal "needs_action", waiting.status
+      note = Notification.where(user: sarah, kind: "lesson_needs_approval").sole
+      assert_equal [ lesson, 8000, "2026-12-14T10:00:00+08:00" ], [ note.lesson, *note.data.values_at("amount_cents", "approve_by") ]
+
+      at_sample_time do
+        sign_in_sarah
+        get "/home/lessons/#{lesson.id}"
+        assert_includes response.body, "Your bank wants to approve the payment for this lesson."
+        assert_includes response.body, "Mon 14 Dec, 10:00 am"
+        assert_includes response.body, "#{pay_path(lesson)}?return_to="
+
+        get pay_path(lesson)
+        assert_response :ok
+        [ "Approve your payment", "Daniel Reyes", "Tue 15 Dec, 10:00 am", "S$80", "held on your card, not taken",
+          "Approve it by", "Approve with your bank", "This test site only takes test" ].each do |text|
+          assert_includes response.body, text
+        end
+
+        post "#{pay_path(lesson)}/setup", as: :json
+        assert_response :ok
+        setup = response.parsed_body
+        assert_equal %w[client_secret currency customer_id env intent_id], setup.keys.sort
+        assert_equal [ "SGD", sarah.reload.airwallex_customer_id ], setup.values_at("currency", "customer_id")
+        # The try made without Sarah is let go, so S$80 isn't asked for twice.
+        assert_equal [ waiting.intent_id ], fake.released
+        assert_equal "released", waiting.reload.status
+
+        fake.approve(setup["intent_id"])
+        post pay_path(lesson), params: { intent_id: setup["intent_id"] }, as: :json
+        assert_response :ok
+        assert_equal true, response.parsed_body["done"]
+        held = lesson.card_payments.find_by!(intent_id: setup["intent_id"])
+        assert_equal [ "held", 8000, sarah ], [ held.status, held.amount_cents, held.payer ]
+
+        get "/home/lessons/#{lesson.id}"
+        assert_not_includes response.body, "Your bank wants to approve"
+        get pay_path(lesson)
+        assert_includes response.body, "There is nothing to approve for this lesson."
+        post "#{pay_path(lesson)}/setup", as: :json
+        assert_response :unprocessable_entity
+      end
+
+      at("2026-12-12 08:50") { CardHoldsJob.perform_now }
+      assert_equal "confirmed", lesson.reload.status
+      assert_equal %w[held released], lesson.card_payments.pluck(:status).sort
+    end
+  end
+
+  test "nothing is believed until Airwallex says the amount is held" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent = start(lesson)
+        post pay_path(lesson), params: { intent_id: intent }, as: :json
+        assert_response :unprocessable_entity
+        assert_equal Copy.refusal("payment_not_approved"), response.parsed_body["error"]
+        post pay_path(lesson), params: { intent_id: "int_someone_elses" }, as: :json
+        assert_response :unprocessable_entity
+        assert_equal "needs_action", lesson.card_payments.sole.status
+
+        fake.down = true
+        post pay_path(lesson), params: { intent_id: intent }, as: :json
+        assert_response :service_unavailable
+        post "#{pay_path(lesson)}/setup", as: :json
+        assert_response :service_unavailable
+      end
+      assert_empty fake.held
+    end
+  end
+
+  test "without a saved card the page can't start, and says to add one" do
+    lesson = sarahs_lesson
+    sarah.update!(airwallex_customer_id: "cus_sarah")
+    with_payments do
+      at_sample_time do
+        sign_in_sarah
+        post "#{pay_path(lesson)}/setup", as: :json
+        assert_response :unprocessable_entity
+        assert_equal Copy.refusal("card_needed"), response.parsed_body["error"]
+      end
+    end
+    assert_equal 0, CardPayment.count
+  end
+
+  test "a lesson that is still unpaid is paid by approving it, and the coach's earning is recorded" do
+    give_card(sarah)
+    lesson = sarahs_lesson(status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        get "/account/card"
+        assert_includes response.body, "your bank wanted to approve the payment"
+        assert_includes response.body, "Approve it with your bank"
+        assert_includes response.body, "#{pay_path(lesson)}?return_to="
+
+        # Pay now, and the bank wants to approve it again: on to the approval page.
+        fake.needs_action = true
+        post "/account/card/pay"
+        assert_redirected_to "#{pay_path(lesson)}?return_to=%2Faccount%2Fcard"
+        follow_redirect!
+        assert_includes response.body, "This lesson isn't paid for yet."
+        assert_includes response.body, "is taken from your card."
+        start(lesson)
+      end
+
+      # The holds check leaves a payment the student is in the middle of approving.
+      at("2026-12-12 08:50") { CardHoldsJob.perform_now }
+      assert_equal "needs_action", lesson.card_payments.open.sole.status
+
+      at("2026-12-12 08:51") do
+        intent = lesson.card_payments.open.sole.intent_id
+        fake.approve(intent)
+        post pay_path(lesson), params: { intent_id: intent }, as: :json
+        assert_response :ok
+      end
+      assert_equal t("2026-12-12 08:51"), owed.reload.paid_at
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal 7628, daniel.coach_earnings.find_by!(lesson: lesson).amount_cents
+      assert_equal "charged", lesson.card_payments.find_by!(status: "charged").status
+    end
+  end
+end

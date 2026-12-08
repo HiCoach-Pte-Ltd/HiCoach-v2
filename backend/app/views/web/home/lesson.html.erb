@@ -17,6 +17,12 @@
     <p class="web-intro"><%= @page.intro %></p>
   <% end %>
 
+  <% if @approve_by %>
+    <p class="web-error" role="alert">Your bank wants to approve the payment for this lesson. Approve it by
+      <%= Copy.day_time(@approve_by) %>, or the lesson is cancelled.</p>
+    <a class="web-button" href="<%= @approve_path %>">Approve the payment</a>
+  <% end %>
+
   <dl class="web-rows">
     <% @page.rows.each do |label, value| %>
       <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>

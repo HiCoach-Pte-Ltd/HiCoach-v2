@@ -75,6 +75,14 @@ module Payments
       id
     end
 
+    def start_payment(customer_id:, amount_cents:, order_id:)
+      id = create_payment(customer_id: customer_id, amount_cents: amount_cents, order_id: order_id)
+      CardSetup.new(intent_id: id, client_secret: "secret_#{id}")
+    end
+
+    # What Airwallex's form does in the browser once the student's bank approves: the amount is held.
+    def approve(intent_id) = intent_becomes(intent_id, "REQUIRES_CAPTURE")
+
     def confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
       check!
       intent = @intents.fetch(intent_id)

@@ -9,7 +9,8 @@
 #   at its deadline (Payments::PlaceHold.deadline: 24 hours before it starts, or when its free
 #   cancellation ends if that is earlier) is cancelled the same way, whatever the reason: the bank
 #   wants an approval the student hasn't given, Airwallex couldn't be reached, or there is no card.
-#   Until then the hold is tried again every run. The one lesson left alone is one whose payer was
+#   Until then the hold is tried again every run, and a student whose bank wants to approve it is
+#   told once (lesson_needs_approval). The one lesson left alone is one whose payer was
 #   never set up to pay by card: it was booked before payments were turned on.
 # - Holds left on lessons that are cancelled or declined and not charged for it are released
 #   (Payments::ReleaseHold), and so is a hold left by a lesson link's confirmation that didn't go
@@ -62,8 +63,23 @@ class CardHoldsJob < ApplicationJob
       payment = try_hold(lesson, now)
       next if payment&.held?
 
-      Payments::HoldFailed.new(lesson, now: now).call if payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
+      if payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
+        Payments::HoldFailed.new(lesson, now: now).call
+      elsif payment&.status == "needs_action"
+        ask_to_approve(lesson, payment)
+      end
     end
+  end
+
+  # The bank wants to approve the hold with the student, who isn't there: they are told once, with
+  # the time to approve it by (lesson_needs_approval; Payments::Approval is where they do it).
+  def ask_to_approve(lesson, payment)
+    return if Notification.exists?(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval")
+
+    Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
+                  data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
+                          amount_cents: payment.amount_cents, coach_name: lesson.coach_profile.user.name,
+                          approve_by: Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 })
   end
 
   # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached.
@@ -91,7 +107,8 @@ class CardHoldsJob < ApplicationJob
     when "cancelled" then !lesson.cancellation&.charged?
     # A lesson that ended with its payment still waiting (CardChargesJob charges what is held).
     when "declined" then true
-    when "completed" then !payment.held?
+    # Not at once: the student may be approving a late payment with their bank (Payments::Approval).
+    when "completed" then !payment.held? && payment.updated_at < now - LEFT_BEHIND_AFTER
     when "waiting_for_student", "waiting_for_coach" then payment.updated_at < now - LEFT_BEHIND_AFTER
     else false
     end

@@ -145,19 +145,38 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a bank that wants the student's approval confirms nothing, and the hold is let go" do
+  test "a bank that wants the student's approval: they approve the payment on its page, then confirm" do
     give_card(users(:lisa))
+    pay_path = "/account/pay/#{@link.lesson.id}"
     with_payments do |fake|
       fake.needs_action = true
       at_sample_time do
         post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
         post "#{path}/confirm"
+        # Nothing is confirmed and that try is let go; the approval page comes next.
+        assert_redirected_to "#{pay_path}?return_to=#{CGI.escape(path)}"
+        assert_equal "waiting_for_student", @link.lesson.reload.status
+        assert_equal "released", @link.lesson.card_payments.sole.status
+        assert_equal 1, fake.released.size
+
+        follow_redirect!
+        assert_includes response.body, "Your bank wants to approve this payment with you."
+        assert_includes response.body, "held on your card, not taken"
+        assert_includes response.body, %(data-return="#{path}")
+
+        post "#{pay_path}/setup", as: :json
+        intent = response.parsed_body.fetch("intent_id")
+        fake.approve(intent)
+        post pay_path, params: { intent_id: intent }, as: :json
+        assert_response :ok
+
+        post "#{path}/confirm"
         get path
       end
-      assert_includes response.body, "Your bank wants to approve this payment with you"
-      assert_equal "waiting_for_student", @link.lesson.reload.status
-      assert_equal "released", @link.lesson.card_payments.sole.status
-      assert_equal 1, fake.released.size
+      assert_includes response.body, "Your lesson is booked"
+      assert_equal "confirmed", @link.lesson.reload.status
+      assert_equal %w[held released], @link.lesson.card_payments.pluck(:status).sort
+      assert_equal 1, fake.held.size
     end
   end
 

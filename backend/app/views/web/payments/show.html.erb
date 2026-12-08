@@ -1,0 +1,124 @@
+<% content_for :title, "Approve your payment · HiCoach" %>
+
+<section class="web-card">
+  <h1 class="web-title">Approve your payment</h1>
+
+  <% if current_user.nil? %>
+    <p class="web-intro">Sign in to approve a payment for your lesson.</p>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
+  <% else %>
+    <% lesson = @approval.lesson %>
+    <dl class="web-rows">
+      <div class="web-row"><dt>Lesson</dt><dd><%= lesson.sport.name %> with <%= lesson.coach_profile.user.name %></dd></div>
+      <div class="web-row"><dt>When</dt><dd><%= Copy.day_time(lesson.starts_at) %></dd></div>
+      <% if lesson.payer_id %>
+        <div class="web-row"><dt>For</dt><dd><%= lesson.learner.name %></dd></div>
+      <% end %>
+      <% if @approval.reason %>
+        <div class="web-row"><dt>Amount</dt><dd><%= Copy.money(@approval.amount_cents) %></dd></div>
+      <% end %>
+    </dl>
+
+    <% if @approval.reason.nil? %>
+      <p class="web-intro">There is nothing to approve for this lesson.</p>
+      <p class="web-center web-card-back"><a href="<%= @return_to %>">Back</a></p>
+    <% else %>
+      <% if @approval.reason == :unpaid %>
+        <p class="web-intro">This lesson isn't paid for yet. Pay for it here, and your bank can approve the payment with
+          you. <%= Copy.money(@approval.amount_cents) %> is taken from your card.</p>
+      <% else %>
+        <p class="web-intro">Your bank wants to approve this payment with you. <%= Copy.money(@approval.amount_cents) %>
+          is held on your card, not taken. It is charged when the lesson ends.</p>
+        <% if @approval.approve_by %>
+          <p class="web-error" role="alert">Approve it by <%= Copy.day_time(@approval.approve_by) %>, or the lesson is
+            cancelled.</p>
+        <% end %>
+      <% end %>
+
+      <p class="web-error" id="pay-error" role="alert" hidden></p>
+      <div id="pay-form" class="web-card-form" hidden></div>
+      <button type="button" class="web-button" id="pay-start" data-lesson="<%= lesson.id %>"
+              data-return="<%= @return_to %>">Approve with your bank</button>
+      <p class="web-hint web-center">Your card details go straight to Airwallex, the payment company HiCoach uses.
+        HiCoach never sees your card number.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
+        cards.<% end %></p>
+      <p class="web-center web-card-back"><a href="<%= @return_to %>">Not now</a></p>
+
+      <script>
+        (function () {
+          var button = document.getElementById("pay-start");
+          var box = document.getElementById("pay-form");
+          var error = document.getElementById("pay-error");
+          if (!button || !window.fetch || !window.Promise) return;
+          var token = document.querySelector('meta[name="csrf-token"]');
+          var path = "/account/pay/" + button.getAttribute("data-lesson");
+          var back = button.getAttribute("data-return") || "/home";
+          var sorry = "<%= j Copy.refusal("card_hold_unavailable") %>";
+          var setup = null, finished = false;
+
+          function say(text) { error.textContent = text || ""; error.hidden = !text; }
+
+          function send(to, body) {
+            return fetch(to, { method: "POST", credentials: "same-origin",
+                               headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
+                                          "Content-Type": "application/json" },
+                               body: JSON.stringify(body || {}) })
+              .then(function (r) {
+                return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || sorry); return j; },
+                                     function () { throw new Error(sorry); });
+              });
+          }
+
+          // Airwallex's own script draws the form and runs the bank's step.
+          function loadForm() {
+            return new Promise(function (resolve, reject) {
+              if (window.AirwallexComponentsSDK) { resolve(); return; }
+              var script = document.createElement("script");
+              script.src = "https://static.airwallex.com/components/sdk/v1/index.js";
+              script.onload = resolve;
+              script.onerror = function () { reject(new Error(sorry)); };
+              document.head.appendChild(script);
+            });
+          }
+
+          // The form says the bank approved; HiCoach checks with Airwallex before believing it.
+          function done() {
+            if (finished) return;
+            finished = true;
+            send(path, { intent_id: setup.intent_id })
+              .then(function () { window.location.assign(back); })
+              .catch(function (e) { finished = false; say(e.message); });
+          }
+
+          function failed(event) {
+            var detail = event && event.detail;
+            say((detail && detail.error && detail.error.message) || "The payment wasn't approved. Try again, or use a different card.");
+          }
+
+          button.addEventListener("click", function () {
+            button.disabled = true;
+            say("");
+            send(path + "/setup")
+              .then(function (j) { setup = j; return loadForm(); })
+              .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
+              .then(function () {
+                // autoCapture false: the amount is held, and HiCoach takes it when the lesson ends.
+                return window.AirwallexComponentsSDK.createElement("dropIn", {
+                  intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
+                  customer_id: setup.customer_id, methods: ["card"], autoCapture: false, autoSaveCardForFuturePayments: false
+                });
+              })
+              .then(function (form) {
+                box.hidden = false;
+                button.hidden = true;
+                form.mount("pay-form");
+                form.on("success", done);
+                form.on("error", failed);
+              })
+              .catch(function (e) { button.disabled = false; say((e && e.message) || sorry); });
+          });
+        })();
+      </script>
+    <% end %>
+  <% end %>
+</section>
