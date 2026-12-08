@@ -64,8 +64,8 @@ module LessonLinks
       refuse("card_needed") if payment.nil?
       return payment if payment.held?
 
-      # A bank that wants the student's approval gets its own page in a later piece; until then
-      # another card is the way on.
+      # A bank that wants the student's approval: this try is let go, and the student approves a
+      # fresh payment on its own page (Payments::Approval), then confirms again.
       code = payment.status == "needs_action" ? "card_needs_approval" : "card_declined"
       let_go(payment)
       refuse(code)
