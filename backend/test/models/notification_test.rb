@@ -6,7 +6,7 @@ class NotificationTest < ActiveSupport::TestCase
                     reschedule_proposed reschedule_accepted reschedule_declined lesson_cancelled_by_coach coach_holiday
                     cancellation_waived reschedule_withdrawn weather_reported weather_waived reschedule_lapsed
                     coach_holiday_removed coach_holiday_changed link_confirmed link_taken class_joined class_taken
-                    price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings], Notification::KINDS
+                    price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings lesson_hold_failed], Notification::KINDS
   end
 
   test "defaults to in-app, unsent, unread, with empty data" do
