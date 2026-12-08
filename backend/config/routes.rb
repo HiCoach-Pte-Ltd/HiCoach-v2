@@ -41,6 +41,8 @@ Rails.application.routes.draw do
         end
         resources :price_changes, only: %i[index destroy], format: false
         resource :home, only: :show, format: false
+        resource :wallet, only: :show, format: false
+        resources :withdrawals, only: :create, format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
         resources :students, only: :index, format: false

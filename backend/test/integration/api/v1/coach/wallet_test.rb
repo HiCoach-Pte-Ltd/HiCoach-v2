@@ -1,0 +1,117 @@
+require "test_helper"
+
+# The Wallet tab: available and pending money, and withdrawing. Daniel's sample money: S$6,520.56
+# earned, S$5,034.56 withdrawn, and James Wong's late cancellation this morning still pending.
+class CoachWalletApiTest < ActionDispatch::IntegrationTest
+  def daniel = coach_profiles(:daniel)
+
+  def wallet_at(text, as: :daniel)
+    travel_to(t(text)) { get "/api/v1/coach/wallet", headers: auth(as) }
+    assert_response :ok
+    response.parsed_body
+  end
+
+  test "GET /api/v1/coach/wallet matches docs/api/examples/coach_wallet.json" do
+    body = wallet_at("2026-12-12 08:45")
+    assert_matches_example "coach_wallet.json", body
+    assert_equal [ 140_972, 7628 ], [ body["available_cents"], body["pending_cents"] ]
+    assert_equal [ { "amount_cents" => 7628, "available_on" => "2026-12-14", "line" => "S$76.28 available from Mon 14 Dec" } ],
+                 body["pending"]
+    assert_equal({ "amount_cents" => 140_972, "withdraw_by" => "2026-12-12T23:59:00+08:00", "paid_on" => "2026-12-13",
+                   "line" => "Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec." }, body["withdraw"])
+    assert_nil body["on_the_way"]
+    assert_equal [ 503_456, "paid", "2026-12-06", "Paid on Sun 6 Dec" ],
+                 body["withdrawals"].first.values_at("amount_cents", "status", "paid_on", "line")
+  end
+
+  test "the latest earnings come first, and a pending one says when it is available" do
+    body = wallet_at("2026-12-12 08:45")
+    assert_equal Coach::Wallet::EARNINGS_SHOWN, body["earnings"].size
+    first = body["earnings"].first
+    assert_equal [ "Cancelled lesson, James Wong", 7628, "2026-12-12T08:30:00+08:00", "2026-12-14" ],
+                 first.values_at("title", "amount_cents", "earned_at", "available_on")
+    assert(body["earnings"].drop(1).all? { _1["available_on"].nil? })
+    assert_equal "Lesson with Alex Tan", body["earnings"].second["title"]
+    assert_includes body["earnings"].pluck("title"), "Package paid upfront"
+  end
+
+  test "money is pending until 48 hours after its lesson's end, then available" do
+    before = wallet_at("2026-12-14 16:59")
+    assert_equal [ 140_972, 7628 ], [ before["available_cents"], before["pending_cents"] ]
+
+    after = wallet_at("2026-12-14 17:00")
+    assert_equal [ 148_600, 0 ], [ after["available_cents"], after["pending_cents"] ]
+    assert_empty after["pending"]
+    assert_nil after["earnings"].first["available_on"]
+  end
+
+  test "upfront package money is available at once" do
+    CoachEarning.create!(coach_profile: daniel, amount_cents: 96_500, source: "package_upfront", earned_at: t("2026-12-12 08:40"))
+    body = wallet_at("2026-12-12 08:45")
+    assert_equal [ 237_472, 7628 ], [ body["available_cents"], body["pending_cents"] ]
+    assert_equal [ "Package paid upfront", nil ], body["earnings"].first.values_at("title", "available_on")
+  end
+
+  test "withdrawing takes everything available and leaves what is pending" do
+    travel_to t("2026-12-12 08:45") do
+      assert_difference -> { daniel.withdrawals.count }, 1 do
+        post "/api/v1/coach/withdrawals", headers: auth(:daniel)
+      end
+    end
+    assert_response :created
+    body = response.parsed_body
+    assert_matches_example "coach_wallet.json", body
+    assert_equal [ 0, 7628, 0 ], [ body["available_cents"], body["pending_cents"], body["withdraw"]["amount_cents"] ]
+    assert_equal({ "amount_cents" => 140_972, "paid_on" => "2026-12-13", "line" => "S$1,409.72 is to be paid on Sun 13 Dec." },
+                 body["on_the_way"])
+    assert_equal [ 140_972, "requested", "To be paid on Sun 13 Dec" ], body["withdrawals"].first.values_at("amount_cents", "status", "line")
+
+    withdrawal = daniel.withdrawals.order(:requested_at).last
+    assert_equal [ 140_972, "requested", Date.new(2026, 12, 13), t("2026-12-12 08:45") ],
+                 [ withdrawal.amount_cents, withdrawal.status, withdrawal.paid_on, withdrawal.requested_at ]
+    assert_equal 64, withdrawal.coach_earnings.count
+    assert_equal 140_972 + 503_456, withdrawal.coach_earnings.sum(:amount_cents)
+    assert_nil coach_earnings(:james_wong_late_earning).reload.withdrawal_id
+  end
+
+  test "there is nothing to withdraw twice, and Home's wallet goes down" do
+    travel_to t("2026-12-12 08:45") do
+      headers = auth(:daniel)
+      post "/api/v1/coach/withdrawals", headers: headers
+      post "/api/v1/coach/withdrawals", headers: headers
+      assert_response :conflict
+      assert_equal "nothing_to_withdraw", response.parsed_body.dig("error", "code")
+      assert_equal 1, daniel.withdrawals.where(status: "requested").count
+
+      get "/api/v1/coach/home", headers: headers
+      assert_equal 7628, response.parsed_body.dig("money", "wallet_cents")
+    end
+  end
+
+  test "a withdrawal after Saturday midnight is paid the Sunday after" do
+    travel_to t("2026-12-13 00:05") do
+      post "/api/v1/coach/withdrawals", headers: auth(:daniel)
+    end
+    assert_response :created
+    assert_equal Date.new(2026, 12, 20), daniel.withdrawals.order(:requested_at).last.paid_on
+    assert_equal "S$1,409.72 is to be paid on Sun 20 Dec.", response.parsed_body.dig("on_the_way", "line")
+  end
+
+  test "a coach who has earned nothing has an empty wallet and nothing to withdraw" do
+    body = wallet_at("2026-12-12 08:45", as: :other_coach)
+    assert_equal [ 0, 0, [], [], [] ], body.values_at("available_cents", "pending_cents", "pending", "withdrawals", "earnings")
+    assert_equal 0, body["withdraw"]["amount_cents"]
+
+    post "/api/v1/coach/withdrawals", headers: auth(:other_coach)
+    assert_response :conflict
+  end
+
+  test "the wallet is for coaches only" do
+    get "/api/v1/coach/wallet"
+    assert_response :unauthorized
+    get "/api/v1/coach/wallet", headers: auth(:lisa)
+    assert_response :forbidden
+    post "/api/v1/coach/withdrawals", headers: auth(:lisa)
+    assert_response :forbidden
+  end
+end
