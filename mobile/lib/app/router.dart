@@ -17,6 +17,7 @@ import '../features/home/home_screen.dart';
 import '../features/lesson/lesson_screen.dart';
 import '../features/lesson/reschedule_screen.dart';
 import '../features/lesson/series_scope_sheet.dart';
+import '../features/links/group_class_screen.dart';
 import '../features/links/invite_screen.dart';
 import '../features/links/new_lesson_screen.dart';
 import '../features/schedule/schedule_screen.dart';
@@ -91,6 +92,12 @@ abstract final class Routes {
 
   /// A lesson just sent as a link, with "Share the link" open.
   static String lessonShare(String id) => '/lessons/$id?share=1';
+
+  /// One group class of the coach.
+  static String groupClass(String id) => '/classes/$id';
+
+  /// A class just made, with "Share the link" open.
+  static String groupClassShare(String id) => '/classes/$id?share=1';
 
   /// The coming-later page for a lesson action whose journey is built later
   /// ([action] is the API's action code, e.g. `message`). Open it with `push`.
@@ -237,6 +244,13 @@ GoRouter buildRouter({
       path: '/holidays/:id/done',
       builder: (_, state) =>
           HolidayChangeDoneScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/classes/:id',
+      builder: (_, state) => GroupClassScreen(
+        id: state.pathParameters['id']!,
+        openShare: state.uri.queryParameters['share'] == '1',
+      ),
     ),
     GoRoute(
       path: '/lessons/:id',

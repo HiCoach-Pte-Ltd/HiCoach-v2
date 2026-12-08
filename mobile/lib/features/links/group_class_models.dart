@@ -1,0 +1,160 @@
+import '../../core/models/json_fields.dart';
+import 'link_models.dart';
+
+/// The smallest and largest group class, as the API allows.
+const minClassSize = 2;
+const maxClassSize = 30;
+
+/// The class size a coach's first class starts with.
+const firstClassSize = 4;
+
+/// "1 student", "3 students".
+String studentsLabel(int students) =>
+    students == 1 ? '1 student' : '$students students';
+
+/// What a new group class starts with
+/// (`GET /api/v1/coach/group_classes/defaults`): the size, the minimum and
+/// the rates of the coach's last class, or their hourly rate for one student.
+class ClassDefaults {
+  const ClassDefaults({
+    required this.capacity,
+    required this.minStudents,
+    required this.rates,
+  });
+
+  /// The most students, or null before the coach's first class.
+  final int? capacity;
+  final int minStudents;
+
+  /// Hourly rate in cents for each student, by how many join.
+  final Map<int, int> rates;
+
+  factory ClassDefaults.fromJson(Map<String, dynamic> j) => ClassDefaults(
+    capacity: jsonOptInt(j, 'capacity'),
+    minStudents: jsonInt(j, 'min_students'),
+    rates: {
+      for (final r in jsonList(j, 'rates', (r) => r))
+        jsonInt(r, 'students'): jsonInt(r, 'hourly_rate_cents'),
+    },
+  );
+}
+
+/// What `GET /api/v1/coach/group_classes/check` says about a time.
+class ClassCheck {
+  const ClassCheck({required this.refusal, required this.warnings});
+
+  /// Why a class can't be at this time (the API's sentence), or null.
+  final String? refusal;
+  final List<String> warnings;
+
+  factory ClassCheck.fromJson(Map<String, dynamic> j) {
+    final refusal = jsonOptMap(j, 'refusal');
+    return ClassCheck(
+      refusal: refusal == null ? null : jsonString(refusal, 'message'),
+      warnings: jsonStrings(j, 'warnings'),
+    );
+  }
+}
+
+/// What each student pays when this many join.
+class ClassRate {
+  const ClassRate({
+    required this.students,
+    required this.label,
+    required this.hourlyRate,
+    required this.price,
+  });
+
+  final int students;
+
+  /// "2 students".
+  final String label;
+
+  /// "S$60", for each student an hour.
+  final String hourlyRate;
+
+  /// "S$90", for each student for the whole class.
+  final String price;
+
+  factory ClassRate.fromJson(Map<String, dynamic> j) => ClassRate(
+    students: jsonInt(j, 'students'),
+    label: jsonString(j, 'label'),
+    hourlyRate: jsonString(j, 'hourly_rate'),
+    price: jsonString(j, 'price'),
+  );
+}
+
+/// One group class of the coach (`GET /api/v1/coach/group_classes/:id`, and
+/// the answer to making one).
+class GroupClassDetails {
+  const GroupClassDetails({
+    required this.id,
+    required this.title,
+    required this.sportName,
+    required this.startsAt,
+    required this.endsAt,
+    required this.locationName,
+    required this.description,
+    required this.prerequisite,
+    required this.status,
+    required this.joinedLine,
+    required this.lines,
+    required this.rates,
+    required this.share,
+  });
+
+  final String id;
+
+  /// The class's own title, or "Tennis group class".
+  final String title;
+  final String sportName;
+  final DateTime startsAt;
+  final DateTime endsAt;
+  final String locationName;
+
+  /// What the class covers, or null.
+  final String? description;
+
+  /// What students need before joining, or null.
+  final String? prerequisite;
+
+  /// "open", "taken" (a student booked the time first) or "cancelled".
+  final String status;
+
+  /// "0 of 4 joined".
+  final String joinedLine;
+
+  /// What the coach should know while the class fills (the API's sentences).
+  final List<String> lines;
+  final List<ClassRate> rates;
+
+  /// The class link and its ready-made message.
+  final LinkShare share;
+
+  bool get open => status == 'open';
+
+  factory GroupClassDetails.fromJson(Map<String, dynamic> body) {
+    final j = jsonMap(body, 'group_class');
+    return GroupClassDetails(
+      id: jsonString(j, 'id'),
+      title: jsonString(j, 'title'),
+      sportName: jsonString(j, 'sport_name'),
+      startsAt: jsonInstant(j, 'starts_at'),
+      endsAt: jsonInstant(j, 'ends_at'),
+      locationName: jsonString(j, 'location_name'),
+      description: _text(j, 'description'),
+      prerequisite: _text(j, 'prerequisite'),
+      status: jsonString(j, 'status'),
+      joinedLine: jsonString(j, 'joined_line'),
+      lines: jsonStrings(j, 'lines'),
+      rates: jsonList(j, 'rates', ClassRate.fromJson),
+      share: LinkShare.fromJson(jsonMap(j, 'link')),
+    );
+  }
+}
+
+/// A text the coach may have left empty: null when missing or blank.
+String? _text(Map<String, dynamic> j, String key) {
+  final text = jsonOptString(j, key)?.trim();
+  return text == null || text.isEmpty ? null : text;
+}
