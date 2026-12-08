@@ -167,6 +167,7 @@ module Holidays
           staying: @staying.map { Coach::LessonCard.call(_1) },
           staying_line: Coach::HolidayLines.staying(@staying.map { [ _1.learner.name, _1.starts_at ] }),
           cancelled: added.flat_map { _1[:lessons] },
+          classes: added.flat_map { _1[:classes] },
           requests: { count: declined.size, line: added.filter_map { _1.dig(:requests, :line) }.join(" ").presence },
           students: told_rows.map { { name: _1[:name], line: Coach::HolidayLines.changed(back: _1[:back], cancelled: _1[:cancelled]) } },
           what_happens: what_happens,
@@ -263,7 +264,10 @@ module Holidays
 
       cancelled = added_previews.flat_map { |preview| preview.items.select(&:lesson) }
       payers = Copy.line_names(cancelled.map { _1.payer.name })
-      Coach::HolidayLines.done(lessons: cancelled.map { [ _1.learner.name, payers[_1.payer.name], _1.starts_at, _1.payment ] }, told: [], resumes: [])
+      classes = added_previews.flat_map(&:classes)
+      joined = GroupClasses::Card.joined_counts(classes)
+      Coach::HolidayLines.done(lessons: cancelled.map { [ _1.learner.name, payers[_1.payer.name], _1.starts_at, _1.payment ] }, told: [], resumes: [],
+                               classes: classes.map { [ _1.shown_title, _1.starts_at, joined[_1.id] ] })
     end
   end
 end

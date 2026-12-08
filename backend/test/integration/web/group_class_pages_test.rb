@@ -195,6 +195,58 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal 0, @class.places.count
   end
 
+  test "cancelling a place asks first in a pop-up: just this class or the entire series for a weekly class" do
+    series = make_class(repeats: true).group_class_series
+    weekly_path = "/g/#{series.display_code}"
+    chloe = learners(:chloe)
+    at_sample_time do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: weekly_path }
+      post "#{weekly_path}/join", params: { child_names: [ "Chloe" ] }
+      get weekly_path
+      [ "Cancel Chloe&#39;s place", "popovertarget=\"leave-#{chloe.id}\"", "Do you want to cancel just this class, or the entire series?",
+        "Just this class is Wed 16 Dec. The entire series is every Wednesday from then on.", "Just this class", "The entire series",
+        "Keep the place", "You aren&#39;t charged for cancelling. Daniel is told." ].each { assert_includes response.body, _1 }
+
+      post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "this_class" }
+      assert_redirected_to weekly_path
+      get weekly_path
+      [ "The place is cancelled. Daniel has been told.", "Chloe has cancelled Wed 16 Dec and keeps the weeks after it.",
+        "Cancel the entire series?", "Yes, cancel the entire series" ].each { assert_includes response.body, _1 }
+      assert_equal 3, GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes).count
+
+      post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "every_week" }
+      get weekly_path
+      assert_includes response.body, "The entire series is cancelled. Daniel has been told."
+      assert_includes response.body, "Join the class"
+    end
+    assert_equal 0, GroupClassPlace.confirmed.where(learner: chloe).count
+    assert_equal [ "cancelled" ], series.members.pluck(:status)
+    assert_equal 2, Notification.where(user: users(:daniel), kind: "class_left").count
+  end
+
+  test "a one-off class asks once; cancelling without signing in, or a place that isn't yours, changes nothing" do
+    post "#{path}/leave", params: { learner_id: learners(:chloe).id, scope: "this_class" }
+    assert_redirected_to path
+
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { myself: "1" }
+      get path
+      assert_includes response.body, "Cancel your place in this class?"
+      assert_includes response.body, "Yes, cancel the place"
+
+      post "#{path}/leave", params: { learner_id: learners(:marcus).id, scope: "this_class" }
+      follow_redirect!
+      assert_includes response.body, "You don&#39;t have a place in this class."
+      assert_equal 1, @class.joined
+
+      post "#{path}/leave", params: { learner_id: Learner.find_by!(user: users(:lisa)).id, scope: "this_class" }
+      follow_redirect!
+      assert_includes response.body, "The place is cancelled. Daniel has been told."
+    end
+    assert_equal 0, @class.joined
+  end
+
   test "joining without signing in changes nothing" do
     at_sample_time { post "#{path}/join", params: { myself: "1" } }
     assert_redirected_to path
