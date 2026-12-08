@@ -44,6 +44,7 @@
   "staying": [],
   "staying_line": null,
   "cancelled": [],
+  "classes": [],
   "requests": {
     "count": 0,
     "line": null
