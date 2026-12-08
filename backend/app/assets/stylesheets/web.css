@@ -216,3 +216,27 @@ p.web-label { margin: 0; }
 }
 .web-field textarea:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
 .web-keep { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: var(--space-2); font-size: 14px; font-weight: 600; }
+
+/* The coach's request to move a lesson, on the lesson's page (web/home/lesson). */
+.web-request {
+  margin: var(--space-4) 0; padding: var(--space-4); border: 1px solid var(--emerald-700); border-radius: var(--radius-md);
+  background: var(--emerald-50); display: flex; flex-direction: column; gap: var(--space-2);
+}
+.web-request p { margin: 0; font-size: 14px; }
+.web-request p.web-request-title { font-size: 16px; font-weight: 600; }
+.web-request p.web-request-gone { color: var(--grey); }
+.web-request .web-form { margin-top: var(--space-1); }
+
+/* Asking to move a lesson (web/lesson_moves): the links on the lesson's page, then the coach's free times to tick. */
+.web-lesson-changes { display: flex; gap: var(--space-5); flex-wrap: wrap; }
+.web-change-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
+.web-request-own { border-color: var(--line); background: var(--paper-2); }
+.web-day { margin: 0; padding: 0; border: 0; }
+.web-day legend { padding: 0; margin-bottom: var(--space-2); font-size: 14px; font-weight: 600; }
+.web-slots { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.web-slot {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper); font-size: 14px; cursor: pointer;
+}
+.web-slot:has(input:checked) { border-color: var(--emerald-700); background: var(--emerald-50); }
+.web-slot input { accent-color: var(--emerald-700); }

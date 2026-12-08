@@ -1,0 +1,92 @@
+module Reschedules
+  # The student, or the parent who pays, asks to move one booked lesson (spec, "Rescheduling" and
+  # "Student side, 8 Dec 2026"): a waiting reschedule request the coach answers (Answer) on the
+  # Requests tab, and the coach is told (reschedule_requested). The lesson keeps its time until
+  # then. The student may offer several times and the coach picks one (decided 7 Dec 2026), up to
+  # the coach's limit; a coach who set "no reschedules" takes no requests. A new time follows the
+  # booking rules: one of the coach's free times, not sooner than the coach's minimum notice.
+  #
+  # Refused (Requests::Refused): no_reschedules, too_many_times, not_reschedulable (not booked, or
+  # started), reschedule_waiting (a request from either side already waits on the lesson, or a
+  # series change covers its week), slot_not_offered (no time, a time twice, or a time that isn't
+  # free), reason_needed (a note over 300 characters).
+  class Ask
+    NOTE_MAX_LENGTH = Lessons::CancelByStudent::NOTE_MAX_LENGTH
+
+    # Whether this coach takes students' requests to move a lesson at all.
+    def self.taken_by?(coach_profile) = coach_profile.reschedule_times_limit != 0
+
+    # Whether the payer can ask to move this lesson now.
+    def self.open?(lesson, now:)
+      return false unless taken_by?(lesson.coach_profile)
+
+      Coach::RescheduleOptions.refuse_unless_reschedulable!(lesson, now)
+      true
+    rescue ::Requests::Refused
+      false
+    end
+
+    # The earliest start a student can ask for: the coach's minimum notice from now.
+    def self.earliest(coach_profile, now) = now + coach_profile.minimum_notice_hours.hours
+
+    # Whether the student's picker offers this time for moving the lesson.
+    def self.offered?(lesson, starts_at, now:)
+      coach = lesson.coach_profile
+      starts_at >= earliest(coach, now) && Coach::RescheduleOptions.offered?(coach, lesson, starts_at, now: now)
+    end
+
+    # user: the login that pays for the lesson. times: the new starts offered (Times; nil for any
+    # that couldn't be read).
+    def initialize(user, lesson, times:, now:, note: nil)
+      @user = user
+      @lesson = lesson
+      @coach = lesson.coach_profile
+      @times = Array(times)
+      @note = note.to_s.squish.presence
+      @now = now
+    end
+
+    # The waiting RescheduleRequest.
+    def call
+      raise ArgumentError, "only the payer asks to move a lesson as the student" unless @lesson.payer_id == @user.id
+
+      refuse("no_reschedules", Copy.no_reschedules(@coach)) unless self.class.taken_by?(@coach)
+      limit = @coach.reschedule_times_limit
+      refuse("too_many_times", Copy.too_many_times(limit)) if limit && @times.size > limit
+      refuse("reason_needed", Copy.refusal("reason_too_long")) if @note && @note.length > NOTE_MAX_LENGTH
+
+      CoachLock.with(@coach) do
+        @lesson.reload
+        Coach::RescheduleOptions.refuse_unless_reschedulable!(@lesson, @now)
+        offered = @times.any? && @times.none?(&:nil?) && @times.uniq.size == @times.size &&
+                  @times.all? { self.class.offered?(@lesson, _1, now: @now) }
+        refuse("slot_not_offered", Copy.refusal("slot_not_offered")) unless offered
+
+        create_request
+      end
+    end
+
+    private
+
+    def create_request
+      times = @times.sort
+      length = @lesson.duration_minutes.minutes
+      request = RescheduleRequest.create!(lesson: @lesson, requested_by: @user, scope: "this_lesson", status: "waiting",
+                                          new_starts_at: times.first, new_ends_at: times.first + length,
+                                          student_note_for_coach: @note, created_at: @now)
+      several = times.size > 1
+      times.each { request.reschedule_request_times.create!(starts_at: _1, ends_at: _1 + length) } if several
+      data = { starts_at: iso(times.first), ends_at: iso(times.first + length) }
+      data[:times] = times.map { { starts_at: iso(_1), ends_at: iso(_1 + length) } } if several
+      data[:note] = @note if @note
+      Notify.record(user: @coach.user, kind: "reschedule_requested", lesson: @lesson, series: @lesson.recurring_series, data: data)
+      request
+    end
+
+    def iso(time) = Coach::LessonCard.iso(time)
+
+    def refuse(code, message)
+      raise ::Requests::Refused.new(code, message)
+    end
+  end
+end

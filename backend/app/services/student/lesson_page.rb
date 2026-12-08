@@ -49,6 +49,33 @@ module Student
       end
     end
 
+    # The coach's request to move the lesson, waiting for this login's answer; or nil.
+    def request_card
+      return @request_card if defined?(@request_card)
+
+      @request_card = RequestCard.for(@lesson, @user, now: @now)
+    end
+
+    # The login's own request to move the lesson, which the coach hasn't answered; or nil.
+    def own_request_card
+      return @own_request_card if defined?(@own_request_card)
+
+      @own_request_card = OwnRequestCard.for(@lesson, @user, now: @now)
+    end
+
+    # The address of the page for asking to move the lesson; nil when it can't be asked now (not
+    # booked, started, a request already waiting, or a coach who takes no requests).
+    def move_path
+      "/home/lessons/#{@lesson.id}/move" if Reschedules::Ask.open?(@lesson, now: @now)
+    end
+
+    # For a booked lesson of a coach who set "no reschedules": why there is no "Move lesson".
+    def no_moves_line
+      return unless booked? && @lesson.starts_at > @now && !Reschedules::Ask.taken_by?(coach)
+
+      Copy.no_reschedules(coach)
+    end
+
     # The address of the page that asks before cancelling; nil when the lesson can't be cancelled
     # (not booked, or started).
     def cancel_path
