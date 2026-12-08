@@ -31,7 +31,7 @@ module Coach
       assert_equal [ "until", "From Sat 12 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am." ],
                    until_result.values_at(:scope, :scope_line)
       all_later = change_options(:chloe_today, scope: "all_later")
-      assert_equal [ "all_later", "This and all later lessons." ], all_later.values_at(:scope, :scope_line)
+      assert_equal [ "all_later", "This and all future lessons." ], all_later.values_at(:scope, :scope_line)
       assert_equal "From Sat 12 Dec, every Sun at 9:00 am.", slot(all_later, "2026-12-13T09:00:00+08:00")[:scope_line]
       assert_nil slot(all_later, "2026-12-13T08:00:00+08:00")[:scope_line]   # Priya Lim's lesson
       assert_equal "Send Sun 13 Dec, 9:00 am to Lisa", slot(all_later, "2026-12-13T09:00:00+08:00")[:button]

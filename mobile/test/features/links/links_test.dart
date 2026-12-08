@@ -427,7 +427,7 @@ void main() {
       );
       await tapText(t, 'Edit details');
       expect(find.text('Change which lessons?'), findsOneWidget);
-      await tapText(t, 'This and all later lessons');
+      await tapText(t, 'This and all future lessons');
       await typeIn(t, 'Title', 'Serve practice');
       await tapText(t, 'Save');
       expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {

@@ -29,6 +29,39 @@
     <a class="web-button" href="<%= @approve_path %>">Approve the payment</a>
   <% end %>
 
+  <% if (card = @page.request_card) %>
+    <div class="web-request">
+      <p class="web-request-title"><%= card.title %></p>
+      <% card.lines.each do |line| %>
+        <p><%= line %></p>
+      <% end %>
+      <% card.choices.each do |choice| %>
+        <% if choice.free %>
+          <%= form_with url: card.accept_path, method: :post, class: "web-form" do %>
+            <%= hidden_field_tag :starts_at, choice.starts_at, id: nil %>
+            <button type="submit" class="web-button"><%= card.accept_label(choice) %></button>
+          <% end %>
+        <% else %>
+          <p class="web-request-gone"><%= choice.label %>: <%= Student::RequestCard::NO_LONGER_FREE %></p>
+        <% end %>
+      <% end %>
+      <%= form_with url: card.decline_path, method: :post, class: "web-form" do %>
+        <button type="submit" class="web-button web-button-secondary"><%= card.decline_label %></button>
+      <% end %>
+    </div>
+  <% end %>
+  <% if (own = @page.own_request_card) %>
+    <div class="web-request web-request-own">
+      <p class="web-request-title"><%= own.title %></p>
+      <% own.lines.each do |line| %>
+        <p><%= line %></p>
+      <% end %>
+      <%= form_with url: own.take_back_path, method: :post, class: "web-form" do %>
+        <button type="submit" class="web-button web-button-secondary"><%= own.take_back_label %></button>
+      <% end %>
+    </div>
+  <% end %>
+
   <dl class="web-rows">
     <% @page.rows.each do |label, value| %>
       <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
@@ -48,7 +81,17 @@
   <% end %>
 
   <p class="web-center web-message-coach"><a class="web-chat-page" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a></p>
-  <% if @page.cancel_path %>
-    <p class="web-lesson-changes"><a class="web-danger-link" href="<%= @page.cancel_path %>">Cancel lesson</a></p>
+  <% if @page.move_path || @page.cancel_path %>
+    <p class="web-lesson-changes">
+      <% if @page.move_path %>
+        <a class="web-change-link" href="<%= @page.move_path %>">Move lesson</a>
+      <% end %>
+      <% if @page.cancel_path %>
+        <a class="web-danger-link" href="<%= @page.cancel_path %>">Cancel lesson</a>
+      <% end %>
+    </p>
+  <% end %>
+  <% if @page.no_moves_line %>
+    <p class="web-hint"><%= @page.no_moves_line %></p>
   <% end %>
 </section>

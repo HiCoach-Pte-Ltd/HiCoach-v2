@@ -2,7 +2,7 @@ module Coach
   # The reschedule picker's sentences (Reschedule-pick board, the approved wording change and "Undrawn
   # copy" in the slice 2 plan). Formats come from Copy; the app shows the lines as given.
   module RescheduleLines
-    ALL_LATER = "This and all later lessons.".freeze
+    ALL_LATER = "This and all future lessons.".freeze
 
     # What moving one lesson of a series leaves alone: "The series stays on Saturdays at 11:00 am."
     # During a period, the period's day and time ("…on Sundays at 9:00 am."). nil for a one-off lesson.

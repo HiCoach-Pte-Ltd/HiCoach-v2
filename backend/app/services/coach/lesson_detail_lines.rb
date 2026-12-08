@@ -90,7 +90,7 @@ module Coach
     # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
     # Saturdays.", the day the week's pattern has, during a period the period's), a period ("These
     # weeks: Sat 12 Dec – Sat 2 Jan.", from this lesson's usual date, which a move doesn't change) or
-    # this and all later lessons, then the weeks it skips (usual dates). Nothing for a one-off lesson.
+    # this and all future lessons, then the weeks it skips (usual dates). Nothing for a one-off lesson.
     # While the coach's request waits for the student, the rest of the Reschedule-sent wording: what
     # stands until the student answers, and what happens either way (waiting_for_student).
     def self.reschedule(request, lesson, skipped_dates, payment:, waiting_for_student:)
