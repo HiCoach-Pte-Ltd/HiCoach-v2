@@ -10,7 +10,8 @@ import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
-import '../links/links_test.dart' show FakeSharing;
+import '../links/links_test.dart'
+    show FakeSharing, checkJson, field, tapText, typeIn;
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -19,6 +20,10 @@ final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
 const _lisa = '5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a01';
 const _chats = '/api/v1/coach/conversations';
 
+/// Lisa herself, and the lesson on the card in the cards example.
+const _lisaPerson = '0b9d2c4e-6a1f-4e3b-8d27-3c5e7f9a1b06';
+const _cardLesson = 'c3f1a7d2-5b8e-4a90-9e14-7d2b6c8f0a21';
+
 Map<String, dynamic> _example(String name) =>
     readExample(name)! as Map<String, dynamic>;
 
@@ -26,11 +31,13 @@ Map<String, dynamic> _example(String name) =>
 Map<String, dynamic> _thread({
   String? earlier,
   bool whatsapp = true,
+  String? blocked,
   List<Object?>? messages,
 }) {
   final json = _example('coach_conversation');
   json['earlier'] = earlier;
   if (!whatsapp) (json['conversation'] as Map)['whatsapp_url'] = null;
+  (json['conversation'] as Map)['blocked'] = blocked;
   if (messages != null) json['messages'] = messages;
   return json;
 }
@@ -45,7 +52,15 @@ Map<String, dynamic> _message(String id, String text, {bool mine = true}) => {
   'time': '8:45 am',
   'day': 'Today',
   'seen': false,
+  'card': null,
 };
+
+/// The messages of the cards example: Lisa's text, the lesson card, then the
+/// booking page card.
+List<Map<String, dynamic>> _cardMessages() => [
+  for (final m in _example('coach_conversation_cards')['messages'] as List)
+    m as Map<String, dynamic>,
+];
 
 /// A signed-in coach on Home: the examples answer, and any of [replies] (by
 /// method and path) answers instead.
@@ -124,6 +139,40 @@ void main() {
     expect(thread.messages.map((m) => m.seen), [false, true, false, false]);
     expect(thread.messages.last.from, 'HiCoach');
     expect(thread.earlier, isNull);
+    expect(thread.personId, _lisaPerson);
+    expect(thread.firstName, 'Lisa');
+    expect(thread.blocked, isNull);
+    expect(thread.messages.every((m) => m.card == null), isTrue);
+
+    final cards = ChatThread.fromJson(_example('coach_conversation_cards'));
+    final lesson = cards.messages[1].card!;
+    expect(lesson.lesson, isTrue);
+    expect(lesson.title, "Chloe's serve");
+    expect(lesson.lines, [
+      'Wed 16 Dec, 8:00 am',
+      'Condo court, East Coast',
+      r'S$80',
+    ]);
+    expect(lesson.status, 'open');
+    expect(lesson.statusLine, 'Waiting for Lisa to confirm');
+    expect(lesson.lessonId, _cardLesson);
+    final page = cards.messages[2].card!;
+    expect(page.lesson, isFalse);
+    expect(page.lessonId, isNull);
+    expect(page.url, 'https://hicoach.app/daniel-reyes');
+
+    expect(
+      ChatThread.fromJson(_thread(blocked: 'by_you')).blocked,
+      ChatBlock.byYou,
+    );
+    expect(
+      ChatThread.fromJson(_thread(blocked: 'by_them')).blocked,
+      ChatBlock.byThem,
+    );
+    expect(
+      () => ChatThread.fromJson(_thread(blocked: 'by_staff')),
+      throwsFormatException,
+    );
   });
 
   testPhone('the Messages tab lists the chats with their unread counts', (
@@ -363,38 +412,361 @@ void main() {
       overrides: [sharingProvider.overrideWithValue(sharing)],
     );
     await openLisa(t, app);
-    await t.tap(find.byKey(const ValueKey('chat-media')));
+    await t.tap(find.byKey(const ValueKey('chat-add')));
     await t.pumpAndSettle();
-    expect(find.text('Send a photo or video on WhatsApp'), findsOneWidget);
+    expect(find.text('Send to Lisa'), findsOneWidget);
+    expect(find.text('A photo or video on WhatsApp'), findsOneWidget);
     expect(
-      find.text(
-        'Chat here is for messages. Photos and videos go to Lisa on WhatsApp.',
-      ),
+      find.text("Opens Lisa's WhatsApp chat: chat here is for messages"),
       findsOneWidget,
     );
-    await t.tap(find.text('Open WhatsApp'));
+    await t.tap(find.byKey(const ValueKey('add-whatsapp')));
     await t.pumpAndSettle();
     expect(sharing.opened, [Uri.parse('https://wa.me/6591230006')]);
-    expect(find.text('Open WhatsApp'), findsNothing);
+    expect(find.text('Send to Lisa'), findsNothing);
+  });
+
+  testPhone("WhatsApp that won't open says so", (t) async {
+    final app = chatApp(
+      overrides: [sharingProvider.overrideWithValue(FakeSharing(opens: false))],
+    );
+    await openLisa(t, app);
+    await t.tap(find.byKey(const ValueKey('chat-add')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('add-whatsapp')));
+    await t.pumpAndSettle();
+    expect(find.text("WhatsApp couldn't be opened."), findsOneWidget);
   });
 
   testPhone('someone without a WhatsApp number has no WhatsApp to open', (
     t,
   ) async {
+    final sharing = FakeSharing();
     final app = chatApp(
+      overrides: [sharingProvider.overrideWithValue(sharing)],
       replies: {
         ('GET', '$_chats/$_lisa'): (_) =>
             jsonReply(200, _thread(whatsapp: false)),
       },
     );
     await openLisa(t, app);
-    await t.tap(find.byKey(const ValueKey('chat-media')));
+    await t.tap(find.byKey(const ValueKey('chat-add')));
     await t.pumpAndSettle();
     expect(
-      find.textContaining("Lisa hasn't added a WhatsApp number yet"),
+      find.text("Lisa hasn't added a WhatsApp number yet"),
       findsOneWidget,
     );
-    expect(find.text('Open WhatsApp'), findsNothing);
+    // The row does nothing.
+    await t.tap(find.byKey(const ValueKey('add-whatsapp')));
+    await t.pumpAndSettle();
+    expect(sharing.opened, isEmpty);
+    expect(find.text('Send to Lisa'), findsOneWidget);
+  });
+
+  testPhone('cards show what they carry, and a lesson card opens its lesson', (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) =>
+            jsonReply(200, _example('coach_conversation_cards')),
+        ('GET', '/api/v1/coach/lessons/$_cardLesson'): (_) =>
+            jsonReply(200, _example('coach_lesson')),
+      },
+    );
+    await openLisa(t, app);
+    for (final s in [
+      'Can Chloe do Wednesday morning instead?',
+      "Chloe's serve",
+      'Wed 16 Dec, 8:00 am',
+      'Condo court, East Coast',
+      r'S$80',
+      'Waiting for Lisa to confirm',
+      'Book a lesson with Daniel',
+      'hicoach.app/daniel-reyes',
+    ]) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    // The line the chat list shows for a card isn't drawn in the chat.
+    expect(find.text('Lesson: Wed 16 Dec, 8:00 am'), findsNothing);
+    expect(find.text('Booking page'), findsNothing);
+
+    await t.tap(find.byKey(const ValueKey('chat-card-$_cardLesson')));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/lessons/$_cardLesson'),
+      isNotEmpty,
+    );
+    expect(find.text('Book a lesson with Daniel'), findsNothing);
+  });
+
+  testPhone('the booking page goes into the chat as a card', (t) async {
+    final app = chatApp(
+      replies: {
+        ('POST', '$_chats/$_lisa/messages'): (_) =>
+            jsonReply(201, {'message': _cardMessages()[2]}),
+      },
+    );
+    await openLisa(t, app);
+    await t.tap(find.byKey(const ValueKey('chat-add')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('add-booking-page')));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_chats/$_lisa/messages').single.data, {
+      'card': 'booking_page',
+    });
+    expect(find.text('Book a lesson with Daniel'), findsOneWidget);
+    expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
+    expect(find.text('Send to Lisa'), findsNothing);
+  });
+
+  testPhone('a card the API refuses shows the reason above the box', (t) async {
+    final app = chatApp(
+      replies: {
+        ('POST', '$_chats/$_lisa/messages'): (_) =>
+            errorReply(409, 'chat_blocked'),
+      },
+    );
+    await openLisa(t, app);
+    await t.tap(find.byKey(const ValueKey('chat-add')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('add-booking-page')));
+    await t.pumpAndSettle();
+    expect(find.text('test message for chat_blocked'), findsOneWidget);
+  });
+
+  testPhone(
+    'a lesson is sent from the chat as a card, for who Lisa books for',
+    (t) async {
+      final app = chatApp(
+        replies: {
+          ('GET', '/api/v1/coach/students'): (_) => jsonReply(200, {
+            'students': [
+              {
+                'learner_id': 'l-chloe',
+                'payer_id': _lisaPerson,
+                'name': 'Lisa Moh',
+                'learner_name': 'Chloe',
+                'line': 'Parent of Chloe',
+                'for_child': true,
+              },
+              {
+                'learner_id': 'l-marcus',
+                'payer_id': 'p-marcus',
+                'name': 'Marcus Tan',
+                'learner_name': 'Marcus Tan',
+                'line': null,
+                'for_child': false,
+              },
+            ],
+          }),
+          ('GET', '/api/v1/coach/lesson_links/check'): (_) =>
+              jsonReply(200, checkJson()),
+          ('POST', '$_chats/$_lisa/lesson_card'): (_) =>
+              jsonReply(201, {'message': _cardMessages()[1]}),
+        },
+      );
+      await openLisa(t, app);
+      await t.tap(find.byKey(const ValueKey('chat-add')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('add-lesson')));
+      await t.pumpAndSettle();
+
+      expect(find.text('Send a lesson in the chat'), findsOneWidget);
+      // No group class, no search, and only who Lisa books for.
+      expect(find.text('Group class'), findsNothing);
+      expect(find.text('Search your students'), findsNothing);
+      expect(find.text('Chloe'), findsOneWidget);
+      expect(find.text('Marcus Tan'), findsNothing);
+      expect(find.text('Someone new'), findsOneWidget);
+      expect(find.text('They add the name when they confirm.'), findsOneWidget);
+
+      await tapText(t, 'Chloe');
+      await typeIn(t, 'Place', 'Condo court, East Coast');
+      await tapText(t, 'Send in chat');
+
+      final sent =
+          app.requestsTo('POST', '$_chats/$_lisa/lesson_card').single.data
+              as Map<String, dynamic>;
+      expect(sent['student'], {
+        'learner_id': 'l-chloe',
+        'payer_id': _lisaPerson,
+      });
+      expect(sent['location_name'], 'Condo court, East Coast');
+      expect(sent['starts_at'], '2026-12-13T09:00:00+08:00');
+      // No lesson link is made the other way.
+      expect(app.requestsTo('POST', '/api/v1/coach/lesson_links'), isEmpty);
+
+      // Back in the chat, with the card at the end.
+      expect(find.text('Send a lesson in the chat'), findsNothing);
+      expect(find.text("Chloe's serve"), findsOneWidget);
+      expect(find.text('Waiting for Lisa to confirm'), findsOneWidget);
+      expect(find.text('Great, see you at 11.'), findsOneWidget);
+    },
+  );
+
+  testPhone('a lesson the API refuses stays on the form with the reason', (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '/api/v1/coach/students'): (_) =>
+            jsonReply(200, {'students': <Object?>[]}),
+        ('GET', '/api/v1/coach/lesson_links/check'): (_) =>
+            jsonReply(200, checkJson()),
+        ('POST', '$_chats/$_lisa/lesson_card'): (_) =>
+            errorReply(422, 'link_student'),
+      },
+    );
+    await openLisa(t, app);
+    await t.tap(find.byKey(const ValueKey('chat-add')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('add-lesson')));
+    await t.pumpAndSettle();
+    await tapText(t, 'Someone new');
+    await typeIn(t, 'Place', 'Condo court');
+    await tapText(t, 'Send in chat');
+    expect(
+      (app.requestsTo('POST', '$_chats/$_lisa/lesson_card').single.data
+          as Map<String, dynamic>)['student'],
+      {'new': true, 'for_child': false},
+    );
+    expect(find.text('test message for link_student'), findsOneWidget);
+    expect(find.text('Send a lesson in the chat'), findsOneWidget);
+  });
+
+  testPhone('Report this chat sends what happened to HiCoach', (t) async {
+    var refuse = true;
+    final app = chatApp(
+      replies: {
+        ('POST', '$_chats/$_lisa/report'): (_) => refuse
+            ? errorReply(422, 'invalid_report')
+            : jsonReply(201, {'reported': true}),
+      },
+    );
+    await openLisa(t, app);
+    await t.tap(find.byKey(const ValueKey('chat-menu')));
+    await t.pumpAndSettle();
+    expect(find.text('Chat with Lisa'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('menu-report')));
+    await t.pumpAndSettle();
+    expect(find.text('Chat with Lisa'), findsNothing);
+
+    // Nothing written: nothing is sent.
+    await t.tap(find.text('Send to HiCoach'));
+    await t.pumpAndSettle();
+    expect(find.text('Say what happened.'), findsOneWidget);
+    expect(app.requestsTo('POST', '$_chats/$_lisa/report'), isEmpty);
+
+    // What the API refuses shows in the sheet, which stays open.
+    await t.enterText(
+      field('What happened?'),
+      ' Rude messages late at night. ',
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send to HiCoach'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for invalid_report'), findsOneWidget);
+
+    refuse = false;
+    await t.tap(find.text('Send to HiCoach'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_chats/$_lisa/report').last.data, {
+      'reason': 'Rude messages late at night.',
+    });
+    expect(find.text('Send to HiCoach'), findsNothing);
+    expect(
+      find.text("Sent to HiCoach. We'll look at this chat."),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('Block stops the chat until the coach unblocks', (t) async {
+    final app = chatApp(
+      replies: {
+        ('POST', '$_chats/$_lisa/block'): (_) =>
+            jsonReply(200, _thread(blocked: 'by_you')),
+        ('DELETE', '$_chats/$_lisa/block'): (_) => jsonReply(200, _thread()),
+      },
+    );
+    await openLisa(t, app);
+    await t.tap(find.byKey(const ValueKey('chat-menu')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('menu-block')));
+    await t.pumpAndSettle();
+    expect(find.text('Block Lisa?'), findsOneWidget);
+
+    // "Go back" blocks nobody.
+    await t.tap(find.text('Go back'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_chats/$_lisa/block'), isEmpty);
+    expect(find.byKey(const ValueKey('chat-text')), findsOneWidget);
+
+    await t.tap(find.byKey(const ValueKey('chat-menu')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('menu-block')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Block Lisa'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_chats/$_lisa/block'), hasLength(1));
+    expect(
+      find.text('You blocked Lisa. Neither of you can send messages here.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('chat-text')), findsNothing);
+    expect(find.byKey(const ValueKey('chat-add')), findsNothing);
+    // The messages stay.
+    expect(find.text('Great, see you at 11.'), findsOneWidget);
+
+    // The menu now offers Unblock.
+    await t.tap(find.byKey(const ValueKey('chat-menu')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('menu-block')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('menu-unblock')));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('DELETE', '$_chats/$_lisa/block'), hasLength(1));
+    expect(find.byKey(const ValueKey('chat-text')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-unblock')), findsNothing);
+  });
+
+  testPhone('Unblock under a blocked chat brings the box back', (t) async {
+    var blocked = true;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) =>
+            jsonReply(200, _thread(blocked: blocked ? 'by_you' : null)),
+        ('DELETE', '$_chats/$_lisa/block'): (_) {
+          blocked = false;
+          return jsonReply(200, _thread());
+        },
+      },
+    );
+    await openLisa(t, app);
+    expect(find.byKey(const ValueKey('chat-text')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('chat-unblock')));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('DELETE', '$_chats/$_lisa/block'), hasLength(1));
+    expect(find.byKey(const ValueKey('chat-text')), findsOneWidget);
+  });
+
+  testPhone('a chat the other person blocked says so, with nothing to undo', (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) =>
+            jsonReply(200, _thread(blocked: 'by_them')),
+      },
+    );
+    await openLisa(t, app);
+    expect(find.text("You can't send messages in this chat."), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-text')), findsNothing);
+    expect(find.byKey(const ValueKey('chat-unblock')), findsNothing);
+    // The coach can still block from their side, or report.
+    await t.tap(find.byKey(const ValueKey('chat-menu')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('menu-report')), findsOneWidget);
+    expect(find.byKey(const ValueKey('menu-block')), findsOneWidget);
   });
 
   testPhone('New message finds a person and opens their chat', (t) async {
@@ -415,7 +787,9 @@ void main() {
         'id': 'c-alex',
         'name': 'Alex Tan',
         'line': null,
+        'person_id': 'p-alex',
         'whatsapp_url': null,
+        'blocked': null,
         'unread': 0,
       },
       'messages': <Object?>[],

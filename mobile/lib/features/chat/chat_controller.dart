@@ -125,16 +125,51 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
 
   /// Sends [text] and shows it at the end of the chat. Throws what the API
   /// refuses with, for the screen to show.
-  Future<void> send(String text) async {
-    final answer = await ref
+  Future<void> send(String text) async => _sent(
+    await ref
         .read(apiClientProvider)
-        .post('$_path/messages', body: {'text': text});
+        .post('$_path/messages', body: {'text': text}),
+  );
+
+  /// Sends the card that opens the coach's booking page.
+  Future<void> sendBookingPage() async => _sent(
+    await ref
+        .read(apiClientProvider)
+        .post('$_path/messages', body: {'card': 'booking_page'}),
+  );
+
+  /// Sends a lesson as a card: [form] is what New lesson collected.
+  Future<void> sendLesson(Map<String, dynamic> form) async => _sent(
+    await ref.read(apiClientProvider).post('$_path/lesson_card', body: form),
+  );
+
+  /// Shows the message the API made at the end of the chat.
+  void _sent(Map<String, dynamic> answer) {
     final message = ChatMessage.fromJson(jsonMap(answer, 'message'));
     if (!ref.mounted) return;
     final shown = state.value;
     if (shown != null) state = AsyncData(shown.withMessage(message));
     // The Messages tab under this screen shows the new last message.
     ref.invalidate(chatListProvider);
+  }
+
+  /// "Report this chat": sends it to HiCoach with what the coach wrote.
+  Future<void> report(String reason) async {
+    await ref
+        .read(apiClientProvider)
+        .post('$_path/report', body: {'reason': reason});
+  }
+
+  /// Blocks the other person, or lifts the coach's own block.
+  Future<void> setBlocked(bool blocked) async {
+    final api = ref.read(apiClientProvider);
+    final answer = blocked
+        ? await api.post('$_path/block')
+        : await api.delete('$_path/block');
+    final fresh = ChatThread.fromJson(answer);
+    if (!ref.mounted) return;
+    final shown = state.value;
+    state = AsyncData(shown == null ? fresh : shown.refreshedWith(fresh));
   }
 
   /// Puts the page of messages before the ones shown in front of them.

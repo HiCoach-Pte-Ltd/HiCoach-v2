@@ -218,6 +218,7 @@ The message's `text` is the line the chat list shows for it ("Lesson: Wed 16 Dec
 ### POST /api/v1/coach/conversations/:id/block, DELETE /api/v1/coach/conversations/:id/block
 
 The coach blocks, or unblocks, the person in the chat. `200` with the chat screen again (as `GET /api/v1/coach/conversations/:id`), its `blocked` now `"by_you"` or `null` (or still `"by_them"`: only the one who blocked can lift their block). An open chat on the other side gets the live signal `{"event": "block", "by": "coach"}`.
+
 ### Live updates for an open chat: POST /api/v1/live_ticket, then `/cable`
 
 While a chat is on screen the app keeps a live connection (a web socket, Rails Action Cable) so a new message and "Seen" show at once. It is open only while a chat screen is.
