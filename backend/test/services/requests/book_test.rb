@@ -168,5 +168,76 @@ module Requests
         assert_equal [ "payment_owed", "A lesson you've had isn't paid for yet. Pay for it on Your card, then book." ], [ error.code, error.message ]
       end
     end
+
+    test "while payments are on, a lesson within 6 days has its price held when it is asked for" do
+      give_card(users(:marcus))
+      with_payments do |fake|
+        result = book(t("2026-12-13 09:00"), t("2026-12-16 07:00"), t("2026-12-16 08:00"), t("2027-01-03 09:00"))
+        near, longer, far = result.lessons
+        assert_nil result.approve
+        assert_equal [ [ "held", 8000 ], [ "held", 16_000 ] ],
+                     [ near, longer ].map { [ _1.card_payments.sole.status, _1.card_payments.sole.amount_cents ] }
+        assert_empty far.card_payments
+        assert_equal [ 8000, 16_000 ], fake.held.map(&:last).sort
+        assert_equal %w[waiting_for_coach] * 3, result.lessons.map(&:status)
+        assert_equal 3, Notification.where(kind: "booking_requested").count
+      end
+    end
+
+    test "a declined card books nothing: every lesson of the request goes, and a hold already placed is let go" do
+      give_card(users(:marcus))
+      before = Lesson.count
+      with_payments do |fake|
+        # The first hold goes through; the bank declines the second.
+        holds = 0
+        fake.define_singleton_method(:confirm_hold) do |intent_id, **options|
+          self.decline_with = "card_declined" if (holds += 1) == 2
+          super(intent_id, **options)
+        end
+        error = refusal(t("2026-12-13 09:00"), t("2026-12-16 07:00"))
+        assert_equal [ "card_declined", "Your card was declined, so nothing is booked. Change your card, then book again." ],
+                     [ error.code, error.message ]
+        assert_equal 1, fake.released.size
+        assert_empty fake.held
+      end
+      assert_equal before, Lesson.count
+      assert_equal 0, CardPayment.count
+      assert_equal 0, Notification.where(kind: "booking_requested").count
+    end
+
+    test "a bank that wants to approve the hold leaves the request with the coach and names the lesson to approve" do
+      give_card(users(:marcus))
+      with_payments do |fake|
+        fake.needs_action = true
+        result = book(t("2026-12-13 09:00"), t("2027-01-03 09:00"))
+        near = result.lessons.first
+        assert_equal near, result.approve
+        assert_equal [ "waiting_for_coach", "needs_action" ], [ near.status, near.card_payments.sole.status ]
+        assert_equal :booking, Payments::Approval.new(near, users(:marcus), now: now).reason
+        assert_nil Payments::Approval.new(result.lessons.last, users(:marcus), now: now).reason
+        assert_equal 2, Notification.where(kind: "booking_requested").count
+      end
+    end
+
+    test "when the card can't be checked nothing is booked" do
+      give_card(users(:marcus))
+      before = Lesson.count
+      with_payments do |fake|
+        fake.down = true
+        assert_equal "card_hold_unavailable", refusal(t("2026-12-13 09:00")).code
+      end
+      assert_equal before, Lesson.count
+      assert_equal 0, CardPayment.count
+    end
+
+    test "a weekly request holds nothing when it is asked for" do
+      give_card(users(:marcus))
+      with_payments do
+        result = book(t("2026-12-13 09:00"), repeat: true)
+        assert_nil result.approve
+        assert_equal 1, result.series.size
+      end
+      assert_equal 0, CardPayment.count
+    end
   end
 end

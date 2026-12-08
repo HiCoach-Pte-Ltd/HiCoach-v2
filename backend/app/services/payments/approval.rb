@@ -10,6 +10,8 @@ module Payments
   # reason says what there is to approve for this login, or nil:
   # - :hold    a confirmed lesson within 6 days of starting that has no hold yet;
   # - :link    a lesson link the login may confirm: the hold a lesson link needs before it confirms;
+  # - :booking a booking the login asked for within 6 days of starting, waiting for the coach, whose
+  #            hold the bank wanted to approve when it was asked for (Requests::Book);
   # - :unpaid  a lesson that went ahead and is still unpaid, which the approval pays.
   class Approval
     attr_reader :lesson
@@ -95,6 +97,7 @@ module Payments
       when "confirmed" then :hold if mine? && PlaceHold.due?(@lesson, @now)
       when "completed" then :unpaid if mine? && @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
       when "waiting_for_student" then :link if link && PlaceHold.due?(@lesson, @now)
+      when "waiting_for_coach" then :booking if mine? && PlaceHold.due?(@lesson, @now)
       end
     end
 

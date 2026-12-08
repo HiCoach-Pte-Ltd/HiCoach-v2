@@ -187,4 +187,142 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Daniel isn&#39;t taking bookings here yet. Message Daniel to set up a lesson."
     assert_not_includes response.body, "Sign in to book"
   end
+
+  test "while payments are on, a lesson that is near holds the card; a declined card books nothing" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        get PAGE
+        assert_includes response.body, "For a lesson in the next 6 days, the price is held on your card when you ask, not taken."
+
+        fake.decline_with = "card_declined"
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        assert_redirected_to PAGE
+        follow_redirect!
+        assert_includes response.body, "Your card was declined, so nothing is booked. Change your card, then book again."
+        assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach")
+
+        fake.decline_with = nil
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+        assert_redirected_to "/home/lessons/#{lesson.id}"
+        assert_equal [ "held", 8000 ], [ lesson.card_payments.sole.status, lesson.card_payments.sole.amount_cents ]
+        follow_redirect!
+        assert_includes response.body, "S$80 is held on your card, not taken."
+      end
+    end
+  end
+
+  test "a bank that wants to approve the hold: Lisa approves it on its page, and the request waits meanwhile" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        fake.needs_action = true
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+        assert_match %r{/account/pay/#{lesson.id}\?return_to=}, response.location
+        follow_redirect!
+        assert_response :ok
+        assert_includes response.body, "Approve your payment"
+        assert_includes response.body, "Your bank wants to approve this payment with you."
+
+        get "/home/lessons/#{lesson.id}"
+        assert_includes response.body, "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when Daniel accepts."
+        assert_includes response.body, "Approve the payment"
+
+        post "/account/pay/#{lesson.id}/setup", as: :json
+        assert_response :ok
+        intent = response.parsed_body.fetch("intent_id")
+        fake.approve(intent)
+        post "/account/pay/#{lesson.id}", params: { intent_id: intent }, as: :json
+        assert_response :ok
+        assert_equal [ "held" ], lesson.card_payments.where(status: "held").pluck(:status)
+
+        get "/home/lessons/#{lesson.id}"
+        assert_not_includes response.body, "Approve it now"
+        assert_includes response.body, "S$80 is held on your card, not taken."
+      end
+    end
+  end
+
+  test "a booking Daniel hasn't answered can be taken back, once" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+      lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+      page = "/home/lessons/#{lesson.id}"
+      get page
+      assert_includes response.body, %(action="#{page}/take_back")
+      assert_includes response.body, "Take back request"
+
+      post "#{page}/take_back"
+      assert_redirected_to "/home"
+      follow_redirect!
+      assert_includes response.body, "You took your request back. Nothing is charged."
+      assert_equal [ "cancelled", "request_withdrawn" ], [ lesson.reload.status, lesson.cancellation.reason ]
+
+      get page
+      assert_includes response.body, "You took this request back on Sat 12 Dec. Nothing is charged."
+      assert_not_includes response.body, %(action="#{page}/take_back")
+
+      post "#{page}/take_back"
+      assert_redirected_to page
+      follow_redirect!
+      assert_includes response.body, "That request isn&#39;t waiting for an answer any more."
+
+      # A booked lesson has nothing to take back.
+      get "/home/lessons/#{lessons(:chloe_today).id}"
+      assert_not_includes response.body, "/take_back\""
+    end
+  end
+
+  test "a weekly request has its own page, where it can be taken back" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-16T07:00:00+08:00" ], repeat: "1", learner_id: learners(:chloe).id,
+                                     note: "Before school" }
+      series = RecurringSeries.find_by!(payer: lisa, status: "waiting_for_coach")
+      page = "/home/requests/#{series.id}"
+      get "/home"
+      assert_includes response.body, %(href="#{page}")
+
+      get page
+      assert_response :ok
+      assert_includes response.body, "Waiting for Daniel"
+      assert_includes response.body, "Tennis lesson with Daniel Reyes"
+      assert_includes response.body, "Wednesdays at 7:00 am"
+      assert_includes response.body, "Wed 16 Dec"
+      assert_includes response.body, "S$80 a lesson"
+      assert_includes response.body, "Chloe"
+      assert_includes response.body, "Before school"
+      assert_includes response.body, "Take back request"
+
+      post "#{page}/take_back"
+      assert_redirected_to "/home"
+      follow_redirect!
+      assert_includes response.body, "You took your request back. Nothing is charged."
+      assert_not_includes response.body, %(href="#{page}")
+      assert_equal "cancelled", series.reload.status
+
+      get page
+      assert_includes response.body, "This request is no longer waiting."
+      assert_not_includes response.body, "Take back request"
+      post "#{page}/take_back"
+      assert_redirected_to page
+
+      # Someone else's weekly request isn't there.
+      get "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}"
+      assert_response :not_found
+    end
+  end
+
+  test "signed out, a weekly request's page goes to the home" do
+    get "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}"
+    assert_redirected_to "/home"
+    post "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}/take_back"
+    assert_redirected_to "/home"
+    assert_equal "waiting_for_coach", recurring_series(:sarah_koh_wednesdays).reload.status
+  end
 end

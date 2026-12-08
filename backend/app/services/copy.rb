@@ -111,6 +111,7 @@ module Copy
     "book_too_long" => "A lesson can be up to 3 hours. Pick no more than 3 times in a row.",
     "book_asked_already" => "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.",
     "book_card_needed" => "Add a card before you book.",
+    "book_card_declined" => "Your card was declined, so nothing is booked. Change your card, then book again.",
     "book_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then book.",
     "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
     "payment_not_taken" => "That payment didn't go through. Try a different card.",

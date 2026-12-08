@@ -1,0 +1,39 @@
+<% content_for :title, "#{@page.title} · HiCoach" %>
+
+<p class="web-back"><a href="/home">Your lessons</a></p>
+<section class="web-card">
+  <div class="web-coach">
+    <% if @page.coach_photo_url.present? %>
+      <img class="web-avatar" src="<%= @page.coach_photo_url %>" alt="" referrerpolicy="no-referrer">
+    <% else %>
+      <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= @page.coach_name.first %></span>
+    <% end %>
+    <span class="web-coach-name"><%= @page.coach_name %></span>
+  </div>
+
+  <p class="web-eyebrow"><%= @page.status_word %></p>
+  <h1 class="web-title"><%= @page.title %></h1>
+  <% if flash[:error] %>
+    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+  <% end %>
+  <p class="web-intro"><%= @page.intro %></p>
+
+  <dl class="web-rows">
+    <% @page.rows.each do |label, value| %>
+      <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
+    <% end %>
+  </dl>
+  <% if @page.note_for_coach %>
+    <div class="web-note">
+      <p class="web-note-label">Your note for <%= @page.coach_first_name %></p>
+      <p><%= @page.note_for_coach %></p>
+    </div>
+  <% end %>
+
+  <p class="web-center web-message-coach"><a class="web-chat-page" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a></p>
+  <% if @page.take_back_path %>
+    <%= form_with url: @page.take_back_path, method: :post, class: "web-form" do %>
+      <button type="submit" class="web-button web-button-secondary">Take back request</button>
+    <% end %>
+  <% end %>
+</section>

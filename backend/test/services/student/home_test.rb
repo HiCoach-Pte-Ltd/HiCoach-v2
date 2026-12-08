@@ -84,10 +84,11 @@ module Student
       assert_includes lines, "Wednesdays at 7:00 pm, from Wed 16 Dec"
     end
 
-    test "a weekly request from the booking page has no lesson yet: one line that opens no page" do
+    test "a weekly request from the booking page has no lesson yet: one line that opens its own page" do
       sarah = home(:sarah_koh)
       item = sarah.waiting_for_coach.sole
-      assert_equal [ "Wednesdays at 7:00 pm, from Wed 16 Dec", "Tennis lesson with Daniel", "Daniel hasn't confirmed yet.", nil ],
+      assert_equal [ "Wednesdays at 7:00 pm, from Wed 16 Dec", "Tennis lesson with Daniel", "Daniel hasn't confirmed yet.",
+                     "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}" ],
                    [ item.when_line, item.title, item.detail, item.path ]
       assert_includes sarah.coaches.map(&:name), "Daniel Reyes"
       assert_not sarah.empty?

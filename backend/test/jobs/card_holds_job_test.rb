@@ -220,6 +220,26 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "a booking waiting for the coach keeps the hold placed when it was asked for, until it is answered" do
+    card = give_card(sarah)
+    waiting = lesson(status: "waiting_for_coach")
+    with_payments do |fake|
+      id = fake.create_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 8000, order_id: "lesson-x")
+      fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id, payment_method_id: nil)
+      payment = CardPayment.create!(lesson: waiting, payer: sarah, payment_card: card, amount_cents: 8000, status: "held",
+                                    intent_id: id, held_at: now, created_at: now, updated_at: now)
+
+      travel_to(now + 16.minutes) { CardHoldsJob.perform_now }
+      assert_equal "held", payment.reload.status
+      assert_empty fake.released
+
+      waiting.update!(status: "declined")
+      travel_to(now + 17.minutes) { CardHoldsJob.perform_now }
+      assert_equal "released", payment.reload.status
+      assert_equal [ id ], fake.released
+    end
+  end
+
   test "a hold left by a lesson link that never confirmed is released after 15 minutes" do
     card = give_card(sarah)
     waiting = lesson(status: "waiting_for_student")

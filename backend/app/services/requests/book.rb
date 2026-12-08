@@ -12,11 +12,21 @@ module Requests
   # are now (cancellation window, weather step), like any booking. While payments are on the
   # person needs a saved card, and can't book while a lesson of theirs is still unpaid.
   #
+  # The hold at booking (spec, "Charging and credits", 4: "a lesson booked closer than that is held
+  # at booking"): while payments are on, each lesson asked for that starts within 6 days has its
+  # price held on the card before the coach is told. A declined card books nothing: every lesson
+  # of the request is removed, and any hold already placed for it is let go (card_declined). A bank
+  # that wants to approve the hold with the person leaves the request with the coach, and the
+  # person is sent to approve it (Result#approve; Payments::Approval). A weekly request has no
+  # lesson yet, so its first lessons are held once the coach accepts (CardHoldsJob). The hold stays
+  # while the request waits, and is let go when the request is declined, lapses or is taken back.
+  #
   # Refused (Requests::Refused): book_own_page, book_closed (the coach has no rate or no weekly
   # hours yet), book_sport, text_too_long, book_court, book_who, payment_owed, card_needed,
   # book_times (none, too many, or one that can't be read), book_too_long (more than 3 hours in a
   # row), slot_not_offered (a time that isn't free, is past the 4 weeks, or is sooner than the
-  # coach's minimum notice), book_asked_already (a request of theirs already waits for that time).
+  # coach's minimum notice), book_asked_already (a request of theirs already waits for that time),
+  # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked).
   class Book
     HORIZON_DAYS = 28
     MAX_HOURS = 3
@@ -25,8 +35,9 @@ module Requests
     NOTE_MAX = 300
     COURT_BOOKERS = Lesson::COURT_BOOKERS
 
-    # lessons: the bookings made; series: the weekly requests made.
-    Result = Data.define(:lessons, :series)
+    # lessons: the bookings made; series: the weekly requests made; approve: the first lesson whose
+    # hold the person's bank wants to approve with them, or nil.
+    Result = Data.define(:lessons, :series, :approve)
 
     # The last date the booking page offers.
     def self.last_date(now) = now.in_time_zone.to_date + HORIZON_DAYS
@@ -77,18 +88,67 @@ module Requests
       refuse("payment_owed", "book_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
 
-      CoachLock.with(@coach) do
+      made = CoachLock.with(@coach) do
         runs = runs!
         learner = learner!
         refuse("book_asked_already") if runs.any? { asked_already?(_1, _2) }
 
-        made = runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
-        made.each { tell_coach(_1) }
-        @repeat ? Result.new(lessons: [], series: made) : Result.new(lessons: made, series: [])
+        runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
       end
+      # Outside the coach's lock: Airwallex can take seconds.
+      approve = @repeat ? nil : hold(made)
+      made.each { tell_coach(_1) }
+      @repeat ? Result.new(lessons: [], series: made, approve: nil) : Result.new(lessons: made, series: [], approve: approve)
     end
 
     private
+
+    # Holds the price of each lesson that starts within 6 days (Payments::PlaceHold). Returns the
+    # first lesson whose hold the bank wants to approve with the person, or nil. A declined card, no
+    # card to hold, or Airwallex out of reach removes the whole request and refuses.
+    def hold(lessons)
+      waiting = nil
+      lessons.each do |lesson|
+        next unless Payments::PlaceHold.due?(lesson, @now)
+
+        payment = Payments::PlaceHold.new(lesson, now: @now).call
+        code = "card_needed" if payment.nil?
+        code = "card_declined" if payment&.status == "failed"
+        if code
+          undo(lessons)
+          refuse(code, "book_#{code}")
+        end
+        waiting ||= lesson if payment.status == "needs_action"
+      end
+      waiting
+    rescue Payments::Unavailable
+      undo(lessons)
+      refuse("card_hold_unavailable")
+    end
+
+    # Nothing is booked: holds placed for the request are let go and its lessons removed. A lesson
+    # whose hold couldn't be let go just now is cancelled instead (failed_hold), so CardHoldsJob lets
+    # it go; one the coach answered in the same moment is left as it is.
+    def undo(lessons)
+      lessons.each { |lesson| lesson.card_payments.open.each { let_go(_1) } }
+      CoachLock.with(@coach) do
+        lessons.each do |lesson|
+          lesson.reload
+          next unless lesson.status == "waiting_for_coach"
+          next lesson.destroy! if lesson.card_payments.open.none?
+
+          Cancellation.create!(lesson: lesson, reason: "failed_hold", inside_window: @now > lesson.cancellation_window_closes_at,
+                               cancelled_at: @now)
+          lesson.update!(status: "cancelled")
+        end
+      end
+    end
+
+    def let_go(payment)
+      Payments::ReleaseHold.new(payment, now: @now).call
+    rescue Payments::Unavailable
+      nil
+    end
 
     # [[starts_at, ends_at]] for each lesson asked for: the times, with those next to each other on
     # the same day joined into one, earliest first. Every one must be free as a whole.
