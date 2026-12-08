@@ -43,14 +43,13 @@ class RecurringSeriesTest < ActiveSupport::TestCase
     assert_not build(starts_on: Date.new(2026, 12, 16), weekday: 3, ends_on: Date.new(2026, 12, 15)).valid?
   end
 
-  test "a series keeps a snapshot of the rate, the cancellation window and the credits reserved for each lesson" do
+  test "a series keeps a snapshot of the rate and the cancellation window" do
     series = build
     assert series.valid?
-    assert_equal [ 24, 0 ], [ series.cancellation_window_hours, series.reserved_credit_minutes ]
+    assert_equal 24, series.cancellation_window_hours
     assert_not build(rate_cents: nil).valid?
     assert_not build(rate_cents: 80.5).valid?
     assert_not build(cancellation_window_hours: -1).valid?
-    assert_not build(reserved_credit_minutes: -60).valid?
   end
 
   test "court booker is the student, the coach or not said" do
@@ -59,9 +58,8 @@ class RecurringSeriesTest < ActiveSupport::TestCase
     assert_not build(court_booker: "nobody").valid?
   end
 
-  test "the fixture series: the rate, credits and how far lessons are created" do
+  test "the fixture series: the rate and how far lessons are created" do
     assert_equal [ 8000 ], RecurringSeries.distinct.pluck(:rate_cents)
-    assert_equal [ 60, 60, 0, 0 ], %i[chloe_saturdays ravi_mondays sarah_chen_thursdays sarah_koh_wednesdays].map { recurring_series(_1).reserved_credit_minutes }
     assert_equal [ Date.new(2027, 1, 2), Date.new(2026, 12, 28), Date.new(2026, 12, 31), nil ],
                  %i[chloe_saturdays ravi_mondays sarah_chen_thursdays sarah_koh_wednesdays].map { recurring_series(_1).lessons_created_until }
   end

@@ -47,6 +47,7 @@ class LessonPayment {
     required this.cardCents,
     required this.line,
     this.note,
+    this.creditLeft,
   });
 
   final int creditMinutes;
@@ -60,12 +61,25 @@ class LessonPayment {
   /// days before the lesson."). Null while card payments are off.
   final String? note;
 
+  /// What the payer can still book with, ready-made by the backend ("Lisa
+  /// has 2 h of tennis credit left, expires 31 Oct 2027"). Null with none.
+  final String? creditLeft;
+
+  /// What goes under the payment line: the card's note, then the credit left.
+  String? get sub {
+    final lines = [note, creditLeft].nonNulls.toList();
+    return lines.isEmpty ? null : lines.join('\n');
+  }
+
   factory LessonPayment.fromJson(Map<String, dynamic> json) => LessonPayment(
     creditMinutes: jsonInt(json, 'credit_minutes'),
     cardCents: jsonInt(json, 'card_cents'),
     line: jsonOptString(json, 'line'),
     // Newer than the rest: a backend from before it sends none.
     note: json.containsKey('note') ? jsonOptString(json, 'note') : null,
+    creditLeft: json.containsKey('credit_left')
+        ? jsonOptString(json, 'credit_left')
+        : null,
   );
 }
 

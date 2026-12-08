@@ -108,7 +108,9 @@ class CardHoldsJob < ApplicationJob
     # A lesson that ended with its payment still waiting (CardChargesJob charges what is held).
     when "declined" then true
     # Not at once: the student may be approving a late payment with their bank (Payments::Approval).
-    when "completed" then !payment.held? && payment.updated_at < now - LEFT_BEHIND_AFTER
+    # A hold on a lesson that credit paid for in the end has nothing to charge and is let go.
+    when "completed"
+      payment.held? ? Lessons::Payment.new(lesson, now: now).card_cents.zero? : payment.updated_at < now - LEFT_BEHIND_AFTER
     when "waiting_for_student", "waiting_for_coach" then payment.updated_at < now - LEFT_BEHIND_AFTER
     else false
     end

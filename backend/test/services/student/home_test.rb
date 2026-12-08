@@ -89,6 +89,15 @@ module Student
       assert_equal "Daniel Reyes", card.name
       assert_equal "/#{coach.slug}", card.booking_path
       assert_equal "/chat/#{coach.slug}", card.chat_path
+      assert_empty card.credit_lines
+    end
+
+    test "the coach's card says the credit Lisa has with him" do
+      CreditBatch.create!(payer: users(:lisa), coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 180,
+                          added_at: t("2026-12-01 10:00"), expires_on: Date.new(2027, 10, 1))
+      CreditBatch.create!(payer: users(:marcus), coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 60,
+                          added_at: t("2026-12-01 10:00"), expires_on: Date.new(2027, 10, 1))
+      assert_equal [ "3 h of tennis credit, expires 1 Oct 2027" ], home(:lisa).coaches.sole.credit_lines
     end
 
     test "someone new has an empty home" do
