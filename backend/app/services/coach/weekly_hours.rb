@@ -17,7 +17,7 @@ module Coach
     def call
       by_day = @coach.weekly_availabilities.order(:start_minute).group_by(&:weekday)
       { days: (1..7).map { |weekday| day(weekday, by_day.fetch(weekday, [])) },
-        line: "Students book 1-hour lessons inside these times. Tap a day to change it.",
+        line: "Students book 1-hour lessons inside these times. Tap a day to change it, or to use its hours on other days.",
         calendar_connected: @coach.user.calendar_connections.exists? }
     end
 
