@@ -156,6 +156,26 @@ module Copy
       "Another weekly lesson or class can't take it."
   end
 
+  # "from Wed 16 Dec to Wed 24 Feb, 11 lessons" (noun: "lesson" or "class").
+  def self.run(first, last, count, noun = "lesson")
+    "from #{day(first)} to #{day(last)}, #{count} #{noun.pluralize(count)}"
+  end
+
+  # Why something weekly stops where a weekly class starts. whose: "your" for the coach, "Daniel's"
+  # for a student. "It stops there because your weekly class Beginners' clinic has this time from
+  # Wed 3 Mar."
+  def self.stops_for_class(class_series, class_from, whose: "your")
+    "It stops there because #{whose} weekly class #{class_series.shown_title} has this time from #{day(class_from)}."
+  end
+
+  # A weekly lesson that ends (a Series::Ending::Summary), as one line: "Marcus's weekly lesson runs
+  # from Wed 16 Dec to Wed 24 Feb, 11 lessons. It stops there because your weekly class Beginners'
+  # clinic has this time from Wed 3 Mar." The reason is left out when no class is there any more.
+  def self.series_ends(subject, ending, whose: "your")
+    line = "#{subject} runs #{run(ending.first_at, ending.last_at, ending.lessons)}."
+    ending.class_series ? "#{line} #{stops_for_class(ending.class_series, ending.class_from, whose: whose)}" : line
+  end
+
   # The refusal (reschedule_waiting) while a change to a series waits for an answer: "A change to
   # Chloe's series is already waiting for an answer."
   def self.series_change_waiting(series)

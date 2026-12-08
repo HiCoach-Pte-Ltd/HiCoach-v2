@@ -24,7 +24,7 @@ module Api
         def check
           form = ::GroupClasses::Form.time(coach_profile, params, now: Time.current)
           until_date = ::GroupClasses::Form.ends_on(params, form)
-          render json: ::LessonLinks::Check.new(form, until_date: until_date).call.slice(:refusal, :warnings)
+          render json: ::LessonLinks::Check.new(form, until_date: until_date, noun: "class").call.slice(:refusal, :warnings, :ends_on)
         end
 
         # POST /api/v1/coach/group_classes {sport_id, starts_at, duration_minutes, repeats, ends_on, location_name,
