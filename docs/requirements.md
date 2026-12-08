@@ -627,7 +627,7 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 - Photo and showcase video (Decided): a photo (JPG, PNG or HEIC, cropped square in the app) and one video up to 60 seconds and 100 MB (MP4 or MOV), kept in a private Google Cloud Storage bucket and shown through signed links. They show to students at once, with no review first; HiCoach can remove either from the admin panel.
   - Upload details (Recommended, 8 Dec 2026, to confirm with Joshua): a photo can be up to 10 MB. The set-up step "Photo and video" counts as done once both are added; until then it says which one is still missing. The app checks the video is 60 seconds or shorter before sending it, since the server can't measure a video's length. A new photo or video replaces the old one, which is deleted.
 - Adding a new sport (Decided): the coach picks from HiCoach's list, or types a name that isn't there; it joins the list and search at once. From the admin panel HiCoach can rename or merge sports, and move a coach's listing from one sport to another (added by Joshua), for example a coach listed under "Paddle" moved to "Padel".
-- Distance surcharges (Decided): slice 6 saves the coach's tiers (up to 5, whole km, whole dollars), where their trips start (an address or postal code) and whether the surcharge is charged when no trip happens. Picking lesson places from Google Maps and adding the surcharge to prices come in their own piece, once Joshua has made a Google Maps Platform key (steps to follow).
+- Distance surcharges (Decided): slice 6 saves the coach's tiers (up to 5, whole km, whole dollars), where their trips start (an address or postal code) and whether the surcharge is charged when no trip happens. Picking lesson places from Google Maps and adding the surcharge to prices come in their own piece, now that Joshua has made a Google Maps Platform key (8 Dec 2026; see "Lesson places from Google Maps, 8 Dec 2026").
 - Reschedule requests (Decided, with "no reschedules" added by Joshua): the coach's limit is on how many times one reschedule request for one lesson can offer. The choices are no reschedules, 1, 2, 3 or 5 times, or no limit (the default). Decided (confirmed by Joshua, 7 Dec 2026): with "no reschedules" a student can't ask to move that coach's lessons (they can still cancel, under the window), and the coach can still propose one new time.
 - Weather step (already Decided, 5 Dec 2026, rule 11 of the plan review): a lesson keeps the step it was booked with, like its rate and window. The choices are 15, 20, 30 or 60 minutes (see Weather). Joshua added on 7 Dec 2026 a fifth choice, "Whole lesson" (Decided): when weather stops a lesson, however early, even 1 minute in, the whole lesson counts as played and no credit comes back. A weather cancellation before the lesson starts is unchanged (the lesson's length comes back as credit), and the coach can still waive.
 - Becoming a coach (Decided: confirmed by Joshua, 7 Dec 2026): a new Google or Apple login that signs in to the coach app is made a coach with a coach profile at once; the set-up path's first step, "Account", is that sign-in. Coaches are not reviewed before they can be booked; the verified badge is separate.
@@ -763,7 +763,7 @@ Weather on the lesson card:
 - Which percentage (Recommended): OpenWeather's forecast comes in 3-hour blocks, so the card shows the highest chance among the blocks the lesson touches. NEA's forecast in words sits beside it, "60% chance of rain · Thundery showers", because NEA places Singapore's sudden local showers better than a worldwide forecast does.
 - The message (Recommended): the coach sees it before it goes and can change it. It is sent in the chat with that student: "Hi Marcus, it has rained near Farrer Park Tennis Centre in the last hour. How does the court look? Is our 9:00 am lesson still on?"
 - The button only sends the message (Recommended). It doesn't cancel the lesson or report weather; those stay as they are (see Weather).
-- What it needs: the lesson's place picked from Google Maps, so it has a map position (the Maps piece of Coach set-up); the chat (slice 10), for the message button; NEA's data; and an OpenWeather key, which Joshua creates and adds to the cloud environment's secrets, never to the repo or a chat (the steps are in `docs/deploy/staging.md`, step 6).
+- What it needs: the lesson's place picked from Google Maps, so it has a map position (see "Lesson places from Google Maps, 8 Dec 2026"); the chat (slice 10), for the message button; NEA's data; and an OpenWeather key, which Joshua creates and adds to the cloud environment's secrets, never to the repo or a chat (the steps are in `docs/deploy/staging.md`, step 6).
 - Wording (Decided, 8 Dec 2026): the forecast and the rain check may say "rain", because they are about rain itself. Cancellations and reports keep "weather" (Decided, 6 Dec 2026).
 - The weather sources (Decided, 8 Dec 2026): OpenWeather's free plan for the chance of rain, and NEA's free data for the rain check and the forecast in words. Joshua confirmed the same day that OpenWeather's free plan may be used commercially. What was found that day:
   - NEA's open data on data.gov.sg is free, and its feeds were read on 8 Dec 2026 and were up to date. The licence on each dataset's page is still to be read before launch.
@@ -838,6 +838,54 @@ Earnings dashboard:
   - Yearly income statement: a download of the calendar year's earnings after the fee, month by month, for the coach's tax filing, as a PDF and as a spreadsheet file.
 - The figures come from the backend; the app never works them out.
 - What it needs: real charges (slice 4), packages and credits (slice 5), and lesson places from Google Maps for the distances. It is built with Coach insights (slice 12).
+
+### Lesson places from Google Maps, 8 Dec 2026
+
+The piece of Coach set-up that was waiting for a Google Maps key. A lesson's place is picked from Google's suggestions, so the app knows where it is on the map. The chance of rain on lesson cards, distance surcharges and the distances in "Earnings" all need that position.
+
+The key:
+
+- v2 has its own Google Maps key, "HiCoach v2 server", made by Joshua on 8 Dec 2026 (Decided). It may use only Google's place search (Places API) and travel distance (Routes API), and it is kept in the cloud environment's secrets, never in the repo or a chat (the steps are in `docs/deploy/staging.md`, step 8).
+- The live app's key, "HiCoach Maps", is left alone (Decided, 8 Dec 2026). It sits inside an app people download, so it can be copied out of it, and its limits are set for the phone apps.
+- The app never holds a key (Decided, 8 Dec 2026): the app asks the backend, and the backend asks Google.
+
+Picking a place:
+
+- Wherever a place is typed today, it is searched instead (Recommended): the "New lesson" form, "Edit details" on a lesson, the group class form, the lesson link page when the coach left the place to the student, and "Where your trips start" in the coach's settings.
+- How the search works (Recommended):
+  - Before anything is typed, the box lists the last 5 places the coach used, so a coach who teaches at the same courts never searches.
+  - From the third letter, Google's suggestions show under the box, each with its name and address: "Kallang Tennis Centre · 52 Stadium Rd". A postal code works too.
+  - Suggestions are for Singapore only for now.
+  - Picking one fills the box and saves the place with its position.
+  - The words "Google Maps" show under the suggestions, which Google's rules ask for when its results are not on a Google map.
+- A new place must be picked from the suggestions; it can't only be typed (Decided, Joshua, 8 Dec 2026; answers decision 23). A second, optional line, "Court or meeting point" (up to 60 characters), takes what Google can't know: "Court 3" or "Meet at the lobby". The reason is the distance surcharge: it is money worked out from the place's position, and a place that is only typed has none, so a student choosing the place could type it and pay no surcharge.
+- While place search isn't working (Google can't be reached, or a server has no key), a place can be typed as before, so a lesson can still be set up (Recommended). It has no position until the coach next changes it.
+- Places typed before this was built keep their words and have no position (Recommended). Their lessons show no chance of rain and no distance. When the coach next changes such a place, it is searched like any other.
+- A lesson with a position gets "Open in Google Maps" on its screen, which opens the Google Maps app at that place for directions (Recommended). It costs nothing.
+- The app draws no map of its own in this piece (Recommended).
+
+What is kept, under Google's rules (read on 8 Dec 2026):
+
+- Google's ID for the place: kept for as long as needed. Google allows this without limit.
+- The name and address the person picked: kept with the lesson, as the words shown for its place.
+- The position (latitude and longitude): Google allows it to be kept for up to 30 days. After that the backend asks Google for it again, using the place's ID, the next time a lesson there needs it.
+- Still to read before launch: Google's Service Specific Terms, which its policy page points to for what else may be kept and for how long.
+
+What it costs (a forecast, not a quote; Google's price list read on 8 Dec 2026):
+
+- Each month Google gives 10,000 suggestion requests and 10,000 place look-ups free. A suggestion request is one set of suggestions as the person types; a search uses about 5. A place look-up is the one request for the position when a place is picked.
+- Up to about 2,000 searches a month: nothing.
+- After that, about US$0.014 for each search (US$2.83 for each 1,000 suggestion requests). 5,000 searches a month is about US$42; 10,000 is about US$113. Place look-ups stay inside their free 10,000 until far later (US$5.00 for each 1,000 after it).
+- To keep it low (Recommended): the list of recent places, no request before the third letter, and a short pause after the last letter before asking.
+- Travel distances, for surcharges and "Earnings": 10,000 free each month, then US$5.00 for each 1,000. One distance is worked out when a lesson's place is set or changed, and kept.
+
+Limits (Recommended): only a signed-in person can search, and no more than 30 suggestion requests a minute each, so nobody can run up Google's bill.
+
+Not in this piece:
+
+- Adding the distance surcharge to prices. It changes what the student's card is held for, so it is built with payments.
+- The chance of rain and the rain check on lesson cards. They are built straight after this piece, on the positions it saves.
+- Distance travelled and real hourly earnings in "Earnings".
 
 ### Chat, 8 Dec 2026
 
@@ -1045,4 +1093,5 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 20 | v1's chat photos and videos: v2 chat has none (Chat, 8 Dec 2026), so whether the old ones are carried over, and where they would show. Recommended: the text history is carried over and the photos and videos are not | Data migration |
 | 22 | Answered 8 Dec 2026: a card declined after the lesson has happened must never happen (Joshua: "I need that to never happen. The card amount should be held which means that it should not decline"). So no lesson goes ahead without its money held: one still without a hold 24 hours before it starts is cancelled (Charging and credits, 5; details Recommended in Payments, "No lesson without its money held") | Payments: HiCoach as the coaches' business tool, 8 Dec 2026 |
 | 21 | Payments: the Recommended details of 8 Dec 2026 stand until Joshua changes one: building before the lawyer answers, a bank account only from each coach until Airwallex says more, Sunday payouts sent once the admin panel exists, and how a card is saved (one card per login, replaced but not removed), and how a hold is placed (every 5 minutes, at confirming for a near lesson, 3 failed holds over a whole series end it, a lesson booked before payments were on gets no hold) | Payments: HiCoach as the coaches' business tool, 8 Dec 2026 |
-| 23 | Student side: the Recommended details of the home (which lessons it lists, a lesson's own page, what waits, the coach card) stand until Joshua changes one | Student side, 8 Dec 2026 |
+| 23 | Answered 8 Dec 2026: a new lesson place must be picked from Google's suggestions and can't only be typed, with an optional "Court or meeting point" line for what Google can't know | Lesson places from Google Maps, 8 Dec 2026 |
+| 24 | Student side: the Recommended details of the home (which lessons it lists, a lesson's own page, what waits, the coach card) stand until Joshua changes one | Student side, 8 Dec 2026 |
