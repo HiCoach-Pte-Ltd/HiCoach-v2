@@ -40,6 +40,7 @@ module Reschedules
       r = refusal(t("2026-12-13 09:00"), t("2026-12-16 07:00"))
       assert_equal [ "too_many_times", "Offer one new time." ], [ r.code, r.message ]
       coach.update!(reschedule_times_limit: 0)
+      lesson.reload # the lesson read its coach's settings for the first refusal
       r = refusal(t("2026-12-13 09:00"))
       assert_equal [ "no_reschedules", "Daniel doesn't take requests to move a lesson. Message Daniel, or cancel the lesson." ], [ r.code, r.message ]
       assert_not Ask.open?(lesson, now: now)
