@@ -222,7 +222,9 @@ privacy = prose('HiCoach privacy policy', f'''        <p>This policy explains ho
           <li>Calendar: if you connect Google Calendar, the busy times and lesson events needed to keep your calendar in sync.</li>
         </ul>
         <h2>Messages between students and coaches</h2>
-        <p>HiCoach staff can read messages between students and coaches, for example to resolve a dispute or to prompt a coach who has stopped replying.</p>
+        <p>HiCoach staff can read messages between students and coaches, for example to resolve a dispute or to prompt a coach who has stopped replying. Staff can also send a message in a chat; it is always shown as sent by HiCoach.</p>
+        <h2>WhatsApp numbers</h2>
+        <p>We ask coaches and students for a WhatsApp number when they sign up, so that each can reach the other on WhatsApp. A coach’s number is shown to students who have a lesson, a lesson link or a chat with that coach. A student’s number, or the parent’s for a child’s lesson, is shown to coaches the student has a lesson or a chat with. HiCoach staff can see both. Numbers are not shown on public pages.</p>
         <h2>How we use it</h2>
         <p>To run bookings and payments, pay coaches, send notifications, provide support, keep the platform safe and improve it.</p>
         <h2>Changes to this policy</h2>

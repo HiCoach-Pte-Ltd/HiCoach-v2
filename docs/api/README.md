@@ -77,6 +77,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `invalid_hours` | Weekly hours: `days` isn't a list of days each sent once with `weekday` 1 to 7, a block doesn't start and end on the hour or half hour (`"07:30"`, up to `"24:00"`) or is under an hour, two blocks on a day overlap, or a day has more than 6. The message says which; the week stays as it was |
 | 422 | `sport_name` | Adding a sport by `name`: not 2 to 40 letters, numbers, spaces, hyphens, apostrophes or `&`, starting with a letter or number |
 | 422 | `sport_unknown` | Adding a sport by `sport_id`: no such sport |
+| 422 | `invalid_number` | Setting the WhatsApp number: not 8 digits, and not a `+` with a country code and 8 to 15 digits in all |
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
 | 422 | `link_rate` | A lesson link (and its check): `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) |
 | 422 | `class_place` | A group class: `location_name` is empty |
@@ -95,7 +96,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 
 ## Endpoints
 
-The user object everywhere is `{"id": "<uuid>", "name": "...", "roles": ["coach"]}`. `roles` is a list of `student`, `coach`, `parent`, `admin`; it is empty for a brand-new Google or Apple login until the person picks a role.
+The user object everywhere is `{"id": "<uuid>", "name": "...", "roles": ["coach"], "whatsapp_number": "+6591234567"}`. `roles` is a list of `student`, `coach`, `parent`, `admin`; it is empty for a brand-new Google or Apple login until the person picks a role. `whatsapp_number` is `null` until the person gives one; the coach app asks for it before showing anything else (spec, Chat, 8 Dec 2026).
 
 ### POST /api/v1/sessions
 
@@ -152,6 +153,10 @@ Signs out: the token stops working. `204` with no body. `401 unauthorized` witho
 ### GET /api/v1/me
 
 The signed-in user. The app calls this on launch to restore a saved session: `200` `{"user": {...}}`, or `401 unauthorized` (go to sign-in).
+
+### PATCH /api/v1/me
+
+Sets the signed-in user's WhatsApp number. Body: `{"whatsapp_number": "9123 4567"}`, as the person typed it: 8 digits are taken as a Singapore number; any other number needs its country code (`"+60 12 345 6789"`). Spaces, dashes and brackets are ignored. It is stored as `+` and 8 to 15 digits (`"+6591234567"`). `200` `{"user": {...}}` with the stored number; `422 invalid_number` when it can't be read as a number, with a message to show as it is; `401 unauthorized` without a valid token.
 
 ### GET /api/v1/coach/home
 
