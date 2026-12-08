@@ -10,7 +10,7 @@ from `main`, apart from the payments branches, and touches none of their files.
 
 | Piece | What | State |
 | --- | --- | --- |
-| A | Staff sign-in with Google (@hicoach.app only, staff list only), the staff list, the chats: every chat, "not answering", reported, reading one (each opening logged), the log of openings, a "HiCoach" message | Being built, branch `feature/admin-sign-in-chats` |
+| A | Staff sign-in with Google (@hicoach.app only, staff list only), the staff list, the chats: every chat, "not answering", reported, reading one (each opening logged), the log of openings, a "HiCoach" message | Merged (pull request #93); opening at the root of admin.hicoach.app follows in its own pull request |
 | B | Sunday payouts: the list for Joshua to approve, then sent through Airwallex | After slice 4's wallet and withdrawals are merged |
 | C | Coaches: verifying (the badge), removing a photo or video, penalty points, renaming and merging sports, moving a listing to another sport | Questions first |
 | D | Disputes: the dispute log and contests | With slice 7's contests |
