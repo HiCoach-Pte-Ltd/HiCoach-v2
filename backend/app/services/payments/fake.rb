@@ -1,14 +1,18 @@
 module Payments
   # Stands in for Airwallex in tests: customers, card set-ups and consents kept in memory.
   class Fake
-    attr_reader :disabled
-    attr_accessor :down
+    attr_reader :disabled, :released, :captured
+    # down: nothing answers. decline_with: an Airwallex error code every hold is declined with.
+    # needs_action: the bank wants every hold approved by the student.
+    attr_accessor :down, :decline_with, :needs_action
 
     def initialize
       @count = 0
       @intents = {}
       @consents = {}
       @disabled = []
+      @released = []
+      @captured = []
       @down = false
     end
 
@@ -51,6 +55,47 @@ module Payments
     def disable_consent(id)
       check!
       @disabled << id
+      nil
+    end
+
+    def create_payment(customer_id:, amount_cents:, order_id:)
+      check!
+      id = "int_test_#{@count += 1}"
+      @intents[id] = Intent.new(id: id, status: "REQUIRES_PAYMENT_METHOD", customer_id: customer_id, consent_id: nil,
+                                amount_cents: amount_cents)
+      id
+    end
+
+    def confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
+      check!
+      intent = @intents.fetch(intent_id)
+      raise Unavailable, "not this customer's payment" unless intent.customer_id == customer_id
+      return Hold.new(status: "declined", failure_code: decline_with) if decline_with
+
+      status = needs_action ? "REQUIRES_CUSTOMER_ACTION" : "REQUIRES_CAPTURE"
+      @intents[intent_id] = intent.with(status: status, consent_id: consent_id)
+      Hold.new(status: needs_action ? "needs_action" : "held", failure_code: nil)
+    end
+
+    # The payments held now: [intent id, amount in cents].
+    def held = @intents.values.select { _1.status == "REQUIRES_CAPTURE" }.map { [ _1.id, _1.amount_cents ] }
+
+    # captured: [intent id, amount in cents] for each hold the money was taken from.
+    def capture(intent_id, amount_cents)
+      check!
+      intent = @intents.fetch(intent_id)
+      raise Unavailable, "nothing is held" unless intent.status == "REQUIRES_CAPTURE"
+      raise Unavailable, "more than was held" if amount_cents > intent.amount_cents
+
+      @intents[intent_id] = intent.with(status: "SUCCEEDED")
+      @captured << [ intent_id, amount_cents ]
+      nil
+    end
+
+    def release(intent_id)
+      check!
+      @intents[intent_id] = @intents.fetch(intent_id).with(status: "CANCELLED")
+      @released << intent_id
       nil
     end
 

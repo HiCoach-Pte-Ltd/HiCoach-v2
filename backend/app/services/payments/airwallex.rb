@@ -7,6 +7,10 @@ module Payments
   class Airwallex
     SANDBOX = "https://api.sandbox.airwallex.com".freeze
     LIVE = "https://api.airwallex.com".freeze
+    # Airwallex's error codes that mean the card or its bank said no (its docs, "Error codes"). Any
+    # other refusal is a fault to try again or fix, never a reason to cancel a lesson.
+    DECLINES = %w[issuer_declined provider_declined risk_declined authentication_declined 3ds_not_supported
+                  no_3ds_liability_shift card_brand_not_supported].freeze
 
     # http: what sends a request and returns the response (tests pass their own).
     def initialize(client_id:, api_key:, live: false, http: nil)
@@ -49,6 +53,52 @@ module Payments
 
     def disable_consent(id)
       post("/api/v1/pa/payment_consents/#{path_part(id)}/disable", request_id: SecureRandom.uuid)
+      nil
+    end
+
+    # A payment for a lesson, not yet held: confirm_hold asks the card for it.
+    def create_payment(customer_id:, amount_cents:, order_id:)
+      post("/api/v1/pa/payment_intents/create", request_id: SecureRandom.uuid, amount: amount_cents / 100.0,
+                                                 currency: CURRENCY, merchant_order_id: order_id, customer_id: customer_id,
+                                                 descriptor: DESCRIPTOR).fetch("id")
+    end
+
+    # Asks the saved card to set the amount aside without taking it (auto_capture false), with the
+    # student absent (triggered_by merchant).
+    def confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
+      body = { request_id: SecureRandom.uuid, customer_id: customer_id, payment_consent_id: consent_id,
+               triggered_by: "merchant", payment_method_options: { card: { auto_capture: false } } }
+      body[:payment_method] = { id: payment_method_id, type: "card" } if payment_method_id
+      status = post("/api/v1/pa/payment_intents/#{path_part(intent_id)}/confirm", body)["status"]
+      case status
+      when "REQUIRES_CAPTURE" then Hold.new(status: "held", failure_code: nil)
+      when "REQUIRES_CUSTOMER_ACTION" then Hold.new(status: "needs_action", failure_code: nil)
+      else raise Unavailable, "Airwallex left the hold as #{status.to_s.first(40)}"
+      end
+    rescue Unavailable => e
+      raise unless DECLINES.include?(e.code)
+
+      Hold.new(status: "declined", failure_code: e.code)
+    end
+
+    # Takes the money from a hold: all of it or less, never more. One Airwallex has already taken
+    # counts as taken (an earlier try whose answer never arrived).
+    def capture(intent_id, amount_cents)
+      post("/api/v1/pa/payment_intents/#{path_part(intent_id)}/capture", request_id: SecureRandom.uuid, amount: amount_cents / 100.0)
+      nil
+    rescue Unavailable => e
+      raise unless e.code == "invalid_status_for_operation" && intent(intent_id).status == "SUCCEEDED"
+
+      nil
+    end
+
+    # Lets a hold go. One Airwallex has already cancelled counts as let go.
+    def release(intent_id)
+      post("/api/v1/pa/payment_intents/#{path_part(intent_id)}/cancel", request_id: SecureRandom.uuid)
+      nil
+    rescue Unavailable => e
+      raise unless e.code == "invalid_status_for_operation" && intent(intent_id).status == "CANCELLED"
+
       nil
     end
 
@@ -96,7 +146,9 @@ module Payments
     # Only Airwallex's error code goes into the message (and so the logs), never the body.
     def parse(response)
       body = JSON.parse(response.body.presence || "{}")
-      raise Unavailable, "Airwallex answered #{response.code} #{body['code']}".strip unless response.is_a?(Net::HTTPSuccess)
+      unless response.is_a?(Net::HTTPSuccess)
+        raise Unavailable.new("Airwallex answered #{response.code} #{body['code']}".strip, code: body["code"].to_s.presence)
+      end
 
       body
     rescue JSON::ParserError

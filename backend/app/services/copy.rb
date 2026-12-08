@@ -104,6 +104,9 @@ module Copy
     "card_needed" => "Add a card before you confirm.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
+    "card_hold_unavailable" => "Your card couldn't be checked right now. Try again in a minute.",
+    "card_declined" => "Your card was declined, so the lesson isn't booked. Change your card and confirm again.",
+    "card_needs_approval" => "Your bank wants to approve this payment with you, which this page can't do yet. Change your card and confirm again.",
     # Coach set-up (slice 6)
     "sport_unknown" => "That sport isn't on HiCoach's list.",
     "sport_name" => "Type the sport's name, 2 to 40 letters.",

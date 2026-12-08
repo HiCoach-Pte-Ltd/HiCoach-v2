@@ -51,7 +51,12 @@ the plan review, 7 Dec 2026" (Money).
   says in words; a failed hold cancels the lesson, and the third in a series ends the series; a
   bank's 3-D Secure request on a hold gives the student a page to approve it on; Airwallex's webhooks;
   "HICOACH" on card statements. The coach's lesson screens then show what really happened ("S$80
-  held", "S$80 charged"), not a projection.
+  held", "S$80 charged"), not a projection. Built in parts: **B1** (8 Dec 2026) the `card_payments`
+  record, the hold at confirming and by `CardHoldsJob`, a failed hold cancelling the lesson and
+  the third ending a series, the release for a cancellation that isn't charged, "HICOACH"; **B2**
+  (8 Dec 2026) the charge at the lesson's end and at a charged cancellation, with the earning
+  (`Payments::Charge`, `CardChargesJob`); **B3** a hold
+  replaced when time or place changes the amount, the 3-D Secure page and the webhooks.
 - **C, earnings and the wallet:** an earning from each real charge, after the fee; pending until the
   lesson's 48-hour contest window closes, then available; the wallet in the coach app with both
   amounts; a withdrawal takes what is available and is listed for the coming Sunday; the coach's
