@@ -6,7 +6,14 @@ module Reschedules
   # the coach's limit; a coach who set "no reschedules" takes no requests. A new time follows the
   # booking rules: one of the coach's free times, not sooner than the coach's minimum notice.
   #
-  # Refused (Requests::Refused): no_reschedules, too_many_times, not_reschedulable (not booked, or
+  # For a lesson of a weekly series the student may instead ask to change the series from this
+  # lesson (decided 9 Dec 2026: the coach's three choices): scope until (to until_on, then back to
+  # the usual time) or all_later (for good). Such a change offers one new time, within 6 days of the
+  # week's usual one (Coach::SeriesChangeOptions). A later week whose new time is taken doesn't stop
+  # it: that week is left out (stored as a skipped RescheduleRequestWeek, as when the coach sends a
+  # change), and the student sees which before sending.
+  #
+  # Refused (Requests::Refused): invalid_scope, invalid_date (the until date), one_time_for_series, no_reschedules, too_many_times, not_reschedulable (not booked, or
   # started), reschedule_waiting (a request from either side already waits on the lesson, or a
   # series change covers its week), slot_not_offered (no time, a time twice, or a time that isn't
   # free), reason_needed (a note over 300 characters).
@@ -35,14 +42,21 @@ module Reschedules
       starts_at >= earliest(coach, now) && Coach::RescheduleOptions.offered?(coach, lesson, starts_at, now: now)
     end
 
+    SERIES_SCOPES = Coach::SeriesChangeOptions::SCOPES
+
+    # Whether the lesson's weekly series can be changed from it: it belongs to a running series.
+    def self.series?(lesson) = lesson.recurring_series&.status == "active"
+
     # user: the login that pays for the lesson. times: the new starts offered (Times; nil for any
-    # that couldn't be read).
-    def initialize(user, lesson, times:, now:, note: nil)
+    # that couldn't be read). scope: this_lesson, until or all_later. until_on: a Date, for until.
+    def initialize(user, lesson, times:, now:, note: nil, scope: "this_lesson", until_on: nil)
       @user = user
       @lesson = lesson
       @coach = lesson.coach_profile
       @times = Array(times)
       @note = note.to_s.squish.presence
+      @scope = scope.to_s.presence || "this_lesson"
+      @until_on = @scope == "until" ? until_on : nil
       @now = now
     end
 
@@ -50,35 +64,61 @@ module Reschedules
     def call
       raise ArgumentError, "only the payer asks to move a lesson as the student" unless @lesson.payer_id == @user.id
 
+      refuse("invalid_scope", Copy.refusal("invalid_scope")) unless RescheduleRequest::SCOPES.include?(@scope)
       refuse("no_reschedules", Copy.no_reschedules(@coach)) unless self.class.taken_by?(@coach)
+      refuse("one_time_for_series", Copy.refusal("one_time_for_series")) if series_change? && @times.size > 1
       limit = @coach.reschedule_times_limit
       refuse("too_many_times", Copy.too_many_times(limit)) if limit && @times.size > limit
       refuse("reason_needed", Copy.refusal("reason_too_long")) if @note && @note.length > NOTE_MAX_LENGTH
 
       CoachLock.with(@coach) do
         @lesson.reload
-        Coach::RescheduleOptions.refuse_unless_reschedulable!(@lesson, @now)
-        offered = @times.any? && @times.none?(&:nil?) && @times.uniq.size == @times.size &&
-                  @times.all? { self.class.offered?(@lesson, _1, now: @now) }
-        refuse("slot_not_offered", Copy.refusal("slot_not_offered")) unless offered
-
-        create_request
+        skipped = series_change? ? check_series_change : check_one_lesson
+        create_request(skipped)
       end
     end
 
     private
 
-    def create_request
+    def series_change? = SERIES_SCOPES.include?(@scope)
+
+    # No week is left out when one lesson moves.
+    def check_one_lesson
+      Coach::RescheduleOptions.refuse_unless_reschedulable!(@lesson, @now)
+      offered = @times.any? && @times.none?(&:nil?) && @times.uniq.size == @times.size &&
+                @times.all? { self.class.offered?(@lesson, _1, now: @now) }
+      refuse("slot_not_offered", Copy.refusal("slot_not_offered")) unless offered
+      []
+    end
+
+    # The usual starts of the later weeks the change leaves out: those whose new time is taken.
+    def check_series_change
+      Coach::SeriesChangeOptions.refuse_unless_series_change!(@lesson, @scope, @until_on)
+      Coach::RescheduleOptions.refuse_unless_reschedulable!(@lesson, @now)
+      Coach::RescheduleOptions.refuse_if_series_change_waiting!(@lesson, covering_only: false)
+      starts_at = @times.first
+      taken = Series::TakenWeeks.new(@lesson.recurring_series, from_lesson: @lesson, until_on: @until_on, now: @now)
+      offered = starts_at && starts_at >= self.class.earliest(@coach, @now) &&
+                Coach::SeriesChangeOptions.offered?(@coach, @lesson, starts_at, scope: @scope, until_on: @until_on, now: @now, taken_weeks: taken)
+      refuse("slot_not_offered", Copy.refusal("slot_not_offered")) unless offered
+
+      dates = taken.for_offset(Coach::SeriesChangeOptions.offset_minutes(@lesson, starts_at))
+      taken.weeks.select { dates.include?(_1.usual_starts_at.to_date) }.map(&:usual_starts_at)
+    end
+
+    def create_request(skipped)
       times = @times.sort
       length = @lesson.duration_minutes.minutes
-      request = RescheduleRequest.create!(lesson: @lesson, requested_by: @user, scope: "this_lesson", status: "waiting",
+      request = RescheduleRequest.create!(lesson: @lesson, requested_by: @user, scope: @scope, status: "waiting", until_on: @until_on,
                                           new_starts_at: times.first, new_ends_at: times.first + length,
                                           student_note_for_coach: @note, created_at: @now)
+      skipped.each { request.reschedule_request_weeks.create!(usual_starts_at: _1, choice: "skip") }
       several = times.size > 1
       times.each { request.reschedule_request_times.create!(starts_at: _1, ends_at: _1 + length) } if several
       data = { starts_at: iso(times.first), ends_at: iso(times.first + length) }
       data[:times] = times.map { { starts_at: iso(_1), ends_at: iso(_1 + length) } } if several
       data[:note] = @note if @note
+      data.merge!(scope: @scope, until_on: @until_on&.iso8601) if series_change?
       Notify.record(user: @coach.user, kind: "reschedule_requested", lesson: @lesson, series: @lesson.recurring_series, data: data)
       request
     end

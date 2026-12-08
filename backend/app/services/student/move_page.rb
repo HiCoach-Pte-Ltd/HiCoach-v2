@@ -1,53 +1,91 @@
 module Student
-  # The page where a student asks to move one lesson, hicoach.app/home/lessons/<id>/move (spec,
-  # "Rescheduling" and "Student side, 8 Dec 2026"): the coach's free times, as long as the lesson,
-  # from the coach's minimum notice to the last day the coach's own picker shows. The student ticks
-  # one or more and the coach accepts one. Every sentence is written here; the view shows it as given.
+  # The page where a student asks to move a lesson, hicoach.app/home/lessons/<id>/move (spec,
+  # "Rescheduling" and "Student side, 8 Dec 2026"). A lesson of a weekly series first asks what to
+  # move (this lesson only, until a date, or this and all later lessons); "until a date" then asks
+  # the date. Then the coach's free times, as long as the lesson and not sooner than the coach's
+  # minimum notice:
+  # - one lesson: every day up to the last the coach's own picker shows; the student ticks one or
+  #   more and the coach accepts one;
+  # - a change to the weekly lesson: the days within 6 days of this week's usual one (a change moves
+  #   each week by less than a week), one time to pick, each naming the later weeks it would leave
+  #   out because the coach isn't free then.
+  # Every sentence is written here; the view shows it as given.
   class MovePage
     Day = Data.define(:label, :slots)
-    # value: what the form sends (ISO 8601).
-    Slot = Data.define(:label, :value)
+    # value: what the form sends (ISO 8601). note: the weeks a weekly change at this time leaves out.
+    Slot = Data.define(:label, :value, :note)
 
-    attr_reader :lesson
+    attr_reader :lesson, :scope, :until_on
 
-    def initialize(lesson, now:)
+    # scope: this_lesson, until or all_later; nil while a lesson of a weekly series hasn't picked.
+    # until_on: the Date a change for a period ends on; nil until one of the choices is picked.
+    def initialize(lesson, now:, scope: nil, until_on: nil)
       @lesson = lesson
       @coach = lesson.coach_profile
       @now = now
+      @scope = scope.presence_in(RescheduleRequest::SCOPES)
+      @scope = "this_lesson" unless series?
+      @until_on = until_on if @scope == "until" && until_dates.include?(until_on)
     end
 
     def coach_first_name = Copy.first_name(@coach.user.name)
     def lesson_path = "/home/lessons/#{@lesson.id}"
     def move_path = "#{lesson_path}/move"
 
-    def title = "Move #{Copy.day_time(@lesson.starts_at)}"
+    def series? = Reschedules::Ask.series?(@lesson)
+    def series_change? = Reschedules::Ask::SERIES_SCOPES.include?(@scope)
 
-    # The sentences under the title.
-    def intro_lines
-      [ pick_line,
-        "Until #{coach_first_name} accepts, the lesson stays at #{Copy.day_time(@lesson.starts_at)}. Moving a lesson is free." ]
+    # A lesson of a weekly series first picks what to move.
+    def ask_scope? = @scope.nil?
+
+    def scope_question = "What do you want to move?"
+
+    # [scope, label, what it means] for the three buttons.
+    def scope_choices
+      [ [ "this_lesson", "This lesson only", "The weekly lesson stays on #{weekly_time}." ],
+        [ "until", "Until a date", "The lessons up to a date you pick move, then go back to #{weekly_time}." ],
+        [ "all_later", "This and all later lessons", "The weekly lesson moves for good." ] ]
     end
 
-    # One time only: the form shows round buttons instead of tick boxes.
-    def one_time? = limit == 1
+    # A change for a period next picks the date it ends on.
+    def ask_until? = @scope == "until" && @until_on.nil?
 
-    # The days with a free time, earliest first.
-    def days
-      @days ||= begin
-        today = @now.in_time_zone.to_date
-        last = Coach::RescheduleOptions.last_date(@now)
-        diary = Coach::FreeSlots::Diary.new(@coach, from: today, to: last)
-        earliest = Reschedules::Ask.earliest(@coach, @now)
-        (today..last).filter_map do |date|
-          slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: @lesson.duration_minutes, now: @now,
-                                               ignore_lesson: @lesson, diary: diary).call[:slots]
-          free = slots.select { _1[:state] == "free" }.map { Time.iso8601(_1[:starts_at]) }.select { _1 >= earliest }
-          Day.new(label: Copy.day(date), slots: free.map { Slot.new(label: Copy.time(_1), value: _1.in_time_zone.iso8601) }) if free.any?
-        end
+    def until_question = "Until when?"
+    def until_hint = "The lessons from #{Copy.day(@lesson.starts_at)} to the date you pick move. After it they go back to #{weekly_time}."
+
+    # [what the form sends, label] for each date a period can end on.
+    def until_choices = until_dates.map { [ _1.iso8601, Copy.day(_1) ] }
+
+    def title
+      case @scope
+      when "all_later" then "Move every lesson from #{Copy.day(@lesson.starts_at)}"
+      when "until" then @until_on ? "Move the lessons from #{Copy.day(@lesson.starts_at)} to #{Copy.day(@until_on)}" : until_question
+      when nil then scope_question
+      else "Move #{Copy.day_time(@lesson.starts_at)}"
       end
     end
 
+    # The sentences under the title.
+    def intro_lines
+      return [ pick_line, "Until #{coach_first_name} accepts, the lesson stays at #{Copy.day_time(@lesson.starts_at)}. Moving a lesson is free." ] unless series_change?
+
+      [ (ChangeLines.period(@lesson, @until_on) if @scope == "until"),
+        "Pick the new time for #{Copy.day(@lesson.starts_at)}'s lesson: the later ones move with it. #{coach_first_name} accepts it, or declines.",
+        "Until #{coach_first_name} accepts, the lessons stay on #{weekly_time}. Moving a lesson is free." ].compact
+    end
+
+    # One time only: the form shows round buttons instead of tick boxes.
+    def one_time? = series_change? || limit == 1
+
+    # The days with a free time, earliest first. For a change to the weekly lesson, raises
+    # Requests::Refused when it can't be asked for now (another change is waiting on the series).
+    def days
+      @days ||= series_change? ? series_days : lesson_days
+    end
+
     def none_line
+      return "#{coach_first_name} has no free times that week. Message #{coach_first_name} to find a time." if series_change?
+
       "#{coach_first_name} has no free times before #{Copy.day(Coach::RescheduleOptions.last_date(@now) + 1)}. " \
         "Message #{coach_first_name} to find a time."
     end
@@ -66,12 +104,68 @@ module Student
     private
 
     def limit = @coach.reschedule_times_limit
+    def today = @now.in_time_zone.to_date
+    def earliest = Reschedules::Ask.earliest(@coach, @now)
+    def usual_on = @lesson.series_usual_starts_at.in_time_zone.to_date
+
+    def until_dates
+      @until_dates ||= series? ? Coach::SeriesChangeOptions.until_choices(@lesson) : []
+    end
 
     def pick_line
       if one_time? then "Pick a time that suits you. #{coach_first_name} accepts it, or declines."
       elsif limit then "Pick up to #{limit} times that suit you. #{coach_first_name} accepts one of them, or declines."
       else "Pick one or more times that suit you. #{coach_first_name} accepts one of them, or declines."
       end
+    end
+
+    # "Saturdays at 11:00 am": where this week sits in the weekly lesson's pattern.
+    def weekly_time
+      pattern = Coach::RescheduleLines.pattern_start(@lesson)
+      "#{Copy.weekday_plural(pattern.to_date.cwday)} at #{Copy.time(pattern)}"
+    end
+
+    def lesson_days
+      last = Coach::RescheduleOptions.last_date(@now)
+      diary = Coach::FreeSlots::Diary.new(@coach, from: today, to: last)
+      (today..last).filter_map do |date|
+        slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: @lesson.duration_minutes, now: @now,
+                                             ignore_lesson: @lesson, diary: diary).call[:slots]
+        day(date, slots.select { _1[:state] == "free" }.map { [ Time.iso8601(_1[:starts_at]), nil ] })
+      end
+    end
+
+    # The coach's series change picker (Coach::SeriesChangeOptions), a week at a time: only its free
+    # times, each with the later weeks it would leave out.
+    def series_days
+      first = [ today, usual_on - (Coach::RescheduleOptions::DAYS - 1) ].max
+      last = [ Coach::RescheduleOptions.last_date(@now), usual_on + (Coach::RescheduleOptions::DAYS - 1) ].min
+      picker_days = first.step(last, Coach::RescheduleOptions::DAYS).flat_map do |from|
+        Coach::SeriesChangeOptions.new(@coach, @lesson, scope: @scope, until_on: @until_on, from: from, now: @now).call[:days]
+      end
+      picker_days.filter_map do |picker_day|
+        date = Date.iso8601(picker_day[:date])
+        free = picker_day[:slots].select { _1[:state] == "free" }
+        day(date, free.map { [ Time.iso8601(_1[:starts_at]), left_out_line(_1[:taken_weeks], date) ] })
+      end
+    end
+
+    # times: [[Time, note]]. nil when none is left after the coach's minimum notice.
+    def day(date, times)
+      times = times.select { |time, _| time >= earliest }
+      return if times.empty?
+
+      Day.new(label: Copy.day(date), slots: times.map { |time, note| Slot.new(label: Copy.time(time), value: time.in_time_zone.iso8601, note: note) })
+    end
+
+    # "No lesson on Sun 27 Dec and Sun 3 Jan: Daniel isn't free then." The weeks are named by the
+    # day their lesson would move to.
+    def left_out_line(taken_weeks, date)
+      return if taken_weeks.blank?
+
+      shift = (date - usual_on).to_i
+      days = taken_weeks.map { Copy.day(Date.iso8601(_1[:date]) + shift) }
+      "No lesson on #{days.to_sentence(two_words_connector: ' and ', last_word_connector: ' and ')}: #{coach_first_name} isn't free then."
     end
   end
 end

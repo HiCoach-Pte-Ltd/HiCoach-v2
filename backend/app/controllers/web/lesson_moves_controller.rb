@@ -12,17 +12,24 @@ module Web
     def show
       return redirect_to(lesson_path) unless ::Reschedules::Ask.open?(@lesson, now: Time.current)
 
-      @move = ::Student::MovePage.new(@lesson, now: Time.current)
+      @move = ::Student::MovePage.new(@lesson, scope: params[:scope], until_on: until_on_param, now: Time.current)
+      @move.days unless @move.ask_scope? || @move.ask_until?
+    rescue Requests::Refused => e
+      # A change to the weekly lesson that can't be asked for now (one is already waiting).
+      flash[:error] = e.message
+      redirect_to lesson_path
     end
 
-    # POST /home/lessons/:id/move {times: [ISO 8601], note}
+    # POST /home/lessons/:id/move {times: [ISO 8601], note, scope, until_on}: scope until or
+    # all_later changes the weekly lesson from this one, with one new time.
     def create
-      ::Reschedules::Ask.new(current_user, @lesson, times: times_param, note: params[:note], now: Time.current).call
+      ::Reschedules::Ask.new(current_user, @lesson, times: times_param, note: params[:note], scope: params[:scope],
+                                                    until_on: until_on_param, now: Time.current).call
       flash[:notice] = ::Student::MovePage.sent_notice(@lesson)
       redirect_to lesson_path
     rescue Requests::Refused => e
       flash[:error] = e.message
-      redirect_to(e.code == "slot_not_offered" ? "#{lesson_path}/move" : lesson_path)
+      redirect_to(e.code == "slot_not_offered" ? picker_path : lesson_path)
     end
 
     # POST /home/lessons/:id/requests/:request_id/take_back
@@ -54,6 +61,20 @@ module Web
       rescue ArgumentError
         nil
       end
+    end
+
+    # The date a change for a period ends on, or nil when none was sent or it can't be read.
+    def until_on_param
+      value = params[:until_on]
+      Date.iso8601(value) if value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+    rescue Date::Error
+      nil
+    end
+
+    # The picker the form came from: the same scope and until date.
+    def picker_path
+      query = { scope: params[:scope].presence_in(RescheduleRequest::SCOPES), until_on: until_on_param&.iso8601 }.compact
+      query.empty? ? "#{lesson_path}/move" : "#{lesson_path}/move?#{query.to_query}"
     end
 
     def lesson_path = "/home/lessons/#{params[:id]}"

@@ -240,3 +240,14 @@ p.web-label { margin: 0; }
 }
 .web-slot:has(input:checked) { border-color: var(--emerald-700); background: var(--emerald-50); }
 .web-slot input { accent-color: var(--emerald-700); }
+
+/* Moving a weekly lesson: the three choices, the date a period ends on, and what a time leaves out. */
+.web-choice .web-hint { margin: var(--space-1) 0 0; }
+.web-choice .web-button { display: flex; }
+.web-field select {
+  min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md);
+  font: inherit; background: var(--paper);
+}
+.web-slots-noted { flex-direction: column; }
+.web-slots-noted .web-slot { flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
+.web-slot-note { flex-basis: 100%; font-size: 13px; color: var(--grey); }
