@@ -46,6 +46,7 @@ class LessonPayment {
     required this.creditMinutes,
     required this.cardCents,
     required this.line,
+    this.note,
   });
 
   final int creditMinutes;
@@ -54,10 +55,17 @@ class LessonPayment {
   /// Ready-made by the backend ("1 h of credit reserved from Lisa's package").
   final String? line;
 
+  /// What is happening on the card when there is more to say than [line]
+  /// does, ready-made by the backend ("The card is held from Wed 16 Dec, 6
+  /// days before the lesson."). Null while card payments are off.
+  final String? note;
+
   factory LessonPayment.fromJson(Map<String, dynamic> json) => LessonPayment(
     creditMinutes: jsonInt(json, 'credit_minutes'),
     cardCents: jsonInt(json, 'card_cents'),
     line: jsonOptString(json, 'line'),
+    // Newer than the rest: a backend from before it sends none.
+    note: json.containsKey('note') ? jsonOptString(json, 'note') : null,
   );
 }
 

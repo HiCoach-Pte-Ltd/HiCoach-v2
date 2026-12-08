@@ -17,14 +17,22 @@ module Coach
     #                "1 h of credit used, S$40 charged to Ravi's card"
     # - not_charged: "1 h of credit back in Lisa's package", "Nothing charged to Priya's card",
     #                "1 h of credit back in Ravi's package, nothing charged to the card"
-    def self.payment(payment, state:)
+    # While payments are on, the card's part says what has really happened (LessonCardMoney), with
+    # three more states, and card_cents is the amount really held, charged or owed:
+    # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
+    # - charging:    the same after the lesson: "1 h of credit used, S$40 held on Ravi's card"
+    # - unpaid:      "S$80 not paid yet", "1 h of credit used, S$40 not paid yet"
+    def self.payment(payment, state:, card_cents: nil)
       payer = payment.payer_first_name
       credits = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
-      card = Copy.money(payment.card_cents) if payment.card_cents.positive?
+      card = Copy.money(card_cents || payment.card_cents) if payment.card_cents.positive?
       return unless credits || card
 
       case state
       when :open then paid_line(credits, card, payer, credit_verb: "reserved", card_part: "#{card} on #{payer}'s card")
+      when :held then paid_line(credits, card, payer, credit_verb: "reserved", card_part: "#{card} held on #{payer}'s card")
+      when :charging then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} held on #{payer}'s card")
+      when :unpaid then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} not paid yet")
       when :charged then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} charged to #{payer}'s card")
       when :not_charged
         if credits && card then "#{credits} back in #{payer}'s package, nothing charged to the card"
@@ -42,6 +50,28 @@ module Coach
       end
     end
     private_class_method :paid_line
+
+    # The sentence under the payment line while payments are on, when there is more to say than the
+    # line does (LessonCardMoney's note). at: the day the hold is placed, or the time it must be
+    # placed by.
+    def self.payment_note(kind, payer:, at: nil)
+      case kind
+      when nil then nil
+      when :hold_later then "The card is held from #{Copy.day(at)}, 6 days before the lesson."
+      when :not_held_yet
+        "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :needs_approval
+        "#{payer}'s bank wants #{payer} to approve the payment. If it isn't approved by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :charging then "It's charged within a few minutes."
+      when :unpaid_declined
+        "#{payer}'s card was declined when the lesson ended. #{payer} can't book again until it's paid, and you're paid once the money arrives."
+      when :unpaid_approval
+        "#{payer}'s bank wanted #{payer} to approve the payment. #{payer} can't book again until it's paid, and you're paid once the money arrives."
+      when :hold_failed then "The lesson was cancelled because #{payer}'s card couldn't be held."
+      when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
+      else raise ArgumentError, "unknown payment note #{kind.inspect}"
+      end
+    end
 
     # "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." A series with an end
     # date: "... every Sat at 11:00 am until Sat 27 Feb. This one is Sat 12 Dec."

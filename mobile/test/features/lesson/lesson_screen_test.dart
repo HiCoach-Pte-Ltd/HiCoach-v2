@@ -397,6 +397,31 @@ void main() {
     expect(find.textContaining('Waived Sat 12 Dec'), findsOneWidget);
   });
 
+  testPhone('the payment row says what is happening on the card', (t) async {
+    await pumpLesson(
+      t,
+      change: (j) => j['payment'] = {
+        'credit_minutes': 0,
+        'card_cents': 8000,
+        'line': "S\$80 on Lisa's card",
+        'note': 'The card is held from Wed 16 Dec, 6 days before the lesson.',
+      },
+    );
+    expect(find.text("S\$80 on Lisa's card"), findsOneWidget);
+    expect(
+      find.text('The card is held from Wed 16 Dec, 6 days before the lesson.'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a payment from a backend without the note still shows', (t) async {
+    await pumpLesson(t, change: (j) => (j['payment'] as Map).remove('note'));
+    expect(
+      find.text("1 h of credit reserved from Lisa's package"),
+      findsOneWidget,
+    );
+  });
+
   testPhone('a lesson without a place, notes or payment leaves them out', (
     t,
   ) async {

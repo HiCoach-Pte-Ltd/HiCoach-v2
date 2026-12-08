@@ -824,6 +824,7 @@ class _Facts extends StatelessWidget {
             icon: Icons.account_balance_wallet_outlined,
             caption: 'Price and payment',
             title: payment,
+            sub: details.payment?.note,
           ),
         if (waived != null)
           HcListRow(

@@ -37,7 +37,7 @@ module Coach
     def iso(time) = LessonCard.iso(time)
 
     # Open (waiting or confirmed), charged (completed, or a charged cancellation), or not charged (a
-    # free cancellation, a declined or lapsed request).
+    # free cancellation, a declined or lapsed request). A projection, used while payments are off.
     def payment_state
       if @lesson.status == "completed" || @cancellation&.charged? then :charged
       elsif %w[cancelled declined].include?(@lesson.status) then :not_charged
@@ -61,9 +61,15 @@ module Coach
       @previous_notes ||= PreviousNotes.new(@lesson, now: @now)
     end
 
+    # While payments are on and part is paid by card, the line and the note under it say what has
+    # really happened on the card (LessonCardMoney); otherwise the line is the projection.
     def payment
-      { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
-        line: LessonDetailLines.payment(@payment, state: payment_state) }
+      @payment_hash ||= begin
+        money = LessonCardMoney.new(@lesson, @payment, now: @now).call
+        { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
+          line: LessonDetailLines.payment(@payment, state: money&.state || payment_state, card_cents: money&.cents),
+          note: LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at) }
+      end
     end
 
     def series
@@ -149,7 +155,7 @@ module Coach
         cancelled_by: cancelled_by(c),
         inside_window: c.inside_window,
         window_hours: @lesson.cancellation_window_hours,
-        charged_line: (LessonDetailLines.payment(@payment, state: :charged) if c.charged?),
+        charged_line: (payment[:line] if c.charged?),
         waived_minutes: c.waived_minutes,
         waived_at: (iso(c.waived_at) if c.waived_at),
         waived_line: waived_line(c),
