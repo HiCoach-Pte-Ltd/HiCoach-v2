@@ -90,14 +90,16 @@ module Coach
       end
     end
 
-    # The Holiday-done card for the lessons cancelled.
+    # The Holiday-done card for the lessons and the group classes cancelled.
     def done
       cancelled = items.select(&:lesson)
       payers = Copy.line_names(cancelled.map { _1.payer.name })
+      joined = GroupClasses::Card.joined_counts(classes)
       HolidayLines.done(
         lessons: cancelled.map { [ _1.learner.name, payers[_1.payer.name], _1.starts_at, _1.payment ] },
         told: student_rows.map { _1.payer.name }.uniq,
-        resumes: student_rows.select(&:date).map { [ _1.learner.name, _1.date ] }
+        resumes: student_rows.select(&:date).map { [ _1.learner.name, _1.date ] },
+        classes: classes.map { [ _1.shown_title, _1.starts_at, joined[_1.id] ] }
       )
     end
 

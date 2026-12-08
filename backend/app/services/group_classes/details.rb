@@ -11,8 +11,7 @@ module GroupClasses
   #   cancel_line     under the choices: who is told and that nobody is charged
   #   cancelled_line  why a cancelled class isn't happening, else null
   module Details
-    # When a class too small to run is cancelled: this time on the day before it (Recommended in the
-    # spec; the check itself is a later piece).
+    # When a class too small to run is cancelled: this time on the day before it (MinimumCheck).
     MINIMUM_CHECK = "8 pm".freeze
 
     def self.call(group_class, now: Time.current)

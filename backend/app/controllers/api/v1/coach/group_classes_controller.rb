@@ -44,13 +44,15 @@ module Api
         end
 
         # POST /api/v1/coach/group_classes/:id/cancel {scope}: scope "this_class" (the default), or
-        # "all_later" for a weekly class: this class and every later one.
+        # "all_later" for a weekly class: this class and every later one. Answers the class as it is
+        # now, who was told, and the sentence that says so.
         def cancel
           group_class = coach_profile.group_classes.find_by(id: params[:id])
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless group_class
 
           result = ::GroupClasses::Cancel.new(coach_profile, group_class, scope: params[:scope], now: Time.current).call
-          render json: { group_class: ::GroupClasses::Details.call(result.group_class), told_names: result.told_names }
+          render json: { group_class: ::GroupClasses::Details.call(result.group_class), told_names: result.told_names,
+                         said: result.said }
         end
       end
     end

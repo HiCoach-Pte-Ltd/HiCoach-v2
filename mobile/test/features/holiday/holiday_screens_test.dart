@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/holiday/holiday_preview.dart';
 import 'package:material_ui/material_ui.dart';
@@ -427,6 +428,42 @@ void main() {
       findsOneWidget,
     );
     expect(find.widgetWithText(FilledButton, 'Set holiday'), findsOneWidget);
+  });
+
+  testPhone('a group class in the dates is listed as cancelled', (t) async {
+    const outcome =
+        'Cancelled. Its 2 students are told, and nobody is charged.';
+    final body = example('coach_holiday_preview')
+      ..['classes'] = [
+        {
+          'id': 'k1',
+          'title': "Beginners' clinic",
+          'starts_at': '2026-12-26T08:00:00+08:00',
+          'ends_at': '2026-12-26T09:30:00+08:00',
+          'location_name': 'Kallang Tennis Centre',
+          'capacity': 4,
+          'joined': 2,
+          'joined_line': '2 of 4 joined',
+          'weekly': true,
+          'outcome': outcome,
+        },
+      ];
+    await openReview(t, previewReply: (_) => jsonReply(200, body));
+    expect(find.text('Classes to cancel · 1'.toUpperCase()), findsOneWidget);
+    expect(find.byType(HcClassCard), findsOneWidget);
+    expect(find.text("Beginners' clinic"), findsOneWidget);
+    expect(find.text(outcome), findsOneWidget);
+    expect(
+      setButton('Set holiday and cancel 2 lessons and 1 class'),
+      findsOneWidget,
+    );
+    // A server from before classes sends no list: none are shown.
+    expect(
+      HolidayPreview.fromJson(
+        example('coach_holiday_preview')..remove('classes'),
+      ).classes,
+      isEmpty,
+    );
   });
 
   testPhone('setting it shows the Holiday-done board; "Back to schedule" '

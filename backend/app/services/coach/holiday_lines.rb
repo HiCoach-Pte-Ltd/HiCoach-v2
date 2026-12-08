@@ -123,12 +123,28 @@ module Coach
     # lessons: [[learner_name, payer's name as the lines say it (Copy.line_names), starts_at,
     # Lessons::Payment]] cancelled, earliest first.
     # told: the payers' names. resumes: [[learner_name, date]].
-    def self.done(lessons:, told:, resumes:)
-      { title: lessons.empty? ? "No lessons cancelled" : "#{lessons.size == 1 ? '1 lesson' : "#{lessons.size} lessons"} cancelled",
-        lines: lessons.empty? ? [] : [ "#{who(lessons)}. #{payers(lessons)}." ],
+    # classes: the group classes cancelled, [[title, starts_at, how many students were in it]]; they
+    # add to the title ("2 lessons and 1 class cancelled") and get a line of their own.
+    def self.done(lessons:, told:, resumes:, classes: [])
+      counts = [ ("#{lessons.size == 1 ? '1 lesson' : "#{lessons.size} lessons"}" if lessons.any?),
+                 ("#{classes.size == 1 ? '1 class' : "#{classes.size} classes"}" if classes.any?) ].compact
+      { title: counts.empty? ? "No lessons cancelled" : "#{counts.to_sentence} cancelled",
+        lines: [ ("#{who(lessons)}. #{payers(lessons)}." if lessons.any?), classes_done(classes) ].compact,
         told: (told.empty? ? nil : "#{told.to_sentence} #{told.size == 1 ? 'has' : 'have'} been told"),
         resume: (resumes.empty? ? nil : resumes.map { |name, date| "#{name} on #{Copy.day(date)}." }.join(" ")) }
     end
+
+    # "Beginners' clinic on Wed 30 Dec is cancelled. Its students have been told, and nobody is
+    # charged."; nil for none.
+    def self.classes_done(classes)
+      return if classes.empty?
+
+      one = classes.one?
+      named = classes.map { |title, starts_at, _| "#{title} on #{Copy.day(starts_at)}" }.to_sentence
+      told = " #{one ? 'Its' : 'Their'} students have been told, and nobody is charged." if classes.sum { _1[2] }.positive?
+      "#{named} #{one ? 'is' : 'are'} cancelled.#{told}"
+    end
+    private_class_method :classes_done
 
     # "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec"
     def self.who(lessons)

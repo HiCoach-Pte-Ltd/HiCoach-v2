@@ -702,7 +702,26 @@ Built next (8 Dec 2026), the link page where students join (`hicoach.app/g/CODE`
 - The first student to join takes the coach's time. From then the class blocks that time as a confirmed lesson does: a lesson link, booking or reschedule there is refused, a recurring class skips that week, and requests waiting for the time are declined.
 - If someone books the time before anyone has joined, the class closes: its page says the time has been taken and shows the coach's booking page, and the coach is told.
 - Once a class is full its page says so. Once it has started nobody can join.
-- Not built yet: a student leaving a class, the coach cancelling one, and a coach's holiday over a class.
+- A student leaving a class, the coach cancelling one, a coach's holiday over a class and the 8 pm check are under "Leaving and cancelling a class" below.
+
+Leaving and cancelling a class (8 Dec 2026):
+
+- A student leaves (Decided, Joshua, 8 Dec 2026). A student with a place has "Cancel my place" on the class page (one button for each learner the account pays for). For a weekly class a pop-up asks "Do you want to cancel just this class, or the entire series?", with "Just this class" and "The entire series". Just this class gives up that week's place and keeps the place in every other week. The entire series gives up the place in every week still to come, and later weeks are made without the student. For a one-off class the pop-up asks only "Cancel your place in this class?". The coach is told who left and how full the class now is.
+  - A place can be cancelled any time before the class starts, and the student can join again while the class is open (Recommended).
+  - Nothing is charged for leaving until payments are built. What a student who leaves late pays is on the "Still open" list below and is decided with payments.
+  - A one-off class that nobody is in any more stops holding the coach's time, as before its first student joined (Recommended).
+  - On the link page the pop-up is about the next class of a weekly class. Giving up one later week only comes with the student's own list of classes in the student app (Recommended).
+- The coach cancels a class (Recommended, 8 Dec 2026; Joshua has not answered this one yet). The class's screen in the app has "Cancel class". A one-off class asks "Cancel this class?". A week of a weekly class asks "Cancel which classes?", with "Just this class (Wed 16 Dec)" and "This and all later classes". The students in the classes cancelled are told once, nobody is charged, and the time is free again.
+  - "This and all later classes" ends the weekly class the day before that week: no later week is made or held. Earlier weeks still to come go ahead.
+  - A class can't be cancelled once it has started.
+  - Open: whether a coach who cancels a class less than 24 hours before it gets a penalty point, as with a lesson. None is given for now.
+- The coach's holiday (Decided, Joshua, 8 Dec 2026: "The holiday trumps the classes"). Setting a holiday cancels every group class in its dates that hasn't started, one-off or a week of a weekly class. The students are told and nobody is charged. The review lists the classes before the coach confirms ("Classes to cancel"), and the button counts them ("Set holiday and cancel 2 lessons and 1 class"). A weekly class carries on after the holiday.
+  - Removing the holiday later, or changing its dates, doesn't bring a cancelled class back; the coach makes it again if they want it (Recommended).
+  - No penalty point is given for a class the holiday cancels less than 24 hours before it (Open, with the point above).
+- The 8 pm check (Decided, Joshua, 8 Dec 2026). At 8 pm every evening, Singapore time, each class that starts the next day and has fewer students than it needs is cancelled. Its students are told, the coach is told, and nobody is charged. A week of a weekly class is cancelled for that week only.
+  - A class nobody is in at 8 pm is cancelled too, even when it needs only 1 student (Recommended).
+  - A class that goes ahead isn't checked again: if a student leaves after 8 pm it still runs with whoever is in it, and a class made after 8 pm for the next day isn't checked (Recommended).
+- A cancelled class's page says why: the coach cancelled it, the coach is away then, or fewer students than it needed had joined by 8 pm the night before. For a weekly class the page moves on to the next week's class.
 
 Classes in Schedule and Home (Decided, Joshua, 8 Dec 2026):
 

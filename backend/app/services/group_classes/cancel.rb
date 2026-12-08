@@ -11,8 +11,14 @@ module GroupClasses
   class Cancel
     SCOPES = %w[this_class all_later].freeze
 
-    # told_names: the payers told, for the coach's confirmation.
-    Result = Data.define(:group_class, :told_names)
+    # told_names: the payers told. said: the coach's confirmation, "Class cancelled. Marcus Tan and
+    # Lisa Moh have been told."
+    Result = Data.define(:group_class, :told_names, :every_week) do
+      def said
+        told = "#{told_names.to_sentence} #{told_names.one? ? 'has' : 'have'} been told." if told_names.any?
+        [ every_week ? "This class and all later ones are cancelled." : "Class cancelled.", told ].compact.join(" ")
+      end
+    end
 
     def initialize(coach_profile, group_class, scope:, now:)
       @coach = coach_profile
@@ -32,7 +38,7 @@ module GroupClasses
         classes = every_week ? series.group_classes.where(status: "open").where("starts_at >= ?", @class.starts_at).to_a : [ @class ]
         told = Close.call(classes, reason: "coach", now: @now, every_week: every_week)
         stop(series) if every_week
-        Result.new(group_class: @class.reload, told_names: told)
+        Result.new(group_class: @class.reload, told_names: told, every_week: every_week)
       end
     end
 

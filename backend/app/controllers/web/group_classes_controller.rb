@@ -33,7 +33,7 @@ module Web
       flash[:left_notice] = params[:scope] == "every_week" ? "The entire series is cancelled." : "The place is cancelled."
       redirect_to page_path
     rescue Requests::Refused => e
-      flash[:join_error] = e.message
+      flash[:leave_error] = e.message
       redirect_to page_path
     end
 

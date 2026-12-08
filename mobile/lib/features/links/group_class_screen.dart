@@ -8,14 +8,15 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import 'cancel_class_sheet.dart';
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
 import 'link_form_widgets.dart';
 import 'share_link_sheet.dart';
 
-/// One group class of the coach: when and where, how many have joined, what
-/// each student pays by how many join, and "Share the link". Shows what the
-/// API returns; the sentences and the prices come ready-made.
+/// One group class of the coach: when and where, who has joined, what each
+/// student pays by how many join, "Share the link" and "Cancel class". Shows
+/// what the API returns; the sentences and the prices come ready-made.
 class GroupClassScreen extends ConsumerStatefulWidget {
   const GroupClassScreen({super.key, required this.id, this.openShare = false});
 
@@ -30,6 +31,32 @@ class GroupClassScreen extends ConsumerStatefulWidget {
 
 class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   bool _shareOpened = false;
+  bool _cancelling = false;
+
+  /// Asks which classes (a week of a weekly class has two answers), cancels
+  /// them, and says who was told.
+  Future<void> _cancel(GroupClassDetails details) async {
+    final scope = await showCancelClassSheet(context, details);
+    if (scope == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    setState(() => _cancelling = true);
+    try {
+      say(await ref.read(groupClassProvider(widget.id).notifier).cancel(scope));
+    } on ApiError catch (e) {
+      if (e.status == 401) return;
+      say(e.message);
+      // The class may have started or been cancelled meanwhile.
+      ref.invalidate(groupClassProvider(widget.id));
+    } on FormatException {
+      say('The server sent something the app does not understand.');
+      ref.invalidate(groupClassProvider(widget.id));
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +77,12 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
             const _Header(),
             Expanded(
               child: details != null
-                  ? _Body(details: details)
+                  ? _Body(
+                      details: details,
+                      onCancel: details.canCancel && !_cancelling
+                          ? () => _cancel(details)
+                          : null,
+                    )
                   : state.hasError && !_isSignOut(state.error)
                   ? _Failed(
                       onRetry: () =>
@@ -143,9 +175,13 @@ String _range(DateTime start, DateTime end) {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.details});
+  const _Body({required this.details, required this.onCancel});
 
   final GroupClassDetails details;
+
+  /// Null while a cancel is being sent, and for a class that can't be
+  /// cancelled any more.
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +230,27 @@ class _Body extends StatelessWidget {
                 text: details.status == 'taken'
                     ? 'A student booked this time before anyone joined, so '
                           'the class link is closed.'
-                    : 'This class was cancelled.',
+                    : details.cancelledLine ?? 'This class was cancelled.',
+              ),
+            if (details.students.isNotEmpty)
+              LinkSection(
+                title: "Who's in it",
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: c.line),
+                      borderRadius: BorderRadius.circular(
+                        HiCoachShape.radiusMd,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        for (final (i, student) in details.students.indexed)
+                          _StudentRow(student: student, first: i == 0),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             LinkSection(
               title: 'What each student pays',
@@ -240,6 +296,15 @@ class _Body extends StatelessWidget {
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),
                 ],
+              ),
+            if (details.canCancel)
+              OutlinedButton(
+                onPressed: onCancel,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.danger,
+                  side: BorderSide(color: c.danger),
+                ),
+                child: const Text('Cancel class'),
               ),
           ],
         ),
@@ -316,6 +381,45 @@ class _Joined extends StatelessWidget {
             icon: const Icon(Icons.ios_share, size: 18),
             label: const Text('Share the link'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Chloe", with "Lisa Moh pays" under it when a parent pays.
+class _StudentRow extends StatelessWidget {
+  const _StudentRow({required this.student, required this.first});
+
+  final ClassStudent student;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final payer = student.payerName;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space16,
+        vertical: HiCoachShape.space12,
+      ),
+      decoration: BoxDecoration(
+        border: first ? null : Border(top: BorderSide(color: c.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [
+          Text(
+            student.learnerName,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+          if (payer != null)
+            Text(
+              '$payer pays',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
         ],
       ),
     );

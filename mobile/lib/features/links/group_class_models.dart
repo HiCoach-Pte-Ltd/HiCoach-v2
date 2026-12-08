@@ -84,6 +84,35 @@ class ClassRate {
   );
 }
 
+/// A student in a class: the learner, and who pays when that is a parent.
+class ClassStudent {
+  const ClassStudent({required this.learnerName, required this.payerName});
+
+  final String learnerName;
+
+  /// The parent who pays, or null when the learner pays.
+  final String? payerName;
+
+  factory ClassStudent.fromJson(Map<String, dynamic> j) => ClassStudent(
+    learnerName: jsonString(j, 'learner_name'),
+    payerName: jsonOptString(j, 'payer_name'),
+  );
+}
+
+/// One answer to "Cancel which classes?": the API's `scope` and its label
+/// ("Just this class (Wed 16 Dec)").
+class CancelChoice {
+  const CancelChoice({required this.scope, required this.label});
+
+  final String scope;
+  final String label;
+
+  factory CancelChoice.fromJson(Map<String, dynamic> j) => CancelChoice(
+    scope: jsonString(j, 'scope'),
+    label: jsonString(j, 'label'),
+  );
+}
+
 /// One group class of the coach (`GET /api/v1/coach/group_classes/:id`, and
 /// the answer to making one).
 class GroupClassDetails {
@@ -102,6 +131,10 @@ class GroupClassDetails {
     required this.rates,
     required this.share,
     this.repeatsLine,
+    this.students = const [],
+    this.cancelChoices = const [],
+    this.cancelLine,
+    this.cancelledLine,
   });
 
   final String id;
@@ -136,7 +169,23 @@ class GroupClassDetails {
   /// Mar 2027" when it has an end date); null for a one-off class.
   final String? repeatsLine;
 
+  /// Who is in the class, in the order they joined.
+  final List<ClassStudent> students;
+
+  /// What "Cancel class" asks: one choice for a one-off class, two for a week
+  /// of a weekly class; empty when the class can't be cancelled any more.
+  final List<CancelChoice> cancelChoices;
+
+  /// Under the choices: "Its 3 students are told, and nobody is charged."
+  final String? cancelLine;
+
+  /// Why a cancelled class isn't happening (the API's sentence), or null.
+  final String? cancelledLine;
+
   bool get open => status == 'open';
+
+  /// The coach can still cancel it: open and not started.
+  bool get canCancel => cancelChoices.isNotEmpty;
 
   factory GroupClassDetails.fromJson(Map<String, dynamic> body) {
     final j = jsonMap(body, 'group_class');
@@ -157,6 +206,17 @@ class GroupClassDetails {
       // Not sent by a server from before weekly classes.
       repeatsLine: j.containsKey('repeats_line')
           ? _text(j, 'repeats_line')
+          : null,
+      // Not sent by a server from before classes could be cancelled.
+      students: j.containsKey('students')
+          ? jsonList(j, 'students', ClassStudent.fromJson)
+          : const [],
+      cancelChoices: j.containsKey('cancel_choices')
+          ? jsonList(j, 'cancel_choices', CancelChoice.fromJson)
+          : const [],
+      cancelLine: j.containsKey('cancel_line') ? _text(j, 'cancel_line') : null,
+      cancelledLine: j.containsKey('cancelled_line')
+          ? _text(j, 'cancelled_line')
           : null,
     );
   }

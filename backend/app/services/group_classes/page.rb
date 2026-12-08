@@ -213,11 +213,13 @@ module GroupClasses
         ([ "Until", "#{Copy.day(@series.ends_on)} #{@series.ends_on.year}" ] if @series.ends_on) ].compact
     end
 
-    # "on Wed 16 Dec, 8:00 am", or "every Wednesday, 8:00 am. The next class is on Wed 16 Dec".
+    # "on Wed 16 Dec, 8:00 am", or "every Wednesday, 8:00 am. The next class is on Wed 16 Dec" (the
+    # next class is left out when none of the account's learners is in it: away_line says so).
     def joined_when
       return "on #{Copy.day_time(@group_class.starts_at)}" unless @series
 
-      "every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}. The next class is on #{Copy.day(@group_class.starts_at)}"
+      every = "every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}"
+      my_places.any? ? "#{every}. The next class is on #{Copy.day(@group_class.starts_at)}" : every
     end
 
     def find_state
