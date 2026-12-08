@@ -54,7 +54,7 @@ module GroupClasses
       return [ cancel_choice(group_class, "this_class", "Cancel this class", now) ] unless group_class.weekly?
 
       [ cancel_choice(group_class, "this_class", "Just this class (#{Copy.day(group_class.starts_at)})", now),
-        cancel_choice(group_class, "all_later", "This and all later classes", now) ]
+        cancel_choice(group_class, "all_later", "This and all future classes", now) ]
     end
 
     def self.cancel_choice(group_class, scope, label, now)

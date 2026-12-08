@@ -1,7 +1,7 @@
 module Lessons
   # The student, or the parent who pays, cancels a booked lesson on their own pages (spec,
   # "Cancellations: Student cancels", "Recurring lessons" and "Student side, 8 Dec 2026"): this
-  # lesson only, or, for a lesson of a weekly series, this and all later lessons, which ends the
+  # lesson only, or, for a lesson of a weekly series, this and all future lessons, which ends the
   # series.
   #
   # Each lesson cancelled gets a Cancellation with the decision of Cancellations::Rules (kind
@@ -28,7 +28,7 @@ module Lessons
       lesson.status == "confirmed" && lesson.starts_at > now
     end
 
-    # Whether "this and all later lessons" is offered: the lesson belongs to a running series.
+    # Whether "this and all future lessons" is offered: the lesson belongs to a running series.
     def self.series?(lesson)
       lesson.recurring_series&.status == "active"
     end

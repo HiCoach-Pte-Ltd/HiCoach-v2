@@ -343,7 +343,8 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - Requests waiting inside a new coach holiday are declined automatically when the holiday is set (no penalty point; the student is told). The holiday review screen names them. For a series request, only its lessons inside the holiday are skipped.
 - A one-off booking and a series request that want the same time compete like any two requests: accepting either declines the other whole, and both request cards say so beforehand.
 - A coach who cancels within 24 hours for weather or because the student asked gets no penalty point.
-- A coach can cancel "This and all later lessons" of a series. It ends the series: every lesson from that one on is cancelled with the chosen reason, with a penalty point for each one less than 24 hours away (reason Other).
+- Wording (Decided, Joshua, 9 Dec 2026): the choice for the rest of a series reads "This and all future lessons", not "later"; a weekly class says "This and all future classes" to match (Recommended).
+- A coach can cancel "This and all future lessons" of a series. It ends the series: every lesson from that one on is cancelled with the chosen reason, with a penalty point for each one less than 24 hours away (reason Other).
 - A weather cancellation gives back the lesson's length in credit (a 90-minute lesson gives 1 h 30 min of credit), not always 1 credit.
 - A coach can waive a late cancellation, or the charge for any cancellation where the student is still charged, until 2 weeks after the lesson's end time.
 - A waiver can be partial (Decided, 6 Dec 2026; steps and changes refined the same day): the coach chooses how much to give back, in steps of 5 minutes of the lesson (1/12 of a credit). What is given back goes to the student as credit with that coach. The total the student gets back for a lesson (credit the rules already give back, plus every waiver) can never be more than the lesson's length. So a late cancellation, or "the student asked" inside the window, can be waived up to the whole lesson; a weather cancellation already gives the whole lesson back and has nothing left to waive; "the student asked" before the window is not charged since 7 Dec 2026, so it has nothing to waive either; weather stopping a lesson can be waived up to the time played. The coach can waive again, or change the amount given back, until 2 weeks after the lesson's end.
@@ -355,7 +356,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - Suggesting another time (Decided, 6 Dec 2026): when someone can't have the time they wanted (a skipped week, a declined request, a time taken by another booking), HiCoach suggests alternatives: the nearest free times on the same day, and the same time on other days. The coach's or student's picker shows these first.
 - An active series holds its weekly time in every future week, not only the 4 weeks whose lessons are created (Decided, 6 Dec 2026). The booking page never offers that time to anyone else. A coach who tries to send a lesson link for that time is shown whose series it is, and must move or cancel that week's series lesson first. The one exception is a one-off lesson confirmed before the series existed: that week of the series is skipped, and the student can pick another time for that week.
 - A skipped week (Decided, 6 Dec 2026): a series week that can't happen at its time is skipped. It is not charged and uses no credit. The student is told and can pick another time for that week. Holidays, the exception above and the clashes below use it.
-- Changing a series for a period (Decided, 6 Dec 2026): the series change sheet offers "This lesson only", "From this lesson until…" (with an end date; after it the series goes back to its usual day and time) and "This and all later lessons". A week that is taken at the new time does not stop the change: before sending, the picker lists those weeks ("Wed 23 Dec is taken"); each is a skipped week unless another time is picked for it.
+- Changing a series for a period (Decided, 6 Dec 2026): the series change sheet offers "This lesson only", "From this lesson until…" (with an end date; after it the series goes back to its usual day and time) and "This and all future lessons". A week that is taken at the new time does not stop the change: before sending, the picker lists those weeks ("Wed 23 Dec is taken"); each is a skipped week unless another time is picked for it.
 
 ### Weather
 
@@ -588,7 +589,7 @@ Slice 2's open questions (Decided, 7 Dec 2026; numbers as in the slice 2 handove
 - Question 4, a reschedule request nobody answers in time: the lesson stays as booked, and the side that asked is told so.
 - Question 5, a coach cancels a lesson link the student has not accepted: nothing follows from it, because the lesson was never confirmed. There is no reason to pick, no charge and no penalty point. The link shows that it was cancelled.
 - Question 6, "package" or "credits" on the cancel sheet: "credits", for one lesson and for all later lessons alike ("1 h of credit goes back to Lisa's credits").
-- Question 7, weather and "This and all later lessons": weather cancels one lesson, never a series. "This and all later lessons" offers only "The student asked" and "Other".
+- Question 7, weather and "This and all future lessons": weather cancels one lesson, never a series. "This and all future lessons" offers only "The student asked" and "Other".
 - When a coach can cancel for weather: only for a lesson that starts within the next 2 hours, or is under way (Decided: confirmed by Joshua, 7 Dec 2026).
 - A coach who picks "Other" must type the reason. The student sees it, and so does HiCoach in the admin panel.
 - Question 8, one message for "all later": a student whose series is ended gets one notification listing the cancelled dates, not one for each lesson.
@@ -716,8 +717,8 @@ Leaving and cancelling a class (8 Dec 2026):
   - Nothing is charged for leaving until payments for classes are built. By the rule above, a student who leaves after the coach's cancellation window has closed will then be charged as for a late lesson cancellation; the amounts are on the "Still open" list below and are decided with payments.
   - A one-off class that nobody is in any more stops holding the coach's time, as before its first student joined (Recommended).
   - On the link page the pop-up is about the next class of a weekly class. Giving up one later week only comes with the student's own list of classes in the student app (Recommended).
-- The coach cancels a class (Recommended, 8 Dec 2026; Joshua has not answered this one yet). The class's screen in the app has "Cancel class". A week of a weekly class asks "Cancel which classes?", with "Just this class (Wed 16 Dec)" and "This and all later classes". The students in the classes cancelled are told once, nobody is charged, and the time is free again.
-  - "This and all later classes" ends the weekly class the day before that week: no later week is made or held. Earlier weeks still to come go ahead.
+- The coach cancels a class (Recommended, 8 Dec 2026; Joshua has not answered this one yet). The class's screen in the app has "Cancel class". A week of a weekly class asks "Cancel which classes?", with "Just this class (Wed 16 Dec)" and "This and all future classes". The students in the classes cancelled are told once, nobody is charged, and the time is free again.
+  - "This and all future classes" ends the weekly class the day before that week: no later week is made or held. Earlier weeks still to come go ahead.
   - A class can't be cancelled once it has started.
   - The coach gives a reason, as for a lesson (Recommended, from "the same rules"): "Why are you cancelling?" with Weather or Other. Weather cancels one class only, and only from 2 hours before it starts. Other needs a typed reason, which the students and HiCoach see. "The student asked" isn't offered: a class has several students, and each can cancel their own place.
   - Penalty point (Decided, Joshua, 8 Dec 2026). Cancelling for Other less than 24 hours before the class starts gives the coach 1 penalty point: one for the class, however many students are in it (Recommended). Weather gives none. The sheet says so before the coach confirms ("You get 1 penalty point, because the class is less than 24 hours away.").
@@ -1029,14 +1030,14 @@ Details of the first piece, the home (Recommended: Claude's choices, for Joshua 
 
 Cancelling and rescheduling on the student's pages (piece 2; Joshua's answers of 9 Dec 2026):
 
-- Moving a weekly lesson (Decided): a student or parent who asks to move a lesson of a weekly series gets the same three choices as the coach: "This lesson only", "Until a date" (for example Sundays until 31 Jan, then back to Saturdays) and "This and all later lessons". The coach must accept, as for any reschedule.
+- Moving a weekly lesson (Decided): a student or parent who asks to move a lesson of a weekly series gets the same three choices as the coach: "This lesson only", "Until a date" (for example Sundays until 31 Jan, then back to Saturdays) and "This and all future lessons". The coach must accept, as for any reschedule.
 - Saying why (Decided): when a student cancels, a box "Tell Daniel why (optional)" takes a note of up to 300 characters. The coach sees it with the cancellation. Nobody has to type one.
 - Taking a request back (Decided): while the coach hasn't answered a student's reschedule request, the lesson shows "Take back request". The lesson stays at its booked time, the request leaves the coach's Requests list, and the student can then ask for another time or cancel.
 
 Details of cancelling (Recommended: Claude's choices, for Joshua to change):
 
-- A booked lesson that hasn't started shows "Cancel lesson" on its page. For a lesson of a weekly series the student first picks "Just this lesson" or "This and all later lessons"; the second ends the series.
-- Before anything is cancelled, a page says what it costs, in the wording of the plan review: "Cancel Sat 19 Dec, 10:00 am? Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit." For "this and all later lessons" each lesson is listed with its own line, because one already inside the cancellation window is still charged (see "Series cancellations and holidays").
+- A booked lesson that hasn't started shows "Cancel lesson" on its page. For a lesson of a weekly series the student first picks "Just this lesson" or "This and all future lessons"; the second ends the series.
+- Before anything is cancelled, a page says what it costs, in the wording of the plan review: "Cancel Sat 19 Dec, 10:00 am? Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit." For "this and all future lessons" each lesson is listed with its own line, because one already inside the cancellation window is still charged (see "Series cancellations and holidays").
 - The coach is told, with the note. A student who ends a series is told too, as "Recurring lessons" says.
 - A cancelled lesson's page says who cancelled it and whether it was charged.
 - A request the student sent that the coach hasn't answered (a booking) is withdrawn with piece 3, not here.

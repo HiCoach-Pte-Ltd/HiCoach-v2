@@ -33,7 +33,7 @@ module GroupClasses
       def said
         told = "#{told_names.to_sentence} #{told_names.one? ? 'has' : 'have'} been told." if told_names.any?
         got = "You got #{points == 1 ? '1 penalty point' : "#{points} penalty points"}." if points.positive?
-        [ every_week ? "This class and all later ones are cancelled." : "Class cancelled.", told, got ].compact.join(" ")
+        [ every_week ? "This class and all future ones are cancelled." : "Class cancelled.", told, got ].compact.join(" ")
       end
     end
 

@@ -205,7 +205,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal [ "cancelled" ], series.group_classes.where(starts_at: t("2026-12-23 08:00")).pluck(:status), "it isn't made again"
   end
 
-  test "cancelling this and all later classes ends the weekly class the day before, and from its first week cancels it" do
+  test "cancelling this and all future classes ends the weekly class the day before, and from its first week cancels it" do
     first = make_class(repeats: true)
     series = first.group_class_series
     join(first, :marcus)

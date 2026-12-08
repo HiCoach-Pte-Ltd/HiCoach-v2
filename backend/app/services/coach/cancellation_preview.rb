@@ -1,6 +1,6 @@
 module Coach
   # What the cancel sheet says will happen before the coach cancels: the outcome sentences for this
-  # lesson (Cancellations::OutcomeLines), or for this and all later lessons of its series summed
+  # lesson (Cancellations::OutcomeLines), or for this and all future lessons of its series summed
   # (Cancellations::SeriesOutcomeLines). Refuses as Lessons::CancelByCoach would; changes nothing.
   class CancellationPreview
     def initialize(coach_profile, lesson, reason:, scope:, now:)

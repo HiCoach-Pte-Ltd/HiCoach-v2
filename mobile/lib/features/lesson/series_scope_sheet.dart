@@ -130,7 +130,7 @@ class _SeriesScopeSheet extends StatelessWidget {
                   ),
                 OutlinedButton(
                   onPressed: () => answer(SeriesScope.allLater),
-                  child: const Text('This and all later lessons'),
+                  child: const Text('This and all future lessons'),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
