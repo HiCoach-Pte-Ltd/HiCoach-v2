@@ -26,7 +26,8 @@ module Api
       # GET /api/v1/places?q=kallang&session=<uuid>
       def index
         suggestions = ::Places.suggest(params[:q], session: params[:session])
-        render json: { suggestions: suggestions.map(&:to_h), credit: ::Places::CREDIT, min_letters: ::Places::MIN_LETTERS }
+        render json: { suggestions: suggestions.map(&:to_h), recent: ::Places::Recent.call(current_user.coach_profile),
+                       credit: ::Places::CREDIT, min_letters: ::Places::MIN_LETTERS }
       end
 
       # POST /api/v1/places {google_place_id, session}

@@ -86,6 +86,15 @@ class PlacesTest < ActiveSupport::TestCase
     end
   end
 
+  test "place search works with a key while Google answers" do
+    assert_not Places.working?, "no key"
+    with_places do |google|
+      assert Places.working?
+      google.down = true
+      assert_not Places.working?
+    end
+  end
+
   test "when Google can't be reached nothing is saved" do
     with_places do |google|
       google.down = true

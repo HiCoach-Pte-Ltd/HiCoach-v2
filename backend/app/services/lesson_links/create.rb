@@ -38,7 +38,8 @@ module LessonLinks
       Lesson.create!(coach_profile: @coach, sport: @form.sport, learner: learner, payer: payer,
                      recurring_series: series, series_usual_starts_at: (starts_at if series),
                      starts_at: starts_at, ends_at: starts_at + @form.duration_minutes.minutes,
-                     location_name: @form.location_name, court_booker: @form.court_booker, title: @form.title,
+                     location_name: @form.location_name, place: @form.place, location_detail: @form.location_detail,
+                     court_booker: @form.court_booker, title: @form.title,
                      coach_note_for_student: @form.note_for_student, coach_private_note: @form.private_note,
                      status: "waiting_for_student", created_via: "payment_link", rate_cents: @form.rate_cents,
                      **@coach.booked_settings)
@@ -51,6 +52,7 @@ module LessonLinks
                                        duration_minutes: @form.duration_minutes, starts_on: local.to_date,
                                        ends_on: check.ends_on,
                                        status: "waiting_for_student", location_name: @form.location_name,
+                                       place: @form.place, location_detail: @form.location_detail,
                                        court_booker: @form.court_booker, title: @form.title, rate_cents: @form.rate_cents,
                                        **@coach.booked_settings)
       check.free_weeks.each { make_lesson(learner, payer, _1, series: series) }

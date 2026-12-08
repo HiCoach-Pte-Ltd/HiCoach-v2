@@ -17,6 +17,7 @@ module Coach
         title: LessonDetailLines.title(@lesson),
         sport_name: @lesson.sport.name,
         court_booker: @lesson.court_booker,
+        place: Places.shown(@lesson),
         payment: payment,
         notes: notes,
         original_starts_at: (iso(@lesson.original_starts_at) if @lesson.original_starts_at),
