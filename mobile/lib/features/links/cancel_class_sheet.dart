@@ -12,7 +12,13 @@ import 'group_class_models.dart';
 /// What the coach chose in the cancel sheet: which classes, why (null when
 /// nobody is in them, so no reason is asked for), and the typed reason for
 /// Other.
-typedef ClassCancelAnswer = ({String scope, String? reason, String? note});
+class ClassCancelAnswer {
+  const ClassCancelAnswer({required this.scope, this.reason, this.note});
+
+  final String scope;
+  final String? reason;
+  final String? note;
+}
 
 /// The longest reason the API takes for Other.
 const _noteMaxLength = 300;
@@ -51,10 +57,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
 
   /// The classes chosen, once the sheet is asking why. A one-off class with
   /// students in it starts there.
-  late CancelChoice? _choice =
-      !_weekly && _choices.isNotEmpty && _choices.first.reasons.isNotEmpty
-      ? _choices.first
-      : null;
+  late CancelChoice? _choice = _startingChoice();
 
   late CancelReason? _reason = _startingReason(_choice);
 
@@ -64,6 +67,12 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
   void dispose() {
     _note.dispose();
     super.dispose();
+  }
+
+  CancelChoice? _startingChoice() {
+    if (_weekly || _choices.isEmpty) return null;
+    final only = _choices.first;
+    return only.reasons.isEmpty ? null : only;
   }
 
   /// Other when it is offered, as the lesson sheet starts.
@@ -79,9 +88,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
   /// ask why first.
   void _pick(CancelChoice choice) {
     if (choice.reasons.isEmpty) {
-      Navigator.of(
-        context,
-      ).pop((scope: choice.scope, reason: null, note: null));
+      Navigator.of(context).pop(ClassCancelAnswer(scope: choice.scope));
       return;
     }
     setState(() {
@@ -91,18 +98,24 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
   }
 
   void _confirm() {
-    final choice = _choice!;
     final reason = _reason!;
-    Navigator.of(context).pop((
-      scope: choice.scope,
+    final answer = ClassCancelAnswer(
+      scope: _choice!.scope,
       reason: reason.reason,
       note: reason.needsNote ? _note.text.trim() : null,
-    ));
+    );
+    Navigator.of(context).pop(answer);
   }
 
   @override
   Widget build(BuildContext context) {
     final choice = _choice;
+    final List<Widget> body;
+    if (choice == null) {
+      body = _whichClasses(context);
+    } else {
+      body = _why(context, choice);
+    }
     return SafeArea(
       child: Padding(
         // The typed reason stays above the keyboard.
@@ -116,10 +129,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space16,
-          children: [
-            const SheetGrabber(),
-            ...choice == null ? _whichClasses(context) : _why(context, choice),
-          ],
+          children: [const SheetGrabber(), ...body],
         ),
       ),
     );
@@ -178,13 +188,23 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
     ];
   }
 
+  /// "Beginners' clinic", with the classes chosen for a weekly class.
+  String _subtitle(CancelChoice choice) {
+    final title = widget.details.title;
+    return _weekly ? '$title · ${choice.label}' : title;
+  }
+
+  String _confirmLabel(CancelChoice choice) {
+    return choice.scope == 'all_later' ? 'Cancel classes' : 'Cancel class';
+  }
+
   /// "Why are you cancelling?" for the classes chosen.
   List<Widget> _why(BuildContext context, CancelChoice choice) {
     final c = context.colors;
     final reason = _reason;
     final noteNeeded = reason?.needsNote ?? false;
-    final ready =
-        reason != null && (!noteNeeded || _note.text.trim().isNotEmpty);
+    final typed = _note.text.trim().isNotEmpty;
+    final ready = reason != null && (typed || !noteNeeded);
     final happens = [?widget.details.cancelLine, ?reason?.penaltyLine];
     return [
       Flexible(
@@ -201,9 +221,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
                 ),
               ),
               Text(
-                _weekly
-                    ? '${widget.details.title} · ${choice.label}'
-                    : widget.details.title,
+                _subtitle(choice),
                 style: HiCoachText.bodyText.copyWith(color: c.grey),
               ),
               HcRadioList(
@@ -255,9 +273,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
               disabledBackgroundColor: c.paper2,
               side: BorderSide(color: ready ? c.danger : c.line, width: 1.5),
             ),
-            child: Text(
-              choice.scope == 'all_later' ? 'Cancel classes' : 'Cancel class',
-            ),
+            child: Text(_confirmLabel(choice)),
           ),
           const _KeepButton(),
         ],

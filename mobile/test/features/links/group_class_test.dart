@@ -177,15 +177,12 @@ void main() {
     expect(details.cancelledLine, isNull);
   });
 
-  test('a class with students in it parses the reasons it can be cancelled '
-      'for', () {
-    final reasons = GroupClassDetails.fromJson(
-      classWithStudents(),
-    ).cancelChoices.single.reasons;
-    expect(reasons.map((r) => (r.reason, r.label, r.needsNote)), [
-      ('weather', 'Weather', false),
-      ('other', 'Other', true),
-    ]);
+  test('a class with students parses its cancel reasons', () {
+    final details = GroupClassDetails.fromJson(classWithStudents());
+    final reasons = details.cancelChoices.single.reasons;
+    expect(reasons.map((r) => r.reason), ['weather', 'other']);
+    expect(reasons.map((r) => r.needsNote), [false, true]);
+    expect(reasons.first.label, 'Weather');
     expect(reasons.last.penaltyLine, lateLine);
     // A server from before reasons sends none.
     expect(
@@ -547,8 +544,7 @@ void main() {
       expect(find.text('Share the link'), findsNothing);
     });
 
-    testPhone('a class with students asks why, and Other needs the reason '
-        'typed', (t) async {
+    testPhone('a class with students asks why; Other needs a note', (t) async {
       const said =
           'Class cancelled. Marcus Tan and Priya Lim have been told. You got '
           '1 penalty point.';
@@ -616,22 +612,20 @@ void main() {
       });
     });
 
-    testPhone('a weekly class with students asks which classes, then why', (
-      t,
-    ) async {
+    testPhone('a weekly class with students asks which, then why', (t) async {
       final details = weeklyExample();
+      const other = {'reason': 'other', 'label': 'Other', 'penalty_line': null};
       (details['group_class'] as Map<String, dynamic>)['cancel_choices'] = [
-        for (final (scope, label) in const [
-          ('this_class', 'Just this class (Wed 16 Dec)'),
-          ('all_later', 'This and all later classes'),
-        ])
-          {
-            'scope': scope,
-            'label': label,
-            'reasons': [
-              {'reason': 'other', 'label': 'Other', 'penalty_line': null},
-            ],
-          },
+        {
+          'scope': 'this_class',
+          'label': 'Just this class (Wed 16 Dec)',
+          'reasons': [other],
+        },
+        {
+          'scope': 'all_later',
+          'label': 'This and all later classes',
+          'reasons': [other],
+        },
       ];
       final app = await open(
         t,
