@@ -97,15 +97,37 @@ class AdminSignInTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/admin/sign_in"
   end
 
-  test "with ADMIN_HOST set, the panel answers on that host only" do
+  # The routes read ADMIN_HOST when the app starts, so the test loads them again with it set.
+  test "with ADMIN_HOST set, the panel opens at the root of that host and nowhere else" do
     ENV["ADMIN_HOST"] = "admin.hicoach.app"
+    Rails.application.reload_routes!
+
+    get "/sign_in"
+    assert_response :not_found
     get "/admin/sign_in"
     assert_response :not_found
 
     host! "admin.hicoach.app"
-    get "/admin/sign_in"
+    get "/"
+    assert_redirected_to "/sign_in"
+    get "/sign_in"
     assert_response :ok
+    assert_includes response.body, "\"/sign_in/google\""
+
+    StaffMember.create!(email: "sam@hicoach.app")
+    Identity::GoogleToken.stub(:verify, staff_claims("sam@hicoach.app")) do
+      post "/sign_in/google", params: { credential: "token" }, as: :json
+    end
+    assert_response :ok
+    get "/"
+    assert_response :ok
+    get "/chats", params: { view: "all" }
+    assert_response :ok
+    assert_includes response.body, "href=\"/staff\""
+    get "/admin/chats"
+    assert_response :not_found
   ensure
     ENV.delete("ADMIN_HOST")
+    Rails.application.reload_routes!
   end
 end

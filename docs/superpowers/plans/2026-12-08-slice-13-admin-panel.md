@@ -18,8 +18,10 @@ from `main`, apart from the payments branches, and touches none of their files.
 
 ## Piece A: how it works
 
-- Address: the panel lives under `/admin`. When `ADMIN_HOST` is set (production: `admin.hicoach.app`),
-  it answers only on that host, so `hicoach.app/admin` is not found there.
+- Address (Joshua, 8 Dec 2026): in production the panel opens at the root of `ADMIN_HOST`
+  (`admin.hicoach.app`, then `admin.hicoach.app/chats`, `/staff` and so on), and answers on no other
+  host. Without `ADMIN_HOST` (staging, development, tests) it sits under `/admin` on the backend's own
+  address. The routes read `ADMIN_HOST` when the app starts.
 - Sign-in: Google's button, asking for a hicoach.app account. The server checks Google's token
   (`Identity::GoogleToken`), that its Workspace domain (`hd`) is `STAFF_GOOGLE_DOMAIN` (default
   `hicoach.app`) and that the email is on the staff list and not removed. The login is the same

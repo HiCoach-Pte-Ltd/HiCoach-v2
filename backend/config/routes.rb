@@ -112,10 +112,13 @@ Rails.application.routes.draw do
   end
 
   # The admin panel for HiCoach staff (app/controllers/admin). With ADMIN_HOST set (production:
-  # admin.hicoach.app) it answers on that host only.
+  # admin.hicoach.app) it answers on that host only, at its root: admin.hicoach.app/chats. Without
+  # it (staging, development, tests) it sits under /admin on the backend's own address.
+  admin_scope = { module: :admin, as: :admin, format: false }
+  admin_scope[:path] = "admin" if ENV["ADMIN_HOST"].blank?
   constraints(->(request) { ENV["ADMIN_HOST"].blank? || request.host == ENV["ADMIN_HOST"] }) do
-    namespace :admin, format: false do
-      root to: redirect("/admin/chats")
+    scope(admin_scope) do
+      root to: "chats#index"
       get "sign_in", to: "sessions#new", as: :sign_in
       post "sign_in/google", to: "sessions#google", as: :google_sign_in
       delete "sign_in", to: "sessions#destroy"
