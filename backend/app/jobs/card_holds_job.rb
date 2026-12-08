@@ -1,13 +1,21 @@
 # Every 5 minutes while payments are on (spec, "Charging and credits"):
 #
+# - A hold that no longer covers its lesson is let go, so the lesson gets a new one: the lesson was
+#   moved to more than 6 days after the hold was placed (most cards drop a hold after 7), or now
+#   costs more than was held.
 # - Confirmed lessons starting within 6 days, with a part to pay by card and no hold yet, get their
-#   hold (Payments::PlaceHold). A declined card cancels the lesson (Payments::HoldFailed). A lesson
-#   whose payer has never saved a card (booked before payments were on) is left as it is.
+#   hold (Payments::PlaceHold). A declined card cancels the lesson (Payments::HoldFailed).
+# - No lesson goes ahead without its money held (decided 8 Dec 2026): a lesson still without a hold
+#   at its deadline (Payments::PlaceHold.deadline: 24 hours before it starts, or when its free
+#   cancellation ends if that is earlier) is cancelled the same way, whatever the reason: the bank
+#   wants an approval the student hasn't given, Airwallex couldn't be reached, or there is no card.
+#   Until then the hold is tried again every run. The one lesson left alone is one whose payer was
+#   never set up to pay by card: it was booked before payments were turned on.
 # - Holds left on lessons that are cancelled or declined and not charged for it are released
 #   (Payments::ReleaseHold), and so is a hold left by a lesson link's confirmation that didn't go
 #   through, or a payment still waiting on a lesson that has ended.
 #
-# When Airwallex can't be reached, that lesson is left for the next run.
+# When Airwallex can't be reached, a release is left for the next run.
 class CardHoldsJob < ApplicationJob
   queue_as :default
 
@@ -19,24 +27,51 @@ class CardHoldsJob < ApplicationJob
     return unless Payments.on?
 
     now = Time.current
+    renew(now)
     place(now)
     release(now)
   end
 
   private
 
+  def renew(now)
+    held = CardPayment.where(status: "held").joins(:lesson).where(lessons: { status: "confirmed" })
+                      .where("lessons.starts_at > ?", now)
+    held.includes(:lesson).find_each do |payment|
+      next unless outdated?(payment, now)
+
+      Payments::ReleaseHold.new(payment, now: now).call
+    rescue Payments::Unavailable => e
+      Rails.logger.warn("CardHoldsJob: outdated hold #{payment.id} not released: #{e.message}")
+    end
+  end
+
+  def outdated?(payment, now)
+    lesson = payment.lesson
+    payment.held_at < lesson.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days ||
+      payment.amount_cents < Lessons::Payment.new(lesson, now: now).card_cents
+  end
+
   def place(now)
     due = Lesson.where(status: "confirmed").where.not(payer_id: nil)
                 .where(starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days))
-                .where.not(id: CardPayment.where(status: %w[held needs_action]).select(:lesson_id))
-    due.find_each do |lesson|
-      next unless Payments::PlaceHold.due?(lesson, now)
+                .where.not(id: CardPayment.where(status: "held").select(:lesson_id))
+    due.includes(:payer).find_each do |lesson|
+      next unless Payments::PlaceHold.due?(lesson, now) && lesson.payer.airwallex_customer_id
 
-      payment = Payments::PlaceHold.new(lesson, now: now).call
-      Payments::HoldFailed.new(lesson, now: now).call if payment&.status == "failed"
-    rescue Payments::Unavailable => e
-      Rails.logger.warn("CardHoldsJob: hold for lesson #{lesson.id} not placed: #{e.message}")
+      payment = try_hold(lesson, now)
+      next if payment&.held?
+
+      Payments::HoldFailed.new(lesson, now: now).call if payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
     end
+  end
+
+  # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached.
+  def try_hold(lesson, now)
+    Payments::PlaceHold.new(lesson, now: now).call
+  rescue Payments::Unavailable => e
+    Rails.logger.warn("CardHoldsJob: hold for lesson #{lesson.id} not placed: #{e.message}")
+    nil
   end
 
   def release(now)

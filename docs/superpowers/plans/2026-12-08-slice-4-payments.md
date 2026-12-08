@@ -55,8 +55,11 @@ the plan review, 7 Dec 2026" (Money).
   record, the hold at confirming and by `CardHoldsJob`, a failed hold cancelling the lesson and
   the third ending a series, the release for a cancellation that isn't charged, "HICOACH"; **B2**
   (8 Dec 2026) the charge at the lesson's end and at a charged cancellation, with the earning
-  (`Payments::Charge`, `CardChargesJob`); **B3** a hold
-  replaced when time or place changes the amount, the 3-D Secure page and the webhooks.
+  (`Payments::Charge`, `CardChargesJob`); **B2b** (8 Dec 2026, open decision 22 answered: a card
+  declined after the lesson must never happen) a lesson still without its hold at its deadline
+  (`Payments::PlaceHold.deadline`: 24 hours before, or when free cancellation ends) is cancelled, and
+  a hold the lesson has outgrown (moved more than 6 days past it, or costing more) is replaced;
+  **B3** the 3-D Secure page and the webhooks.
 - **C, earnings and the wallet:** an earning from each real charge, after the fee; pending until the
   lesson's 48-hour contest window closes, then available; the wallet in the coach app with both
   amounts; a withdrawal takes what is available and is listed for the coming Sunday; the coach's

@@ -818,7 +818,7 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `coach_holiday_changed` | Each payer with lessons back on or newly cancelled, once | The coach changes a holiday's dates, with the new `starts_on` and `ends_on`, `back_dates` and `cancelled_dates` |
 | `cancellation_waived`, `weather_waived` | The payer | The coach waives, or changes a waiver, with `minutes` and `previous_minutes` |
 | `link_confirmed` | The coach | The student confirmed a lesson link, with `starts_at`, `learner_name` and `payer_name` (the series for a series link) |
-| `lesson_hold_failed` | The payer and the coach | The hold on the payer's card for a lesson was declined, so the lesson was cancelled, with `starts_at`, `ends_at`, `learner_name`, `payer_name` and `series_ended` (true when it was the series' third failed hold, which ends the series) |
+| `lesson_hold_failed` | The payer and the coach | The hold on the payer's card for a lesson was declined, or still wasn't placed 24 hours before the lesson (or when its free cancellation ended, if earlier), so the lesson was cancelled, with `starts_at`, `ends_at`, `learner_name`, `payer_name` and `series_ended` (true when it was the series' third failed hold, which ends the series) |
 | `link_taken` | The coach | A lesson link closed because the coach accepted another booking for the time, with `starts_at`, `ends_at` and `learner_name` |
 | `class_joined` | The coach | Students joined a group class, with `group_class_id`, `title`, `starts_at`, `learner_names`, `payer_name`, and how full it now is (`joined`, `capacity`) |
 | `class_taken` | The coach | A group class closed because its time was booked before anyone joined, with `group_class_id`, `title` and `starts_at` |

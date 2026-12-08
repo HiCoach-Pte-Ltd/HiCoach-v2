@@ -14,6 +14,14 @@ module Payments
         Lessons::Payment.new(lesson, now: now).card_cents.positive?
     end
 
+    # When a lesson must have its hold: 24 hours before it starts, or when the student's free
+    # cancellation ends if that is earlier (a 48 or 72-hour window), so a cancellation that is
+    # charged always has a hold to charge. A lesson still without one then is cancelled
+    # (CardHoldsJob): no lesson goes ahead without its money held (decided 8 Dec 2026).
+    DEADLINE_BEFORE = 24.hours
+
+    def self.deadline(lesson) = [ lesson.starts_at - DEADLINE_BEFORE, lesson.cancellation_window_closes_at ].min
+
     # payer: whose card; the lesson's payer unless a lesson link is being confirmed by a new student.
     def initialize(lesson, now:, payer: lesson.payer)
       @lesson = lesson

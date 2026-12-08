@@ -8,8 +8,10 @@ module Payments
   # lesson_charge, or a cancellation_charge for a cancelled lesson. It is pending in the wallet
   # until 48 hours after the lesson's end (Coach::Wallet).
   #
-  # A lesson that reaches its charge with no hold (Airwallex was down, or the lesson was booked
-  # before payments were on and the payer has saved a card since) is held now and charged from that.
+  # Every lesson that goes ahead has its hold (CardHoldsJob cancels one that doesn't, a day before),
+  # so the charge can't be declined. Holding now is the last resort for a lesson that still reaches
+  # its charge with none: the holds check wasn't running, or the lesson was booked before payments
+  # were on and the payer has saved a card since.
   class Charge
     def initialize(lesson, now:)
       @lesson = lesson
