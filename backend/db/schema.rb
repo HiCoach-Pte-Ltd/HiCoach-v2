@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000050) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000060) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -424,6 +424,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000050) do
     t.integer "next_rate_cents"
     t.datetime "next_rate_from"
     t.uuid "price_change_id"
+    t.date "ends_on"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"

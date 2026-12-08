@@ -13,7 +13,7 @@ module Api
 
         # The answer to accepting or declining a request: the Requests screen as it now stands, its
         # count, and the learners whose requests were declined because the coach took their time.
-        # extra: more fields for one kind of answer (a series' skipped_dates).
+        # extra: more fields for one kind of answer (a series' skipped_dates and ends_line).
         def render_requests_after_answer(declined_names, **extra)
           render json: ::Coach::Requests.new(coach_profile).call.merge(
             requests_waiting: ::Coach::Requests.waiting_count(coach_profile), declined_names: declined_names, **extra

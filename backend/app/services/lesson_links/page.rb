@@ -92,13 +92,24 @@ module LessonLinks
       ].compact
     end
 
+    # A weekly lesson that stops: "Wednesdays at 8:00 am, from Wed 16 Dec to Wed 24 Feb, 11 lessons".
     def when_line
       starts_at = @lesson.starts_at.in_time_zone
       if @link.recurring_series
-        "#{Copy.weekday_plural(starts_at.to_date.cwday)} at #{Copy.time(starts_at)}, from #{Copy.day(starts_at)}"
+        run = ending ? Copy.run(ending.first_at, ending.last_at, ending.lessons) : "from #{Copy.day(starts_at)}"
+        "#{Copy.weekday_plural(starts_at.to_date.cwday)} at #{Copy.time(starts_at)}, #{run}"
       else
         Copy.day_time(starts_at)
       end
+    end
+
+    # Why a weekly lesson stops, under its rows (spec, "Weekly classes", 8 Dec 2026): "It stops there
+    # because Daniel's weekly class Beginners' clinic has this time from Wed 3 Mar." nil when it
+    # doesn't stop, or no class is there any more.
+    def ends_line
+      return unless ending&.class_series
+
+      Copy.stops_for_class(ending.class_series, ending.class_from, whose: "#{coach_first_name}'s")
     end
 
     def place_line
@@ -153,6 +164,14 @@ module LessonLinks
     end
 
     private
+
+    # The whole run of a series link whose series has an end date, from its first lesson; else nil.
+    def ending
+      return @ending if defined?(@ending)
+
+      series = @link.recurring_series
+      @ending = series && Series::Ending.summary(series, from: series.first_starts_at)
+    end
 
     def find_state
       if self.class.open?(@link, @lesson, @now)
