@@ -23,6 +23,6 @@
       { "starts": "07:00", "ends": "11:00", "label": "7:00 am – 11:00 am" }
     ], "line": null }
   ],
-  "line": "Students book 1-hour lessons inside these times. Tap a day to change it.",
+  "line": "Students book 1-hour lessons inside these times. Tap a day to change it, or to use its hours on other days.",
   "calendar_connected": false
 }
