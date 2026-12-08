@@ -69,6 +69,24 @@ After the web pieces: the same journeys as student screens in the Flutter app, o
 Not in piece 1: credits on the coach card (slice 5), any button that changes a lesson (piece 2),
 past lessons (piece 6).
 
+## Piece 2 in detail
+
+Joshua's answers of 9 Dec 2026 are in the spec ("Student side", "Cancelling and rescheduling on the
+student's pages"). Piece 2 is four pull requests:
+
+- 2a, cancelling: `Lessons::CancelByStudent` (this lesson, or this and all later lessons, which
+  ends the series; decided by `Cancellations::Rules`, kind `student`), `Student::CancelPage` (every
+  sentence of the cancel page), `GET` and `POST /home/lessons/:id/cancel`. The coach gets
+  `lesson_cancelled_by_student`; a student who ends a series gets `series_cancelled_by_student`.
+  The card is charged or its hold released by the jobs that already do so for a coach's
+  cancellation.
+- 2b, answering the coach's request: accept (picking one of several times) or decline, with
+  `Reschedules::Answer`, for one lesson and for a series change.
+- 2c, asking to move one lesson: the student's picker over the coach's free times, several times,
+  the coach's limit and "no reschedules", and "Take back request".
+- 2d, asking to move a weekly lesson until a date or for good.
+
 ## Progress
 
 - 8 Dec 2026: questions answered; the spec section, the roadmap and this plan written. Piece 1 begun.
+- 9 Dec 2026: piece 1 merged (pull request 90). Piece 2's questions answered; 2a (cancelling) begun.

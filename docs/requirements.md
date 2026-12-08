@@ -983,6 +983,20 @@ Details of the first piece, the home (Recommended: Claude's choices, for Joshua 
 - A coach card appears for each coach the login has a lesson, a lesson link or a group class place with. The credit line appears once packages are built (slice 5); "Book" opens the coach's booking page.
 - Signed out, the address shows the sign-in buttons. The top of every student page links to the home once someone is signed in.
 
+Cancelling and rescheduling on the student's pages (piece 2; Joshua's answers of 9 Dec 2026):
+
+- Moving a weekly lesson (Decided): a student or parent who asks to move a lesson of a weekly series gets the same three choices as the coach: "This lesson only", "Until a date" (for example Sundays until 31 Jan, then back to Saturdays) and "This and all later lessons". The coach must accept, as for any reschedule.
+- Saying why (Decided): when a student cancels, a box "Tell Daniel why (optional)" takes a note of up to 300 characters. The coach sees it with the cancellation. Nobody has to type one.
+- Taking a request back (Decided): while the coach hasn't answered a student's reschedule request, the lesson shows "Take back request". The lesson stays at its booked time, the request leaves the coach's Requests list, and the student can then ask for another time or cancel.
+
+Details of cancelling (Recommended: Claude's choices, for Joshua to change):
+
+- A booked lesson that hasn't started shows "Cancel lesson" on its page. For a lesson of a weekly series the student first picks "Just this lesson" or "This and all later lessons"; the second ends the series.
+- Before anything is cancelled, a page says what it costs, in the wording of the plan review: "Cancel Sat 19 Dec, 10:00 am? Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit." For "this and all later lessons" each lesson is listed with its own line, because one already inside the cancellation window is still charged (see "Series cancellations and holidays").
+- The coach is told, with the note. A student who ends a series is told too, as "Recurring lessons" says.
+- A cancelled lesson's page says who cancelled it and whether it was charged.
+- A request the student sent that the coach hasn't answered (a booking) is withdrawn with piece 3, not here.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
@@ -1095,3 +1109,4 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 21 | Payments: the Recommended details of 8 Dec 2026 stand until Joshua changes one: building before the lawyer answers, a bank account only from each coach until Airwallex says more, Sunday payouts sent once the admin panel exists, and how a card is saved (one card per login, replaced but not removed), and how a hold is placed (every 5 minutes, at confirming for a near lesson, 3 failed holds over a whole series end it, a lesson booked before payments were on gets no hold) | Payments: HiCoach as the coaches' business tool, 8 Dec 2026 |
 | 23 | Answered 8 Dec 2026: a new lesson place must be picked from Google's suggestions and can't only be typed, with an optional "Court or meeting point" line for what Google can't know | Lesson places from Google Maps, 8 Dec 2026 |
 | 24 | Student side: the Recommended details of the home (which lessons it lists, a lesson's own page, what waits, the coach card) stand until Joshua changes one | Student side, 8 Dec 2026 |
+| 25 | Student side: the Recommended details of cancelling (the cancel page and its wording, each lesson of an ended series listed with its own charge, who is told) stand until Joshua changes one | Student side, 8 Dec 2026 |
