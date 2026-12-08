@@ -82,7 +82,8 @@ module Student
       Item.new(title: lesson_title(lesson), when_line: when_line, detail: detail, path: "/home/lessons/#{lesson.id}")
     end
 
-    # "Chloe's backhand with Daniel, for Chloe"; a lesson of the student's own names nobody.
+    # "Chloe's backhand with Daniel, for Chloe"; a lesson of the student's own names nobody. A
+    # weekly request is named the same way.
     def lesson_title(lesson)
       "#{Coach::LessonDetailLines.title(lesson)} with #{coach_first_name(lesson.coach_profile)}#{for_line(lesson.learner)}"
     end
@@ -128,10 +129,22 @@ module Student
                        .includes(:recurring_series)
       one_off, weekly = waiting.partition { _1.recurring_series&.status != "waiting_for_coach" }
       firsts = weekly.group_by(&:recurring_series_id).values.map(&:first)
-      (one_off + firsts).sort_by(&:starts_at).map do |lesson|
+      rows = (one_off + firsts).map do |lesson|
         series = lesson.recurring_series if weekly.include?(lesson)
-        lesson_item(lesson, when_line: series_or_day(series, lesson.starts_at),
-                            detail: "#{coach_first_name(lesson.coach_profile)} hasn't confirmed yet.")
+        [ lesson.starts_at, lesson_item(lesson, when_line: series_or_day(series, lesson.starts_at),
+                                                detail: "#{coach_first_name(lesson.coach_profile)} hasn't confirmed yet.") ]
+      end
+      (rows + weekly_request_rows(except: weekly.map(&:recurring_series_id))).sort_by(&:first).map(&:last)
+    end
+
+    # A weekly request made on the coach's booking page has no lesson until the coach accepts, so
+    # its line opens no page.
+    def weekly_request_rows(except:)
+      RecurringSeries.where(payer_id: @user.id, status: "waiting_for_coach").where.not(id: except)
+                     .includes(:sport, :learner, coach_profile: :user).map do |series|
+        first = series.first_starts_at
+        [ first, Item.new(title: lesson_title(series), when_line: series_or_day(series, first),
+                          detail: "#{coach_first_name(series.coach_profile)} hasn't confirmed yet.", path: nil) ]
       end
     end
 
@@ -164,9 +177,10 @@ module Student
       end
     end
 
-    # Every coach the login has a lesson, a lesson link or a class place with, by name.
+    # Every coach the login has a lesson, a weekly request, a lesson link or a class place with, by name.
     def coach_profiles
       ids = CoachStudent.where(payer_id: @user.id).pluck(:coach_profile_id) +
+            RecurringSeries.where(payer_id: @user.id, status: "waiting_for_coach").pluck(:coach_profile_id) +
             Lesson.where(payer_id: @user.id, status: Lesson::OPEN_STATUSES + [ "completed" ]).distinct.pluck(:coach_profile_id) +
             GroupClassPlace.confirmed.where(payer_id: @user.id).joins(:group_class).distinct.pluck("group_classes.coach_profile_id") +
             open_links.map(&:coach_profile_id)

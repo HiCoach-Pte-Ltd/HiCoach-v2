@@ -8,6 +8,9 @@
   </section>
 <% else %>
   <section class="web-card">
+    <% if flash[:notice].present? %>
+      <p class="web-notice" role="status"><%= flash[:notice] %></p>
+    <% end %>
     <p class="web-eyebrow">Next lesson</p>
     <% if (item = @home.next_lesson) %>
       <a class="web-next" href="<%= item.path %>">
@@ -31,11 +34,11 @@
       <ul class="web-items">
         <% items.each do |item| %>
           <li>
-            <a class="web-item" href="<%= item.path %>">
+            <%= content_tag(item.path ? :a : :div, class: "web-item", href: item.path) do %>
               <span class="web-item-when"><%= item.when_line %></span>
               <span class="web-item-title"><%= item.title %></span>
               <% if item.detail %><span class="web-item-detail"><%= item.detail %></span><% end %>
-            </a>
+            <% end %>
           </li>
         <% end %>
       </ul>

@@ -1075,6 +1075,25 @@ Details of asking to move a weekly lesson (Recommended: Claude's choices, for Jo
 - A later week in which the coach isn't free at the new time doesn't stop the change. The student sees it under the time before sending ("No lesson on Sun 3 Jan: Daniel isn't free then."), and that week has no lesson if the coach accepts. Unlike the coach, the student can't pick another time for such a week; they can ask to move that one lesson afterwards.
 - The coach answers it on the Requests tab, where a student's series change was already shown.
 
+Booking from the coach's booking page (piece 3; Joshua's answers of 9 Dec 2026):
+
+- The place (Decided): the student can type where the lesson is ("Where? For example, your condo court") or leave it empty. An empty place shows "To be agreed with Daniel", and the coach fills it in.
+- How far ahead (Decided): the booking page offers times up to 4 weeks ahead, the same month students see elsewhere. A weekly lesson runs on after that.
+- Several times with "Repeat every week" (Decided): each time picked becomes its own weekly request (every Tuesday 6 pm and every Thursday 6 pm), and the coach accepts or declines each on its own.
+- Who sees the times (Decided): anyone with the link sees the coach's free times, never who the other students are. Signing in is needed only to send a request.
+
+Details of the booking page (Recommended: Claude's choices, for Joshua to change):
+
+- The page lists the coach's free 1-hour times day by day, starting on the hour inside the coach's weekly hours, leaving out times sooner than the coach's minimum notice. It also shows the coach's sport and hourly rate, and the cancellation rule in the wording of the plan review, with "After that you pay for the lesson in full" in place of an amount, because a 2-hour lesson costs twice the hourly rate.
+- Times next to each other make one longer lesson, up to 3 hours (the longest a lesson link allows). One request can ask for up to 12 times.
+- A coach with more than one sport: the student picks the sport, and the lesson takes that sport's rate. A coach with no rate or no weekly hours yet isn't taking bookings on the page; it says so and offers "Message Daniel".
+- The form also has: "Repeat every week"; who the lesson is for, when the login already pays for a child's lessons (adding a child comes with piece 4); who books the court (the student, the coach, or not sure yet); and a note for the coach of up to 300 characters.
+- Under the form: "Your lesson is booked once Daniel accepts. If someone else is booked for a time first, we'll tell you and you can pick another time."
+- While payments are on, a saved card is needed before a request can be sent ("Add a card to book"), and someone with a lesson that is still unpaid can't book until it is paid. Holding the card at booking for a lesson less than 6 days away, and taking back a booking the coach hasn't answered, are the next small piece (3b); until then the card is held once the coach accepts.
+- One booking opens its own page, which says the coach hasn't confirmed yet; several go to the home, under "Waiting for your coach". The coach finds each on the Requests tab, as before.
+- A weekly request has no lesson until the coach accepts, so on the home it is one line under "Waiting for your coach" ("Wednesdays at 7:00 am, from Wed 16 Dec") that opens no page. The same time can't be asked for twice by the same person while the first request waits.
+- Not yet: travel time between lessons and distance surcharges (not built on the coach's side either), and showing which times are free in the student's own Google Calendar (comes with calendar sync).
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
@@ -1189,3 +1208,4 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 24 | Student side: the Recommended details of the home (which lessons it lists, a lesson's own page, what waits, the coach card) stand until Joshua changes one | Student side, 8 Dec 2026 |
 | 25 | Student side: the Recommended details of cancelling (the cancel page and its wording, each lesson of an ended series listed with its own charge, who is told) of answering the coach's request (the wording on the lesson's page) of asking to move one lesson (the move page, 5 weeks of free times, no message to the coach when a request is taken back) and of asking to move a weekly lesson (the three choices, weeks left out when the coach isn't free) stand until Joshua changes one | Student side, 8 Dec 2026 |
 | 26 | Packages and credits (slice 5). Answered 9 Dec 2026: a package is a number of hours of one sport; the coach picks 5, 10 or 20 hours or types another number from 2 to 100, and the credit can be spent on lessons of any length. The plan's other Recommended answers stand until Joshua changes one: credit that doesn't come from a package lasts 52 weeks, a parent's credit pays for any of their children's lessons and their own, credit is always used before the card, the coach types a package's price, and a change to a package applies to later purchases only | `docs/superpowers/plans/2026-12-09-slice-5-packages-and-credits.md` |
+| 27 | Student side: the Recommended details of the booking page (what it lists, up to 3 hours in a row and 12 times a request, the form's fields, a saved card needed while payments are on) stand until Joshua changes one | Student side, 8 Dec 2026 |
