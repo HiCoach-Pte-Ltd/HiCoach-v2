@@ -7,6 +7,27 @@
     <p class="web-intro">Lessons are paid by card. Sign in to add yours.</p>
     <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/account/card" %>
   <% else %>
+    <% if flash[:card_paid] %><p class="web-intro" role="status"><%= flash[:card_paid] %></p><% end %>
+    <% if flash[:card_error] %><p class="web-error" role="alert"><%= flash[:card_error] %></p><% end %>
+    <% if @owed.any? %>
+      <div class="web-form">
+        <% @owed.each do |charge| %>
+          <p class="web-error" role="alert"><%= Copy.money(charge.amount_cents) %> for your lesson on
+            <%= Copy.day_time(charge.lesson.starts_at) %> isn't paid: <%= charge.why %>.</p>
+        <% end %>
+        <% if @card && !@expired %>
+          <p class="web-hint">You can't book another lesson until this is paid. Pay now with your card, or use a
+            different card: it is taken from the card you add.</p>
+          <%= form_with url: "/account/card/pay", method: :post do %>
+            <% if @return_to %><input type="hidden" name="return_to" value="<%= @return_to %>"><% end %>
+            <button type="submit" class="web-button">Pay <%= Copy.money(@owed.sum(&:amount_cents)) %> now</button>
+          <% end %>
+        <% else %>
+          <p class="web-hint">You can't book another lesson until this is paid. It is taken from the card you add.</p>
+        <% end %>
+      </div>
+    <% end %>
+
     <% if @card %>
       <dl class="web-rows">
         <div class="web-row"><dt>Card</dt><dd><%= @card.label %></dd></div>
@@ -23,7 +44,7 @@
     <div id="card-form" class="web-card-form" hidden></div>
     <button type="button" class="web-button<%= " web-button-secondary" if @card && !@expired %>" id="card-start"
             data-return="<%= @return_to %>"><%= @card ? "Use a different card" : "Add a card" %></button>
-    <p class="web-hint web-center">Nothing is taken when you add a card. Your card details go straight to Airwallex, the
+    <p class="web-hint web-center"><% if @owed.empty? %>Nothing is taken when you add a card. <% end %>Your card details go straight to Airwallex, the
       payment company HiCoach uses. HiCoach never sees your card number.</p>
 
     <% if @return_to %>

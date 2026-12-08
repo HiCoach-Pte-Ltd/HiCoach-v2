@@ -3,7 +3,8 @@ module LessonLinks
   # links and Invite: answers of 7 Dec 2026"). While payments are on, a lesson with a part to pay by
   # card needs a saved card (card_needed), and one starting within 6 days has that part held on the
   # card first (Payments::PlaceHold): a declined card confirms nothing (card_declined). A later
-  # lesson, and a series' later weeks, are held by CardHoldsJob. The charge is slice 4's next piece.
+  # lesson, and a series' later weeks, are held by CardHoldsJob. Someone with a lesson that is still
+  # unpaid can't confirm until it is paid (payment_owed; spec, "A lesson that is still unpaid").
   #
   # - Only the account the link is for may confirm: the payer the coach picked, or for a new student
   #   whoever claims it first. Claiming fills in the learner: the student's own name, or for a link
@@ -33,7 +34,7 @@ module LessonLinks
     end
 
     # Result status :confirmed or :taken. Raises Requests::Refused (link_closed, link_other_account,
-    # card_needed, card_declined, card_needs_approval, card_hold_unavailable, link_name, link_place_needed, text_too_long).
+    # payment_owed, card_needed, card_declined, card_needs_approval, card_hold_unavailable, link_name, link_place_needed, text_too_long).
     def call
       payment = hold_first
       confirm
@@ -82,6 +83,7 @@ module LessonLinks
     def check(lesson)
       refuse("link_closed") unless Page.open?(@link, lesson, @now)
       refuse("link_other_account") unless Page.for_user?(@link, lesson, @user)
+      refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed") if Page.card_needed?(lesson, @now) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
       read_inputs(lesson)
     end

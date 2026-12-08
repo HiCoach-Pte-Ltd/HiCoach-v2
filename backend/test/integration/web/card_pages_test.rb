@@ -60,6 +60,94 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     assert_equal 1, lisa.payment_cards.active.count
   end
 
+  # Chloe's lesson on Thu 10 Dec, paid by Lisa, whose card was declined after it: S$80 owed.
+  def owed_lesson
+    lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed",
+                              starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+  end
+
+  test "a lesson that isn't paid for is shown, and Pay now pays it with the saved card" do
+    give_card(lisa)
+    owed = owed_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card"
+        assert_includes response.body, "S$80 for your lesson on"
+        assert_includes response.body, "Thu 10 Dec, 10:00 am isn't paid: your card was declined."
+        assert_includes response.body, "You can't book another lesson until this is paid."
+        assert_includes response.body, "Pay S$80 now"
+        assert_not_includes response.body, "Nothing is taken when you add a card"
+
+        post "/account/card/pay"
+        assert_redirected_to "/account/card"
+        follow_redirect!
+        assert_includes response.body, "Paid. Thank you."
+        assert_not_includes response.body, "Pay S$80 now"
+        assert_includes response.body, "Nothing is taken when you add a card"
+      end
+      assert_equal t("2026-12-12 08:45"), owed.reload.paid_at
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal 7628, coach_profiles(:daniel).coach_earnings.find_by!(lesson: owed.lesson).amount_cents
+    end
+  end
+
+  test "Pay now with a card that is declined again says so, and it stays owed" do
+    give_card(lisa)
+    owed = owed_lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/pay"
+        follow_redirect!
+        assert_includes response.body, "go through. Try a different card."
+        assert_includes response.body, "Pay S$80 now"
+      end
+      assert_nil owed.reload.paid_at
+      assert_empty fake.captured
+
+      fake.decline_with = nil
+      fake.down = true
+      at_sample_time do
+        post "/account/card/pay"
+        follow_redirect!
+        assert_includes response.body, "be checked right now. Try again in a minute."
+      end
+      assert_nil owed.reload.paid_at
+    end
+  end
+
+  test "adding a card pays what is owed at once" do
+    owed = owed_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card"
+        assert_includes response.body, "It is taken from the card you add."
+        assert_not_includes response.body, "Pay S$80 now"
+
+        post "/account/card/setup", as: :json
+        intent = response.parsed_body["intent_id"]
+        fake.complete_setup(intent)
+        post "/account/card", params: { intent_id: intent }, as: :json
+        assert_response :ok
+      end
+      assert owed.reload.paid?
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "paying needs a sign-in, and isn't there while payments are off" do
+    post "/account/card/pay"
+    assert_response :not_found
+    with_payments do
+      post "/account/card/pay"
+      assert_response :forbidden
+    end
+  end
+
   test "a card the form didn't finish isn't saved, and the page says why" do
     with_payments do
       sign_in_lisa

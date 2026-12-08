@@ -59,7 +59,10 @@ the plan review, 7 Dec 2026" (Money).
   declined after the lesson must never happen) a lesson still without its hold at its deadline
   (`Payments::PlaceHold.deadline`: 24 hours before, or when free cancellation ends) is cancelled, and
   a hold the lesson has outgrown (moved more than 6 days past it, or costing more) is replaced;
-  **B3** the 3-D Secure page and the webhooks.
+  **B2c** (9 Dec 2026, the safety net Joshua chose for when it still happens) a lesson whose card
+  says no at its end is recorded as unpaid (`UnpaidCharge`, `Payments::Unpaid`): staff see it in the
+  admin panel, the payer can't confirm a lesson link until it is paid on "Your card", and the
+  coach's earning is recorded when the money arrives; **B3** the 3-D Secure page and the webhooks.
 - **C, earnings and the wallet:** an earning from each real charge, after the fee; pending until the
   lesson's 48-hour contest window closes, then available; the wallet in the coach app with both
   amounts; a withdrawal takes what is available and is listed for the coming Sunday; the coach's

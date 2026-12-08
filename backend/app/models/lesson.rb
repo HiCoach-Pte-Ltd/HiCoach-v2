@@ -19,6 +19,7 @@ class Lesson < ApplicationRecord
   has_many :reschedule_requests, dependent: :destroy
   has_one :cancellation, dependent: :destroy
   has_many :card_payments, dependent: :destroy
+  has_one :unpaid_charge, dependent: :destroy
   has_one :penalty_point, dependent: :destroy
   has_one :weather_report, dependent: :destroy
   # A series week keeps its record, and a notification its text, if the lesson goes.
