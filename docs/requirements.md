@@ -878,6 +878,28 @@ Saving a card, the first piece built (Recommended details, 8 Dec 2026):
 - Payments are off until Airwallex's keys are set (`docs/deploy/staging.md`). While they are off, lesson links are confirmed without a card, as before. Airwallex's test environment is used unless the live setting is turned on, so a missing setting can never charge a real card.
 - Not built yet, in this order: the check, hold and charge on a lesson; the wallet with pending and available money, and withdrawals; chargebacks; Apple Pay and Google Pay, which need HiCoach's web address registered with Airwallex and Apple. Until charging is built, the lesson link page says nothing is charged yet.
 
+### Student side, 8 Dec 2026
+
+Joshua's answers of 8 Dec 2026, before slice 7 (student and parent core) was planned. The plan is `docs/superpowers/plans/2026-12-08-slice-7-student-side.md`.
+
+- Web first (Decided): the student's pages are built at hicoach.app first, as Rails pages beside the lesson link, card and chat pages, because students arrive from WhatsApp links with no app installed. The phone app's student screens follow and use the same server rules.
+- The order of the pieces (Decided): (1) the student's home and lesson list; (2) cancelling and rescheduling; (3) booking times from the coach's booking page; (4) parents and children; (5) holidays, and picking another time for a skipped week; (6) weather reports, coach no-show and contests; (7) links that open the app.
+- The home's address (Decided): `hicoach.app/home`, not `student.hicoach.app/home`. A separate address would make a student who has just confirmed a lesson on hicoach.app sign in again, and would need its own DNS record, hosting entry and Google and Apple sign-in settings. "home" can't be a coach's booking page name.
+- What the home shows (Decided), top to bottom: the next lesson ("Tennis lesson with Daniel, Sat 12 Dec, 10:00 am, Bishan"); "Waiting for you" (a lesson link to confirm, a coach's reschedule request to answer); the upcoming lessons of the next 4 weeks; then a card for each coach with Book, Message and the student's credit with that coach ("3 h of tennis credit, expires 1 Oct"). With one coach it reads as "my coach".
+- Booking from the coach's booking page (Decided): a "Repeat every week" switch sends a series request, which the coach accepts once as in the coach journeys; picking two slots next to each other makes one 2-hour lesson.
+- A child (Decided): a parent adds a child with the child's name and birth year. The birth year lets a coach see the child's age, for example for a kids' class.
+- A second parent (Decided): on a child, "Add another parent" makes a link the first parent sends, for example on WhatsApp. The other parent opens it, signs in with Google or Apple, and is linked to the child. The link works once and stops working after 7 days.
+- Contesting (Decided): for the 48 hours of the contest window a lesson shows a "Disagree" button; the student types why. It goes in the dispute log, the coach is told, and HiCoach staff decide. Until the admin panel (slice 13) exists, a contest is only recorded.
+
+Details of the first piece, the home (Recommended: Claude's choices, for Joshua to change):
+
+- The home lists the lessons the signed-in login pays for: their own, and their children's (each child's lesson names the child). Group classes they have joined are in the same list.
+- A lesson on the home opens its own page, `hicoach.app/home/lessons/<number>`, with the booking details the lesson link page shows once confirmed. Only the login that pays for the lesson can open it.
+- A waiting lesson link opens its link page, where it is confirmed. A coach's reschedule request is shown with its new time; the buttons to answer it come with piece 2.
+- A request the student sent that the coach hasn't answered is listed under "Waiting for your coach".
+- A coach card appears for each coach the login has a lesson, a lesson link or a group class place with. The credit line appears once packages are built (slice 5); "Book" opens the coach's booking page.
+- Signed out, the address shows the sign-in buttons. The top of every student page links to the home once someone is signed in.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
@@ -987,3 +1009,4 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 19 | Answered 8 Dec 2026: Joshua said to continue the build, so the Recommended details of the 8 Dec feedback stand until he changes one: which lesson a previous note comes from, the lesson card's money wording, the lines on a package lesson, and Home's "Your students" card | Coach Home, lesson cards and earnings data, 8 Dec 2026 |
 | 20 | v1's chat photos and videos: v2 chat has none (Chat, 8 Dec 2026), so whether the old ones are carried over, and where they would show. Recommended: the text history is carried over and the photos and videos are not | Data migration |
 | 21 | Payments: the Recommended details of 8 Dec 2026 stand until Joshua changes one: building before the lawyer answers, a bank account only from each coach until Airwallex says more, Sunday payouts sent once the admin panel exists, and how a card is saved (one card per login, replaced but not removed) | Payments: HiCoach as the coaches' business tool, 8 Dec 2026 |
+| 22 | Student side: the Recommended details of the home (which lessons it lists, a lesson's own page, what waits, the coach card) stand until Joshua changes one | Student side, 8 Dec 2026 |

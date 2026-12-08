@@ -123,7 +123,12 @@ Availability; smart scheduling with travel time; minimum booking notice; sports 
 a new sport; distance surcharge tiers; the cancellation window and weather step settings; price
 rises; the profile picture and showcase video; the six coach tags.
 
-### Slice 7: student and parent core (app and web)
+### Slice 7: student and parent core (web first, then the app; being built)
+
+Joshua answered its questions on 8 Dec 2026 (spec, "Student side, 8 Dec 2026"): the web pages at
+hicoach.app come first, in seven pieces, and the app's student screens follow. The plan is
+`docs/superpowers/plans/2026-12-08-slice-7-student-side.md`. Piece 1, the home at hicoach.app/home, is
+the first built.
 
 The student's "my coach" home; booking from the booking page, several lessons in one go, for me or a
 child; parent accounts and children; the student rescheduling and cancelling, with the early-cancel
