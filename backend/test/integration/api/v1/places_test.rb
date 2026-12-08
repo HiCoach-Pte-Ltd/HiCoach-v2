@@ -67,7 +67,7 @@ class PlacesApiTest < ActionDispatch::IntegrationTest
       google.down = true
       get "/api/v1/places", params: { q: "kallang" }, headers: auth(:daniel)
       assert_response :service_unavailable
-      assert_equal({ "code" => "places_unavailable", "message" => "Place search isn't working right now. Try again soon." }, error)
+      assert_equal({ "code" => "places_unavailable", "message" => "Place search isn't working right now. Type the place instead." }, error)
 
       post "/api/v1/places", params: { google_place_id: "ChIJkallang01" }, headers: auth(:daniel), as: :json
       assert_response :service_unavailable

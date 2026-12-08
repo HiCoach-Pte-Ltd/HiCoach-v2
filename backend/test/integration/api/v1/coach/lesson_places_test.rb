@@ -106,6 +106,19 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "id" => nil, "detail" => "Court 1", "maps_url" => nil }, details(lesson)["place"])
   end
 
+  test "while Google can't be reached a typed place is taken too, and Google is asked once to see" do
+    with_places do |google|
+      create_link(location_name: "Condo court, East Coast")
+      assert_equal "place_pick", error_code
+      assert_equal [ [ "Singapore", nil ] ], google.searches
+
+      google.down = true
+      create_link(location_name: "Condo court, East Coast")
+      assert_response :created
+      assert_equal [ "Condo court, East Coast", nil ], newest_lesson.slice(:location_name, :place_id).values
+    end
+  end
+
   test "a weekly lesson and every week of it keep the place" do
     with_places do
       place = saved(KALLANG)

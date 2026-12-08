@@ -19,6 +19,10 @@ module Places
   # What one search may be grouped under for Google's billing: a UUID the app makes up.
   SESSION = /\A[A-Za-z0-9_-]{1,36}\z/
   GOOGLE_PLACE_ID = /\A[A-Za-z0-9_-]{1,300}\z/
+  # Where "Google answers" is remembered, for how long, and what Google is asked to find out.
+  WORKING_KEY = "places/working".freeze
+  DOWN_FOR = 1.minute
+  PROBE = "Singapore".freeze
 
   # Google couldn't be reached, or refused the request.
   class Unavailable < StandardError; end
@@ -40,6 +44,25 @@ module Places
 
   def self.on? = !finder.nil?
 
+  # Whether a place can be picked right now: there is a key, and Google answers. For a minute after
+  # Google couldn't be reached it counts as not working without asking again; after that, Google is
+  # asked once to see. While it isn't working a place may be typed as before (spec, "While place
+  # search isn't working").
+  def self.working?
+    return false unless on?
+
+    Rails.cache.fetch(WORKING_KEY, expires_in: DOWN_FOR) { answers? }
+  end
+
+  def self.answers?
+    finder.suggest(PROBE, session: nil)
+    true
+  rescue Unavailable
+    false
+  end
+
+  def self.down! = Rails.cache.write(WORKING_KEY, false, expires_in: DOWN_FOR)
+
   def self.build
     key = ENV["GOOGLE_MAPS_API_KEY"].presence
     key && Google.new(api_key: key)
@@ -51,6 +74,9 @@ module Places
     return [] if typed.length < MIN_LETTERS
 
     finder.suggest(typed, session: clean_session(session))
+  rescue Unavailable
+    down!
+    raise
   end
 
   # Saves the place a person picked, with its address and position from Google, and returns it.
@@ -95,9 +121,12 @@ module Places
     place.update!(address: details.address, latitude: details.latitude, longitude: details.longitude,
                   position_fetched_at: now)
     place
+  rescue Unavailable
+    down!
+    raise
   rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
     # Two people picked the same new place at the same moment: the other one saved it.
     Place.find_by!(google_place_id: google_place_id)
   end
-  private_class_method :clean_session, :fetch!
+  private_class_method :clean_session, :fetch!, :answers?, :down!
 end
