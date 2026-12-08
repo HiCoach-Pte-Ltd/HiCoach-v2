@@ -8,9 +8,10 @@ module Coach
   # - state: a LessonDetailLines.payment state (:open, :held, :charging, :charged, :unpaid,
   #   :not_charged).
   # - cents: the amount the line names; nil for a line that names the lesson's price or no amount.
-  # - note: a LessonDetailLines.payment_note kind, with at for the ones that name a time; or nil.
+  # - note: a LessonDetailLines.payment_note kind, with at for the ones that name a time and
+  #   note_cents for the ones that name an amount of their own; or nil.
   class LessonCardMoney
-    Money = Struct.new(:state, :cents, :note, :at, keyword_init: true)
+    Money = Struct.new(:state, :cents, :note, :at, :note_cents, keyword_init: true)
 
     # payment: Lessons::Payment.
     def initialize(lesson, payment, now:)
@@ -23,7 +24,7 @@ module Coach
       return unless Payments.on? && @payment.card_cents.positive?
 
       charged = records.find { _1.status == "charged" }
-      return Money.new(state: :charged, cents: charged.charged_cents) if charged
+      return charged_money(charged) if charged
 
       case @lesson.status
       when "confirmed" then before_the_end
@@ -37,6 +38,17 @@ module Coach
     private
 
     def records = @records ||= @lesson.card_payments.to_a
+
+    # Charged, with what the student's bank has done since if they disputed it (the latest dispute).
+    def charged_money(charged)
+      dispute = charged.card_disputes.max_by(&:opened_at)
+      note = if dispute.nil? then nil
+      elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
+      elsif dispute.coach_earnings.any? then :dispute_returned
+      elsif !dispute.over? then :dispute_asked
+      end
+      Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: dispute&.amount_cents)
+    end
 
     def held = records.find(&:held?)
 

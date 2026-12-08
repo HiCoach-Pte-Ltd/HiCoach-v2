@@ -10,6 +10,7 @@ module Payments
       @count = 0
       @intents = {}
       @consents = {}
+      @disputes = {}
       @disabled = []
       @released = []
       @captured = []
@@ -65,6 +66,17 @@ module Payments
     def consent_becomes(id, status, customer_id: "cus_test")
       @consents[id] = Consent.new(id: id, status: status, customer_id: customer_id, next_triggered_by: "merchant",
                                   payment_method_id: nil, brand: "visa", last4: "4242", expiry_month: 12, expiry_year: 2030)
+    end
+
+    # A dispute at Airwallex: opened by the student's bank, then moved on by it or by HiCoach.
+    def dispute_becomes(id, intent_id:, stage:, status:, amount_cents:, currency: CURRENCY, reason: "FRAUDULENT", respond_by: nil)
+      @disputes[id] = Dispute.new(id: id, intent_id: intent_id, stage: stage, status: status, amount_cents: amount_cents,
+                                  currency: currency, reason: reason, respond_by: respond_by)
+    end
+
+    def dispute(id)
+      check!
+      @disputes.fetch(id) { raise Unavailable, "no such dispute" }
     end
 
     def create_payment(customer_id:, amount_cents:, order_id:)

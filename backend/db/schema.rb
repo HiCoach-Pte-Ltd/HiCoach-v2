@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -69,6 +69,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
     t.index ["waived_by_id"], name: "index_cancellations_on_waived_by_id"
   end
 
+  create_table "card_disputes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "card_payment_id", null: false
+    t.string "airwallex_id", null: false
+    t.string "stage", null: false
+    t.string "status", null: false
+    t.integer "amount_cents", null: false
+    t.string "reason"
+    t.datetime "respond_by"
+    t.datetime "opened_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
+    t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
+  end
+
   create_table "card_payments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "lesson_id", null: false
     t.uuid "payer_id", null: false
@@ -118,6 +133,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
     t.datetime "earned_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "card_dispute_id"
+    t.index ["card_dispute_id"], name: "index_coach_earnings_on_card_dispute_id"
     t.index ["coach_profile_id", "earned_at"], name: "index_coach_earnings_on_coach_profile_id_and_earned_at"
     t.index ["coach_profile_id"], name: "index_coach_earnings_on_coach_profile_id"
     t.index ["lesson_id"], name: "index_coach_earnings_on_lesson_id"
@@ -700,6 +717,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
     t.string "status", default: "requested", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "reduced_cents", default: 0, null: false
     t.index ["coach_profile_id"], name: "index_withdrawals_on_coach_profile_id"
   end
 
@@ -711,6 +729,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
   add_foreign_key "cancellations", "student_holidays"
   add_foreign_key "cancellations", "users", column: "cancelled_by_id"
   add_foreign_key "cancellations", "users", column: "waived_by_id"
+  add_foreign_key "card_disputes", "card_payments"
   add_foreign_key "card_payments", "lessons"
   add_foreign_key "card_payments", "payment_cards"
   add_foreign_key "card_payments", "users", column: "payer_id"
@@ -718,6 +737,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
   add_foreign_key "chat_openings", "users", column: "staff_id"
   add_foreign_key "chat_reports", "conversations"
   add_foreign_key "chat_reports", "users", column: "reporter_id"
+  add_foreign_key "coach_earnings", "card_disputes"
   add_foreign_key "coach_earnings", "coach_profiles"
   add_foreign_key "coach_earnings", "lessons"
   add_foreign_key "coach_earnings", "withdrawals"

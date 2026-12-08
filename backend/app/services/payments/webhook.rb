@@ -9,6 +9,8 @@ module Payments
   # - payment_intent.*: the hold it is about is brought in line (Payments::Sync).
   # - payment_consent.disabled: the saved card can no longer be charged, so it stops being the
   #   login's card and they are asked for a card again when they next book.
+  # - payment_dispute.*: a student disputed a charge with their bank; it is recorded and the
+  #   coach's wallet follows it (Payments::Chargeback).
   #
   # Anything else is ignored.
   class Webhook
@@ -35,6 +37,7 @@ module Payments
       name = event["name"].to_s
       if name.start_with?("payment_intent.") then payment_changed(id)
       elsif name == "payment_consent.disabled" then card_stopped(id)
+      elsif name.start_with?("payment_dispute.") then Chargeback.new(id, now: @now).call if id.present?
       end
       nil
     end

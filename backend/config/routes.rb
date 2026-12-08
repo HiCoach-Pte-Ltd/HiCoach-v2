@@ -129,6 +129,7 @@ Rails.application.routes.draw do
       end
       resources :chat_openings, only: :index
       resources :unpaid_lessons, only: :index
+      resources :disputes, only: :index
     end
   end
 

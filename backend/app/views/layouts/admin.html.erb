@@ -24,6 +24,9 @@
           <% owed = UnpaidCharge.owing.count %>
           <%= link_to(owed.zero? ? "Unpaid" : "Unpaid (#{owed})", admin_unpaid_lessons_path,
                       class: ("is-current" if controller_name == "unpaid_lessons")) %>
+          <% disputed = CardDispute.needing_answer.count %>
+          <%= link_to(disputed.zero? ? "Disputes" : "Disputes (#{disputed})", admin_disputes_path,
+                      class: ("is-current" if controller_name == "disputes")) %>
           <%= link_to "Staff", admin_staff_index_path, class: ("is-current" if controller_name == "staff") %>
         </nav>
         <%= form_with url: admin_sign_in_path, method: :delete, class: "admin-signout" do %>

@@ -11,6 +11,7 @@
     "line": "Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec."
   },
   "on_the_way": null,
+  "owed_line": null,
   "notice": "Bank accounts come in a later update: on this test site no money is sent.",
   "withdrawals": [
     {

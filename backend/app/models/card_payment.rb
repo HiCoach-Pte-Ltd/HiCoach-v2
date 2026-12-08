@@ -14,6 +14,7 @@ class CardPayment < ApplicationRecord
   belongs_to :lesson
   belongs_to :payer, class_name: "User"
   belongs_to :payment_card
+  has_many :card_disputes, dependent: :destroy
 
   validates :status, inclusion: { in: STATUSES }
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }

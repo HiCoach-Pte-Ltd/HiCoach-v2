@@ -154,6 +154,33 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
     end
   end
 
+  test "a disputed charge: asked about, taken back, lost, or given back" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      hold(booked)
+      payment = Payments::Charge.new(booked, now: ended_at).call
+      booked.update!(status: "completed")
+      later = t("2026-12-20 09:00")
+      disputed = lambda do |stage, status|
+        fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: later).call
+        money(booked, at: later)
+      end
+
+      assert_equal [ "S$80 charged to Sarah's card",
+                     "Sarah's bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet." ],
+                   disputed.call("RFI", "REQUIRES_RESPONSE")
+      assert_equal [ "S$80 charged to Sarah's card",
+                     "Sarah disputed this payment and the bank took it back. S$80 is off your wallet, and goes back if the dispute is won." ],
+                   disputed.call("CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal "Sarah disputed this payment and the bank gave it back. S$80 is back in your wallet.",
+                   disputed.call("CHARGEBACK", "WON").last
+      assert_equal "Sarah disputed this payment and the bank took it back. S$80 is off your wallet.",
+                   disputed.call("PRE_ARBITRATION", "LOST").last
+    end
+  end
+
   test "a cancellation that isn't charged, and a lesson paid by credit alone" do
     give_card(sarah)
     freed = lesson

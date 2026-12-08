@@ -10,12 +10,14 @@ class Wallet {
     required this.pending,
     required this.withdraw,
     required this.onTheWay,
+    this.owedLine,
     required this.notice,
     required this.withdrawals,
     required this.earnings,
   });
 
-  /// What a withdrawal can take. Can be below zero once chargebacks exist.
+  /// What a withdrawal can take. Below zero after a chargeback the wallet
+  /// couldn't cover; [owedLine] then says so.
   final int availableCents;
   final int pendingCents;
 
@@ -25,6 +27,10 @@ class Wallet {
 
   /// Withdrawals asked for and not paid yet, as one amount.
   final MoneyOnTheWay? onTheWay;
+
+  /// What a disputed payment left the coach owing, ready-made by the backend
+  /// ("You owe S$80 for a disputed payment. ..."); null when nothing is owed.
+  final String? owedLine;
 
   /// A line the API wants shown, such as that no money is sent on the test
   /// site.
@@ -46,6 +52,10 @@ class Wallet {
       pending: jsonList(json, 'pending', PendingDay.fromJson),
       withdraw: WithdrawOffer.fromJson(jsonMap(json, 'withdraw')),
       onTheWay: onTheWay == null ? null : MoneyOnTheWay.fromJson(onTheWay),
+      // Newer than the rest: a backend from before it sends none.
+      owedLine: json.containsKey('owed_line')
+          ? jsonOptString(json, 'owed_line')
+          : null,
       notice: jsonOptString(json, 'notice'),
       withdrawals: jsonList(json, 'withdrawals', WalletWithdrawal.fromJson),
       earnings: jsonList(json, 'earnings', WalletEarning.fromJson),

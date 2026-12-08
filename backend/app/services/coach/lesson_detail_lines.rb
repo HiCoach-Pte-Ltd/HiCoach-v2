@@ -53,8 +53,8 @@ module Coach
 
     # The sentence under the payment line while payments are on, when there is more to say than the
     # line does (LessonCardMoney's note). at: the day the hold is placed, or the time it must be
-    # placed by.
-    def self.payment_note(kind, payer:, at: nil)
+    # placed by. cents: the amount a dispute is about.
+    def self.payment_note(kind, payer:, at: nil, cents: nil)
       case kind
       when nil then nil
       when :hold_later then "The card is held from #{Copy.day(at)}, 6 days before the lesson."
@@ -69,6 +69,11 @@ module Coach
         "#{payer}'s bank wanted #{payer} to approve the payment. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :hold_failed then "The lesson was cancelled because #{payer}'s card couldn't be held."
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
+      when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
+      when :dispute_taken
+        "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet, and goes back if the dispute is won."
+      when :dispute_lost then "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet."
+      when :dispute_returned then "#{payer} disputed this payment and the bank gave it back. #{Copy.money(cents)} is back in your wallet."
       else raise ArgumentError, "unknown payment note #{kind.inspect}"
       end
     end
