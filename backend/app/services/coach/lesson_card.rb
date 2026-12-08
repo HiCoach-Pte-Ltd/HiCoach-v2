@@ -3,16 +3,18 @@ module Coach
   # Times are ISO 8601 Singapore time, e.g. "2026-12-12T09:00:00+08:00".
   class LessonCard
     # previous_note: the private note from the student's previous lesson (a PreviousNotes::Note),
-    # shown when the lesson has none of its own.
-    def self.call(lesson, previous_note: nil)
-      new(lesson, previous_note: previous_note).call
+    # shown when the lesson has none of its own. rain: what the card says about rain (Rain::Cards).
+    def self.call(lesson, previous_note: nil, rain: nil)
+      new(lesson, previous_note: previous_note, rain: rain).call
     end
 
     # The cards of a list of lessons, as Home and Schedule show them: each with the student's
-    # previous private note when it shows one, read for the whole list in one query.
+    # previous private note when it shows one, read for the whole list in one query, and with the
+    # chance of rain for a lesson within 24 hours.
     def self.for_list(lessons, now:)
       previous = PreviousNotes.private_for(lessons, now: now)
-      lessons.map { call(_1, previous_note: previous[_1.id]) }
+      rain = Rain::Cards.for(lessons, now: now)
+      lessons.map { call(_1, previous_note: previous[_1.id], rain: rain[_1.id]) }
     end
 
     # A series request has no lesson yet: this is the card for the lesson it would start with,
@@ -28,7 +30,7 @@ module Coach
 
     # The one place the shape is written down, so a lesson and a series occurrence cannot drift apart.
     def self.card(id:, starts_at:, ends_at:, learner:, payer:, location_name:, private_note:,
-                  status:, late_cancellation:, series:, reschedule:, private_note_from: nil)
+                  status:, late_cancellation:, series:, reschedule:, private_note_from: nil, rain: nil)
       {
         id: id,
         starts_at: iso(starts_at),
@@ -43,6 +45,9 @@ module Coach
         private_note_from: private_note_from,
         status: status,
         late_cancellation: late_cancellation,
+        # The chance of rain and the rain check (Rain::Cards), or nil: no picked place, more than 24
+        # hours ahead, or nothing known.
+        rain: rain,
         series: series,
         reschedule: reschedule
       }
@@ -52,9 +57,10 @@ module Coach
       time.in_time_zone.iso8601
     end
 
-    def initialize(lesson, previous_note: nil)
+    def initialize(lesson, previous_note: nil, rain: nil)
       @lesson = lesson
       @previous_note = previous_note
+      @rain = rain
     end
 
     def call
@@ -64,7 +70,7 @@ module Coach
                       private_note: @lesson.coach_private_note.presence || @previous_note&.text,
                       private_note_from: @previous_note && Copy.day(@previous_note.from),
                       status: @lesson.status, late_cancellation: late_cancellation?, series: series,
-                      reschedule: reschedule)
+                      reschedule: reschedule, rain: @rain)
     end
 
     private

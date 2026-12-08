@@ -13,7 +13,8 @@ module Coach
 
     def call
       {
-        lesson: LessonCard.call(@lesson, previous_note: previous_notes.private_note),
+        lesson: LessonCard.call(@lesson, previous_note: previous_notes.private_note,
+                                         rain: Rain::Cards.for([ @lesson ], now: @now)[@lesson.id]),
         title: LessonDetailLines.title(@lesson),
         sport_name: @lesson.sport.name,
         court_booker: @lesson.court_booker,

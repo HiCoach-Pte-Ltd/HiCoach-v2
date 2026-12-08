@@ -179,8 +179,8 @@ with the bucket's name, as in step 3, and run **Actions → Staging → Run work
 ### 6. The OpenWeather key (for the chance of rain on lesson cards)
 
 Lesson cards will show the chance of rain as a percentage from OpenWeather's free plan (spec, "Coach
-Home, lesson cards and earnings data, 8 Dec 2026"). The backend needs a key to ask OpenWeather. Nothing
-reads the key until that feature is built, so this step can be done at any time before then.
+Home, lesson cards and earnings data, 8 Dec 2026"). The backend needs a key to ask OpenWeather. The test
+backend reads it as `OPENWEATHER_API_KEY`; without it, lesson cards show no percentage.
 
 Get the key:
 

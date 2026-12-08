@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000010) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -477,6 +477,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000010) do
     t.index ["sport_id"], name: "index_price_changes_on_sport_id"
   end
 
+  create_table "rain_forecasts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "place_id", null: false
+    t.jsonb "blocks", default: [], null: false
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["place_id"], name: "index_rain_forecasts_on_place_id", unique: true
+  end
+
   create_table "recurring_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "sport_id", null: false
@@ -646,6 +655,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000010) do
     t.index ["google_uid"], name: "index_users_on_google_uid", unique: true
   end
 
+  create_table "weather_feeds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_weather_feeds_on_name", unique: true
+  end
+
   create_table "weather_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "lesson_id", null: false
     t.uuid "reported_by_id", null: false
@@ -753,6 +771,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000010) do
   add_foreign_key "penalty_points", "lessons"
   add_foreign_key "price_changes", "coach_profiles"
   add_foreign_key "price_changes", "sports"
+  add_foreign_key "rain_forecasts", "places"
   add_foreign_key "recurring_series", "coach_profiles"
   add_foreign_key "recurring_series", "learners"
   add_foreign_key "recurring_series", "places"

@@ -22,6 +22,10 @@ Rails.application.configure do
   config.consider_all_requests_local = true
   config.cache_store = :null_store
 
+  # Jobs asked for with perform_later are only listed, never run, so no test starts work in another
+  # thread (a lesson card asks RefreshRainJob to run when its forecast has fallen behind).
+  config.active_job.queue_adapter = :test
+
   # Render exception templates for rescuable exceptions and raise for other exceptions.
   config.action_dispatch.show_exceptions = :rescuable
 
