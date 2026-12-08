@@ -178,8 +178,9 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal %w[open open open open], statuses(series), "the review changes nothing"
 
     done = Holidays::Set.new(coach, starts_on: Date.new(2026, 12, 29), ends_on: Date.new(2026, 12, 31), now: now).call[:done]
-    assert_equal [ "2 classes cancelled",
-                   [ "Beginners' clinic on Wed 30 Dec and Year-end clinic on Thu 31 Dec are cancelled. "                      "Their students have been told, and nobody is charged." ] ], done.values_at(:title, :lines)
+    # The sample week's own lesson on Thu 31 Dec is in the dates too.
+    assert_equal [ "1 lesson and 2 classes cancelled",
+                   "Beginners' clinic on Wed 30 Dec and Year-end clinic on Thu 31 Dec are cancelled. "                    "Their students have been told, and nobody is charged." ], [ done[:title], done[:lines].last ]
     assert_equal %w[open open cancelled open], statuses(series)
     assert_equal [ "holiday", "holiday" ], [ series.group_classes.find_by!(starts_at: t("2026-12-30 08:00")), empty.reload ].map(&:cancelled_reason)
     told = Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data
