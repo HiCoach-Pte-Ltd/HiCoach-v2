@@ -122,7 +122,8 @@ module Coach
     end
 
     def latest_request
-      @latest_request ||= @lesson.reschedule_requests.max_by(&:created_at)
+      # A request the student took back isn't shown: it is as if it was never sent.
+      @latest_request ||= @lesson.reschedule_requests.reject { _1.status == "withdrawn" }.max_by(&:created_at)
     end
 
     def reschedule
@@ -179,7 +180,7 @@ module Coach
     end
 
     # What the cancel sheet offers while the lesson can be cancelled: the reasons for this lesson only
-    # and, for a lesson of a running series, for this and all later lessons (in the sheet's order). A
+    # and, for a lesson of a running series, for this and all future lessons (in the sheet's order). A
     # lesson link the student has not accepted is withdrawn with no reason (withdraw: true).
     def cancel
       return unless cancellable?

@@ -2,7 +2,8 @@ class RescheduleRequest < ApplicationRecord
   # this_lesson; until: this and the series' later lessons up to until_on, then back to the usual
   # time; all_later: this and every later lesson of the series.
   SCOPES = %w[this_lesson until all_later].freeze
-  STATUSES = %w[waiting accepted declined lapsed].freeze
+  # withdrawn: the student took their own request back before the coach answered (Reschedules::TakeBack).
+  STATUSES = %w[waiting accepted declined lapsed withdrawn].freeze
 
   belongs_to :lesson
   belongs_to :requested_by, class_name: "User"

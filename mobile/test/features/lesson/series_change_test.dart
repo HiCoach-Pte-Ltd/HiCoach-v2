@@ -21,7 +21,7 @@ ResponseBody periodOptions(RequestOptions _) =>
 ResponseBody allLaterOptions(RequestOptions _) {
   final body = example('coach_series_change_options');
   body['scope'] = 'all_later';
-  body['scope_line'] = 'This and all later lessons.';
+  body['scope_line'] = 'This and all future lessons.';
   for (final day in body['days'] as List) {
     for (final s in (day as Map)['slots'] as List) {
       if ((s as Map)['state'] == 'free') {
@@ -359,53 +359,59 @@ void main() {
     expect(find.text('Pick another time'), findsOneWidget);
   });
 
-  testPhone('"This and all later lessons" shows "From Sat 12 Dec, every Sun at '
-      '9:00 am."', (t) async {
-    final app = await openSeriesPicker(
-      t,
-      label: 'This and all later lessons',
-      optionsReply: allLaterOptions,
-      proposeReply: sentReply,
-    );
-    expect(find.text('Until which lesson?'), findsNothing);
-    expect(
-      find.textContaining('This and all later lessons.', findRichText: true),
-      findsOneWidget,
-    );
-    await t.tap(find.text('9:00 am'));
-    await t.pumpAndSettle();
-    expect(
-      find.textContaining(
-        'From Sat 12 Dec, every Sun at 9:00 am.',
-        findRichText: true,
-      ),
-      findsOneWidget,
-    );
-    final q = app
-        .requestsTo('GET', '/api/v1/coach/lessons/$lessonId/reschedule_options')
-        .single
-        .queryParameters;
-    expect(q['scope'], 'all_later');
-    expect(q.containsKey('until_on'), isFalse);
-    await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
-    await t.pumpAndSettle();
-    expect(
-      app
+  testPhone(
+    '"This and all future lessons" shows "From Sat 12 Dec, every Sun at '
+    '9:00 am."',
+    (t) async {
+      final app = await openSeriesPicker(
+        t,
+        label: 'This and all future lessons',
+        optionsReply: allLaterOptions,
+        proposeReply: sentReply,
+      );
+      expect(find.text('Until which lesson?'), findsNothing);
+      expect(
+        find.textContaining('This and all future lessons.', findRichText: true),
+        findsOneWidget,
+      );
+      await t.tap(find.text('9:00 am'));
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining(
+          'From Sat 12 Dec, every Sun at 9:00 am.',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      final q = app
           .requestsTo(
-            'POST',
-            '/api/v1/coach/lessons/$lessonId/reschedule_requests',
+            'GET',
+            '/api/v1/coach/lessons/$lessonId/reschedule_options',
           )
           .single
-          .data,
-      {
-        'starts_at': '2026-12-13T09:00:00+08:00',
-        'scope': 'all_later',
-        'weeks': [
-          {'date': '2026-12-19', 'choice': 'skip'},
-        ],
-      },
-    );
-  });
+          .queryParameters;
+      expect(q['scope'], 'all_later');
+      expect(q.containsKey('until_on'), isFalse);
+      await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+      await t.pumpAndSettle();
+      expect(
+        app
+            .requestsTo(
+              'POST',
+              '/api/v1/coach/lessons/$lessonId/reschedule_requests',
+            )
+            .single
+            .data,
+        {
+          'starts_at': '2026-12-13T09:00:00+08:00',
+          'scope': 'all_later',
+          'weeks': [
+            {'date': '2026-12-19', 'choice': 'skip'},
+          ],
+        },
+      );
+    },
+  );
 
   testPhone('button disabled while sending', (t) async {
     final gate = Completer<void>();

@@ -1,7 +1,7 @@
 require "test_helper"
 
 module Reschedules
-  # Changing a series for a period ("From this lesson until…") or for good ("This and all later lessons").
+  # Changing a series for a period ("From this lesson until…") or for good ("This and all future lessons").
   class SeriesChangeTest < ActiveSupport::TestCase
     def now = t("2026-12-12 08:45")
     def coach = coach_profiles(:daniel)

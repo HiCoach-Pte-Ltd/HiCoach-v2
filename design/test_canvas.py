@@ -816,7 +816,7 @@ class CopyTests(unittest.TestCase):
         self.assertEqual(len(dialog), 1)
         buttons = [n.all_text() for n in dialog[0].descendants() if n.tag in ("button", "a")]
         self.assertIn("This lesson only", buttons)
-        self.assertIn("This and all later lessons", buttons)
+        self.assertIn("This and all future lessons", buttons)
         self.assertTrue([n for n in root.descendants() if "hc-sheet-scrim" in n.classes()])
 
     def test_requests_agree_everywhere(self):

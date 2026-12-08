@@ -34,7 +34,7 @@ Map<String, dynamic> weeklyExample() {
     ..['repeats_line'] = 'Every Wednesday'
     ..['cancel_choices'] = [
       {'scope': 'this_class', 'label': 'Just this class (Wed 16 Dec)'},
-      {'scope': 'all_later', 'label': 'This and all later classes'},
+      {'scope': 'all_later', 'label': 'This and all future classes'},
     ];
   return j;
 }
@@ -623,7 +623,7 @@ void main() {
         },
         {
           'scope': 'all_later',
-          'label': 'This and all later classes',
+          'label': 'This and all future classes',
           'reasons': [other],
         },
       ];
@@ -638,10 +638,10 @@ void main() {
         Routes.groupClass(classId),
       );
       await tapText(t, 'Cancel class');
-      await tapText(t, 'This and all later classes');
+      await tapText(t, 'This and all future classes');
       expect(find.text('Why are you cancelling?'), findsOneWidget);
       expect(
-        find.text("Beginners' clinic · This and all later classes"),
+        find.text("Beginners' clinic · This and all future classes"),
         findsOneWidget,
       );
       expect(app.requestsTo('POST', '$classesPath/$classId/cancel'), isEmpty);
@@ -658,7 +658,7 @@ void main() {
     testPhone('a week of a weekly class asks which classes to cancel', (
       t,
     ) async {
-      const said = 'This class and all later ones are cancelled.';
+      const said = 'This class and all future ones are cancelled.';
       final app = await open(
         t,
         classApp(
@@ -674,7 +674,7 @@ void main() {
       expect(find.text("Beginners' clinic, every Wednesday"), findsOneWidget);
       expect(find.text('Just this class (Wed 16 Dec)'), findsOneWidget);
 
-      await tapText(t, 'This and all later classes');
+      await tapText(t, 'This and all future classes');
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
         'scope': 'all_later',
       });

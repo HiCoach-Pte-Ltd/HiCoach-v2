@@ -55,7 +55,7 @@ module Lessons
       assert_equal %w[confirmed confirmed], [ lessons(:chloe_today), lessons(:chloe_jan_2) ].map { _1.reload.status }
     end
 
-    test "this and all later lessons ends the series; a lesson inside its window is still charged" do
+    test "this and all future lessons ends the series; a lesson inside its window is still charged" do
       cancelled = cancel(:chloe_today, by: :lisa, scope: "all_later")
       assert_equal [ lessons(:chloe_today), lessons(:chloe_dec_19), lessons(:chloe_jan_2) ], cancelled
       assert_equal "cancelled", chloe.reload.status

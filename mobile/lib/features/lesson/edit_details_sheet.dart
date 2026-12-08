@@ -168,7 +168,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 ),
               ),
               Text(
-                all ? 'This and all later lessons.' : 'This lesson only.',
+                all ? 'This and all future lessons.' : 'This lesson only.',
                 style: HiCoachText.label.copyWith(color: c.grey),
               ),
               HcTextField(
