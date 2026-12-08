@@ -10,6 +10,14 @@
 #     schedule: at 5am every day
 
 development:
+  card_charges:
+    class: CardChargesJob
+    queue: default
+    schedule: every 5 minutes
+  card_holds:
+    class: CardHoldsJob
+    queue: default
+    schedule: every 5 minutes
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default
@@ -40,6 +48,14 @@ development:
     schedule: every minute
 
 production:
+  card_charges:
+    class: CardChargesJob
+    queue: default
+    schedule: every 5 minutes
+  card_holds:
+    class: CardHoldsJob
+    queue: default
+    schedule: every 5 minutes
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default
