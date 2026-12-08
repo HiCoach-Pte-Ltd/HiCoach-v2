@@ -10,6 +10,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../places/place_field.dart';
 import 'settings_controller.dart';
 import 'settings_models.dart';
 
@@ -211,7 +212,10 @@ class _TierBoxes {
 
 class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
   final _tiers = <_TierBoxes>[];
-  final _start = TextEditingController();
+
+  /// Where the trips start: searched and picked like a lesson's place, so it
+  /// has a map position to measure distances from.
+  late final PlaceFieldController _start;
   bool _whenNoTrip = false;
   bool _sending = false;
   String? _error;
@@ -220,9 +224,13 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
   void initState() {
     super.initState();
     final s = ref.read(settingsProvider).value;
+    _start = PlaceFieldController(
+      name: s?.tripsStartFrom ?? '',
+      placeId: s?.tripsStartPlaceId,
+      address: s?.tripsStartAddress,
+    );
     if (s != null) {
       _tiers.addAll(s.surchargeTiers.map(_TierBoxes.new));
-      _start.text = s.tripsStartFrom ?? '';
       _whenNoTrip = s.surchargeWhenNoTrip;
     }
     if (_tiers.isEmpty) _tiers.add(_TierBoxes());
@@ -285,7 +293,8 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
     try {
       await ref.read(settingsProvider.notifier).change({
         'surcharge_tiers': [for (final t in tiers) t.toBody()],
-        'trips_start_from': _start.text.trim(),
+        'trips_start_from': _start.name,
+        'trips_start_place_id': ?_start.placeId,
         'surcharge_when_no_trip': _whenNoTrip,
       });
       if (!mounted) return;
@@ -383,13 +392,12 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
                   label: const Text('Add a distance'),
                 ),
               ),
-            HcTextField(
+            HcPlaceField(
               key: const ValueKey('surcharge-start'),
               label: 'Where your trips start (an address or postal code)',
               controller: _start,
-              enabled: !_sending,
-              maxLength: 120,
-              textCapitalization: TextCapitalization.words,
+              withDetail: false,
+              withRecent: false,
             ),
             SwitchListTile(
               key: const ValueKey('surcharge-no-trip'),

@@ -866,7 +866,7 @@ The key:
 
 Picking a place:
 
-- Wherever a place is typed today, it is searched instead (Recommended): the "New lesson" form, "Edit details" on a lesson, the group class form, the lesson link page when the coach left the place to the student, and "Where your trips start" in the coach's settings.
+- Wherever a place is typed today, it is searched instead (Recommended): the "New lesson" form, "Edit details" on a lesson, the group class form, the lesson link page when the coach left the place to the student, and "Where your trips start" in the coach's settings. "Where your trips start" was built on 9 Dec 2026 (Recommended details): like a lesson's place it must be picked from the suggestions while place search works, because distances are measured from its position; a start typed before this was built keeps its words until the coach changes it; the box there has no "Court or meeting point" line and does not offer the coach's last lesson places. The lesson link page for students is still to do.
 - How the search works (Recommended):
   - Before anything is typed, the box lists the last 5 places the coach used, so a coach who teaches at the same courts never searches.
   - From the third letter, Google's suggestions show under the box, each with its name and address: "Kallang Tennis Centre · 52 Stadium Rd". A postal code works too.
