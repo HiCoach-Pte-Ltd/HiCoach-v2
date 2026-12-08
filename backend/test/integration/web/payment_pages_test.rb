@@ -81,7 +81,8 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         get pay_path(lesson)
         assert_response :ok
         [ "Approve your payment", "Daniel Reyes", "Tue 15 Dec, 10:00 am", "S$80", "held on your card, not taken",
-          "Approve it by", "Approve with your bank", "This test site only takes test" ].each do |text|
+          "Approve it by", "Approve with your bank", "Only cards issued in Singapore are taken.",
+          "This test site only takes test" ].each do |text|
           assert_includes response.body, text
         end
 
@@ -112,6 +113,57 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
       at("2026-12-12 08:50") { CardHoldsJob.perform_now }
       assert_equal "confirmed", lesson.reload.status
       assert_equal %w[held released], lesson.card_payments.pluck(:status).sort
+    end
+  end
+
+  # Airwallex's form lets a student type any card. Only one issued in Singapore is taken.
+  test "approving with a card issued outside Singapore is refused, and the money is let go at once" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent = start(lesson)
+        fake.approve(intent, issuer_country: "US")
+        post pay_path(lesson), params: { intent_id: intent }, as: :json
+        assert_response :unprocessable_entity
+        assert_equal "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.", response.parsed_body["error"]
+        refused = lesson.card_payments.sole
+        assert_equal [ "failed", "card_not_singapore" ], [ refused.status, refused.failure_code ]
+        assert_equal [ intent ], fake.released
+        assert_empty fake.held
+
+        # They can try again with a Singapore card.
+        again = start(lesson)
+        fake.approve(again)
+        post pay_path(lesson), params: { intent_id: again }, as: :json
+        assert_response :ok
+        assert_equal %w[failed held], lesson.card_payments.pluck(:status).sort
+      end
+    end
+  end
+
+  test "a hold approved on the saved card stands when Airwallex doesn't say where the card is from" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent = start(lesson)
+        # A card typed into the form, of unknown country: not the saved card, so not taken.
+        fake.approve(intent, issuer_country: nil)
+        post pay_path(lesson), params: { intent_id: intent }, as: :json
+        assert_response :unprocessable_entity
+        assert_equal "card_not_singapore", lesson.card_payments.sole.failure_code
+      end
+
+      # The hold HiCoach asked the saved card for, which the bank then approved.
+      fake.needs_action = true
+      waiting = at("2026-12-12 08:50") { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      assert_equal "needs_action", waiting.status
+      fake.intent_becomes(waiting.intent_id, "REQUIRES_CAPTURE")
+      at("2026-12-12 08:51") { Payments::Sync.new(waiting, now: Time.current).call }
+      assert_equal "held", waiting.reload.status
     end
   end
 
