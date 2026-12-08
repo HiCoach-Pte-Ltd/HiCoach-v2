@@ -1,0 +1,26 @@
+<% content_for :title, "Chat log" %>
+<h1 class="admin-title">Chat log</h1>
+<p class="admin-hint">
+  <% if @chat %>
+    Every time staff opened the chat between <%= @chat.coach_profile.user.name %> and <%= @chat.person.name %>.
+    <%= link_to "Show every chat", admin_chat_openings_path %>
+  <% else %>
+    Every time staff opened a chat, newest first.
+  <% end %>
+</p>
+<% if @openings.empty? %>
+  <p class="admin-empty">Nobody has opened a chat yet.</p>
+<% else %>
+  <table class="admin-table">
+    <thead><tr><th>When</th><th>Staff</th><th>Chat</th></tr></thead>
+    <tbody>
+      <% @openings.each do |opening| %>
+        <tr>
+          <td><%= sg_time(opening.opened_at) %></td>
+          <td><%= opening.staff.name %> <span class="admin-muted"><%= opening.staff.email %></span></td>
+          <td><%= link_to admin_chat_path(opening.conversation), class: "admin-row-link" do %><%= render "admin/chats/people", chat: opening.conversation %><% end %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

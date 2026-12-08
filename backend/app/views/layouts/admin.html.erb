@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+  <head>
+    <title><%= [content_for(:title), "HiCoach admin"].compact.join(" · ") %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="same-origin">
+    <%= csrf_meta_tags %>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <%= stylesheet_link_tag "brand", "admin" %>
+  </head>
+
+  <body class="admin">
+    <header class="admin-bar">
+      <span class="admin-logo" aria-label="HiCoach admin">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>
+        <span class="admin-wordmark">HiCoach</span>
+        <span class="admin-tag">Admin</span>
+      </span>
+      <% if current_staff %>
+        <nav class="admin-nav" aria-label="Admin">
+          <%= link_to "Chats", admin_chats_path, class: ("is-current" if controller_name.in?(%w[chats chat_messages])) %>
+          <%= link_to "Chat log", admin_chat_openings_path, class: ("is-current" if controller_name == "chat_openings") %>
+          <%= link_to "Staff", admin_staff_index_path, class: ("is-current" if controller_name == "staff") %>
+        </nav>
+        <%= form_with url: admin_sign_in_path, method: :delete, class: "admin-signout" do %>
+          <span><%= current_staff.email %></span>
+          <button type="submit" class="admin-link-button">Sign out</button>
+        <% end %>
+      <% end %>
+    </header>
+
+    <main class="admin-main">
+      <% if notice %><p class="admin-flash" role="status"><%= notice %></p><% end %>
+      <% if alert %><p class="admin-flash admin-flash-error" role="alert"><%= alert %></p><% end %>
+      <%= yield %>
+    </main>
+  </body>
+</html>
