@@ -10,7 +10,11 @@ class GroupClass < ApplicationRecord
   # How many students a class can take.
   CAPACITIES = (2..30)
   # open: can be joined until it starts. taken: another booking took its time before anyone joined.
+  # cancelled: it isn't happening, for one of CANCEL_REASONS.
   STATUSES = %w[open taken cancelled].freeze
+  # coach: the coach cancelled it. holiday: the coach set a holiday over it. too_few: fewer students
+  # than it needs were in it at 8 pm the night before (GroupClasses::MinimumCheck).
+  CANCEL_REASONS = %w[coach holiday too_few].freeze
 
   belongs_to :coach_profile
   belongs_to :sport
@@ -30,9 +34,13 @@ class GroupClass < ApplicationRecord
   validates :capacity, inclusion: { in: CAPACITIES }
   validates :min_students, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validates :status, inclusion: { in: STATUSES }
+  validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
   validate :minimum_fits, :ends_after_it_starts
 
   def weekly? = group_class_series_id.present?
+
+  # Open and not started: it can still be joined, left or cancelled.
+  def to_come?(now) = status == "open" && starts_at > now
 
   # The code in the link students join through: the series' for a week of a weekly class.
   def shared_code = weekly? ? group_class_series.display_code : display_code

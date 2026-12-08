@@ -2,14 +2,20 @@ module GroupClasses
   # What a class's link page (hicoach.app/g/CODE) shows, and to whom (spec, "Group classes", answers
   # of 8 Dec 2026). States:
   #   open       there is space and it hasn't started: the class and its prices; sign in, then join
-  #   joined     this account has a place: who it is for, and the form again while there is space
+  #   joined     this account has a place: who it is for, the form again while there is space, and
+  #              a way to cancel each place until the class starts
   #   full       every place is taken
   #   started    it has started (or ended) and this account isn't in it
   #   taken      another booking took the time before anyone joined: the coach's booking page
-  #   cancelled  the coach cancelled it
+  #   cancelled  the coach cancelled it, the coach's holiday did, or too few students had joined
+  #              by 8 pm the night before
   # A weekly class's link (spec, "Weekly classes") shows its next class to come: the student joins
   # the class as a whole, with a place every week, so the page says when it runs each week and the
   # prices and the minimum are said per week.
+  #
+  # Cancelling a place (spec, "Leaving and cancelling a class", 8 Dec 2026): a pop-up asks first. For
+  # a weekly class it asks whether to cancel just this class or the entire series. A student in a
+  # weekly class who cancelled this week's place still shows as joined: they have the later weeks.
   # Every sentence is written here; the view shows it as given.
   class Page
     # How many children's names the join form asks for at once.
@@ -48,7 +54,7 @@ module GroupClasses
         full: "This class is full",
         started: "This class has started",
         taken: "This time has been taken",
-        cancelled: "#{coach_first_name} cancelled this class"
+        cancelled: @group_class.cancelled_reason == "too_few" ? "This class isn't going ahead" : "#{coach_first_name} cancelled this class"
       }.fetch(state)
     end
 
@@ -56,13 +62,34 @@ module GroupClasses
     def intro
       {
         joined: "#{coach_first_name} has been told. #{my_names.to_sentence} #{my_names.one? ? 'is' : 'are'} in " \
-                "#{@group_class.shown_title} #{joined_when}.",
+                "#{@group_class.shown_title} #{joined_when}.#{" #{away_line}" if away_line}",
         full: "Every place has been taken. Ask #{coach_first_name} if another class is coming up.",
         started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
-        cancelled: "Ask #{coach_first_name} if another class is coming up."
+        cancelled: cancelled_intro
       }[state]
+    end
+
+    # One of this account's learners in the class, and what cancelling their place asks.
+    #   question  "Cancel your place in this class?", or for a weekly class "Do you want to cancel
+    #             just this class, or the entire series?"
+    #   choices   [[scope, button]]: this_class and, for a weekly class, every_week
+    MyLearner = Data.define(:id, :name, :button, :question, :note, :choices)
+
+    # The learners this account can cancel a place for, its own first: empty once the class has
+    # started or isn't open.
+    def my_learners
+      return [] unless self.class.open?(@group_class, @now)
+
+      learners = (my_places.map(&:learner) + my_members.map(&:learner)).uniq
+      in_class = my_places.map(&:learner_id)
+      learners.map { my_learner(_1, in_this_class: in_class.include?(_1.id)) }
+    end
+
+    # Under the choices in the pop-up, until payments are built.
+    def leave_line
+      "You aren't charged for cancelling. #{coach_first_name} is told."
     end
 
     def details? = %i[open joined full].include?(state)
@@ -122,16 +149,59 @@ module GroupClasses
     def spaces_left = @group_class.capacity - @joined
 
     # Ticked to start with, unless the account's own learner is already in.
-    def myself_ticked? = my_places.none? { _1.learner.user_id == @user&.id }
+    def myself_ticked? = (my_places + my_members).none? { _1.learner.user_id == @user&.id }
 
     def child_fields = [ spaces_left, CHILD_FIELDS ].min
 
     def join_button = state == :joined ? "Add to the class" : "Join the class"
 
-    # The learners this account has a place for.
-    def my_names = my_places.map { _1.learner.name }
+    # The learners this account has a place for: in this class, or in a weekly class's other weeks.
+    def my_names = (my_places.map(&:learner) + my_members.map(&:learner)).uniq.map(&:name)
 
     private
+
+    def my_learner(learner, in_this_class:)
+      own = learner.user_id == @user.id
+      whose = own ? "your" : "#{Copy.first_name(learner.name)}'s"
+      day = Copy.day(@group_class.starts_at)
+      question, note, choices =
+        if @series.nil?
+          [ "Cancel #{whose} place in this class?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
+        elsif in_this_class
+          [ "Do you want to cancel just this class, or the entire series?",
+            "Just this class is #{day}. The entire series is every #{@series.weekday_name} from then on.",
+            [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ]
+        else
+          [ "Cancel the entire series?", "#{own ? 'You have' : "#{Copy.first_name(learner.name)} has"} already cancelled #{day}.",
+            [ [ "every_week", "Yes, cancel the entire series" ] ] ]
+        end
+      MyLearner.new(id: learner.id, name: learner.name, button: "Cancel #{whose} place", question: question, note: note, choices: choices)
+    end
+
+    # For a weekly class: who has cancelled this week's class but keeps the later weeks. "Chloe has
+    # cancelled Wed 16 Dec and keeps the weeks after it."
+    def away_line
+      return unless @series
+
+      in_class = my_places.map(&:learner_id)
+      away = my_members.map(&:learner).reject { in_class.include?(_1.id) }.map(&:name)
+      return if away.empty?
+
+      "#{away.to_sentence} #{away.one? ? 'has' : 'have'} cancelled #{Copy.day(@group_class.starts_at)} and " \
+        "#{away.one? ? 'keeps' : 'keep'} the weeks after it."
+    end
+
+    def cancelled_intro
+      ask = "Ask #{coach_first_name} if another class is coming up."
+      case @group_class.cancelled_reason
+      when "too_few"
+        minimum = @group_class.min_students
+        missing = minimum > 1 ? "Fewer than #{minimum} students had joined" : "Nobody had joined"
+        "#{missing} by #{Details::MINIMUM_CHECK} the night before, so it was cancelled. Nobody is charged. #{ask}"
+      when "holiday" then "#{coach_first_name} is away then. Nobody is charged. #{ask}"
+      else "Nobody is charged. #{ask}"
+      end
+    end
 
     # "When: Wed 16 Dec, 8:00 am"; for a weekly class "When: Every Wednesday, 8:00 am", "Next class:
     # Wed 16 Dec", and "Until: Wed 31 Mar 2027" when it has an end date.
@@ -153,7 +223,7 @@ module GroupClasses
     def find_state
       return :taken if @group_class.status == "taken"
       return :cancelled if @group_class.status == "cancelled"
-      return :joined if my_places.any?
+      return :joined if my_places.any? || my_members.any?
       return :started unless @group_class.starts_at > @now
 
       spaces_left.positive? ? :open : :full
@@ -165,6 +235,15 @@ module GroupClasses
 
       @my_places ||= @group_class.places.confirmed.where(payer: @user).includes(:learner)
                                  .sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
+    end
+
+    # The account's members of a weekly class, its own first: they have a place every week, whether
+    # or not they are in this week's class.
+    def my_members
+      return [] unless @user && @series
+
+      @my_members ||= @series.members.confirmed.where(payer: @user).includes(:learner)
+                             .sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
     end
 
     def rates

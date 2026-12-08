@@ -12,7 +12,8 @@ module Holidays
   # bookings and students' requests to move a lesson into the dates are declined (no point), the coach's own
   # proposals into them lapse; and each payer affected is told once (Notify
   # coach_holiday). A waiting series request is left: its weeks in the holiday are skipped when it is
-  # accepted (Series::Extend).
+  # accepted (Series::Extend). Every group class in the dates that hasn't started is cancelled, and
+  # its students are told (GroupClasses::Close, reason holiday; nobody is charged).
   class Set
     def initialize(coach_profile, starts_on:, ends_on:, now:)
       @coach = coach_profile
@@ -48,6 +49,7 @@ module Holidays
       preview.lapsed_proposals.each { _1.update!(status: "lapsed", updated_at: now) }
       preview.items.each { skip_or_cancel(_1, holiday, now) }
       preview.unclaimed_links.each { LessonLinks::Withdraw.call(_1, now: now) }
+      GroupClasses::Close.call(preview.classes, reason: "holiday", now: now)
     end
 
     # A series week goes through SkipWeek, which cancels its lesson and gives its point; a lesson with

@@ -49,6 +49,13 @@ module Coach
       "This holiday is #{length}. Is that right?"
     end
 
+    # What the holiday does to a group class in its dates, by how many students are in it.
+    def self.group_class(joined)
+      return "Cancelled. Nobody has joined yet." if joined.zero?
+
+      "Cancelled. #{joined == 1 ? 'Its student is' : "Its #{joined} students are"} told, and nobody is charged."
+    end
+
     # "2 requests in these dates are declined: James Wu and Priya Lim."; nil for none.
     def self.requests(names)
       return if names.empty?

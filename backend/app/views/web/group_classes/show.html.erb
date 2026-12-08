@@ -15,6 +15,9 @@
     <p class="web-eyebrow web-eyebrow-done">Booked</p>
   <% end %>
   <h1 class="web-title"><%= @page.title %></h1>
+  <% if flash[:left_notice] %>
+    <p class="web-notice" role="status"><%= flash[:left_notice] %> <%= @page.coach_first_name %> has been told.</p>
+  <% end %>
   <% if @page.intro %>
     <p class="web-intro"><%= @page.intro %></p>
   <% end %>
@@ -75,6 +78,32 @@
     <% else %>
       <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.path %>
     <% end %>
+  <% end %>
+
+  <% if state == :joined && @page.my_learners.any? %>
+    <%# Cancelling a place: the button opens a pop-up that asks first (HTML popover, no script). %>
+    <div class="web-leave">
+      <% if flash[:join_error] && !@page.can_join? %>
+        <p class="web-error" role="alert"><%= flash[:join_error] %></p>
+      <% end %>
+      <% @page.my_learners.each do |learner| %>
+        <button type="button" class="web-link-button" popovertarget="leave-<%= learner.id %>"><%= learner.button %></button>
+        <div id="leave-<%= learner.id %>" popover class="web-popover" aria-label="<%= learner.button %>">
+          <p class="web-popover-title"><%= learner.question %></p>
+          <% if learner.note %>
+            <p class="web-intro"><%= learner.note %></p>
+          <% end %>
+          <%= form_with url: "/g/#{@group_class.shared_code}/leave", method: :post, class: "web-form" do %>
+            <%= hidden_field_tag :learner_id, learner.id, id: nil %>
+            <% learner.choices.each_with_index do |(scope, label), i| %>
+              <button type="submit" name="scope" value="<%= scope %>" class="web-button <%= "web-button-secondary" unless i.zero? %>"><%= label %></button>
+            <% end %>
+          <% end %>
+          <button type="button" class="web-link-button web-popover-close" popovertarget="leave-<%= learner.id %>" popovertargetaction="hide">Keep the place</button>
+          <p class="web-hint web-center"><%= @page.leave_line %></p>
+        </div>
+      <% end %>
+    </div>
   <% end %>
 
   <% if state == :taken %>

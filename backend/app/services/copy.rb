@@ -62,6 +62,9 @@ module Copy
     "class_text" => "Keep the title to 60 characters, the place to 120, the description to 600 and the prerequisite to 300.",
     # Joining a group class on its link page
     "class_closed" => "This class can't be joined any more.",
+    "class_started" => "This class has started or been cancelled, so it can't be changed now.",
+    "class_no_place" => "You don't have a place in this class.",
+    "class_scope" => "Choose just this class, or every week.",
     "class_full" => "There aren't enough places left for everyone you added.",
     "class_who" => "Tick yourself, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",

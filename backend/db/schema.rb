@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000060) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -187,6 +187,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000060) do
     t.string "status", default: "confirmed", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "cancelled_at"
     t.index ["group_class_series_id", "learner_id"], name: "index_group_class_members_on_series_and_learner", unique: true
     t.index ["group_class_series_id"], name: "index_group_class_members_on_group_class_series_id"
     t.index ["learner_id"], name: "index_group_class_members_on_learner_id"
@@ -200,6 +201,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000060) do
     t.string "status", default: "confirmed", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "cancelled_at"
     t.index ["group_class_id", "learner_id"], name: "index_group_class_places_on_group_class_id_and_learner_id", unique: true
     t.index ["group_class_id"], name: "index_group_class_places_on_group_class_id"
     t.index ["learner_id"], name: "index_group_class_places_on_learner_id"
@@ -248,6 +250,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000060) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "group_class_series_id"
+    t.string "cancelled_reason"
+    t.datetime "cancelled_at"
     t.index ["coach_profile_id", "starts_at"], name: "index_group_classes_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_group_classes_on_coach_profile_id"
     t.index ["code"], name: "index_group_classes_on_code", unique: true

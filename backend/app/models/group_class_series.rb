@@ -7,8 +7,9 @@
 class GroupClassSeries < ApplicationRecord
   include LinkCode
 
-  # active: running. ended: its end date has passed.
-  STATUSES = %w[active ended].freeze
+  # active: running. ended: its end date has passed. cancelled: the coach cancelled every class of
+  # it still to come (GroupClasses::Cancel).
+  STATUSES = %w[active ended cancelled].freeze
 
   belongs_to :coach_profile
   belongs_to :sport

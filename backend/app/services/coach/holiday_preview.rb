@@ -8,6 +8,10 @@ module Coach
   #             at all is in them: one that runs past midnight into the first day too (spec, 7 Dec 2026)
   #   warning   a sentence with the holiday's length when it is longer than one month, in case the
   #             dates were a slip; there is no maximum length
+  #   classes   every group class in the dates that hasn't started (a one-off class, or a week of a
+  #             weekly class that is made), which would be cancelled: the holiday comes first (spec,
+  #             "Leaving and cancelling a class", 8 Dec 2026). A weekly class's later weeks in the
+  #             dates are never made
   #   requests  the waiting bookings in the dates, which are declined (no point); a series request is
   #             not declined: only its weeks in the holiday are skipped, when it is accepted
   #   students  each payer's row (named for the learner when a parent pays) and when lessons resume
@@ -40,6 +44,7 @@ module Coach
         set_at: @now.in_time_zone.iso8601,
         warning: HolidayLines.long_warning(@starts_on, @ends_on),
         lessons: items.map { lesson_entry(_1) },
+        classes: class_entries,
         requests: { count: declined_requests.size, line: HolidayLines.requests(declined_requests.map { learner_of(_1).name }) },
         students: student_rows.map { { name: name(_1), line: line(_1) } },
         what_happens: what_happens,
@@ -49,6 +54,11 @@ module Coach
     # What is planned, in order; each needs call (or validate!) to have run first.
     def items
       @items ||= (lesson_items + week_items).sort_by { [ _1.starts_at, _1.learner.name ] }
+    end
+
+    # The group classes in the dates that would be cancelled, earliest first.
+    def classes
+      @classes ||= in_dates(GroupClass.where(coach_profile: @coach, status: "open")).includes(:sport).order(:starts_at, :id).to_a
     end
 
     # Lesson links no one has claimed in the dates: withdrawn with the holiday, with no one to tell, so
@@ -161,6 +171,12 @@ module Coach
                    usual_starts_at: week.usual_starts_at)
         end
       end
+    end
+
+    # Each class as its Schedule card, with what happens to it.
+    def class_entries
+      joined = GroupClasses::Card.joined_counts(classes)
+      classes.map { GroupClasses::Card.call(_1, joined[_1.id]).merge(outcome: HolidayLines.group_class(joined[_1.id])) }
     end
 
     def lesson_entry(item)
