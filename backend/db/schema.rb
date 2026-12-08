@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -67,6 +67,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
     t.index ["lesson_id"], name: "index_cancellations_on_lesson_id", unique: true
     t.index ["student_holiday_id"], name: "index_cancellations_on_student_holiday_id"
     t.index ["waived_by_id"], name: "index_cancellations_on_waived_by_id"
+  end
+
+  create_table "chat_openings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "staff_id", null: false
+    t.uuid "conversation_id", null: false
+    t.datetime "opened_at", null: false
+    t.index ["conversation_id"], name: "index_chat_openings_on_conversation_id"
+    t.index ["opened_at"], name: "index_chat_openings_on_opened_at"
+    t.index ["staff_id"], name: "index_chat_openings_on_staff_id"
   end
 
   create_table "chat_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -524,6 +533,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
     t.index "lower((name)::text)", name: "index_sports_on_lower_name", unique: true
   end
 
+  create_table "staff_members", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "email", null: false
+    t.uuid "user_id"
+    t.uuid "added_by_id"
+    t.datetime "removed_at"
+    t.uuid "removed_by_id"
+    t.datetime "last_signed_in_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["added_by_id"], name: "index_staff_members_on_added_by_id"
+    t.index ["email"], name: "index_staff_members_on_active_email", unique: true, where: "(removed_at IS NULL)"
+    t.index ["removed_by_id"], name: "index_staff_members_on_removed_by_id"
+    t.index ["user_id"], name: "index_staff_members_on_user_id"
+  end
+
   create_table "student_holidays", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "learner_id", null: false
     t.date "starts_on", null: false
@@ -601,6 +625,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
   add_foreign_key "cancellations", "student_holidays"
   add_foreign_key "cancellations", "users", column: "cancelled_by_id"
   add_foreign_key "cancellations", "users", column: "waived_by_id"
+  add_foreign_key "chat_openings", "conversations"
+  add_foreign_key "chat_openings", "users", column: "staff_id"
   add_foreign_key "chat_reports", "conversations"
   add_foreign_key "chat_reports", "users", column: "reporter_id"
   add_foreign_key "coach_earnings", "coach_profiles"
@@ -667,6 +693,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000070) do
   add_foreign_key "series_weeks", "coach_holidays"
   add_foreign_key "series_weeks", "lessons"
   add_foreign_key "series_weeks", "recurring_series"
+  add_foreign_key "staff_members", "users"
+  add_foreign_key "staff_members", "users", column: "added_by_id"
+  add_foreign_key "staff_members", "users", column: "removed_by_id"
   add_foreign_key "student_holidays", "coach_profiles"
   add_foreign_key "student_holidays", "learners"
   add_foreign_key "student_holidays", "users", column: "set_by_id"
