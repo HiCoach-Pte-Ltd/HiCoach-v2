@@ -8,6 +8,7 @@ class Notification < ApplicationRecord
     coach_holiday_removed coach_holiday_changed link_confirmed link_taken class_joined class_taken
     class_left class_cancelled class_too_few
     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings lesson_hold_failed lesson_unpaid
+    lesson_cancelled_by_student series_cancelled_by_student
   ].freeze
   CHANNELS = %w[in_app push email].freeze
 

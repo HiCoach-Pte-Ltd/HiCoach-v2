@@ -1,0 +1,120 @@
+module Student
+  # The page that asks before a student cancels, hicoach.app/home/lessons/<id>/cancel (spec,
+  # "Student side, 8 Dec 2026", and the wording of the plan review, 7 Dec 2026): what cancelling
+  # costs, for this lesson or for this and all later lessons. Every sentence is written here; the
+  # view shows it as given.
+  class CancelPage
+    Line = Data.define(:when_line, :cost_line, :charged)
+
+    attr_reader :lesson, :scope
+
+    # scope: this_lesson or all_later; nil while a lesson of a weekly series hasn't picked one.
+    def initialize(lesson, scope:, now:)
+      @lesson = lesson
+      @scope = scope.presence
+      @scope = "this_lesson" if @scope.nil? && !series?
+      @now = now
+    end
+
+    def coach_first_name = Copy.first_name(@lesson.coach_profile.user.name)
+    def lesson_path = "/home/lessons/#{@lesson.id}"
+    def cancel_path = "#{lesson_path}/cancel"
+
+    def series? = Lessons::CancelByStudent.series?(@lesson)
+
+    # A lesson of a weekly series first picks what to cancel.
+    def ask_scope? = @scope.nil?
+
+    def scope_question = "Do you want to cancel just this lesson, or this and all later lessons?"
+
+    # [scope, label] for the two buttons.
+    def scope_choices
+      [ [ "this_lesson", "Just this lesson" ], [ "all_later", "This and all later lessons" ] ]
+    end
+
+    def all_later? = @scope == "all_later"
+
+    # "Cancel Sat 19 Dec, 11:00 am?" or "Cancel every lesson from Sat 19 Dec?"
+    def question
+      all_later? ? "Cancel every lesson from #{Copy.day(@lesson.starts_at)}?" : "Cancel #{Copy.day_time(@lesson.starts_at)}?"
+    end
+
+    # The sentences under the question.
+    def intro_lines
+      return [ cost_line(@lesson), free_until_line ].compact unless all_later?
+
+      [ "Your #{weekly_time} lessons with #{coach_first_name} stop, and #{coach_first_name} can give the time to someone else." ]
+    end
+
+    # For this and all later lessons: each lesson with what it costs.
+    def lines
+      return [] unless all_later?
+
+      lessons.map { Line.new(when_line: Copy.day_time(_1.starts_at), cost_line: cost_line(_1), charged: charged?(_1)) }
+    end
+
+    def note_label = "Tell #{coach_first_name} why (optional)"
+    def note_max = Lessons::CancelByStudent::NOTE_MAX_LENGTH
+
+    def button = all_later? && lessons.size > 1 ? "Cancel these #{lessons.size} lessons" : "Cancel lesson"
+    def keep_label = all_later? ? "Keep the lessons" : "Keep the lesson"
+
+    # What the lesson's page says once it is done.
+    def self.done_notice(lessons, coach_first_name)
+      done = lessons.size == 1 ? "The lesson is cancelled." : "#{lessons.size} lessons are cancelled, and the weekly lesson has stopped."
+      "#{done} #{coach_first_name} has been told."
+    end
+
+    private
+
+    def lessons
+      @lessons ||= Lessons::CancelByStudent.lessons_for(@lesson, scope: @scope, now: @now)
+    end
+
+    def decision(lesson)
+      Cancellations::Rules.decide(lesson: lesson, kind: Lessons::CancelByStudent::KIND, now: @now)
+    end
+
+    def charged?(lesson) = decision(lesson).charged
+
+    # "Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit."
+    def cost_line(lesson)
+      return "Nothing is charged." unless charged?(lesson)
+
+      "#{late_clause(lesson)}, so #{pay_clause(lesson)}."
+    end
+
+    def late_clause(lesson)
+      if lesson.cancellation_night_before_minute
+        "It's after #{CancellationWindow.clock(lesson.cancellation_night_before_minute)} the night before the lesson"
+      else
+        hours = lesson.cancellation_window_hours
+        "It's less than #{hours} #{'hour'.pluralize(hours)} before the lesson"
+      end
+    end
+
+    # What a late cancellation takes: the card, the credit reserved for the lesson, or both.
+    def pay_clause(lesson)
+      payment = Lessons::Payment.new(lesson, now: @now)
+      credit = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
+      card = Copy.money(payment.card_cents) if payment.card_cents.positive?
+      if credit && card then "your #{credit} for the lesson is used and you pay #{card}"
+      elsif credit then "your #{credit} for the lesson is used and doesn't come back"
+      else "you pay #{card} and get no credit"
+      end
+    end
+
+    # Only for a lesson that is still free to cancel.
+    def free_until_line
+      return if charged?(@lesson) || Cancellations::Rules.free?(@lesson)
+
+      "Free to cancel until #{Copy.day_time(@lesson.cancellation_window_closes_at)}."
+    end
+
+    # "Saturday 11:00 am"
+    def weekly_time
+      series = @lesson.recurring_series
+      "#{Copy.weekday_plural(series.weekday).delete_suffix('s')} #{Copy.time(Time.zone.today.in_time_zone + series.start_minute.minutes)}"
+    end
+  end
+end

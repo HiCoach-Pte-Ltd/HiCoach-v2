@@ -200,3 +200,19 @@ p.web-label { margin: 0; }
 .web-coach-card .web-coach { margin-bottom: var(--space-3); }
 .web-coach-actions { display: flex; gap: var(--space-3); }
 .web-coach-actions .web-button { margin-top: 0; flex: 1; text-align: center; }
+
+/* Cancelling a lesson (web/home/cancel): the link on the lesson's page, then a page that asks first. */
+.web-lesson-changes { margin: var(--space-5) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.web-danger-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--danger); }
+.web-cancel-lines { list-style: none; margin: var(--space-4) 0; padding: 0; border-top: 1px solid var(--line); }
+.web-cancel-lines li { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+.web-cancel-lines p { margin: 0; }
+.web-cancel-when { font-weight: 600; }
+.web-cancel-cost { font-size: 14px; color: var(--grey); }
+.web-cancel-cost-charged { color: var(--danger); }
+.web-field textarea {
+  width: 100%; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md);
+  font: inherit; background: var(--paper); resize: vertical;
+}
+.web-field textarea:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
+.web-keep { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: var(--space-2); font-size: 14px; font-weight: 600; }
