@@ -1,0 +1,49 @@
+<% content_for :title, "Disputes" %>
+<h1 class="admin-title">Disputes</h1>
+<p class="admin-hint">Card charges a student has disputed with their bank. Answer each one in Airwallex's web app
+  before its date, with the lesson's evidence: the booking, the chat and any reports. While the bank has the money it
+  is off the coach's wallet, and it goes back if the dispute is won or dropped.</p>
+
+<% if @open.empty? %>
+  <p class="admin-hint">No open disputes.</p>
+<% else %>
+  <table class="admin-table">
+    <thead><tr><th>Lesson</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Answer by</th><th>Airwallex's id</th></tr></thead>
+    <tbody>
+      <% @open.each do |dispute| %>
+        <% payment = dispute.card_payment %>
+        <tr>
+          <td><%= sg_time(payment.lesson.starts_at) %></td>
+          <td><%= payment.payer.name %><br><%= payment.payer.email %></td>
+          <td><%= payment.lesson.learner.name %></td>
+          <td><%= payment.lesson.coach_profile.user.name %></td>
+          <td><%= Copy.money(dispute.amount_cents) %><%= " (off the coach's wallet)" if dispute.money_taken? %></td>
+          <td><%= dispute.reason.to_s.tr("_", " ").downcase.presence || "not given" %></td>
+          <td><%= dispute.standing %></td>
+          <td><%= dispute.respond_by ? sg_time(dispute.respond_by) : "" %></td>
+          <td><%= dispute.airwallex_id %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>
+
+<% if @over.any? %>
+  <h2 class="admin-subtitle">Over</h2>
+  <table class="admin-table admin-table-quiet">
+    <thead><tr><th>Lesson</th><th>Paid by</th><th>Coach</th><th>Disputed</th><th>How it ended</th><th>Airwallex's id</th></tr></thead>
+    <tbody>
+      <% @over.each do |dispute| %>
+        <% payment = dispute.card_payment %>
+        <tr>
+          <td><%= sg_time(payment.lesson.starts_at) %></td>
+          <td><%= payment.payer.name %></td>
+          <td><%= payment.lesson.coach_profile.user.name %></td>
+          <td><%= Copy.money(dispute.amount_cents) %><%= " (off the coach's wallet)" if dispute.money_taken? %></td>
+          <td><%= dispute.standing %></td>
+          <td><%= dispute.airwallex_id %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

@@ -79,7 +79,12 @@ the plan review, 7 Dec 2026" (Money).
   withdrawing (`Coach::Wallet`, `Coach::Withdraw`) and the Wallet tab in the app. Still to come:
   the earning from each real charge (with B) and the bank account.
 - **D, chargebacks:** Airwallex's dispute messages; the amount comes off the coach's wallet, which
-  can go below zero and then pauses withdrawals; the evidence kept for each lesson.
+  can go below zero and then pauses withdrawals; the evidence kept for each lesson. Built on 9 Dec
+  2026 (`CardDispute`, `Payments::Chargeback`, `payment_dispute.*` in `Payments::Webhook`): the
+  disputed amount is an earning below zero while the bank has the money and goes back when the
+  dispute is won or dropped; a withdrawal not yet paid is reduced first; the coach is told and sees
+  it in the wallet and on the lesson's screen; staff see a "Disputes" page in the admin panel.
+  Still to come: gathering a lesson's evidence into one file for staff.
 - **E, Apple Pay and Google Pay** on the card page, once HiCoach's web address is registered with
   Airwallex and Apple.
 - **With the admin panel (slice 13):** Joshua approves the Sunday list and the transfers are sent

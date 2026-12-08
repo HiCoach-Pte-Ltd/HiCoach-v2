@@ -6,6 +6,9 @@ module Coach
   #   until 48 hours after that lesson's end time, the contest window.
   # - Available: everything else, less what has been withdrawn. Upfront package money has no lesson
   #   and is available at once. A withdrawal takes all of it.
+  # - A chargeback (spec, "Chargebacks") is an earning below zero that counts at once, and so does
+  #   the amount coming back. Available can then be below zero: nothing can be withdrawn, and the
+  #   next earnings make it up.
   #
   # A withdrawal asked for by Saturday 11:59 pm Singapore time is paid that Sunday.
   class Wallet
@@ -17,14 +20,15 @@ module Coach
     NOTICE = "Bank accounts come in a later update: on this test site no money is sent.".freeze
 
     def self.available_earnings(coach, now)
-      coach.coach_earnings.left_joins(:lesson).where("lessons.id IS NULL OR lessons.ends_at <= ?", now - CONTEST_HOURS.hours)
+      coach.coach_earnings.left_joins(:lesson)
+           .where("lessons.id IS NULL OR lessons.ends_at <= ? OR coach_earnings.card_dispute_id IS NOT NULL", now - CONTEST_HOURS.hours)
     end
 
     def self.pending_earnings(coach, now)
-      coach.coach_earnings.joins(:lesson).where("lessons.ends_at > ?", now - CONTEST_HOURS.hours)
+      coach.coach_earnings.joins(:lesson).where(card_dispute_id: nil).where("lessons.ends_at > ?", now - CONTEST_HOURS.hours)
     end
 
-    # Can be below zero once chargebacks exist; then nothing can be withdrawn.
+    # Below zero after a chargeback the wallet couldn't cover; then nothing can be withdrawn.
     def self.available_cents(coach, now)
       available_earnings(coach, now).sum("coach_earnings.amount_cents") - coach.withdrawals.sum(:amount_cents)
     end
@@ -49,6 +53,7 @@ module Coach
         pending: pending_lines(pending),
         withdraw: withdraw(available),
         on_the_way: on_the_way,
+        owed_line: owed_line(available),
         notice: NOTICE,
         withdrawals: withdrawals,
         earnings: earnings
@@ -77,6 +82,13 @@ module Coach
         line: "Withdraw by #{Copy.day_time(by)} to be paid on #{Copy.day(on + 1)}." }
     end
 
+    # What a chargeback left the coach owing, when the wallet is below zero; else nil.
+    def owed_line(available)
+      return nil unless available.negative?
+
+      "You owe #{Copy.money(-available)} for a disputed payment. It comes off your next earnings, and you can withdraw again once it's cleared."
+    end
+
     # Withdrawals asked for and not paid yet, as one amount; nil when there are none.
     def on_the_way
       waiting = @coach.withdrawals.where(status: "requested").to_a
@@ -93,15 +105,20 @@ module Coach
         paid = withdrawal.status == "paid"
         { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
           requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
-          line: "#{paid ? 'Paid on' : 'To be paid on'} #{Copy.day(withdrawal.paid_on)}" }
+          line: "#{paid ? 'Paid on' : 'To be paid on'} #{Copy.day(withdrawal.paid_on)}#{reduced(withdrawal)}" }
       end
+    end
+
+    # ", less S$80 for a disputed payment" for a withdrawal a chargeback was recovered from.
+    def reduced(withdrawal)
+      ", less #{Copy.money(withdrawal.reduced_cents)} for a disputed payment" if withdrawal.reduced_cents.positive?
     end
 
     # The latest earnings, newest first; available_on is set while one is still pending.
     def earnings
       limit = @now - CONTEST_HOURS.hours
       @coach.coach_earnings.includes(lesson: :learner).order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
-        pending = earning.lesson && earning.lesson.ends_at > limit
+        pending = earning.lesson && earning.card_dispute_id.nil? && earning.lesson.ends_at > limit
         { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
           earned_at: earning.earned_at.in_time_zone.iso8601, available_on: (available_on(earning).iso8601 if pending) }
       end
@@ -113,6 +130,8 @@ module Coach
       when "lesson_charge" then name ? "Lesson with #{name}" : "Lesson"
       when "cancellation_charge" then name ? "Cancelled lesson, #{name}" : "Cancelled lesson"
       when "package_credit_used" then name ? "Lesson with #{name}, from a package" : "Lesson from a package"
+      when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
+      when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       else "Package paid upfront"
       end
     end

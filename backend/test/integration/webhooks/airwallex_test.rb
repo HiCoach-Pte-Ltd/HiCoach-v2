@@ -38,6 +38,27 @@ class AirwallexWebhookTest < ActionDispatch::IntegrationTest
     assert_equal 404, deliver(event("payment_intent.cancelled", "int_1"))
   end
 
+  test "a dispute is recorded and comes off the coach's wallet" do
+    give_card(sarah)
+    with_payments do |fake|
+      lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-08 10:00"), ends_at: t("2026-12-08 11:00"))
+      Payments::PlaceHold.new(lesson, now: t("2026-12-05 10:00")).call
+      payment = Payments::Charge.new(lesson, now: t("2026-12-08 11:02")).call
+      lesson.update!(status: "completed")
+      fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+
+      assert_equal 200, deliver(event("payment_dispute.requires_response", "dst_1"))
+      assert_equal 200, deliver(event("payment_dispute.requires_response", "dst_1"))
+      dispute = CardDispute.sole
+      assert_equal [ payment, "CHARGEBACK", 8000 ], [ dispute.card_payment, dispute.stage, dispute.amount_cents ]
+      assert_equal [ -8000 ], dispute.coach_earnings.pluck(:amount_cents)
+
+      # A dispute Airwallex can't be asked about just now is sent again.
+      fake.down = true
+      assert_equal 503, deliver(event("payment_dispute.won", "dst_1"))
+    end
+  end
+
   test "a message that isn't Airwallex's is refused and changes nothing" do
     give_card(sarah)
     with_payments do |fake|

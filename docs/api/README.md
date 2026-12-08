@@ -797,13 +797,14 @@ The Wallet tab (`Coach::Wallet`; spec, "Payouts and earnings"). Example (Sat 12 
 
 | Field | Meaning |
 | --- | --- |
-| `available_cents` | What a withdrawal can take: earnings after HiCoach's fee whose wait is over, less every withdrawal. Can be below zero once chargebacks exist |
+| `available_cents` | What a withdrawal can take: earnings after HiCoach's fee whose wait is over, less every withdrawal. Below zero after a chargeback the wallet couldn't cover (spec, "Chargebacks in the app") |
 | `pending_cents`, `pending` | Money from a lesson (a lesson charge, a charged cancellation, a package credit used) until 48 hours after that lesson's end time. `pending` has one entry for each day money becomes available: `amount_cents`, `available_on` (`YYYY-MM-DD`) and the `line` to show ("S$76.28 available from Mon 14 Dec"). Upfront package money is never pending |
 | `withdraw` | What withdrawing now would do: `amount_cents` (0 when there is nothing to take; the app then turns the button off), `withdraw_by` (the coming Saturday 11:59 pm Singapore time), `paid_on` (the Sunday after it) and a `line` |
 | `on_the_way` | `null`, or the withdrawals asked for and not paid yet as one amount: `amount_cents`, `paid_on`, `line` ("S$1,409.72 is to be paid on Sun 13 Dec.") |
+| `owed_line` | `null`, or what a disputed payment left the coach owing while `available_cents` is below zero: "You owe S$30 for a disputed payment. It comes off your next earnings, and you can withdraw again once it's cleared." |
 | `notice` | A line shown until coaches can add a bank account and payouts are sent: on the test site no money moves |
-| `withdrawals` | The latest 20, newest first: `id`, `amount_cents`, `status` (`requested` or `paid`), `requested_at`, `paid_on`, `line` ("To be paid on Sun 13 Dec", "Paid on Sun 6 Dec") |
-| `earnings` | The latest 30, newest first: `id`, `amount_cents` (after the fee), `title` ("Lesson with Alex Tan", "Cancelled lesson, James Wong", "Package paid upfront", "Lesson with Alex Tan, from a package"), `earned_at`, and `available_on` while it is still pending (else `null`) |
+| `withdrawals` | The latest 20, newest first: `id`, `amount_cents`, `status` (`requested` or `paid`), `requested_at`, `paid_on`, `line` ("To be paid on Sun 13 Dec", "Paid on Sun 6 Dec"; a withdrawal a chargeback was recovered from adds ", less S$80 for a disputed payment") |
+| `earnings` | The latest 30, newest first: `id`, `amount_cents` (after the fee), `title` ("Lesson with Alex Tan", "Cancelled lesson, James Wong", "Package paid upfront", "Lesson with Alex Tan, from a package"; for a chargeback "Disputed payment, Sarah Koh" with an amount below zero, and "Disputed payment returned, Sarah Koh"), `earned_at`, and `available_on` while it is still pending (else `null`) |
 
 ### POST /api/v1/coach/withdrawals
 

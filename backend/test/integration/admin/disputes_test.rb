@@ -1,0 +1,62 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# Disputes in the admin panel (spec, "Chargebacks in the app", 9 Dec 2026): how HiCoach's staff are
+# told that a student has disputed a card charge with their bank.
+class AdminDisputesTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+
+  def sarah = users(:sarah_koh)
+
+  # Sarah Koh's lesson on Tue 8 Dec, charged S$80, and the dispute of it.
+  def disputed(**attributes)
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-08 10:00"), ends_at: t("2026-12-08 11:00"))
+    payment = CardPayment.create!(lesson: lesson, payer: sarah, payment_card: give_card(sarah), status: "charged",
+                                  amount_cents: 8000, charged_cents: 8000, intent_id: "int_1")
+    CardDispute.create!({ card_payment: payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                          amount_cents: 8000, reason: "PRODUCT_NOT_RECEIVED", respond_by: t("2026-12-20 10:00"),
+                          opened_at: t("2026-12-12 08:45") }.merge(attributes))
+  end
+
+  test "signed out, the page asks to sign in" do
+    get admin_disputes_path
+    assert_redirected_to admin_sign_in_path
+  end
+
+  test "the page lists each dispute, the bar counts those needing an answer, and one that is over moves down" do
+    sign_in_staff
+    get admin_disputes_path
+    assert_response :ok
+    assert_includes response.body, "No open disputes."
+    assert_includes response.body, ">Disputes</a>"
+
+    dispute = disputed
+    get admin_disputes_path
+    assert_includes response.body, "Disputes (1)"
+    [ sarah.name, sarah.email, "Daniel Reyes", "S$80 (off the coach&#39;s wallet)", "product not received",
+      "Needs HiCoach&#39;s answer", "Tue 8 Dec 2026, 10:00 am", "Sun 20 Dec 2026, 10:00 am", "dst_1" ].each do |text|
+      assert_includes response.body, text
+    end
+    assert_not_includes response.body, "No open disputes."
+
+    dispute.update!(status: "CHALLENGED")
+    get admin_disputes_path
+    assert_includes response.body, "Answered, waiting for the bank"
+    assert_includes response.body, ">Disputes</a>"
+
+    dispute.update!(status: "WON")
+    get admin_disputes_path
+    assert_includes response.body, "No open disputes."
+    assert_includes response.body, "Won: the money is back"
+    assert_not_includes response.body, "(off the coach"
+  end
+
+  test "the bank only asking for information is worded as that, and takes nothing" do
+    sign_in_staff
+    disputed(stage: "RFI", reason: nil)
+    get admin_disputes_path
+    assert_includes response.body, "The bank is asking for information"
+    assert_includes response.body, "not given"
+    assert_not_includes response.body, "(off the coach"
+  end
+end
