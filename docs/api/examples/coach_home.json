@@ -63,6 +63,15 @@
     "booked_cents": 76280,
     "best_month_cents": 468984
   },
+  "students": {
+    "heading": "Top by earnings in December",
+    "top": [
+      { "name": "Alex Tan", "earned_cents": 30512 },
+      { "name": "Priya Lim", "earned_cents": 30512 },
+      { "name": "Chloe", "earned_cents": 22884 }
+    ],
+    "lines": []
+  },
   "requests_waiting": 4,
   "calendar_connected": true,
   "setup": {

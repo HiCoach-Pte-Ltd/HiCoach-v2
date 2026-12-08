@@ -36,6 +36,42 @@ void main() {
     ]);
   });
 
+  test('students is the card, or null when there is none to show', () {
+    final s = HomeSummary.fromJson(example()).students!;
+    expect(s.heading, 'Top by earnings in December');
+    expect(s.top.map((x) => x.name), ['Alex Tan', 'Priya Lim', 'Chloe']);
+    expect(s.top.map((x) => x.earnedCents), [30512, 30512, 22884]);
+    expect(s.lines, isEmpty);
+    final none = example()..['students'] = null;
+    expect(HomeSummary.fromJson(none).students, isNull);
+    // A server that doesn't send the card yet still loads.
+    final old = example()..remove('students');
+    expect(HomeSummary.fromJson(old).students, isNull);
+    final lines = example();
+    (lines['students'] as Map)['lines'] = [
+      "1 student hasn't booked in 30 days",
+    ];
+    expect(HomeSummary.fromJson(lines).students!.lines, [
+      "1 student hasn't booked in 30 days",
+    ]);
+  });
+
+  test('a students card the app cannot read is a FormatException', () {
+    final a = example();
+    (a['students'] as Map).remove('heading');
+    expect(() => HomeSummary.fromJson(a), throwsFormatException);
+    final b = example();
+    (b['students'] as Map)['top'] = [
+      {'name': 'Chloe', 'earned_cents': 76.28},
+    ];
+    expect(() => HomeSummary.fromJson(b), throwsFormatException);
+    final c = example();
+    (c['students'] as Map)['lines'] = [3];
+    expect(() => HomeSummary.fromJson(c), throwsFormatException);
+    final d = example()..['students'] = 'soon';
+    expect(() => HomeSummary.fromJson(d), throwsFormatException);
+  });
+
   test('next_lesson is a lesson card or null, and the key is required', () {
     final s = HomeSummary.fromJson(example());
     expect(s.nextLesson?.learnerName, 'Priya Lim');

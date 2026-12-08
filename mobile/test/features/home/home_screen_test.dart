@@ -6,6 +6,7 @@ import 'package:hi_coach/app/app.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/home/home_screen.dart';
+import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:material_ui/material_ui.dart'
     show
         Size,
@@ -103,6 +104,8 @@ void main() {
       'S\$1,601.88 of your best month, S\$4,689.84',
       'TODAY',
       'Invite',
+      'YOUR STUDENTS',
+      'Top by earnings in December',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
@@ -167,14 +170,78 @@ void main() {
     handle.dispose();
   });
 
+  testPhone('requests on Home are one closed row with the count', (t) async {
+    final handle = t.ensureSemantics();
+    final requests = readExample('coach_requests') as Map<String, dynamic>;
+    await appWith(home(), requests: requests).pump(t);
+    final row = find.byKey(const ValueKey('home-requests-row'));
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('home-requests-count')),
+        matching: find.text('4'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Requests waiting'), findsOneWidget);
+    expect(find.text('James Wu, Sarah Koh and 2 more'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        '4 requests waiting, James Wu, Sarah Koh and 2 more',
+      ),
+      findsOneWidget,
+    );
+    // Closed: no cards, nothing to answer yet, and it stays a 44px target.
+    expect(find.byType(RequestCardList), findsNothing);
+    expect(find.text('Decline'), findsNothing);
+    expect(find.text('See all 4 requests'), findsNothing);
+    expect(t.getSize(row).height, greaterThanOrEqualTo(44));
+    handle.dispose();
+  });
+
+  testPhone('the requests row opens and closes', (t) async {
+    final requests = readExample('coach_requests') as Map<String, dynamic>;
+    await appWith(home(), requests: requests).pump(t);
+    await t.tap(find.byKey(const ValueKey('home-requests-row')));
+    await t.pumpAndSettle();
+    expect(find.byType(RequestCardList), findsOneWidget);
+    expect(find.text('James Wu, Sarah Koh and 2 more'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('home-requests-row')));
+    await t.pumpAndSettle();
+    expect(find.byType(RequestCardList), findsNothing);
+    expect(find.text('James Wu, Sarah Koh and 2 more'), findsOneWidget);
+  });
+
+  testPhone('one request says who is waiting', (t) async {
+    final requests =
+        deepCopy(readExample('coach_requests')) as Map<String, dynamic>;
+    requests['requests'] = (requests['requests'] as List<Object?>)
+        .take(1)
+        .toList();
+    await appWith(home(), requests: requests).pump(t);
+    expect(find.text('Request waiting'), findsOneWidget);
+    expect(find.text('James Wu'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('home-requests-count')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testPhone('the oldest two requests show on Home, ready to answer', (t) async {
     final requests = readExample('coach_requests') as Map<String, dynamic>;
     final app = appWith(home(), requests: requests);
     await app.pump(t);
-    expect(find.text('4 REQUESTS WAITING'), findsOneWidget);
-    expect(find.text('James Wu'), findsOneWidget);
-    expect(find.text('Sarah Koh'), findsOneWidget);
-    expect(find.text('Alex Tan'), findsNothing); // the fourth, on Requests
+    await t.tap(find.byKey(const ValueKey('home-requests-row')));
+    await t.pumpAndSettle();
+    final cards = find.byType(RequestCardList);
+    Finder inCards(String text) =>
+        find.descendant(of: cards, matching: find.text(text));
+    expect(inCards('James Wu'), findsOneWidget);
+    expect(inCards('Sarah Koh'), findsOneWidget);
+    expect(inCards('Alex Tan'), findsNothing); // the fourth, on Requests
     expect(find.text('Decline'), findsNWidgets(2));
     expect(find.text('Accept every Wed'), findsOneWidget);
 
@@ -192,17 +259,26 @@ void main() {
   testPhone('See all requests opens Requests on Schedule', (t) async {
     final requests = readExample('coach_requests') as Map<String, dynamic>;
     await appWith(home(), requests: requests).pump(t);
+    await t.tap(find.byKey(const ValueKey('home-requests-row')));
+    await t.pumpAndSettle();
     await t.tap(find.text('See all 4 requests'));
     await t.pumpAndSettle();
-    expect(find.text('Alex Tan'), findsOneWidget);
-    expect(find.text('4 REQUESTS WAITING'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(RequestCardList),
+        matching: find.text('Alex Tan'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('home-requests-row')), findsNothing);
   });
 
   testPhone('no requests waiting shows no badge', (t) async {
     final app = appWith(home({'requests_waiting': 0}));
     await app.pump(t);
     expect(find.byKey(const ValueKey('hc-tab-badge')), findsNothing);
-    expect(find.textContaining('REQUEST'), findsNothing);
+    expect(find.byKey(const ValueKey('home-requests-row')), findsNothing);
+    expect(find.textContaining('equests waiting'), findsNothing);
     expect(app.requestsTo('GET', '/api/v1/coach/requests'), isEmpty);
   });
 
@@ -257,7 +333,13 @@ void main() {
     expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('Free today'), findsOneWidget);
     expect(find.text('Next lesson · Sun 13 Dec'), findsOneWidget);
-    expect(find.text('Priya Lim'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(HcLessonCard),
+        matching: find.text('Priya Lim'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('No lessons today'), findsNothing);
     expect(find.text('Fill your week'), findsNothing);
     expect(find.textContaining('0 lessons'), findsNothing);
@@ -396,6 +478,103 @@ void main() {
       await appWith(home({'month.earned_cents': null})).pump(t);
       expect(find.text('December to date'), findsNothing);
       expect(find.text('ON YOUR WAY'), findsNothing);
+    });
+  });
+
+  group('your students', () {
+    Map<String, Object?> card({
+      List<Object?>? top,
+      List<Object?> lines = const [],
+    }) => {
+      'heading': 'Top by earnings in December',
+      'top':
+          top ??
+          [
+            {'name': 'Alex Tan', 'earned_cents': 30512},
+            {'name': 'Priya Lim', 'earned_cents': 30512},
+            {'name': 'Chloe', 'earned_cents': 22884},
+          ],
+      'lines': lines,
+    };
+
+    double fill(WidgetTester t, int rank) => t
+        .widget<FractionallySizedBox>(
+          find.byKey(ValueKey('student-bar-fill-$rank')),
+        )
+        .widthFactor!;
+
+    testPhone('the top three are ranked bars with each amount', (t) async {
+      final handle = t.ensureSemantics();
+      await appWith(home()).pump(t);
+      for (final s in ['Alex Tan', 'Priya Lim', 'Chloe']) {
+        expect(find.text(s), findsOneWidget, reason: s);
+      }
+      expect(find.text('S\$305.12'), findsNWidgets(2));
+      expect(find.text('S\$228.84'), findsOneWidget);
+      expect(fill(t, 1), 1.0);
+      expect(fill(t, 2), 1.0);
+      expect(fill(t, 3), closeTo(22884 / 30512, 1e-9));
+      expect(find.bySemanticsLabel('3, Chloe, S\$228.84'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testPhone("the card sits under the day's lessons", (t) async {
+      await appWith(home()).pump(t);
+      final lesson = t.getTopLeft(find.text('Marcus Tan'));
+      final students = t.getTopLeft(find.text('YOUR STUDENTS'));
+      expect(students.dy, greaterThan(lesson.dy));
+    });
+
+    testPhone('lines the coach can act on show under the bars', (t) async {
+      await appWith(
+        home({
+          'students': card(lines: ["3 students haven't booked in 30 days"]),
+        }),
+      ).pump(t);
+      expect(find.text("3 students haven't booked in 30 days"), findsOneWidget);
+      expect(find.text('Top by earnings in December'), findsOneWidget);
+    });
+
+    testPhone('with nobody ranked, the lines show without a heading', (
+      t,
+    ) async {
+      await appWith(
+        home({
+          'students': card(
+            top: [],
+            lines: ["1 student hasn't booked in 30 days"],
+          ),
+        }),
+      ).pump(t);
+      expect(find.text('YOUR STUDENTS'), findsOneWidget);
+      expect(find.text("1 student hasn't booked in 30 days"), findsOneWidget);
+      expect(find.text('Top by earnings in December'), findsNothing);
+    });
+
+    testPhone('one student fills the bar', (t) async {
+      await appWith(
+        home({
+          'students': card(
+            top: [
+              {'name': 'Chloe', 'earned_cents': 7628},
+            ],
+          ),
+        }),
+      ).pump(t);
+      expect(fill(t, 1), 1.0);
+      expect(find.byKey(const ValueKey('student-bar-fill-2')), findsNothing);
+    });
+
+    testPhone('no card when the server sends none', (t) async {
+      await appWith(home({'students': null})).pump(t);
+      expect(find.text('YOUR STUDENTS'), findsNothing);
+      expect(find.text('Month to date'), findsOneWidget);
+    });
+
+    testPhone('an answer without the card still loads', (t) async {
+      await appWith(home()..remove('students')).pump(t);
+      expect(find.text('YOUR STUDENTS'), findsNothing);
+      expect(find.text('Month to date'), findsOneWidget);
     });
   });
 

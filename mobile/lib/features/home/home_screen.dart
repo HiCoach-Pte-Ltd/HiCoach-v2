@@ -20,6 +20,7 @@ import '../../core/widgets/tab_bar.dart';
 import '../../core/models/lesson_card.dart';
 import '../schedule/requests_view.dart';
 import '../schedule/schedule_controller.dart';
+import '../schedule/schedule_models.dart';
 import '../setup/setup_models.dart';
 import '../setup/setup_steps_card.dart';
 import 'home_controller.dart';
@@ -364,6 +365,10 @@ class _HomeBody extends StatelessWidget {
                   ),
                 ),
               ],
+              if (s.students != null) ...[
+                const SizedBox(height: HiCoachShape.space24),
+                _StudentsCard(students: s.students!),
+              ],
             ],
           ),
         ),
@@ -373,7 +378,8 @@ class _HomeBody extends StatelessWidget {
 }
 
 /// Home on a computer: the greeting, then today's lessons on the left and the
-/// month's money on the right. Invite is in the side menu.
+/// month's money, with "Your students" under it, on the right. Invite is in
+/// the side menu.
 class _WideHome extends StatelessWidget {
   const _WideHome({
     required this.summary,
@@ -417,6 +423,10 @@ class _WideHome extends StatelessWidget {
             now: now,
             hoursSet: _hoursSet(s),
           ),
+          if (s.students != null) ...[
+            const SizedBox(height: HiCoachShape.space24),
+            _StudentsCard(students: s.students!),
+          ],
         ],
       );
     } else if (s != null) {
@@ -455,9 +465,16 @@ class _WideHome extends StatelessWidget {
           const SizedBox(width: HiCoachShape.space24),
           Expanded(
             flex: 10,
-            child: _MoneyBand.shows(s)
-                ? _MoneyBand(summary: s, now: now, card: true)
-                : const SizedBox.shrink(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_MoneyBand.shows(s))
+                  _MoneyBand(summary: s, now: now, card: true),
+                if (_MoneyBand.shows(s) && s.students != null)
+                  const SizedBox(height: HiCoachShape.space24),
+                if (s.students != null) _StudentsCard(students: s.students!),
+              ],
+            ),
           ),
         ],
       );
@@ -516,16 +533,36 @@ class _WideHome extends StatelessWidget {
 }
 
 /// The requests waiting for the coach, at the top of Home's day
-/// (docs/requirements.md, Coach Home, 8 Dec 2026): the oldest two with Accept
-/// and Decline, as on Requests, and the rest a tap away. Nothing shows when
-/// none wait.
-class _Requests extends ConsumerWidget {
+/// (docs/requirements.md, Coach Home, 8 Dec 2026): one row with how many wait
+/// and who asked, so the day stays in view. Tapping it opens the oldest two
+/// with Accept and Decline, as on Requests, and the rest a tap away. Nothing
+/// shows when none wait.
+class _Requests extends ConsumerStatefulWidget {
   const _Requests();
 
   static const shown = 2;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Requests> createState() => _RequestsState();
+}
+
+class _RequestsState extends ConsumerState<_Requests> {
+  /// Closed until the coach opens it.
+  bool _open = false;
+
+  /// "James Wu", "James Wu and Sarah Koh", "James Wu, Sarah Koh and 2 more".
+  static String _names(List<CoachRequest> requests) {
+    final names = [for (final r in requests) r.lesson.learnerName];
+    return switch (names.length) {
+      1 => names.first,
+      2 => '${names[0]} and ${names[1]}',
+      _ => '${names[0]}, ${names[1]} and ${names.length - 2} more',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const shown = _Requests.shown;
     final c = context.colors;
     if (ref.watch(requestsWaitingProvider) == 0) return const SizedBox.shrink();
     final state = ref.watch(requestsProvider);
@@ -551,13 +588,97 @@ class _Requests extends ConsumerWidget {
     }
     if (requests == null || requests.isEmpty) return const SizedBox.shrink();
     final count = requests.length;
+    final title = count == 1 ? 'Request waiting' : 'Requests waiting';
+    final names = _names(requests);
     return Padding(
       padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
-      child: _Section(
-        title: count == 1 ? '1 request waiting' : '$count requests waiting',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: _open,
+            label: '$count ${title.toLowerCase()}, $names',
+            excludeSemantics: true,
+            onTap: () => setState(() => _open = !_open),
+            child: HcPressable(
+              onTap: () => setState(() => _open = !_open),
+              builder: (context, pressed) => Container(
+                key: const ValueKey('home-requests-row'),
+                constraints: const BoxConstraints(minHeight: 64),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.space16,
+                  vertical: HiCoachShape.space12,
+                ),
+                decoration: BoxDecoration(
+                  color: pressed ? c.emerald100 : c.emerald50,
+                  border: Border.all(color: c.emerald100),
+                  borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      key: const ValueKey('home-requests-count'),
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: HiCoachShape.space8,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c.emerald700,
+                        borderRadius: BorderRadius.circular(
+                          HiCoachShape.radiusPill,
+                        ),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: HiCoachText.badge.copyWith(
+                          color: c.paper,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: HiCoachShape.space12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: HiCoachText.bodyStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                          if (!_open) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              names,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: HiCoachText.label.copyWith(
+                                color: c.emerald800,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: HiCoachShape.space8),
+                    Icon(
+                      _open ? Icons.expand_less : Icons.expand_more,
+                      size: 24,
+                      color: c.emerald800,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_open) ...[
+            const SizedBox(height: HiCoachShape.space12),
             RequestCardList(requests: requests, limit: shown),
             if (count > shown)
               Align(
@@ -568,7 +689,153 @@ class _Requests extends ConsumerWidget {
                 ),
               ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Your students" on Home (docs/requirements.md, "Coach Home, lesson cards
+/// and earnings data, 8 Dec 2026"): the month's top students as ranked bars,
+/// each drawn against the first, then the lines the coach can act on.
+class _StudentsCard extends StatelessWidget {
+  const _StudentsCard({required this.students});
+
+  final HomeStudents students;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final top = students.top;
+    final most = top.isEmpty ? 0 : top.first.earnedCents;
+    final lines = students.lines;
+    return _Section(
+      title: 'Your students',
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(HiCoachShape.space16),
+        decoration: BoxDecoration(
+          color: c.paper,
+          border: Border.all(color: c.line),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
         ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (top.isNotEmpty) ...[
+              Text(
+                students.heading,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+              for (var i = 0; i < top.length; i++) ...[
+                const SizedBox(height: HiCoachShape.space12),
+                _StudentBar(
+                  rank: i + 1,
+                  student: top[i],
+                  share: most > 0 ? top[i].earnedCents / most : 0.0,
+                ),
+              ],
+              if (lines.isNotEmpty) ...[
+                const SizedBox(height: HiCoachShape.space16),
+                Divider(color: c.line, height: 1),
+                const SizedBox(height: HiCoachShape.space12),
+              ],
+            ],
+            for (var i = 0; i < lines.length; i++) ...[
+              if (i > 0) const SizedBox(height: HiCoachShape.space8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7),
+                    child: Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: c.gold,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: HiCoachShape.space8),
+                  Expanded(
+                    child: Text(
+                      lines[i],
+                      style: HiCoachText.label.copyWith(color: c.ink),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One student in the ranking: the name, the amount, and a bar as long as the
+/// student's share of the first student's amount.
+class _StudentBar extends StatelessWidget {
+  const _StudentBar({
+    required this.rank,
+    required this.student,
+    required this.share,
+  });
+
+  final int rank;
+  final TopStudent student;
+
+  /// 0 to 1: this student's amount over the first student's.
+  final double share;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final amount = SgFormat.money(student.earnedCents);
+    return Semantics(
+      container: true,
+      label: '$rank, ${student.name}, $amount',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  student.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+              ),
+              const SizedBox(width: HiCoachShape.space12),
+              Text(amount, style: HiCoachText.label.copyWith(color: c.ink)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
+            child: Container(
+              height: 6,
+              color: c.paper2,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                key: ValueKey('student-bar-fill-$rank'),
+                widthFactor: share.clamp(0.0, 1.0),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: c.emerald500,
+                    borderRadius: BorderRadius.circular(
+                      HiCoachShape.radiusPill,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
