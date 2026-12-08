@@ -130,12 +130,17 @@ module LessonLinks
 
     def note_for_student = @lesson.coach_note_for_student.presence
 
-    # Shown under the confirm button. Until charging is built (slice 4's next piece) nothing is taken,
-    # with or without a saved card (answers of 7 Dec 2026).
+    # Shown under the confirm button. While payments are on, the part paid by card is held on the
+    # card 6 days before the lesson, or on confirming a nearer one (spec, "Charging and credits").
+    # Until charging is built (slice 4's next piece) nothing is taken (answers of 7 Dec 2026).
     def payment_line
       return "Payment comes in a later update: on this test site you confirm without paying." unless card_needed?
 
-      "Nothing is charged yet: charging comes in a later update, and this test site only takes test cards."
+      amount = Copy.money(Lessons::Payment.new(@lesson, now: @now).card_cents)
+      held = if Payments::PlaceHold.due?(@lesson, @now) then "#{amount} is held on your card when you confirm."
+      else "#{amount} is held on your card 6 days before the lesson."
+      end
+      "#{held} Nothing is charged yet: charging comes in a later update, and this test site only takes test cards."
     end
 
     # While payments are on, a lesson with a part to pay by card needs a saved card to confirm.
