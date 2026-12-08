@@ -210,6 +210,11 @@ module Copy
   end
 
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
+  # A lesson card's money line: "S$80 on Marcus's card · you receive S$76.28".
+  def self.card_money_line(card_cents, receives_cents, payer_first_name)
+    "#{money(card_cents)} on #{payer_first_name}'s card · you receive #{money(receives_cents)}"
+  end
+
   def self.money(cents)
     dollars, rest = cents.divmod(100)
     text = "S$#{dollars.to_fs(:delimited)}"

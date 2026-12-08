@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart'
         FractionallySizedBox,
         Icons,
         OutlinedButton,
+        Text,
         TextButton,
         ValueKey;
 
@@ -119,6 +120,16 @@ void main() {
     expect(app.requestsTo('GET', '/api/v1/coach/home'), hasLength(1));
     // Set up already: no "Get set up" card.
     expect(find.text('Get set up'), findsNothing);
+  });
+
+  testPhone("today's card-paid lesson shows what it earns", (t) async {
+    await appWith(home()).pump(t);
+    expect(
+      find.text("S\$80 on Marcus's card · you receive S\$76.28"),
+      findsOneWidget,
+    );
+    // Chloe's lesson is paid with credit: no line.
+    expect(find.textContaining("on Lisa's card"), findsNothing);
   });
 
   testPhone('the money sits in the dark band, with no section titles', (
@@ -319,7 +330,15 @@ void main() {
         'students': null,
       }),
     ).pump(t);
-    expect(find.textContaining('S\$'), findsNothing);
+    // Today's card-paid lesson still says what it earns; nothing else names
+    // an amount.
+    expect(
+      find.byWidgetPredicate((w) {
+        final text = w is Text ? w.data ?? '' : '';
+        return text.contains('S\$') && !text.contains("'s card");
+      }),
+      findsNothing,
+    );
     expect(find.text('MONEY COMING IN'), findsOneWidget);
     expect(find.text('Invite a student'), findsOneWidget);
     expect(find.text('Wallet'), findsOneWidget); // the tab only

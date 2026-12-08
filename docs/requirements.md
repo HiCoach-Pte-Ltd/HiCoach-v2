@@ -810,7 +810,12 @@ Money on the lesson card:
   - A "Paid per lesson" package also shows what this lesson puts in the wallet, "S$96.50 to your wallet"; a "Paid upfront" package says "Paid upfront".
   - For a coach finishing their first package: "Finishing this package unlocks Paid upfront" (see Package money).
   - A lesson paid with credit that came from no package, such as credit given back for a card-paid lesson that weather cancelled, says "Paid with 1 h of credit".
-- Built with packages and credits (slice 5).
+- Built with packages and credits (slice 5), except the line for a lesson paid by card, which was built on 9 Dec 2026 after real card charges were (Joshua's go-ahead of that day). Details settled while building it (Recommended):
+  - Where: the lesson cards on Home and Schedule, and each request on Requests, so the coach sees what a request is worth before answering it.
+  - Which lessons: one still to be taught or answered (waiting for the coach, waiting for the student, or confirmed). Once a lesson is over or cancelled, its own screen says what happened on the card.
+  - A lesson partly paid with credit shows the card's part only, "S$40 on Marcus's card · you receive S$37.64". A lesson credit covers in full shows no money line until packages are built.
+  - A weekly request (a series) shows no line yet; its lessons show it once they are made.
+  - The card is named after whoever pays: "Lisa's card" for Chloe's lesson.
 
 Earnings dashboard:
 
