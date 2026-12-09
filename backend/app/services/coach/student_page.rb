@@ -15,14 +15,18 @@ module Coach
 
       { student: student,
         packages_on_offer: @coach.packages.where(status: "active").exists?,
-        note: self.class.note_json(@coach.student_notes.find_by(learner_id: @learner_id)),
+        note: self.class.note_json(@coach.student_notes.find_by(learner_id: @learner_id), now: @now),
         coming_up: LessonCard.for_list(coming_up, now: @now),
         history: StudentHistory.new(@coach, @learner_id).call }
     end
 
-    # { text, saved_on: "Thu 10 Dec" }, or nil with no note.
-    def self.note_json(note)
-      note && { text: note.body, saved_on: Copy.day(note.updated_at.in_time_zone) }
+    # { text, saved_on: "Thu 10 Dec" }, with the year when it isn't this year's ("Wed 10 Dec 2025"),
+    # or nil with no note.
+    def self.note_json(note, now:)
+      return nil unless note
+
+      saved = note.updated_at.in_time_zone
+      { text: note.body, saved_on: saved.year == now.in_time_zone.year ? Copy.day(saved) : "#{Copy.day(saved)} #{saved.year}" }
     end
 
     private

@@ -21,7 +21,7 @@ module Api
           end
 
           note.update!(body: text)
-          render json: { note: ::Coach::StudentPage.note_json(note) }
+          render json: { note: ::Coach::StudentPage.note_json(note, now: Time.current) }
         end
       end
     end

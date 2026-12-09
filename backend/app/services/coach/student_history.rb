@@ -48,10 +48,17 @@ module Coach
 
       case cancellation.reason
       when "weather" then "Rained off"
-      when "student", "student_holiday" then "Cancelled by #{Copy.first_name((cancellation.cancelled_by || lesson.payer)&.name)}"
+      when "student", "student_holiday" then "Cancelled by #{Copy.first_name(asked_by(cancellation, lesson)&.name)}"
       when "coach", "coach_holiday" then "Cancelled by you"
       else "Cancelled"
       end
+    end
+
+    # Who asked for a student's cancellation: whoever cancelled, unless that was the coach doing it
+    # for them ("Student asked", or a student holiday the coach set), when it is the payer.
+    def asked_by(cancellation, lesson)
+      by = cancellation.cancelled_by
+      by.nil? || by.id == @coach.user_id ? lesson.payer : by
     end
   end
 end
