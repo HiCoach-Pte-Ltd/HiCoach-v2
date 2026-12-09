@@ -318,6 +318,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_210000) do
     t.index ["sport_id"], name: "index_credit_batches_on_sport_id"
   end
 
+  create_table "credit_extensions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "credit_batch_id", null: false
+    t.uuid "staff_id", null: false
+    t.date "previous_expires_on", null: false
+    t.date "expires_on", null: false
+    t.text "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["credit_batch_id"], name: "index_credit_extensions_on_credit_batch_id"
+    t.index ["staff_id"], name: "index_credit_extensions_on_staff_id"
+  end
+
   create_table "credit_refunds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "lesson_id", null: false
     t.integer "waived_minutes"
@@ -1025,6 +1037,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_210000) do
   add_foreign_key "credit_batches", "package_purchases"
   add_foreign_key "credit_batches", "sports"
   add_foreign_key "credit_batches", "users", column: "payer_id"
+  add_foreign_key "credit_extensions", "credit_batches"
+  add_foreign_key "credit_extensions", "users", column: "staff_id"
   add_foreign_key "credit_refunds", "lessons"
   add_foreign_key "credit_refunds", "users", column: "waived_by_id"
   add_foreign_key "credit_uses", "credit_batches"

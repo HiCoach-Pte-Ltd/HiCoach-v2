@@ -179,6 +179,9 @@ Rails.application.routes.draw do
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end
+      resources :credit_batches, only: [] do
+        resource :extension, only: :create, controller: "credit_extensions"
+      end
       resources :unpaid_lessons, only: :index do
         member do
           post :cover

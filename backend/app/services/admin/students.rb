@@ -70,6 +70,13 @@ module Admin
       end
     end
 
+    # Where a batch of credit came from: "10 h package", "Weather credit" ...
+    ORIGINS = { "weather" => "Weather credit", "waiver" => "Waived by the coach", "refund" => "Given back by the coach" }.freeze
+
+    def self.origin(batch)
+      batch.source == "package" ? "#{Copy.duration(batch.minutes)} package" : ORIGINS.fetch(batch.source, batch.source)
+    end
+
     # One student's page.
     class Page
       def initialize(user, now:)
@@ -100,6 +107,15 @@ module Admin
       # The stop standing now, if any, and every stop, newest first.
       def stop = stops.find { _1.lifted_at.nil? }
       def stops = @stops ||= BookingStop.where(user: user).includes(:stopped_by, :lifted_by).order(stopped_at: :desc).to_a
+
+      # Each time staff extended one of their credits' expiry, newest first.
+      def extensions
+        @extensions ||= CreditExtension.joins(:credit_batch).where(credit_batches: { payer_id: user.id })
+                                       .includes(:staff, credit_batch: [ :sport, { coach_profile: :user } ]).order(created_at: :desc)
+      end
+
+      # The latest day a credit can be extended to (Admin::ExtendCredit).
+      def extend_until = @today + ExtendCredit::LONGEST
 
       def cards = @cards ||= user.payment_cards.order(created_at: :desc)
 

@@ -90,11 +90,45 @@
 
 <section class="admin-card" id="money">
   <h2 class="admin-subtitle">Credit and cards</h2>
-  <% credit = Admin::Students.credit_lines(@page.credit) %>
-  <% if credit.any? %>
-    <ul><% credit.each do |line| %><li><%= line %></li><% end %></ul>
+  <% if @page.credit.any? %>
+    <table class="admin-table">
+      <thead><tr><th>Credit</th><th>With</th><th>Left</th><th>Last day</th><th>Extend to a later day</th></tr></thead>
+      <tbody>
+        <% @page.credit.each do |batch| %>
+          <tr>
+            <td><%= Admin::Students.origin(batch) %> <span class="admin-muted">added <%= Copy.day_year(batch.added_at.in_time_zone.to_date) %></span></td>
+            <td><%= batch.coach_profile.user.name %>, <%= batch.sport.name.downcase %></td>
+            <td><%= Copy.duration(batch.left_minutes) %></td>
+            <td><%= batch.expires_on.strftime("%a %-d %b %Y") %></td>
+            <td>
+              <%= form_with url: admin_credit_batch_extension_path(batch), method: :post, class: "admin-row-form" do %>
+                <label class="admin-field">
+                  <span class="admin-label">New last day</span>
+                  <input type="date" name="expires_on" required min="<%= (batch.expires_on + 1).iso8601 %>" max="<%= @page.extend_until.iso8601 %>">
+                </label>
+                <label class="admin-field">
+                  <span class="admin-label">Why?</span>
+                  <input type="text" name="reason" required maxlength="500" placeholder="Away for surgery in January">
+                </label>
+                <button type="submit" class="admin-button admin-button-secondary">Extend</button>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <p class="admin-hint">Extending moves no money. <%= user.name %> is told; the coach sees the new date. Credit that has expired can't be extended: the coach may already have been paid for it.</p>
   <% else %>
     <p class="admin-muted">No credit left to book with.</p>
+  <% end %>
+  <% if @page.extensions.any? %>
+    <ul class="admin-list">
+      <% @page.extensions.each do |ext| %>
+        <% batch = ext.credit_batch %>
+        <li>Extended by <%= ext.staff.name %>, <%= sg_time(ext.created_at) %>: <%= batch.sport.name.downcase %> with <%= batch.coach_profile.user.name %>,
+          <%= ext.previous_expires_on.strftime("%-d %b %Y") %> to <%= ext.expires_on.strftime("%-d %b %Y") %>. <span class="admin-text"><%= ext.reason %></span></li>
+      <% end %>
+    </ul>
   <% end %>
   <% if @page.cards.any? %>
     <table class="admin-table">
