@@ -62,6 +62,7 @@ class AirwallexWebhookTest < ActionDispatch::IntegrationTest
   test "a payout's message has Airwallex asked where the transfer stands, whatever the message says" do
     with_payments do |fake|
       Coach::Withdraw.new(coach_profiles(:daniel), now: now).call
+      StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true)
       payout = Payouts::Approve.new(staff: users(:lisa), now: t("2026-12-13 10:00")).call.sole
       transfer = ->(name, **data) { { id: "evt_#{SecureRandom.hex(4)}", name: name, data: data } }
 

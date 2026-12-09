@@ -127,7 +127,12 @@ Rails.application.routes.draw do
       get "sign_in", to: "sessions#new", as: :sign_in
       post "sign_in/google", to: "sessions#google", as: :google_sign_in
       delete "sign_in", to: "sessions#destroy"
-      resources :staff, only: %i[index create destroy]
+      resources :staff, only: %i[index create destroy] do
+        member do
+          post :approver
+          delete :approver, action: :not_approver
+        end
+      end
       resources :chats, only: %i[index show] do
         resources :messages, only: :create, controller: "chat_messages"
       end
