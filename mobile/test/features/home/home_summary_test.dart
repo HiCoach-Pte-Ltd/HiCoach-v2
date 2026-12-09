@@ -44,14 +44,14 @@ void main() {
       'Priya Lim',
       'Chloe',
       'James Wong',
-      'Sarah Chen',
+      'Marcus Tan',
     ]);
     expect(s.top.map((x) => x.earnedCents), [
       30512,
       30512,
       22884,
       22884,
-      15256,
+      22884,
     ]);
     expect(s.lines, isEmpty);
     final none = example()..['students'] = null;

@@ -521,7 +521,7 @@ void main() {
             {'name': 'Priya Lim', 'earned_cents': 30512},
             {'name': 'Chloe', 'earned_cents': 22884},
             {'name': 'James Wong', 'earned_cents': 22884},
-            {'name': 'Sarah Chen', 'earned_cents': 15256},
+            {'name': 'Marcus Tan', 'earned_cents': 22884},
           ],
       'lines': lines,
     };
@@ -561,27 +561,16 @@ void main() {
     ) async {
       final handle = t.ensureSemantics();
       await appWith(home()).pump(t);
-      for (final s in [
-        'Alex Tan',
-        'Priya Lim',
-        'Chloe',
-        'James Wong',
-        'Sarah Chen',
-      ]) {
-        expect(find.text(s), findsOneWidget, reason: s);
-      }
       expect(find.text('S\$305.12'), findsNWidgets(2));
-      expect(find.text('S\$228.84'), findsNWidgets(2));
-      expect(find.text('S\$152.56'), findsOneWidget);
+      expect(find.text('S\$228.84'), findsNWidgets(3));
       expect(fill(t, 1), 1.0);
       expect(fill(t, 2), 1.0);
       expect(fill(t, 3), closeTo(22884 / 30512, 1e-9));
-      expect(fill(t, 5), closeTo(15256 / 30512, 1e-9));
-      // Alex and Priya earned the same: both 1st and both wear gold. Chloe
-      // and James share 3rd and wear bronze; nobody is 2nd. Sarah is 5th.
-      expect([for (var r = 1; r <= 5; r++) place(t, r)], [1, 1, 3, 3, 5]);
-      expect([for (var r = 1; r <= 5; r++) crown(t, r)], [1, 1, 3, 3, null]);
-      expect(number(5, '5'), findsOneWidget);
+      expect(fill(t, 5), closeTo(22884 / 30512, 1e-9));
+      // Alex and Priya earned the same: both 1st and both wear gold. Chloe,
+      // James and Marcus share 3rd and wear bronze; nobody is 2nd.
+      expect([for (var r = 1; r <= 5; r++) place(t, r)], [1, 1, 3, 3, 3]);
+      expect([for (var r = 1; r <= 5; r++) crown(t, r)], [1, 1, 3, 3, 3]);
       expect(find.text('Tied for the top spot'), findsOneWidget);
       expect(
         find.bySemanticsLabel(
@@ -602,7 +591,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel('5th, Sarah Chen, S\$152.56'),
+        find.bySemanticsLabel('Joint 3rd, Marcus Tan, S\$228.84'),
         findsOneWidget,
       );
       handle.dispose();
@@ -617,20 +606,24 @@ void main() {
               {'name': 'Priya Lim', 'earned_cents': 22884},
               {'name': 'Chloe', 'earned_cents': 7628},
               {'name': 'Marcus Lee', 'earned_cents': 3814},
+              {'name': 'Ravi Nair', 'earned_cents': 1907},
             ],
           ),
         }),
       ).pump(t);
-      // Every place its own: gold, silver, bronze, then a number for 4th.
-      expect([for (var r = 1; r <= 4; r++) place(t, r)], [1, 2, 3, 4]);
-      expect([for (var r = 1; r <= 4; r++) crown(t, r)], [1, 2, 3, null]);
+      // Every place its own: gold, silver, bronze, then a number for 4th and
+      // 5th.
+      expect([for (var r = 1; r <= 5; r++) place(t, r)], [1, 2, 3, 4, 5]);
+      expect([for (var r = 1; r <= 5; r++) crown(t, r)], [1, 2, 3, null, null]);
       expect(number(4, '4'), findsOneWidget);
+      expect(number(5, '5'), findsOneWidget);
       expect(find.text('S\$76.28 ahead of Priya'), findsOneWidget);
     });
 
     testPhone("the card sits under the day's lessons", (t) async {
       await appWith(home()).pump(t);
-      final lesson = t.getTopLeft(find.text('Marcus Tan'));
+      // Marcus is today's lesson first, and on the leaderboard below.
+      final lesson = t.getTopLeft(find.text('Marcus Tan').first);
       final students = t.getTopLeft(find.text('Your students'));
       expect(students.dy, greaterThan(lesson.dy));
     });
@@ -864,7 +857,7 @@ void main() {
       expect(find.text('S\$400'), findsOneWidget);
 
       wallet = 52000;
-      await t.fling(find.text('Marcus Tan'), const Offset(0, 400), 1000);
+      await t.fling(find.text('Marcus Tan').first, const Offset(0, 400), 1000);
       await t.pumpAndSettle();
       expect(app.requestsTo('GET', '/api/v1/coach/home'), hasLength(2));
       expect(find.text('S\$520'), findsOneWidget);
@@ -878,9 +871,15 @@ void main() {
       );
       await app.pump(t);
       fail = true;
-      await t.fling(find.text('Marcus Tan'), const Offset(0, 400), 1000);
+      await t.fling(find.text('Marcus Tan').first, const Offset(0, 400), 1000);
       await t.pumpAndSettle();
-      expect(find.text('Marcus Tan'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(HcLessonCard),
+          matching: find.text('Marcus Tan'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 

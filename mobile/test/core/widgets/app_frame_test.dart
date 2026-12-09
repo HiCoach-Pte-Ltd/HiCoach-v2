@@ -33,7 +33,8 @@ void main() {
       await window(t, 1280);
       await appWith(home()).pump(t);
       expect(find.text('Morning, Daniel'), findsOneWidget);
-      final lesson = t.getTopLeft(find.text('Marcus Tan'));
+      // Marcus is today's lesson, and 5th on the leaderboard beside it.
+      final lesson = t.getTopLeft(find.text('Marcus Tan').first);
       final money = t.getTopLeft(find.text('Month to date'));
       expect(money.dx, greaterThan(lesson.dx + 300));
       expect((money.dy - lesson.dy).abs(), lessThan(120));
