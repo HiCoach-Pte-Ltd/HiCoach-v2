@@ -7,12 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/home/home_screen.dart';
+import 'package:hi_coach/features/home/ranked_avatar.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart'
     show
         Size,
         CircularProgressIndicator,
+        CustomPaint,
         FilledButton,
         FractionallySizedBox,
         OutlinedButton,
@@ -518,6 +520,8 @@ void main() {
             {'name': 'Alex Tan', 'earned_cents': 30512},
             {'name': 'Priya Lim', 'earned_cents': 30512},
             {'name': 'Chloe', 'earned_cents': 22884},
+            {'name': 'James Wong', 'earned_cents': 22884},
+            {'name': 'Sarah Chen', 'earned_cents': 15256},
           ],
       'lines': lines,
     };
@@ -528,30 +532,56 @@ void main() {
         )
         .widthFactor!;
 
-    String medal(WidgetTester t, int rank) => t
-        .widget<Text>(
-          find.descendant(
-            of: find.byKey(ValueKey('student-medal-$rank')),
-            matching: find.byType(Text),
-          ),
-        )
-        .data!;
+    /// The place row [rank] wears.
+    int place(WidgetTester t, int rank) => t
+        .widget<RankedAvatar>(find.byKey(ValueKey('student-place-$rank')))
+        .place;
 
-    testPhone('the top three are a leaderboard; a tie shares its place', (
+    /// The crown row [rank] wears: 1 gold, 2 silver, 3 bronze; null for none.
+    int? crown(WidgetTester t, int rank) {
+      final paints = find.descendant(
+        of: find.byKey(ValueKey('student-place-$rank')),
+        matching: find.byType(CustomPaint),
+      );
+      final crowns = t
+          .widgetList<CustomPaint>(paints)
+          .map((p) => p.painter)
+          .whereType<Crown>();
+      return crowns.isEmpty ? null : crowns.single.place;
+    }
+
+    /// The number on the circle's edge of row [rank], for 4th and 5th.
+    Finder number(int rank, String text) => find.descendant(
+      of: find.byKey(ValueKey('student-place-$rank')),
+      matching: find.text(text),
+    );
+
+    testPhone('the top five are a leaderboard; a tie shares its place', (
       t,
     ) async {
       final handle = t.ensureSemantics();
       await appWith(home()).pump(t);
-      for (final s in ['Alex Tan', 'Priya Lim', 'Chloe']) {
+      for (final s in [
+        'Alex Tan',
+        'Priya Lim',
+        'Chloe',
+        'James Wong',
+        'Sarah Chen',
+      ]) {
         expect(find.text(s), findsOneWidget, reason: s);
       }
       expect(find.text('S\$305.12'), findsNWidgets(2));
-      expect(find.text('S\$228.84'), findsOneWidget);
+      expect(find.text('S\$228.84'), findsNWidgets(2));
+      expect(find.text('S\$152.56'), findsOneWidget);
       expect(fill(t, 1), 1.0);
       expect(fill(t, 2), 1.0);
       expect(fill(t, 3), closeTo(22884 / 30512, 1e-9));
-      // Alex and Priya earned the same: both 1st, and Chloe is 3rd.
-      expect([medal(t, 1), medal(t, 2), medal(t, 3)], ['1', '1', '3']);
+      expect(fill(t, 5), closeTo(15256 / 30512, 1e-9));
+      // Alex and Priya earned the same: both 1st and both wear gold. Chloe
+      // and James share 3rd and wear bronze; nobody is 2nd. Sarah is 5th.
+      expect([for (var r = 1; r <= 5; r++) place(t, r)], [1, 1, 3, 3, 5]);
+      expect([for (var r = 1; r <= 5; r++) crown(t, r)], [1, 1, 3, 3, null]);
+      expect(number(5, '5'), findsOneWidget);
       expect(find.text('Tied for the top spot'), findsOneWidget);
       expect(
         find.bySemanticsLabel(
@@ -563,7 +593,18 @@ void main() {
         find.bySemanticsLabel('Joint 1st, Priya Lim, S\$305.12'),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel('3rd, Chloe, S\$228.84'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Joint 3rd, Chloe, S\$228.84'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Joint 3rd, James Wong, S\$228.84'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('5th, Sarah Chen, S\$152.56'),
+        findsOneWidget,
+      );
       handle.dispose();
     });
 
@@ -575,11 +616,15 @@ void main() {
               {'name': 'Alex Tan', 'earned_cents': 30512},
               {'name': 'Priya Lim', 'earned_cents': 22884},
               {'name': 'Chloe', 'earned_cents': 7628},
+              {'name': 'Marcus Lee', 'earned_cents': 3814},
             ],
           ),
         }),
       ).pump(t);
-      expect([medal(t, 1), medal(t, 2), medal(t, 3)], ['1', '2', '3']);
+      // Every place its own: gold, silver, bronze, then a number for 4th.
+      expect([for (var r = 1; r <= 4; r++) place(t, r)], [1, 2, 3, 4]);
+      expect([for (var r = 1; r <= 4; r++) crown(t, r)], [1, 2, 3, null]);
+      expect(number(4, '4'), findsOneWidget);
       expect(find.text('S\$76.28 ahead of Priya'), findsOneWidget);
     });
 

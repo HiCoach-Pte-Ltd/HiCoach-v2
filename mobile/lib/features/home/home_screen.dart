@@ -29,6 +29,7 @@ import '../setup/setup_models.dart';
 import '../setup/setup_steps_card.dart';
 import 'home_controller.dart';
 import 'home_summary.dart';
+import 'ranked_avatar.dart';
 
 const _weekdayNames = [
   'Monday',
@@ -835,11 +836,11 @@ String _ordinal(int place) => switch (place) {
   _ => '${place}th',
 };
 
-/// One row of the leaderboard: the place as a medal, the student's initial,
-/// the name and amount, and a bar as long as the student's share of the
-/// first student's amount. The top place is a Gold medal on an Emerald 50
-/// row with a line saying how far ahead it is; the bar grows in once, unless
-/// motion is turned off.
+/// One row of the leaderboard: the student's initial wearing their place
+/// (a crown for the top three, a number for 4th and 5th), the name and
+/// amount, and a bar as long as the student's share of the first student's
+/// amount. The top place sits on an Emerald 50 row with a line saying how far
+/// ahead it is; the bar grows in once, unless motion is turned off.
 class _StudentBar extends StatelessWidget {
   const _StudentBar({
     required this.rank,
@@ -850,7 +851,7 @@ class _StudentBar extends StatelessWidget {
     required this.note,
   });
 
-  /// 1 to 3: the row's position, which keys its bar.
+  /// 1 to 5: the row's position, which keys its bar and its place.
   final int rank;
 
   /// The place shown: tied students share one.
@@ -890,9 +891,11 @@ class _StudentBar extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            _Medal(key: ValueKey('student-medal-$rank'), place: place),
-            const SizedBox(width: HiCoachShape.space8),
-            HcAvatar(name: student.name, photoUrl: null),
+            RankedAvatar(
+              key: ValueKey('student-place-$rank'),
+              name: student.name,
+              place: place,
+            ),
             const SizedBox(width: HiCoachShape.space12),
             Expanded(
               child: Column(
@@ -960,35 +963,6 @@ class _StudentBar extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// A place on the leaderboard as a round medal: Gold with Ink for the top
-/// place, Paper 2 with a Grey edge for the others. The number is always
-/// there, so the place never rests on colour alone.
-class _Medal extends StatelessWidget {
-  const _Medal({super.key, required this.place});
-
-  final int place;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final top = place == 1;
-    return Container(
-      width: 28,
-      height: 28,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: top ? c.gold : c.paper2,
-        shape: BoxShape.circle,
-        border: Border.all(color: top ? c.gold : c.grey2),
-      ),
-      child: Text(
-        '$place',
-        style: HiCoachText.labelStrong.copyWith(color: c.ink, height: 1),
       ),
     );
   }

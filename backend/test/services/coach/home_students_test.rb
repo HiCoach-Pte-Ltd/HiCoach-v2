@@ -17,17 +17,21 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     create_confirmed(learner: learner, starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, status: "completed", **attributes)
   end
 
-  test "the sample Saturday: December's top three by what the coach earned from each, no lines" do
+  # The sample December: Alex and Priya 4 lessons each, Chloe, James Wong (his late cancellation
+  # included) and Marcus 3, Ravi Nair and Sarah Chen 2. The top five are kept; Ravi and Sarah are not.
+  test "the sample Saturday: December's top five by what the coach earned from each, no lines" do
     assert_equal({ heading: "Top by earnings in December",
                    top: [ { name: "Alex Tan", earned_cents: 4 * LESSON },
                           { name: "Priya Lim", earned_cents: 4 * LESSON },
-                          { name: "Chloe", earned_cents: 3 * LESSON } ],
+                          { name: "Chloe", earned_cents: 3 * LESSON },
+                          { name: "James Wong", earned_cents: 3 * LESSON },
+                          { name: "Marcus Tan", earned_cents: 3 * LESSON } ],
                    lines: [] }, students)
   end
 
   test "the same amount ranks by name" do
     earn(lessons(:nov_7_ninety_minutes))
-    assert_equal [ "Alex Tan", "Marcus Tan", "Priya Lim" ], students[:top].map { _1[:name] }
+    assert_equal [ "Alex Tan", "Marcus Tan", "Priya Lim", "Chloe", "James Wong" ], students[:top].map { _1[:name] }
   end
 
   test "a late cancellation that was charged counts for its student" do
@@ -37,7 +41,7 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
 
   test "money with no lesson and no package is in nobody's total" do
     CoachEarning.create!(coach_profile: coach, amount_cents: 70_000, source: "package_upfront", earned_at: now - 1.hour)
-    assert_equal [ 4 * LESSON, 4 * LESSON, 3 * LESSON ], students[:top].map { _1[:earned_cents] }
+    assert_equal [ 4 * LESSON, 4 * LESSON, 3 * LESSON, 3 * LESSON, 3 * LESSON ], students[:top].map { _1[:earned_cents] }
   end
 
   # A package of 10 hours for S$955, paid upfront an hour ago: S$921.53 after the fee, in the
@@ -57,7 +61,7 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
 
   test "a package sent to a new student counts once that login has a student with the coach" do
     buy_upfront(users(:sarah_koh))
-    assert_equal [ "Alex Tan", "Priya Lim", "Chloe" ], students[:top].map { _1[:name] }
+    assert_equal [ "Alex Tan", "Priya Lim", "Chloe", "James Wong", "Marcus Tan" ], students[:top].map { _1[:name] }
 
     CoachStudent.create!(coach_profile: coach, payer: users(:sarah_koh), learner: learners(:sarah_koh), joined_on: Date.new(2026, 12, 12))
     assert_equal({ name: "Sarah Koh", earned_cents: 92_153 }, students[:top].first)
@@ -115,7 +119,7 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
 
   test "another coach's earnings and students are not this coach's" do
     earn(lessons(:mei_nina_completed), cents: 99_999, for_coach: coach_profiles(:mei))
-    assert_equal [ "Alex Tan", "Priya Lim", "Chloe" ], students[:top].map { _1[:name] }
+    assert_equal [ "Alex Tan", "Priya Lim", "Chloe", "James Wong", "Marcus Tan" ], students[:top].map { _1[:name] }
     assert_equal [ { name: "Nina Park", earned_cents: 99_999 } ], students(for_coach: coach_profiles(:mei))[:top]
   end
 
