@@ -26,6 +26,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_170000) do
     t.index ["user_id"], name: "index_allowlisted_jwts_on_user_id"
   end
 
+  create_table "booking_times", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lesson_id"], name: "index_booking_times_on_lesson_id"
+  end
+
   create_table "calendar_busy_blocks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.datetime "starts_at", null: false
@@ -42,6 +51,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_170000) do
     t.text "access_token"
     t.text "refresh_token"
     t.datetime "token_expires_at"
+    t.jsonb "calendars", default: [], null: false
+    t.jsonb "blocking_ids", default: [], null: false
+    t.datetime "busy_read_at"
+    t.datetime "access_lost_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id", "google_account"], name: "index_calendar_connections_on_user_id_and_google_account", unique: true
@@ -475,9 +488,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_170000) do
     t.integer "surcharge_km"
     t.jsonb "surcharge_tiers", default: [], null: false
     t.boolean "surcharge_when_no_trip", default: false, null: false
+    t.uuid "make_up_series_id"
+    t.datetime "make_up_usual_starts_at"
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
+    t.index ["make_up_series_id"], name: "index_lessons_on_make_up_series_id"
     t.index ["payer_id"], name: "index_lessons_on_payer_id"
     t.index ["recurring_series_id", "series_usual_starts_at"], name: "index_lessons_on_series_week", unique: true, where: "(series_usual_starts_at IS NOT NULL)"
     t.index ["recurring_series_id"], name: "index_lessons_on_recurring_series_id"
@@ -927,6 +943,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_170000) do
   end
 
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
+  add_foreign_key "booking_times", "lessons"
   add_foreign_key "calendar_busy_blocks", "users"
   add_foreign_key "calendar_connections", "users"
   add_foreign_key "cancellations", "coach_holidays"
@@ -997,6 +1014,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_170000) do
   add_foreign_key "lessons", "learners"
   add_foreign_key "lessons", "places"
   add_foreign_key "lessons", "recurring_series"
+  add_foreign_key "lessons", "recurring_series", column: "make_up_series_id"
   add_foreign_key "lessons", "sports"
   add_foreign_key "lessons", "users", column: "payer_id"
   add_foreign_key "messages", "conversations"

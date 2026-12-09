@@ -82,6 +82,10 @@ env:
   # Amazon SES's mail server and login (docs/deploy/staging.md, "Email"). "1" once the three values
   # are stored in Secret Manager; until then the test backend sends no email.
   EMAIL: ${{ vars.STAGING_EMAIL }}
+  # The Google sign-in client for connecting coaches' Google Calendars (docs/deploy/staging.md,
+  # "Google Calendar"). "1" once its id and secret are stored in Secret Manager; until then the
+  # coach app's Google Calendar row isn't shown.
+  GOOGLE_CALENDAR: ${{ vars.STAGING_GOOGLE_CALENDAR }}
 
 jobs:
   backend:
@@ -131,6 +135,9 @@ jobs:
           fi
           if [ "$AIRWALLEX_WEBHOOK" = "1" ]; then
             MORE_SECRETS="$MORE_SECRETS,AIRWALLEX_WEBHOOK_SECRET=staging-airwallex-webhook-secret:latest"
+          fi
+          if [ "$GOOGLE_CALENDAR" = "1" ]; then
+            MORE_SECRETS="$MORE_SECRETS,GOOGLE_CALENDAR_CLIENT_ID=staging-google-calendar-client-id:latest,GOOGLE_CALENDAR_CLIENT_SECRET=staging-google-calendar-client-secret:latest"
           fi
           if [ "$EMAIL" = "1" ]; then
             MORE_SECRETS="$MORE_SECRETS,SMTP_ADDRESS=staging-smtp-address:latest,SMTP_USERNAME=staging-smtp-username:latest,SMTP_PASSWORD=staging-smtp-password:latest"

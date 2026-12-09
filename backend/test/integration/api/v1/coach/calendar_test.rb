@@ -1,0 +1,206 @@
+require "test_helper"
+
+# The coach's Google Calendar (spec, "Google Calendar sync", 9 Dec 2026): connecting it through
+# Google's page, the calendars whose busy times block lesson times, Google stopping HiCoach's
+# access, and disconnecting. Daniel's fixture connection holds no tokens yet.
+class CoachCalendarApiTest < ActionDispatch::IntegrationTest
+  MAIN = GoogleCalendar::Fake::MAIN
+  FAMILY = "family@group.calendar.example".freeze
+
+  def daniel = users(:daniel)
+  def now = t("2026-12-12 08:45")
+  def page = response.parsed_body
+  def span(from, to) = GoogleCalendar::Span.new(starts_at: t(from), ends_at: t(to))
+  def busy = daniel.calendar_busy_blocks.where("ends_at > ?", now).order(:starts_at).map { [ _1.starts_at, _1.ends_at ] }
+  def back_to_app(result) = "https://coach.hicoach.app/#/settings/calendar?calendar=#{result}"
+
+  # Daniel asks to connect, says yes on Google's page and comes back with a code.
+  def connect(as: :daniel, code: "the-code")
+    post "/api/v1/coach/calendar/connect", headers: auth(as)
+    assert_response :ok
+    state = URI.decode_www_form(URI(page["url"]).query).to_h.fetch("state")
+    get "/calendar/google/return", params: { code: code, state: state }
+    state
+  end
+
+  test "while Google Calendar is off: the screen says so, connecting is refused, Google's return goes back to the app" do
+    get "/api/v1/coach/calendar", headers: auth(:daniel)
+    assert_response :ok
+    assert_equal [ false, true, "daniel.reyes@gmail.example", [] ], [ page["available"], page["connected"], page["google_account"], page["calendars"] ]
+
+    post "/api/v1/coach/calendar/connect", headers: auth(:daniel)
+    assert_response :service_unavailable
+    assert_equal "calendar_off", page.dig("error", "code")
+
+    get "/calendar/google/return", params: { code: "c", state: "s" }
+    assert_redirected_to back_to_app("unavailable")
+  end
+
+  test "a coach with no calendar sees the button to connect one" do
+    with_google_calendar do
+      get "/api/v1/coach/calendar", headers: auth(:new_coach)
+      assert_equal({ "available" => true, "connected" => false, "google_account" => nil, "access_lost" => false, "busy_read_at" => nil,
+                     "calendars" => [] }, page)
+    end
+  end
+
+  test "connecting: the main calendar blocks lesson times, its busy times replace the old ones, and the coach goes back to the app" do
+    with_google_calendar do |google|
+      google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ], FAMILY => [ span("2026-12-16 18:00", "2026-12-16 20:00") ] }
+      travel_to(now) { connect }
+      assert_redirected_to back_to_app("connected")
+
+      connection = daniel.calendar_connections.sole
+      assert connection.access_token.present? && connection.refresh_token.present?
+      assert_equal [ MAIN ], connection.blocking_ids
+      assert_equal now, connection.busy_read_at
+      # Only the main calendar counts, and the fixture's Tuesday evening is gone.
+      assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 11:00") ] ], busy
+      # Twelve weeks ahead, asked in parts of four weeks.
+      assert_equal [ t("2026-12-12 08:00"), t("2027-01-09 08:00"), t("2027-02-06 08:00") ], google.questions.map { _1[:from] }
+      assert_equal t("2027-03-06 08:00"), google.questions.last[:to]
+
+      get "/api/v1/coach/calendar", headers: auth(:daniel)
+      assert_matches_example "coach_calendar.json", page
+      assert_equal [ [ MAIN, true, true ], [ FAMILY, false, false ] ], page["calendars"].map { [ _1["id"], _1["main"], _1["blocks"] ] }
+    end
+  end
+
+  test "the coach chooses which calendars block lesson times; busy times are read again at once" do
+    with_google_calendar do |google|
+      google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ], FAMILY => [ span("2026-12-14 10:30", "2026-12-14 12:00") ] }
+      travel_to(now) do
+        connect
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ MAIN, FAMILY ] }, headers: auth(:daniel), as: :json
+        assert_response :ok
+        assert_equal [ true, true ], page["calendars"].map { _1["blocks"] }
+        # Busy in both at once counts once.
+        assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 12:00") ] ], busy
+
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ "someone-else@example" ] }, headers: auth(:daniel), as: :json
+        assert_response :unprocessable_entity
+        assert_equal "calendar_pick", page.dig("error", "code")
+
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [] }, headers: auth(:daniel), as: :json
+        assert_response :ok
+        assert_empty busy
+      end
+    end
+  end
+
+  test "connecting again keeps the coach's choice; another account replaces the first" do
+    with_google_calendar do |google|
+      travel_to(now) do
+        connect
+        daniel.calendar_connections.sole.update!(blocking_ids: [ FAMILY ])
+        connect
+        assert_equal [ FAMILY ], daniel.calendar_connections.sole.blocking_ids
+
+        google.calendar_list = [ GoogleCalendar::Calendar.new(id: "daniel.work@example", name: "Work", main: true) ]
+        connect
+        assert_equal [ [ "daniel.work@example", [ "daniel.work@example" ] ] ], daniel.calendar_connections.map { [ _1.google_account, _1.blocking_ids ] }
+      end
+    end
+  end
+
+  test "saying no, unticking a box, an old or wrong link, or Google not answering: nothing is connected" do
+    with_google_calendar do |google|
+      travel_to(now) do
+        state = connect
+        daniel.calendar_connections.destroy_all
+
+        get "/calendar/google/return", params: { error: "access_denied", state: state }
+        assert_redirected_to back_to_app("cancelled")
+
+        google.scopes = GoogleCalendar::SCOPES.first(2)
+        get "/calendar/google/return", params: { code: "c", state: state }
+        assert_redirected_to back_to_app("not_allowed")
+        assert_equal 1, google.revoked.size
+        google.scopes = GoogleCalendar::SCOPES
+
+        get "/calendar/google/return", params: { code: "c", state: "not-ours" }
+        assert_redirected_to back_to_app("expired")
+        get "/calendar/google/return", params: { code: "c", state: GoogleCalendar.state_for(users(:lisa)) }
+        assert_redirected_to back_to_app("expired")
+
+        get "/calendar/google/return", params: { code: "expired", state: state }
+        assert_redirected_to back_to_app("unavailable")
+        google.down = true
+        get "/calendar/google/return", params: { code: "c", state: state }
+        assert_redirected_to back_to_app("unavailable")
+        assert_empty daniel.calendar_connections.reload
+      end
+      travel_to(now + 32.minutes) do
+        state = GoogleCalendar.state_for(daniel)
+        travel 16.minutes
+        get "/calendar/google/return", params: { code: "c", state: state }
+        assert_redirected_to back_to_app("expired")
+      end
+    end
+  end
+
+  test "every 15 minutes busy times are read again; Google not answering leaves them as they were" do
+    with_google_calendar do |google|
+      google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ] }
+      travel_to(now) { connect }
+
+      google.busy_times = { MAIN => [ span("2026-12-15 10:00", "2026-12-15 11:00") ] }
+      CalendarBusyJob.perform_now(now: now + 15.minutes)
+      assert_equal [ [ t("2026-12-15 10:00"), t("2026-12-15 11:00") ] ], busy
+
+      google.down = true
+      CalendarBusyJob.perform_now(now: now + 2.hours)
+      assert_equal [ [ t("2026-12-15 10:00"), t("2026-12-15 11:00") ] ], busy
+      assert_equal now + 15.minutes, daniel.calendar_connections.sole.busy_read_at
+    end
+  end
+
+  test "Google stops HiCoach's access: busy times stop blocking, and the screen asks to connect again" do
+    with_google_calendar do |google|
+      google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ] }
+      travel_to(now) { connect }
+      google.lost = true
+
+      # The token held lasts an hour; after that a new one is asked for, and Google refuses.
+      CalendarBusyJob.perform_now(now: now + 2.hours)
+      connection = daniel.calendar_connections.sole
+      assert_equal now + 2.hours, connection.access_lost_at
+      assert_nil connection.refresh_token
+      assert_empty busy
+
+      get "/api/v1/coach/calendar", headers: auth(:daniel)
+      assert_equal [ true, true ], [ page["connected"], page["access_lost"] ]
+      assert_empty CalendarConnection.readable.where(user: daniel)
+
+      google.lost = false
+      travel_to(now + 3.hours) { connect }
+      assert_redirected_to back_to_app("connected")
+      assert_not daniel.calendar_connections.sole.access_lost?
+    end
+  end
+
+  test "disconnecting gives up the access at Google, and busy times stop blocking" do
+    with_google_calendar do |google|
+      google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ] }
+      travel_to(now) { connect }
+      refresh = daniel.calendar_connections.sole.refresh_token
+
+      delete "/api/v1/coach/calendar", headers: auth(:daniel)
+      assert_response :ok
+      assert_equal [ true, false ], [ page["available"], page["connected"] ]
+      assert_equal [ refresh ], google.revoked
+      assert_empty daniel.calendar_busy_blocks
+    end
+  end
+
+  test "busy times are read every 15 minutes" do
+    config = YAML.load_file(Rails.root.join("config/recurring.yml"))
+    assert_equal({ "class" => "CalendarBusyJob", "queue" => "default", "schedule" => "every 15 minutes" },
+                 config.dig("production", "calendar_busy_times"))
+  end
+
+  test "only coaches have a calendar screen" do
+    get "/api/v1/coach/calendar", headers: auth(:lisa)
+    assert_response :forbidden
+  end
+end

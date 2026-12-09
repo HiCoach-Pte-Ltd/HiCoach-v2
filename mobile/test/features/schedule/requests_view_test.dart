@@ -378,6 +378,64 @@ void main() {
     });
   });
 
+  group('James Wu asks for another time for a skipped week', () {
+    Map<String, dynamic> offered() {
+      final body = example('coach_requests');
+      final james_ = (body['requests'] as List).cast<Map>().singleWhere(
+        (r) => r['id'] == james,
+      );
+      james_['make_up_line'] =
+          "Instead of James Wu's Sat 26 Dec lesson, which was skipped.";
+      james_['times'] = [
+        {
+          'starts_at': '2026-12-28T09:00:00+08:00',
+          'ends_at': '2026-12-28T10:00:00+08:00',
+          'label': 'Mon 28 Dec, 9:00 am',
+          'free': true,
+          'line': null,
+        },
+        {
+          'starts_at': '2026-12-29T09:00:00+08:00',
+          'ends_at': '2026-12-29T10:00:00+08:00',
+          'label': 'Tue 29 Dec, 9:00 am',
+          'free': false,
+          'line': 'No longer free',
+        },
+      ];
+      return body;
+    }
+
+    VoidCallback? accept(WidgetTester t) =>
+        t.widget<OutlinedButton>(buttonOn('James Wu', 'Accept')).onPressed;
+
+    testPhone('the card says which week, lists the times and sends the pick', (
+      t,
+    ) async {
+      final app = scheduleApp(
+        requests: offered(),
+        answerReply: (_) => answered({james}),
+      );
+      await openRequests(t, app);
+      for (final s in [
+        "Instead of James Wu's Sat 26 Dec lesson, which was skipped.",
+        'Pick one of the times James offered · 1 hr',
+        'Mon 28 Dec, 9:00 am',
+        'Tue 29 Dec, 9:00 am',
+        'No longer free',
+      ]) {
+        expect(find.text(s), findsOneWidget, reason: s);
+      }
+      expect(accept(t), isNull);
+      await t.tap(find.text('Mon 28 Dec, 9:00 am'));
+      await t.pumpAndSettle();
+      await t.tap(buttonOn('James Wu', 'Accept'));
+      await t.pumpAndSettle();
+      final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
+      expect(post.path, '/api/v1/coach/bookings/$james/accept');
+      expect(post.data, {'starts_at': '2026-12-28T09:00:00+08:00'});
+    });
+  });
+
   testPhone('a held-time refusal shows the API message, then reloads', (
     t,
   ) async {

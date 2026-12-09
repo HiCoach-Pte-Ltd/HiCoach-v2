@@ -48,6 +48,10 @@ Rails.application.routes.draw do
         resource :wallet, only: :show, format: false
         resources :withdrawals, only: :create, format: false
         resource :bank_account, only: %i[show update], format: false
+        # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.
+        resource :calendar, only: %i[show update destroy], format: false do
+          post :connect
+        end
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false do
           post :snooze, on: :collection
@@ -183,6 +187,8 @@ Rails.application.routes.draw do
 
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
+    # Where Google sends a coach back after connecting their calendar; they go on to the coach app.
+    get "calendar/google/return", to: "google_calendars#finish"
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
     post "l/:code/place", to: "lesson_links#place"
@@ -235,6 +241,9 @@ Rails.application.routes.draw do
     post "home/lessons/:id/move", to: "lesson_moves#create"
     post "home/lessons/:id/requests/:request_id/take_back", to: "lesson_moves#take_back"
     post "home/lessons/:id/take_back", to: "home#take_back"
+    # Another time for a skipped week (spec, "Picking another time for a skipped week", 9 Dec 2026).
+    get "home/weeks/:id", to: "skipped_weeks#show", as: :skipped_week_page
+    post "home/weeks/:id", to: "skipped_weeks#create"
     get "home/requests/:id", to: "home#weekly_request", as: :student_weekly_request_page
     post "home/requests/:id/take_back", to: "home#take_back_weekly"
     # The card a student or parent pays with (only while payments are on).
