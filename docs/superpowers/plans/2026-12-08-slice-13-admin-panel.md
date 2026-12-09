@@ -84,9 +84,29 @@ the same page. When nobody teaches both, the page offers the merge.
   wait for Airwallex's written answer on its payout service and on what it needs from each coach
   (open decision 13).
 
-Still to ask before building: what happens to a failed transfer (wrong account number, closed
-account), whether the list can be approved in part, and the buffer kept back for refunds and
-chargebacks (slice 4 plan, "With the admin panel").
+Answered by Joshua, 9 Dec 2026:
+
+- A failed payout (wrong account number, closed account) is held and sent again; the money never goes
+  back into the wallet. One still held on the next Sunday goes with that Sunday's list.
+- Staff can hold one coach's payout back with a typed reason and release it later; the rest is sent.
+- The panel shows Airwallex's balance beside the list's total, blocks approval when the balance can't
+  cover the list, and warns when paying would leave less than S$500 (changeable later).
+- A coach gives a Singapore bank account only: bank from a list, account number, name on the account.
+
+Built in this order, each its own pull request:
+
+1. The coach's bank account on the server: `Payments` gateway methods `create_recipient` and
+   `delete_recipient`, the `coach_bank_accounts` table (recipient ID, bank, last 4 digits),
+   `GET` and `PUT /api/v1/coach/bank_account`, and no withdrawal without a bank account.
+2. The Sunday list in the admin panel: holding back, approving, sending each transfer, what Airwallex
+   says came of each, sending a failed one again, and the balance check.
+3. The bank account screen in the coach app.
+
+To check in Airwallex's test environment before the first real payout (this PC and the tests use
+`Payments::Fake`): that a person's Singapore account is accepted with the fields sent (the name on
+the account is also sent split into a first and a last name, which Airwallex asks for from a person),
+and the address used to remove a recipient (Airwallex's guide and its API reference give different
+ones).
 
 ## Questions for Joshua (Recommended until he answers)
 

@@ -1,10 +1,11 @@
 module Payments
   # Stands in for Airwallex in tests: customers, card set-ups and consents kept in memory.
   class Fake
-    attr_reader :disabled, :released, :captured
+    attr_reader :disabled, :released, :captured, :recipients, :deleted_recipients
     # down: nothing answers. decline_with: an Airwallex error code every hold is declined with.
     # needs_action: the bank wants every hold approved by the student.
-    attr_accessor :down, :decline_with, :needs_action
+    # refuse_recipient: no bank account is accepted. keep_recipients: none can be removed just now.
+    attr_accessor :down, :decline_with, :needs_action, :refuse_recipient, :keep_recipients
 
     def initialize
       @count = 0
@@ -14,6 +15,8 @@ module Payments
       @disabled = []
       @released = []
       @captured = []
+      @recipients = {}
+      @deleted_recipients = []
       @down = false
     end
 
@@ -125,6 +128,25 @@ module Payments
       check!
       @intents[intent_id] = @intents.fetch(intent_id).with(status: "CANCELLED")
       @released << intent_id
+      nil
+    end
+
+    # recipients: what was sent for each saved bank account, by its id.
+    def create_recipient(swift_code:, account_number:, account_name:)
+      check!
+      raise BankAccountRefused, "refused" if refuse_recipient
+
+      id = "ben_test_#{@count += 1}"
+      @recipients[id] = { swift_code: swift_code, account_number: account_number, account_name: account_name }
+      id
+    end
+
+    def delete_recipient(id)
+      check!
+      raise Unavailable, "not just now" if keep_recipients
+
+      @recipients.delete(id)
+      @deleted_recipients << id
       nil
     end
 

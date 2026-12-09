@@ -1,16 +1,19 @@
 module Coach
   # The coach withdraws from the wallet (spec, "Payouts and earnings"): everything available now, with
   # no minimum and no fee, to be paid on the Sunday after the coming Saturday midnight. Pending money
-  # stays. The earnings the withdrawal covers are marked with it.
+  # stays. The earnings the withdrawal covers are marked with it. Where payouts can be sent, the coach
+  # needs a bank account first.
   class Withdraw
     def initialize(coach_profile, now:)
       @coach = coach_profile
       @now = now.in_time_zone
     end
 
-    # Returns the Withdrawal. Raises ::Requests::Refused (nothing_to_withdraw).
+    # Returns the Withdrawal. Raises ::Requests::Refused (bank_account_needed, nothing_to_withdraw).
     def call
       CoachLock.with(@coach) do
+        raise ::Requests::Refused.new("bank_account_needed", Copy.refusal("bank_account_needed")) if Wallet.bank_account_needed?(@coach)
+
         amount = Wallet.available_cents(@coach, @now)
         raise ::Requests::Refused.new("nothing_to_withdraw", Copy.refusal("nothing_to_withdraw")) unless amount.positive?
 

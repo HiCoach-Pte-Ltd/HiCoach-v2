@@ -11,13 +11,22 @@ module Coach
   #   next earnings make it up.
   #
   # A withdrawal asked for by Saturday 11:59 pm Singapore time is paid that Sunday.
+  #
+  # A coach needs a bank account to withdraw (spec, 9 Dec 2026). Where HiCoach has no Airwallex keys
+  # nothing can be paid out, so no bank account is asked for and the tab says no money is sent.
   class Wallet
     CONTEST_HOURS = 48
     SATURDAY = 6 # Date#cwday, Monday = 1
     EARNINGS_SHOWN = 30
     WITHDRAWALS_SHOWN = 20
-    # Until coaches can add a bank account and payouts are sent (slice 4's later pieces).
+    # Shown where payments are off (no Airwallex keys): a withdrawal is recorded and nothing is paid.
     NOTICE = "Bank accounts come in a later update: on this test site no money is sent.".freeze
+    BANK_NEEDED = "Add your bank account to withdraw.".freeze
+
+    # True when the coach must add a bank account before withdrawing.
+    def self.bank_account_needed?(coach)
+      Payments.on? && !coach.bank_accounts.current.exists?
+    end
 
     def self.available_earnings(coach, now)
       coach.coach_earnings.left_joins(:lesson)
@@ -54,7 +63,8 @@ module Coach
         withdraw: withdraw(available),
         on_the_way: on_the_way,
         owed_line: owed_line(available),
-        notice: NOTICE,
+        notice: (NOTICE unless Payments.on?),
+        bank_account: bank_account,
         withdrawals: withdrawals,
         earnings: earnings
       }
@@ -80,6 +90,17 @@ module Coach
       by = Time.zone.local(on.year, on.month, on.day, 23, 59)
       { amount_cents: [ available, 0 ].max, withdraw_by: by.iso8601, paid_on: (on + 1).iso8601,
         line: "Withdraw by #{Copy.day_time(by)} to be paid on #{Copy.day(on + 1)}." }
+    end
+
+    # Where payouts go: nil where payments are off; else the coach's bank account ("Paid to your
+    # DBS / POSB account ending 4321.") or, with needed true, a line asking for one.
+    def bank_account
+      return nil unless Payments.on?
+
+      account = @coach.bank_accounts.current.first
+      return { needed: true, line: BANK_NEEDED } unless account
+
+      { needed: false, line: "Paid to your #{account.line}." }
     end
 
     # What a chargeback left the coach owing, when the wallet is below zero; else nil.

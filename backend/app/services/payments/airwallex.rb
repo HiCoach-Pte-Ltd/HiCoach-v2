@@ -121,6 +121,31 @@ module Payments
                   respond_by: time(answer["due_at"]))
     end
 
+    # Saves a coach's Singapore bank account with Airwallex as someone to pay out to, by instant
+    # transfer (FAST) in Singapore dollars. The account number goes to Airwallex and is kept nowhere
+    # in HiCoach. Airwallex asks for a person's first and last name as well as the name on the
+    # account, so the name is sent both ways.
+    def create_recipient(swift_code:, account_number:, account_name:)
+      first, _, last = account_name.rpartition(" ")
+      post("/api/v1/beneficiaries/create",
+           beneficiary: { type: "BANK_ACCOUNT", entity_type: "PERSONAL",
+                          first_name: first.presence || last, last_name: last,
+                          bank_details: { account_currency: CURRENCY, account_name: account_name,
+                                          account_number: account_number, swift_code: swift_code,
+                                          bank_country_code: "SG", local_clearing_system: "FAST" } },
+           transfer_methods: [ "LOCAL" ]).fetch("id")
+    rescue Unavailable => e
+      # 400 is Airwallex's answer to details it won't take.
+      raise unless e.status == 400
+
+      raise BankAccountRefused, e.message
+    end
+
+    def delete_recipient(id)
+      call(Net::HTTP::Post, "/api/v1/beneficiaries/delete/#{path_part(id)}")
+      nil
+    end
+
     private
 
     def time(text)
@@ -172,7 +197,8 @@ module Payments
     def parse(response)
       body = JSON.parse(response.body.presence || "{}")
       unless response.is_a?(Net::HTTPSuccess)
-        raise Unavailable.new("Airwallex answered #{response.code} #{body['code']}".strip, code: body["code"].to_s.presence)
+        code = body.is_a?(Hash) ? body["code"].to_s.presence : nil
+        raise Unavailable.new("Airwallex answered #{response.code} #{code}".strip, code: code, status: response.code.to_i)
       end
 
       body
