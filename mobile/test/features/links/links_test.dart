@@ -6,6 +6,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:hi_coach/features/links/link_models.dart';
+import 'package:hi_coach/features/links/link_times.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
@@ -661,6 +662,13 @@ void main() {
       expect(find.text('Marcus Tan'), findsNothing);
       expect(find.text('Ready to invite'), findsNothing);
     });
+  });
+
+  test('start times cover the whole day, every half hour', () {
+    expect(linkStartMinutes, hasLength(48));
+    expect(clock(linkStartMinutes.first), '12:00 am');
+    expect(clock(23 * 60), '11:00 pm');
+    expect(clock(linkStartMinutes.last), '11:30 pm');
   });
 
   test('the rate box reads dollars and shows cents as dollars', () {
