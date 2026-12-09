@@ -350,4 +350,66 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/home"
     assert_equal "waiting_for_coach", recurring_series(:sarah_koh_wednesdays).reload.status
   end
+
+  # Daniel charges S$30 for a place 5 km or more from his home; the stand-in for Google measures 7.2 km.
+  def charge_for_far_places
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    coach.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd", trips_start_place: home)
+  end
+
+  test "Lisa searches for the place, sees Daniel's distance charge for it before asking, and the request keeps it" do
+    charge_for_far_places
+    with_places do
+      with_trips do
+        at_sample_time do
+          sign_in_as_lisa
+          get PAGE
+          assert_includes response.body, "Search for a court, condo or address"
+          assert_includes response.body, "Daniel adds a distance charge for a place 5 km or more away. It shows here when you pick the place."
+          assert_includes response.body, %(name="place_ticket")
+
+          post "/account/places", params: { q: "kallang tennis" }, as: :json
+          ticket = response.parsed_body["suggestions"][0]["ticket"]
+          post "#{PAGE}/place", params: { ticket: ticket, session: "typing-1" }, as: :json
+          assert_response :ok
+          assert_equal({ "name" => "Kallang Tennis Centre", "address" => "Kallang Tennis Centre, 52 Stadium Rd, Singapore", "charge_cents" => 3000,
+                         "charge_line" => "Daniel adds a S$30 distance charge to each lesson here, because the place is 5 km or more from " \
+                                          "where Daniel's trips start. It isn't charged if the lesson is cancelled." }, response.parsed_body)
+          assert_empty Lesson.where(payer: lisa, created_via: "student_booking"), "asking about a place books nothing"
+
+          post "#{PAGE}/place", params: { ticket: "made-up" }, as: :json
+          assert_response :unprocessable_entity
+          assert_equal "place_pick", response.parsed_body.dig("error", "code")
+
+          post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id, location_name: "Kallang Tennis Centre",
+                                         place_ticket: ticket, place_charge_cents: "3000", place_session: "typing-1", location_detail: "Court 3" }
+          lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+          assert_redirected_to "/home/lessons/#{lesson.id}"
+          assert_equal [ "Kallang Tennis Centre", "ChIJkallang01", "Court 3", 3000 ],
+                       [ lesson.location_name, lesson.place.google_place_id, lesson.location_detail, lesson.surcharge_cents ]
+          follow_redirect!
+          assert_includes response.body, "Distance charge"
+        end
+      end
+    end
+  end
+
+  test "a place's charge is only told to someone signed in; a place only typed goes back to the page while search works" do
+    post "#{PAGE}/place", params: { ticket: "anything" }, as: :json
+    assert_response :unauthorized
+
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      assert_not_includes response.body, %(name="place_ticket")
+      assert_includes response.body, "For example, your condo court"
+      with_places do
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id, location_name: "Condo court" }
+        assert_redirected_to PAGE
+        follow_redirect!
+      end
+    end
+    assert_includes response.body, "Pick the place from the suggestions."
+    assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
+  end
 end

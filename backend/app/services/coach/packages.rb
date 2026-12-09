@@ -10,6 +10,9 @@ module Coach
     # The most packages a coach can have on offer or paused.
     LIMIT = 20
 
+    # Whether the coach may offer "Paid upfront" (spec, "Package money").
+    def self.upfront_allowed?(coach_profile) = new(coach_profile).send(:upfront_allowed?)
+
     def initialize(coach_profile, now: Time.current)
       @coach = coach_profile
       @now = now

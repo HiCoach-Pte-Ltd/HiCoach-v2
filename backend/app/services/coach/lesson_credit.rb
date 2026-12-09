@@ -1,0 +1,181 @@
+module Coach
+  # What a lesson card says about the credit that pays for the lesson (spec, "Money on the lesson
+  # card", 8 Dec 2026). A lesson of a package shows how far the package is, as a bar filled up to
+  # and including this lesson, with a line under it that names the smaller number: what is done at
+  # the start, what is left near the end. The last lesson should feel like a finish line.
+  #
+  #   "First lesson of Marcus's 10-hour package"
+  #   "After this lesson: 3 of 10 hours done"
+  #   "Halfway through Marcus's package after this lesson"
+  #   "3 hours left after this lesson"
+  #   "Last lesson of Marcus's 10-hour package"
+  #
+  # With 2 hours or less left after the lesson, and no other package credit waiting, the card adds
+  # "A good time to offer Marcus the next package" and who to send it to. A "Paid per lesson"
+  # package also says what the lesson puts in the wallet, "S$96.50 to your wallet"; a "Paid upfront"
+  # one says "Paid upfront". The lesson that finishes a package says "Finishing this package unlocks
+  # Paid upfront" to a coach who can't offer that yet. Credit that came from no package (given back
+  # for weather, or waived) says "Paid with 1 h of credit".
+  #
+  # Shown for the same lessons as the card's money line (LessonMoney): still to be taught or
+  # answered. The package is named after whoever paid for it: "Lisa's" for Chloe's lesson.
+  #
+  # A package is credit HiCoach has the purchase of (credit_batches.package_purchase_id). The sample
+  # data's credit, written with no purchase, reads as credit from no package. A package bought on a
+  # site with payments off shows its progress with no wallet line: nothing was paid.
+  #
+  # "Done" is the credit of the package that lessons have used, plus what the lessons before this
+  # one hold, plus what this lesson holds. Credit is taken from the batch that expires soonest, so
+  # a lesson that finishes one package and starts the next shows the one it finishes.
+  class LessonCredit
+    STATUSES = LessonMoney::STATUSES
+    OFFER_WITHIN_MINUTES = 120
+
+    Row = Struct.new(:batch_id, :lesson_id, :minutes, :status, :starts_at)
+
+    # { lesson id => what its card says }, for the lessons that credit pays for; a lesson with no
+    # credit has no entry. The whole list is read in a fixed number of queries.
+    def self.for(lessons, now: Time.current)
+      new(lessons, now: now).call
+    end
+
+    def initialize(lessons, now:)
+      @lessons = lessons.select { STATUSES.include?(_1.status) && _1.reserved_credit_minutes.positive? }
+      @now = now
+    end
+
+    def call
+      @lessons.to_h { [ _1.id, entry(_1) ] }
+    end
+
+    private
+
+    def entry(lesson)
+      use = package_uses(lesson).first
+      return plain(lesson) unless use
+
+      batch = use.credit_batch
+      ahead = ahead_of(lesson, batch)
+      done = [ ahead + use.minutes, batch.minutes ].min
+      left = batch.minutes - done
+      name = payer_first_name(lesson)
+      offer = left <= OFFER_WITHIN_MINUTES && !more_waiting?(lesson, batch)
+      cents = wallet_cents(lesson)
+      { line: line(name, batch.minutes, ahead, done),
+        done_minutes: done, total_minutes: batch.minutes,
+        wallet_cents: cents, wallet_line: wallet_line(lesson, cents),
+        offer_line: ("A good time to offer #{name} the next package" if offer),
+        unlock_line: ("Finishing this package unlocks Paid upfront" if left.zero? && !upfront_allowed?(lesson.coach_profile)),
+        offer: ({ learner_id: lesson.learner_id, payer_id: lesson.payer_id } if offer) }
+    end
+
+    # Credit from no package: nothing to show progress of.
+    def plain(lesson)
+      { line: "Paid with #{Copy.credits(lesson.reserved_credit_minutes)}", done_minutes: nil, total_minutes: nil,
+        wallet_cents: 0, wallet_line: nil, offer_line: nil, unlock_line: nil, offer: nil }
+    end
+
+    def line(name, total, ahead, done)
+      hours = total / 60
+      if done == total then "Last lesson of #{name}'s #{hours}-hour package"
+      elsif ahead.zero? then "First lesson of #{name}'s #{hours}-hour package"
+      elsif done * 2 == total then "Halfway through #{name}'s package after this lesson"
+      elsif done * 2 < total then "After this lesson: #{amount(done)} of #{hours} hours done"
+      else "#{amount(total - done, unit: true)} left after this lesson"
+      end
+    end
+
+    # 180 -> "3" (or "3 hours"), 60 -> "1" ("1 hour"), 90 -> "1 h 30 min".
+    def amount(minutes, unit: false)
+      return Copy.duration(minutes) unless (minutes % 60).zero?
+
+      hours = minutes / 60
+      unit ? "#{hours} #{hours == 1 ? 'hour' : 'hours'}" : hours.to_s
+    end
+
+    # The lesson's uses of package credit, the batch that expires soonest first.
+    def package_uses(lesson)
+      (uses[lesson.id] || []).select { _1.credit_batch.package_purchase_id }
+                             .sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at, _1.credit_batch_id ] }
+    end
+
+    # The batch's credit that is done before this lesson: what other lessons have used, and what
+    # lessons before this one hold.
+    def ahead_of(lesson, batch)
+      (rows[batch.id] || []).sum do |row|
+        next 0 if row.lesson_id == lesson.id
+
+        row.status == "used" || before?(row, lesson) ? row.minutes : 0
+      end
+    end
+
+    def before?(row, lesson)
+      ([ row.starts_at, row.lesson_id ] <=> [ lesson.starts_at, lesson.id ]).negative?
+    end
+
+    # What the lesson puts in the wallet when it ends: each "Paid per lesson" package's share for
+    # the credit the lesson holds, worked out as Packages::Earn will (the cents the rounding leaves
+    # go with the last of the credit).
+    def wallet_cents(lesson)
+      package_uses(lesson).sum do |use|
+        purchase = use.credit_batch.package_purchase
+        next 0 if purchase.upfront? || purchase.settled? || !purchase.paid?
+
+        batch_rows = (rows[use.credit_batch_id] || []).reject { _1.lesson_id == lesson.id }
+        ahead = batch_rows.select { _1.status == "used" || before?(_1, lesson) }
+        last = ahead.sum(&:minutes) + purchase.expired_minutes + use.minutes >= purchase.minutes
+        next purchase.hour_cents * use.minutes / 60 unless last
+
+        still_to_come = ahead.reject { _1.status == "used" }.sum { purchase.hour_cents * _1.minutes / 60 }
+        [ purchase.coach_cents - purchase.paid_out_cents - still_to_come, 0 ].max
+      end
+    end
+
+    def wallet_line(lesson, cents)
+      return "#{Copy.money(cents)} to your wallet" if cents.positive?
+
+      "Paid upfront" if package_uses(lesson).any? { _1.credit_batch.package_purchase.upfront? }
+    end
+
+    # Whether the payer has other package credit to book with once this batch is finished: then
+    # they have the next package already.
+    def more_waiting?(lesson, batch)
+      open_batches.any? do |other|
+        other.id != batch.id && other.payer_id == lesson.payer_id && other.coach_profile_id == lesson.coach_profile_id &&
+          other.sport_id == lesson.sport_id && other.left_minutes.positive?
+      end
+    end
+
+    def payer_first_name(lesson)
+      lesson.payer ? Copy.first_name(lesson.payer.name) : "the student"
+    end
+
+    def upfront_allowed?(coach)
+      @upfront_allowed ||= {}
+      @upfront_allowed.fetch(coach.id) { @upfront_allowed[coach.id] = Packages.upfront_allowed?(coach) }
+    end
+
+    # The lessons' credit, by lesson.
+    def uses
+      @uses ||= CreditUse.where(lesson_id: @lessons.map(&:id)).where.not(status: "returned")
+                         .includes(credit_batch: :package_purchase).group_by(&:lesson_id)
+    end
+
+    def package_batch_ids
+      @package_batch_ids ||= uses.values.flatten.map(&:credit_batch).select(&:package_purchase_id).map(&:id).uniq
+    end
+
+    # Everything lessons take from those packages, by batch.
+    def rows
+      @rows ||= CreditUse.where(credit_batch_id: package_batch_ids).where.not(status: "returned").joins(:lesson)
+                         .pluck(:credit_batch_id, :lesson_id, :minutes, :status, "lessons.starts_at")
+                         .map { Row.new(*_1) }.group_by(&:batch_id)
+    end
+
+    # The package credit the lessons' payers can still book with.
+    def open_batches
+      @open_batches ||= CreditBatch.where(payer_id: @lessons.map(&:payer_id).uniq, coach_profile_id: @lessons.map(&:coach_profile_id).uniq)
+                                   .where.not(package_purchase_id: nil).bookable(Credits.today(@now)).includes(:credit_uses).to_a
+    end
+  end
+end

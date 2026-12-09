@@ -99,9 +99,30 @@ module Student
     end
 
     def place_label = "Where? (optional)"
-    def place_placeholder = "For example, your condo court"
     def place_hint = "Leave it empty to agree the place with #{coach_first_name}."
     def place_max = Requests::Book::PLACE_MAX
+    def detail_max = Requests::Book::DETAIL_MAX
+
+    # The place (spec, "A place the student gives on the coach's booking page", 9 Dec 2026): searched
+    # for and picked from Google's suggestions while place search works, typed while it doesn't.
+    def place_search?
+      return @place_search if defined?(@place_search)
+
+      @place_search = Places.working?
+    end
+
+    def place_placeholder = place_search? ? "Search for a court, condo or address" : "For example, your condo court"
+    # Where the form asks what the coach's distance charge for a picked place is.
+    def place_path = "#{path}/place"
+
+    # Under the search box when the coach charges for far places: "Daniel adds a distance charge for
+    # a place 5 km or more away. It shows here when you pick the place." nil when there is none.
+    def place_charge_hint
+      nearest = @coach.surcharge_tiers.map { _1["km"] }.min
+      return if nearest.nil? || @coach.trips_start_place.nil?
+
+      "#{coach_first_name} adds a distance charge for a place #{nearest} km or more away. It shows here when you pick the place."
+    end
     def note_label = "Note for #{coach_first_name} (optional)"
     def note_max = Requests::Book::NOTE_MAX
     def button = "Ask #{coach_first_name}"

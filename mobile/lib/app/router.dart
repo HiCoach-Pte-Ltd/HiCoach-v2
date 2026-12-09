@@ -77,6 +77,10 @@ abstract final class Routes {
   static const settingsPackages = '/settings/packages';
   static const packageNew = '/settings/packages/new';
   static const packageSend = '/settings/packages/send';
+
+  /// "Send a package" with one of the coach's students already chosen.
+  static String packageSendTo(String learnerId, String payerId) =>
+      '$packageSend?learner=$learnerId&payer=$payerId';
   static String packageEdit(String id) => '/settings/packages/$id';
 
   /// A set-up step opened from Settings: no step count or Skip, and its
@@ -244,7 +248,10 @@ GoRouter buildRouter({
     ),
     GoRoute(
       path: Routes.packageSend,
-      builder: (_, _) => const SendPackageScreen(),
+      builder: (_, state) => SendPackageScreen(
+        learnerId: state.uri.queryParameters['learner'],
+        payerId: state.uri.queryParameters['payer'],
+      ),
     ),
     GoRoute(
       path: '/settings/packages/:id',

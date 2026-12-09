@@ -155,6 +155,79 @@ class LessonMoney {
   );
 }
 
+/// Who "Send a package" opens for, from a lesson near the end of a package.
+class PackageOffer {
+  const PackageOffer({required this.learnerId, required this.payerId});
+
+  final String learnerId;
+  final String payerId;
+
+  factory PackageOffer.fromJson(Map<String, dynamic> json) => PackageOffer(
+    learnerId: _string(json, 'learner_id'),
+    payerId: _string(json, 'payer_id'),
+  );
+}
+
+/// What a lesson card says about the credit that pays for the lesson
+/// (spec, "Money on the lesson card"): how far its package is, and what the
+/// lesson puts in the wallet. The lines come ready to show.
+class LessonCredit {
+  const LessonCredit({
+    required this.line,
+    required this.doneMinutes,
+    required this.totalMinutes,
+    required this.walletLine,
+    required this.offerLine,
+    required this.unlockLine,
+    required this.offer,
+  });
+
+  /// "3 hours left after this lesson", or "Paid with 1 h of credit" for
+  /// credit that came from no package.
+  final String line;
+
+  /// The package's credit done once this lesson is taught, and all of it;
+  /// both null for credit that came from no package.
+  final int? doneMinutes;
+  final int? totalMinutes;
+
+  /// "S$92.15 to your wallet", "Paid upfront", or null.
+  final String? walletLine;
+
+  /// "A good time to offer Marcus the next package", or null.
+  final String? offerLine;
+
+  /// "Finishing this package unlocks Paid upfront", or null.
+  final String? unlockLine;
+
+  /// Who to send the next package to; null when it isn't time.
+  final PackageOffer? offer;
+
+  /// How full the bar is, 0 to 1; null when there is no bar.
+  double? get fraction {
+    final done = doneMinutes;
+    final total = totalMinutes;
+    if (done == null || total == null || total <= 0) return null;
+    return (done / total).clamp(0, 1).toDouble();
+  }
+
+  /// This lesson is the package's last.
+  bool get finishes => totalMinutes != null && doneMinutes == totalMinutes;
+
+  factory LessonCredit.fromJson(Map<String, dynamic> json) {
+    final offer = _optMap(json, 'offer');
+    return LessonCredit(
+      line: _string(json, 'line'),
+      doneMinutes: _optInt(json, 'done_minutes'),
+      totalMinutes: _optInt(json, 'total_minutes'),
+      walletLine: _optString(json, 'wallet_line'),
+      offerLine: _optString(json, 'offer_line'),
+      unlockLine: _optString(json, 'unlock_line'),
+      offer: offer == null ? null : PackageOffer.fromJson(offer),
+    );
+  }
+}
+
 /// The lesson card every coach endpoint returns (docs/api/README.md).
 /// Times are instants (UTC); show them through `SgFormat.toSingapore`.
 class LessonCard {
@@ -174,6 +247,7 @@ class LessonCard {
     this.privateNoteFrom,
     this.rain,
     this.money,
+    this.credit,
   });
 
   final String id;
@@ -203,6 +277,10 @@ class LessonCard {
   /// when the card shows no money.
   final LessonMoney? money;
 
+  /// How far the lesson's package is, for a lesson that credit pays for and
+  /// that is still to be taught; null otherwise.
+  final LessonCredit? credit;
+
   Duration get duration => endsAt.difference(startsAt);
 
   /// "Chloe, 9 this year" for a child whose age is known, else the name.
@@ -219,6 +297,7 @@ class LessonCard {
     // Read only when sent, so a response from before it existed still loads.
     final rain = json.containsKey('rain') ? _optMap(json, 'rain') : null;
     final money = json.containsKey('money') ? _optMap(json, 'money') : null;
+    final credit = json.containsKey('credit') ? _optMap(json, 'credit') : null;
     return LessonCard(
       id: _string(json, 'id'),
       startsAt: _time(json, 'starts_at'),
@@ -241,6 +320,7 @@ class LessonCard {
           : LessonReschedule.fromJson(reschedule),
       rain: rain == null ? null : LessonRain.fromJson(rain),
       money: money == null ? null : LessonMoney.fromJson(money),
+      credit: credit == null ? null : LessonCredit.fromJson(credit),
     );
   }
 }

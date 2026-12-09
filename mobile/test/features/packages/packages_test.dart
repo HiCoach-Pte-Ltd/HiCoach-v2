@@ -767,4 +767,34 @@ void main() {
     await tapText(t, 'Lesson');
     expect(find.text('Send a lesson link'), findsOneWidget);
   });
+
+  testPhone('opened from a lesson, Send a package has that student chosen', (
+    t,
+  ) async {
+    final app = packagesApp(sharing: _FakeSharing());
+    await app.pump(t);
+    app.container.read(routerProvider).push(Routes.packageSendTo('l2', 'p2'));
+    await t.pumpAndSettle();
+    expect(find.text('Send a package'), findsOneWidget);
+
+    // Marcus is chosen already: one tap sends it.
+    await tapKey(t, 'send-package');
+    expect(app.requestsTo('POST', '/api/v1/coach/package_links').single.data, {
+      'package_id': _package,
+      'student': {'learner_id': 'l2', 'payer_id': 'p2'},
+    });
+    expect(find.text('Message to Marcus'), findsOneWidget);
+  });
+
+  testPhone('a student the coach no longer has is simply not chosen', (
+    t,
+  ) async {
+    final app = packagesApp();
+    await app.pump(t);
+    app.container.read(routerProvider).push(Routes.packageSendTo('gone', 'p2'));
+    await t.pumpAndSettle();
+    await tapKey(t, 'send-package');
+    expect(find.text('Choose the student.'), findsOneWidget);
+    expect(app.requestsTo('POST', '/api/v1/coach/package_links'), isEmpty);
+  });
 }

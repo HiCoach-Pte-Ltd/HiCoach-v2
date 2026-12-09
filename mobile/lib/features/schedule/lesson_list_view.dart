@@ -52,6 +52,12 @@ class LessonListView extends StatelessWidget {
           lesson: lesson,
           onTap: () => context.push(Routes.lesson(lesson.id)),
           onAskAboutRain: () => askAboutRain(context, lesson),
+          onOfferPackage: switch (lesson.credit?.offer) {
+            final offer? => () => context.push(
+              Routes.packageSendTo(offer.learnerId, offer.payerId),
+            ),
+            null => null,
+          },
         ),
       );
     }

@@ -100,10 +100,33 @@
             <% end %>
           </select>
         </label>
-        <label class="web-field">
-          <span class="web-label"><%= @page.place_label %></span>
-          <input type="text" name="location_name" maxlength="<%= @page.place_max %>" placeholder="<%= @page.place_placeholder %>">
+        <div class="web-field web-place-field">
+          <label class="web-label" for="book-place"><%= @page.place_label %></label>
+          <input type="text" id="book-place" name="location_name" maxlength="<%= @page.place_max %>"
+                 placeholder="<%= @page.place_placeholder %>" <%= 'autocomplete="off" aria-describedby="book-place-status"'.html_safe if @page.place_search? %>>
+          <% if @page.place_search? %>
+            <ul class="web-place-list" id="book-place-list" aria-label="Places found" hidden></ul>
+            <p class="web-hint" id="book-place-status" role="status"></p>
+            <p class="web-hint web-place-credit" id="book-place-credit" hidden><%= Places::CREDIT %></p>
+            <div class="web-place-picked" id="book-place-picked" hidden>
+              <div>
+                <p class="web-hint" id="book-place-address"></p>
+                <p class="web-place-charge" id="book-place-charge"></p>
+              </div>
+            </div>
+            <input type="hidden" name="place_ticket" id="book-place-ticket">
+            <input type="hidden" name="place_charge_cents" id="book-place-cents">
+            <input type="hidden" name="place_session" id="book-place-session">
+          <% end %>
           <span class="web-hint"><%= @page.place_hint %></span>
+          <% if @page.place_search? && @page.place_charge_hint %>
+            <span class="web-hint"><%= @page.place_charge_hint %></span>
+          <% end %>
+        </div>
+        <label class="web-field">
+          <span class="web-label">Court or meeting point (optional)</span>
+          <input type="text" name="location_detail" maxlength="<%= @page.detail_max %>" autocomplete="off"
+                 placeholder="For example, Court 3, or the lobby of Block B">
         </label>
         <fieldset class="web-day">
           <legend>Who books the court?</legend>
@@ -120,6 +143,67 @@
         <% if @page.hold_line %>
           <p class="web-hint web-center"><%= @page.hold_line %></p>
         <% end %>
+      <% end %>
+      <% if @page.place_search? %>
+        <%= render "web/shared/place_search_script" %>
+        <script>
+          (function () {
+            var input = document.getElementById("book-place");
+            var ticket = document.getElementById("book-place-ticket");
+            var cents = document.getElementById("book-place-cents");
+            var sessionField = document.getElementById("book-place-session");
+            var picked = document.getElementById("book-place-picked");
+            var address = document.getElementById("book-place-address");
+            var charge = document.getElementById("book-place-charge");
+            var token = document.querySelector('meta[name="csrf-token"]');
+            var unchecked = "The place couldn't be checked. Search for it again.";
+
+            function unpick() { ticket.value = ""; cents.value = ""; picked.hidden = true; }
+
+            var search = hicoachPlaceSearch({
+              input: input, list: document.getElementById("book-place-list"),
+              status: document.getElementById("book-place-status"), credit: document.getElementById("book-place-credit"),
+              onType: unpick,
+              onOff: unpick,
+              // Asks what the coach's distance charge for the place is, and shows it before asking.
+              onPick: function (suggestion, session) {
+                unpick();
+                input.value = suggestion.name;
+                search.say("Checking the place.");
+                fetch(<%= @page.place_path.to_json.html_safe %>, {
+                  method: "POST", credentials: "same-origin",
+                  headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": token ? token.content : "" },
+                  body: JSON.stringify({ ticket: suggestion.ticket, session: session })
+                })
+                  .then(function (response) {
+                    return response.json().then(function (body) { return { status: response.status, body: body }; });
+                  })
+                  .then(function (answer) {
+                    if (input.value !== suggestion.name) return; // they typed again meanwhile
+                    if (answer.status !== 200) { search.say((answer.body.error && answer.body.error.message) || unchecked); return; }
+                    search.say("");
+                    ticket.value = suggestion.ticket;
+                    cents.value = answer.body.charge_cents;
+                    sessionField.value = session;
+                    address.textContent = answer.body.address || "";
+                    charge.textContent = answer.body.charge_line || "";
+                    picked.hidden = !(answer.body.address || answer.body.charge_line);
+                  })
+                  .catch(function () { if (input.value === suggestion.name) search.say(unchecked); });
+              }
+            });
+
+            // Enter in the search box doesn't send the form.
+            input.addEventListener("keydown", function (event) { if (event.key === "Enter") event.preventDefault(); });
+            // Text that was typed but not picked isn't a place yet.
+            input.form.addEventListener("submit", function (event) {
+              if (search.off() || !input.value.trim() || ticket.value) return;
+              event.preventDefault();
+              search.say("Pick the place from the suggestions, or leave the box empty.");
+              input.focus();
+            });
+          })();
+        </script>
       <% end %>
     <% end %>
   <% end %>

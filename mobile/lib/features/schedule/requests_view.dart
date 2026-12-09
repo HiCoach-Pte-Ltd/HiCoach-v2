@@ -11,6 +11,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
+import '../../core/widgets/package_progress.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
 import 'schedule_controller.dart';
@@ -237,6 +238,8 @@ class _RequestCard extends StatelessWidget {
                   icon: Icons.account_balance_wallet_outlined,
                   text: money.line,
                 ),
+              if (lesson.credit case final credit?)
+                HcPackageProgress(credit: credit),
               if (reschedule != null && request.times != null) ...[
                 _Times(
                   booked: '${SgFormat.day(start)}, ${SgFormat.time(start)}',

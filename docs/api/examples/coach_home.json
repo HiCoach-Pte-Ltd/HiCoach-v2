@@ -20,6 +20,7 @@
         "late_cancellation": false,
         "rain": null,
         "money": { "line": "S$80 on Marcus's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+        "credit": null,
         "series": null,
         "reschedule": null
       },
@@ -37,6 +38,16 @@
         "late_cancellation": false,
         "rain": null,
         "money": null,
+        "credit": {
+          "line": "Paid with 1 h of credit",
+          "done_minutes": null,
+          "total_minutes": null,
+          "wallet_cents": 0,
+          "wallet_line": null,
+          "offer_line": null,
+          "unlock_line": null,
+          "offer": null
+        },
         "series": {
           "weekday": 6
         },
@@ -58,6 +69,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": { "line": "S$80 on Priya's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "credit": null,
       "series": null,
       "reschedule": null
     },
@@ -71,7 +83,7 @@
   "month": {
     "name": "December",
     "earned_cents": 160188,
-    "booked_cents": 76280,
+    "booked_cents": 38140,
     "best_month_cents": 468984
   },
   "students": {

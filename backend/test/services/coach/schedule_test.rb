@@ -111,8 +111,10 @@ class Coach::ScheduleTest < ActiveSupport::TestCase
   test "building the schedule does not query once per lesson" do
     # 15, not 14, since the cards carry the students' previous private notes: one query for the whole list.
     # 16 with the coach's group classes: one more query (two more when there are classes).
+    # 17 with the credit that pays for the lessons: one more query (a fixed few more when a package
+    # pays for one).
     queries = count_queries { schedule }
-    assert_operator queries, :<=, 16
+    assert_operator queries, :<=, 17
   end
 
   private
