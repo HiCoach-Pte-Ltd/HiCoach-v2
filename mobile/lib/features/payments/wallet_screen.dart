@@ -12,6 +12,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/tab_bar.dart';
 import 'wallet_controller.dart';
@@ -19,7 +20,8 @@ import 'wallet_models.dart';
 
 /// The Wallet tab (docs/requirements.md, "Payouts and earnings" and "The
 /// Wallet tab"): what the coach can withdraw now, what is still pending, the
-/// one-tap withdrawal, and the latest withdrawals and earnings.
+/// one-tap withdrawal, where payouts go, and the latest withdrawals and
+/// earnings.
 class WalletScreen extends ConsumerWidget {
   const WalletScreen({super.key});
 
@@ -173,6 +175,10 @@ class _WalletBody extends StatelessWidget {
                 _Balance(wallet: w, card: true),
                 const SizedBox(height: HiCoachShape.space20),
               ],
+              if (w.bankAccount case final bank?) ...[
+                _BankAccountRow(bank: bank),
+                const SizedBox(height: HiCoachShape.space16),
+              ],
               if (!balance) ...[
                 const HcEmptyStateCard(
                   icon: Icons.account_balance_wallet_outlined,
@@ -310,6 +316,12 @@ class _BalanceState extends ConsumerState<_Balance> {
   Future<void> _withdraw() async {
     if (_busy) return;
     final w = widget.wallet;
+    // The API would refuse it: the bank account comes first (decided 9 Dec
+    // 2026).
+    if (w.bankAccount?.needed ?? false) {
+      await context.push(Routes.settingsBankAccount);
+      return;
+    }
     final amount = _money(w.withdraw.amountCents);
     final sure = await showDialog<bool>(
       context: context,
@@ -566,6 +578,30 @@ class _MoneyRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Where payouts go, with the button to add or change the bank account
+/// (decided 9 Dec 2026). Settings opens the same screen.
+class _BankAccountRow extends StatelessWidget {
+  const _BankAccountRow({required this.bank});
+
+  final WalletBankAccount bank;
+
+  @override
+  Widget build(BuildContext context) => HcList(
+    children: [
+      HcListRow(
+        key: const ValueKey('wallet-bank-account'),
+        icon: Icons.account_balance_outlined,
+        title: 'Bank account',
+        sub: bank.line,
+        trailing: TextButton(
+          onPressed: () => context.push(Routes.settingsBankAccount),
+          child: Text(bank.needed ? 'Add' : 'Change'),
+        ),
+      ),
+    ],
+  );
 }
 
 class _Failed extends StatelessWidget {
