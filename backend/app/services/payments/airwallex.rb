@@ -152,7 +152,43 @@ module Payments
       nil
     end
 
+    # Sends money from HiCoach's Airwallex balance to a saved bank account, by local transfer in
+    # Singapore dollars. Airwallex makes one transfer for one request_id.
+    def send_payout(recipient_id:, amount_cents:, request_id:, reference:)
+      transfer(post("/api/v1/transfers/create", version: PAYOUTS_VERSION,
+                                                beneficiary_id: recipient_id, request_id: request_id, reference: reference,
+                                                transfer_amount: format("%.2f", amount_cents / 100.0), transfer_currency: CURRENCY,
+                                                source_currency: CURRENCY, transfer_method: "LOCAL",
+                                                reason: "professional_business_services"))
+    rescue Unavailable => e
+      raise unless e.status == 400
+
+      raise PayoutRefused, e.message
+    end
+
+    def payout(id) = transfer(get("/api/v1/transfers/#{path_part(id)}", version: PAYOUTS_VERSION))
+
+    def find_payout(request_id)
+      found = get("/api/v1/transfers?request_id=#{path_part(request_id)}", version: PAYOUTS_VERSION)
+      item = Array(found.is_a?(Hash) ? found["items"] : nil).find { _1["request_id"] == request_id }
+      item && transfer(item)
+    end
+
+    def balance_cents
+      row = Array(get("/api/v1/balances/current")).find do |balance|
+        balance["currency"] == CURRENCY && balance.fetch("account_type", "cash").to_s.casecmp?("cash")
+      end
+      (BigDecimal((row && row["available_amount"]).to_s.presence || "0") * 100).to_i
+    end
+
     private
+
+    # Airwallex gives its reason for a failure as "90101: Invalid account name/number".
+    def transfer(answer)
+      reason = answer["failure_reason"]
+      reason = reason.values.join(": ") if reason.is_a?(Hash)
+      Transfer.of(id: answer.fetch("id"), state: answer["status"], failure_reason: reason.to_s.first(200).presence)
+    end
 
     # Where a card was issued, as Airwallex's two-letter code; nil when it gives none.
     def country(card)
@@ -173,7 +209,7 @@ module Payments
       id
     end
 
-    def get(path) = call(Net::HTTP::Get, path)
+    def get(path, version: nil) = call(Net::HTTP::Get, path, version: version)
     def post(path, body = nil, version: nil, **fields) = call(Net::HTTP::Post, path, body || fields, version: version)
 
     def call(verb, path, body = nil, version: nil)

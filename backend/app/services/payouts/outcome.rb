@@ -1,0 +1,67 @@
+module Payouts
+  # Records what came of a payout, on it and on its withdrawal, and tells the coach when it is paid
+  # or has failed.
+  #
+  # - Paid: the withdrawal is paid, on today's date.
+  # - Failed: the withdrawal is failed. Its money stays out of the wallet; it shows on the admin
+  #   page to send again, and goes with the next list otherwise (decided 9 Dec 2026). If a
+  #   chargeback took the wallet below zero while the transfer was with Airwallex, it comes off
+  #   this withdrawal now, as it would have off one not yet sent (Payments::Chargeback.recover).
+  #
+  # Only a withdrawal's latest payout moves the withdrawal, so a late word about an old failed
+  # transfer can't undo one sent since.
+  class Outcome
+    def initialize(payout, now:)
+      @payout = payout
+      @now = now.in_time_zone
+    end
+
+    # transfer: a Payments::Transfer, what Airwallex says.
+    def from(transfer)
+      status = transfer.status == "sending" ? "sent" : transfer.status
+      reason = transfer.failure_reason || (transfer.state == "CANCELLED" ? "Cancelled at Airwallex" : "Airwallex gave no reason")
+      record(status: status, airwallex_id: transfer.id, airwallex_status: transfer.state, reason: reason)
+    end
+
+    # Airwallex wouldn't make the transfer at all.
+    def refused(reason)
+      record(status: "failed", airwallex_id: @payout.airwallex_id, airwallex_status: nil, reason: reason)
+    end
+
+    private
+
+    def record(status:, airwallex_id:, airwallex_status:, reason:)
+      withdrawal = @payout.withdrawal
+      CoachLock.with(withdrawal.coach_profile) do
+        @payout.lock!
+        was = @payout.status
+        @payout.update!(status: status, airwallex_id: airwallex_id, airwallex_status: airwallex_status,
+                        failure_reason: (reason.to_s.first(200) if status == "failed"),
+                        paid_at: (@payout.paid_at || @now if status == "paid"),
+                        failed_at: (@payout.failed_at || @now if status == "failed"))
+        if @payout.id == withdrawal.payouts.order(:created_at, :id).last.id
+          follow(withdrawal, status)
+          tell_coach(withdrawal, status) if was != status
+        end
+      end
+      @payout
+    end
+
+    def follow(withdrawal, status)
+      case status
+      when "paid" then withdrawal.update!(status: "paid", paid_on: @now.to_date)
+      when "failed"
+        withdrawal.update!(status: "failed")
+        Payments::Chargeback.recover(withdrawal.coach_profile, @now)
+      else withdrawal.update!(status: "sending")
+      end
+    end
+
+    def tell_coach(withdrawal, status)
+      return unless %w[paid failed].include?(status)
+
+      Notify.record(user: withdrawal.coach_profile.user, kind: "payout_#{status}",
+                    data: { amount_cents: @payout.amount_cents, bank_account: @payout.bank_line })
+    end
+  end
+end
