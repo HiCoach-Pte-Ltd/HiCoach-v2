@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -930,6 +930,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
     t.index ["set_by_id"], name: "index_student_holidays_on_set_by_id"
   end
 
+  create_table "student_notes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "learner_id", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "learner_id"], name: "index_student_notes_on_coach_profile_id_and_learner_id", unique: true
+    t.index ["learner_id"], name: "index_student_notes_on_learner_id"
+  end
+
   create_table "unpaid_charges", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "lesson_id", null: false
     t.uuid "payer_id", null: false
@@ -1161,6 +1171,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
   add_foreign_key "student_holidays", "coach_profiles"
   add_foreign_key "student_holidays", "learners"
   add_foreign_key "student_holidays", "users", column: "set_by_id"
+  add_foreign_key "student_notes", "coach_profiles"
+  add_foreign_key "student_notes", "learners"
   add_foreign_key "unpaid_charges", "lessons"
   add_foreign_key "unpaid_charges", "users", column: "covered_by_id"
   add_foreign_key "unpaid_charges", "users", column: "marked_paid_by_id"
