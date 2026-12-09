@@ -261,11 +261,9 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
     final students = _students;
     final all = students.value ?? const <StudentOption>[];
     final chosen = _chosen;
+    final shown = _matching(all).take(_studentsShown).toList();
     // The student picked stays on the list whatever is typed.
-    final shown = [
-      for (final s in _matching(all).take(_studentsShown))
-        if (!identical(s, chosen)) s,
-    ];
+    final chosenAbove = chosen != null && !shown.contains(chosen);
     return [
       if (all.length > _studentsShown)
         HcTextField(
@@ -294,8 +292,8 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       HcRadioList(
         label: 'Student',
         children: [
-          if (chosen != null) _studentRow(chosen, selected: true),
-          for (final s in shown) _studentRow(s, selected: false),
+          if (chosenAbove) _studentRow(chosen, selected: true),
+          for (final s in shown) _studentRow(s, selected: identical(s, chosen)),
           HcRadioRow(
             key: const ValueKey('send-student-new'),
             label: 'New student',

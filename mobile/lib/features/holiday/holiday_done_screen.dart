@@ -11,9 +11,8 @@ import 'holiday_controller.dart';
 
 /// Leaves the holiday screens, back to Schedule exactly as it was left (its
 /// Week view and sub-tab stay).
-void backToSchedule(BuildContext context) => Navigator.of(
-  context,
-).popUntil((route) => route.settings.name?.startsWith('/holiday') != true);
+void backToSchedule(BuildContext context) => Navigator.of(context)
+    .popUntil((route) => route.settings.name?.startsWith('/holiday') != true);
 
 /// "Holiday set": what was cancelled, who was told, when series resume
 /// (design/canvas/project/Holiday-done). The words come from the API's `done`.

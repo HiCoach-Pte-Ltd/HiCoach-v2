@@ -200,9 +200,9 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
                     FilledButton(
                       onPressed: _sending
                           ? null
-                          : () => Navigator.of(
-                              context,
-                            ).pop(const _CancelInstead()),
+                          : () =>
+                                Navigator.of(context)
+                                    .pop(const _CancelInstead()),
                       child: Text(button),
                     ),
                 ] else if (data != null)
