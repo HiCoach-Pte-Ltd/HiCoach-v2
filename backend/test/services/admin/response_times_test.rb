@@ -7,11 +7,11 @@ module Admin
 
     test "bookings: the typical answer, the slowest 1 in 10 and those nobody answered" do
       [ 15, 45, 120 ].each_with_index do |minutes, i|
-        lesson = create_request(learner: :marcus, starts_at: t("2026-12-2#{i} 19:00"), ends_at: t("2026-12-2#{i} 20:00"),
+        lesson = create_request(learner: :marcus, starts_at: t("2027-01-0#{i + 5} 07:00"), ends_at: t("2027-01-0#{i + 5} 08:00"),
                                 created_at: t("2026-12-11 11:00"))
         travel_to(t("2026-12-11 11:00") + minutes.minutes) { Requests::AcceptBooking.new(coach, lesson, now: Time.current).call }
       end
-      lapsed = create_request(learner: :priya, starts_at: t("2026-12-28 19:00"), ends_at: t("2026-12-28 20:00"), created_at: t("2026-12-11 11:00"))
+      lapsed = create_request(learner: :priya, starts_at: t("2027-01-08 07:00"), ends_at: t("2027-01-08 08:00"), created_at: t("2026-12-11 11:00"))
       Cancellation.create!(lesson: lapsed, reason: "no_answer_from_coach", inside_window: false, cancelled_at: t("2026-12-12 11:00"))
 
       bookings = ResponseTimes.new(now: t("2026-12-14 12:00")).overall[:bookings]

@@ -22,7 +22,7 @@ class LessonEventTest < ActiveSupport::TestCase
 
     declined = create_request(learner: :marcus, starts_at: t("2026-12-16 19:00"), ends_at: t("2026-12-16 20:00"))
     travel_to(t("2026-12-12 08:45")) { Requests::DeclineBooking.new(coach, declined, now: Time.current).call }
-    assert_equal [ %w[made declined], coach.user ], [ kinds(declined), LessonEvent.for(declined).last.user ]
+    assert_equal [ %w[made declined], coach.user ], [ kinds(declined), LessonEvent.for(declined).in_order.last.user ]
   end
 
   test "a lesson moved, then cancelled by the coach and seen once by the student, never by the coach" do
@@ -32,7 +32,7 @@ class LessonEventTest < ActiveSupport::TestCase
       Lessons::CancelByCoach.new(coach, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Court closed").call
     end
     cancelled = LessonEvent.for(lesson).find_by(kind: "cancelled")
-    assert_equal [ coach.user, "other" ], [ cancelled.user, cancelled.data["reason"] ]
+    assert_equal [ coach.user, "coach_other" ], [ cancelled.user, cancelled.data["reason"] ]
 
     assert_nil LessonEvent.seen!(lesson.reload, coach.user)
     travel_to(t("2026-12-12 09:10")) { LessonEvent.seen!(lesson, users(:priya)) }
