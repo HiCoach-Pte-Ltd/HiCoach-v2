@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/session_controller.dart';
+import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/google_password_screen.dart';
@@ -104,6 +105,9 @@ abstract final class Routes {
   /// Schedule, open on Requests (Home's "See all requests").
   static const scheduleRequests = '/schedule?show=requests';
   static const students = '/students';
+
+  /// One student's page, from their card on Students.
+  static String student(String learnerId) => '/students/$learnerId';
   static const messages = '/messages';
 
   /// "New message": picking who to write to.
@@ -331,6 +335,11 @@ GoRouter buildRouter({
         ),
       ),
       GoRoute(path: Routes.students, builder: (_, _) => const StudentsScreen()),
+      GoRoute(
+        path: '/students/:learnerId',
+        builder: (_, state) =>
+            StudentScreen(learnerId: state.pathParameters['learnerId']!),
+      ),
       GoRoute(path: Routes.messages, builder: (_, _) => const MessagesScreen()),
       GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
       GoRoute(
