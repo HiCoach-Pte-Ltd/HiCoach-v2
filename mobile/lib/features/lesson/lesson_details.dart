@@ -562,6 +562,7 @@ class LessonDetails {
     required this.edit,
     required this.actions,
     this.learner,
+    this.calendarFileUrl,
   });
 
   final LessonCard card;
@@ -605,6 +606,11 @@ class LessonDetails {
   /// Who the lesson is for; null from a backend that sends none.
   final ({String id, String name})? learner;
 
+  /// "Add to calendar": the lesson's calendar file, for a coach whose
+  /// lessons don't go into Google Calendar by themselves. Null otherwise, and
+  /// from a backend that sends none.
+  final String? calendarFileUrl;
+
   String? get paymentLine => payment?.line;
 
   factory LessonDetails.fromJson(Map<String, dynamic> json) {
@@ -631,6 +637,10 @@ class LessonDetails {
         ? jsonOptMap(json, 'learner')
         : null;
     return LessonDetails(
+      // Newer than the rest: a backend from before it sends none.
+      calendarFileUrl: json.containsKey('calendar_file_url')
+          ? jsonOptString(json, 'calendar_file_url')
+          : null,
       learner: learner == null
           ? null
           : (id: jsonString(learner, 'id'), name: jsonString(learner, 'name')),

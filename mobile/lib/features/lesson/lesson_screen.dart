@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_action_bar.dart';
@@ -312,6 +313,11 @@ class _Body extends ConsumerWidget {
               onOpenMap: mapsUrl == null
                   ? null
                   : () => openInMaps(ref, mapsUrl),
+              onAddToCalendar: switch (details.calendarFileUrl) {
+                final url? =>
+                  () => ref.read(sharingProvider).open(Uri.parse(url)),
+                null => null,
+              },
               onAskAboutRain: () => askAboutRain(context, card),
             ),
             if (card.rain != null) const RainCredit(),
@@ -786,6 +792,7 @@ class _Facts extends StatelessWidget {
     required this.onChangeWaiver,
     required this.onOpenMap,
     required this.onAskAboutRain,
+    this.onAddToCalendar,
   });
 
   final LessonDetails details;
@@ -798,6 +805,9 @@ class _Facts extends StatelessWidget {
 
   /// Opens Google Maps at the place; null for a place that was only typed.
   final VoidCallback? onOpenMap;
+
+  /// Opens the lesson's calendar file; null when the API offers none.
+  final VoidCallback? onAddToCalendar;
 
   /// Opens the chat with the student with the question about the court as a
   /// draft; the row shows only when it has rained near the place.
@@ -874,6 +884,14 @@ class _Facts extends StatelessWidget {
             icon: Symbols.map_rounded,
             title: 'Open in Google Maps',
             onTap: onOpenMap,
+          ),
+        if (onAddToCalendar != null)
+          HcListRow(
+            key: const ValueKey('add-to-calendar'),
+            icon: Symbols.calendar_add_on_rounded,
+            title: 'Add to calendar',
+            sub: 'Saves this lesson to your phone or computer’s calendar',
+            onTap: onAddToCalendar,
           ),
         if (rain?.line case final line?)
           HcListRow(

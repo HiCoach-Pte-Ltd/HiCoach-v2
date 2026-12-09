@@ -208,6 +208,8 @@ Rails.application.routes.draw do
   scope module: :web, format: false do
     # Where Google sends a coach back after connecting their calendar; they go on to the coach app.
     get "calendar/google/return", to: "google_calendars#finish"
+    # "Add to calendar" on a lesson: its calendar file (LessonCalendarFile).
+    get "calendar/lesson", to: "lesson_calendar_files#show"
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
     post "l/:code/place", to: "lesson_links#place"

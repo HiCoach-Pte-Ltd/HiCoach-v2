@@ -252,6 +252,7 @@
     ]
   },
   "learner": { "id": "7b2da536-c80b-5001-84a6-4629d8a85abd", "name": "Chloe" },
+  "calendar_file_url": null,
   "actions": [
     "reschedule",
     "message",
