@@ -1,0 +1,55 @@
+{
+  "count_line": "3 students",
+  "packages_on_offer": true,
+  "students": [
+    {
+      "learner_id": "5b0c9d0e-6f1a-4b2c-8d3e-4f5a6b7c8d01",
+      "payer_id": "0f1e2d3c-4b5a-4968-8776-655443322101",
+      "name": "Alex Tan",
+      "learner_age": null,
+      "payer_line": null,
+      "payer_first_name": "Alex",
+      "lessons_taught": 0,
+      "earned_cents": 0,
+      "earned": null,
+      "last_lesson_on": null,
+      "last_lesson": null,
+      "next_lesson": "Sat 19 Dec, 9:00 am",
+      "credit": []
+    },
+    {
+      "learner_id": "5b0c9d0e-6f1a-4b2c-8d3e-4f5a6b7c8d02",
+      "payer_id": "0f1e2d3c-4b5a-4968-8776-655443322102",
+      "name": "Chloe",
+      "learner_age": "9 this year",
+      "payer_line": "Lisa Moh pays",
+      "payer_first_name": "Lisa",
+      "lessons_taught": 14,
+      "earned_cents": 112000,
+      "earned": "S$1,120",
+      "last_lesson_on": "2026-12-08",
+      "last_lesson": "Tue 8 Dec",
+      "next_lesson": null,
+      "credit": [
+        { "line": "Lisa has 3 h of tennis credit left, expires 30 Nov 2027", "package_used": 0.7 }
+      ]
+    },
+    {
+      "learner_id": "5b0c9d0e-6f1a-4b2c-8d3e-4f5a6b7c8d03",
+      "payer_id": "0f1e2d3c-4b5a-4968-8776-655443322103",
+      "name": "James Wong",
+      "learner_age": null,
+      "payer_line": null,
+      "payer_first_name": "James",
+      "lessons_taught": 5,
+      "earned_cents": 38200,
+      "earned": "S$382",
+      "last_lesson_on": "2026-11-20",
+      "last_lesson": "Fri 20 Nov",
+      "next_lesson": null,
+      "credit": [
+        { "line": "James has 2 h 30 min of tennis credit left, 1 h expires 31 Dec", "package_used": null }
+      ]
+    }
+  ]
+}
