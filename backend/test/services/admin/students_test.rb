@@ -71,11 +71,11 @@ class AdminStudentsTest < ActiveSupport::TestCase
 
     rows = Admin::Students.rows([ @hana ], today: Date.new(2026, 12, 12))
     assert_equal [ "3 h of tennis with Daniel Reyes, expires Sun 31 Jan" ], rows.sole.credit
-    assert_equal [ @hana.id ], Admin::Students.with_credit(Date.new(2026, 12, 12)).distinct.pluck(:payer_id)
+    assert_equal [ @hana.id ], Admin::Students.with_credit(Date.new(2026, 12, 12)).pluck(:payer_id).uniq
   end
 
   test "coaches and staff aren't students" do
-    StaffMember.create!(email: "hana@example.sg", user: @hana)
+    StaffMember.create!(email: "hana@hicoach.app", user: @hana)
     ids = Admin::Students.all.ids
     assert_not_includes ids, @hana.id
     assert_not_includes ids, users(:daniel).id

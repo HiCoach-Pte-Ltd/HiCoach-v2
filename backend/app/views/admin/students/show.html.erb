@@ -33,7 +33,7 @@
       <% @page.children.each do |child| %>
         <% others = @page.other_parents.fetch(child.id, []) %>
         <li><%= child.name %><% if child.birth_year %>, born <%= child.birth_year %><% end %><% if others.any? %>.
-          Also a parent: <%= others.map { link_to(_1.name, admin_student_path(_1)) }.to_sentence.html_safe %><% end %></li>
+          Also a parent: <%= to_sentence(others.map { link_to(_1.name, admin_student_path(_1)) }) %><% end %></li>
       <% end %>
     </ul>
   <% else %>

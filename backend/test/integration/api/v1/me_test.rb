@@ -11,10 +11,10 @@ class MeTest < ActionDispatch::IntegrationTest
   end
 
   test "using the app records when the person was last seen, for the admin panel" do
-    headers = auth(:priya)
-    users(:priya).update_column(:last_seen_at, nil)
+    headers = auth(:daniel)
+    users(:daniel).update_column(:last_seen_at, nil)
     travel_to(t("2026-12-12 10:00")) { get "/api/v1/me", headers: headers }
-    assert_equal t("2026-12-12 10:00"), users(:priya).reload.last_seen_at
+    assert_equal t("2026-12-12 10:00"), users(:daniel).reload.last_seen_at
   end
 
   test "PATCH saves the number with its country code" do
