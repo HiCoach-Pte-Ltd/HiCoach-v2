@@ -57,7 +57,7 @@
         "id": "9a1c3e5f-7b2d-4e6f-8a0c-1d3e5f7a9b02",
         "starts_at": "2026-12-05T09:00:00+08:00",
         "ends_at": "2026-12-05T10:00:00+08:00",
-        "location_name": "Bishan court 2",
+        "location_name": null,
         "outcome": "Cancelled by Lisa"
       },
       {

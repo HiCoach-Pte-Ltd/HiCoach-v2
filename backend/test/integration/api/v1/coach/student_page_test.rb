@@ -33,27 +33,32 @@ class CoachStudentPageApiTest < ActionDispatch::IntegrationTest
     assert_equal "Backhand is getting stronger.", body["note"]["text"]
     assert_equal [ lessons(:chloe_today).id ], body["coming_up"].map { _1["id"] }.first(1)
     assert body["coming_up"].all? { _1["learner_name"] == "Chloe" }
-    assert_equal [ "Taught" ], body["history"]["lessons"].map { _1["outcome"] }
+    # The sample data has finished lessons of Chloe's of its own; the one made here is the latest.
+    assert_equal "Taught", body["history"]["lessons"].first["outcome"]
     assert_nil body["history"]["next_page"]
   end
 
   test "a page of history" do
     21.times { |i| taught(chloe, format("2026-11-%02d 09:00", i + 1)) }
-    assert_equal 2, page["history"]["next_page"]
+    finished = Lesson.where(coach_profile: coach, learner: chloe, status: %w[completed cancelled declined]).count
+    first = page["history"]
+    assert_equal [ 20, 2 ], [ first["lessons"].size, first["next_page"] ]
     more = call(:get, "/api/v1/coach/students/#{chloe.id}/history?page=2")
     assert_response :ok
-    assert_equal [ 1, nil ], [ more["lessons"].size, more["next_page"] ]
+    assert_equal [ finished - 20, nil ], [ more["lessons"].size, more["next_page"] ]
+    assert_empty first["lessons"].map { _1["id"] } & more["lessons"].map { _1["id"] }
   end
 
   test "each child's page has only their own lessons and note" do
     ethan = Learner.create!(name: "Ethan", birth_year: 2019)
     CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: ethan, joined_on: Date.new(2026, 9, 1))
-    taught(ethan, "2026-12-08 16:00")
+    ethans = taught(ethan, "2026-12-08 16:00")
     call(:put, "/api/v1/coach/students/#{ethan.id}/note", params: { text: "Ethan's note" })
     body = page(ethan)
     assert_equal [ [], 1, "Ethan's note" ], [ body["coming_up"], body["history"]["lessons"].size, body["note"]["text"] ]
-    assert_nil page["note"]
-    assert_empty page["history"]["lessons"]
+    chloes = page
+    assert_nil chloes["note"]
+    assert_not_includes chloes["history"]["lessons"].map { _1["id"] }, ethans.id
   end
 
   test "the note is saved, shown and removed" do
