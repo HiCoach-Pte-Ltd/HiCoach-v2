@@ -1175,6 +1175,7 @@ Details of parents and children (Recommended: Claude's choices, for Joshua to ch
 - The same name can't be added twice by one parent: "You already have a child called Chloe."
 - Children added before the birth year existed keep working. "Your children" shows "Birth year not given yet" and the parent can add it; the coach sees no age until then. When a parent joins a group class and types the name of a child they already have, no birth year is needed; if they give one and the child has none, it is kept.
 - The booking page always asks "Who is it for?": "Me", each child, and "A new child" with a name and a birth year.
+- Where the coach sees the age (piece 4b): on a request ("Chloe, 9 this year" as its heading), on a lesson's own screen (under the student's name), in New lesson's student picker ("Parent of Chloe · 9 this year") and in a group class's list of students. The small lesson cards on Home and Schedule keep to the name, so they stay short. A child with no birth year shows no age.
 - "Removed" means: the child is deleted when no one else is a parent of the child; with a second parent, only the link to the parent who removes them goes.
 
 ## Data migration

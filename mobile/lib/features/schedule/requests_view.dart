@@ -199,7 +199,7 @@ class _RequestCard extends StatelessWidget {
                         Semantics(
                           header: true,
                           child: Text(
-                            lesson.learnerName,
+                            lesson.learnerLabel,
                             style: HiCoachText.bodyStrong.copyWith(
                               color: c.ink,
                             ),

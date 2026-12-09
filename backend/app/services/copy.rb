@@ -194,6 +194,12 @@ module Copy
     "#{now.in_time_zone('Asia/Singapore').year - birth_year} this year"
   end
 
+  # A child's age for the coach: "9 this year" for a learner with a birth year, else nil (an adult,
+  # or a child added before the birth year was asked).
+  def self.learner_age(learner, now = Time.current)
+    age_this_year(learner.birth_year, now) if learner.birth_year
+  end
+
   def self.too_many_times(limit)
     limit == 1 ? "Offer one new time." : "Offer up to #{limit} times."
   end

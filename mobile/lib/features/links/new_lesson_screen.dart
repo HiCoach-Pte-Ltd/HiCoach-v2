@@ -514,8 +514,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                       ? 'No account yet. They add their name when they open the link.'
                       : 'They add the name when they confirm.')
                 : (widget.chatId != null && chosen.forChild
-                      ? null
-                      : chosen.line),
+                      ? chosen.learnerAge
+                      : chosen.detail),
             selected: true,
             trailing: TextButton(
               onPressed: () => setState(() {
@@ -580,7 +580,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                   : students.value!.where((s) => s.payerId == person))
             _ChoiceTile(
               title: chatId != null && s.forChild ? s.learnerName : s.name,
-              subtitle: chatId != null && s.forChild ? null : s.line,
+              subtitle: chatId != null && s.forChild ? s.learnerAge : s.detail,
               selected: false,
               onTap: () => setState(() {
                 _chosen = s;

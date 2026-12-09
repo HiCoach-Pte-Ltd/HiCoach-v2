@@ -81,9 +81,10 @@ module Coach
     test "finding a student: by the student's or the parent's name, a parent shown with the child" do
       CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
       CoachStudent.create!(coach_profile: coach, payer: users(:marcus), learner: learners(:marcus), joined_on: Date.new(2026, 9, 1))
-      found = StudentSearch.new(coach, query: "chloe").call[:students]
+      found = StudentSearch.new(coach, query: "chloe", now: now).call[:students]
       assert_equal [ { learner_id: learners(:chloe).id, payer_id: users(:lisa).id, name: "Lisa Moh", learner_name: "Chloe",
-                       line: "Parent of Chloe", for_child: true } ], found
+                       learner_age: "9 this year", line: "Parent of Chloe", for_child: true } ], found
+      assert_equal [ "9 this year", nil ], StudentSearch.new(coach, query: "", now: now).call[:students].map { _1[:learner_age] }
       assert_equal [ "Lisa Moh", "Marcus Tan" ], StudentSearch.new(coach, query: "").call[:students].map { _1[:name] }
       assert_equal [ "Marcus Tan" ], StudentSearch.new(coach, query: "MARC").call[:students].map { _1[:name] }
     end

@@ -138,7 +138,8 @@ module SampleWorld
       @learners = {
         priya: learner("Priya Lim", :priya), alex: learner("Alex Tan", :alex),
         james_wong: learner("James Wong", :james_wong), marcus: learner("Marcus Tan", :marcus),
-        chloe: Learner.create!(name: "Chloe"), # Lisa Moh's daughter: no login of her own, Lisa pays
+        # Lisa Moh's daughter: no login of her own, Lisa pays. Born in 2017: "9 this year" in 2026.
+        chloe: Learner.create!(name: "Chloe", birth_year: 2017),
         # A sample picture address so the Requests screen has a photo to show; not a real file.
         james_wu: Learner.create!(name: "James Wu", user: @users[:james_wu], photo_url: "https://hicoach.app/images/learners/james-wu.jpg"),
         sarah_koh: learner("Sarah Koh", :sarah_koh), ravi_nair: learner("Ravi Nair", :ravi_nair),
