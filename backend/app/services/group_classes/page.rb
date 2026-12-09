@@ -155,6 +155,8 @@ module GroupClasses
     def myself_ticked? = (my_places + my_members).none? { _1.learner.user_id == @user&.id }
 
     def child_fields = [ spaces_left, CHILD_FIELDS ].min
+    # Beside each child's name: a new child is added with a birth year (Children).
+    def birth_years = Children.years(@now)
 
     def join_button = state == :joined ? "Add to the class" : "Join the class"
 

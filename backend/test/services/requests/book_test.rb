@@ -126,6 +126,22 @@ module Requests
       assert_equal "book_who", refusal(t("2026-12-13 07:00"), by: :lisa, learner_id: learners(:marcus).id).code
     end
 
+    test "a parent books for a new child, named with a birth year" do
+      lesson = book(t("2026-12-13 09:00"), by: :lisa, learner_id: "new", child_name: " Ethan ", child_birth_year: "2019").lessons.sole
+      ethan = lesson.learner
+      assert_equal [ "Ethan", 2019, nil, users(:lisa) ], [ ethan.name, ethan.birth_year, ethan.user, lesson.payer ]
+      assert GuardianLink.exists?(parent: users(:lisa), learner: ethan)
+      assert_equal "Ethan", Notification.find_by!(kind: "booking_requested").data["learner_name"]
+
+      assert_no_difference([ "Learner.count", "Lesson.count" ]) do
+        assert_equal "child_birth_year", refusal(t("2026-12-16 07:00"), by: :lisa, learner_id: "new", child_name: "Mia").code
+        assert_equal "child_name", refusal(t("2026-12-16 07:00"), by: :lisa, learner_id: "new", child_birth_year: "2019").code
+      end
+      # A name she already has is that child, with no birth year asked again.
+      again = book(t("2026-12-16 07:00"), by: :lisa, learner_id: "new", child_name: "chloe").lessons.sole
+      assert_equal learners(:chloe), again.learner
+    end
+
     test "the sport: the coach's only one, or the one picked when there are several" do
       padel = Sport.create!(name: "Padel")
       CoachSport.create!(coach_profile: coach, sport: padel, hourly_rate_cents: 9000)

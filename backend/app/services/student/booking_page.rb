@@ -80,13 +80,18 @@ module Student
       "#{coach_first_name} has no free times before #{Copy.day(Requests::Book.last_date(@now) + 1)}. Message #{coach_first_name} to find a time."
     end
 
-    # [learner id or "", name] when the login already pays for a child's lessons: who the lesson is for.
+    # [what the form sends, name]: who the lesson is for. "Me", each of the login's children, and a
+    # child named on the form.
     def people
       @people ||= begin
-        children = @user ? Requests::Book.children_of(@user) : []
-        children.any? ? [ [ "", "Me" ], *children.map { [ _1.id, _1.name ] } ] : []
+        children = @user ? Children.of(@user) : []
+        [ [ "", "Me" ], *children.map { [ _1.id, _1.name ] }, [ Requests::Book::NEW_CHILD, "A new child" ] ]
       end
     end
+
+    # For "A new child": the birth years to choose from, and the longest name.
+    def birth_years = Children.years(@now)
+    def child_name_max = Children::NAME_MAX
 
     # [what the form sends, label] for who books the court.
     def court_choices

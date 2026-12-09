@@ -402,6 +402,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "photo_url"
+    t.integer "birth_year"
     t.index ["user_id"], name: "index_learners_on_user_id"
   end
 

@@ -13,12 +13,13 @@ module Web
       @page = GroupClasses::Page.new(@group_class, current_user, now: Time.current)
     end
 
-    # POST /g/:code/join {myself, child_names: []}
+    # POST /g/:code/join {myself, child_names: [], child_birth_years: []}
     def join
       return redirect_to(page_path) unless current_user
 
       GroupClasses::Join.new(@group_class, current_user, now: Time.current, myself: params[:myself],
-                                                         child_names: params[:child_names]).call
+                                                         child_names: params[:child_names],
+                                                         child_birth_years: params[:child_birth_years]).call
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:join_error] = e.message

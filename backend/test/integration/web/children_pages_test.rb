@@ -1,0 +1,121 @@
+require "test_helper"
+
+# "Your children" in a browser, hicoach.app/account/children (spec, "Parents and children",
+# 9 Dec 2026). Sat 12 Dec 2026, 8:45 am: Lisa pays for her daughter Chloe, born in 2017, who has
+# lessons with Daniel.
+class WebChildrenPagesTest < ActionDispatch::IntegrationTest
+  PAGE = "/account/children".freeze
+
+  def at_sample_time(&) = travel_to(t("2026-12-12 08:45"), &)
+  def lisa = users(:lisa)
+  def chloe = learners(:chloe)
+
+  def sign_in_as_lisa
+    post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: PAGE }
+    assert_redirected_to PAGE
+  end
+
+  test "signed out, the page asks to sign in and adds nobody" do
+    get PAGE
+    assert_response :ok
+    assert_includes response.body, "Sign in to see the children you book lessons for."
+    assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
+
+    assert_no_difference("Learner.count") { post PAGE, params: { name: "Ethan", birth_year: "2019" } }
+    assert_redirected_to PAGE
+  end
+
+  test "Lisa sees Chloe with her age this year, and Chloe can't be removed" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+    end
+    assert_response :ok
+    assert_includes response.body, "Your children"
+    assert_includes response.body, %(Chloe <span class="web-child-age">9 this year</span>)
+    assert_includes response.body, %(<option value="2017" selected>2017</option>)
+    assert_includes response.body, %(<option value="2026" >2026</option>)
+    assert_includes response.body, %(<option value="2009" >2009</option>)
+    assert_not_includes response.body, %(<option value="2008")
+    assert_includes response.body, "Chloe has had a lesson or class booked, so Chloe stays on your list."
+    assert_not_includes response.body, "Remove Chloe"
+    assert_includes response.body, "Add a child"
+  end
+
+  test "Lisa adds a child, and can remove a child who has no lesson yet" do
+    at_sample_time do
+      sign_in_as_lisa
+      assert_difference("Learner.count", 1) { post PAGE, params: { name: "Ethan", birth_year: "2019" } }
+      assert_redirected_to PAGE
+      follow_redirect!
+      assert_includes response.body, "Ethan is added."
+      assert_includes response.body, %(Ethan <span class="web-child-age">7 this year</span>)
+      assert_includes response.body, "Remove Ethan"
+
+      ethan = Learner.find_by!(name: "Ethan")
+      assert_equal [ 2019, nil ], [ ethan.birth_year, ethan.user ]
+      assert GuardianLink.exists?(parent: lisa, learner: ethan)
+
+      assert_difference("Learner.count", -1) { post "#{PAGE}/#{ethan.id}/remove" }
+      follow_redirect!
+      assert_includes response.body, "Ethan is removed."
+      assert_not_includes response.body, "Remove Ethan"
+    end
+  end
+
+  test "a child without a birth year, or with a name already used, isn't added, and the page says why" do
+    at_sample_time do
+      sign_in_as_lisa
+      assert_no_difference("Learner.count") { post PAGE, params: { name: "Ethan", birth_year: "" } }
+      follow_redirect!
+      assert_includes response.body, "Choose Ethan&#39;s birth year."
+      assert_includes response.body, %(value="Ethan")
+
+      assert_no_difference("Learner.count") { post PAGE, params: { name: "chloe", birth_year: "2018" } }
+      follow_redirect!
+      assert_includes response.body, "You already have a child called Chloe."
+      assert_includes response.body, %(<option value="2018" selected>2018</option>)
+    end
+  end
+
+  test "Lisa changes Chloe's name and birth year" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/#{chloe.id}", params: { name: "Chloe Moh", birth_year: "2016" }
+      assert_redirected_to PAGE
+      follow_redirect!
+      assert_includes response.body, "Chloe Moh is saved."
+      assert_includes response.body, %(Chloe Moh <span class="web-child-age">10 this year</span>)
+
+      post "#{PAGE}/#{chloe.id}", params: { name: "", birth_year: "2016" }
+      follow_redirect!
+      assert_includes response.body, "Type your child&#39;s name, up to 80 characters."
+    end
+    assert_equal [ "Chloe Moh", 2016 ], chloe.reload.then { [ _1.name, _1.birth_year ] }
+  end
+
+  test "removing a child who has had a lesson is refused, and someone else's child is not found" do
+    at_sample_time do
+      sign_in_as_lisa
+      assert_no_difference("Learner.count") { post "#{PAGE}/#{chloe.id}/remove" }
+      follow_redirect!
+      assert_includes response.body, "Chloe has had a lesson or class booked, so Chloe can&#39;t be removed."
+
+      post "#{PAGE}/#{learners(:marcus).id}", params: { name: "Mine", birth_year: "2016" }
+      assert_response :not_found
+      assert_no_difference("Learner.count") { post "#{PAGE}/#{learners(:marcus).id}/remove" }
+      assert_response :not_found
+    end
+    assert_equal "Marcus Tan", learners(:marcus).reload.name
+  end
+
+  test "a child added before birth years were asked shows that it is missing" do
+    chloe.update!(birth_year: nil)
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+    end
+    assert_includes response.body, "Birth year not given yet"
+    assert_not_includes response.body, " selected>"
+  end
+end

@@ -81,10 +81,16 @@ module LessonLinks
       page = page(link, tom)
       assert page.needs_name?
       assert_equal "Your child's name", page.name_label
-      confirm(link, tom, learner_name: "Mia Lee")
+      assert page.needs_birth_year?
+      assert_equal (2009..2026).to_a.reverse, page.birth_years
+      # A new child is added with a birth year (spec, "Parents and children", 9 Dec 2026).
+      assert_equal "child_birth_year", refusal_code { confirm(link, tom, learner_name: "Mia Lee") }
+      assert_equal "child_birth_year", refusal_code { confirm(link, tom, learner_name: "Mia Lee", birth_year: "2008") }
+      confirm(link, tom, learner_name: "Mia Lee", birth_year: "2018")
 
       learner = link.lesson.reload.learner
-      assert_equal [ "Mia Lee", nil ], [ learner.name, learner.user ]
+      assert_equal [ "Mia Lee", nil, 2018 ], [ learner.name, learner.user, learner.birth_year ]
+      assert_not page(link, tom).needs_birth_year?
       assert GuardianLink.exists?(parent: tom, learner: learner)
       assert_includes page(link, tom).rows, [ "For", "Mia Lee" ]
     end
