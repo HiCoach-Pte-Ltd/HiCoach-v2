@@ -220,17 +220,18 @@ jobs:
       # Firebase allows a site 50 previews. A preview lasts 7 days, so a busy week fills them up and
       # every new one fails. Delete the previews of pull requests that are no longer open. A preview
       # that can't be deleted is only a warning: the deploy below then says whether room is short.
+      # --site is needed: without it Firebase uses the project's first site, the website (hicoach-app).
       - name: Delete the previews of closed pull requests
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          npx --yes firebase-tools@15.38.1 hosting:channel:list --project "$PROJECT" --non-interactive --json > channels.json \
+          npx --yes firebase-tools@15.38.1 hosting:channel:list --site hicoach-coach --project "$PROJECT" --non-interactive --json > channels.json \
             || { echo "::warning::Couldn't list the previews: $(cat channels.json)"; exit 0; }
           for channel in $(jq -r '.result.channels[].name | split("/") | last | select(test("^pr-[0-9]+$"))' channels.json); do
             state=$(gh pr view "${channel#pr-}" --repo "$GITHUB_REPOSITORY" --json state --jq .state 2>/dev/null || echo UNKNOWN)
             if [ "$state" = "CLOSED" ] || [ "$state" = "MERGED" ]; then
               echo "Deleting $channel (pull request $state)"
-              npx --yes firebase-tools@15.38.1 hosting:channel:delete "$channel" --force --project "$PROJECT" --non-interactive \
+              npx --yes firebase-tools@15.38.1 hosting:channel:delete "$channel" --site hicoach-coach --force --project "$PROJECT" --non-interactive \
                 || echo "::warning::Couldn't delete the preview $channel"
             fi
           done
