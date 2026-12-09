@@ -11,7 +11,7 @@
     <% if flash[:notice].present? %>
       <p class="web-notice" role="status"><%= flash[:notice] %></p>
     <% end %>
-    <p class="web-eyebrow">Next lesson</p>
+    <p class="web-label-strong">Next lesson</p>
     <% if (item = @home.next_lesson) %>
       <a class="web-next" href="<%= item.path %>">
         <span class="web-next-when"><%= item.when_line %></span>

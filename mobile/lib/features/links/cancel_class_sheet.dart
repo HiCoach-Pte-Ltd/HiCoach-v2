@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -319,7 +319,7 @@ class _WhatHappens extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: HiCoachShape.space8,
         children: [
-          const HcEyebrow('What happens'),
+          const HcSectionLabel('What happens'),
           for (final line in lines)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

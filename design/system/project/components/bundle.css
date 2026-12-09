@@ -205,9 +205,9 @@ body {
   background: var(--paper);
   color: var(--emerald700);
 }
-.hc-empty__eyebrow {
+.hc-empty__label {
   color: var(--emerald800);
-  font-size: 0.75em; font-weight: 600; line-height: 1.333; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 0.875em; font-weight: 600; line-height: 1.43;
 }
 .hc-empty__title {
   margin: 0;
@@ -679,7 +679,7 @@ textarea.hc-field__input { min-height: 96px; resize: vertical; }
 .hc-demo { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-20); background: var(--paper); }
 .hc-demo--bleed { padding: 0; }
 .hc-demo__group { display: flex; flex-direction: column; gap: var(--space-8); }
-.hc-demo__label { color: var(--grey); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
+.hc-demo__label { color: var(--grey); font-size: 14px; font-weight: 600; line-height: 20px; }
 .hc-demo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
 .hc-demo__phone { width: 100%; max-width: 390px; gap: var(--space-12); }
 .hc-demo__cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }

@@ -79,7 +79,7 @@ void main() {
       final app = setupApp();
       await open(t, app);
       for (final s in [
-        'TENNIS COACH',
+        'Tennis coach',
         'Welcome, Mei',
         'Skip any step and come back to it later.',
         'Get set up',

@@ -4,7 +4,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/radio_row.dart';
 import 'reschedule_options.dart';
 
@@ -53,7 +53,7 @@ class TakenWeeksSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space12,
       children: [
-        const HcEyebrow('Some weeks are taken at this time'),
+        const HcSectionLabel('Some weeks are taken at this time'),
         for (final week in weeks)
           _Week(
             week: week,
