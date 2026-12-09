@@ -13,6 +13,13 @@ module Payments
   # its charge with none: the holds check wasn't running, or the lesson was booked before payments
   # were on and the payer has saved a card since.
   class Charge
+    # Records the coach's earning for cents paid for the lesson: the cents less HiCoach's fee.
+    def self.earn(lesson, cents, now:)
+      CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, earned_at: now,
+                           source: lesson.status == "cancelled" ? "cancellation_charge" : "lesson_charge",
+                           amount_cents: Fees.coach_receives_cents(cents))
+    end
+
     def initialize(lesson, now:)
       @lesson = lesson
       @now = now
@@ -43,9 +50,8 @@ module Payments
         cents = [ amount, payment.amount_cents ].min
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
-        CoachEarning.create!(coach_profile: @lesson.coach_profile, lesson: @lesson, earned_at: @now,
-                             source: @lesson.status == "cancelled" ? "cancellation_charge" : "lesson_charge",
-                             amount_cents: Fees.coach_receives_cents(cents))
+        # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
+        self.class.earn(@lesson, cents, now: @now) unless UnpaidCharge.where(lesson: @lesson).where.not(covered_at: nil).exists?
         payment
       end
     end

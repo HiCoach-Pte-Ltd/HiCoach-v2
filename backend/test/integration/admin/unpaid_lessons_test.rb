@@ -43,4 +43,83 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Sat 12 Dec 2026, 9:00 am"
     assert_includes response.body, ">Unpaid</a>"
   end
+
+  def page
+    get admin_unpaid_lessons_path
+    assert_response :ok
+    CGI.unescapeHTML(response.body)
+  end
+
+  def back_on_the_page
+    assert_redirected_to admin_unpaid_lessons_path
+    follow_redirect!
+    CGI.unescapeHTML(response.body)
+  end
+
+  test "an approver has HiCoach pay the coach, then marks the lesson paid to HiCoach" do
+    owed = owed_lesson
+    staff = sign_in_approver
+    body = page
+    [ "Paid to HiCoach", "Paid the coach directly", "HiCoach pays the coach",
+      "Pay Daniel Reyes S$76.28 from HiCoach for this lesson? #{lisa.name} still owes S$80." ].each do |text|
+      assert_includes body, text
+    end
+    assert_not_includes body, "Only staff named to approve payouts"
+
+    post cover_admin_unpaid_lesson_path(owed)
+    body = back_on_the_page
+    assert_includes body, "HiCoach has paid Daniel Reyes S$76.28 for the lesson. #{lisa.name} still owes S$80."
+    assert_includes body, "Paid by HiCoach (S$76.28): Sam Staff"
+    assert_includes body, "Unpaid (1)"
+    # The coach is paid already, so cash to the coach can't be marked, nor can HiCoach pay twice.
+    assert_not_includes body, "Paid the coach directly"
+    assert_not_includes body, "HiCoach pays the coach</button>"
+    assert_equal [ staff, 7628 ], [ owed.reload.covered_by, coach_profiles(:daniel).coach_earnings.find_by!(lesson: owed.lesson).amount_cents ]
+
+    post paid_admin_unpaid_lesson_path(owed), params: { to: "hicoach" }
+    body = back_on_the_page
+    assert_includes body, "#{lisa.name}'s S$80 is marked as paid to HiCoach."
+    assert_includes body, "Nothing is owed."
+    assert_includes body, "To HiCoach, marked by Sam Staff"
+    assert_includes body, "HiCoach paid the coach first"
+    assert_equal 1, CoachEarning.where(lesson: owed.lesson).count
+  end
+
+  test "an approver marks a lesson as paid to the coach in person" do
+    owed = owed_lesson
+    sign_in_approver
+    post paid_admin_unpaid_lesson_path(owed), params: { to: "coach" }
+    body = back_on_the_page
+    assert_includes body, "#{lisa.name}'s S$80 is marked as paid to Daniel Reyes."
+    assert_includes body, "To the coach in person, marked by Sam Staff"
+    assert_not CoachEarning.exists?(lesson: owed.lesson)
+
+    # Marking it again is refused.
+    post paid_admin_unpaid_lesson_path(owed), params: { to: "hicoach" }
+    assert_includes back_on_the_page, "That lesson is paid already."
+  end
+
+  test "staff not named to approve payouts see the page but not the buttons, and can't use them" do
+    owed = owed_lesson
+    sign_in_staff
+    body = page
+    assert_includes body, "Only staff named to approve payouts can do these."
+    assert_not_includes body, "Paid to HiCoach"
+
+    post cover_admin_unpaid_lesson_path(owed)
+    assert_includes back_on_the_page, Payments::Unpaid::APPROVERS_ONLY
+    post paid_admin_unpaid_lesson_path(owed), params: { to: "coach" }
+    assert_includes back_on_the_page, Payments::Unpaid::APPROVERS_ONLY
+    assert_not owed.reload.covered?
+    assert_not owed.paid?
+  end
+
+  test "signed out, nothing can be marked" do
+    owed = owed_lesson
+    post cover_admin_unpaid_lesson_path(owed)
+    assert_redirected_to admin_sign_in_path
+    post paid_admin_unpaid_lesson_path(owed), params: { to: "hicoach" }
+    assert_redirected_to admin_sign_in_path
+    assert_not owed.reload.paid?
+  end
 end

@@ -111,6 +111,30 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
     end
   end
 
+  test "unpaid, then HiCoach pays the coach, then the payer pays HiCoach or the coach outside the app" do
+    give_card(sarah)
+    staff = users(:lisa)
+    StaffMember.create!(email: "lisa@hicoach.app", user: staff, approves_payouts: true)
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      lessons = [ lesson, create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00")) ]
+      to_hicoach, to_coach = lessons.map do |ended|
+        payment = Payments::Charge.new(ended, now: ended_at).call
+        ended.update!(status: "completed")
+        Payments::Unpaid.record(ended, payment, now: ended_at)
+      end
+
+      Payments::Unpaid.cover(to_hicoach, by: staff, now: ended_at)
+      assert_equal [ "S$80 not paid yet", "Sarah hasn't paid for this lesson yet. HiCoach has paid you for it." ],
+                   money(to_hicoach.lesson, at: ended_at)
+      Payments::Unpaid.mark_paid(to_hicoach, to: "hicoach", by: staff, now: ended_at)
+      assert_equal [ "S$80 paid to HiCoach", nil ], money(to_hicoach.lesson, at: ended_at)
+
+      Payments::Unpaid.mark_paid(to_coach, to: "coach", by: staff, now: ended_at)
+      assert_equal [ "S$80 paid to you directly", nil ], money(to_coach.lesson, at: ended_at)
+    end
+  end
+
   test "unpaid because the bank wanted an approval, with part paid by credit" do
     give_card(sarah)
     waiting = lesson(reserved_credit_minutes: 30)
