@@ -22,6 +22,9 @@
   <% if @page.intro %>
     <p class="web-intro"><%= @page.intro %></p>
   <% end %>
+  <% if @page.make_up_line %>
+    <p class="web-hint"><%= @page.make_up_line %></p>
+  <% end %>
 
   <% if @approve_by %>
     <p class="web-error" role="alert">Your bank wants to approve the payment for this lesson. Approve it by

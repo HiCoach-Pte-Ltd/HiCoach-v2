@@ -11,6 +11,9 @@
     <% if flash[:notice].present? %>
       <p class="web-notice" role="status"><%= flash[:notice] %></p>
     <% end %>
+    <% if flash[:error].present? %>
+      <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+    <% end %>
     <p class="web-eyebrow">Next lesson</p>
     <% if (item = @home.next_lesson) %>
       <a class="web-next" href="<%= item.path %>">
@@ -27,7 +30,7 @@
   </section>
 
   <% [ [ "Waiting for you", @home.waiting_for_you ], [ "Waiting for your coach", @home.waiting_for_coach ],
-       [ "Coming up", @home.later_lessons ] ].each do |heading, items| %>
+       [ "Skipped weeks", @home.skipped_weeks ], [ "Coming up", @home.later_lessons ] ].each do |heading, items| %>
     <% next if items.empty? %>
     <section class="web-card web-card-list">
       <h2 class="web-subtitle"><%= heading %></h2>

@@ -124,52 +124,9 @@ module Requests
 
     private
 
-    # Holds the price of each lesson that starts within 6 days (Payments::PlaceHold). Returns the
-    # first lesson whose hold the bank wants to approve with the person, or nil. A declined card, no
-    # card to hold, or Airwallex out of reach removes the whole request and refuses.
-    def hold(lessons)
-      waiting = nil
-      lessons.each do |lesson|
-        next unless Payments::PlaceHold.due?(lesson, @now)
-
-        payment = Payments::PlaceHold.new(lesson, now: @now).call
-        code = "card_needed" if payment.nil?
-        code = "card_declined" if payment&.status == "failed"
-        if code
-          undo(lessons)
-          refuse(code, "book_#{code}")
-        end
-        waiting ||= lesson if payment.status == "needs_action"
-      end
-      waiting
-    rescue Payments::Unavailable
-      undo(lessons)
-      refuse("card_hold_unavailable")
-    end
-
-    # Nothing is booked: holds placed for the request are let go and its lessons removed. A lesson
-    # whose hold couldn't be let go just now is cancelled instead (failed_hold), so CardHoldsJob lets
-    # it go; one the coach answered in the same moment is left as it is.
-    def undo(lessons)
-      lessons.each { |lesson| lesson.card_payments.open.each { let_go(_1) } }
-      CoachLock.with(@coach) do
-        lessons.each do |lesson|
-          lesson.reload
-          next unless lesson.status == "waiting_for_coach"
-          next lesson.destroy! if lesson.card_payments.open.none?
-
-          Cancellation.create!(lesson: lesson, reason: "failed_hold", inside_window: @now > lesson.cancellation_window_closes_at,
-                               cancelled_at: @now)
-          lesson.update!(status: "cancelled")
-        end
-      end
-    end
-
-    def let_go(payment)
-      Payments::ReleaseHold.new(payment, now: @now).call
-    rescue Payments::Unavailable
-      nil
-    end
+    # Holds the price of each lesson that starts within 6 days (BookingHolds); the first lesson whose
+    # hold the bank wants to approve with the person, or nil.
+    def hold(lessons) = BookingHolds.place!(lessons, coach: @coach, now: @now)
 
     # The place picked from the suggestions, with the coach's distance charge for it; nil for a
     # place that is typed (only while place search isn't working) or left to be agreed.
