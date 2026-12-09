@@ -319,6 +319,7 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 - The coach sets how long credits last. The default and recommended expiry is 52 weeks (Decided).
 - Every credit's expiry runs from the date it was added to the student's account: bought in a package, or given back after a weather cancellation or stop, a waiver or a coach refund (Decided). An early cancellation gives no new credit since 7 Dec 2026: it is free, and reserved credits simply go back.
 - A credit given back after a credit-paid lesson is cancelled keeps its original expiry date (Decided).
+- HiCoach's staff can extend a credit's expiry from the student's page in the admin panel (Decided, Joshua, 9 Dec 2026). Each batch of credit is extended on its own, for example "10 h package bought Sat 3 Jan: 2 h left, expires Sun 31 Jan", with a typed reason that is kept with who did it and when. The new date is any day after the current one and at most a year from today. Only credit that hasn't expired can be extended, up to and including its last day: once a "Paid per lesson" package's credit has expired, the coach has been paid for it, and bringing it back would pay the coach twice. No money moves. The student is told ("HiCoach extended your tennis credit with Daniel Reyes to Sun 28 Feb."); the coach isn't, and sees the new date on the lesson screen as usual.
 - Unused credits cannot be refunded (Decided).
 - A package can be bought through a payment link (Decided).
 - Buying a package is a money transaction, so the fee applies (Decided).

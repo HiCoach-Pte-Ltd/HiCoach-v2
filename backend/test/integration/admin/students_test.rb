@@ -77,7 +77,7 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_response :ok
     page = CGI.unescapeHTML(response.body)
     [ "Lisa Moh", "+6591230006", "Signs in with password", "Last seen", "This year so far", "Cancelled by them:",
-      "Also a parent:", "Marcus Tan", "Daniel Reyes", "3 h of tennis with Daniel Reyes", "Visa ending 4242", "In use",
+      "Also a parent:", "Marcus Tan", "Daniel Reyes", "3 h package", "Sun 31 Jan 2027", "Visa ending 4242", "In use",
       "S$80 for the lesson on", "Upcoming lessons", "Past lessons", "S$80 owed", "With Daniel Reyes" ].each do |text|
       assert_includes page, text
     end
