@@ -127,6 +127,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_114000) do
     t.index ["reporter_id"], name: "index_chat_reports_on_reporter_id"
   end
 
+  create_table "coach_bank_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.string "recipient_id", null: false
+    t.string "bank", null: false
+    t.string "last4", null: false
+    t.datetime "replaced_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_coach_bank_accounts_on_coach_profile_id"
+    t.index ["coach_profile_id"], name: "index_coach_bank_accounts_on_current", unique: true, where: "(replaced_at IS NULL)"
+  end
+
   create_table "coach_earnings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "lesson_id"
@@ -858,6 +870,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_114000) do
   add_foreign_key "chat_reports", "conversations"
   add_foreign_key "chat_reports", "users", column: "dealt_with_by_id"
   add_foreign_key "chat_reports", "users", column: "reporter_id"
+  add_foreign_key "coach_bank_accounts", "coach_profiles"
   add_foreign_key "coach_earnings", "card_disputes"
   add_foreign_key "coach_earnings", "coach_profiles"
   add_foreign_key "coach_earnings", "lessons"

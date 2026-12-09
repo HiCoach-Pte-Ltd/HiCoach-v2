@@ -8,7 +8,9 @@ Rails.application.config.filter_parameters += [
   # Apple's web sign-in callback (Android): authorization code and the first-sign-in name blob.
   :code, /\Auser\z/,
   # The live connection's ticket (wss://.../cable?ticket=...).
-  :ticket
+  :ticket,
+  # A coach's bank account (it goes to Airwallex and is kept nowhere in HiCoach).
+  :account_number, :account_name
 ]
 
 # The Apple callback redirects to an intent URL that repeats those values in its query.

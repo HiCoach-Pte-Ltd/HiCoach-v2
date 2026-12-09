@@ -47,6 +47,7 @@ Rails.application.routes.draw do
         resource :home, only: :show, format: false
         resource :wallet, only: :show, format: false
         resources :withdrawals, only: :create, format: false
+        resource :bank_account, only: %i[show update], format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
         resources :students, only: :index, format: false
