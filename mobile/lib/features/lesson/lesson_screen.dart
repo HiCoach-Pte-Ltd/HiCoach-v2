@@ -897,8 +897,8 @@ class _Facts extends StatelessWidget {
             icon: Symbols.cancel_rounded,
             caption: 'Cancelled',
             title: _cancelledLine(cancellation),
-            sub: cancellation.note != null
-                ? 'Your reason: ${cancellation.note}'
+            sub: cancellation.detailLabel != null || cancellation.note != null
+                ? 'Your reason: ${[?cancellation.detailLabel, ?cancellation.note].join('. ')}'
                 : cancellation.insideWindow &&
                       cancellation.cancelledBy == 'student'
                 ? 'Inside your ${cancellation.windowHours}-hour cancellation window'

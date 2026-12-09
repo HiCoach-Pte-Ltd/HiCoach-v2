@@ -4,6 +4,9 @@ class Cancellation < ApplicationRecord
     failed_hold series_cancelled student_holiday coach_holiday another_booking_accepted week_skipped
     request_withdrawn
   ].freeze
+  # Why, when the coach cancels because the student asked or because they can't make it themselves
+  # (Lessons::CancelByCoach): optional, one of these (Copy.cancel_detail words them).
+  DETAILS = %w[cant_make_it family_emergency unwell].freeze
 
   belongs_to :lesson
   belongs_to :cancelled_by, class_name: "User", optional: true
@@ -16,6 +19,7 @@ class Cancellation < ApplicationRecord
   validates :reason, inclusion: { in: REASONS }
   validates :inside_window, inclusion: { in: [ true, false ] }
   validates :lesson_id, uniqueness: true
+  validates :detail, inclusion: { in: DETAILS }, allow_nil: true
   # Credit a waiver gave back, in minutes (60 = 1 credit).
   validates :waived_minutes, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
 

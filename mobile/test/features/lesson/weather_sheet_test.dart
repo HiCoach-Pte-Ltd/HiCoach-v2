@@ -200,7 +200,8 @@ void main() {
     final example0 = example('coach_weather_options')
       ..['stop_times'] = <Object>[]
       ..['before_start'] = {
-        'line': "The lesson hasn't started. If weather stops it before then, cancel it for weather.",
+        'line':
+            "The lesson hasn't started. If weather stops it before then, cancel it for weather.",
         'button': 'Cancel for weather',
       };
     final app = await openWeatherSheet(
@@ -225,7 +226,7 @@ void main() {
     FontWeight? weight(String label) =>
         t.widget<Text>(find.text(label)).style?.fontWeight;
     expect(weight('Weather'), FontWeight.w600);
-    expect(weight('Other'), FontWeight.w400);
+    expect(weight("I'm not able to make it"), FontWeight.w400);
     final q = app
         .requestsTo(
           'GET',

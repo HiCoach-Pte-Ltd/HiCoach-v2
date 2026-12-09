@@ -163,12 +163,14 @@ module Student
         else who_did(cancellation.cancelled_by)
         end
         charge = cancellation.charged? ? "It was a late cancellation, so the lesson is charged." : "Nothing is charged."
-        "#{who} cancelled this lesson on #{on}. #{charge}"
+        why = Copy.cancel_detail("student", cancellation.detail)
+        [ "#{who} cancelled this lesson on #{on}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "coach"
+        why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
         [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",
-          ("#{coach_first_name}'s reason: #{cancellation.note}" if cancellation.note.present?) ].compact.join(" ")
+          ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
       end
     end
 

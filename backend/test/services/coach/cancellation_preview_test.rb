@@ -15,7 +15,7 @@ module Coach
     def outcome(...) = preview(...)[:outcome]
 
     test "the Cancel-reason-sheet board: Priya, Other" do
-      assert_equal({ reason: "other", scope: "this_lesson", lessons_count: 1, note_needed: true,
+      assert_equal({ reason: "other", scope: "this_lesson", lessons_count: 1, note_needed: false,
                      outcome: [ "Priya isn't charged. The S$80 hold on the card is released.",
                                 "You get 1 penalty point, because the lesson is less than 24 hours away.",
                                 "The lesson leaves your Google Calendar and Priya's." ] }, preview(:priya_next_sunday, "other"))

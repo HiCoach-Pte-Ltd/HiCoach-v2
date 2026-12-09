@@ -9,7 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
-import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/pressable.dart';
 import '../../core/widgets/radio_row.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
@@ -18,21 +18,35 @@ import 'lesson_controller.dart';
 import 'lesson_details.dart';
 import 'series_scope_sheet.dart';
 
-/// The words shown for each `reason` code the API can offer.
+/// The words shown for each `reason` code the API can offer. `other` is the
+/// coach's own cancellation (Joshua, 9 Dec 2026).
 const _reasonLabels = {
   'weather': 'Weather',
-  'student_asked': 'The student asked',
-  'other': 'Other',
+  'student_asked': 'The student asked to cancel',
+  'other': "I'm not able to make it",
 };
 
-/// The longest reason the API takes for Other.
-const _noteMaxLength = 300;
+/// Why, optional, for the two reasons that take it: the API's `detail` codes
+/// and their words, in the sheet's order.
+const _detailLabels = {
+  'student_asked': {
+    'cant_make_it': "Can't make it anymore",
+    'family_emergency': 'Family emergency',
+    'unwell': 'Feeling unwell',
+  },
+  'other': {
+    'unwell': 'Sick',
+    'family_emergency': 'Family emergency',
+    'cant_make_it': 'No longer able to make it',
+  },
+};
 
 /// "Why are you cancelling?" (design/canvas/project/Cancel-reason-sheet): the
 /// reasons the API offers for this lesson and [scope] (`details.cancel`:
 /// Weather only for one lesson, from 2 hours before it starts), what each
 /// would do in the API's own lines, then "Cancel lesson" (destructive) and
-/// "Keep the lesson". Other needs a typed reason, which the student and
+/// "Keep the lesson". The student asked, and the coach not able to make it,
+/// offer an optional why ("Feeling unwell", "Sick"...), which the student and
 /// HiCoach see. A lesson link the student has not accepted has no reasons: the
 /// sheet asks "Cancel this lesson link?" and takes it back. [scope] is
 /// `thisLesson` or `allLater`. [reason] chooses one to start with when it is
@@ -92,21 +106,16 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       ? 'other'
       : _offered.last;
 
-  final _note = TextEditingController();
+  /// The why picked for [_reason], or null.
+  String? _detail;
 
   /// The call is on its way: every button is off until it lands.
   bool _sending = false;
 
   String get _id => widget.details.card.id;
 
-  /// Other needs the coach's own words.
-  bool get _noteNeeded => _reason == 'other';
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
+  /// The whys [_reason] offers: none for weather.
+  Map<String, String> get _details => _detailLabels[_reason] ?? const {};
 
   CancellationPreviewKey get _key =>
       (id: _id, reason: _reason, scope: widget.scope.wire);
@@ -125,7 +134,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
             body: {
               'reason': ?_reason,
               'scope': widget.scope.wire,
-              if (_noteNeeded) 'note': _note.text.trim(),
+              if (_details.containsKey(_detail)) 'detail': _detail,
             },
           );
       final details = LessonDetails.fromJson(json);
@@ -169,18 +178,15 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     final card = widget.details.card;
     final start = SgFormat.toSingapore(card.startsAt);
     final preview = ref.watch(cancellationPreviewProvider(_key));
-    final ready =
-        preview.hasValue &&
-        !preview.isLoading &&
-        (!_noteNeeded || _note.text.trim().isNotEmpty);
+    final ready = preview.hasValue && !preview.isLoading;
+    final details = _details;
     return SafeArea(
       child: Padding(
-        // The typed reason stays above the keyboard.
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
           HiCoachShape.space20,
-          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+          HiCoachShape.space24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -224,23 +230,41 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                               selected: _reason == code,
                               onTap: _sending
                                   ? null
-                                  : () => setState(() => _reason = code),
+                                  : () => setState(() {
+                                      if (_reason != code) _detail = null;
+                                      _reason = code;
+                                    }),
                             ),
                         ],
                       ),
-                    if (_noteNeeded)
+                    if (details.isNotEmpty)
                       Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: HiCoachShape.space4,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: HiCoachShape.space8,
                         children: [
-                          HcTextField(
-                            label: 'What is the reason?',
-                            controller: _note,
-                            enabled: !_sending,
-                            maxLength: _noteMaxLength,
-                            textCapitalization: TextCapitalization.sentences,
-                            textInputAction: TextInputAction.done,
-                            onChanged: (_) => setState(() {}),
+                          Text(
+                            'Why? (optional)',
+                            style: HiCoachText.label.copyWith(color: c.ink),
+                          ),
+                          Wrap(
+                            spacing: HiCoachShape.space8,
+                            runSpacing: HiCoachShape.space8,
+                            children: [
+                              for (final MapEntry(:key, :value)
+                                  in details.entries)
+                                _DetailChip(
+                                  key: ValueKey('cancel-detail-$key'),
+                                  label: value,
+                                  chosen: _detail == key,
+                                  onTap: _sending
+                                      ? null
+                                      : () => setState(
+                                          () => _detail = _detail == key
+                                              ? null
+                                              : key,
+                                        ),
+                                ),
+                            ],
                           ),
                           Text(
                             'Your student and HiCoach see this.',
@@ -287,6 +311,64 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One why to pick: a pill, with a tick and semibold words when chosen
+/// (never colour alone). Tapping a chosen one unpicks it.
+class _DetailChip extends StatelessWidget {
+  const _DetailChip({
+    super.key,
+    required this.label,
+    required this.chosen,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool chosen;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return HcPressable(
+      onTap: onTap,
+      builder: (context, pressed) => Semantics(
+        button: true,
+        selected: chosen,
+        excludeSemantics: true,
+        label: label,
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space12,
+            vertical: HiCoachShape.space8,
+          ),
+          decoration: BoxDecoration(
+            color: chosen || pressed ? c.emerald50 : c.paper,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: chosen ? c.emerald700 : c.line,
+              width: chosen ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: HiCoachShape.space4,
+            children: [
+              if (chosen)
+                Icon(Symbols.check_rounded, size: 16, color: c.emerald700),
+              Text(
+                label,
+                style: (chosen ? HiCoachText.bodyStrong : HiCoachText.bodyText)
+                    .copyWith(color: c.ink),
+              ),
+            ],
+          ),
         ),
       ),
     );
