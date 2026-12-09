@@ -224,6 +224,7 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     @replies.push(signed_in, reply(201, id: "ben-1"))
     assert_equal "ben-1", @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "123456789", account_name: "Tan Wei Ming")
     assert_equal "/api/v1/beneficiaries/create", @requests.last.path
+    assert_equal "2025-06-30", @requests.last["x-api-version"]
     assert_equal [ "LOCAL" ], sent(1)["transfer_methods"]
     beneficiary = sent(1)["beneficiary"]
     assert_equal [ "BANK_ACCOUNT", "PERSONAL", "Tan Wei", "Ming" ], beneficiary.values_at("type", "entity_type", "first_name", "last_name")
@@ -254,7 +255,8 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
   test "a replaced bank account is removed from Airwallex" do
     @replies.push(signed_in, reply(200, "true"))
     assert_nil @gateway.delete_recipient("370d83d6-52e8-4bdd-97b6-56d18c5ba4d0")
-    assert_equal "/api/v1/beneficiaries/delete/370d83d6-52e8-4bdd-97b6-56d18c5ba4d0", @requests.last.path
+    assert_equal "/api/v1/beneficiaries/370d83d6-52e8-4bdd-97b6-56d18c5ba4d0/delete", @requests.last.path
+    assert_equal "2025-06-30", @requests.last["x-api-version"]
     assert_raises(Payments::Unavailable) { @gateway.delete_recipient("../transfers") }
   end
 

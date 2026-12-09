@@ -12,6 +12,11 @@ module Payments
     DECLINES = %w[issuer_declined provider_declined risk_declined authentication_declined 3ds_not_supported
                   no_3ds_liability_shift card_brand_not_supported].freeze
 
+    # The version of Airwallex's API the payout calls are written for (the x-api-version header).
+    # Their addresses and field names differ between versions: before 2024-09-27 a recipient was
+    # removed at /beneficiaries/delete/{id}, and /transfers meant something else.
+    PAYOUTS_VERSION = "2025-06-30".freeze
+
     # http: what sends a request and returns the response (tests pass their own).
     def initialize(client_id:, api_key:, live: false, http: nil)
       @client_id = client_id
@@ -128,7 +133,7 @@ module Payments
     # account, so the name is sent both ways.
     def create_recipient(swift_code:, account_number:, account_name:)
       first, _, last = account_name.rpartition(" ")
-      post("/api/v1/beneficiaries/create",
+      post("/api/v1/beneficiaries/create", version: PAYOUTS_VERSION,
            beneficiary: { type: "BANK_ACCOUNT", entity_type: "PERSONAL",
                           first_name: first.presence || last, last_name: last,
                           bank_details: { account_currency: CURRENCY, account_name: account_name,
@@ -143,7 +148,7 @@ module Payments
     end
 
     def delete_recipient(id)
-      call(Net::HTTP::Post, "/api/v1/beneficiaries/delete/#{path_part(id)}")
+      call(Net::HTTP::Post, "/api/v1/beneficiaries/#{path_part(id)}/delete", version: PAYOUTS_VERSION)
       nil
     end
 
@@ -169,11 +174,12 @@ module Payments
     end
 
     def get(path) = call(Net::HTTP::Get, path)
-    def post(path, body) = call(Net::HTTP::Post, path, body)
+    def post(path, body = nil, version: nil, **fields) = call(Net::HTTP::Post, path, body || fields, version: version)
 
-    def call(verb, path, body = nil)
+    def call(verb, path, body = nil, version: nil)
       request = verb.new(URI("#{@base}#{path}"))
       request["Authorization"] = "Bearer #{token}"
+      request["x-api-version"] = version if version
       if body
         request["Content-Type"] = "application/json"
         request.body = body.to_json

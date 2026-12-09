@@ -104,9 +104,9 @@ Built in this order, each its own pull request:
 
 To check in Airwallex's test environment before the first real payout (this PC and the tests use
 `Payments::Fake`): that a person's Singapore account is accepted with the fields sent (the name on
-the account is also sent split into a first and a last name, which Airwallex asks for from a person),
-and the address used to remove a recipient (Airwallex's guide and its API reference give different
-ones).
+the account is also sent split into a first and a last name, which Airwallex asks for from a person).
+The payout calls name the version of Airwallex's API they are written for (2025-06-30), because the
+addresses changed between versions.
 
 ## Questions for Joshua (Recommended until he answers)
 
