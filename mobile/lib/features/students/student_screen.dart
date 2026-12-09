@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -35,7 +36,7 @@ class StudentScreen extends ConsumerWidget {
 
     final List<Widget> children;
     if (page != null) {
-      children = _page(context, page);
+      children = _page(context, page, ref.watch(clockProvider)().year);
     } else if (state.hasError) {
       children = [
         const SizedBox(height: HiCoachShape.space40),
@@ -116,7 +117,7 @@ class StudentScreen extends ConsumerWidget {
     );
   }
 
-  List<Widget> _page(BuildContext context, StudentPage page) {
+  List<Widget> _page(BuildContext context, StudentPage page, int thisYear) {
     final c = context.colors;
     final empty = HiCoachText.label.copyWith(color: c.grey);
     return [
@@ -152,7 +153,7 @@ class StudentScreen extends ConsumerWidget {
       if (page.history.isEmpty)
         Text('No lessons yet', style: empty)
       else
-        _History(rows: page.history),
+        _History(rows: page.history, thisYear: thisYear),
       if (page.nextPage != null) ...[
         const SizedBox(height: HiCoachShape.space12),
         _ShowMore(learnerId: learnerId),
@@ -178,7 +179,12 @@ class _NoteBox extends ConsumerStatefulWidget {
   ConsumerState<_NoteBox> createState() => _NoteBoxState();
 }
 
-class _NoteBoxState extends ConsumerState<_NoteBox> {
+class _NoteBoxState extends ConsumerState<_NoteBox>
+    with AutomaticKeepAliveClientMixin {
+  // Kept while scrolled out of sight, so typed text isn't lost.
+  @override
+  bool get wantKeepAlive => true;
+
   late final _text = TextEditingController(text: widget.note?.text ?? '');
   bool _saving = false;
 
@@ -222,6 +228,7 @@ class _NoteBoxState extends ConsumerState<_NoteBox> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final c = context.colors;
     final note = widget.note;
     return Column(
@@ -263,9 +270,10 @@ class _NoteBoxState extends ConsumerState<_NoteBox> {
 /// The finished lessons in one card, a row each: when and where on the left,
 /// what happened on the right. Tapping a row opens the lesson.
 class _History extends StatelessWidget {
-  const _History({required this.rows});
+  const _History({required this.rows, required this.thisYear});
 
   final List<HistoryRow> rows;
+  final int thisYear;
 
   @override
   Widget build(BuildContext context) {
@@ -282,7 +290,7 @@ class _History extends StatelessWidget {
         children: [
           for (final (i, row) in rows.indexed) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
-            _HistoryRowTile(row: row),
+            _HistoryRowTile(row: row, thisYear: thisYear),
           ],
         ],
       ),
@@ -291,9 +299,12 @@ class _History extends StatelessWidget {
 }
 
 class _HistoryRowTile extends StatelessWidget {
-  const _HistoryRowTile({required this.row});
+  const _HistoryRowTile({required this.row, required this.thisYear});
 
   final HistoryRow row;
+
+  /// The year now: a lesson in another year says its year ("Mon 8 Dec 2025").
+  final int thisYear;
 
   /// "4:00 to 5:00 pm", or "11:00 am to 12:00 pm" across noon.
   static String _times(DateTime start, DateTime end) {
@@ -327,7 +338,9 @@ class _HistoryRowTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    SgFormat.day(start),
+                    start.year == thisYear
+                        ? SgFormat.day(start)
+                        : '${SgFormat.day(start)} ${start.year}',
                     style: HiCoachText.labelStrong.copyWith(color: c.ink),
                   ),
                   Text(

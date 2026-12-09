@@ -235,4 +235,36 @@ void main() {
         .toList();
     expect(cut, isEmpty);
   });
+
+  testPhone('a lesson in another year shows the year', (t) async {
+    final json = pageJson();
+    final rows = (json['history'] as Map<String, dynamic>)['lessons'] as List;
+    (rows.first as Map<String, dynamic>)
+      ..['starts_at'] = '2025-12-08T16:00:00+08:00'
+      ..['ends_at'] = '2025-12-08T17:00:00+08:00';
+    await openChloe(t, json: json);
+    expect(find.text('Mon 8 Dec 2025'), findsOneWidget);
+    expect(find.text('Sat 5 Dec'), findsOneWidget);
+  });
+
+  testPhone('typed note text stays when the coach scrolls away and back', (
+    t,
+  ) async {
+    final json = pageJson();
+    final history = json['history'] as Map<String, dynamic>;
+    final row = (history['lessons'] as List).first as Map<String, dynamic>;
+    history['lessons'] = [
+      for (var i = 0; i < 20; i++) {...row, 'id': 'lesson-$i'},
+    ];
+    t.view.physicalSize = const Size(390, 700);
+    await openChloe(t, json: json);
+    await t.enterText(find.byType(TextField), 'Not saved yet');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
+    await t.drag(find.byType(ListView), const Offset(0, -3000));
+    await t.pumpAndSettle();
+    await t.drag(find.byType(ListView), const Offset(0, 3000));
+    await t.pumpAndSettle();
+    expect(find.text('Not saved yet'), findsOneWidget);
+  });
 }
