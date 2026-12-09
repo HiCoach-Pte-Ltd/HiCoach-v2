@@ -8,6 +8,7 @@ import '../home/home_controller.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
+import 'coach_holidays.dart';
 import 'holiday_preview.dart';
 
 /// The dates being picked and what the API says about them.
@@ -39,20 +40,19 @@ class HolidayController extends Notifier<HolidayDraft> {
   Future<HolidayPreview>? _setting;
 
   @override
-  HolidayDraft build() => const HolidayDraft();
+  HolidayDraft build() {
+    // Keeps the coach's holidays read, so their days can't be picked.
+    ref.listen(coachHolidaysProvider, (_, _) {});
+    return const HolidayDraft();
+  }
 
   DateTime get _today => sgDay(ref.read(clockProvider)());
 
   /// Why [day] can't be picked, or null when it can: a day before today, or a
-  /// day of a holiday the Schedule already shows. A holiday further away than
-  /// the Schedule reads is refused by the API's `holiday_overlaps`.
+  /// day of one of the coach's other holidays.
   String? unavailable(DateTime day) {
     if (day.isBefore(_today)) return 'past';
-    final holidays = ref.read(scheduleProvider).value?.holidays ?? const [];
-    final taken = holidays.any(
-      (h) => !day.isBefore(h.startsOn) && !day.isAfter(h.endsOn),
-    );
-    return taken ? 'already a holiday' : null;
+    return holidayTaken(ref, day) ? 'already a holiday' : null;
   }
 
   /// A tap on [day]: the first day, then the last. A last day before the first
@@ -138,10 +138,12 @@ class HolidayController extends Notifier<HolidayDraft> {
         preview: state.preview,
         done: done,
       );
-      // The cancelled lessons leave Schedule and Home.
+      // The cancelled lessons leave Schedule and Home; the holiday joins
+      // "Your holidays".
       ref
         ..invalidate(scheduleProvider)
-        ..invalidate(homeControllerProvider);
+        ..invalidate(homeControllerProvider)
+        ..invalidate(coachHolidaysProvider);
     }
     return done;
   }

@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -12,8 +14,19 @@ import 'holiday_controller.dart';
 
 /// Leaves the holiday screens, back to Schedule exactly as it was left (its
 /// Week view and sub-tab stay).
-void backToSchedule(BuildContext context) => Navigator.of(context)
-    .popUntil((route) => route.settings.name?.startsWith('/holiday') != true);
+void backToSchedule(BuildContext context) => Navigator.of(
+  context,
+).popUntil((route) => route.settings.name?.startsWith('/holiday') != true);
+
+/// Leaves the holiday screens for "Your holidays", over Schedule. It opens
+/// once the screens have gone, so Back from it is Schedule.
+void seeYourHolidays(BuildContext context) {
+  final router = GoRouter.of(context);
+  backToSchedule(context);
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => router.push(Routes.holidays),
+  );
+}
 
 /// "Holiday set": what was cancelled, who was told, when series resume
 /// (design/canvas/project/Holiday-done). The words come from the API's `done`.
@@ -140,12 +153,19 @@ class HolidayDoneScreen extends ConsumerWidget {
                   HiCoachShape.space20,
                   HiCoachShape.space16,
                 ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => backToSchedule(context),
-                    child: const Text('Back to schedule'),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    FilledButton(
+                      onPressed: () => backToSchedule(context),
+                      child: const Text('Back to schedule'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => seeYourHolidays(context),
+                      child: const Text('See your holidays'),
+                    ),
+                  ],
                 ),
               ),
             ],

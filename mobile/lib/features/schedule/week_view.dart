@@ -80,12 +80,18 @@ class WeekView extends StatelessWidget {
     final mondays = [for (var i = 0; i < weekCount; i++) addDays(first, 7 * i)];
     final calendar = [
       _Grid(data: data, today: today, mondays: mondays, onPickDay: onPickDay),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton(
-          onPressed: () => context.push(Routes.holidayWho),
-          child: const Text('Set a holiday'),
-        ),
+      Wrap(
+        spacing: HiCoachShape.space8,
+        children: [
+          TextButton(
+            onPressed: () => context.push(Routes.holidayWho),
+            child: const Text('Set a holiday'),
+          ),
+          TextButton(
+            onPressed: () => context.push(Routes.holidays),
+            child: const Text('Your holidays'),
+          ),
+        ],
       ),
     ];
     if (HcLayout.wideOf(context) && MediaQuery.sizeOf(context).width >= 860) {

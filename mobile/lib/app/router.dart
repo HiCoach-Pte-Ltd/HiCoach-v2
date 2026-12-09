@@ -18,6 +18,7 @@ import '../features/holiday/holiday_change_screens.dart';
 import '../features/holiday/holiday_dates_screen.dart';
 import '../features/holiday/holiday_done_screen.dart';
 import '../features/holiday/holiday_review_screen.dart';
+import '../features/holiday/holidays_screen.dart';
 import '../features/student_holiday/student_holiday_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/lesson/lesson_screen.dart';
@@ -131,6 +132,10 @@ abstract final class Routes {
   static const studentHolidayDates = '/holiday/student';
   static const studentHolidayReview = '/holiday/student/review';
   static const studentHolidayDone = '/holiday/student/done';
+
+  /// "Your holidays": every holiday the coach set that hasn't ended. Open it
+  /// with `push`; `holidayDetails` opens it with that holiday outlined.
+  static const holidays = '/holidays';
 
   /// One holiday already set: change its dates or remove it. Open each with
   /// `push`; "Back to schedule" leaves them all.
@@ -380,9 +385,11 @@ GoRouter buildRouter({
         path: Routes.studentHolidayDone,
         builder: (_, _) => const StudentHolidayDoneScreen(),
       ),
+      GoRoute(path: Routes.holidays, builder: (_, _) => const HolidaysScreen()),
       GoRoute(
         path: '/holidays/:id',
-        builder: (_, state) => HolidayScreen(id: state.pathParameters['id']!),
+        builder: (_, state) =>
+            HolidaysScreen(highlight: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/holidays/:id/dates',
