@@ -24,6 +24,8 @@ class Lesson < ApplicationRecord
   belongs_to :place, optional: true
   has_one :lesson_link, dependent: :destroy
   has_many :reschedule_requests, dependent: :destroy
+  # Changes HiCoach's staff made to it (Admin::ChangeLesson).
+  has_many :lesson_changes, dependent: :destroy
   has_one :cancellation, dependent: :destroy
   has_many :card_payments, dependent: :destroy
   has_one :unpaid_charge, dependent: :destroy

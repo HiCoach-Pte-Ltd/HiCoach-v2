@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -468,6 +468,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200000) do
     t.string "photo_url"
     t.integer "birth_year"
     t.index ["user_id"], name: "index_learners_on_user_id"
+  end
+
+  create_table "lesson_changes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.uuid "staff_id", null: false
+    t.string "scope", null: false
+    t.text "reason", null: false
+    t.jsonb "was", default: {}, null: false
+    t.jsonb "became", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lesson_id"], name: "index_lesson_changes_on_lesson_id"
+    t.index ["staff_id"], name: "index_lesson_changes_on_staff_id"
   end
 
   create_table "lesson_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1043,6 +1056,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200000) do
   add_foreign_key "guardian_links", "users", column: "parent_id"
   add_foreign_key "invited_students", "coach_profiles"
   add_foreign_key "learners", "users"
+  add_foreign_key "lesson_changes", "lessons"
+  add_foreign_key "lesson_changes", "users", column: "staff_id"
   add_foreign_key "lesson_links", "coach_profiles"
   add_foreign_key "lesson_links", "lessons"
   add_foreign_key "lesson_links", "recurring_series"
