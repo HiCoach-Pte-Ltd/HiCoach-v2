@@ -93,6 +93,9 @@ module PackageLinks
     # While payments are off (a test site with no Airwallex keys) the credit is given without paying.
     def pays? = Payments.on?
 
+    # A login HiCoach's staff stopped from booking (BookingStop).
+    def stopped? = BookingStop.stopped?(@user)
+
     # Someone with a lesson that is still unpaid pays for it before buying.
     def owes? = pays? && UnpaidCharge.owing_by?(@user)
 

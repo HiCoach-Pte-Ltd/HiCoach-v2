@@ -11,7 +11,7 @@ module Admin
     # Cancellations that were the student's own choice.
     BY_STUDENT = %w[student student_holiday].freeze
 
-    Row = Struct.new(:user, :children, :coaches, :credit, :owed_cents, keyword_init: true)
+    Row = Struct.new(:user, :children, :coaches, :credit, :owed_cents, :stopped, keyword_init: true)
 
     # Logins that are students: not coaches, and not on the staff list.
     def self.all
@@ -52,10 +52,12 @@ module Admin
       coaches = CoachStudent.where(payer_id: ids).includes(coach_profile: :user).group_by(&:payer_id)
       credit = with_credit(today).where(payer_id: ids).includes(:sport, :credit_uses, coach_profile: :user).group_by(&:payer_id)
       owed = UnpaidCharge.owing.where(payer_id: ids).group(:payer_id).sum(:amount_cents)
+      stopped = BookingStop.standing.where(user_id: ids).pluck(:user_id).to_set
       users.map do |user|
         Row.new(user: user, children: (children[user.id] || []).map { _1.learner.name }.uniq,
                 coaches: (coaches[user.id] || []).map { _1.coach_profile.user.name }.uniq,
-                credit: credit_lines(credit[user.id] || []), owed_cents: owed.fetch(user.id, 0))
+                credit: credit_lines(credit[user.id] || []), owed_cents: owed.fetch(user.id, 0),
+                stopped: stopped.include?(user.id))
       end
     end
 
@@ -101,6 +103,10 @@ module Admin
       def coaches = @coaches ||= CoachStudent.where(payer: user).includes(:learner, coach_profile: :user).order(:joined_on)
 
       def credit = @credit ||= Students.with_credit(@today).where(payer: user).includes(:sport, :credit_uses, coach_profile: :user)
+
+      # The stop standing now, if any, and every stop, newest first.
+      def stop = stops.find { _1.lifted_at.nil? }
+      def stops = @stops ||= BookingStop.where(user: user).includes(:stopped_by, :lifted_by).order(stopped_at: :desc).to_a
 
       # Each time staff extended one of their credits' expiry, newest first.
       def extensions

@@ -25,12 +25,14 @@ module Student
     def reply_time_line = Chat::ResponseTime.new(@coach).line
 
     # :own (the coach looking at their own page), :closed (not taking bookings here yet), :signed_out
-    # (the times, and sign in to ask), :owes (a lesson still unpaid), :card (a card is needed first)
+    # (the times, and sign in to ask), :stopped (HiCoach stopped this login booking),
+    # :owes (a lesson still unpaid), :card (a card is needed first)
     # or :open.
     def state
       return :own if @user && @coach.user_id == @user.id
       return :closed unless Requests::Book.open?(@coach)
       return :signed_out unless @user
+      return :stopped if BookingStop.stopped?(@user)
       return :owes if Payments.on? && UnpaidCharge.owing_by?(@user)
       return :card if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
 
@@ -39,6 +41,7 @@ module Student
 
     def own_line = "This is your booking page. Students pick a time here; you answer in the coach app."
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
+    def stopped_line = Copy.refusal("account_stopped")
     def owes_line = "A lesson you've had isn't paid for yet. Pay for it on Your card, then book."
     def card_line = "Lessons are paid by card. Nothing is taken when you add it."
     def card_page = "/account/card?return_to=#{path}"

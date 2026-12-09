@@ -412,4 +412,18 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Pick the place from the suggestions."
     assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
   end
+
+  test "a login HiCoach stopped from booking sees why instead of the times, and asking books nothing" do
+    BookingStop.create!(user: lisa, stopped_by: lisa, reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      assert_includes response.body, "Your account can&#39;t book right now. Message HiCoach on WhatsApp."
+      assert_not_includes response.body, %(name="times[]")
+
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id }
+    end
+    assert_equal Copy.refusal("account_stopped"), flash[:book_error]
+    assert_not Lesson.exists?(payer: lisa, status: "waiting_for_coach")
+  end
 end

@@ -33,6 +33,10 @@
   <% if state == :open %>
     <% if current_user.nil? %>
       <%= render "web/shared/sign_in", heading: "Sign in to buy", return_to: request.path %>
+    <% elsif @page.stopped? %>
+      <div class="web-form">
+        <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
+      </div>
     <% elsif @page.owes? %>
       <div class="web-form">
         <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you buy a package.</p>
