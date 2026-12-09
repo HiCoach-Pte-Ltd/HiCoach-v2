@@ -61,10 +61,12 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     staff = sign_in_approver
     body = page
     [ "Paid to HiCoach", "Paid the coach directly", "HiCoach pays the coach",
-      "Pay Daniel Reyes S$76.28 from HiCoach for this lesson? #{lisa.name} still owes S$80." ].each do |text|
+      "Pay Daniel Reyes S\\$76.28 from HiCoach for this lesson? #{lisa.name} still owes S\\$80." ].each do |text|
       assert_includes body, text
     end
     assert_not_includes body, "Only staff named to approve payouts"
+    # The apostrophe in "Lisa Moh's" is escaped (and $ too), so the browser shows the question instead of failing on it.
+    assert_includes body, "confirm('Mark #{lisa.name}\\'s S\\$80 as paid to HiCoach? Daniel Reyes is paid S\\$76.28 as usual.')"
 
     post cover_admin_unpaid_lesson_path(owed)
     body = back_on_the_page
