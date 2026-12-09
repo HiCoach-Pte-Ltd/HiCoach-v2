@@ -28,8 +28,8 @@ module Coach
     def cancel!(id)
       CoachLock.with(@coach) do
         link = @coach.package_links.find_by(id: id.to_s, cancelled_at: nil) ||
-               raise(Requests::Refused.new("not_found", "That isn't one of your package links."))
-        raise Requests::Refused.new("package_link_bought", Copy.refusal("package_link_bought")) if link.bought?
+               raise(::Requests::Refused.new("not_found", "That isn't one of your package links."))
+        raise ::Requests::Refused.new("package_link_bought", Copy.refusal("package_link_bought")) if link.bought?
 
         link.update!(cancelled_at: @now)
       end
