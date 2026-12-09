@@ -158,11 +158,11 @@ void main() {
     );
     expect(find.text(_notice), findsOneWidget);
 
-    expect(find.text('WITHDRAWALS'), findsOneWidget);
+    expect(find.text('Withdrawals'), findsOneWidget);
     expect(find.text('Paid on Sun 6 Dec'), findsOneWidget);
     expect(find.text(r'S$5,034.56'), findsOneWidget);
 
-    expect(find.text('EARNINGS'), findsOneWidget);
+    expect(find.text('Earnings'), findsOneWidget);
     expect(find.text('Cancelled lesson, James Wong'), findsOneWidget);
     expect(find.text('Sat 12 Dec · available from Mon 14 Dec'), findsOneWidget);
     expect(find.text('Lesson with Alex Tan'), findsOneWidget);
@@ -262,7 +262,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('WITHDRAWALS'), findsNothing);
+    expect(find.text('Withdrawals'), findsNothing);
   });
 
   testPhone('a wallet that has held nothing says what will show here', (
@@ -276,7 +276,7 @@ void main() {
     expect(find.text('Available'), findsNothing);
     expect(find.text(r'S$0'), findsNothing);
     expect(find.byKey(const ValueKey('wallet-withdraw')), findsNothing);
-    expect(find.text('EARNINGS'), findsNothing);
+    expect(find.text('Earnings'), findsNothing);
     expect(find.text(_notice), findsOneWidget);
   });
 

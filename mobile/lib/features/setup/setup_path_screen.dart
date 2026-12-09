@@ -78,8 +78,8 @@ class SetupPathScreen extends ConsumerWidget {
                   children: [
                     if (sport != null && sport.done)
                       Text(
-                        '${sport.line} coach'.toUpperCase(),
-                        style: HiCoachText.eyebrow.copyWith(
+                        '${sport.line} coach',
+                        style: HiCoachText.labelStrong.copyWith(
                           color: c.emerald700,
                         ),
                       ),

@@ -45,8 +45,8 @@ void main() {
     expect(find.text('Learner b'), findsOneWidget);
     expect(find.text('Completed'), findsWidgets);
     // Grouped by day.
-    expect(find.text('FRI 10 DEC'), findsNothing);
-    expect(find.text('THU 10 DEC'), findsOneWidget);
+    expect(find.text('Fri 10 Dec'), findsNothing);
+    expect(find.text('Thu 10 Dec'), findsOneWidget);
     expect(find.text('Learner c'), findsNothing);
     final first = app.requestsTo('GET', '/api/v1/coach/lessons').single;
     expect(first.queryParameters, {'list': 'completed', 'page': '1'});

@@ -11,7 +11,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/slot_chip.dart';
@@ -687,7 +687,7 @@ class _Times extends StatelessWidget {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Expanded(
-              child: HcEyebrow(
+              child: HcSectionLabel(
                 '${SgFormat.day(day.date)} · ${options.lengthLine}',
               ),
             ),
