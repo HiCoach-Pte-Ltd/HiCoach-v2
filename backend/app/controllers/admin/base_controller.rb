@@ -11,7 +11,10 @@ module Admin
 
     before_action :keep_private
     before_action :require_staff
-    helper_method :current_staff, :google_client_id, :sg_time
+    helper_method :current_staff, :google_client_id, :sg_time, :holds_warning
+
+    # The card holds check runs every 5 minutes; this late, staff are warned on every page.
+    HOLDS_LATE_AFTER = 30.minutes
 
     private
 
@@ -48,6 +51,25 @@ module Admin
 
     # The Google web client id the sign-in button uses; the button is hidden while it isn't set.
     def google_client_id = ENV["GOOGLE_WEB_CLIENT_ID"].presence
+
+    # While payments are on and the card holds check hasn't finished a run for HOLDS_LATE_AFTER:
+    # "Card holds last checked 2 h ago: lessons may go unheld." (decided by Joshua, 9 Dec 2026). A
+    # lesson can end up unpaid only when that check isn't running. Nil otherwise.
+    def holds_warning
+      return unless Payments.on?
+
+      last = JobRun.finished_at(CardHoldsJob::RUN_NAME)
+      return "Card holds haven't been checked yet: lessons may go unheld." if last.nil?
+
+      minutes = ((Time.current - last) / 60).floor
+      return if minutes < HOLDS_LATE_AFTER.in_minutes
+
+      ago = if minutes < 60 then "#{minutes} min"
+      elsif minutes < 48 * 60 then "#{minutes / 60} h"
+      else "#{minutes / (24 * 60)} days"
+      end
+      "Card holds last checked #{ago} ago: lessons may go unheld."
+    end
 
     # "Tue 8 Dec, 3:05 pm" in Singapore time.
     def sg_time(time)

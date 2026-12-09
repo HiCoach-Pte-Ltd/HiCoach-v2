@@ -21,6 +21,17 @@ class CardHoldsJobTest < ActiveJob::TestCase
     assert_equal 0, CardPayment.count
   end
 
+  test "a finished run is recorded for the admin panel's warning; with payments off nothing is" do
+    run_job
+    assert_nil JobRun.finished_at(CardHoldsJob::RUN_NAME)
+    with_payments do
+      run_job
+      assert_equal now, JobRun.finished_at(CardHoldsJob::RUN_NAME)
+      travel_to(now + 5.minutes) { CardHoldsJob.perform_now }
+      assert_equal [ now + 5.minutes ], JobRun.where(name: CardHoldsJob::RUN_NAME).pluck(:finished_at)
+    end
+  end
+
   test "lessons within 6 days get their hold; later ones and those paid with credits don't" do
     give_card(sarah)
     near = lesson
