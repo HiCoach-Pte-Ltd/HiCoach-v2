@@ -46,6 +46,10 @@ development:
     class: LapseRequestsJob
     queue: default
     schedule: every minute
+  package_credits:
+    class: PackageCreditsJob
+    queue: default
+    schedule: every hour
   refresh_rain:
     class: RefreshRainJob
     queue: default
@@ -88,6 +92,10 @@ production:
     class: LapseRequestsJob
     queue: default
     schedule: every minute
+  package_credits:
+    class: PackageCreditsJob
+    queue: default
+    schedule: every hour
   refresh_rain:
     class: RefreshRainJob
     queue: default

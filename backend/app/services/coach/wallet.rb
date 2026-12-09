@@ -117,11 +117,17 @@ module Coach
     # The latest earnings, newest first; available_on is set while one is still pending.
     def earnings
       limit = @now - CONTEST_HOURS.hours
-      @coach.coach_earnings.includes(lesson: :learner).order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
+      @coach.coach_earnings.includes(lesson: :learner, package_purchase: :payer).order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
         pending = earning.lesson && earning.card_dispute_id.nil? && earning.lesson.ends_at > limit
         { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
           earned_at: earning.earned_at.in_time_zone.iso8601, available_on: (available_on(earning).iso8601 if pending) }
       end
+    end
+
+    # "Package paid upfront, Lisa Tan" when the purchase is known.
+    def buyer(earning, text)
+      name = earning.package_purchase&.payer&.name
+      name ? "#{text}, #{name}" : text
     end
 
     def title(earning)
@@ -132,7 +138,8 @@ module Coach
       when "package_credit_used" then name ? "Lesson with #{name}, from a package" : "Lesson from a package"
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
-      else "Package paid upfront"
+      when "package_credit_expired" then buyer(earning, "Package credit that expired unused")
+      else buyer(earning, "Package paid upfront")
       end
     end
   end

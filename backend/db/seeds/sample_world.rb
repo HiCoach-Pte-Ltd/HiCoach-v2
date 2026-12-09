@@ -98,7 +98,11 @@ module SampleWorld
     credit = CreditBatch.where(coach_profile: coach).or(CreditBatch.where(payer: users)).or(CreditBatch.where(lesson: lessons))
     CreditUse.where(credit_batch: credit).or(CreditUse.where(lesson: lessons)).delete_all
     credit.delete_all
-    CoachEarning.where(coach_profile: coach).or(CoachEarning.where(lesson: lessons)).delete_all
+    purchases = PackagePurchase.where(coach_profile: coach).or(PackagePurchase.where(payer: users))
+    CoachEarning.where(coach_profile: coach).or(CoachEarning.where(lesson: lessons)).or(CoachEarning.where(package_purchase: purchases)).delete_all
+    purchases.delete_all
+    PackageLink.where(coach_profile: coach).or(PackageLink.where(payer: users)).or(PackageLink.where(claimed_by: users))
+               .or(PackageLink.where(learner_id: learner_ids)).delete_all
     Withdrawal.where(coach_profile: coach).delete_all
     lessons.delete_all
     series.delete_all

@@ -145,7 +145,14 @@ module Copy
     "package_status" => "A package is on offer or paused.",
     "package_fixed" => "A package keeps its sport and its hours. Add another package instead.",
     "package_upfront" => "Paid upfront opens once HiCoach has verified you, or once a student has used every hour of a package.",
-    "package_limit" => "You have 20 packages. Delete one before adding another."
+    "package_limit" => "You have 20 packages. Delete one before adding another.",
+    "package_paused" => "This package is paused. Put it back on offer before you send it.",
+    "package_link_bought" => "A student has already bought through this link.",
+    "package_link_closed" => "This package can't be bought through this link any more.",
+    "package_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card before you buy a package.",
+    "package_card_needed" => "Add a card before you buy.",
+    "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
+    "package_needs_approval" => "Your bank wants to approve this payment with you."
   }.freeze
 
   def self.refusal(code)
@@ -285,6 +292,11 @@ module Copy
   # day: Date#in_time_zone is its midnight in Singapore.
   def self.day(date_or_time)
     date_or_time.in_time_zone.to_date.strftime("%a %-d %b")
+  end
+
+  # "8 Dec 2027", from a date.
+  def self.day_year(date)
+    date.strftime("%-d %b %Y")
   end
 
   # "Sat 12 Dec, 11:00 am".

@@ -1,0 +1,142 @@
+module PackageLinks
+  # What the student's package link page (hicoach.app/p/CODE) shows, and to whom (spec, "Payment
+  # links" and "Lesson packages"). States:
+  #   open           the package and its price as they are now; sign in, then buy
+  #   other_account  open, but sent to another account; sign out to switch
+  #   yours          open, seen by the coach who sent it
+  #   bought         bought, seen by the account that bought it: the credit it has
+  #   bought_other   bought, seen by anyone else (no details)
+  #   closed         the coach paused or deleted the package, or cancelled the link
+  # Every sentence is written here; the view shows it as given.
+  class Page
+    # The link can still be bought through.
+    def self.open?(link) = !link.cancelled? && link.package.active? && !link.bought?
+
+    # Whether this account may buy through the link: whoever the coach sent it to, else (a new
+    # student) anyone signed in but the coach.
+    def self.for_user?(link, user)
+      return false if user.nil? || user.id == link.coach_profile.user_id
+      return link.payer_id == user.id if link.payer_id
+
+      true
+    end
+
+    attr_reader :link, :coach
+
+    def initialize(link, user, now:)
+      @link = link
+      @user = user
+      @now = now
+      @coach = link.coach_profile
+      @package = link.package
+    end
+
+    def state
+      @state ||= if self.class.open?(@link)
+        open_state
+      elsif @link.bought?
+        @link.purchase.payer_id == @user&.id ? :bought : :bought_other
+      else
+        :closed
+      end
+    end
+
+    def coach_name = @coach.user.name
+    def coach_first_name = Copy.first_name(coach_name)
+    def coach_photo_url = @coach.photo_link
+    def sport_name = @package.sport.name
+    def booking_path = "/#{@coach.slug}"
+    def path = "/p/#{@link.display_code}"
+
+    def package_title = Copy.package_title(shown_hours, sport_name)
+
+    def title
+      {
+        open: "#{package_title} with #{coach_name}",
+        other_account: "This link is for another account",
+        yours: "Your package link",
+        bought: "Your package is bought",
+        bought_other: "This package has been bought",
+        closed: "This link has closed"
+      }.fetch(state)
+    end
+
+    # The sentence under the title, or nil.
+    def intro
+      case state
+      when :other_account
+        "#{coach_first_name} sent this package to another HiCoach account. Sign out, then sign in with the account it was sent to."
+      when :yours then "This is what your student sees. They sign in and buy it here."
+      when :bought then "#{coach_first_name} has been told. #{credit_line}"
+      when :bought_other then "Sign in with the account that bought it to see the details."
+      when :closed then "Ask #{coach_first_name} for a new link if you'd like to buy a package."
+      end
+    end
+
+    def rows? = %i[open other_account yours bought].include?(state)
+
+    # Label and value pairs for the package: as it is now, or as it was bought.
+    def rows
+      [
+        [ "Package", package_title ],
+        [ "Price", "#{Copy.money(shown_price)} · #{Copy.money((shown_price.to_f / shown_hours).round)} an hour" ],
+        [ "Use it by", Copy.day_year(use_by) ]
+      ]
+    end
+
+    # What the credit is for, under the rows of a link that can still be bought through.
+    def terms
+      "It pays for your #{sport_name.downcase} lessons with #{coach_first_name}, of any length, until it is used up. " \
+        "Credit you haven't used by #{Copy.day_year(use_by)} is lost, and it can't be refunded."
+    end
+
+    # While payments are off (a test site with no Airwallex keys) the credit is given without paying.
+    def pays? = Payments.on?
+
+    # Someone with a lesson that is still unpaid pays for it before buying.
+    def owes? = pays? && UnpaidCharge.owing_by?(@user)
+
+    def card = @user&.usable_card(Credits.today(@now))
+    def card_missing? = pays? && !@user.nil? && card.nil?
+    def card_page = "/account/card?return_to=#{path}"
+
+    def buy_button = pays? ? "Pay #{Copy.money(@package.price_cents)}" : "Get this package"
+
+    # Under the button.
+    def payment_line
+      return "Payment comes in a later update: on this test site you get the credit without paying." unless pays?
+
+      "#{Copy.money(@package.price_cents)} is taken from your card now."
+    end
+
+    # Above Airwallex's form, when the bank wants to approve the payment with the student.
+    def approve_line
+      "Your bank wants to approve this payment with you. #{Copy.money(@package.price_cents)} is taken from your card once it has."
+    end
+
+    private
+
+    def open_state
+      return :yours if @user && @user.id == @coach.user_id
+
+      @user.nil? || self.class.for_user?(@link, @user) ? :open : :other_account
+    end
+
+    def purchase = @link.purchase
+
+    def shown_hours = purchase&.hours || @package.hours
+    def shown_price = purchase&.price_cents || @package.price_cents
+
+    # The last day the credit can be booked with: of the credit bought, or of credit bought today.
+    def use_by
+      purchase&.credit_batch&.expires_on || (Credits.today(@now) + @package.expiry_weeks.weeks)
+    end
+
+    # "You now have 12 h of tennis credit, 10 h expires 8 Dec 2027." What the buyer has with the coach.
+    def credit_line
+      balance = Credits.balance(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: purchase.sport_id, now: @now)
+      line = Credits.line(balance, sport_name: sport_name, now: @now)
+      line ? "You now have #{line}." : "All of its credit has been used."
+    end
+  end
+end

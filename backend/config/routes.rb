@@ -64,6 +64,7 @@ Rails.application.routes.draw do
           resources :messages, only: :create, format: false, controller: "conversation_messages"
           post :lesson_card, to: "conversation_messages#lesson_card", format: false
         end
+        resources :package_links, only: %i[create destroy], format: false
         resources :lesson_links, only: :create, format: false do
           get :check, on: :collection
         end
@@ -159,6 +160,11 @@ Rails.application.routes.draw do
   scope module: :web, format: false do
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
+    # A package the coach sent: the page, buying with the saved card, and the bank's approval form.
+    get "p/:code", to: "package_links#show", as: :package_link_page
+    post "p/:code/buy", to: "package_links#buy"
+    post "p/:code/setup", to: "package_links#setup"
+    post "p/:code/pay", to: "package_links#pay"
     get "g/:code", to: "group_classes#show", as: :group_class_page
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
     post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page
