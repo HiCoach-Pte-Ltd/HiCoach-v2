@@ -39,6 +39,36 @@ screen and page serves that coach-first story; students and parents are still we
 - Values the guidelines mark "proposed" (app type scale, spacing, minimum logo size, tap
   targets, danger colour) are used as written until Joshua signs them off or changes them.
 
+## Design rules (Joshua, 9 Dec 2026)
+
+Every screen and page is checked against the anti-slop skill (`.claude/skills/`, and "Design
+work" in the root `CLAUDE.md`). The skill is a filter that removes generic AI-looking design; it
+sets no colours, fonts or layouts. This file stays the direction, and the skill is applied on top
+of it. Joshua chose to use it both ways: new and changed screens follow it as they are built, and
+screens that already exist are audited one area at a time, with only the findings he picks fixed.
+
+Where this file asked for something the skill flags, Joshua decided (9 Dec 2026):
+
+- **Capital-letter labels are dropped.** The eyebrow style (12/16, weight 600, +0.08em,
+  uppercase: "NEXT LESSON", "BOOKED") is no longer used in the app or on the student pages, as it
+  already isn't on the website. A status or section label is written in sentence case ("Next
+  lesson", "Booked"). Recommended until the change is built: the `label` style at weight 600, in
+  Grey, or Emerald 700 when it says something is done. Until then the labels already built stay,
+  and no new one is added.
+- **Icons: another style is being looked at.** The guidelines ask for Lucide-style line icons;
+  the skill flags that set as a look many AI-made sites share. Joshua asked to see other styles
+  before anything changes (Open decision 30 in `docs/requirements.md`). Until he picks one, the
+  icons already built stay (the app uses Flutter's built-in Material icons today, not Lucide), and
+  a new icon is added only where it clearly means the thing beside it; otherwise no icon.
+- **The welcome ball rallies, then rests.** The tennis ball on the coach welcome screen plays its
+  rally for about 5 seconds and then comes to rest, instead of looping for ever (this replaces the
+  looping rally of 7 Dec 2026). It still holds still when motion is turned off.
+
+The skill's three dials, which say how bold a screen should be (Recommended, read from "The app's
+look" below; Joshua has not been asked): ENERGY 2 (balanced: one Ink band and large numbers, not
+loud), RHYTHM 2 (consistent screens with a few deliberate breaks), MOTION 1 (small motion only).
+The admin panel: ENERGY 1, RHYTHM 1, MOTION 1.
+
 ## Logo
 
 One SVG, coloured in code (`fill="currentColor"`); never ship recoloured PNGs.
@@ -125,7 +155,7 @@ App scale (proposed, logical px):
 | bodyStrong | Plus Jakarta Sans | 16 / 24 | 600 | 0 | Buttons, emphasis |
 | label | Plus Jakarta Sans | 14 / 20 | 500 | 0 | Form labels, list meta |
 | caption | Plus Jakarta Sans | 12 / 16 | 500 | +0.01em | Timestamps, helper text |
-| eyebrow | Plus Jakarta Sans | 12 / 16 | 600 | +0.08em, uppercase | Section kickers |
+| eyebrow | Plus Jakarta Sans | 12 / 16 | 600 | +0.08em, uppercase | Retired on 9 Dec 2026 (see "Design rules"); not for new screens |
 
 Support system text scaling; don't clamp text, let containers grow.
 
@@ -142,7 +172,7 @@ Support system text scaling; don't clamp text, let containers grow.
 | space (proposed) | 4, 8, 12, 16, 20, 24, 32, 40 | Padding and gaps; 20px screen margins |
 | tapTarget (proposed) | 44–48px minimum | Every tappable element |
 
-Icons: linear, 1.8px stroke, rounded caps and joins, 24px grid (Lucide at stroke 1.8). Never filled or cartoonish.
+Icons: linear, 1.8px stroke, rounded caps and joins, 24px grid (Lucide at stroke 1.8). Never filled or cartoonish. The icon style is under review (see "Design rules", 9 Dec 2026).
 Photography: real athletes mid-session, natural light, shallow depth, muted tones with emerald accents; no staged stock smiles.
 
 ## The app's look (Decided, 7 Dec 2026)
@@ -166,7 +196,8 @@ above; gradients, glows and stock photos stay out.
 6. **Fewer lines.** Space and colour separate things inside a card; hairlines are for card
    edges and lists.
 7. **Small motion.** When motion is added it stays small and follows the reduce-motion setting.
-8. **The welcome screen is all Ink**, with a tennis ball in a looping rally over diagonal Ink 2
+8. **The welcome screen is all Ink**, with a tennis ball in a rally (about 5 seconds, then it
+   rests; Joshua, 9 Dec 2026, replacing the looping rally) over diagonal Ink 2
    bands, behind "Your lessons. Your business. Full control." (docs/requirements.md, "Coach
    welcome screen"). The ball is tennis-ball optic yellow (#DFFF4F) with a Paper seam (Joshua, 7 Dec 2026, replacing the green ball decided earlier the same day). It is the only colour outside the palette, and only for this ball.
 
