@@ -1,0 +1,143 @@
+<%# The place for a link that leaves it to the student (spec, "Lesson places from Google Maps"): the
+    place picked so far, and a search box whose suggestions come from Google through this site. Picking
+    one saves it with its distance charge (POST /l/CODE/place) and shows the page again with the price. %>
+<% picked = @page.picked_place %>
+<div class="web-place">
+  <p class="web-label" id="place-label">Where would you like the lesson?</p>
+  <% if flash[:place_error] %>
+    <p class="web-error" role="alert"><%= flash[:place_error] %></p>
+  <% end %>
+  <% if picked %>
+    <div class="web-place-picked">
+      <div>
+        <p class="web-place-name"><%= @page.lesson.location_name %></p>
+        <% if picked.address.present? %>
+          <p class="web-hint"><%= picked.address %></p>
+        <% end %>
+      </div>
+      <% if @page.place_search? %>
+        <button type="button" class="web-link-button" id="place-change">Change</button>
+      <% end %>
+    </div>
+  <% end %>
+  <% if @page.place_search? %>
+    <div class="web-field" id="place-search" <%= "hidden" if picked %>>
+      <input type="text" id="place-input" aria-labelledby="place-label" aria-describedby="place-status" maxlength="120"
+             autocomplete="off" placeholder="Search for a court, condo or address">
+      <ul class="web-place-list" id="place-list" aria-labelledby="place-label" hidden></ul>
+      <p class="web-hint" id="place-status" role="status"></p>
+      <p class="web-hint web-place-credit" id="place-credit" hidden><%= Places::CREDIT %></p>
+    </div>
+    <% if @page.place_hint && picked.nil? %>
+      <p class="web-hint"><%= @page.place_hint %></p>
+    <% end %>
+    <%= form_with url: "/l/#{@link.display_code}/place", method: :post, id: "place-form", hidden: true do %>
+      <%= hidden_field_tag :ticket, nil, id: nil %>
+      <%= hidden_field_tag :session, nil, id: nil %>
+      <%= hidden_field_tag :learner_name, nil, id: nil %>
+      <%= hidden_field_tag :birth_year, nil, id: nil %>
+      <%= hidden_field_tag :location_detail, nil, id: nil %>
+    <% end %>
+    <script>
+      (function () {
+        var input = document.getElementById("place-input");
+        var box = document.getElementById("place-search");
+        var list = document.getElementById("place-list");
+        var status = document.getElementById("place-status");
+        var credit = document.getElementById("place-credit");
+        var form = document.getElementById("place-form");
+        var change = document.getElementById("place-change");
+        var token = document.querySelector('meta[name="csrf-token"]');
+        var failed = "Place search didn't answer. Try again.";
+        var shortest = <%= Places::MIN_LETTERS %>;
+        // One made-up id for this search, so Google bills the typing and the pick as one.
+        var session = window.crypto && crypto.randomUUID
+          ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2, 12);
+        var timer = null, asked = 0, typing = false;
+
+        function clear() { list.innerHTML = ""; list.hidden = true; credit.hidden = true; }
+        function say(text) { status.textContent = text; }
+
+        // Place search stopped working: the box becomes the place, typed, and is sent with the confirm form.
+        function typeInstead(message) {
+          typing = true;
+          clear();
+          say(message);
+          input.name = "location_name";
+          input.setAttribute("form", "link-confirm");
+          input.required = true;
+        }
+
+        function pick(ticket) {
+          form.elements.ticket.value = ticket;
+          form.elements.session.value = session;
+          ["learner_name", "birth_year", "location_detail"].forEach(function (name) {
+            var typed = document.querySelector('#link-confirm [name="' + name + '"]');
+            if (typed) form.elements[name].value = typed.value;
+          });
+          form.submit();
+        }
+
+        function show(suggestions) {
+          clear();
+          if (!suggestions.length) { say("No places found. Try the name of the court, condo or street."); return; }
+          say("");
+          suggestions.forEach(function (suggestion) {
+            var item = document.createElement("li");
+            var button = document.createElement("button");
+            var name = document.createElement("span");
+            button.type = "button";
+            button.className = "web-place-option";
+            name.className = "web-place-name";
+            name.textContent = suggestion.name;
+            button.appendChild(name);
+            if (suggestion.address) {
+              var address = document.createElement("span");
+              address.className = "web-hint";
+              address.textContent = suggestion.address;
+              button.appendChild(address);
+            }
+            button.addEventListener("click", function () { pick(suggestion.ticket); });
+            item.appendChild(button);
+            list.appendChild(item);
+          });
+          list.hidden = false;
+          credit.hidden = false;
+        }
+
+        function search() {
+          var typed = input.value.replace(/\s+/g, " ").trim();
+          var mine = ++asked;
+          if (typed.length < shortest) { clear(); say(""); return; }
+          fetch("/account/places", { method: "POST", credentials: "same-origin",
+                                     headers: { "Content-Type": "application/json", "Accept": "application/json",
+                                                "X-CSRF-Token": token ? token.content : "" },
+                                     body: JSON.stringify({ q: typed, session: session }) })
+            .then(function (response) {
+              return response.json().then(function (body) { return { status: response.status, body: body }; });
+            })
+            .then(function (answer) {
+              if (mine !== asked || typing) return;
+              if (answer.status === 200) { show(answer.body.suggestions); return; }
+              var message = (answer.body.error && answer.body.error.message) || failed;
+              if (answer.status === 503) { typeInstead(message); } else { clear(); say(message); }
+            })
+            .catch(function () { if (mine === asked && !typing) { clear(); say(failed); } });
+        }
+
+        input.addEventListener("input", function () {
+          if (typing) return;
+          clearTimeout(timer);
+          timer = setTimeout(search, 300);
+        });
+        if (change) {
+          change.addEventListener("click", function () {
+            box.hidden = false;
+            change.hidden = true;
+            input.focus();
+          });
+        }
+      })();
+    </script>
+  <% end %>
+</div>

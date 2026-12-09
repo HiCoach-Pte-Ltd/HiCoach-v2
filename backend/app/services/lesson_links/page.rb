@@ -158,7 +158,7 @@ module LessonLinks
     # card whatever credit there is: the credit runs out and the lessons go on.
     def self.card_needed?(lesson, now, user = nil)
       return false unless Payments.on?
-      return Fees.charge_cents(lesson.price_cents).positive? if lesson.recurring_series_id
+      return Fees.charge_cents(lesson.price_cents + lesson.surcharge_cents).positive? if lesson.recurring_series_id
 
       Lessons::Payment.new(lesson, now: now, confirming: user).card_cents.positive?
     end
@@ -179,6 +179,28 @@ module LessonLinks
     def needs_birth_year? = needs_name? && child?
     def birth_years = Children.years(@now)
     def needs_place? = @link.place_chosen_by == "student" && state == :waiting
+
+    # The place a student chooses (spec, "Lesson places from Google Maps, 8 Dec 2026"): while place
+    # search works they search and pick it (ChoosePlace), so it has a map position and the coach's
+    # distance charge; while it doesn't, they type it as before.
+    def place_search?
+      return @place_search if defined?(@place_search)
+
+      @place_search = needs_place? && Places.working?
+    end
+
+    # The place picked so far, with its address; nil before one is picked.
+    def picked_place = (@lesson.place if needs_place?)
+    def types_place? = needs_place? && !place_search? && picked_place.nil?
+
+    # Under the search box when the coach charges for far places: "Daniel adds a distance charge for
+    # a place 5 km or more away. You'll see the price before you confirm." nil when there is none.
+    def place_hint
+      nearest = @lesson.surcharge_tiers.map { _1["km"] }.min
+      return if nearest.nil? || @coach.trips_start_place.nil?
+
+      "#{coach_first_name} adds a distance charge for a place #{nearest} km or more away. You'll see the price before you confirm."
+    end
 
     def name_label = child? ? "Your child's name" : "Your name"
 

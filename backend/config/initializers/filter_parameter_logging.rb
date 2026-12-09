@@ -10,7 +10,9 @@ Rails.application.config.filter_parameters += [
   # The live connection's ticket (wss://.../cable?ticket=...).
   :ticket,
   # A coach's bank account (it goes to Airwallex and is kept nowhere in HiCoach).
-  :account_number, :account_name
+  :account_number, :account_name,
+  # What someone typed to search for a place: it can be a home address.
+  /\Aq\z/
 ]
 
 # The Apple callback redirects to an intent URL that repeats those values in its query.

@@ -24,6 +24,12 @@ class LessonLink < ApplicationRecord
     lesson || recurring_series&.lessons&.order(:starts_at)&.first
   end
 
+  # What an open link covers: the lesson, or the series and its lessons still waiting for the student.
+  def waiting_records
+    series = recurring_series
+    series ? [ series, *series.lessons.where(status: "waiting_for_student") ] : [ lesson ]
+  end
+
   private
 
   def lesson_or_series

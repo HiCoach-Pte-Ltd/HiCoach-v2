@@ -12,22 +12,36 @@ module Web
       @page = LessonLinks::Page.new(@link, current_user, now: Time.current)
     end
 
-    # POST /l/:code/confirm {learner_name, birth_year, location_name}
+    # POST /l/:code/place {ticket, session, learner_name, birth_year}: the place the student picked
+    # from the suggestions, saved with its distance charge before they confirm (the page then shows
+    # the price with it). What they had typed in the confirm form comes along and is shown again.
+    def place
+      return redirect_to(page_path) unless current_user
+
+      keep_typed
+      LessonLinks::ChoosePlace.new(@link, current_user, now: Time.current, ticket: params[:ticket],
+                                   session: params[:session]).call
+      redirect_to page_path
+    rescue Requests::Refused => e
+      flash[:place_error] = e.message
+      redirect_to page_path
+    end
+
+    # POST /l/:code/confirm {learner_name, birth_year, location_name, location_detail}
     def confirm
       return redirect_to(page_path) unless current_user
 
       result = LessonLinks::Confirm.new(@link, current_user, now: Time.current,
                                         learner_name: params[:learner_name], birth_year: params[:birth_year],
-                                        location_name: params[:location_name]).call
+                                        location_name: params[:location_name],
+                                        location_detail: params[:location_detail]).call
       if result.status == :confirmed
         current_user.update!(roles: current_user.roles | [ @link.for_child ? "parent" : "student" ])
       end
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:confirm_error] = e.message
-      flash[:learner_name] = params[:learner_name]
-      flash[:birth_year] = params[:birth_year].to_s.first(4)
-      flash[:location_name] = params[:location_name]
+      keep_typed
       # The bank wants to approve the hold with the student: that page, then back here to confirm.
       return redirect_to(payment_page_path(@link.first_lesson.id, return_to: page_path)) if e.code == "card_needs_approval"
 
@@ -42,5 +56,13 @@ module Web
     end
 
     def page_path = "/l/#{@link.display_code}"
+
+    # What was typed in the confirm form, for the page shown next.
+    def keep_typed
+      flash[:learner_name] = params[:learner_name].to_s.first(LessonLinks::Confirm::NAME_MAX).presence
+      flash[:birth_year] = params[:birth_year].to_s.first(4).presence
+      flash[:location_name] = params[:location_name].to_s.first(LessonLinks::Form::PLACE_MAX).presence
+      flash[:location_detail] = params[:location_detail].to_s.first(Places::Choice::DETAIL_MAX).presence
+    end
   end
 end

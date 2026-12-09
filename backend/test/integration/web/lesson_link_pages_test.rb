@@ -222,6 +222,105 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # A link that leaves the place to Lisa, from a coach who charges S$30 for a place 5 km or more away.
+  def link_for_her_place
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    coach.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd", trips_start_place: home)
+    params = ActionController::Parameters.new(
+      student: { learner_id: learners(:chloe).id, payer_id: users(:lisa).id },
+      starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, repeats: false,
+      place_chosen_by: "student", location_name: "", court_booker: "student"
+    )
+    @link = LessonLinks::Create.new(coach, params, now: t("2026-12-12 08:45")).call
+  end
+
+  def sign_in_lisa = post("/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path })
+
+  test "Lisa searches for the place, picks it, sees the price with the distance charge and confirms" do
+    link_for_her_place
+    with_places do |google|
+      with_trips do
+        at_sample_time do
+          sign_in_lisa
+          get path
+          assert_includes response.body, "Search for a court, condo or address"
+          assert_includes response.body, "Daniel adds a distance charge for a place 5 km or more away."
+          assert_not_includes response.body, %(name="location_name")
+
+          post "/account/places", params: { q: "kallang tennis", session: "typing-1" }, as: :json
+          assert_response :ok
+          found = response.parsed_body
+          assert_equal [ [ "Kallang Tennis Centre", "52 Stadium Rd, Singapore" ] ], found["suggestions"].map { [ _1["name"], _1["address"] ] }
+          assert_equal "Google Maps", found["credit"]
+          assert_includes google.searches, [ "kallang tennis", "typing-1" ]
+
+          post "#{path}/confirm", params: { location_name: "Kallang Tennis Centre" }
+          follow_redirect!
+          assert_includes response.body, "Pick the place from the suggestions."
+
+          post "#{path}/place", params: { ticket: found["suggestions"][0]["ticket"], session: "typing-1", location_detail: "Court 3" }
+          assert_redirected_to path
+          get path
+          assert_includes response.body, "Kallang Tennis Centre, 52 Stadium Rd, Singapore"
+          assert_includes response.body, "S$110"
+          assert_includes response.body, "a S$30 distance charge"
+          assert_includes response.body, %(value="Court 3")
+          assert_includes response.body, ">Change</button>"
+
+          post "#{path}/confirm", params: { location_detail: "Court 3" }
+          follow_redirect!
+        end
+      end
+    end
+    assert_includes response.body, "Your lesson is booked"
+    assert_equal [ "confirmed", "Kallang Tennis Centre", "Court 3", 3000 ],
+                 @link.lesson.reload.then { [ _1.status, _1.location_name, _1.location_detail, _1.surcharge_cents ] }
+  end
+
+  test "a place that can't be taken says why on the page" do
+    link_for_her_place
+    with_places do
+      at_sample_time do
+        sign_in_lisa
+        post "#{path}/place", params: { ticket: "made-up", learner_name: "Lisa" }
+        follow_redirect!
+      end
+    end
+    assert_includes response.body, "Pick the place from the suggestions."
+    assert_nil @link.lesson.reload.place_id
+  end
+
+  test "place search is for someone signed in, and says so when it is off or Google doesn't answer" do
+    post "/account/places", params: { q: "kallang" }, as: :json
+    assert_response :unauthorized
+    assert_equal "places_sign_in", response.parsed_body.dig("error", "code")
+
+    at_sample_time { sign_in_lisa }
+    post "/account/places", params: { q: "kallang" }, as: :json
+    assert_response :service_unavailable
+    assert_equal "Place search isn't working right now. Type the place instead.", response.parsed_body.dig("error", "message")
+
+    with_places do |google|
+      post "/account/places", params: { q: "ka" }, as: :json
+      assert_equal [], response.parsed_body["suggestions"], "under 3 letters asks Google nothing"
+      google.down = true
+      post "/account/places", params: { q: "kallang" }, as: :json
+      assert_response :service_unavailable
+    end
+  end
+
+  test "while place search is off, the place is typed as before" do
+    link_for_her_place
+    at_sample_time do
+      sign_in_lisa
+      get path
+      assert_includes response.body, %(name="location_name")
+      assert_not_includes response.body, "Search for a court, condo or address"
+      post "#{path}/confirm", params: { location_name: "Bishan ActiveSG courts" }
+    end
+    assert_equal [ "confirmed", "Bishan ActiveSG courts", 0 ], @link.lesson.reload.then { [ _1.status, _1.location_name, _1.surcharge_cents ] }
+  end
+
   test "a wrong password says so on the page" do
     at_sample_time do
       post "/auth/password", params: { email: users(:lisa).email, password: "wrong", return_to: path }
