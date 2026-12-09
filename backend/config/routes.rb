@@ -108,7 +108,7 @@ Rails.application.routes.draw do
             post :decline
           end
         end
-        resources :holidays, only: %i[create update destroy], format: false do
+        resources :holidays, only: %i[index create update destroy], format: false do
           get :preview, on: :collection
           get :change_preview, on: :member
         end

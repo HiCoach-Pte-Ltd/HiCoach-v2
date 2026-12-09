@@ -586,9 +586,13 @@ Inside the coach's write lock: each week of an active series in the dates become
 
 Answer `201`: the preview as it was before setting (its `classes` too), with `done` (when classes were cancelled its `title` counts them, "2 lessons and 1 class cancelled", and `lines` gains "Beginners' clinic on Wed 30 Dec is cancelled. Its students have been told, and nobody is charged."): `{"title": "2 lessons cancelled", "lines": ["Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa's credit is back in the package."], "told": "Sarah Chen and Lisa Moh have been told", "resume": "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan."}`. The line names payers by first name, or by full name when two of them share one ("Sarah Koh and Sarah Chen aren't charged."). With no lesson cancelled the title is "No lessons cancelled" and `lines` is `[]`; `told` and `resume` are `null` when there is nobody to tell.
 
+### GET /api/v1/coach/holidays
+
+"Your holidays" (spec, "Your holidays", 9 Dec 2026): the coach's own holidays that haven't ended, soonest first. `200` `{"holidays": [{"id", "starts_on", "ends_on", "dates": "Thu 24 – Sun 27 Dec", "days": 4, "on_now": false, "when": "Starts in 12 days", "back": "You're back Mon 28 Dec.", "first_day_stays": false}]}`. `when` is "On now" from the first day, else "Starts tomorrow", "Starts in 12 days" (under 14 days), "Starts in 3 weeks" (under 60 days) or "Starts in 2 months". `first_day_stays` is `true` once it started before today: a change of dates keeps its first day. A coach can have any number of holidays, none sharing a day. Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_holidays.json`](examples/coach_holidays.json), exactly what the endpoint returns, and a test checks that.
+
 ### GET /api/v1/coach/holidays/:id/change_preview
 
-What removing one of the coach's holidays, or changing its dates, would do (decided 7 Dec 2026). Changes nothing. Query: none, to remove it; or `starts_on` and `ends_on` (`YYYY-MM-DD`, both needed: `400 bad_request` with one), to change its dates. `:id` is a holiday's `id` from `GET /api/v1/coach/schedule`.
+What removing one of the coach's holidays, or changing its dates, would do (decided 7 Dec 2026). Changes nothing. Query: none, to remove it; or `starts_on` and `ends_on` (`YYYY-MM-DD`, both needed: `400 bad_request` with one), to change its dates. `:id` is a holiday's `id` from `GET /api/v1/coach/holidays` or `GET /api/v1/coach/schedule`.
 
 Changing the dates removes the days the new dates leave out and sets a holiday on the days they add, so each follows its own rules:
 

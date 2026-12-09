@@ -49,6 +49,7 @@ TestApp holidayApp({
       previewReply != null
           ? previewReply(o)
           : jsonReply(200, example('coach_holiday_preview')),
+    ('GET', '/api/v1/coach/holidays') => jsonReply(200, {'holidays': []}),
     ('POST', '/api/v1/coach/holidays') =>
       setReply != null ? setReply(o) : jsonReply(201, doneBody()),
     ('GET', '/api/v1/coach/students') => jsonReply(200, {'students': []}),

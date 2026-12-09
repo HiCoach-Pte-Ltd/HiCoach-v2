@@ -1,0 +1,15 @@
+{
+  "holidays": [
+    {
+      "id": "76b2cdbb-b495-5a61-bc29-eaf4fff48e12",
+      "starts_on": "2026-12-24",
+      "ends_on": "2026-12-27",
+      "dates": "Thu 24 – Sun 27 Dec",
+      "days": 4,
+      "on_now": false,
+      "when": "Starts in 12 days",
+      "back": "You're back Mon 28 Dec.",
+      "first_day_stays": false
+    }
+  ]
+}
