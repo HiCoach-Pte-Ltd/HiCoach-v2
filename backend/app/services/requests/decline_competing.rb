@@ -12,7 +12,8 @@ module Requests
   #                                is told (link_taken)
   # A reschedule request offering several times (decided 7 Dec 2026) competes at each of them, but is
   # declined only when none of its times can still be picked (Reschedules::Answer.free?); otherwise
-  # the time taken shows as "No longer free" and the others stay on offer.
+  # the time taken shows as "No longer free" and the others stay on offer. A booking offering several
+  # times (another time for a skipped week) is treated the same way (AcceptBooking.free?).
   # Competing means sharing at least a minute (Overlap). Call it inside CoachLock.with.
   module DeclineCompeting
     # except: the request being accepted (a Lesson, RecurringSeries or RescheduleRequest), or a list
@@ -45,6 +46,9 @@ module Requests
         scope.select { |request| request.times.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } }
       end
 
+      # Whether one time of a request offering several wants this time.
+      def wants?(time) = Overlap.overlaps?(time.starts_at, time.ends_at, starts_at, ends_at)
+
       # The other series' week that wants the time, or nil.
       def week_of(occurrences)
         Series::Clash.week_at(occurrences, starts_at, ends_at)
@@ -72,6 +76,8 @@ module Requests
       def week_of(other)
         Series::Clash.first_shared_week(occurrences, other, from: now)
       end
+
+      def wants?(time) = time.ends_at > now && Series::Clash.week_at(occurrences, time.starts_at, time.ends_at).present?
     end
 
     def self.decline(coach_profile, wanted, except, now)
@@ -85,7 +91,12 @@ module Requests
     end
 
     def self.bookings(coach_profile, wanted, except, now)
-      overlapping(Coach::Requests.waiting_bookings(coach_profile), wanted, except).map do |lesson|
+      waiting = Coach::Requests.waiting_bookings(coach_profile)
+      several = waiting.where(id: BookingTime.select(:lesson_id)).includes(:booking_times, :learner, :payer).select do |lesson|
+        !except.include?(lesson) && lesson.times.any? { wanted.wants?(_1) } &&
+          lesson.times.none? { AcceptBooking.free?(lesson, _1, now: now) }
+      end
+      (overlapping(waiting.where.not(id: BookingTime.select(:lesson_id)), wanted, except) + several).map do |lesson|
         close(lesson, "declined", now)
         tell(lesson.payer, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at)
         lesson.payer.name

@@ -3,7 +3,8 @@ class Lesson < ApplicationRecord
 
   STATUSES = %w[waiting_for_coach waiting_for_student confirmed completed cancelled declined].freeze
   COURT_BOOKERS = %w[student coach].freeze
-  CREATED_VIA = %w[student_booking chat_card payment_link series].freeze
+  # skipped_week: asked for in place of a week the weekly lesson skipped (SkippedWeeks::Ask).
+  CREATED_VIA = %w[student_booking chat_card payment_link series skipped_week].freeze
   OPEN_STATUSES = %w[waiting_for_coach waiting_for_student confirmed].freeze
 
   belongs_to :coach_profile
@@ -13,6 +14,11 @@ class Lesson < ApplicationRecord
   # stays without one if it closes unclaimed.
   belongs_to :payer, class_name: "User", optional: true
   belongs_to :recurring_series, optional: true
+  # Another time for a skipped week: the weekly lesson whose week it makes up (make_up_usual_starts_at:
+  # that week's usual start). It is a lesson of its own, not a week of the weekly lesson.
+  belongs_to :make_up_series, class_name: "RecurringSeries", optional: true
+  # The times a booking offers when it offers several; none when it offers one (its own time).
+  has_many :booking_times, -> { order(:starts_at) }, dependent: :destroy, inverse_of: :lesson
   # The place picked from Google's suggestions; nil for a place that was only typed.
   belongs_to :place, optional: true
   has_one :lesson_link, dependent: :destroy
@@ -74,8 +80,24 @@ class Lesson < ApplicationRecord
   # When the coach must have answered a booking (spec, "Booking a lesson"): 1 hour before the
   # start, or by the start for a booking made less than 1 hour before it.
   def answer_by
-    self.class.answer_by_for(starts_at, asked_at: created_at)
+    return self.class.answer_by_for(starts_at, asked_at: created_at) unless several_times?
+
+    # A booking offering several times lapses only when the last can't be picked any more.
+    times.map { self.class.answer_by_for(_1.starts_at, asked_at: created_at) }.max
   end
+
+  # Every time a booking offers, earliest first: its own time, or each of several. Once accepted, its
+  # own time is the one picked.
+  def times
+    return [ RescheduleRequest::OfferedTime.new(starts_at, ends_at) ] unless several_times?
+
+    booking_times.map { RescheduleRequest::OfferedTime.new(_1.starts_at, _1.ends_at) }.sort_by(&:starts_at)
+  end
+
+  def several_times? = booking_times.size > 1
+
+  # The usual start of the skipped week this lesson makes up, or nil.
+  def make_up? = make_up_series_id.present?
 
   # The answer deadline for a request made at asked_at for a time starting at starts_at.
   def self.answer_by_for(starts_at, asked_at:)

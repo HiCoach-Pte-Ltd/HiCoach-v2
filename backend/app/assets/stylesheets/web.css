@@ -45,11 +45,10 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 .web-avatar-large.web-avatar-initial { display: flex; font-size: 34px; }
 .web-coach-name { font-weight: 600; }
 
-.web-eyebrow {
-  margin: 0 0 var(--space-2); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .08em;
-  text-transform: uppercase; color: var(--grey);
-}
-.web-eyebrow-done { color: var(--emerald-700); }
+/* A status or section label above a title ("Next lesson", "Booked"), in sentence case
+   (docs/brand.md, "Design rules"). Emerald 700 when it says something is done. */
+.web-label-strong { margin: 0 0 var(--space-2); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--grey); }
+.web-label-done { color: var(--emerald-700); }
 .web-title { margin: 0; font-size: 26px; line-height: 32px; font-weight: 700; }
 .web-subtitle { margin: 0 0 var(--space-1); font: 600 20px/26px var(--font-display); letter-spacing: -0.01em; }
 .web-intro { margin: var(--space-3) 0 0; color: var(--ink); }

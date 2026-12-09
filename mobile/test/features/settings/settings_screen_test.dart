@@ -140,7 +140,7 @@ void main() {
   testPhone('Chat replies says what students see about how fast the coach '
       'answers', (t) async {
     await openSettings(t, settingsApp());
-    expect(find.text('CHAT REPLIES'), findsOneWidget);
+    expect(find.text('Chat replies'), findsOneWidget);
     expect(
       find.text(
         "Students see how fast you usually reply once you've answered 5 "

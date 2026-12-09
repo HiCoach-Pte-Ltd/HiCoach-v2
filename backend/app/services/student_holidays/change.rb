@@ -11,7 +11,8 @@ module StudentHolidays
   # skipped when it is less than 24 hours away, its cancellation was charged (a late cancellation),
   # the coach has given the time to someone else (the week is then skipped as taken) or is on
   # holiday then (skipped for the coach's holiday, so it comes back if the coach removes that), the
-  # weekly lesson has ended, or the learner is away for another holiday. A member of a weekly class gets the weeks
+  # weekly lesson has ended, the learner is away for another holiday, or another time was picked
+  # for the week (it waits for the coach or is booked). A member of a weekly class gets the weeks
   # back the same way: each week's class that is open, more than 24 hours away and not full. One-off
   # lessons, places in one-off classes and bookings taken back stay as they are: the student books
   # or joins again. Days already past are left as they were: a holiday that has started ends the
@@ -30,7 +31,8 @@ module StudentHolidays
     # A week that comes back. lesson: its cancelled lesson, booked again; nil when none was made.
     Back = Struct.new(:week, :lesson, :series, :starts_at, :ends_at, keyword_init: true)
     # A lesson, or a week with no lesson made (lesson nil; week: its skipped week), that stays as
-    # the holiday left it. why: one_off, soon, charged, taken, coach_away, away or ended.
+    # the holiday left it. why: one_off, soon, charged, taken, coach_away, away, ended or made_up
+    # (another time was picked for the week: SkippedWeeks).
     Staying = Struct.new(:week, :lesson, :learner, :coach, :starts_at, :ends_at, :why, keyword_init: true)
     # A week of a weekly class the learner is a member of. place: the place the holiday gave up, or
     # nil for a week made during the holiday, which gave the member none. why: nil when the place
@@ -176,7 +178,7 @@ module StudentHolidays
         next unless starts_at && freed?(starts_at, ends_at)
 
         series_lessons << lesson.id if lesson
-        why = why_not(series, lesson, starts_at, ends_at)
+        why = SkippedWeeks.made_up?(series, week.usual_starts_at) ? "made_up" : why_not(series, lesson, starts_at, ends_at)
         if why
           @staying << Staying.new(week: week, lesson: lesson, learner: series.learner, coach: series.coach_profile,
                                   starts_at: starts_at, ends_at: ends_at, why: why)

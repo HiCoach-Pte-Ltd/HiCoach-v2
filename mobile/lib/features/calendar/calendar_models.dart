@@ -1,0 +1,80 @@
+/// The coach's Google Calendar screen, from `GET /api/v1/coach/calendar`
+/// (docs/api/README.md, "Google Calendar").
+class CalendarPage {
+  const CalendarPage({
+    required this.available,
+    required this.connected,
+    required this.googleAccount,
+    required this.accessLost,
+    required this.calendars,
+  });
+
+  factory CalendarPage.fromJson(Map<String, dynamic> json) => CalendarPage(
+    available: json['available'] as bool? ?? false,
+    connected: json['connected'] as bool? ?? false,
+    googleAccount: json['google_account'] as String?,
+    accessLost: json['access_lost'] as bool? ?? false,
+    calendars: [
+      for (final c in json['calendars'] as List<dynamic>? ?? const [])
+        GoogleCalendarInfo.fromJson(c as Map<String, dynamic>),
+    ],
+  );
+
+  /// Whether Google Calendar can be connected on this server.
+  final bool available;
+  final bool connected;
+  final String? googleAccount;
+
+  /// Google stopped HiCoach's access: busy times no longer block lesson
+  /// times until the coach connects again.
+  final bool accessLost;
+  final List<GoogleCalendarInfo> calendars;
+
+  /// Whether Settings shows the Google Calendar row at all.
+  bool get shown => available || connected;
+
+  List<String> get blockingIds => [
+    for (final c in calendars)
+      if (c.blocks) c.id,
+  ];
+}
+
+/// One of the calendars in the coach's Google account.
+class GoogleCalendarInfo {
+  const GoogleCalendarInfo({
+    required this.id,
+    required this.name,
+    required this.main,
+    required this.blocks,
+  });
+
+  factory GoogleCalendarInfo.fromJson(Map<String, dynamic> json) =>
+      GoogleCalendarInfo(
+        id: json['id'] as String,
+        name: json['name'] as String? ?? '',
+        main: json['main'] as bool? ?? false,
+        blocks: json['blocks'] as bool? ?? false,
+      );
+
+  final String id;
+  final String name;
+
+  /// The account's own calendar.
+  final bool main;
+
+  /// Whether its busy times block lesson times.
+  final bool blocks;
+}
+
+/// What happened on Google's page, as the coach app is told when Google
+/// sends the coach back (`?calendar=` on the calendar screen's address).
+String? calendarResultLine(String? result) => switch (result) {
+  'connected' => 'Google Calendar connected.',
+  'cancelled' => 'Nothing was connected. You can connect any time.',
+  'not_allowed' =>
+    'HiCoach needs every box ticked on Google’s page. Connect again and '
+        'leave them all ticked.',
+  'expired' => 'That took too long. Connect again.',
+  'unavailable' => 'Google didn’t answer just now. Try again in a minute.',
+  _ => null,
+};

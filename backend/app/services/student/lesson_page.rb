@@ -43,8 +43,13 @@ module Student
     def intro
       case @lesson.status
       when "waiting_for_coach"
-        [ "#{coach_first_name} hasn't confirmed yet. If someone else is confirmed for this time first, " \
-          "you'll be told and can pick another time.", held_line ].compact.join(" ")
+        if @lesson.several_times?
+          [ "#{coach_first_name} picks one of the times offered, or declines. A time someone else is confirmed for " \
+            "first can't be picked.", held_line ].compact.join(" ")
+        else
+          [ "#{coach_first_name} hasn't confirmed yet. If someone else is confirmed for this time first, " \
+            "you'll be told and can pick another time.", held_line ].compact.join(" ")
+        end
       when "declined" then "#{coach_first_name} couldn't take this time."
       when "cancelled" then cancelled_line
       end
@@ -104,10 +109,19 @@ module Student
       "/l/#{link.display_code}" if link && @lesson.status == "waiting_for_student"
     end
 
+    # For another time for a skipped week: "Instead of Chloe's weekly lesson on Sat 26 Dec, which was
+    # skipped."; else nil.
+    def make_up_line
+      return unless @lesson.make_up?
+
+      whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
+      "Instead of #{whose} weekly lesson on #{Copy.day(@lesson.make_up_usual_starts_at)}, which was skipped."
+    end
+
     # Label and value pairs.
     def rows
       [
-        [ "When", Copy.day_time(@lesson.starts_at) ],
+        when_row,
         ([ "Repeats", repeats_line ] if weekly?),
         [ "Length", Copy.duration(@lesson.duration_minutes) ],
         [ "Place", @lesson.location_name || "To be agreed with #{coach_first_name}" ],
@@ -120,6 +134,13 @@ module Student
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence
+
+    # A booking offering several times lists them until the coach picks one.
+    def when_row
+      return [ "When", Copy.day_time(@lesson.starts_at) ] unless @lesson.status == "waiting_for_coach" && @lesson.several_times?
+
+      [ "Times offered", @lesson.times.map { Copy.day_time(_1.starts_at) }.join("; ") ]
+    end
     def note_for_coach = @lesson.student_note_for_coach.presence
 
     # "Your note for Daniel"; the other parent's when they booked the lesson: "Lisa's note for Daniel".

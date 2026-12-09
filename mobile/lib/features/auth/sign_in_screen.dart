@@ -245,8 +245,8 @@ class _Terms extends StatelessWidget {
 }
 
 /// The top half: the lockup, then what HiCoach does for a coach's business,
-/// over a court with a ball in a looping rally (docs/requirements.md, "Coach
-/// welcome screen").
+/// over a court with a ball that plays one rally and then rests
+/// (docs/requirements.md, "Coach welcome screen").
 class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
