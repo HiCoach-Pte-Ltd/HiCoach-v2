@@ -11,6 +11,8 @@ module Web
     # GET /g/:code
     def show
       @page = GroupClasses::Page.new(@group_class, current_user, now: Time.current)
+      # A student in the class opening it after it was cancelled is when they saw it (LessonEvent).
+      LessonEvent.seen!(@group_class, current_user) if current_user && @group_class.places.exists?(payer: current_user)
     end
 
     # POST /g/:code/join {myself, child_names: [], child_birth_years: []}

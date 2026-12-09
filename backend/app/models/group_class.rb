@@ -48,6 +48,16 @@ class GroupClass < ApplicationRecord
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
   validate :minimum_fits, :ends_after_it_starts
 
+  # Its history, for the admin panel (LessonEvent): made, and cancelled.
+  has_many :events, -> { in_order }, class_name: "LessonEvent", dependent: :delete_all
+  after_create { LessonEvent.record!(self, "made", at: created_at) }
+  after_update do
+    if saved_change_to_status? && status == "cancelled"
+      LessonEvent.record!(self, "cancelled", at: cancelled_at || Time.current, user: (coach_profile.user if cancelled_reason.in?(%w[coach weather holiday])),
+                                             data: { reason: cancelled_reason }.compact)
+    end
+  end
+
   def weekly? = group_class_series_id.present?
 
   # Open and not started: it can still be joined, left or cancelled.

@@ -6,9 +6,8 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../format/sg_format.dart';
 import '../models/class_card.dart';
-import 'lesson_card.dart' show HcIconLine;
+import 'lesson_card.dart' show HcIconLine, HcRainLine;
 import 'pressable.dart';
-import 'rain_icon.dart';
 
 /// "Group class · 2 of 4 joined" ("Weekly class · ..." for a class that
 /// repeats), with people for a class that holds its time and an hourglass for
@@ -76,7 +75,6 @@ class HcClassCard extends StatelessWidget {
     final c = context.colors;
     final start = SgFormat.toSingapore(groupClass.startsAt);
     final rain = groupClass.rain;
-    final rainCheck = rain?.check;
     final (blockFill, timeColor, lengthColor) = next
         ? (c.emerald500, c.ink, c.ink)
         : groupClass.held && !over
@@ -143,18 +141,7 @@ class HcClassCard extends StatelessWidget {
                           text: groupClass.locationName,
                           textColor: c.grey,
                         ),
-                        if (rain?.line case final line?)
-                          HcIconLine(
-                            icon: rainIcon(rain!),
-                            text: line,
-                            textColor: c.grey,
-                          ),
-                        if (rainCheck != null)
-                          HcIconLine(
-                            icon: Symbols.umbrella_rounded,
-                            text: rainCheck.line,
-                            textColor: rainCheck.rained ? c.ink : c.grey,
-                          ),
+                        if (rain != null) HcRainLine(rain: rain),
                         const SizedBox(height: HiCoachShape.space12),
                         HcClassMark(groupClass: groupClass, over: over),
                       ],

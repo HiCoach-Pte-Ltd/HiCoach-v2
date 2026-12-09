@@ -56,6 +56,13 @@ class Lesson < ApplicationRecord
   # A lesson that is booked, moved, finished, cancelled or declined takes, keeps or gives back its
   # credit (Credits::Settle).
   after_save :settle_credit, if: -> { saved_change_to_status? || saved_change_to_starts_at? || saved_change_to_ends_at? }
+  # Its history, for the admin panel (LessonEvent). Cancellations record their own step.
+  has_many :events, -> { in_order }, class_name: "LessonEvent", dependent: :delete_all
+  after_create do
+    LessonEvent.record!(self, "made", at: created_at, user: maker,
+                                      data: { status: status, created_via: created_via })
+  end
+  after_update :record_step
 
   scope :upcoming, -> { where(status: OPEN_STATUSES).where("starts_at > ?", Time.current) }
   scope :completed, -> { where(status: "completed") }
@@ -125,6 +132,37 @@ class Lesson < ApplicationRecord
   private
 
   def settle_credit = Credits::Settle.new(self, now: Time.current).call
+
+  # accepted, declined or back on, and moved, as they happen.
+  def record_step
+    if saved_change_to_status?
+      from, to = saved_change_to_status
+      kind = if to == "confirmed" then from.start_with?("waiting") ? "accepted" : "back_on"
+      # Declined with a Cancellation is another booking taking the time: the Cancellation records it.
+      elsif to == "declined" && !Cancellation.exists?(lesson_id: id) then "declined"
+      end
+      LessonEvent.record!(self, kind, user: (answerer(from) if kind != "back_on"), data: { from: from }) if kind
+    end
+    return unless saved_change_to_starts_at? && status != "cancelled"
+
+    LessonEvent.record!(self, "moved", data: { from: starts_at_before_last_save.iso8601, to: starts_at.iso8601 })
+  end
+
+  # Who made a lesson made in its status: the payer asked for a booking; the coach sent a link.
+  def maker
+    case status
+    when "waiting_for_coach" then payer
+    when "waiting_for_student" then coach_profile.user
+    end
+  end
+
+  # Who answers a lesson waiting in this status: the coach for a booking, the payer for a link.
+  def answerer(waiting_status)
+    case waiting_status
+    when "waiting_for_coach" then coach_profile.user
+    when "waiting_for_student" then payer
+    end
+  end
 
   def ends_after_start
     return if starts_at.blank? || ends_at.blank?

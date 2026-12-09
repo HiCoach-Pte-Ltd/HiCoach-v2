@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -516,6 +516,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000000) do
     t.index ["code"], name: "index_lesson_links_on_code", unique: true
     t.index ["lesson_id"], name: "index_lesson_links_on_lesson_id"
     t.index ["recurring_series_id"], name: "index_lesson_links_on_recurring_series_id"
+  end
+
+  create_table "lesson_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id"
+    t.uuid "group_class_id"
+    t.uuid "user_id"
+    t.string "kind", null: false
+    t.datetime "at", null: false
+    t.jsonb "data", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["group_class_id"], name: "index_lesson_events_on_group_class_id"
+    t.index ["kind", "at"], name: "index_lesson_events_on_kind_and_at"
+    t.index ["lesson_id"], name: "index_lesson_events_on_lesson_id"
+    t.index ["user_id"], name: "index_lesson_events_on_user_id"
   end
 
   create_table "lessons", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1087,6 +1102,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000000) do
   add_foreign_key "learners", "users"
   add_foreign_key "lesson_changes", "lessons"
   add_foreign_key "lesson_changes", "users", column: "staff_id"
+  add_foreign_key "lesson_events", "group_classes"
+  add_foreign_key "lesson_events", "lessons"
+  add_foreign_key "lesson_events", "users"
   add_foreign_key "lesson_links", "coach_profiles"
   add_foreign_key "lesson_links", "lessons"
   add_foreign_key "lesson_links", "recurring_series"

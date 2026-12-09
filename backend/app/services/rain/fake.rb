@@ -22,8 +22,8 @@ module Rain
     end
 
     class Nea
-      attr_accessor :down, :latest, :day, :two_hour_answer, :day_answer
-      # The feeds asked for: :rainfall, [:rainfall, date], :two_hour, :twenty_four_hour.
+      attr_accessor :down, :latest, :day
+      # The feeds asked for: :rainfall, [:rainfall, date].
       attr_reader :asked
 
       def initialize
@@ -31,16 +31,11 @@ module Rain
         @asked = []
         @latest = { "stations" => {}, "readings" => [] }
         @day = { "stations" => {}, "readings" => [] }
-        @two_hour_answer = { "from" => nil, "to" => nil, "areas" => [] }
-        @day_answer = { "periods" => [] }
       end
 
       def rainfall(date: nil)
         answer(date ? [ :rainfall, date ] : :rainfall, date ? @day : @latest)
       end
-
-      def two_hour = answer(:two_hour, @two_hour_answer)
-      def twenty_four_hour = answer(:twenty_four_hour, @day_answer)
 
       private
 

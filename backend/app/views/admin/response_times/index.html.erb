@@ -1,0 +1,49 @@
+<% content_for :title, "Response times" %>
+<% labels = { bookings: "Coach answers a booking", links: "Student confirms a lesson link",
+              moves: "Answer to a request to move a lesson", cancellations: "Other side sees a cancellation" } %>
+<% missed = { bookings: "expired", links: "expired", moves: "lapsed", cancellations: "not seen yet" } %>
+<% words = ->(seconds) { seconds ? Admin::ResponseClock.words(seconds) : "–" } %>
+<h1 class="admin-title">Response times</h1>
+<p class="admin-hint">The last <%= Admin::ResponseTimes::DAYS %> days. "Typical" is the middle answer; "slowest 1 in 10" is
+  the time 9 answers in 10 beat. Times leave out 10 pm to 10 am Singapore time, unless the answer came during those hours.
+  Recorded since 9 Dec 2026.</p>
+
+<section class="admin-card">
+  <h2 class="admin-subtitle">All coaches</h2>
+  <table class="admin-table">
+    <thead><tr><th></th><th>How many</th><th>Typical</th><th>Slowest 1 in 10</th><th>No answer</th></tr></thead>
+    <tbody>
+      <% @overall.each do |measure, figure| %>
+        <tr>
+          <td><%= labels[measure] %></td>
+          <td><%= figure.count %></td>
+          <td><%= words.(figure.typical) %></td>
+          <td><%= words.(figure.slowest) %></td>
+          <td><%= measure == :cancellations ? figure.count - figure.answered : figure.missed %> <%= missed[measure] %>
+            <% unless measure == :cancellations %>(<%= figure.missed_share %>%)<% end %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</section>
+
+<section class="admin-card">
+  <h2 class="admin-subtitle">Each coach, busiest first</h2>
+  <% if @by_coach.empty? %>
+    <p class="admin-empty">Nothing in the last <%= Admin::ResponseTimes::DAYS %> days.</p>
+  <% else %>
+    <table class="admin-table">
+      <thead><tr><th>Coach</th><% labels.each_value do |label| %><th><%= label %>: typical (how many)</th><% end %></tr></thead>
+      <tbody>
+        <% @by_coach.each do |name, figures| %>
+          <tr>
+            <td><%= name %></td>
+            <% figures.each_value do |figure| %>
+              <td><%= words.(figure.typical) %> (<%= figure.count %>)</td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>

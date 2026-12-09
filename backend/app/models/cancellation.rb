@@ -15,6 +15,11 @@ class Cancellation < ApplicationRecord
   belongs_to :waived_by, class_name: "User", optional: true
 
   before_validation { self.cancelled_at ||= Time.current }
+  # The lesson's history (LessonEvent): cancelled, or expired, taken or withdrawn.
+  after_create do
+    LessonEvent.record!(lesson, LessonEvent::CANCELLATION_KINDS.fetch(reason, "cancelled"), at: cancelled_at, user: cancelled_by,
+                                                                                            data: { reason: reason, detail: detail }.compact)
+  end
 
   validates :reason, inclusion: { in: REASONS }
   validates :inside_window, inclusion: { in: [ true, false ] }

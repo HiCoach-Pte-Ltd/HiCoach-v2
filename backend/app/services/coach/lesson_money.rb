@@ -1,7 +1,8 @@
 module Coach
   # What a lesson card says about money (spec, "Money on the lesson card", 8 Dec 2026): for a lesson
-  # that a card pays for, the amount on the card and what the coach receives after HiCoach's fee,
-  # "S$80 on Marcus's card · you receive S$76.28", so the coach sees at a glance what the lesson earns.
+  # that a card pays for, what the coach receives after HiCoach's fee, "You earn S$76.28", so the
+  # coach sees at a glance what the lesson earns. The card's amount stays in card_cents; the line
+  # leaves it out (Joshua, 9 Dec 2026) and the lesson's own page shows it.
   #
   # Shown while the lesson is still to be taught or answered (waiting for the coach, waiting for the
   # student, confirmed). A lesson that is over says what happened on the card on its own screen.
@@ -22,7 +23,7 @@ module Coach
       return nil unless card_cents.positive?
 
       receives_cents = Fees.coach_receives_cents(card_cents)
-      { line: Copy.card_money_line(card_cents, receives_cents, payment.payer_first_name),
+      { line: Copy.card_money_line(receives_cents),
         card_cents: card_cents, coach_receives_cents: receives_cents }
     end
   end

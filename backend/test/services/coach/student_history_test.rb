@@ -79,4 +79,9 @@ class Coach::StudentHistoryTest < ActiveSupport::TestCase
     lesson("2026-12-07 16:00", learner: learners(:chloe))
     assert_equal [ mine.id ], history(ethan)[:lessons].map { _1[:id] }
   end
+
+  test "a cancellation the coach made because the parent asked says who asked" do
+    asked = cancel(lesson("2026-12-05 09:00", status: "cancelled"), "student", by: users(:daniel))
+    assert_equal "Cancelled by Lisa", outcome(asked)
+  end
 end

@@ -42,7 +42,7 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
     make_class("2026-12-12 18:00")                                  # its place was only typed
     tomorrow = make_class("2026-12-13 07:30", joined: %i[chloe], place: place) # the next thing on a later day
 
-    rain = { chance: 70, words: nil, sky: nil, line: "70% chance of rain", check: nil }
+    rain = { chance: 70, line: "70% chance of rain", card_line: "70%", check: nil }
     assert_equal [ rain, nil ], schedule[:group_classes].first(2).map { _1[:rain] }
     assert_equal [ [ today.id, rain ] ], home.dig(:today, :group_classes).first(1).map { _1.values_at(:id, :rain) }
     assert_equal [ tomorrow.id, "70% chance of rain" ], home.dig(:today, :next_class).then { [ _1[:id], _1.dig(:rain, :line) ] }

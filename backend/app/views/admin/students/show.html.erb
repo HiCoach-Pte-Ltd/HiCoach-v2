@@ -159,7 +159,7 @@
         <tbody>
           <% lessons.each do |lesson| %>
             <tr>
-              <td><%= sg_time(lesson.starts_at) %></td>
+              <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
               <td><%= lesson.learner.name %>, <%= lesson.sport.name.downcase %></td>
               <td><%= lesson.coach_profile.user.name %></td>
               <td><%= lesson.location_name %></td>

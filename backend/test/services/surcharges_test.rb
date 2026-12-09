@@ -130,7 +130,7 @@ class SurchargesTest < ActiveSupport::TestCase
     marcus.update!(surcharge_cents: 3000, surcharge_km: 5)
     assert_equal 11_000, payment(marcus).card_cents
     # S$110, less 3.4% (S$3.74) and S$1.
-    assert_equal "S$110 on Marcus's card · you receive S$105.26", Coach::LessonMoney.for(marcus)[:line]
+    assert_equal "You earn S$105.26", Coach::LessonMoney.for(marcus)[:line]
 
     chloe = lessons(:chloe_today)
     assert_equal 0, payment(chloe).card_cents, "credit covers the lesson"

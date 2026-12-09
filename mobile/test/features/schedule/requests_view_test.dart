@@ -56,16 +56,9 @@ Finder buttonOn(String name, String label) => find.descendant(
 void main() {
   testPhone('a request shows what the lesson earns', (t) async {
     await openRequests(t, scheduleApp());
-    // The booking requests of the example; the weekly request has no line.
-    expect(
-      find.text("S\$80 on James's card · you receive S\$76.28"),
-      findsOneWidget,
-    );
-    expect(
-      find.text("S\$80 on Priya's card · you receive S\$76.28"),
-      findsOneWidget,
-    );
-    expect(find.textContaining("on Sarah's card"), findsNothing);
+    // James's, Priya's and Alex's requests; Sarah's weekly request has no
+    // line.
+    expect(find.text('You earn S\$76.28'), findsNWidgets(3));
   });
 
   testPhone('Accept is live and posts to the booking', (t) async {

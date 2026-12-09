@@ -211,7 +211,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
                    learner_name: "Marcus Tan", learner_age: nil, payer_name: nil, location_name: "Farrer Park Tennis Centre",
                    private_note: "Bring the ball machine", private_note_from: nil, status: "confirmed", late_cancellation: false,
                    rain: nil, series: nil, reschedule: nil, credit: nil,
-                   money: { line: "S$80 on Marcus's card · you receive S$76.28", card_cents: 8000, coach_receives_cents: 7628 } }, marcus)
+                   money: { line: "You earn S$76.28", card_cents: 8000, coach_receives_cents: 7628 } }, marcus)
     assert_nil chloe[:money], "credit covers Chloe's lesson"
     assert_equal "Paid with 1 h of credit", chloe.dig(:credit, :line)
     assert_equal "Lisa Moh", chloe[:payer_name]
