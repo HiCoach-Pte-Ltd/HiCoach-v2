@@ -20,8 +20,20 @@ class GoogleCalendarStudentCalendarTest < ActiveSupport::TestCase
   def write(at = now, conn = connection) = GoogleCalendar::WriteLessons.new(conn.reload, now: at).call
   def calendar(conn = connection) = conn.reload.hicoach_calendar_id
   def row_for(record) = connection.calendar_events.find_by!(record_id: record.id)
+  def event_for(record) = @fake.made.fetch(calendar).fetch(row_for(record).google_event_id)
 
-  def google(&) = with_google_calendar(&)
+  # Whether the lesson's event is in Lisa's calendar (Chloe has other lessons with the same title).
+  def shown?(record)
+    row = connection.calendar_events.find_by(record_id: record.id)
+    row.present? && row.written != GoogleCalendar::WriteLessons::DELETED && event_for(record).status != "cancelled"
+  end
+
+  def google
+    with_google_calendar do |fake|
+      @fake = fake
+      yield fake
+    end
+  end
 
   def chloe_wednesday
     create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 16:00"), ends_at: t("2026-12-16 17:00"))
@@ -64,11 +76,12 @@ class GoogleCalendarStudentCalendarTest < ActiveSupport::TestCase
       write
       fake.coach_deletes(calendar, row_for(lesson).google_event_id)
       write
-      assert_not_includes fake.titles(calendar), "[HiCoach] Chloe's Tennis Lesson with Daniel"
+      assert_not shown?(lesson)
 
       lesson.update!(starts_at: t("2026-12-16 17:00"), ends_at: t("2026-12-16 18:00"))
       write
-      assert_not_includes fake.titles(calendar), "[HiCoach] Chloe's Tennis Lesson with Daniel"
+      assert_not shown?(lesson)
+      assert_equal t("2026-12-16 16:00"), event_for(lesson).starts_at
       assert_empty Notification.where(user: lisa, kind: "calendar_event_restored")
     end
   end
@@ -81,9 +94,11 @@ class GoogleCalendarStudentCalendarTest < ActiveSupport::TestCase
       write
       assert_equal t("2026-12-16 17:00"), fake.made.fetch(calendar).fetch(row_for(lesson).google_event_id).starts_at
 
+      event_id = row_for(lesson).google_event_id
       lesson.update!(status: "cancelled")
       write
-      assert_not_includes fake.titles(calendar), "[HiCoach] Chloe's Tennis Lesson with Daniel"
+      assert_not shown?(lesson)
+      assert_not fake.made.fetch(calendar).key?(event_id)
     end
   end
 
