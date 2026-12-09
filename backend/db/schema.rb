@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -720,6 +720,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120100) do
     t.datetime "last_signed_in_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "approves_payouts", default: false, null: false
     t.index ["added_by_id"], name: "index_staff_members_on_added_by_id"
     t.index ["email"], name: "index_staff_members_on_active_email", unique: true, where: "(removed_at IS NULL)"
     t.index ["removed_by_id"], name: "index_staff_members_on_removed_by_id"
