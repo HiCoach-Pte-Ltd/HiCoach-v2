@@ -189,7 +189,9 @@ class _HolidayCard extends ConsumerWidget {
               horizontal: HiCoachShape.space8,
               vertical: HiCoachShape.space4,
             ),
-            child: Row(
+            // Side by side, or one under the other on a narrow screen.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
               children: [
                 TextButton.icon(
                   key: ValueKey('holiday-change-${h.id}'),
@@ -201,7 +203,6 @@ class _HolidayCard extends ConsumerWidget {
                   icon: const Icon(Symbols.edit_calendar_rounded, size: 20),
                   label: const Text('Change dates'),
                 ),
-                const Spacer(),
                 TextButton.icon(
                   key: ValueKey('holiday-remove-${h.id}'),
                   onPressed: () {
@@ -289,10 +290,12 @@ class _When extends StatelessWidget {
               shape: BoxShape.circle,
             ),
           ),
-          Text(
-            text,
-            style: HiCoachText.labelStrong.copyWith(
-              color: onNow ? c.emerald800 : c.ink,
+          Flexible(
+            child: Text(
+              text,
+              style: HiCoachText.labelStrong.copyWith(
+                color: onNow ? c.emerald800 : c.ink,
+              ),
             ),
           ),
         ],
