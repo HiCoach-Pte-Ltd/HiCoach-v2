@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -930,6 +930,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
     t.index ["set_by_id"], name: "index_student_holidays_on_set_by_id"
   end
 
+  create_table "student_weather_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.uuid "reported_by_id", null: false
+    t.datetime "stopped_at"
+    t.datetime "reported_at", null: false
+    t.string "status", default: "waiting", null: false
+    t.datetime "answered_at"
+    t.uuid "answered_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["answered_by_id"], name: "index_student_weather_reports_on_answered_by_id"
+    t.index ["lesson_id"], name: "index_student_weather_reports_on_lesson_id", unique: true
+    t.index ["reported_by_id"], name: "index_student_weather_reports_on_reported_by_id"
+    t.index ["status"], name: "index_student_weather_reports_on_status"
+  end
+
   create_table "unpaid_charges", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "lesson_id", null: false
     t.uuid "payer_id", null: false
@@ -1161,6 +1177,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
   add_foreign_key "student_holidays", "coach_profiles"
   add_foreign_key "student_holidays", "learners"
   add_foreign_key "student_holidays", "users", column: "set_by_id"
+  add_foreign_key "student_weather_reports", "lessons"
+  add_foreign_key "student_weather_reports", "users", column: "answered_by_id"
+  add_foreign_key "student_weather_reports", "users", column: "reported_by_id"
   add_foreign_key "unpaid_charges", "lessons"
   add_foreign_key "unpaid_charges", "users", column: "covered_by_id"
   add_foreign_key "unpaid_charges", "users", column: "marked_paid_by_id"

@@ -118,6 +118,22 @@ module Student
       "Instead of #{whose} weekly lesson on #{Copy.day(@lesson.make_up_usual_starts_at)}, which was skipped."
     end
 
+    # The address of the page that reports weather; nil when it can't be reported now (from 1.5
+    # hours before the lesson until it ends, once).
+    def weather_path
+      "/home/lessons/#{@lesson.id}/weather" if Weather::StudentReport.open?(@lesson, now: @now)
+    end
+
+    # Weather on this lesson: a report waiting for the coach, the coach's answer, or weather that
+    # stopped play; nil with none. A weather cancellation is said by intro.
+    def weather_line
+      report = @lesson.student_weather_report
+      return waiting_weather_line(report) if report&.waiting?
+      return "#{coach_first_name} said no to the weather report, so the lesson is charged in full." if report&.status == "declined"
+
+      stopped_line(@lesson.weather_report) if @lesson.weather_report
+    end
+
     # Label and value pairs.
     def rows
       [
@@ -167,11 +183,43 @@ module Student
         [ "#{who} cancelled this lesson on #{on}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
+      when "weather" then weather_cancelled_line(cancellation)
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
         [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",
           ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
       end
+    end
+
+    # "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged, and 1 h of credit
+    # comes back to book with Daniel again."
+    def weather_cancelled_line(cancellation)
+      back = cancellation.rules_credit_back_minutes
+      money = if !cancellation.charged? then "Nothing is charged."
+      elsif back.positive? then "It is charged, and #{Copy.credits(back)} comes back to book with #{coach_first_name} again."
+      else "It is charged."
+      end
+      "#{coach_first_name} cancelled this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}. #{money}"
+    end
+
+    # "You reported that weather stopped play at 10:20 am. Daniel can agree or say no until 12:00 pm.
+    # If Daniel doesn't answer by then, your report is accepted."
+    def waiting_weather_line(report)
+      who = report.reported_by_id == @user.id ? "You" : Copy.first_name(report.reported_by.name)
+      what = if report.before_start? then "#{who} asked #{coach_first_name} to cancel for the weather."
+      else "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)}."
+      end
+      "#{what} #{coach_first_name} can agree or say no until #{WeatherPage.at(report.answer_by, now: @now)}. " \
+        "If #{coach_first_name} doesn't answer by then, the report is accepted."
+    end
+
+    # "Weather stopped play at 10:20 am: 30 min played. 30 min of credit comes back to book with
+    # Daniel again."
+    def stopped_line(report)
+      played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
+      back = report.rules_credit_back_minutes
+      [ "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}.",
+        ("#{Copy.credits(back)} comes back to book with #{coach_first_name} again." if back.positive?) ].compact.join(" ")
     end
 
     # "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 2 Jan. Nothing is charged."

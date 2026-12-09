@@ -1,0 +1,26 @@
+<% content_for :title, "Report weather · HiCoach" %>
+
+<p class="web-back"><a href="<%= @page.lesson_path %>"><%= @page.keep_label %></a></p>
+<section class="web-card">
+  <h1 class="web-title"><%= @page.title %></h1>
+  <% if flash[:error] %>
+    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+  <% end %>
+  <% @page.intro_lines.each do |line| %>
+    <p class="web-intro"><%= line %></p>
+  <% end %>
+  <%= form_with url: @page.path, method: :post, class: "web-form" do %>
+    <% unless @page.before_start? %>
+      <div class="web-slots">
+        <% @page.choices.each_with_index do |choice, i| %>
+          <label class="web-slot">
+            <input type="radio" name="stopped_at" value="<%= choice.value %>" <%= "required" if i.zero? %>>
+            <span><%= choice.label %></span>
+          </label>
+        <% end %>
+      </div>
+    <% end %>
+    <button type="submit" class="web-button"><%= @page.button %></button>
+  <% end %>
+  <a class="web-keep" href="<%= @page.lesson_path %>"><%= @page.keep_label %></a>
+</section>

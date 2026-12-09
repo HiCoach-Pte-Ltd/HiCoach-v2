@@ -22,11 +22,18 @@ module Weather
     [ (elapsed.fdiv(step_minutes).ceil * step_minutes), lesson.duration_minutes ].min
   end
 
-  # Refuses (not_reportable) unless the lesson is confirmed, has not ended and has no report.
+  # Refuses (not_reportable) unless the lesson is confirmed, has not ended and has no report. A
+  # student's report the coach hasn't answered counts: the coach answers it instead (spec, "Weather
+  # reports, coach no-show and contests").
   def self.check_open!(lesson, now:)
-    return if lesson.status == "confirmed" && now < lesson.ends_at && lesson.weather_report.nil?
+    return if lesson.status == "confirmed" && now < lesson.ends_at && lesson.weather_report.nil? && !student_report_waiting?(lesson)
 
     raise Requests::Refused.new("not_reportable", Copy.refusal("not_reportable"))
+  end
+
+  # Whether a student's weather report on the lesson waits for the coach's answer.
+  def self.student_report_waiting?(lesson)
+    StudentWeatherReport.waiting.exists?(lesson_id: lesson.id)
   end
 
   # The times play could have stopped, every 5 minutes from the start to the earlier of now and the

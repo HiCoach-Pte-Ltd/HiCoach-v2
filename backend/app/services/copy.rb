@@ -37,6 +37,10 @@ module Copy
     "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
     "not_reportable" => "Weather can't be reported for that lesson: it isn't booked, it hasn't started, it has ended, or weather is already reported.",
     "invalid_time" => "Weather can't be reported at that time. Pick one of the times shown.",
+    # not_reportable, for a student's report (Weather::StudentReport)
+    "student_not_reportable" => "Weather can be reported once for a lesson, from 1.5 hours before it starts until it ends.",
+    # not_waiting, for the coach's answer to a student's weather report
+    "weather_answered" => "That weather report has already been answered.",
     "not_waivable" => "There's nothing to waive on that lesson: it wasn't charged, nothing is left to give back, or it ended more than 2 weeks ago.",
     "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",
     # invalid_date, for a holiday's dates

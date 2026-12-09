@@ -1,5 +1,6 @@
-# Every minute: requests still waiting at their answer deadline lapse (Requests::Lapse), and lesson
-# links nobody confirmed by the lesson's end close (LessonLinks::Expire).
+# Every minute: requests still waiting at their answer deadline lapse (Requests::Lapse), lesson
+# links nobody confirmed by the lesson's end close (LessonLinks::Expire), and a student's weather
+# report the coach hasn't answered an hour after the lesson is accepted (Weather::AcceptUnanswered).
 class LapseRequestsJob < ApplicationJob
   queue_as :default
 
@@ -7,5 +8,6 @@ class LapseRequestsJob < ApplicationJob
     now = Time.current
     Requests::Lapse.new(now: now).call
     LessonLinks::Expire.new(now: now).call
+    Weather::AcceptUnanswered.new(now: now).call
   end
 end

@@ -1,0 +1,115 @@
+require "test_helper"
+
+# Lisa reports weather in a browser on Chloe's lesson with Daniel, today 11:00 am to 12:00 pm,
+# hicoach.app/home/lessons/<id>/weather (spec, "Weather reports, coach no-show and contests",
+# Joshua, 10 Dec 2026).
+class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
+  def lesson = lessons(:chloe_today)
+  def lesson_path = "/home/lessons/#{lesson.id}"
+
+  def sign_in_as_lisa
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    assert_redirected_to "/home"
+  end
+
+  def as_lisa(at, &)
+    travel_to(t(at)) do
+      sign_in_as_lisa
+      yield
+    end
+  end
+
+  test "before 1.5 hours ahead there is no Report weather" do
+    as_lisa("2026-12-12 09:29") do
+      get lesson_path
+      assert_not_includes response.body, "Report weather"
+      get "#{lesson_path}/weather"
+      assert_redirected_to lesson_path
+    end
+  end
+
+  test "before the start, Lisa asks Daniel to cancel for the weather" do
+    as_lisa("2026-12-12 10:00") do
+      get lesson_path
+      assert_includes response.body, %(href="#{lesson_path}/weather">Report weather)
+      get "#{lesson_path}/weather"
+      assert_response :ok
+      assert_includes response.body, "Ask Daniel to cancel for the weather?"
+      assert_includes response.body, "If Daniel agrees, the lesson is cancelled for the weather. It is still charged, and the whole " \
+                                     "1 h comes back as credit to book with Daniel again."
+      assert_includes response.body, "Daniel can agree or say no until 1:00 pm. If Daniel doesn&#39;t answer by then, your report is accepted."
+      assert_includes response.body, "Ask to cancel"
+      assert_not_includes response.body, %(name="stopped_at")
+
+      post "#{lesson_path}/weather"
+      assert_redirected_to lesson_path
+      follow_redirect!
+      assert_includes response.body, "Daniel has your weather report. You&#39;ll be told when Daniel answers."
+      assert_includes response.body, "You asked Daniel to cancel for the weather. Daniel can agree or say no until 1:00 pm. " \
+                                     "If Daniel doesn&#39;t answer by then, the report is accepted."
+      assert_not_includes response.body, "Report weather"
+    end
+    assert_equal "waiting", lesson.student_weather_report.status
+  end
+
+  test "during the lesson, Lisa picks when weather stopped play" do
+    as_lisa("2026-12-12 11:25") do
+      get "#{lesson_path}/weather"
+      assert_response :ok
+      assert_includes response.body, "When did weather stop play?"
+      assert_includes response.body, "The lesson is still charged, and the time not played comes back as credit to book with Daniel again."
+      [ "11:00 am · 1 h back", "11:05 am · 45 min back", "11:20 am · 30 min back", "11:25 am · 30 min back" ].each do |label|
+        assert_includes response.body, label
+      end
+      assert_includes response.body, %(value="2026-12-12T11:20:00+08:00")
+
+      post "#{lesson_path}/weather", params: { stopped_at: "2026-12-12T11:20:00+08:00" }
+      assert_redirected_to lesson_path
+      follow_redirect!
+      assert_includes response.body, "You reported that weather stopped play at 11:20 am."
+    end
+    assert_equal t("2026-12-12 11:20"), lesson.student_weather_report.stopped_at
+  end
+
+  test "a time not offered goes back to the page with the reason" do
+    as_lisa("2026-12-12 11:25") do
+      post "#{lesson_path}/weather", params: { stopped_at: "2026-12-12T11:22:00+08:00" }
+      assert_redirected_to "#{lesson_path}/weather"
+      follow_redirect!
+      assert_includes response.body, "Weather can&#39;t be reported at that time. Pick one of the times shown."
+    end
+    assert_nil lesson.student_weather_report
+  end
+
+  test "Daniel's answers show on the lesson's page" do
+    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:25")).call
+    Weather::AnswerStudentReport.new(lesson, agree: true, now: t("2026-12-12 11:30"), by: users(:daniel)).call
+    as_lisa("2026-12-12 11:40") { get lesson_path }
+    assert_includes response.body, "Weather stopped play at 11:20 am: 30 min played. 30 min of credit comes back to book with Daniel again."
+  end
+
+  test "Daniel saying no shows on the lesson's page" do
+    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:25")).call
+    Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 11:30"), by: users(:daniel)).call
+    as_lisa("2026-12-12 11:40") { get lesson_path }
+    assert_includes response.body, "Daniel said no to the weather report, so the lesson is charged in full."
+  end
+
+  test "a weather cancellation says what it costs and gives back" do
+    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
+    Weather::AnswerStudentReport.new(lesson, agree: true, now: t("2026-12-12 10:10"), by: users(:daniel)).call
+    as_lisa("2026-12-12 10:20") { get lesson_path }
+    assert_includes response.body, "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged, and 1 h of credit " \
+                                   "comes back to book with Daniel again."
+  end
+
+  test "someone else's lesson is not found" do
+    as_lisa("2026-12-12 09:25") do
+      get "/home/lessons/#{lessons(:marcus_today).id}/weather"
+      assert_response :not_found
+      post "/home/lessons/#{lessons(:marcus_today).id}/weather", params: { stopped_at: "2026-12-12T09:20:00+08:00" }
+      assert_response :not_found
+    end
+    assert_nil lessons(:marcus_today).student_weather_report
+  end
+end

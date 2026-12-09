@@ -91,4 +91,61 @@ class CoachWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
     assert_equal 0, WeatherReport.count
   end
+
+  # Lisa's weather report on Chloe's lesson, today 11:00 am to 12:00 pm (spec, 10 Dec 2026).
+  def lisa_reports(stopped_at = "2026-12-12 11:20", at: "2026-12-12 11:25")
+    Weather::StudentReport.new(users(:lisa), lessons(:chloe_today), stopped_at: stopped_at && t(stopped_at), now: t(at)).call
+  end
+
+  def post_answer(fixture, answer, at: "2026-12-12 11:30", as: :daniel)
+    travel_to(t(at)) { post lesson_path(fixture, "weather_report/#{answer}"), headers: auth(as), as: :json }
+  end
+
+  test "the lesson's details show Lisa's report and the two answers" do
+    lisa_reports
+    travel_to(t("2026-12-12 11:30")) { get "/api/v1/coach/lessons/#{lessons(:chloe_today).id}", headers: auth(:daniel) }
+    assert_response :ok
+    body = response.parsed_body
+    assert_equal({ "stopped_at" => "2026-12-12T11:20:00+08:00", "reported_by" => "Lisa Moh", "answer_by" => "2026-12-12T13:00:00+08:00",
+                   "line" => "Lisa reported that weather stopped play at 11:20 am: 30 min played. If you agree, Lisa gets 30 min of credit back.",
+                   "answer_by_line" => "Answer by 1:00 pm. If you don't, it is accepted." }, body["student_weather"])
+    assert_includes body["actions"], "agree_weather"
+    assert_includes body["actions"], "decline_weather"
+    assert_not_includes body["actions"], "report_weather"
+  end
+
+  test "before the start the line says agreeing cancels the lesson" do
+    lisa_reports(nil, at: "2026-12-12 10:00")
+    travel_to(t("2026-12-12 10:05")) { get "/api/v1/coach/lessons/#{lessons(:chloe_today).id}", headers: auth(:daniel) }
+    assert_equal [ nil, "Lisa asks you to cancel for the weather. If you agree, the lesson is cancelled and Lisa gets 1 h of credit back, "                         "as when you cancel for weather." ],
+                 response.parsed_body["student_weather"].values_at("stopped_at", "line")
+  end
+
+  test "agreeing records the weather and answers with the lesson's details" do
+    lisa_reports
+    post_answer(:chloe_today, "agree")
+    assert_response :ok
+    body = response.parsed_body
+    assert_nil body["student_weather"]
+    assert_equal [ "2026-12-12T11:20:00+08:00", 30 ], body["weather"].values_at("stopped_at", "unplayed_minutes")
+    assert_not_includes body["actions"], "agree_weather"
+  end
+
+  test "saying no records nothing, and a second answer is refused" do
+    lisa_reports
+    post_answer(:chloe_today, "decline")
+    assert_response :ok
+    assert_nil response.parsed_body["weather"]
+    assert_equal "declined", lessons(:chloe_today).student_weather_report.status
+    post_answer(:chloe_today, "agree", at: "2026-12-12 11:35")
+    assert_response :conflict
+    assert_equal "not_waiting", error_code
+  end
+
+  test "another coach cannot answer" do
+    lisa_reports
+    post_answer(:chloe_today, "agree", as: :other_coach)
+    assert_response :not_found
+    assert lessons(:chloe_today).student_weather_report.waiting?
+  end
 end

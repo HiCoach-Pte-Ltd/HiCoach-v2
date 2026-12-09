@@ -27,6 +27,7 @@ module Coach
         reschedule: reschedule,
         cancellation: cancellation,
         weather: weather,
+        student_weather: student_weather,
         refund: refund,
         cancel: cancel,
         link: link,
@@ -197,6 +198,26 @@ module Coach
         waiver: waiver(report) }
     end
 
+    # A student's weather report waiting for the coach's answer (agree_weather and decline_weather),
+    # or nil.
+    def student_weather
+      report = waiting_student_weather
+      return unless report
+
+      { stopped_at: (iso(report.stopped_at) if report.stopped_at),
+        reported_by: report.reported_by.name,
+        answer_by: iso(report.answer_by),
+        line: LessonDetailLines.student_weather(report, payer: @payment.payer_first_name),
+        answer_by_line: LessonDetailLines.student_weather_answer_by(report) }
+    end
+
+    def waiting_student_weather
+      return @waiting_student_weather if defined?(@waiting_student_weather)
+
+      report = @lesson.student_weather_report
+      @waiting_student_weather = report if report&.waiting?
+    end
+
     # The credit the coach can give back, or gave back, for a lesson they taught (CreditRefund); nil
     # for any other lesson, and once the 2 weeks are over with nothing given.
     def refund
@@ -294,7 +315,9 @@ module Coach
         ("reschedule" if status == "confirmed" && not_started && @lesson.reschedule_requests.none? { _1.status == "waiting" } &&
                          !RescheduleOptions.series_change_waiting?(@lesson, covering_only: true)),
         ("message" if status == "confirmed"),
-        ("report_weather" if status == "confirmed" && @lesson.ends_at > @now && @lesson.weather_report.nil?),
+        ("report_weather" if status == "confirmed" && @lesson.ends_at > @now && @lesson.weather_report.nil? && !waiting_student_weather),
+        ("agree_weather" if waiting_student_weather),
+        ("decline_weather" if waiting_student_weather),
         ("cancel" if cancellable?),
         ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now) ||
                     credit_refund&.waivable?(now: @now)),

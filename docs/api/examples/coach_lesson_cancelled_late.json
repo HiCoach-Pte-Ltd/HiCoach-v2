@@ -169,6 +169,7 @@
     }
   },
   "weather": null,
+  "student_weather": null,
   "refund": null,
   "cancel": null,
   "link": null,

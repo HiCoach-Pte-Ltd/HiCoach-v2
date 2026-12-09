@@ -12,6 +12,7 @@ class Notification < ApplicationRecord
     lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
     package_bought parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
     student_holiday_removed student_holiday_changed calendar_event_restored credit_extended lesson_changed_by_hicoach
+    student_weather_reported weather_report_accepted weather_report_declined
   ].freeze
   CHANNELS = %w[in_app push email].freeze
 

@@ -230,6 +230,7 @@
   "reschedule": null,
   "cancellation": null,
   "weather": null,
+  "student_weather": null,
   "refund": null,
   "cancel": {
     "withdraw": false,

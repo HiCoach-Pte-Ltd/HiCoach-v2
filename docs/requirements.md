@@ -382,7 +382,7 @@ Coach cancels:
 - At 5 penalty points the coach's profile is hidden from search, and it shows again as soon as the coach has fewer than 5, whether because points reset or because HiCoach staff removed one (Decided, Joshua, 9 Dec 2026; replaces "removed from search for 1 month"). Existing students can still book them (Stated policy). HiCoach staff can add and remove points from the admin panel.
 - Points reset 14 days after the coach's last point (Decided; the current app uses 30 days).
 
-Coach no-show (Decided): if the coach does not show up and the student cancels for that reason, the card hold is cancelled, the card is not charged, and any reserved credits go back to the student. The coach gets no penalty point. The coach must confirm the no-show (Decided). If the coach does not confirm, the student can contest it within the 48-hour contest window, and HiCoach decides using the chat and the dispute log (Decided).
+Coach no-show (Decided): if the coach does not show up and the student cancels for that reason, the card hold is cancelled, the card is not charged, and any reserved credits go back to the student. The coach gets no penalty point. The coach must confirm the no-show (Decided). If the coach does not confirm, the student can contest it within the 48-hour contest window, and HiCoach decides using the chat and the dispute log (Decided). Changed by Joshua on 10 Dec 2026: the student reports it from 10 minutes into the lesson until it ends; a coach who says no leaves the student the contest window, but a coach who hasn't answered by the lesson's end loses it, and the student isn't charged (see "Weather reports, coach no-show and contests").
 
 Every cancellation deletes the lesson from the coach's and the student's Google Calendar (Decided).
 
@@ -423,7 +423,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 ### Reports and contests
 
 - Reports that change the charge, such as a coach no-show or weather, must be made before the lesson's end time, when the charge runs (Decided).
-- A student's weather report that the coach does not answer is accepted (Decided).
+- A student's weather report that the coach does not answer is accepted (Decided), 1 hour after the lesson's end (Decided by Joshua, 10 Dec 2026).
 - The coach gets the same alarm-style pop-up for a student's weather report as for a booking (Decided).
 - Students can report weather only from 1.5 hours before the lesson until it ends (Decided).
 - Contest window (Decided): for 48 hours after the lesson's end time, either side can contest a report or cancellation reason they disagree with, such as a coach's weather report or a coach cancelling "at the student's request". HiCoach then mediates on the evidence.
@@ -1392,6 +1392,22 @@ Details of a coach's holiday for one student (Recommended: Claude's choices, for
 - When Lisa or Tom changes or removes it, Daniel is told, as for any student holiday, even when nothing comes back. When Daniel changes or removes it, Lisa and Tom are told.
 - On Lisa's Holidays page it says "Set by Daniel, for lessons with Daniel only." and has "Change dates" and "Remove holiday".
 - In the coach's app (piece 5e), "Set a holiday" opens "Who is away?": "Me" (the coach's own holiday), then the coach's students to search by name. Below them, "Holidays you set for students" lists the ones that haven't ended; tapping one offers "Change dates" and "Remove holiday". A lesson's "Holiday" button opens the dates for that lesson's student. The review shows each lesson in the API's words, a late one in the warning colour, and the switch.
+
+Weather reports, coach no-show and contests (Joshua's answers of 10 Dec 2026, before piece 6 was built). For example, Lisa pays for Chloe's lesson with Daniel, Sat 10:00 to 11:00:
+
+- A report before the lesson starts (Decided): from 8:30 until 10:00, Lisa's weather report asks for a weather cancellation. If Daniel agrees, the lesson is cancelled for weather and the whole hour comes back as credit. A report after 10:00 says when weather stopped play, and only the time not played comes back.
+- No answer (Decided): Daniel can agree or say no until 1 hour after the lesson's end (12:00). If he hasn't answered by then, Lisa's report is accepted.
+- Coach no-show (Decided): Lisa can tap "My coach didn't show up" from 10 minutes into the lesson (10:10) until it ends. If Daniel hasn't answered by the lesson's end, it is settled in Lisa's favour: the lesson is cancelled as a coach no-show and she isn't charged. This replaces "if the coach does not confirm, the student can contest it" (see Coach no-show).
+- The coach's Disagree (Decided): Daniel also gets a Disagree button on a lesson in the coach app for 48 hours after it ends, for example when Lisa's report was accepted because he didn't answer. It goes in the same dispute log as the students'.
+
+Details of weather reports, no-shows and contests (Recommended: Claude's choices, for Joshua to change):
+
+- Piece 6 is five small pieces: 6a, the student reports weather on the lesson's page, the coach agrees or says no through the coach's API, and an unanswered report is accepted an hour after the lesson; 6b, the student's report in the coach's app, with the alarm-style pop-up and Agree and Say no; 6c, "My coach didn't show up" and the coach's answer; 6d, Disagree for the student and the coach, and the dispute log; 6e, past lessons on the home.
+- Who can report: whoever can change the lesson (the parent who pays, the other parent of a child, or a student with their own login). One report per lesson. While it waits, the coach answers it rather than making a report of their own.
+- During the lesson the student picks when weather stopped play, every 5 minutes from the start until now, and the lesson's step rounds the time played, as for the coach's report.
+- A report before the start that is accepted after the lesson has started counts as weather stopping play at the start: the whole lesson comes back as credit, as a weather cancellation would give.
+- Saying no: nothing changes. The lesson is charged in full at its end, the student is told, and can use Disagree.
+- Who is told: the coach when the report is made (with the alarm-style pop-up); the student, or both parents of a child, when the coach agrees, says no, or the hour passes.
 
 ## Data migration
 
