@@ -8,7 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/empty_state_card.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../rain/rain.dart';
@@ -41,7 +41,7 @@ class LessonListView extends StatelessWidget {
         if (lastDay != null) {
           children.add(const SizedBox(height: HiCoachShape.space12));
         }
-        children.add(HcEyebrow(SgFormat.day(day)));
+        children.add(HcSectionLabel(SgFormat.day(day)));
         children.add(const SizedBox(height: HiCoachShape.space8));
         lastDay = day;
       } else {

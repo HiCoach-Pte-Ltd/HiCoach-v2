@@ -7,7 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../setup/setup_controller.dart';
@@ -75,7 +75,7 @@ class _RatesScreenState extends ConsumerState<RatesScreen> {
             ],
           ),
         const SizedBox(height: HiCoachShape.space24),
-        const HcEyebrow('Planned rises'),
+        const HcSectionLabel('Planned rises'),
         const SizedBox(height: HiCoachShape.space8),
         const _PlannedRises(),
       ],

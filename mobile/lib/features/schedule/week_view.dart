@@ -11,7 +11,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/lesson_card.dart';
 import '../../core/widgets/class_card.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
@@ -518,7 +518,7 @@ class _Week extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        HcEyebrow(title),
+        HcSectionLabel(title),
         const SizedBox(height: HiCoachShape.space8),
         if (entries.isEmpty)
           const _NothingBooked()

@@ -71,13 +71,13 @@ abstract final class HiCoachText {
     letterSpacing: _em(0.01, 12),
   );
 
-  /// Section kickers. Show the text in upper case.
-  static final TextStyle eyebrow = TextStyle(
+  /// Section and status labels ("Today", "Booked"), written in sentence case
+  /// (docs/brand.md, "Design rules").
+  static const TextStyle labelStrong = TextStyle(
     fontFamily: body,
-    fontSize: 12,
-    height: 16 / 12,
+    fontSize: 14,
+    height: 20 / 14,
     fontWeight: FontWeight.w600,
-    letterSpacing: _em(0.08, 12),
   );
 
   /// Counts in badges and pills (tab bar, segmented control): Sora 12px bold.

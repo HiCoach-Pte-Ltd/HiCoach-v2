@@ -61,7 +61,7 @@ void main() {
       'bodyStrong': HiCoachText.bodyStrong,
       'label': HiCoachText.label,
       'caption': HiCoachText.caption,
-      'eyebrow': HiCoachText.eyebrow,
+      'labelStrong': HiCoachText.labelStrong,
     };
     final extra = [HiCoachText.badge, HiCoachText.startTime];
     for (final g in tokens['type']['groups'] as List) {
