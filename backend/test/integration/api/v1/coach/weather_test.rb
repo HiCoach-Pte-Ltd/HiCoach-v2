@@ -136,7 +136,7 @@ class CoachWeatherApiTest < ActionDispatch::IntegrationTest
     post_answer(:chloe_today, "decline")
     assert_response :ok
     assert_nil response.parsed_body["weather"]
-    assert_equal "declined", lessons(:chloe_today).student_weather_report.status
+    assert_equal "declined", lessons(:chloe_today).reload.student_weather_report.status
     post_answer(:chloe_today, "agree", at: "2026-12-12 11:35")
     assert_response :conflict
     assert_equal "not_waiting", error_code
@@ -146,6 +146,6 @@ class CoachWeatherApiTest < ActionDispatch::IntegrationTest
     lisa_reports
     post_answer(:chloe_today, "agree", as: :other_coach)
     assert_response :not_found
-    assert lessons(:chloe_today).student_weather_report.waiting?
+    assert lessons(:chloe_today).reload.student_weather_report.waiting?
   end
 end
