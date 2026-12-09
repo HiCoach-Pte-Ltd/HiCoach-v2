@@ -55,4 +55,14 @@ class CoachWaiverApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal 1, Notification.where(kind: "cancellation_waived").count
   end
+
+  test "credit given back for a lesson that was taught" do
+    post_waiver(:alex_sun, { minutes: 30 })
+    assert_response :ok
+    body = response.parsed_body
+    assert_equal "Given back Sat 12 Dec: Alex gets 30 min of credit.", body.dig("refund", "waived_line")
+    assert_equal [ "waive" ], body["actions"]
+    assert_equal 30, body.dig("refund", "waiver", "current_minutes")
+    assert_equal 30, CreditBatch.find_by!(lesson: lessons(:alex_sun), source: "refund").minutes
+  end
 end

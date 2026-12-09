@@ -498,6 +498,31 @@ class WeatherInfo {
   }
 }
 
+/// The credit the coach can give back, or gave back, for a lesson they taught.
+/// [waiver] is null once the 2 weeks are over.
+class RefundInfo {
+  const RefundInfo({
+    required this.waivedMinutes,
+    required this.waivedLine,
+    required this.waiver,
+  });
+
+  final int? waivedMinutes;
+
+  /// "Given back Sat 12 Dec: Marcus gets 30 min of credit."
+  final String? waivedLine;
+  final WaiverInfo? waiver;
+
+  factory RefundInfo.fromJson(Map<String, dynamic> json) {
+    final waiver = jsonOptMap(json, 'waiver');
+    return RefundInfo(
+      waivedMinutes: jsonOptInt(json, 'waived_minutes'),
+      waivedLine: jsonOptString(json, 'waived_line'),
+      waiver: waiver == null ? null : WaiverInfo.fromJson(waiver),
+    );
+  }
+}
+
 /// The answer of `GET /api/v1/coach/lessons/:id` (docs/api/README.md), parsed
 /// strictly: a missing key or a wrong type is a [FormatException]. Every
 /// sentence (payment, reschedule, waiver and weather lines) is written by the
@@ -528,6 +553,7 @@ class LessonDetails {
     required this.reschedule,
     required this.cancellation,
     required this.weather,
+    this.refund,
     required this.cancel,
     required this.link,
     required this.edit,
@@ -557,6 +583,9 @@ class LessonDetails {
   final CancellationInfo? cancellation;
   final WeatherInfo? weather;
 
+  /// A lesson that was taught: what the coach can give back, or gave back.
+  final RefundInfo? refund;
+
   /// Null unless the lesson can be cancelled now.
   final CancelInfo? cancel;
 
@@ -582,6 +611,10 @@ class LessonDetails {
     final reschedule = jsonOptMap(json, 'reschedule');
     final cancellation = jsonOptMap(json, 'cancellation');
     final weather = jsonOptMap(json, 'weather');
+    // Newer than the rest: a backend from before it sends none.
+    final refund = json.containsKey('refund')
+        ? jsonOptMap(json, 'refund')
+        : null;
     final cancel = jsonOptMap(json, 'cancel');
     final link = jsonOptMap(json, 'link');
     final edit = jsonOptMap(json, 'edit');
@@ -606,6 +639,7 @@ class LessonDetails {
           ? null
           : CancellationInfo.fromJson(cancellation),
       weather: weather == null ? null : WeatherInfo.fromJson(weather),
+      refund: refund == null ? null : RefundInfo.fromJson(refund),
       cancel: cancel == null ? null : CancelInfo.fromJson(cancel),
       link: link == null ? null : LessonLinkInfo.fromJson(link),
       edit: edit == null ? null : LessonEdit.fromJson(edit),
