@@ -2,6 +2,8 @@ class StudentHoliday < ApplicationRecord
   belongs_to :learner
   belongs_to :set_by, class_name: "User"
   belongs_to :coach_profile, optional: true # present when a coach set the holiday
+  # A lesson that stays cancelled when the holiday is removed keeps its cancellation.
+  has_many :cancellations, dependent: :nullify
 
   validates :starts_on, :ends_on, presence: true
   validate :ends_on_or_after_start

@@ -1,0 +1,162 @@
+require "test_helper"
+
+# A student removes a holiday, or changes its dates, in a browser (spec, "Student holidays and
+# skipped weeks", 9 Dec 2026). Sat 12 Dec 2026, 8:45 am: Lisa pays for her daughter Chloe's
+# Saturday 11:00 am lessons with Daniel: today, Sat 19 Dec and Sat 2 Jan are made, Sat 26 Dec is
+# skipped for Daniel's own holiday, and Sat 9 Jan isn't made yet. Lisa has set Chloe's holiday,
+# Sat 19 Dec to Sat 9 Jan.
+class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
+  PATH = "/account/holidays".freeze
+
+  def at_sample_time(&) = travel_to(t("2026-12-12 08:45"), &)
+  def lisa = users(:lisa)
+  def chloe = learners(:chloe)
+  def dec_19 = lessons(:chloe_dec_19)
+  def jan_2 = lessons(:chloe_jan_2)
+
+  def sign_in_as_lisa
+    post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: PATH }
+    assert_redirected_to PATH
+  end
+
+  # Signed in as Lisa, with Chloe's holiday set.
+  def with_holiday
+    at_sample_time do
+      sign_in_as_lisa
+      post PATH, params: { starts_on: "2026-12-19", ends_on: "2027-01-09" }
+      yield StudentHoliday.sole
+    end
+  end
+
+  test "each holiday can be changed or removed from the list" do
+    with_holiday do |holiday|
+      get PATH
+      assert_includes response.body, "Change dates"
+      assert_includes response.body, %(action="#{PATH}/#{holiday.id}/change")
+      assert_includes response.body, %(name="starts_on" required value="2026-12-19")
+      assert_includes response.body, %(name="ends_on" min="2026-12-12" required value="2027-01-09")
+      assert_includes response.body, %(href="#{PATH}/#{holiday.id}/remove">Remove holiday)
+    end
+  end
+
+  test "removing asks first, and says which lessons come back" do
+    with_holiday do |holiday|
+      assert_no_difference([ "StudentHoliday.count", "Cancellation.count", "Notification.count" ]) do
+        get "#{PATH}/#{holiday.id}/remove"
+      end
+      assert_response :ok
+      assert_includes response.body, "Remove Chloe&#39;s holiday?"
+      assert_includes response.body, "Sat 19 Dec – Sat 9 Jan."
+      assert_includes response.body, "Sat 19 Dec, 11:00 am with Daniel, for Chloe"
+      assert_includes response.body, "Sat 2 Jan, 11:00 am with Daniel, for Chloe"
+      assert_includes response.body, "Sat 9 Jan, 11:00 am with Daniel, for Chloe"
+      assert_includes response.body, "Back on."
+      assert_includes response.body, "Daniel is told."
+      assert_includes response.body, "Keep the holiday as it is"
+      assert_not_includes response.body, %(name="starts_on")
+      assert_equal "cancelled", dec_19.reload.status
+    end
+  end
+
+  test "removing it books the lessons again and takes it off the list" do
+    with_holiday do |holiday|
+      post "#{PATH}/#{holiday.id}/remove"
+      assert_redirected_to PATH
+      follow_redirect!
+      assert_includes response.body, "The holiday is removed. 3 weekly lessons are back on. Daniel has been told."
+      assert_includes response.body, "No holidays set."
+      assert_equal 0, StudentHoliday.count
+      assert_equal %w[confirmed confirmed], [ dec_19.reload.status, jan_2.reload.status ]
+      assert Notification.exists?(user: users(:daniel), kind: "student_holiday_removed")
+
+      get "/home/lessons/#{dec_19.id}"
+      assert_not_includes response.body, "This lesson was cancelled"
+    end
+  end
+
+  test "a lesson that stays cancelled says why" do
+    with_holiday do |holiday|
+      create_confirmed(learner: :marcus, starts_at: t("2027-01-02 11:00"), ends_at: t("2027-01-02 12:00"))
+      get "#{PATH}/#{holiday.id}/remove"
+      assert_includes response.body, "Stays cancelled: Daniel has given this time to someone else."
+      post "#{PATH}/#{holiday.id}/remove"
+      follow_redirect!
+      assert_includes response.body, "The holiday is removed. 2 weekly lessons are back on. Daniel has been told."
+      assert_equal "cancelled", jan_2.reload.status
+    end
+  end
+
+  test "changing the dates asks first, then brings back the weeks left out" do
+    with_holiday do |holiday|
+      get "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2026-12-26" }
+      assert_response :ok
+      assert_includes response.body, "Change Chloe&#39;s holiday?"
+      assert_includes response.body, "From Sat 19 Dec – Sat 9 Jan to Sat 19 – Sat 26 Dec."
+      assert_includes response.body, "Sat 2 Jan, 11:00 am with Daniel, for Chloe"
+      assert_includes response.body, "Back on."
+      assert_not_includes response.body, "Sat 19 Dec, 11:00 am"
+      assert_includes response.body, %(name="starts_on" value="2026-12-19")
+      assert_includes response.body, %(name="ends_on" value="2026-12-26")
+      assert_equal "cancelled", jan_2.reload.status
+
+      post "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2026-12-26" }
+      assert_redirected_to PATH
+      follow_redirect!
+      assert_includes response.body, "The holiday is now Sat 19 – Sat 26 Dec. 2 weekly lessons are back on. Daniel has been told."
+      assert_equal [ Date.new(2026, 12, 19), Date.new(2026, 12, 26) ], [ holiday.reload.starts_on, holiday.ends_on ]
+      assert_equal %w[cancelled confirmed], [ dec_19.reload.status, jan_2.reload.status ]
+    end
+  end
+
+  test "longer dates say what they cancel, and when the weekly lesson starts again" do
+    at_sample_time do
+      sign_in_as_lisa
+      post PATH, params: { starts_on: "2026-12-19", ends_on: "2026-12-20" }
+      holiday = StudentHoliday.sole
+      get "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2027-01-03" }
+      assert_includes response.body, "From Sat 19 – Sun 20 Dec to Sat 19 Dec – Sun 3 Jan."
+      assert_includes response.body, "Sat 2 Jan, 11:00 am with Daniel, for Chloe"
+      assert_includes response.body, "Cancelled. Nothing is charged."
+      assert_includes response.body, "Chloe&#39;s weekly lesson with Daniel starts again on Sat 9 Jan."
+      post "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2027-01-03" }
+      follow_redirect!
+      assert_includes response.body, "The holiday is now Sat 19 Dec – Sun 3 Jan. Daniel has been told."
+      assert_equal "cancelled", jan_2.reload.status
+    end
+  end
+
+  test "dates that can't be a holiday go back to the list with the reason" do
+    with_holiday do |holiday|
+      get "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2026-12-18" }
+      assert_redirected_to PATH
+      follow_redirect!
+      assert_includes response.body, "Pick a first and last day that are today or later, with the last day not before the first."
+      post "#{PATH}/#{holiday.id}/change", params: { starts_on: "soon", ends_on: "" }
+      assert_redirected_to PATH
+      assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 9) ], [ holiday.reload.starts_on, holiday.ends_on ]
+    end
+  end
+
+  test "someone else's holiday is not found, and signed out nothing can be changed" do
+    holiday = StudentHoliday.create!(learner: chloe, set_by: lisa, starts_on: Date.new(2026, 12, 19), ends_on: Date.new(2027, 1, 9))
+    post "#{PATH}/#{holiday.id}/remove"
+    assert_redirected_to PATH
+    get "#{PATH}/#{holiday.id}/remove"
+    assert_redirected_to PATH
+
+    alex = users(:alex)
+    alex.update!(password: "correct-horse")
+    at_sample_time do
+      post "/auth/password", params: { email: alex.email, password: "correct-horse", return_to: PATH }
+      get "#{PATH}/#{holiday.id}/remove"
+      assert_response :not_found
+      post "#{PATH}/#{holiday.id}/remove"
+      assert_response :not_found
+      post "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2026-12-20" }
+      assert_response :not_found
+      get "#{PATH}/no-such-holiday/remove"
+      assert_response :not_found
+    end
+    assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 9) ], [ holiday.reload.starts_on, holiday.ends_on ]
+  end
+end
