@@ -159,6 +159,7 @@ jobs:
             *) echo "::warning::Lesson links point at $WEB_BASE_URL, which isn't one of the backend's addresses ($urls). Set the STAGING_WEB_BASE_URL variable to $url." ;;
           esac
 
+      # GOOGLE_MAPS_API_KEY lets it put the sample places on the map (SampleWorld.link_places!).
       - name: Load the sample week (only when missing, unless asked to reload)
         env:
           ONLY_IF_MISSING: ${{ inputs.sample_week && '0' || '1' }}
@@ -168,7 +169,7 @@ jobs:
             --service-account "$RUN_ACCOUNT" --set-cloudsql-instances "$CLOUD_SQL" \
             --max-retries 0 --task-timeout 10m --memory 1Gi \
             --set-env-vars "HICOACH_STAGING=1,DATABASE_HOST=$DATABASE_HOST,ONLY_IF_MISSING=$ONLY_IF_MISSING" \
-            --set-secrets "HICOACH_DATABASE_PASSWORD=staging-database-password:latest,SECRET_KEY_BASE=staging-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=staging-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=staging-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=staging-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=staging-ar-key-derivation-salt:latest,SAMPLE_COACH_PASSWORD=staging-sample-coach-password:latest" \
+            --set-secrets "HICOACH_DATABASE_PASSWORD=staging-database-password:latest,SECRET_KEY_BASE=staging-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=staging-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=staging-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=staging-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=staging-ar-key-derivation-salt:latest,SAMPLE_COACH_PASSWORD=staging-sample-coach-password:latest,GOOGLE_MAPS_API_KEY=staging-google-maps-api-key:latest" \
             --execute-now --wait --quiet
 
   coach-web:
