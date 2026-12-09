@@ -4,7 +4,8 @@ module GroupClasses
   #
   # - Anyone with the link can join while there is space. The account joins for itself, for one or
   #   more children (a parent takes a place for each child who joins), or both; each learner has one
-  #   place. A child is found by name among the account's children, or added to them.
+  #   place. A child is found by name among the account's children, or added to them with the birth
+  #   year given beside the name (Children.find_or_add): a new child needs one (child_birth_year).
   # - The first student to join takes the coach's time for the class: every request waiting for that
   #   time is declined and a lesson link there closes (Requests::DeclineCompeting), as when a lesson
   #   is confirmed. If the time has been taken meanwhile (a confirmed lesson, a series' held week, a
@@ -19,18 +20,22 @@ module GroupClasses
 
     Result = Data.define(:status, :learners)
 
-    def initialize(group_class, user, now:, myself: false, child_names: [])
+    # child_birth_years: the birth year typed beside each name, in the same order.
+    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [])
       @class = group_class
       @user = user
       @now = now
       @myself = ActiveModel::Type::Boolean.new.cast(myself) || false
-      @child_names = Array(child_names).map { _1.to_s.strip }.compact_blank.uniq(&:downcase)
+      years = Array(child_birth_years)
+      @children = Array(child_names).each_with_index.map { |name, i| [ name.to_s.strip, years[i] ] }
+                                    .reject { _1.first.blank? }.uniq { _1.first.downcase }
+      @child_names = @children.map(&:first)
       @coach = group_class.coach_profile
       @series = group_class.group_class_series
     end
 
     # Result status :joined (learners: those who took a place now) or :taken. Raises Requests::Refused
-    # (class_closed, class_who, class_name, class_full).
+    # (class_closed, class_who, class_name, class_full, child_birth_year).
     def call
       CoachLock.with(@coach) do
         @class.reload
@@ -67,16 +72,7 @@ module GroupClasses
     # The account's own learner, then each child named.
     def wanted_learners
       own = Learner.find_by(user: @user) || Learner.create!(user: @user, name: @user.name) if @myself
-      [ own, *@child_names.map { child_named(_1) } ].compact
-    end
-
-    # The account's child of that name (any case): one it is the parent of, or already pays a coach
-    # for. Else a new child of the account.
-    def child_named(name)
-      ids = GuardianLink.where(parent_id: @user.id).pluck(:learner_id) | CoachStudent.where(payer_id: @user.id).pluck(:learner_id)
-      child = Learner.where(id: ids, user_id: nil).order(:created_at).find { _1.name.casecmp?(name) } || Learner.create!(name: name)
-      GuardianLink.find_or_create_by!(parent: @user, learner: child)
-      child
+      [ own, *@children.map { |name, year| Children.find_or_add(@user, name: name, birth_year: year, now: @now) } ].compact
     end
 
     def take_place(learner)

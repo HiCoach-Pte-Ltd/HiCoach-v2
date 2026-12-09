@@ -1,0 +1,71 @@
+<% content_for :title, "Your children · HiCoach" %>
+
+<p class="web-back"><a href="/home">Your lessons</a></p>
+<section class="web-card">
+  <h1 class="web-title">Your children</h1>
+  <% if @page.nil? %>
+    <p class="web-intro">Sign in to see the children you book lessons for.</p>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: Student::ChildrenPage::PATH %>
+  <% else %>
+    <p class="web-intro"><%= @page.intro %></p>
+    <% if flash[:notice] %>
+      <p class="web-notice" role="status"><%= flash[:notice] %></p>
+    <% end %>
+
+    <% if @page.children.empty? %>
+      <p class="web-hint"><%= @page.none_line %></p>
+    <% end %>
+    <% @page.children.each do |child| %>
+      <div class="web-child">
+        <p class="web-child-name"><%= child.name %> <span class="web-child-age"><%= child.age_line %></span></p>
+        <% if flash[:child_error] && flash[:child_error_id] == child.id %>
+          <p class="web-error" role="alert"><%= flash[:child_error] %></p>
+        <% end %>
+        <%= form_with url: child.path, method: :post, class: "web-form" do %>
+          <label class="web-field">
+            <span class="web-label">Name</span>
+            <input type="text" name="name" maxlength="<%= @page.name_max %>" required autocomplete="off" value="<%= child.name %>">
+          </label>
+          <label class="web-field">
+            <span class="web-label">Birth year</span>
+            <select name="birth_year" required>
+              <option value="">Choose a year</option>
+              <% child.years.each do |year| %>
+                <option value="<%= year %>" <%= "selected" if year == child.birth_year %>><%= year %></option>
+              <% end %>
+            </select>
+          </label>
+          <button type="submit" class="web-button web-button-secondary">Save</button>
+        <% end %>
+        <% if child.removable %>
+          <%= form_with url: "#{child.path}/remove", method: :post, class: "web-form" do %>
+            <button type="submit" class="web-link-button web-danger-link">Remove <%= child.name %></button>
+          <% end %>
+        <% else %>
+          <p class="web-hint"><%= @page.kept_line(child) %></p>
+        <% end %>
+      </div>
+    <% end %>
+
+    <h2 class="web-subtitle">Add a child</h2>
+    <% if flash[:add_error] %>
+      <p class="web-error" role="alert"><%= flash[:add_error] %></p>
+    <% end %>
+    <%= form_with url: Student::ChildrenPage::PATH, method: :post, class: "web-form" do %>
+      <label class="web-field">
+        <span class="web-label">Child's name</span>
+        <input type="text" name="name" maxlength="<%= @page.name_max %>" required autocomplete="off" value="<%= flash[:add_name] %>">
+      </label>
+      <label class="web-field">
+        <span class="web-label">Birth year</span>
+        <select name="birth_year" required>
+          <option value="">Choose a year</option>
+          <% @page.years.each do |year| %>
+            <option value="<%= year %>" <%= "selected" if year.to_s == flash[:add_year] %>><%= year %></option>
+          <% end %>
+        </select>
+      </label>
+      <button type="submit" class="web-button">Add child</button>
+    <% end %>
+  <% end %>
+</section>

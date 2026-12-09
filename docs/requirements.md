@@ -1125,6 +1125,23 @@ Holding the card at booking, and taking a booking back (piece 3b, 9 Dec 2026). T
 - Taking a booking back: while the coach hasn't answered, the booking's page shows "Take back request". It is always free, however close the lesson is, because nothing was booked: the request leaves the coach's Requests list, any hold is let go, and the student can ask for that time again. The lesson is recorded as cancelled with its own reason (the request was taken back), never as a late cancellation. The coach isn't sent a notification, as when a request to move a lesson is taken back.
 - A weekly request has a page of its own (hicoach.app/home/requests/...): what was asked for, and "Take back request", which takes back the whole weekly request.
 
+Parents and children (piece 4; Joshua's answers of 9 Dec 2026). The examples: Lisa is a parent, Chloe her daughter, Tom her husband, Daniel their coach.
+
+- What a second parent sees and can do (Decided): once Tom is linked to Chloe with "Add another parent", he sees all of Chloe's lessons on his home, including the ones Lisa booked, and can cancel or move any of them. The parent who booked a lesson still pays for it: a late cancellation Tom makes on a lesson Lisa booked is charged to Lisa's card. Lessons Tom books are his: his card and credits pay.
+- How the coach sees a child's age (Decided): the app has a birth year, not a birthday, so it says the age the child reaches this year: "Chloe, 9 this year" for a child born in 2017, seen in 2026.
+- The birth year is asked wherever a new child is added (Decided): on a lesson link for a child, when joining a group class for a child, on the booking page and on "Your children". It is required for a new child.
+- Fixing a child (Decided): a parent can change a child's name and birth year at any time. A child who has never had a lesson or class booked can be removed. A child with lessons can't be removed, so the coach's records stay whole.
+
+Details of parents and children (Recommended: Claude's choices, for Joshua to change):
+
+- Piece 4 is three small pieces: 4a, children and the birth year on the student's pages; 4b, the coach's app shows the age; 4c, "Add another parent" and what the second parent sees and can do.
+- "Your children" is at hicoach.app/account/children, with a link from the home. Each child shows the name and "9 this year", with Edit, and Remove when the child has never had a lesson or class booked. "Add a child" asks for the name and the birth year.
+- The birth year is picked from a list: this year back to 17 years ago, since a child is under 18. A child's name can be up to 80 characters, as on a lesson link.
+- The same name can't be added twice by one parent: "You already have a child called Chloe."
+- Children added before the birth year existed keep working. "Your children" shows "Birth year not given yet" and the parent can add it; the coach sees no age until then. When a parent joins a group class and types the name of a child they already have, no birth year is needed; if they give one and the child has none, it is kept.
+- The booking page always asks "Who is it for?": "Me", each child, and "A new child" with a name and a birth year.
+- "Removed" means: the child is deleted when no one else is a parent of the child; with a second parent, only the link to the parent who removes them goes.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
@@ -1241,3 +1258,4 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 26 | Packages and credits (slice 5). Answered 9 Dec 2026: a package is a number of hours of one sport; the coach picks 5, 10 or 20 hours or types another number from 2 to 100, and the credit can be spent on lessons of any length. The plan's other Recommended answers stand until Joshua changes one: credit that doesn't come from a package lasts 52 weeks, a parent's credit pays for any of their children's lessons and their own, credit is always used before the card, the coach types a package's price, and a change to a package applies to later purchases only. The record of a student's credit was built on 9 Dec 2026 with these, and with the Recommended details listed under "The credit a student has" | `docs/superpowers/plans/2026-12-09-slice-5-packages-and-credits.md` |
 | 27 | Student side: the Recommended details of the booking page (what it lists, up to 3 hours in a row and 12 times a request, the form's fields, a saved card needed while payments are on) stand until Joshua changes one | Student side, 8 Dec 2026 |
 | 28 | Student side: the Recommended details of holding the card at booking and taking a booking back (a declined card sends none of the lessons asked for; a bank approval still sends the request; a weekly request is held once the coach accepts; taking back is always free and the coach isn't notified) stand until Joshua changes one | Student side, 8 Dec 2026 |
+| 29 | Student side: the Recommended details of parents and children (the "Your children" page and its address, the list of birth years back 17 years, one name once for each parent, children added earlier keep working without a birth year, "A new child" on the booking page) stand until Joshua changes one | Student side, 8 Dec 2026 |
