@@ -1,0 +1,95 @@
+require "test_helper"
+
+# The coach sets a holiday for one student in the app, and changes or removes it (spec, "A coach's
+# holiday for one student", Joshua, 9 Dec 2026). Sat 12 Dec 2026, 8:45 am: Lisa pays for her
+# daughter Chloe's Saturday 11:00 am lessons with Daniel, and tells him Chloe is away Sat 19 Dec to
+# Sat 9 Jan.
+class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
+  PATH = "/api/v1/coach/student_holidays".freeze
+
+  def now = t("2026-12-12 08:45")
+  def chloe = learners(:chloe)
+  def dates = { learner_id: chloe.id, starts_on: "2026-12-19", ends_on: "2027-01-09" }
+  def body = response.parsed_body
+
+  def as_coach(method, path, params = {}, coach: :daniel)
+    travel_to(now) { send(method, path, params: params, headers: auth(coach), as: method == :get ? nil : :json) }
+  end
+
+  test "the review says what the holiday cancels, in Daniel's words, and changes nothing" do
+    assert_no_difference([ "StudentHoliday.count", "Cancellation.count", "Notification.count" ]) do
+      as_coach(:get, "#{PATH}/preview", dates)
+    end
+    assert_response :ok
+    assert_equal [ "Chloe's holiday, Sat 19 Dec – Sat 9 Jan", "Lisa is told.", nil, "Set holiday" ],
+                 body.values_at("title", "told_line", "waive", "button")
+    assert_equal [ [ "Sat 19 Dec, 11:00 am", "Cancelled. Nothing is charged." ], [ "Sat 2 Jan, 11:00 am", "Cancelled. Nothing is charged." ],
+                   [ "Sat 9 Jan, 11:00 am", "No lesson that week." ] ], body["lines"].map { _1.values_at("title", "detail") }
+    assert_equal [ "Chloe's weekly lesson starts again on Sat 16 Jan." ], body["resume_lines"]
+  end
+
+  test "a late lesson shows its charge and the switch" do
+    as_coach(:get, "#{PATH}/preview", dates.merge(starts_on: "2026-12-12", ends_on: "2026-12-12"))
+    assert_equal [ "Cancelled. It's inside your cancellation window, so Lisa is charged.", true ],
+                 body["lines"].sole.values_at("detail", "charged")
+    assert_equal({ "label" => "Waive the late charges", "detail" => "Lisa is still charged and gets each lesson back as credit with you." },
+                 body["waive"])
+  end
+
+  test "setting it with the switch on waives the late lesson, and the list shows it" do
+    as_coach(:post, PATH, dates.merge(starts_on: "2026-12-12", ends_on: "2026-12-13", waive: true))
+    assert_response :created
+    holiday = StudentHoliday.sole
+    assert_equal [ coach_profiles(:daniel), 60 ], [ holiday.coach_profile, lessons(:chloe_today).reload.cancellation.waived_minutes ]
+    assert_equal "Chloe's holiday, Sat 12 – Sun 13 Dec, is set. Lisa has been told.", body["notice"]
+    assert_equal [ holiday.id, "Chloe", "Sat 12 – Sun 13 Dec" ], body["holiday"].values_at("id", "learner_name", "dates")
+
+    as_coach(:get, PATH)
+    assert_equal [ holiday.id ], body["holidays"].map { _1["id"] }
+  end
+
+  test "removing asks first, then brings the weeks back" do
+    as_coach(:post, PATH, dates)
+    id = body.dig("holiday", "id")
+    as_coach(:get, "#{PATH}/#{id}/change_preview")
+    assert_equal [ "Remove Chloe's holiday?", "Lisa is told.", "Remove holiday" ], body.values_at("title", "told_line", "button")
+    assert_equal [ "Back on." ] * 3, body["lines"].map { _1["detail"] }
+
+    as_coach(:delete, "#{PATH}/#{id}")
+    assert_response :ok
+    assert_equal [ nil, "The holiday is removed. 3 lessons are back on. Lisa has been told." ], body.values_at("holiday", "notice")
+    assert_equal "confirmed", lessons(:chloe_dec_19).reload.status
+  end
+
+  test "changing the dates asks first, then changes them" do
+    as_coach(:post, PATH, dates)
+    id = body.dig("holiday", "id")
+    as_coach(:get, "#{PATH}/#{id}/change_preview", starts_on: "2026-12-19", ends_on: "2026-12-26")
+    assert_equal [ "Change Chloe's holiday?", [ "From Sat 19 Dec – Sat 9 Jan to Sat 19 – Sat 26 Dec." ] ], body.values_at("title", "intro_lines")
+    as_coach(:patch, "#{PATH}/#{id}", starts_on: "2026-12-19", ends_on: "2026-12-26")
+    assert_equal "The holiday is now Sat 19 – Sat 26 Dec. 2 lessons are back on. Lisa has been told.", body["notice"]
+    assert_equal "2026-12-26", body.dig("holiday", "ends_on")
+  end
+
+  test "only Daniel's students and his own holidays for them" do
+    as_coach(:get, "#{PATH}/preview", dates, coach: :other_coach)
+    assert_response :not_found
+    assert_equal "That student hasn't booked with you.", body.dig("error", "message")
+
+    as_coach(:post, PATH, dates)
+    id = body.dig("holiday", "id")
+    as_coach(:delete, "#{PATH}/#{id}", {}, coach: :other_coach)
+    assert_response :not_found
+    own = StudentHolidays::Set.new(users(:lisa), learners: [ chloe ], starts_on: Date.new(2027, 2, 1), ends_on: Date.new(2027, 2, 2), now: now).call.sole
+    as_coach(:delete, "#{PATH}/#{own.id}")
+    assert_response :not_found
+    assert StudentHoliday.exists?(own.id)
+  end
+
+  test "a holiday that overlaps one already covering Chloe is refused" do
+    as_coach(:post, PATH, dates)
+    as_coach(:post, PATH, dates.merge(starts_on: "2027-01-09", ends_on: "2027-01-10"))
+    assert_response :conflict
+    assert_equal "Chloe already has a holiday in those dates.", body.dig("error", "message")
+  end
+end

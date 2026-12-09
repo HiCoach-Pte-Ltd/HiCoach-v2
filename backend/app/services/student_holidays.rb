@@ -15,10 +15,39 @@ module StudentHolidays
                   .includes(:learner, coach_profile: :user).order(:starts_on, :created_at).to_a
   end
 
-  # The holiday of one of the login's people that the login can remove or change (one the student
-  # set, not a coach), or nil.
+  # The holiday of one of the login's people, which the login can remove or change, or nil. That
+  # includes one a coach set for them (Joshua, 9 Dec 2026).
   def self.find(user, id)
-    StudentHoliday.where(coach_profile_id: nil, learner_id: people(user).map(&:id)).find_by(id: id.to_s)
+    StudentHoliday.where(learner_id: people(user).map(&:id)).find_by(id: id.to_s)
+  end
+
+  # A holiday this coach set for one of their students, or nil.
+  def self.find_for_coach(coach_profile, id)
+    StudentHoliday.where(coach_profile_id: coach_profile.id).includes(learner: :user).find_by(id: id.to_s)
+  end
+
+  # The holidays this coach set that haven't ended, soonest first.
+  def self.set_by_coach(coach_profile, now:)
+    StudentHoliday.where(coach_profile_id: coach_profile.id).where("ends_on >= ?", now.in_time_zone.to_date)
+                  .includes(:learner).order(:starts_on, :created_at).to_a
+  end
+
+  # The learner, when the coach has had a lesson, a weekly lesson or a class place with them.
+  def self.student_of(coach_profile, learner_id)
+    learner = Learner.find_by(id: learner_id.to_s)
+    learner if learner && coaches_of(learner).include?(coach_profile)
+  end
+
+  # Who hears about a holiday a coach sets for a learner (Joshua, 9 Dec 2026): the learner's own
+  # login, or every parent of a child (Lisa and Tom), in one fixed order. As for Children.of, a
+  # parent is one linked to the child or one who pays for the child's lessons.
+  def self.told(learner)
+    ids = if learner.user_id then [ learner.user_id ]
+    else
+      GuardianLink.where(learner_id: learner.id).pluck(:parent_id) | CoachStudent.where(learner_id: learner.id).pluck(:payer_id) |
+        Lesson.where(learner_id: learner.id).distinct.pluck(:payer_id) | RecurringSeries.where(learner_id: learner.id).distinct.pluck(:payer_id)
+    end
+    User.where(id: ids.compact).order(:id).to_a
   end
 
   # Every coach the learner has a lesson, a weekly lesson or a class place with, in one fixed order.

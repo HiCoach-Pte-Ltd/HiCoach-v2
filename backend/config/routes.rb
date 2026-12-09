@@ -108,6 +108,10 @@ Rails.application.routes.draw do
           get :preview, on: :collection
           get :change_preview, on: :member
         end
+        resources :student_holidays, only: %i[index create update destroy], format: false do
+          get :preview, on: :collection
+          get :change_preview, on: :member
+        end
         resources :series, only: [], format: false do
           member do
             post :accept
