@@ -18,9 +18,12 @@
 #   keeps the hold placed when it was asked for (Requests::Book), until it is answered, lapses or
 #   is taken back.
 #
-# When Airwallex can't be reached, a release is left for the next run.
+# When Airwallex can't be reached, a release is left for the next run. A run that finishes is
+# recorded (JobRun), so the admin panel can warn staff when the check has stopped.
 class CardHoldsJob < ApplicationJob
   queue_as :default
+
+  RUN_NAME = "card_holds".freeze
 
   # A lesson link's hold is placed just before it confirms; one still unconfirmed after this long
   # was left behind.
@@ -33,6 +36,7 @@ class CardHoldsJob < ApplicationJob
     renew(now)
     place(now)
     release(now)
+    JobRun.finished!(RUN_NAME, at: Time.current)
   end
 
   private

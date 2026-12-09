@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -166,7 +167,7 @@ class _StepRow extends StatelessWidget {
         ),
       ),
       child: Icon(
-        done ? Icons.check : _icon(step.key),
+        done ? Symbols.check_rounded : _icon(step.key),
         size: 16,
         color: done
             ? c.emerald800
@@ -229,7 +230,7 @@ class _StepRow extends StatelessWidget {
             ),
             ?state,
             if (route != null && !done)
-              Icon(Icons.chevron_right, size: 20, color: c.grey),
+              Icon(Symbols.chevron_right_rounded, size: 20, color: c.grey),
           ],
         ),
       ),
@@ -253,11 +254,11 @@ class _StepRow extends StatelessWidget {
   }
 
   static IconData _icon(String key) => switch (key) {
-    'sport' => Icons.sports_tennis,
-    'photo_video' => Icons.photo_camera_outlined,
-    'rate' => Icons.sell_outlined,
-    'hours' => Icons.schedule,
-    'invite' => Icons.person_add_alt,
-    _ => Icons.person_outline,
+    'sport' => Symbols.sports_tennis_rounded,
+    'photo_video' => Symbols.photo_camera_rounded,
+    'rate' => Symbols.sell_rounded,
+    'hours' => Symbols.schedule_rounded,
+    'invite' => Symbols.person_add_rounded,
+    _ => Symbols.person_rounded,
   };
 }

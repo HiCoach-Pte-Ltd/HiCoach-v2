@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -132,7 +133,7 @@ class _Header extends StatelessWidget {
               onPressed: () => context.canPop()
                   ? context.pop()
                   : context.go(Routes.schedule),
-              icon: Icon(Icons.chevron_left, color: c.ink),
+              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
             ),
           ),
           Expanded(
@@ -233,10 +234,10 @@ class _Body extends ConsumerWidget {
         card.startsAt.isAfter(now);
 
     final banner = sent
-        ? (Icons.send_outlined, 'Request sent to $student')
+        ? (Symbols.send_rounded, 'Request sent to $student')
         : accepted
         ? (
-            Icons.check_circle_outline,
+            Symbols.check_circle_rounded,
             "$student accepted. ${_firstName(card.learnerName)}'s lesson has "
                 'moved.',
           )
@@ -330,7 +331,7 @@ class _Body extends ConsumerWidget {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   onPressed: () => showEditDetails(context, details),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  icon: const Icon(Symbols.edit_rounded, size: 18),
                   label: const Text('Edit details'),
                 ),
               ),
@@ -342,13 +343,13 @@ class _Body extends ConsumerWidget {
 
   HcLessonAction _action(BuildContext context, LessonAction a, String student) {
     final (icon, label) = switch (a) {
-      LessonAction.reschedule => (Icons.edit_calendar_outlined, 'Reschedule'),
-      LessonAction.message => (Icons.chat_bubble_outline, 'Message'),
-      LessonAction.reportWeather => (Icons.cloud_outlined, 'Report weather'),
-      LessonAction.cancel => (Icons.cancel_outlined, 'Cancel'),
-      LessonAction.waive => (Icons.undo, 'Give credit back'),
-      LessonAction.skipWeek => (Icons.event_busy_outlined, 'Skip a week'),
-      LessonAction.studentHoliday => (Icons.beach_access_outlined, 'Holiday'),
+      LessonAction.reschedule => (Symbols.edit_calendar_rounded, 'Reschedule'),
+      LessonAction.message => (Symbols.chat_bubble_rounded, 'Message'),
+      LessonAction.reportWeather => (Symbols.cloud_rounded, 'Report weather'),
+      LessonAction.cancel => (Symbols.cancel_rounded, 'Cancel'),
+      LessonAction.waive => (Symbols.undo_rounded, 'Give credit back'),
+      LessonAction.skipWeek => (Symbols.event_busy_rounded, 'Skip a week'),
+      LessonAction.studentHoliday => (Symbols.beach_access_rounded, 'Holiday'),
     };
     return HcLessonAction(
       icon: icon,
@@ -609,7 +610,7 @@ class _Proposal extends StatelessWidget {
                     children: [
                       ExcludeSemantics(
                         child: Icon(
-                          Icons.edit_calendar_outlined,
+                          Symbols.edit_calendar_rounded,
                           size: 20,
                           color: byCoach ? c.emerald700 : c.amberDeep,
                         ),
@@ -849,7 +850,7 @@ class _Facts extends StatelessWidget {
     return HcList(
       children: [
         HcListRow(
-          icon: Icons.calendar_today_outlined,
+          icon: Symbols.calendar_today_rounded,
           caption: waiting ? 'Booked time' : 'When',
           title: _range(card.startsAt, card.endsAt),
           sub: moved,
@@ -862,38 +863,38 @@ class _Facts extends StatelessWidget {
         ),
         if (place != null)
           HcListRow(
-            icon: Icons.place_outlined,
+            icon: Symbols.location_on_rounded,
             caption: 'Place',
             title: place,
             sub: placeLines.isEmpty ? null : placeLines.join(' · '),
           ),
         if (place != null && onOpenMap != null)
           HcListRow(
-            icon: Icons.map_outlined,
+            icon: Symbols.map_rounded,
             title: 'Open in Google Maps',
             onTap: onOpenMap,
           ),
         if (rain?.line case final line?)
           HcListRow(
-            icon: Icons.water_drop_outlined,
+            icon: Symbols.water_drop_rounded,
             caption: 'Rain forecast',
             title: line,
           ),
         if (rainCheck != null)
           HcListRow(
-            icon: Icons.umbrella_outlined,
+            icon: Symbols.umbrella_rounded,
             caption: 'Rain check',
             title: rainCheck.line,
           ),
         if (rainCheck?.ask case final ask?)
           HcListRow(
-            icon: Icons.chat_bubble_outline,
+            icon: Symbols.chat_bubble_rounded,
             title: ask.label,
             onTap: onAskAboutRain,
           ),
         if (cancellation != null)
           HcListRow(
-            icon: Icons.cancel_outlined,
+            icon: Symbols.cancel_rounded,
             caption: 'Cancelled',
             title: _cancelledLine(cancellation),
             sub: cancellation.note != null
@@ -905,27 +906,27 @@ class _Facts extends StatelessWidget {
           ),
         if (weather != null)
           HcListRow(
-            icon: Icons.cloud_outlined,
+            icon: Symbols.cloud_rounded,
             caption: 'Weather',
             title: weather.line,
           ),
         if (payment != null)
           HcListRow(
-            icon: Icons.account_balance_wallet_outlined,
+            icon: Symbols.account_balance_wallet_rounded,
             caption: 'Price and payment',
             title: payment,
             sub: details.payment?.sub,
           ),
         if (details.surcharge case final surcharge?)
           HcListRow(
-            icon: Icons.directions_car_outlined,
+            icon: Symbols.directions_car_rounded,
             caption: 'Distance charge',
             title: surcharge.line,
             sub: surcharge.note,
           ),
         if (waived != null)
           HcListRow(
-            icon: Icons.undo,
+            icon: Symbols.undo_rounded,
             caption: 'Credit given back',
             title: waived,
             // No label for it comes from the API: "Change" while it is allowed.
@@ -960,7 +961,7 @@ class _WhatChanged extends StatelessWidget {
         HcList(
           children: [
             for (final line in lines)
-              HcListRow(icon: Icons.repeat, title: line),
+              HcListRow(icon: Symbols.repeat_rounded, title: line),
           ],
         ),
       ],
@@ -979,7 +980,7 @@ class _Notes extends StatelessWidget {
     final rows = <Widget>[
       if (notes.private != null)
         _NoteRow(
-          icon: Icons.lock_outline,
+          icon: Symbols.lock_rounded,
           who: notes.privateFrom == null
               ? 'Your private note'
               : 'Your previous note',
@@ -990,7 +991,7 @@ class _Notes extends StatelessWidget {
         ),
       if (notes.forStudent != null)
         _NoteRow(
-          icon: Icons.chat_bubble_outline_rounded,
+          icon: Symbols.chat_bubble_rounded,
           who: notes.forStudentFrom == null
               ? 'Note for $student'
               : 'Previous note for $student',
@@ -1001,7 +1002,7 @@ class _Notes extends StatelessWidget {
         ),
       if (notes.fromStudent != null)
         _NoteRow(
-          icon: Icons.chat_bubble_outline,
+          icon: Symbols.chat_bubble_rounded,
           who: "$student's note",
           who2: 'From $student',
           text: notes.fromStudent!,
@@ -1113,7 +1114,11 @@ class _LinkWaiting extends StatelessWidget {
           Row(
             spacing: HiCoachShape.space8,
             children: [
-              Icon(Icons.schedule_send_outlined, size: 20, color: c.emerald800),
+              Icon(
+                Symbols.schedule_send_rounded,
+                size: 20,
+                color: c.emerald800,
+              ),
               Expanded(
                 child: Text(
                   link.waitingLine,
@@ -1129,7 +1134,7 @@ class _LinkWaiting extends StatelessWidget {
           const SizedBox(height: HiCoachShape.space4),
           OutlinedButton.icon(
             onPressed: onShare,
-            icon: const Icon(Icons.ios_share, size: 18),
+            icon: const Icon(Symbols.ios_share_rounded, size: 18),
             label: const Text('Share the link again'),
           ),
         ],

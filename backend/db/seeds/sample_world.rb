@@ -48,6 +48,18 @@ module SampleWorld
   CREDIT_MINUTES = 60
   CREDIT_BOUGHT_AT = "2026-11-28 10:00"
 
+  # What to search Google Maps for to place each sample place on the map. The two tennis centres are
+  # real places; a condo court is placed at its area, so its forecast is for the right part of
+  # Singapore. The words shown stay as they are.
+  PLACE_SEARCHES = {
+    "Kallang Tennis Centre" => "Kallang Tennis Centre",
+    "Farrer Park Tennis Centre" => "Farrer Park Tennis Centre",
+    "Condo court, East Coast" => "East Coast Park",
+    "Condo court, Novena" => "Novena",
+    "Condo court, Bukit Timah" => "Bukit Timah",
+    "Condo court, Tiong Bahru" => "Tiong Bahru"
+  }.freeze
+
   def self.load!(anchor_saturday:, coach_password: nil)
     raise "The sample world is development data and must never be loaded in production." unless allowed_here?
 
@@ -57,6 +69,34 @@ module SampleWorld
     ActiveRecord::Base.transaction do
       clear!
       Loader.new(weeks: (anchor - DESIGN_SATURDAY).to_i / 7, coach_password: coach_password).run
+    end
+    # Outside the transaction: it asks Google.
+    link_places!
+  end
+
+  # Gives the sample coach's lessons and weekly lessons the Google Maps place their words name, so
+  # the chance of rain and the rain check show on them as on a lesson made today (spec, "Weather on
+  # the lesson card": only a place picked from Google Maps has a map position). Only while place
+  # search works; a place Google doesn't find stays typed. Charges already set are left as they are.
+  # Running it again links only what isn't linked yet. Returns how many places were linked.
+  def self.link_places!(now: Time.current)
+    return 0 unless Places.working?
+
+    coach = CoachProfile.joins(:user).find_by(users: { email: COACH_EMAIL })
+    return 0 unless coach
+
+    PLACE_SEARCHES.count do |words, search|
+      unlinked = [ Lesson, RecurringSeries ].map { _1.where(coach_profile: coach, location_name: words, place_id: nil) }
+      next false unless unlinked.any?(&:exists?)
+
+      suggestion = Places.suggest(search).first
+      next false unless suggestion
+
+      place = Places.pick(suggestion.google_place_id, now: now)
+      unlinked.each { _1.update_all(place_id: place.id, updated_at: now) }
+      true
+    rescue Places::Unavailable, Places::NotFound
+      false
     end
   end
 

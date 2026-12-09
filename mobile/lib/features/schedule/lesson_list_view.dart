@@ -73,18 +73,13 @@ class LessonListView extends StatelessWidget {
         if (lessons.isEmpty)
           if (kind == LessonListKind.completed)
             HcEmptyStateCard(
-              icon: Icons.done_all,
               title: 'Lessons you teach show here',
               text: 'Each one keeps its notes and payment.',
               actionLabel: 'Send a lesson link',
               onAction: () => context.go(Routes.lessonLinkFrom(1)),
             )
           else
-            const HcEmptyStateCard(
-              icon: Icons.cancel_outlined,
-              title: 'No cancellations.',
-              text: '',
-            )
+            const HcEmptyStateCard(title: 'No cancellations.', text: '')
         else
           ...children,
         if (lessons.any((l) => l.rain != null)) const RainCredit(),

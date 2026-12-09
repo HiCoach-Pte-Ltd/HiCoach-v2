@@ -1,0 +1,178 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/calendar/calendar_controller.dart';
+import 'package:material_ui/material_ui.dart' show Size, ValueKey;
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+
+/// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
+final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
+
+const _main = 'daniel.reyes@gmail.example';
+const _family = 'family@group.calendar.example';
+
+Map<String, dynamic> _calendar({
+  bool available = true,
+  bool connected = true,
+  bool accessLost = false,
+}) {
+  final json = readExample('coach_calendar')! as Map<String, dynamic>;
+  json['available'] = available;
+  json['connected'] = connected;
+  json['access_lost'] = accessLost;
+  if (!connected) {
+    json['google_account'] = null;
+    json['calendars'] = <Object?>[];
+  }
+  return json;
+}
+
+/// A signed-in coach; the calendar screen answers [calendar], and changes
+/// answer with [after].
+TestApp _app(
+  Map<String, dynamic> calendar, {
+  Map<String, dynamic>? after,
+  List<Uri>? opened,
+}) => TestApp(
+  token: 'tok',
+  now: _saturdayMorning,
+  overrides: [
+    openGoogleProvider.overrideWithValue((uri) async {
+      opened?.add(uri);
+      return true;
+    }),
+  ],
+  reply: (o) => switch ((o.method, o.path)) {
+    (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+    ('GET', '/api/v1/coach/home') => jsonReply(200, readExample('coach_home')),
+    ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+      'requests': <Object?>[],
+    }),
+    ('GET', '/api/v1/coach/settings') => jsonReply(
+      200,
+      readExample('coach_settings'),
+    ),
+    ('GET', '/api/v1/coach/calendar') => jsonReply(200, calendar),
+    ('POST', '/api/v1/coach/calendar/connect') => jsonReply(200, {
+      'url': 'https://accounts.google.com/o/oauth2/v2/auth?state=s',
+    }),
+    ('PATCH', '/api/v1/coach/calendar') ||
+    ('DELETE', '/api/v1/coach/calendar') => jsonReply(200, after ?? calendar),
+    _ => errorReply(404, 'not_found'),
+  },
+);
+
+Future<void> _open(WidgetTester t, TestApp app, [String query = '']) async {
+  await app.pump(t);
+  app.container.read(routerProvider).go('${Routes.settingsCalendar}$query');
+  await t.pumpAndSettle();
+}
+
+void testPhone(String name, Future<void> Function(WidgetTester t) body) {
+  testWidgets(name, (t) async {
+    t.view.physicalSize = const Size(390, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await body(t);
+  });
+}
+
+void main() {
+  testPhone('Settings has a Google Calendar row that opens the screen', (
+    t,
+  ) async {
+    final app = _app(_calendar(connected: false));
+    await app.pump(t);
+    await t.tap(find.byKey(const ValueKey('home-profile')));
+    await t.pumpAndSettle();
+
+    expect(find.text('Busy times block lesson times'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('settings-calendar')));
+    await t.pumpAndSettle();
+    expect(find.text('Google Calendar'), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar-connect')), findsOneWidget);
+  });
+
+  testPhone('Settings leaves the row out while Google Calendar is off', (
+    t,
+  ) async {
+    final app = _app(_calendar(available: false, connected: false));
+    await app.pump(t);
+    await t.tap(find.byKey(const ValueKey('home-profile')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-calendar')), findsNothing);
+  });
+
+  testPhone('Connect asks the server for Google\'s page and opens it', (
+    t,
+  ) async {
+    final opened = <Uri>[];
+    final app = _app(_calendar(connected: false), opened: opened);
+    await _open(t, app);
+
+    await t.tap(find.byKey(const ValueKey('calendar-connect')));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('POST', '/api/v1/coach/calendar/connect'),
+      hasLength(1),
+    );
+    expect(opened.single.host, 'accounts.google.com');
+  });
+
+  testPhone('back from Google, the screen says what happened', (t) async {
+    final app = _app(_calendar(connected: false));
+    await _open(t, app, '?calendar=not_allowed');
+    expect(
+      find.text(
+        'HiCoach needs every box ticked on Google’s page. Connect again and '
+        'leave them all ticked.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('connected: the account, and ticking a calendar makes it block '
+      'lesson times', (t) async {
+    final after = _calendar();
+    (after['calendars'] as List<dynamic>).cast<Map<String, dynamic>>().forEach(
+      (c) => c['blocks'] = true,
+    );
+    final app = _app(_calendar(), after: after);
+    await _open(t, app, '?calendar=connected');
+
+    expect(find.text('Google Calendar connected.'), findsOneWidget);
+    expect(find.text('Connected as $_main'), findsOneWidget);
+    expect(find.text('Your main calendar'), findsOneWidget);
+
+    await t.tap(find.byKey(const ValueKey('calendar-$_family')));
+    await t.pumpAndSettle();
+    final sent =
+        app.requestsTo('PATCH', '/api/v1/coach/calendar').single.data
+            as Map<String, dynamic>;
+    expect(sent['blocking_ids'], [_main, _family]);
+  });
+
+  testPhone('Disconnect asks first, then disconnects', (t) async {
+    final app = _app(_calendar(), after: _calendar(connected: false));
+    await _open(t, app);
+
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
+    await t.pumpAndSettle();
+    expect(find.text('Disconnect Google Calendar?'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect-sure')));
+    await t.pumpAndSettle();
+
+    expect(app.requestsTo('DELETE', '/api/v1/coach/calendar'), hasLength(1));
+    expect(find.byKey(const ValueKey('calendar-connect')), findsOneWidget);
+  });
+
+  testPhone('when Google stopped HiCoach\'s access, the coach is asked to '
+      'connect again', (t) async {
+    final app = _app(_calendar(accessLost: true));
+    await _open(t, app);
+    expect(find.byKey(const ValueKey('calendar-access-lost')), findsOneWidget);
+    expect(find.text('Connect again'), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar-$_main')), findsNothing);
+  });
+}

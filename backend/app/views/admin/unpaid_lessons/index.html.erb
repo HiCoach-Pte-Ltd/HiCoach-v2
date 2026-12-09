@@ -2,22 +2,49 @@
 <h1 class="admin-title">Unpaid lessons</h1>
 <p class="admin-hint">Lessons that went ahead but whose card payment didn't go through. The student can't book again
   until it is paid, and the coach is paid once the money arrives. The student pays on their "Your card" page.</p>
+<p class="admin-hint">If they pay HiCoach another way (PayNow, say) or pay the coach in cash, mark it here. If they
+  don't pay, HiCoach can pay the coach itself: the student still owes, and what they pay later is HiCoach's.
+  <% unless @approver %>Only staff named to approve payouts can do these.<% end %></p>
 
 <% if @owing.empty? %>
   <p class="admin-hint">Nothing is owed.</p>
 <% else %>
   <table class="admin-table">
-    <thead><tr><th>Lesson</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th></tr></thead>
+    <thead><tr><th>Lesson</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th><th></th></tr></thead>
     <tbody>
       <% @owing.each do |charge| %>
+        <% coach = charge.lesson.coach_profile.user.name %>
+        <% owed = Copy.money(charge.amount_cents) %>
+        <% earning = Copy.money(Fees.coach_receives_cents(charge.amount_cents)) %>
         <tr>
           <td><%= sg_time(charge.lesson.starts_at) %></td>
           <td><%= charge.payer.name %><br><%= charge.payer.email %></td>
           <td><%= charge.lesson.learner.name %></td>
-          <td><%= charge.lesson.coach_profile.user.name %></td>
-          <td><%= Copy.money(charge.amount_cents) %></td>
+          <td>
+            <%= coach %>
+            <% if charge.covered? %><br>Paid by HiCoach (<%= earning %>): <%= charge.covered_by&.name %>, <%= sg_time(charge.covered_at) %><% end %>
+          </td>
+          <td><%= owed %></td>
           <td><%= charge.reason.tr("_", " ") %></td>
           <td><%= sg_time(charge.created_at) %></td>
+          <td class="admin-actions">
+            <% if @approver %>
+              <%= button_to "Paid to HiCoach", paid_admin_unpaid_lesson_path(charge), params: { to: "hicoach" }, class: "admin-link-button",
+                            form_class: "admin-row-form",
+                            form: { onsubmit: "return confirm('Mark #{j charge.payer.name}\'s #{owed} as paid to HiCoach? " \
+                                              "#{charge.covered? ? "#{j coach} was paid already." : "#{j coach} is paid #{earning} as usual."}')" } %>
+              <% unless charge.covered? %>
+                <%= button_to "Paid the coach directly", paid_admin_unpaid_lesson_path(charge), params: { to: "coach" }, class: "admin-link-button",
+                              form_class: "admin-row-form",
+                              form: { onsubmit: "return confirm('Mark #{j charge.payer.name}\'s #{owed} as paid to #{j coach} in person? " \
+                                                "HiCoach pays #{j coach} nothing for it and takes no fee.')" } %>
+                <%= button_to "HiCoach pays the coach", cover_admin_unpaid_lesson_path(charge), class: "admin-link-button",
+                              form_class: "admin-row-form",
+                              form: { onsubmit: "return confirm('Pay #{j coach} #{earning} from HiCoach for this lesson? " \
+                                                "#{j charge.payer.name} still owes #{owed}.')" } %>
+              <% end %>
+            <% end %>
+          </td>
         </tr>
       <% end %>
     </tbody>
@@ -27,7 +54,7 @@
 <% if @paid.any? %>
   <h2 class="admin-subtitle">Paid since</h2>
   <table class="admin-table admin-table-quiet">
-    <thead><tr><th>Lesson</th><th>Paid by</th><th>Coach</th><th>Amount</th><th>Paid</th></tr></thead>
+    <thead><tr><th>Lesson</th><th>Paid by</th><th>Coach</th><th>Amount</th><th>Paid</th><th>How</th></tr></thead>
     <tbody>
       <% @paid.each do |charge| %>
         <tr>
@@ -36,6 +63,14 @@
           <td><%= charge.lesson.coach_profile.user.name %></td>
           <td><%= Copy.money(charge.amount_cents) %></td>
           <td><%= sg_time(charge.paid_at) %></td>
+          <td>
+            <%= case charge.paid_to
+                when "hicoach" then "To HiCoach, marked by #{charge.marked_paid_by&.name}"
+                when "coach" then "To the coach in person, marked by #{charge.marked_paid_by&.name}"
+                else "By card"
+                end %>
+            <% if charge.covered? %><br>HiCoach paid the coach first<% end %>
+          </td>
         </tr>
       <% end %>
     </tbody>

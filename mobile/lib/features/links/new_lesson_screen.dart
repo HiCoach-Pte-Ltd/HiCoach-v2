@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -486,7 +487,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           children: [
             FilledButton.icon(
               onPressed: _sending || refusal != null ? null : _send,
-              icon: const Icon(Icons.send_outlined, size: 18),
+              icon: const Icon(Symbols.send_rounded, size: 18),
               label: Text(
                 _sending
                     ? 'Sending…'
@@ -576,7 +577,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             onChanged: _onQuery,
             decoration: const InputDecoration(
               hintText: 'Search your students',
-              prefixIcon: Icon(Icons.search),
+              prefixIcon: Icon(Symbols.search_rounded),
             ),
           ),
         if (students.isLoading)
@@ -606,7 +607,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               ? 'No account yet. They add their name when they open the link.'
               : 'They add the name when they confirm.',
           selected: false,
-          icon: Icons.person_add_alt,
+          icon: Symbols.person_add_rounded,
           onTap: () => setState(() {
             _newStudent = true;
             _error = null;
@@ -623,7 +624,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       LinkFieldButton(
         label: 'Date',
         value: SgFormat.day(_date),
-        icon: Icons.calendar_today_outlined,
+        icon: Symbols.calendar_today_rounded,
         onTap: _pickDate,
       ),
       Row(
@@ -831,7 +832,7 @@ class _Header extends StatelessWidget {
             child: IconButton(
               tooltip: 'Back',
               onPressed: onBack,
-              icon: Icon(Icons.chevron_left, color: c.ink),
+              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
             ),
           ),
           Expanded(
@@ -855,7 +856,7 @@ class _ChoiceTile extends StatelessWidget {
     required this.selected,
     this.onTap,
     this.trailing,
-    this.icon = Icons.person_outline,
+    this.icon = Symbols.person_rounded,
   });
 
   final String title;

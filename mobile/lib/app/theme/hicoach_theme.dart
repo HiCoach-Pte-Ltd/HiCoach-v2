@@ -1,7 +1,15 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'hicoach_colors.dart';
 import 'hicoach_text.dart';
+
+/// shortcut: the icon package also ships its Outlined and Sharp fonts, which
+/// the app doesn't use, and a build keeps a font that no icon uses whole
+/// (about 19 MB, all downloaded when the web app starts). One icon from each
+/// lets the build cut them down to a few KB. Drop this if the package ever
+/// ships its styles separately.
+const unusedSymbolStylesKeptSmall = [Symbols.circle, Symbols.circle_sharp];
 
 /// Shape and spacing tokens (docs/brand.md).
 abstract final class HiCoachShape {
@@ -78,6 +86,15 @@ ThemeData buildHiCoachTheme() {
     fontFamily: HiCoachText.body,
     textTheme: textTheme,
     extensions: const [HiCoachColors.brand],
+    // Material Symbols Rounded, outlined (docs/brand.md, icons): weight 360
+    // reads like the brand's 1.8px line. The colour is Flutter's own default.
+    iconTheme: IconThemeData(
+      color: kDefaultIconDarkColor,
+      fill: 0,
+      weight: 360,
+      grade: 0,
+      opticalSize: 24,
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: c.paper,
       foregroundColor: c.ink,

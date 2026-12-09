@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -99,7 +100,11 @@ class HcSlotChip extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     spacing: 2,
                     children: [
-                      Icon(Icons.check, size: 12, color: c.emerald800),
+                      Icon(
+                        Symbols.check_rounded,
+                        size: 12,
+                        color: c.emerald800,
+                      ),
                       Text(
                         'Chosen',
                         style: HiCoachText.caption.copyWith(

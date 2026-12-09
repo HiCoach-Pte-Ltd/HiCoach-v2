@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -47,7 +48,7 @@ class HcEmptyStateCard extends StatelessWidget {
               children: [
                 Flexible(child: Text(actionLabel!)),
                 const SizedBox(width: HiCoachShape.space4),
-                const Icon(Icons.chevron_right, size: 20),
+                const Icon(Symbols.chevron_right_rounded, size: 20),
               ],
             ),
           )

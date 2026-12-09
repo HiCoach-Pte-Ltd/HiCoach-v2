@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -139,11 +140,14 @@ class _WhoIsAwayScreenState extends ConsumerState<WhoIsAwayScreen> {
                   HcList(
                     children: [
                       HcListRow(
-                        icon: Icons.beach_access_outlined,
+                        icon: Symbols.beach_access_rounded,
                         title: 'Me',
                         sub:
                             'Your hours are blocked and your lessons cancelled',
-                        trailing: Icon(Icons.chevron_right, color: c.grey),
+                        trailing: Icon(
+                          Symbols.chevron_right_rounded,
+                          color: c.grey,
+                        ),
                         onTap: () => context.push(Routes.holiday),
                       ),
                     ],
@@ -209,7 +213,10 @@ class _Students extends ConsumerWidget {
                     lead: HcAvatar(name: s.learnerName, photoUrl: null),
                     title: s.learnerName,
                     sub: s.forChild ? 'Booked by ${s.name}' : null,
-                    trailing: Icon(Icons.chevron_right, color: c.grey),
+                    trailing: Icon(
+                      Symbols.chevron_right_rounded,
+                      color: c.grey,
+                    ),
                     onTap: () => onPick(s),
                   ),
               ],
@@ -232,7 +239,7 @@ class _SetHolidays extends ConsumerWidget {
         children: [
           for (final h in list)
             HcListRow(
-              icon: Icons.beach_access_outlined,
+              icon: Symbols.beach_access_rounded,
               title: h.learnerName,
               sub: h.dates,
               onTap: () => _showHolidayActions(context, ref, h),
@@ -633,7 +640,11 @@ class _Review extends ConsumerWidget {
             spacing: HiCoachShape.space8,
             children: [
               ExcludeSemantics(
-                child: Icon(Icons.notifications_none, size: 20, color: c.grey),
+                child: Icon(
+                  Symbols.notifications_rounded,
+                  size: 20,
+                  color: c.grey,
+                ),
               ),
               Expanded(child: Text(told, style: small)),
             ],
@@ -691,7 +702,7 @@ class StudentHolidayDoneScreen extends ConsumerWidget {
                         ),
                         child: ExcludeSemantics(
                           child: Icon(
-                            Icons.check,
+                            Symbols.check_rounded,
                             size: 28,
                             color: c.emerald700,
                           ),

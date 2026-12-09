@@ -48,6 +48,10 @@ Rails.application.routes.draw do
         resource :wallet, only: :show, format: false
         resources :withdrawals, only: :create, format: false
         resource :bank_account, only: %i[show update], format: false
+        # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.
+        resource :calendar, only: %i[show update destroy], format: false do
+          post :connect
+        end
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false do
           post :snooze, on: :collection
@@ -172,7 +176,12 @@ Rails.application.routes.draw do
           post :keep
         end
       end
-      resources :unpaid_lessons, only: :index
+      resources :unpaid_lessons, only: :index do
+        member do
+          post :cover
+          post :paid
+        end
+      end
       resources :disputes, only: :index
     end
   end
@@ -182,6 +191,8 @@ Rails.application.routes.draw do
 
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
+    # Where Google sends a coach back after connecting their calendar; they go on to the coach app.
+    get "calendar/google/return", to: "google_calendars#finish"
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
     post "l/:code/place", to: "lesson_links#place"

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/holiday/holiday_preview.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -601,7 +602,7 @@ void main() {
     expect(
       t
           .widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.chevron_left),
+            find.widgetWithIcon(IconButton, Symbols.chevron_left_rounded),
           )
           .onPressed,
       isNull,

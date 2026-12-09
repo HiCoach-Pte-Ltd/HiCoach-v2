@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -117,7 +118,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
                       IconButton(
                         tooltip: 'Back',
                         onPressed: () => Navigator.of(context).pop(),
-                        icon: Icon(Icons.chevron_left, color: c.ink),
+                        icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
                       ),
                     ],
                   ),

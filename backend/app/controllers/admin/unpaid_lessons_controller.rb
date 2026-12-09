@@ -1,14 +1,49 @@
 module Admin
   # Lessons that went ahead and aren't paid for (spec, "A lesson that is still unpaid", decided
   # 9 Dec 2026): how HiCoach's staff are told. The Unpaid link in the bar shows how many are owed.
+  # Staff named to approve payouts can have HiCoach cover the coach, or mark a lesson paid outside
+  # the app (decided 9 Dec 2026); everyone else sees the page.
   class UnpaidLessonsController < BaseController
     PAID_SHOWN = 50
 
-    # GET /admin/unpaid_lessons
+    # GET /unpaid_lessons
     def index
-      charges = UnpaidCharge.includes(:payer, lesson: [ :learner, { coach_profile: :user } ])
+      charges = UnpaidCharge.includes(:payer, :covered_by, :marked_paid_by, lesson: [ :learner, { coach_profile: :user } ])
       @owing = charges.owing.order(:created_at)
       @paid = charges.where.not(paid_at: nil).order(paid_at: :desc).limit(PAID_SHOWN)
+      @approver = StaffMember.approves_payouts?(current_staff)
+    end
+
+    # POST /unpaid_lessons/:id/cover
+    def cover
+      act do
+        Payments::Unpaid.cover(charge, by: current_staff, now: Time.current)
+        "HiCoach has paid #{coach_name} #{Copy.money(Fees.coach_receives_cents(charge.amount_cents))} for the lesson. "           "#{charge.payer.name} still owes #{Copy.money(charge.amount_cents)}."
+      end
+    end
+
+    # POST /unpaid_lessons/:id/paid {to: hicoach | coach}
+    def paid
+      to = params[:to].to_s
+      raise ActionController::BadRequest, "paid to #{to}" unless UnpaidCharge::PAID_TO.include?(to)
+
+      act do
+        Payments::Unpaid.mark_paid(charge, to: to, by: current_staff, now: Time.current)
+        "#{charge.payer.name}'s #{Copy.money(charge.amount_cents)} is marked as paid #{to == 'coach' ? "to #{coach_name}" : 'to HiCoach'}."
+      end
+    end
+
+    private
+
+    def charge = @charge ||= UnpaidCharge.includes(:payer, lesson: { coach_profile: :user }).find(params[:id])
+    def coach_name = charge.lesson.coach_profile.user.name
+
+    def act
+      redirect_to admin_unpaid_lessons_path, notice: yield
+    rescue Refused => e
+      redirect_to admin_unpaid_lessons_path, alert: e.message
+    rescue Payments::Unavailable
+      redirect_to admin_unpaid_lessons_path, alert: "Airwallex can't be reached just now, so it isn't marked yet. Try again in a few minutes."
     end
   end
 end

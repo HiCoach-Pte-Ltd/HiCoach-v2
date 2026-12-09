@@ -1,5 +1,6 @@
 import 'dart:ui' show PathMetric;
 
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -10,22 +11,25 @@ import '../models/lesson_card.dart';
 /// The chips of the StatusChip component. The wording is fixed so coaches
 /// learn it (design/system/project/components/StatusChip/README.md).
 enum StatusChipKind {
-  requested('Requested', Icons.inbox_outlined),
-  confirmed('Confirmed', Icons.check_circle_outline),
-  waitingForConfirmation('Waiting for confirmation', Icons.hourglass_empty),
+  requested('Requested', Symbols.inbox_rounded),
+  confirmed('Confirmed', Symbols.check_circle_rounded),
+  waitingForConfirmation(
+    'Waiting for confirmation',
+    Symbols.hourglass_empty_rounded,
+  ),
 
   /// The student asked to move the lesson: the coach has to answer, so it is
   /// amber (docs/brand.md, "Amber").
-  rescheduleRequested('Reschedule requested', Icons.edit_calendar_outlined),
+  rescheduleRequested('Reschedule requested', Symbols.edit_calendar_rounded),
 
   /// The coach asked to move the lesson: it waits for the student.
-  rescheduleSent('Reschedule requested', Icons.edit_calendar_outlined),
-  cancelled('Cancelled', Icons.cancel_outlined),
-  cancelledLate('Cancelled late', Icons.schedule),
-  completed('Completed', Icons.done_all),
+  rescheduleSent('Reschedule requested', Symbols.edit_calendar_rounded),
+  cancelled('Cancelled', Symbols.cancel_rounded),
+  cancelledLate('Cancelled late', Symbols.schedule_rounded),
+  completed('Completed', Symbols.done_all_rounded),
 
   /// Not in the design system yet; looks like Cancelled.
-  declined('Declined', Icons.block);
+  declined('Declined', Symbols.block_rounded);
 
   const StatusChipKind(this.label, this.icon);
   final String label;

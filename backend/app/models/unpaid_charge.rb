@@ -8,18 +8,29 @@
 # - paid_at: empty while it is owed. Until then the payer can't book (LessonLinks::Confirm), staff
 #   see it in the admin panel, and the coach has no earning for the lesson; paying records the
 #   earning (Payments::Unpaid).
+# - covered_at, covered_by: a staff member had HiCoach pay the coach while the payer still owes
+#   (decided 9 Dec 2026). The coach's earning is recorded then, and not again when the payer pays.
+# - paid_to, marked_paid_by: paid outside the app, as a staff member marked it: "hicoach" (for
+#   example by PayNow; the coach earns as usual) or "coach" (cash to the coach; no earning). Empty
+#   when it was paid by card.
 class UnpaidCharge < ApplicationRecord
+  PAID_TO = %w[hicoach coach].freeze
+
   belongs_to :lesson
   belongs_to :payer, class_name: "User"
+  belongs_to :covered_by, class_name: "User", optional: true
+  belongs_to :marked_paid_by, class_name: "User", optional: true
 
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validates :reason, presence: true
+  validates :paid_to, inclusion: { in: PAID_TO }, allow_nil: true
 
   scope :owing, -> { where(paid_at: nil) }
 
   def self.owing_by?(user) = !user.nil? && owing.exists?(payer_id: user.id)
 
   def paid? = paid_at.present?
+  def covered? = covered_at.present?
 
   # "Your bank wanted to approve the payment" or "Your card was declined", for the payer.
   def why = reason == "needs_approval" ? "your bank wanted to approve the payment" : "your card was declined"

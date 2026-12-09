@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -95,7 +96,7 @@ class HcSideMenu extends StatelessWidget {
                 FilledButton.icon(
                   key: const ValueKey('side-menu-new-lesson'),
                   onPressed: onNewLesson,
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const Icon(Symbols.add_rounded, size: 18),
                   label: const Text('New lesson'),
                   style: FilledButton.styleFrom(
                     shape: const StadiumBorder(),
@@ -108,7 +109,7 @@ class HcSideMenu extends StatelessWidget {
                 OutlinedButton.icon(
                   key: const ValueKey('side-menu-invite'),
                   onPressed: onInvite,
-                  icon: const Icon(Icons.person_add_alt_outlined, size: 18),
+                  icon: const Icon(Symbols.person_add_rounded, size: 18),
                   label: const Text('Invite'),
                   style: OutlinedButton.styleFrom(
                     shape: const StadiumBorder(),
@@ -128,7 +129,7 @@ class HcSideMenu extends StatelessWidget {
                   _Item(
                     key: const ValueKey('side-menu-settings'),
                     label: 'Profile and settings',
-                    icon: Icons.account_circle_outlined,
+                    icon: Symbols.account_circle_rounded,
                     selected: settingsSelected,
                     badge: 0,
                     badgeNoun: '',

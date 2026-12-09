@@ -9,8 +9,10 @@ module Payments
   # - The coach's earning is recorded when the money arrives, not before (Payments::Charge).
   #
   # It is paid from "Your card": by Pay now, or by adding another card, which pays it at once. The
-  # card is never tried again on its own.
+  # card is never tried again on its own. From the admin panel (decided 9 Dec 2026), staff named to
+  # approve payouts can have HiCoach cover the coach, or mark it paid outside the app.
   module Unpaid
+    APPROVERS_ONLY = "Only staff named to approve payouts can do this: it changes what a coach is paid.".freeze
     # Records that the lesson's charge didn't go through; payment is the CardPayment that failed.
     # Returns the UnpaidCharge, or nil when there is nothing to owe. Safe to call again.
     def self.record(lesson, payment, now:)
@@ -40,6 +42,47 @@ module Payments
       charge.update!(paid_at: now) if payment&.status == "charged" || lesson.card_payments.exists?(status: "charged")
       charge
     end
+
+    # HiCoach pays the coach their usual earning now (its hold check failed, not the coach); the
+    # payer still owes, and what they pay later is HiCoach's. Raises Admin::Refused.
+    def self.cover(charge, by:, now:)
+      approver!(by)
+      charge.with_lock do
+        raise Admin::Refused, "That lesson is paid already." if charge.paid?
+        raise Admin::Refused, "HiCoach has covered that lesson already." if charge.covered?
+
+        charge.update!(covered_at: now, covered_by: by)
+        Charge.earn(charge.lesson, charge.amount_cents, now: now)
+      end
+      charge
+    end
+
+    # Paid outside the app, to: "hicoach" (the coach earns as usual, unless HiCoach covered them
+    # already) or "coach" (cash to the coach: no earning). A hold or bank approval still open for
+    # the lesson is let go first, so the card isn't charged as well. Raises Admin::Refused, or
+    # Unavailable when Airwallex can't be reached to let it go.
+    def self.mark_paid(charge, to:, by:, now:)
+      approver!(by)
+      raise ArgumentError, "paid to #{to.inspect}" unless UnpaidCharge::PAID_TO.include?(to)
+
+      lesson = charge.lesson
+      lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: now).call }
+      charge.with_lock do
+        raise Admin::Refused, "That lesson is paid already." if charge.paid? || lesson.card_payments.exists?(status: "charged")
+        if to == "coach" && charge.covered?
+          raise Admin::Refused, "HiCoach has paid the coach for this lesson already, so the money is HiCoach's: "                                 "ask the coach to pass it on, then mark it paid to HiCoach."
+        end
+
+        charge.update!(paid_at: now, paid_to: to, marked_paid_by: by)
+        Charge.earn(lesson, charge.amount_cents, now: now) if to == "hicoach" && !charge.covered?
+      end
+      charge
+    end
+
+    def self.approver!(staff)
+      raise Admin::Refused, APPROVERS_ONLY unless StaffMember.approves_payouts?(staff)
+    end
+    private_class_method :approver!
 
     def self.tell(charge)
       lesson = charge.lesson

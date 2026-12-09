@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -51,6 +51,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_160000) do
     t.text "access_token"
     t.text "refresh_token"
     t.datetime "token_expires_at"
+    t.jsonb "calendars", default: [], null: false
+    t.jsonb "blocking_ids", default: [], null: false
+    t.datetime "busy_read_at"
+    t.datetime "access_lost_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id", "google_account"], name: "index_calendar_connections_on_user_id_and_google_account", unique: true
@@ -421,6 +425,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_160000) do
     t.datetime "updated_at", null: false
     t.index ["coach_profile_id"], name: "index_invited_students_on_coach_profile_id"
     t.index ["created_at"], name: "index_invited_students_on_created_at"
+  end
+
+  create_table "job_runs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.datetime "finished_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_job_runs_on_name", unique: true
   end
 
   create_table "learners", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -857,7 +869,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_160000) do
     t.datetime "paid_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "covered_at"
+    t.uuid "covered_by_id"
+    t.string "paid_to"
+    t.uuid "marked_paid_by_id"
+    t.index ["covered_by_id"], name: "index_unpaid_charges_on_covered_by_id"
     t.index ["lesson_id"], name: "index_unpaid_charges_on_lesson_id", unique: true
+    t.index ["marked_paid_by_id"], name: "index_unpaid_charges_on_marked_paid_by_id"
     t.index ["payer_id"], name: "index_unpaid_charges_on_payer_id"
   end
 
@@ -1063,6 +1081,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_160000) do
   add_foreign_key "student_holidays", "learners"
   add_foreign_key "student_holidays", "users", column: "set_by_id"
   add_foreign_key "unpaid_charges", "lessons"
+  add_foreign_key "unpaid_charges", "users", column: "covered_by_id"
+  add_foreign_key "unpaid_charges", "users", column: "marked_paid_by_id"
   add_foreign_key "unpaid_charges", "users", column: "payer_id"
   add_foreign_key "weather_reports", "lessons"
   add_foreign_key "weather_reports", "users", column: "reported_by_id"

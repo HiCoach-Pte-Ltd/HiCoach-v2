@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -50,26 +51,23 @@ class HcPackageProgress extends StatelessWidget {
             ),
           _Line(
             icon: credit.finishes
-                ? Icons.flag_outlined
-                : Icons.confirmation_number_outlined,
+                ? Symbols.flag_rounded
+                : Symbols.confirmation_number_rounded,
             text: credit.line,
             color: c.ink,
             strong: credit.finishes,
           ),
           if (credit.walletLine case final wallet?)
             _Line(
-              icon: Icons.account_balance_wallet_outlined,
+              icon: Symbols.account_balance_wallet_rounded,
               text: wallet,
               color: c.ink,
             ),
           if (credit.unlockLine case final unlock?)
-            _Line(icon: Icons.lock_open_outlined, text: unlock, color: c.grey),
-          if (offerLine != null)
-            _Line(
-              icon: Icons.lightbulb_outline,
-              text: offerLine,
-              color: c.grey,
-            ),
+            _Line(icon: Symbols.lock_open_rounded, text: unlock, color: c.grey),
+          // No icon: a light bulb added nothing to the words (Joshua, 9 Dec
+          // 2026).
+          if (offerLine != null) _Line(text: offerLine, color: c.grey),
           if (credit.offer != null && onOffer != null) ...[
             const SizedBox(height: HiCoachShape.space8),
             _OfferButton(onTap: onOffer!),
@@ -82,13 +80,14 @@ class HcPackageProgress extends StatelessWidget {
 
 class _Line extends StatelessWidget {
   const _Line({
-    required this.icon,
+    this.icon,
     required this.text,
     required this.color,
     this.strong = false,
   });
 
-  final IconData icon;
+  /// Null leaves the space, so the words line up with the lines above.
+  final IconData? icon;
   final String text;
   final Color color;
   final bool strong;
@@ -102,7 +101,9 @@ class _Line extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, size: 16, color: context.colors.grey),
+            child: icon == null
+                ? const SizedBox(width: 16)
+                : Icon(icon, size: 16, color: context.colors.grey),
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -150,7 +151,7 @@ class _OfferButton extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(Icons.send_outlined, size: 18, color: c.emerald700),
+              Icon(Symbols.send_rounded, size: 18, color: c.emerald700),
               const SizedBox(width: HiCoachShape.space8),
               Expanded(
                 child: Text(
