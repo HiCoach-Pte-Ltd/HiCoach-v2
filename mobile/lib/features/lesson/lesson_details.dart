@@ -28,7 +28,10 @@ enum LessonAction {
   reportWeather('report_weather'),
   cancel('cancel'),
   waive('waive'),
-  skipWeek('skip_week');
+  skipWeek('skip_week'),
+
+  /// A holiday for this student, for lessons with this coach.
+  studentHoliday('student_holiday');
 
   const LessonAction(this.wire);
   final String wire;
@@ -558,6 +561,7 @@ class LessonDetails {
     required this.link,
     required this.edit,
     required this.actions,
+    this.learner,
   });
 
   final LessonCard card;
@@ -598,6 +602,9 @@ class LessonDetails {
   final LessonEdit? edit;
   final List<LessonAction> actions;
 
+  /// Who the lesson is for; null from a backend that sends none.
+  final ({String id, String name})? learner;
+
   String? get paymentLine => payment?.line;
 
   factory LessonDetails.fromJson(Map<String, dynamic> json) {
@@ -619,7 +626,14 @@ class LessonDetails {
     final link = jsonOptMap(json, 'link');
     final edit = jsonOptMap(json, 'edit');
     final actions = jsonStrings(json, 'actions');
+    // Newer than the rest: a backend from before it sends none.
+    final learner = json.containsKey('learner')
+        ? jsonOptMap(json, 'learner')
+        : null;
     return LessonDetails(
+      learner: learner == null
+          ? null
+          : (id: jsonString(learner, 'id'), name: jsonString(learner, 'name')),
       card: LessonCard.fromJson(jsonMap(json, 'lesson')),
       place: LessonPlace.fromJson(jsonOptMap(json, 'place')),
       title: jsonString(json, 'title'),

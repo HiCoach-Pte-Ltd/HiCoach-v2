@@ -1330,6 +1330,7 @@ Details of a coach's holiday for one student (Recommended: Claude's choices, for
 - The switch shows only when a lesson would be charged. The parents' notification says which lessons were waived; there is no separate "waived" notification.
 - When Lisa or Tom changes or removes it, Daniel is told, as for any student holiday, even when nothing comes back. When Daniel changes or removes it, Lisa and Tom are told.
 - On Lisa's Holidays page it says "Set by Daniel, for lessons with Daniel only." and has "Change dates" and "Remove holiday".
+- In the coach's app (piece 5e), "Set a holiday" opens "Who is away?": "Me" (the coach's own holiday), then the coach's students to search by name. Below them, "Holidays you set for students" lists the ones that haven't ended; tapping one offers "Change dates" and "Remove holiday". A lesson's "Holiday" button opens the dates for that lesson's student. The review shows each lesson in the API's words, a late one in the warning colour, and the switch.
 
 ## Data migration
 

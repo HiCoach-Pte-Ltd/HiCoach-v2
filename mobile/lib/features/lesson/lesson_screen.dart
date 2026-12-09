@@ -29,6 +29,7 @@ import 'cancel_sheet.dart';
 import 'edit_details_sheet.dart';
 import '../links/share_link_sheet.dart';
 import 'reschedule_options.dart' show isoDate, sgWire;
+import '../student_holiday/student_holiday_controller.dart';
 import 'series_scope_sheet.dart';
 import 'skip_week_sheet.dart';
 import 'until_picker_sheet.dart';
@@ -248,7 +249,10 @@ class _Body extends ConsumerWidget {
           // A waiver (charged cancellation or weather) is on the screen
           // itself, and "Change" sits on its waived line. A taught lesson's
           // is a button here until something is given.
+          // Holiday needs to know the student, which an older backend
+          // doesn't send.
           if (a != LessonAction.cancel &&
+              !(a == LessonAction.studentHoliday && details.learner == null) &&
               !(a == LessonAction.waive &&
                   (waiver != null || details.refund?.waivedMinutes != null)))
             _action(context, a, student),
@@ -344,6 +348,7 @@ class _Body extends ConsumerWidget {
       LessonAction.cancel => (Icons.cancel_outlined, 'Cancel'),
       LessonAction.waive => (Icons.undo, 'Give credit back'),
       LessonAction.skipWeek => (Icons.event_busy_outlined, 'Skip a week'),
+      LessonAction.studentHoliday => (Icons.beach_access_outlined, 'Holiday'),
     };
     return HcLessonAction(
       icon: icon,
@@ -362,8 +367,20 @@ class _Body extends ConsumerWidget {
           Routes.chatFromLesson(details.card.id),
         ),
         LessonAction.waive => () => _changeWaiver(context, student),
+        LessonAction.studentHoliday => () => _studentHoliday(context),
       },
     );
+  }
+
+  /// A holiday for the lesson's student, for lessons with this coach: the
+  /// dates come first.
+  void _studentHoliday(BuildContext context) {
+    final learner = details.learner;
+    if (learner == null) return;
+    ProviderScope.containerOf(context)
+        .read(studentHolidayProvider.notifier)
+        .start(learnerId: learner.id, learnerName: learner.name);
+    context.push(Routes.studentHolidayDates);
   }
 
   /// What can be given back on this lesson: a charged cancellation's, a

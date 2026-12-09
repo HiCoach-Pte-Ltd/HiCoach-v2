@@ -117,7 +117,7 @@ class _HolidayDatesScreenState extends ConsumerState<HolidayDatesScreen> {
                       ],
                     ),
                     if (draft.from != null)
-                      _RangePill(from: draft.from!, to: draft.to),
+                      HolidayRangePill(from: draft.from!, to: draft.to),
                     DateRangeGrid(
                       month: month,
                       today: today,
@@ -168,9 +168,9 @@ class _HolidayDatesScreenState extends ConsumerState<HolidayDatesScreen> {
   }
 }
 
-/// The dates picked so far, ringed in Ink.
-class _RangePill extends StatelessWidget {
-  const _RangePill({required this.from, required this.to});
+/// The dates picked so far, ringed in Ink. Also on a student's holiday dates.
+class HolidayRangePill extends StatelessWidget {
+  const HolidayRangePill({super.key, required this.from, required this.to});
 
   final DateTime from;
   final DateTime? to;

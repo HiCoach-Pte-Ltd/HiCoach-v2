@@ -82,7 +82,7 @@ class WeekView extends StatelessWidget {
       Align(
         alignment: Alignment.centerLeft,
         child: TextButton(
-          onPressed: () => context.push(Routes.holiday),
+          onPressed: () => context.push(Routes.holidayWho),
           child: const Text('Set a holiday'),
         ),
       ),

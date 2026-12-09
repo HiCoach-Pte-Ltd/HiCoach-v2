@@ -117,7 +117,7 @@ void main() {
     );
   });
 
-  testPhone('Week view offers "Set a holiday", which opens the dates screen', (
+  testPhone('Week view offers "Set a holiday", which asks who is away', (
     t,
   ) async {
     final app = holidayApp();
@@ -129,6 +129,9 @@ void main() {
     await t.tap(find.text('Week'));
     await t.pumpAndSettle();
     await t.tap(find.text('Set a holiday'));
+    await t.pumpAndSettle();
+    expect(find.text('Who is away?'), findsOneWidget);
+    await t.tap(find.text('Me'));
     await t.pumpAndSettle();
     expect(find.text('Tap your first day away, then your last.'), findsOne);
     expect(find.text('December 2026'), findsOneWidget);

@@ -10,7 +10,8 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "Chloe's lesson, as the Lesson-details board" do
     d = details(:chloe_today)
     assert_equal [ "Chloe's backhand", "1 h of credit reserved from Lisa's package" ], [ d[:title], d.dig(:payment, :line) ]
-    assert_equal %w[reschedule message report_weather cancel skip_week], d[:actions]
+    assert_equal %w[reschedule message report_weather cancel skip_week student_holiday], d[:actions]
+    assert_equal({ id: learners(:chloe).id, name: "Chloe" }, d[:learner])
   end
 
   test "the payment says what the payer can still book with" do
