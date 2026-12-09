@@ -10,7 +10,7 @@ module Series
       assert_equal [ t("2027-01-04 19:00") ], made.map(&:starts_at)   # 28 days on is Sat 9 Jan
       l = made.first
       assert_equal [ "confirmed", "series", ravi, t("2027-01-04 20:00") ], [ l.status, l.created_via, l.recurring_series, l.ends_at ]
-      assert_equal [ 8000, 24, 60, "Condo court, Novena", learners(:ravi_nair), users(:ravi_nair), sports(:tennis) ],
+      assert_equal [ 8000, 24, 0, "Condo court, Novena", learners(:ravi_nair), users(:ravi_nair), sports(:tennis) ],
                    [ l.rate_cents, l.cancellation_window_hours, l.reserved_credit_minutes, l.location_name, l.learner, l.payer, l.sport ]
       assert_equal Date.new(2027, 1, 8), ravi.reload.lessons_created_until
     end

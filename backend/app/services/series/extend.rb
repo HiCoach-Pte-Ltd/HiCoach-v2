@@ -91,7 +91,7 @@ module Series
         court_booker: @series.court_booker, title: @series.title,
         status: "confirmed", created_via: "series", rate_cents: @series.rate_for(occurrence.starts_at),
         cancellation_window_hours: @series.cancellation_window_hours, cancellation_night_before_minute: @series.cancellation_night_before_minute,
-        weather_step_minutes: @series.weather_step_minutes, reserved_credit_minutes: @series.reserved_credit_minutes,
+        weather_step_minutes: @series.weather_step_minutes,
         # Each week is its own trip, at the distance charge the series was booked with.
         surcharge_cents: @series.surcharge_cents, surcharge_km: @series.surcharge_km,
         surcharge_tiers: @series.surcharge_tiers, surcharge_when_no_trip: @series.surcharge_when_no_trip

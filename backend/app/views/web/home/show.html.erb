@@ -56,7 +56,12 @@
             <% else %>
               <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= coach.name.first %></span>
             <% end %>
-            <span class="web-coach-name"><%= coach.name %></span>
+            <div>
+              <span class="web-coach-name"><%= coach.name %></span>
+              <% coach.credit_lines.each do |line| %>
+                <p class="web-hint"><%= line %></p>
+              <% end %>
+            </div>
           </div>
           <div class="web-coach-actions">
             <a class="web-button" href="<%= coach.booking_path %>">Book</a>

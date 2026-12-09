@@ -2,7 +2,9 @@
 # completed at its end time" and is charged then):
 #
 # - A confirmed lesson whose end time has passed is charged for the part credits don't cover
-#   (Payments::Charge) and becomes completed. With nothing to pay by card, or a payer who has never
+#   (Payments::Charge) and becomes completed. Credit the payer got since booking is used first
+#   (Credits::Settle; spec, 6: "the reserved credits, then credits the student bought after booking,
+#   then the card for the rest"). With nothing to pay by card, or a payer who has never
 #   saved a card, it just becomes completed. The money is already held, so this can't be declined;
 #   a lesson that got here with no hold (the holds check wasn't running) and is declined now is
 #   completed and recorded as unpaid (Payments::Unpaid, decided 9 Dec 2026): staff see it in the
@@ -29,6 +31,7 @@ class CardChargesJob < ApplicationJob
 
   def finish_lessons(now)
     Lesson.where(status: "confirmed", ends_at: ..now).find_each do |lesson|
+      Credits::Settle.new(lesson, now: now).call
       payment = Payments::Charge.new(lesson, now: now).call
       Lesson.transaction do
         lesson.update!(status: "completed")

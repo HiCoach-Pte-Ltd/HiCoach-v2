@@ -143,25 +143,24 @@ module LessonLinks
 
     def note_for_student = @lesson.coach_note_for_student.presence
 
-    # Shown under the confirm button. While payments are on, the part paid by card is held on the
-    # card 6 days before the lesson, or on confirming a nearer one (spec, "Charging and credits").
-    # The charge is taken from the hold at the lesson's end.
+    # Shown under the confirm button: the credit the signed-in person has with the coach pays first
+    # (spec, "Charging and credits", 2 and 3), then the card. While payments are on, the part paid by
+    # card is held on the card 6 days before the lesson, or on confirming a nearer one, and the
+    # charge is taken from the hold at the lesson's end.
     def payment_line
-      return "Payment comes in a later update: on this test site you confirm without paying." unless card_needed?
-
-      amount = Copy.money(Lessons::Payment.new(@lesson, now: @now).card_cents)
-      held = if Payments::PlaceHold.due?(@lesson, @now) then "#{amount} is held on your card when you confirm."
-      else "#{amount} is held on your card 6 days before the lesson."
-      end
-      test_site = " This test site only takes test cards." if Payments.gateway.env == "sandbox"
-      "#{held} It is charged when the lesson ends.#{test_site}"
+      [ credit_sentence, card_sentence ].compact.join(" ")
     end
 
     # While payments are on, a lesson with a part to pay by card needs a saved card to confirm.
-    def card_needed? = self.class.card_needed?(@lesson, @now)
+    def card_needed? = self.class.card_needed?(@lesson, @now, @user)
 
-    def self.card_needed?(lesson, now)
-      Payments.on? && Lessons::Payment.new(lesson, now: now).card_cents.positive?
+    # user: the login confirming, whose credit with the coach pays first. A weekly lesson needs the
+    # card whatever credit there is: the credit runs out and the lessons go on.
+    def self.card_needed?(lesson, now, user = nil)
+      return false unless Payments.on?
+      return Fees.charge_cents(lesson.price_cents).positive? if lesson.recurring_series_id
+
+      Lessons::Payment.new(lesson, now: now, confirming: user).card_cents.positive?
     end
 
     # The signed-in person's card, when it can still be charged.
@@ -202,6 +201,36 @@ module LessonLinks
     end
 
     private
+
+    def payment = @payment ||= Lessons::Payment.new(@lesson, now: @now, confirming: @user)
+
+    # "This lesson uses 1 h of your credit with Daniel."; nil with no credit to use.
+    def credit_sentence
+      minutes = payment.credit_minutes
+      return if minutes.zero?
+      return "Your credit with #{coach_first_name} is used first." if @link.recurring_series
+
+      "This lesson uses #{Copy.duration(minutes)} of your credit with #{coach_first_name}."
+    end
+
+    def card_sentence
+      cents = payment.card_cents
+      if cents.zero? && payment.credit_minutes.positive?
+        return unless Payments.on?
+        return "Nothing is charged to your card." unless @link.recurring_series
+
+        return "Lessons your credit doesn't cover are held on your card 6 days before they start and charged when they end.#{test_site}"
+      end
+      return "Payment comes in a later update: on this test site you confirm without paying." unless Payments.on? && cents.positive?
+
+      amount = Copy.money(cents)
+      held = if Payments::PlaceHold.due?(@lesson, @now, confirming: @user) then "#{amount} is held on your card when you confirm."
+      else "#{amount} is held on your card 6 days before the lesson."
+      end
+      "#{held} It is charged when the lesson ends.#{test_site}"
+    end
+
+    def test_site = (" This test site only takes test cards." if Payments.gateway.env == "sandbox")
 
     # The whole run of a series link whose series has an end date, from its first lesson; else nil.
     def ending

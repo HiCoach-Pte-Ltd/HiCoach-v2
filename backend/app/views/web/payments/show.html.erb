@@ -40,7 +40,7 @@
       <button type="button" class="web-button" id="pay-start" data-lesson="<%= lesson.id %>"
               data-return="<%= @return_to %>">Approve with your bank</button>
       <p class="web-hint web-center">Your card details go straight to Airwallex, the payment company HiCoach uses.
-        HiCoach never sees your card number.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
+        HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
         cards.<% end %></p>
       <p class="web-center web-card-back"><a href="<%= @return_to %>">Not now</a></p>
 

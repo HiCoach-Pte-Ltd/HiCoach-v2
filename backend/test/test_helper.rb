@@ -65,6 +65,13 @@ module ActiveSupport
                             expiry_month: 12, expiry_year: 2030 }.merge(attributes))
     end
 
+    # Credit a fixture user has with Daniel for tennis, as if bought in a package. Lessons booked for
+    # them afterwards reserve from it (Credits::Settle).
+    def give_credit(user, minutes, expires_on: Date.new(2030, 1, 1), **attributes)
+      CreditBatch.create!({ payer: user, coach_profile: coach_profiles(:daniel), sport: sports(:tennis), source: "package",
+                            minutes: minutes, added_at: t("2026-12-01 10:00"), expires_on: expires_on }.merge(attributes))
+    end
+
     # A confirmed one-off lesson with Daniel, for states the fixtures don't have (a 90-minute lesson,
     # a low rate, part paid with credits). The learner pays for themselves.
     def create_confirmed(learner:, starts_at:, ends_at:, rate_cents: 8000, reserved_credit_minutes: 0, **attributes)

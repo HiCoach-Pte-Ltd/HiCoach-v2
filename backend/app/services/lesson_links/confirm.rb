@@ -50,7 +50,7 @@ module LessonLinks
     # taken: confirming then closes the link.
     def hold_first
       lesson = @link.first_lesson
-      return unless Payments::PlaceHold.due?(lesson, @now)
+      return unless Payments::PlaceHold.due?(lesson, @now, confirming: @user)
 
       free = CoachLock.with(@coach) do
         @link.reload
@@ -84,7 +84,7 @@ module LessonLinks
       refuse("link_closed") unless Page.open?(@link, lesson, @now)
       refuse("link_other_account") unless Page.for_user?(@link, lesson, @user)
       refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
-      refuse("card_needed") if Page.card_needed?(lesson, @now) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+      refuse("card_needed") if Page.card_needed?(lesson, @now, @user) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
       read_inputs(lesson)
     end
 

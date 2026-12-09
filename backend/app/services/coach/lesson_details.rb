@@ -65,14 +65,25 @@ module Coach
 
     # While payments are on and part is paid by card, the line and the note under it say what has
     # really happened on the card (LessonCardMoney); otherwise the line is the projection.
+    # credit_left: what the payer can still book with, "Lisa has 2 h of tennis credit left, expires
+    # 31 Oct 2027", or nil with none.
     def payment
       @payment_hash ||= begin
         money = LessonCardMoney.new(@lesson, @payment, now: @now).call
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           line: LessonDetailLines.payment(@payment, state: money&.state || payment_state, card_cents: money&.cents),
           note: LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
-                                                              cents: money&.note_cents) }
+                                                              cents: money&.note_cents),
+          credit_left: credit_left }
       end
+    end
+
+    def credit_left
+      return unless @lesson.payer_id
+
+      balance = Credits.balance(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id,
+                                sport_id: @lesson.sport_id, now: @now)
+      Credits.line(balance, sport_name: @lesson.sport.name, now: @now, owner: @payment.payer_first_name)
     end
 
     def series

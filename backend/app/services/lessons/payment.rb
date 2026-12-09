@@ -1,21 +1,24 @@
 module Lessons
-  # How a lesson is paid: the credit reserved at booking (a snapshot on the lesson, in minutes, until
-  # the credits slice), then the card for the rest of the price. While payments are on, the hold is
-  # the real one (a CardPayment that is held); while they are off it is a projection from the 6-day
-  # rule (spec, "Charging and credits").
+  # How a lesson is paid: the credit reserved for it (lessons.reserved_credit_minutes, which
+  # Credits::Settle keeps equal to what the lesson takes from the payer's credit), then the card for
+  # the rest of the price. While payments are on, the hold is the real one (a CardPayment that is
+  # held); while they are off it is a projection from the 6-day rule (spec, "Charging and credits").
   class Payment
     HOLD_DAYS_BEFORE = 6
 
     attr_reader :lesson
 
-    def initialize(lesson, now:)
+    # confirming: the login about to confirm a lesson link. The link reserves credit when it is
+    # confirmed, so until then the credit that login has with the coach counts as what it would use.
+    def initialize(lesson, now:, confirming: nil)
       @lesson = lesson
       @now = now
+      @confirming = confirming
     end
 
     # Credit used for the lesson, in minutes (60 = 1 credit); never more than the lesson's length.
     def credit_minutes
-      [ lesson.reserved_credit_minutes, lesson.duration_minutes ].min
+      [ lesson.reserved_credit_minutes + credit_on_confirming, lesson.duration_minutes ].min
     end
 
     # What the card would be charged: the price of the minutes credits don't cover and the distance
@@ -52,6 +55,13 @@ module Lessons
     end
 
     private
+
+    def credit_on_confirming
+      return 0 unless @confirming && lesson.status == "waiting_for_student" && lesson.rate_cents.positive?
+
+      @credit_on_confirming ||= Credits.balance(payer_id: @confirming.id, coach_profile_id: lesson.coach_profile_id,
+                                                sport_id: lesson.sport_id, now: @now).minutes
+    end
 
     def lesson_part_cents = Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes)
 

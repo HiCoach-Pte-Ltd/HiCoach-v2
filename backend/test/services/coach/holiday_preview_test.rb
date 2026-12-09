@@ -14,6 +14,8 @@ module Coach
     def without_the_christmas_holiday
       coach_holidays(:daniel_christmas).destroy!
       SeriesWeek.delete_all
+      # Chloe's lessons are paid with Lisa's credit: an hour of it for the week Extend makes.
+      give_credit(users(:lisa), 60)
       RecurringSeries.where(status: "active").find_each { Series::Extend.new(_1, now: now).call }
     end
 

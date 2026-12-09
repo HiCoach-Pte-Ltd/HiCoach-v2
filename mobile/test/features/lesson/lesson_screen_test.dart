@@ -414,8 +414,47 @@ void main() {
     );
   });
 
+  testPhone('the payment row says the credit the payer has left', (t) async {
+    await pumpLesson(
+      t,
+      change: (j) => (j['payment'] as Map)['credit_left'] =
+          'Lisa has 2 h of tennis credit left, expires 30 Nov 2027',
+    );
+    expect(
+      find.text('Lisa has 2 h of tennis credit left, expires 30 Nov 2027'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('the card note and the credit left share the line under it', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      change: (j) => j['payment'] = {
+        'credit_minutes': 30,
+        'card_cents': 4000,
+        'line': "30 min of credit reserved, S\$40 held on Lisa's card",
+        'note': 'It is charged when the lesson ends.',
+        'credit_left': 'Lisa has 1 h of tennis credit left, expires 1 Oct',
+      },
+    );
+    expect(
+      find.text(
+        'It is charged when the lesson ends.\n'
+        'Lisa has 1 h of tennis credit left, expires 1 Oct',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testPhone('a payment from a backend without the note still shows', (t) async {
-    await pumpLesson(t, change: (j) => (j['payment'] as Map).remove('note'));
+    await pumpLesson(
+      t,
+      change: (j) => (j['payment'] as Map)
+        ..remove('note')
+        ..remove('credit_left'),
+    );
     expect(
       find.text("1 h of credit reserved from Lisa's package"),
       findsOneWidget,

@@ -852,7 +852,7 @@ class _Facts extends StatelessWidget {
             icon: Icons.account_balance_wallet_outlined,
             caption: 'Price and payment',
             title: payment,
-            sub: details.payment?.note,
+            sub: details.payment?.sub,
           ),
         if (details.surcharge case final surcharge?)
           HcListRow(
