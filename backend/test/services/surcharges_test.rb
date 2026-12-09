@@ -94,7 +94,7 @@ class SurchargesTest < ActiveSupport::TestCase
     assert_equal "No distance charge: pick where your trips start in Settings to add one.", line.()
     set_up_charges
     assert_equal "Pick the place to see its distance charge.", line.(place_id: nil)
-    assert_equal "No distance charge when the student chooses the place.", line.(place_chosen_by: "student")
+    assert_equal "Your distance charge is added if the place the student picks is far enough.", line.(place_chosen_by: "student")
     assert_equal "The distance couldn't be measured just now, so no distance charge is added. Try again in a minute to include it.", line.()
     with_trips do |google|
       google.default = 1_200

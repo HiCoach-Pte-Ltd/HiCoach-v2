@@ -97,12 +97,14 @@ module Coach
       { weekday: series.weekday } if series&.status == "active"
     end
 
-    # The proposed new time while a request is waiting for an answer.
+    # The proposed new time while a request is waiting for an answer, and who asked: a request from
+    # the student is the coach's to answer, so the app marks it as needing them.
     def reschedule
       request = @lesson.reschedule_requests.select { _1.status == "waiting" }.max_by(&:created_at)
       return unless request
 
-      { new_starts_at: self.class.iso(request.new_starts_at), new_ends_at: self.class.iso(request.new_ends_at) }
+      { new_starts_at: self.class.iso(request.new_starts_at), new_ends_at: self.class.iso(request.new_ends_at),
+        requested_by: request.requested_by_id == @lesson.coach_profile.user_id ? "coach" : "student" }
     end
   end
 end

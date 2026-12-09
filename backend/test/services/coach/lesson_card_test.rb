@@ -12,9 +12,16 @@ class Coach::LessonCardTest < ActiveSupport::TestCase
     assert_not Coach::LessonCard.call(lessons(:james_wong_cancelled))[:late_cancellation]
   end
 
-  test "a waiting reschedule request shows the proposed time" do
+  test "a waiting reschedule request shows the proposed time, and that the student asked" do
     card = Coach::LessonCard.call(lessons(:alex_next_sunday))
-    assert_equal({ new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00" }, card[:reschedule])
+    assert_equal({ new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00", requested_by: "student" },
+                 card[:reschedule])
+  end
+
+  test "a waiting reschedule request the coach sent says so" do
+    lesson = lessons(:alex_next_sunday)
+    reschedule_requests(:alex_moves_sunday).update!(requested_by: lesson.coach_profile.user)
+    assert_equal "coach", Coach::LessonCard.call(lesson.reload)[:reschedule][:requested_by]
   end
 
   test "a reschedule request that was answered is not shown" do

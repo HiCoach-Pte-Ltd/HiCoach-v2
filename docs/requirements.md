@@ -223,8 +223,8 @@ Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead o
 - Which distance: the driving distance of the route Google Maps suggests, one way, from where the coach's trips start to the lesson's place, without live traffic, so the same two places always give the same charge.
 - A tier is reached at its exact distance: 5.0 km reaches a 5 km tier and 4.9 km doesn't. Nothing is rounded.
 - What is kept: Google's terms allow its content to be stored only where they say so, and they don't say so for a distance (Routes API policies, read 9 Dec 2026). So a lesson keeps the charge and the distance that charge starts at ("5 km or more"), not Google's distance. Google's answer is remembered for 10 minutes only, so the New lesson form and the save that follows ask once.
-- Where it applies now: a lesson or weekly lesson the coach makes on New lesson with a place picked from the suggestions, and a lesson whose place the coach changes in "Edit details". A weekly lesson has the charge on every week, as each week is a trip.
-- Where it doesn't yet: a place the student chooses, on a lesson link or when booking from the coach's booking page, is typed, so it has no map position and no charge until those pages search for places too. Group classes have none. Lessons booked before this was built have none.
+- Where it applies now: a lesson or weekly lesson the coach makes on New lesson with a place picked from the suggestions, and a lesson whose place the coach changes in "Edit details". A weekly lesson has the charge on every week, as each week is a trip. Since 9 Dec 2026 it also applies to a place the student picks on a lesson link (see "A place the student chooses on a lesson link" below).
+- Where it doesn't yet: a place the student gives when booking from the coach's booking page is typed, so it has no map position and no charge until that page searches for places too. Group classes have none. Lessons booked before this was built have none.
 - No charge when there is nothing to measure: the coach has set no tiers, where their trips start isn't picked from the suggestions, or the place was only typed. Settings and the New lesson form say which.
 - When Google can't measure the distance: a new lesson is made with no distance charge, and the form says so before the link is sent ("Try again in a minute to include it"), just as a place can be typed while place search is down. A change of place on a lesson already made is refused until the distance can be measured, so a charge is never dropped or missed by accident.
 - The coach's choice for a lesson with no trip is fixed at booking, with the tiers.
@@ -232,7 +232,18 @@ Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead o
 - What the coach sees: the price on New lesson includes it, with a line saying so or saying why there is none; the lesson's screen has a "Distance charge" row; the money line on lesson cards and Home's booked money include it.
 - When the place changes: the charge is worked out again from the tiers the lesson was booked with, measured from where the coach's trips start at that moment. Whoever pays is told (recorded now, sent when notifications are built). A hold that no longer covers the lesson is replaced by the holds check that already runs every 5 minutes; a hold that is larger stays, and less is charged.
 - A lesson that credit covers in full still needs a card for the distance charge.
-- Still to do: place search on the student's lesson link and booking pages, so that a place the student chooses carries the charge.
+- A place the student chooses on a lesson link (built 9 Dec 2026; details settled while building, Recommended):
+  - While place search works, the link page has a search box where the typed place used to be. From the third letter Google's suggestions show under it, for Singapore only, with "Google Maps" under them. The student picks one; a place that is only typed isn't accepted, as decided on 8 Dec 2026.
+  - Picking saves the place on the lesson at once, before the student confirms, and works out the coach's distance charge for it with the tiers the link was made with. The page then shows the place with its address, the price with the charge, and under it the same sentence as for a place the coach picked. "Change" searches again, and the newest pick replaces the place and its charge.
+  - Nothing is confirmed, and nothing is held on a card, until the student confirms. The hold is then for the price with the charge.
+  - Before a place is picked, the page says when the coach charges: "Daniel adds a distance charge for a place 5 km or more away. You'll see the price before you confirm."
+  - New lesson tells the coach, for "Leave it to the student": "Your distance charge is added if the place the student picks is far enough."
+  - The student can add the optional "Court or meeting point" line (up to 60 characters).
+  - When Google can't measure the distance to the place picked, the place isn't taken and the page asks the student to pick it again in a minute. This is stricter than New lesson, where the coach can choose to send the link without the charge: a student should never be able to leave the coach's charge out.
+  - While place search isn't working, the student types the place as before, and it has no charge.
+  - The coach sees the place and its charge on the waiting lesson as soon as it is picked.
+  - A suggestion's name and Google's id for it travel together and signed, so a far place can't be sent under a near place's id. What the student types to search goes in the body of the request and is left out of the server's logs, because it can be a home address.
+- Still to do: place search on the coach's booking page, so that a place the student gives there carries the charge.
 
 ### Charging and credits (Decided)
 
@@ -359,6 +370,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - Requests waiting inside a new coach holiday are declined automatically when the holiday is set (no penalty point; the student is told). The holiday review screen names them. For a series request, only its lessons inside the holiday are skipped.
 - A one-off booking and a series request that want the same time compete like any two requests: accepting either declines the other whole, and both request cards say so beforehand.
 - A coach who cancels within 24 hours for weather or because the student asked gets no penalty point.
+- A reschedule request the coach has to answer (Decided, Joshua, 9 Dec 2026; the details are Recommended). Its "Reschedule requested" chip is amber, on Home, Schedule, Requests and the lesson, so it reads as something to act on; a request the coach sent keeps the quiet dashed Emerald chip, because it waits for the student. On the lesson, the box with the new time shows the booked time struck through above the time asked for, so it is clear which time replaces which, and the box is amber too when the coach must answer. The "Booked time" row under it stays as it is: the lesson is still booked for that time until the request is accepted.
 - Wording (Decided, Joshua, 9 Dec 2026): the choice for the rest of a series reads "This and all future lessons", not "later"; a weekly class says "This and all future classes" to match (Recommended).
 - A coach can cancel "This and all future lessons" of a series. It ends the series: every lesson from that one on is cancelled with the chosen reason, with a penalty point for each one less than 24 hours away (reason Other).
 - A weather cancellation gives back the lesson's length in credit (a 90-minute lesson gives 1 h 30 min of credit), not always 1 credit.

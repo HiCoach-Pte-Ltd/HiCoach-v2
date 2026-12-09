@@ -9,7 +9,9 @@ module LessonLinks
   # - Only the account the link is for may confirm: the payer the coach picked, or for a new student
   #   whoever claims it first. Claiming fills in the learner: the student's own name, or for a link
   #   marked for a child the child's name, with the account as the parent who pays.
-  # - A link that leaves the place to the student needs it now.
+  # - A link that leaves the place to the student needs it now. While place search works they pick
+  #   it on the page first (ChoosePlace), which sets its distance charge; a place only typed is
+  #   refused (place_pick). While it doesn't, the place is typed here and has no charge.
   # - The lesson is confirmed and every other request waiting for its time is declined
   #   (Requests::DeclineCompeting); a series link becomes an active series, as when a coach accepts a
   #   series request (Requests::AcceptSeries, from_link).
@@ -25,19 +27,24 @@ module LessonLinks
     Result = Data.define(:status, :skipped_dates, :ending)
 
     # birth_year: for a link marked for a child, the child's (Children.year); a new child needs it.
-    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil)
+    # location_detail: the optional "Court or meeting point" line for a place the student chooses.
+    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil)
       @link = link
       @user = user
       @now = now
       @learner_name = learner_name.to_s.strip.presence
       @birth_year = Children.year(birth_year, now)
       @location_name = location_name.to_s.strip.presence
+      @location_detail = location_detail.to_s.squish.presence
       @coach = link.coach_profile
     end
 
     # Result status :confirmed or :taken. Raises Requests::Refused (link_closed, link_other_account,
-    # payment_owed, card_needed, card_declined, card_needs_approval, card_hold_unavailable, link_name, link_place_needed, text_too_long).
+    # payment_owed, card_needed, card_declined, card_needs_approval, card_hold_unavailable, link_name,
+    # link_place_needed, place_pick, text_too_long).
     def call
+      # Asked once, before the coach's lock: finding out can mean asking Google.
+      @place_search = @link.place_chosen_by == "student" && Places.working?
       payment = hold_first
       confirm
     ensure
@@ -117,6 +124,10 @@ module LessonLinks
       end
       return unless @link.place_chosen_by == "student"
 
+      refuse("text_too_long") if @location_detail && @location_detail.length > Places::Choice::DETAIL_MAX
+      return if lesson.place_id # picked on the page, with its distance charge (ChoosePlace)
+
+      refuse("place_pick") if @place_search
       refuse("link_place_needed") if @location_name.nil?
       refuse("text_too_long") if @location_name.length > Form::PLACE_MAX
     end
@@ -142,20 +153,17 @@ module LessonLinks
       Result.new(status: :taken, skipped_dates: [], ending: nil)
     end
 
-    # The lessons and series the link covers.
-    def records
-      series = @link.recurring_series
-      series ? [ series, *series.lessons.where(status: "waiting_for_student") ] : [ @link.lesson ]
-    end
-
     def claim(lesson)
       changes = {}
-      changes[:location_name] = @location_name if @link.place_chosen_by == "student"
+      if @link.place_chosen_by == "student"
+        changes[:location_name] = @location_name if lesson.place_id.nil?
+        changes[:location_detail] = @location_detail
+      end
       if new_student?(lesson)
         changes[:payer] = @user
         changes[:learner] = claimed_learner(lesson.learner)
       end
-      records.each { _1.update!(changes) } if changes.any?
+      @link.waiting_records.each { _1.update!(changes) } if changes.any?
       @link.update!(claimed_by: @user, claimed_at: @now) unless @link.claimed_by_id
     end
 

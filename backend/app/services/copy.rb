@@ -99,6 +99,8 @@ module Copy
     "link_other_account" => "This link is for another HiCoach account.",
     "link_name" => "Type the name of the student the lesson is for.",
     "link_place_needed" => "Type where you'd like the lesson.",
+    "link_place_fixed" => "The place for this lesson is already set.",
+    "link_distance_unmeasured" => "The distance to that place couldn't be measured just now, so its price isn't known. Pick it again in a minute.",
     # Payments (slice 4)
     "nothing_to_withdraw" => "There is nothing to withdraw yet.",
     "bank_account_needed" => "Add your bank account before you withdraw.",
@@ -143,6 +145,7 @@ module Copy
     "distance_unmeasured" => "The distance to the new place couldn't be measured just now, so its distance charge isn't known. Try again in a minute.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
+    "places_sign_in" => "Sign in again to search for a place.",
     "price_applies_to" => "Pick who the new price is for.",
     "price_series" => "Pick the recurring classes the new price is for.",
     "not_planned" => "That rise has already started or been called off.",
@@ -289,7 +292,7 @@ module Copy
     when :no_tiers then "No distance charge."
     when :no_start then "No distance charge: pick where your trips start in Settings to add one."
     when :no_place
-      student_picks ? "No distance charge when the student chooses the place." : "Pick the place to see its distance charge."
+      student_picks ? "Your distance charge is added if the place the student picks is far enough." : "Pick the place to see its distance charge."
     when :no_route then "Google Maps finds no route to this place, so no distance charge is added."
     else "The distance couldn't be measured just now, so no distance charge is added. Try again in a minute to include it."
     end

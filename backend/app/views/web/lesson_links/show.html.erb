@@ -43,6 +43,9 @@
   <% end %>
 
   <% if state == :waiting %>
+    <% if current_user && !@page.owes? && (@page.place_search? || @page.picked_place) %>
+      <%= render "web/lesson_links/place" %>
+    <% end %>
     <% if current_user && @page.owes? %>
       <div class="web-form">
         <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you book another.</p>
@@ -57,7 +60,7 @@
         <p class="web-hint web-center">Lessons are paid by card. Nothing is taken when you add it.</p>
       </div>
     <% elsif current_user %>
-      <%= form_with url: "/l/#{@link.display_code}/confirm", method: :post, class: "web-form" do %>
+      <%= form_with url: "/l/#{@link.display_code}/confirm", method: :post, class: "web-form", id: "link-confirm" do %>
         <% if flash[:confirm_error] %>
           <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
         <% end %>
@@ -80,11 +83,18 @@
             </select>
           </label>
         <% end %>
-        <% if @page.needs_place? %>
+        <% if @page.types_place? %>
           <label class="web-field">
             <span class="web-label">Where would you like the lesson?</span>
             <input type="text" name="location_name" maxlength="120" required value="<%= flash[:location_name] %>"
                    placeholder="For example, Condo court, East Coast">
+          </label>
+        <% end %>
+        <% if @page.needs_place? %>
+          <label class="web-field">
+            <span class="web-label">Court or meeting point (optional)</span>
+            <input type="text" name="location_detail" maxlength="<%= Places::Choice::DETAIL_MAX %>" autocomplete="off"
+                   value="<%= flash[:location_detail] %>" placeholder="For example, Court 3, or the lobby of Block B">
           </label>
         <% end %>
         <% if @page.card_needed? && @page.card %>

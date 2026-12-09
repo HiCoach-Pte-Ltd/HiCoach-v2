@@ -13,7 +13,13 @@ enum StatusChipKind {
   requested('Requested', Icons.inbox_outlined),
   confirmed('Confirmed', Icons.check_circle_outline),
   waitingForConfirmation('Waiting for confirmation', Icons.hourglass_empty),
+
+  /// The student asked to move the lesson: the coach has to answer, so it is
+  /// amber (docs/brand.md, "Amber").
   rescheduleRequested('Reschedule requested', Icons.edit_calendar_outlined),
+
+  /// The coach asked to move the lesson: it waits for the student.
+  rescheduleSent('Reschedule requested', Icons.edit_calendar_outlined),
   cancelled('Cancelled', Icons.cancel_outlined),
   cancelledLate('Cancelled late', Icons.schedule),
   completed('Completed', Icons.done_all),
@@ -27,7 +33,10 @@ enum StatusChipKind {
 
   /// A waiting reschedule request shows on the card whatever the status.
   static StatusChipKind forLesson(LessonCard lesson) {
-    if (lesson.reschedule != null) return rescheduleRequested;
+    final reschedule = lesson.reschedule;
+    if (reschedule != null) {
+      return reschedule.byCoach ? rescheduleSent : rescheduleRequested;
+    }
     switch (lesson.status) {
       case LessonStatus.waitingForCoach:
         return requested;
@@ -75,6 +84,13 @@ class HcStatusChip extends StatelessWidget {
         c.grey,
       ),
       StatusChipKind.rescheduleRequested => (
+        c.amberSoft,
+        c.amberDeep,
+        c.amber,
+        false,
+        c.amberDeep,
+      ),
+      StatusChipKind.rescheduleSent => (
         c.emerald50,
         c.emerald800,
         c.emerald700,

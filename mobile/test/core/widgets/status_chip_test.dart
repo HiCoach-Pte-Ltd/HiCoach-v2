@@ -12,6 +12,7 @@ void main() {
     String status, {
     bool late = false,
     bool resched = false,
+    String? reschedBy,
   }) => {
     'id': 'x',
     'starts_at': '2026-12-12T09:00:00+08:00',
@@ -27,6 +28,7 @@ void main() {
         ? {
             'new_starts_at': '2026-12-13T07:00:00+08:00',
             'new_ends_at': '2026-12-13T08:00:00+08:00',
+            'requested_by': ?reschedBy,
           }
         : null,
   };
@@ -42,6 +44,17 @@ void main() {
     expect(label(j('cancelled', late: true)), 'Cancelled late');
     expect(label(j('declined')), 'Declined');
     expect(label(j('confirmed', resched: true)), 'Reschedule requested');
+  });
+
+  test('a reschedule the student asked for is the one to answer', () {
+    StatusChipKind kind(String? by) => StatusChipKind.forLesson(
+      LessonCard.fromJson(j('confirmed', resched: true, reschedBy: by)),
+    );
+    expect(kind('student'), StatusChipKind.rescheduleRequested);
+    expect(kind('coach'), StatusChipKind.rescheduleSent);
+    // A server that doesn't say who asked: shown as one to answer.
+    expect(kind(null), StatusChipKind.rescheduleRequested);
+    expect(StatusChipKind.rescheduleSent.label, 'Reschedule requested');
   });
 
   testWidgets('every kind renders its word and an icon', (t) async {
@@ -61,6 +74,8 @@ void main() {
         (StatusChipKind.completed, c.line, c.paper2),
         (StatusChipKind.requested, c.ink, c.ink),
         (StatusChipKind.cancelled, c.danger, c.paper),
+        // Amber: the coach has to answer it.
+        (StatusChipKind.rescheduleRequested, c.amber, c.amberSoft),
       ]) {
         await t.pumpWidget(wrap(HcStatusChip(kind: kind)));
         final d =

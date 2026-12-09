@@ -28,6 +28,9 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     required this.gold,
     required this.goldSoft,
     required this.danger,
+    required this.amberSoft,
+    required this.amber,
+    required this.amberDeep,
   });
 
   /// The brand palette, exactly as in docs/brand.md.
@@ -55,6 +58,9 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     gold: Color(0xFFC6A86A),
     goldSoft: Color(0xFFE7D9BB),
     danger: Color(0xFFB5443F),
+    amberSoft: Color(0xFFFFF1CC),
+    amber: Color(0xFFB86E00),
+    amberDeep: Color(0xFF6E3E00),
   );
 
   final Color emerald50, emerald100, emerald200, emerald300, emerald400;
@@ -83,6 +89,11 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
   final Color gold;
   final Color goldSoft;
   final Color danger;
+
+  /// "This needs your answer", and nothing else: the fill ([amberSoft]), the
+  /// border and icon ([amber]) and the text ([amberDeep]) of a chip or card
+  /// the coach has to act on.
+  final Color amberSoft, amber, amberDeep;
 
   @override
   HiCoachColors copyWith() => this;
