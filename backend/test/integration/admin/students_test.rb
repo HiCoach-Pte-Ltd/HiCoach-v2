@@ -1,0 +1,93 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# Students in the admin panel (spec, students piece, decided by Joshua on 9 Dec 2026): the list with
+# its three views and search, and one student's page.
+class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+
+  def lisa = users(:lisa)
+  def daniel = coach_profiles(:daniel)
+
+  # Lisa pays for Chloe's tennis with Daniel: 3 h of credit, a saved Visa, S$80 owed and a chat.
+  def lisa_with_everything
+    GuardianLink.create!(parent: lisa, learner: learners(:chloe))
+    GuardianLink.create!(parent: users(:marcus), learner: learners(:chloe))
+    CoachStudent.create!(coach_profile: daniel, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    CreditBatch.create!(payer: lisa, coach_profile: daniel, sport: sports(:tennis), source: "package", minutes: 180,
+                        added_at: t("2026-11-01 10:00"), expires_on: Date.new(2027, 1, 31))
+    give_card(lisa)
+    owed = create_confirmed(learner: :chloe, payer: lisa, status: "completed",
+                            starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: owed, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+    Conversation.create!(coach_profile: daniel, person: lisa, last_message_at: t("2026-12-11 18:00"))
+  end
+
+  test "signed out, the pages ask to sign in" do
+    get admin_students_path
+    assert_redirected_to admin_sign_in_path
+    get admin_student_path(lisa)
+    assert_redirected_to admin_sign_in_path
+  end
+
+  test "the list shows students only, with their children, coaches, credit and what they owe" do
+    lisa_with_everything
+    staff = sign_in_staff
+    travel_to(t("2026-12-12 12:00")) { get admin_students_path }
+    assert_response :ok
+    page = CGI.unescapeHTML(response.body)
+    assert_includes page, admin_student_path(lisa)
+    assert_includes page, "Chloe"
+    assert_includes page, "3 h of tennis with Daniel Reyes, expires Sun 31 Jan"
+    assert_includes page, "S$80"
+    assert_not_includes page, admin_student_path(users(:daniel))
+    assert_not_includes page, admin_student_path(staff)
+  end
+
+  test "the views and the search narrow the list" do
+    lisa_with_everything
+    sign_in_staff
+    travel_to(t("2026-12-12 12:00")) do
+      get admin_students_path(view: "credit")
+      assert_includes response.body, admin_student_path(lisa)
+      assert_not_includes response.body, admin_student_path(users(:priya))
+
+      get admin_students_path(view: "owes")
+      assert_includes response.body, admin_student_path(lisa)
+      assert_not_includes response.body, admin_student_path(users(:priya))
+
+      get admin_students_path(q: "9123 0006")
+      assert_includes response.body, admin_student_path(lisa)
+      assert_not_includes response.body, admin_student_path(users(:priya))
+
+      get admin_students_path(q: "PRIYA")
+      assert_includes response.body, admin_student_path(users(:priya))
+      assert_not_includes response.body, admin_student_path(lisa)
+
+      get admin_students_path(q: "nobody here")
+      assert_includes CGI.unescapeHTML(response.body), "No student matches “nobody here”."
+    end
+  end
+
+  test "a student's page shows their details, year, people, money, lessons and chats" do
+    lisa_with_everything
+    lisa.update_column(:last_seen_at, t("2026-12-11 21:00"))
+    sign_in_staff
+    travel_to(t("2026-12-12 12:00")) { get admin_student_path(lisa) }
+    assert_response :ok
+    page = CGI.unescapeHTML(response.body)
+    [ "Lisa Moh", "+6591230006", "Signs in with password", "Last seen", "This year so far", "Cancelled by them:",
+      "Also a parent:", "Marcus Tan", "Daniel Reyes", "3 h of tennis with Daniel Reyes", "Visa ending 4242", "In use",
+      "S$80 for the lesson on", "Upcoming lessons", "Past lessons", "S$80 owed", "With Daniel Reyes" ].each do |text|
+      assert_includes page, text
+    end
+    assert_includes page, admin_chat_path(Conversation.find_by!(person: lisa))
+    assert_not ChatOpening.exists?, "opening a student's page isn't logged"
+  end
+
+  test "a coach has no student page" do
+    sign_in_staff
+    get admin_student_path(users(:daniel))
+    assert_response :not_found
+  end
+end
