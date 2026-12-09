@@ -104,6 +104,13 @@ class SettingsScreen extends ConsumerWidget {
                         onTap: () => context.push(Routes.settingsNumber),
                       ),
                       HcListRow(
+                        key: const ValueKey('settings-bank-account'),
+                        icon: Symbols.account_balance_rounded,
+                        title: 'Bank account',
+                        sub: 'Where your withdrawals are paid',
+                        onTap: () => context.push(Routes.settingsBankAccount),
+                      ),
+                      HcListRow(
                         icon: Symbols.sports_tennis_rounded,
                         title: 'Sports',
                         sub: 'What you teach',

@@ -25,6 +25,7 @@ import '../features/lesson/series_scope_sheet.dart';
 import '../features/links/group_class_screen.dart';
 import '../features/links/invite_screen.dart';
 import '../features/links/new_lesson_screen.dart';
+import '../features/payments/bank_account_screen.dart';
 import '../features/payments/wallet_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/packages/package_form_screen.dart';
@@ -71,6 +72,9 @@ abstract final class Routes {
 
   /// Changing the WhatsApp number from Settings. Open it with `push`.
   static const settingsNumber = '/settings/whatsapp-number';
+
+  /// Where payouts go, from Settings or the Wallet tab. Open it with `push`.
+  static const settingsBankAccount = '/settings/bank-account';
 
   /// Settings' Google Calendar. Google sends the coach back here after its
   /// "allow HiCoach" page, with `?calendar=` saying what happened.
@@ -240,6 +244,10 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.settingsNumber,
         builder: (_, _) => const WhatsappNumberScreen(edit: true),
+      ),
+      GoRoute(
+        path: Routes.settingsBankAccount,
+        builder: (_, _) => const BankAccountScreen(),
       ),
       GoRoute(path: Routes.setup, builder: (_, _) => const SetupPathScreen()),
       GoRoute(
