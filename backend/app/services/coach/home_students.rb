@@ -25,37 +25,15 @@ module Coach
 
     private
 
-    # This calendar month's earnings (Singapore, after HiCoach's fee), added up for each student:
-    # the highest first, the same amount by name. Money from a lesson counts for the lesson's
-    # student; package money with no lesson (paid upfront, or for credit that expired unused) counts
-    # for the student the package was sent to.
+    # This calendar month's earnings (Singapore, after HiCoach's fee) for each student, as
+    # StudentEarnings counts them: the highest first, the same amount by name.
     def top_students
       month_start = @now.beginning_of_month
-      month = month_start...(month_start + 1.month)
-      totals = @coach.coach_earnings.where(earned_at: month).joins(:lesson).group("lessons.learner_id").sum(:amount_cents)
-      package_totals(month).each { |learner_id, cents| totals[learner_id] = totals.fetch(learner_id, 0) + cents }
+      totals = StudentEarnings.new(@coach).by_learner(earned_at: month_start...(month_start + 1.month))
       names = Learner.where(id: totals.keys).pluck(:id, :name).to_h
       totals.select { |_id, cents| cents.positive? }
             .sort_by { |id, cents| [ -cents, names[id], id ] }.first(TOP)
             .map { |id, cents| { name: names[id], earned_cents: cents } }
-    end
-
-    # { learner id => cents } of the month's package money that has no lesson. A package sent to a
-    # new student counts for the first student its buyer booked for with the coach; until they
-    # book, it is in nobody's total.
-    def package_totals(month)
-      by_purchase = @coach.coach_earnings.where(earned_at: month, lesson_id: nil).where.not(package_purchase_id: nil)
-                          .group(:package_purchase_id).sum(:amount_cents)
-      return {} if by_purchase.empty?
-
-      purchases = PackagePurchase.where(id: by_purchase.keys).includes(:package_link).to_a
-      # Listed latest first, so the earliest student of each payer is the one kept.
-      first_student = CoachStudent.where(coach_profile_id: @coach.id, payer_id: purchases.map(&:payer_id))
-                                  .order(joined_on: :desc, created_at: :desc, id: :desc).pluck(:payer_id, :learner_id).to_h
-      purchases.each_with_object(Hash.new(0)) do |purchase, totals|
-        learner_id = purchase.package_link&.learner_id || first_student[purchase.payer_id]
-        totals[learner_id] += by_purchase[purchase.id] if learner_id
-      end
     end
 
     def finishing_line
