@@ -63,6 +63,11 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
 - **The welcome ball rallies, then rests.** The tennis ball on the coach welcome screen plays its
   rally for about 5 seconds and then comes to rest, instead of looping for ever (this replaces the
   looping rally of 7 Dec 2026). It still holds still when motion is turned off.
+- **Boxes to type or pick in have a Grey edge** (audit 001 of the student pages, finding 1). A text
+  box, dropdown or time chip on a Paper card with a Line border measures 1.21:1, and 3:1 is the
+  least a control's edge needs. On the student pages their border is Grey (5.31:1 on Paper), and
+  example text inside a box is Grey too, not Grey 2 (3.04:1). Cards keep the Line border. The
+  coach app's boxes are checked when the app is audited.
 
 The skill's three dials, which say how bold a screen should be (Recommended, read from "The app's
 look" below; Joshua has not been asked): ENERGY 2 (balanced: one Ink band and large numbers, not
@@ -167,7 +172,7 @@ Support system text scaling; don't clamp text, let containers grow.
 | radiusMd | 13–14px | Buttons, inputs |
 | radiusLg | 18–22px | Cards, sheets |
 | radiusPill | 100px | Compact "Book" buttons, tags |
-| border | 1px line (light) / lineDark (dark) | All cards and inputs |
+| border | 1px line (light) / lineDark (dark) | All cards and inputs (on the student pages, inputs use Grey: see "Design rules") |
 | shadowCard | 0 14px 30px −20px rgba(0,0,0,.25) | Raised cards only |
 | space (proposed) | 4, 8, 12, 16, 20, 24, 32, 40 | Padding and gaps; 20px screen margins |
 | tapTarget (proposed) | 44–48px minimum | Every tappable element |
