@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import 'schedule_models.dart';
 
@@ -40,7 +41,13 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     final json = await ref
         .watch(apiClientProvider)
         .get('/api/v1/coach/requests');
-    return CoachRequest.listFromJson(json);
+    final requests = CoachRequest.listFromJson(json);
+    // Newer than the rest: a backend from before it sends none.
+    final snoozed = json.containsKey('snoozed_until')
+        ? jsonOptInstant(json, 'snoozed_until')
+        : null;
+    if (ref.mounted) ref.read(requestsSnoozeProvider.notifier).set(snoozed);
+    return requests;
   }
 
   /// Accepts or declines [request]. On success the list is replaced with the

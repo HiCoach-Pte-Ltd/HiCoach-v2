@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
+import '../../features/schedule/requests_alarm.dart';
 import '../auth/session_controller.dart';
 import '../layout/wide_layout.dart';
 import 'phone_frame.dart';
@@ -95,15 +96,22 @@ class _AppFrameState extends ConsumerState<AppFrame>
     final wide =
         MediaQuery.sizeOf(context).width >= wideLayoutMinWidth &&
         _hasMenu(uri.path);
+    final signedIn = _hasMenu(uri.path);
     if (!wide) {
       return HcLayout(
         wide: false,
-        child: PhoneFrame(enabled: widget.phoneFrame, child: widget.child),
+        child: RequestsAlarm(
+          active: signedIn,
+          child: PhoneFrame(enabled: widget.phoneFrame, child: widget.child),
+        ),
       );
     }
     return HcLayout(
       wide: true,
-      child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
+      child: RequestsAlarm(
+        active: signedIn,
+        child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
+      ),
     );
   }
 }

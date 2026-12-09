@@ -49,7 +49,9 @@ Rails.application.routes.draw do
         resources :withdrawals, only: :create, format: false
         resource :bank_account, only: %i[show update], format: false
         resource :schedule, only: :show, format: false
-        resources :requests, only: :index, format: false
+        resources :requests, only: :index, format: false do
+          post :snooze, on: :collection
+        end
         resources :students, only: :index, format: false
         resources :conversations, only: %i[index create show], format: false do
           collection do
