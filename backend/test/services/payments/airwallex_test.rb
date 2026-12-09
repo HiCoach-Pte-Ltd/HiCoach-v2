@@ -105,6 +105,16 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_not_includes error.message, "private detail"
   end
 
+  test "a refusal names the request field Airwallex faults, when it is a field's name" do
+    @replies.push(signed_in, reply(400, code: "validation_error", source: "payment_method.id", message: "must be provided"))
+    error = assert_raises(Payments::Unavailable) { @gateway.card_setup("cus_1") }
+    assert_equal "Airwallex answered 400 validation_error (payment_method.id)", error.message
+
+    @replies.push(reply(400, code: "validation_error", source: "a private detail"))
+    error = assert_raises(Payments::Unavailable) { @gateway.card_setup("cus_1") }
+    assert_equal "Airwallex answered 400 validation_error", error.message
+  end
+
   test "wrong keys and an unreadable answer are both unavailable" do
     @replies.push(reply(401, code: "credentials_invalid"))
     assert_raises(Payments::Unavailable) { @gateway.create_customer(users(:lisa)) }
