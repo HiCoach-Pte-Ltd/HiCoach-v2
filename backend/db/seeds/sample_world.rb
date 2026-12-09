@@ -85,6 +85,7 @@ module SampleWorld
     PenaltyPoint.where(coach_profile: coach).or(PenaltyPoint.where(lesson: lessons)).delete_all
     coach.update_all(requests_snoozed_until: nil)
     WeatherReport.where(lesson: lessons).or(WeatherReport.where(reported_by: users)).or(WeatherReport.where(waived_by: users)).delete_all
+    CreditRefund.where(lesson: lessons).or(CreditRefund.where(waived_by: users)).delete_all
     Notification.where(user: users).or(Notification.where(lesson: lessons)).or(Notification.where(recurring_series: series))
                 .or(Notification.where(coach_holiday: coach_holidays)).delete_all
     SeriesWeek.where(recurring_series: series).or(SeriesWeek.where(lesson: lessons)).or(SeriesWeek.where(coach_holiday: coach_holidays)).delete_all
