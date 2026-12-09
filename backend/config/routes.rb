@@ -200,6 +200,11 @@ Rails.application.routes.draw do
     post "account/children", to: "children#create"
     post "account/children/:id", to: "children#update"
     post "account/children/:id/remove", to: "children#remove"
+    # "Add another parent": the link a parent makes, and its own page.
+    post "account/children/:id/parent_link", to: "children#parent_link"
+    post "account/children/:id/parents/:parent_id/remove", to: "children#remove_parent"
+    get "parent/:code", to: "parent_links#show"
+    post "parent/:code/join", to: "parent_links#join"
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").
     get "home", to: "home#show", as: :student_home_page
     get "home/lessons/:id", to: "home#lesson", as: :student_lesson_page

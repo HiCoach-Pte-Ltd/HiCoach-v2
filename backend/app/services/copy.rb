@@ -120,6 +120,7 @@ module Copy
     "book_asked_already" => "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.",
     "book_card_needed" => "Add a card before you book.",
     "child_name" => "Type your child's name, up to 80 characters.",
+    "parent_remove" => "You can only remove a parent you added.",
     "book_card_declined" => "Your card was declined, so nothing is booked. Change your card, then book again.",
     "book_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then book.",
     "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
@@ -227,6 +228,9 @@ module Copy
   def self.age_this_year(birth_year, now)
     "#{now.in_time_zone('Asia/Singapore').year - birth_year} this year"
   end
+
+  # "Add another parent" (ParentLinks).
+  def self.parent_limit(name) = "#{name} already has #{ParentLinks::MAX_PARENTS} parents, the most a child can have."
 
   # A child's age for the coach: "9 this year" for a learner with a birth year, else nil (an adult,
   # or a child added before the birth year was asked).

@@ -1,7 +1,8 @@
 module Web
   # "Your children", hicoach.app/account/children (spec, "Parents and children", 9 Dec 2026): a
   # parent adds a child with a name and a birth year, changes them, and removes a child who has
-  # never had a lesson or class booked. Signed out, the page shows the sign-in buttons; someone
+  # never had a lesson or class booked. "Add another parent" makes a link to send (ParentLinks), and a
+  # parent who joined through it can be removed again. Signed out, the page shows the sign-in buttons; someone
   # else's child is "not found".
   class ChildrenController < BaseController
     PATH = ::Student::ChildrenPage::PATH
@@ -10,7 +11,7 @@ module Web
 
     before_action -> { ask_for_number(PATH) }
     before_action -> { redirect_to(PATH) unless current_user }, except: :index
-    before_action :find_child, only: %i[update remove]
+    before_action :find_child, only: %i[update remove parent_link remove_parent]
 
     # GET /account/children
     def index
@@ -44,6 +45,29 @@ module Web
     def remove
       ::Children.remove(current_user, @child)
       flash[:notice] = ::Student::ChildrenPage.removed_notice(@child)
+      redirect_to PATH
+    rescue Requests::Refused => e
+      flash[:child_error] = e.message
+      flash[:child_error_id] = @child.id
+      redirect_to PATH
+    end
+
+    # POST /account/children/:id/parent_link: "Add another parent" makes the link to send, which the
+    # page then shows.
+    def parent_link
+      ::ParentLinks.create(current_user, @child, now: Time.current)
+      redirect_to PATH
+    rescue Requests::Refused => e
+      flash[:child_error] = e.message
+      flash[:child_error_id] = @child.id
+      redirect_to PATH
+    end
+
+    # POST /account/children/:id/parents/:parent_id/remove: removes a parent who joined through the
+    # login's link.
+    def remove_parent
+      parent = ::ParentLinks.remove(current_user, @child, params[:parent_id])
+      flash[:notice] = ::Student::ChildrenPage.parent_removed_notice(parent, @child)
       redirect_to PATH
     rescue Requests::Refused => e
       flash[:child_error] = e.message
