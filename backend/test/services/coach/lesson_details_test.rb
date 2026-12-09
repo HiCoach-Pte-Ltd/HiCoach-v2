@@ -339,7 +339,8 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
 
   test "actions follow the lesson's state and the clock" do
     assert_equal %w[message report_weather skip_week], details(:chloe_today, at: t("2026-12-12 11:30"))[:actions]
-    assert_equal %w[message skip_week], details(:chloe_today, at: t("2026-12-12 12:00"))[:actions]
+    # At its end the lesson counts as taught: credit can be given back for it.
+    assert_equal %w[message waive skip_week], details(:chloe_today, at: t("2026-12-12 12:00"))[:actions]
     lessons(:priya_next_sunday).update!(status: "waiting_for_student")
     assert_equal %w[cancel], details(:priya_next_sunday)[:actions]
   end
