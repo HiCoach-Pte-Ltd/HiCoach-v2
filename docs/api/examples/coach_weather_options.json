@@ -4,6 +4,7 @@
     "starts_at": "2026-12-12T09:00:00+08:00",
     "ends_at": "2026-12-12T10:00:00+08:00",
     "learner_name": "Marcus Tan",
+    "learner_age": null,
     "payer_name": null,
     "location_name": "Farrer Park Tennis Centre",
     "private_note": "Bring the ball machine",

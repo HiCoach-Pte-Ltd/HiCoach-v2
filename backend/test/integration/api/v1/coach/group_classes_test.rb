@@ -143,7 +143,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
 
     at_sample_time { get "/api/v1/coach/group_classes/#{id}", headers: auth(:daniel) }
     body = response.parsed_body["group_class"]
-    assert_equal [ [ { "learner_name" => "Marcus Tan", "payer_name" => nil } ], true,
+    assert_equal [ [ { "learner_name" => "Marcus Tan", "learner_age" => nil, "payer_name" => nil } ], true,
                    [ { "scope" => "this_class", "label" => "Cancel this class",
                        "reasons" => [ { "reason" => "other", "label" => "Other", "penalty_line" => nil } ] } ],
                    "Its student is told, and nobody is charged.", nil ],

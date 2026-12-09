@@ -160,6 +160,7 @@ class LessonCard {
     required this.lateCancellation,
     required this.series,
     required this.reschedule,
+    this.learnerAge,
     this.privateNoteFrom,
     this.rain,
     this.money,
@@ -169,6 +170,10 @@ class LessonCard {
   final DateTime startsAt;
   final DateTime endsAt;
   final String learnerName;
+
+  /// The age a child reaches this year, "9 this year"; null for an adult, and
+  /// for a child whose birth year the parent hasn't given.
+  final String? learnerAge;
   final String? payerName;
   final String? locationName;
   final String? privateNote;
@@ -190,6 +195,10 @@ class LessonCard {
 
   Duration get duration => endsAt.difference(startsAt);
 
+  /// "Chloe, 9 this year" for a child whose age is known, else the name.
+  String get learnerLabel =>
+      learnerAge == null ? learnerName : '$learnerName, $learnerAge';
+
   /// "Chloe (Lisa Moh)" when someone else pays, else the learner's name.
   String get whoLabel =>
       payerName == null ? learnerName : '$learnerName ($payerName)';
@@ -205,6 +214,8 @@ class LessonCard {
       startsAt: _time(json, 'starts_at'),
       endsAt: _time(json, 'ends_at'),
       learnerName: _string(json, 'learner_name'),
+      // Read only when sent, so a response from before it existed still loads.
+      learnerAge: _optString(json, 'learner_age', required: false),
       payerName: _optString(json, 'payer_name'),
       locationName: _optString(json, 'location_name'),
       privateNote: _optString(json, 'private_note'),

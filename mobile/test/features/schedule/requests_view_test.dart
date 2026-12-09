@@ -241,6 +241,20 @@ void main() {
     );
   });
 
+  testPhone("a request for a child shows the child's age", (t) async {
+    final body = example('coach_requests');
+    (((body['requests'] as List).first as Map<String, dynamic>)['lesson']
+          as Map<String, dynamic>)
+      ..['learner_name'] = 'Chloe'
+      ..['learner_age'] = '9 this year'
+      ..['payer_name'] = 'Lisa Moh';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(find.text('Chloe, 9 this year'), findsOneWidget);
+    // Nobody else in the example is a child.
+    expect(find.textContaining('this year'), findsOneWidget);
+    expect(find.text('Sarah Koh'), findsOneWidget);
+  });
+
   testPhone("Decline on Alex Tan's reschedule posts to reschedule_requests", (
     t,
   ) async {
