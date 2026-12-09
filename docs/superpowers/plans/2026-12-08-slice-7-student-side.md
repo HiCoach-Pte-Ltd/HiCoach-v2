@@ -100,6 +100,22 @@ page"). Two pull requests:
   of a hold on a lesson still waiting for the coach after 15 minutes, so it holds once the coach
   accepts), and the student taking back a booking the coach hasn't answered.
 
+## Piece 4 in detail
+
+Joshua's answers of 9 Dec 2026 are in the spec ("Student side", "Parents and children"). Three pull
+requests:
+
+- 4a, children: `learners.birth_year`; `Children` (the login's children, the years offered, add,
+  change, remove when unused, find or add by name); `Student::ChildrenPage` and
+  `Web::ChildrenController` (`/account/children`); "A new child" on the booking page
+  (`Requests::Book`); the birth year on a lesson link for a child (`LessonLinks::Confirm`) and for a
+  new child joining a group class (`GroupClasses::Join`).
+- 4b, the coach sees the age: "9 this year" beside a child's name in the coach's app (the lesson
+  card, a request, the student picker), from the API.
+- 4c, a second parent: "Add another parent" makes a link that works once and for 7 days; the
+  parent who opens it signs in and is linked. A parent sees every lesson of their children and can
+  cancel or move any of them; the parent who booked pays.
+
 ## Progress
 
 - 8 Dec 2026: questions answered; the spec section, the roadmap and this plan written. Piece 1 begun.
@@ -109,3 +125,4 @@ page"). Two pull requests:
 - 9 Dec 2026: 2b and 2c merged (pull request 108). 2d built: `Reschedules::Ask` takes scope and until_on, `Student::MovePage` asks the three choices, `Student::ChangeLines`. Piece 2 is complete with it; piece 3 (booking from the booking page) is next.
 - 9 Dec 2026: 2d is pull request 114 (open). Piece 3's questions answered; 3a (booking) begun.
 - 9 Dec 2026: 2d and 3a merged (pull requests 114 and 119). 3b built: `Requests::Book` holds the card for a lesson within 6 days (`Payments::PlaceHold`), `CardHoldsJob` keeps a waiting booking's hold, `Payments::Approval` knows a booking, `Requests::TakeBack`, `Student::WeeklyRequestPage`. Piece 3 is complete with it; piece 4 (parents and children) is next.
+- 9 Dec 2026: 3b merged (pull request 121). Piece 4's questions answered; 4a (children and the birth year) begun.

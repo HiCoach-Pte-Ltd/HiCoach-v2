@@ -13,12 +13,14 @@ module Web
       @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current)
     end
 
-    # POST /:slug/book {times: [ISO 8601], sport_id, repeat, learner_id, location_name, court_booker, note}
+    # POST /:slug/book {times: [ISO 8601], sport_id, repeat, learner_id, child_name, child_birth_year,
+    # location_name, court_booker, note}
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
       result = ::Requests::Book.new(current_user, @coach, times: times_param, now: Time.current, sport_id: params[:sport_id],
                                                           repeat: params[:repeat], learner_id: params[:learner_id],
+                                                          child_name: params[:child_name], child_birth_year: params[:child_birth_year],
                                                           location_name: params[:location_name], court_booker: params[:court_booker],
                                                           note: params[:note]).call
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.

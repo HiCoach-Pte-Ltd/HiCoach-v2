@@ -71,6 +71,18 @@
               <span class="web-hint">Leave empty unless you are joining for a child. Each child takes one place.</span>
             <% end %>
           </label>
+          <label class="web-field">
+            <span class="web-label"><%= i.zero? ? "That child's birth year" : "And their birth year" %></span>
+            <select name="child_birth_years[]">
+              <option value="">Choose a year</option>
+              <% @page.birth_years.each do |year| %>
+                <option value="<%= year %>"><%= year %></option>
+              <% end %>
+            </select>
+            <% if i.zero? %>
+              <span class="web-hint">Needed for a child you haven't added before.</span>
+            <% end %>
+          </label>
         <% end %>
         <button type="submit" class="web-button"><%= @page.join_button %></button>
         <% if @page.weekly_line %>

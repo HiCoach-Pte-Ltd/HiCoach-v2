@@ -22,6 +22,13 @@
 #                              -> Airwallex's id for a coach's bank account, saved there to pay out to.
 #                                 Raises BankAccountRefused when Airwallex won't take the details.
 #   delete_recipient(id)       -> removes a saved bank account from Airwallex
+#   send_payout(recipient_id:, amount_cents:, request_id:, reference:)
+#                              -> Transfer: money sent from HiCoach's Airwallex balance to a saved bank
+#                                 account. request_id is HiCoach's own id for it: Airwallex makes one
+#                                 transfer for one request_id. Raises PayoutRefused when it won't make it.
+#   payout(id)                 -> Transfer, as it stands now
+#   find_payout(request_id)    -> Transfer or nil: the transfer made for a request whose answer was lost
+#   balance_cents              -> what HiCoach's Airwallex account has available, in Singapore dollars
 #
 # Only cards issued in Singapore are taken (decided 9 Dec 2026; card_allowed?). Airwallex's test
 # cards are all issued elsewhere, so the test site names the countries its test cards may also come
@@ -47,6 +54,17 @@ module Payments
 
   # Airwallex won't save a bank account as given: the details aren't a real account's.
   class BankAccountRefused < StandardError; end
+  # Airwallex won't make a transfer as asked.
+  class PayoutRefused < StandardError; end
+
+  # A transfer out of HiCoach's Airwallex account. state is Airwallex's word for where it stands;
+  # status is what that means here: "sending", "paid" or "failed".
+  Transfer = Data.define(:id, :status, :state, :failure_reason) do
+    def self.of(id:, state:, failure_reason: nil)
+      status = { "PAID" => "paid", "FAILED" => "failed", "CANCELLED" => "failed" }.fetch(state.to_s, "sending")
+      new(id: id, status: status, state: state.to_s, failure_reason: failure_reason)
+    end
+  end
 
   CardSetup = Data.define(:intent_id, :client_secret)
   # status: "held", "needs_action" (the bank wants the student to approve it) or "declined", with

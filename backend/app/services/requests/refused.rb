@@ -12,6 +12,7 @@ module Requests
                              book_sport book_court book_who book_times book_too_long
                              package_sport package_hours package_price package_expiry package_payout package_status
                              package_fixed
+                             child_name child_birth_year child_twice
                              bank_unknown bank_account_number bank_account_name bank_account_refused].freeze
 
     attr_reader :code

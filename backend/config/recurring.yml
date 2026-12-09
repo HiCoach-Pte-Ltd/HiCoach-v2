@@ -54,6 +54,10 @@ development:
     class: RefreshRainJob
     queue: default
     schedule: every 5 minutes
+  payouts:
+    class: PayoutsJob
+    queue: default
+    schedule: every 5 minutes
 
 production:
   card_charges:
@@ -98,6 +102,10 @@ production:
     schedule: every hour
   refresh_rain:
     class: RefreshRainJob
+    queue: default
+    schedule: every 5 minutes
+  payouts:
+    class: PayoutsJob
     queue: default
     schedule: every 5 minutes
   clear_solid_queue_finished_jobs:

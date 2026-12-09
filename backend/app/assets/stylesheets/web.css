@@ -261,3 +261,8 @@ p.web-label { margin: 0; }
 .web-slot-shown { cursor: default; }
 
 .web-field .web-hint { margin: 0; }
+
+/* "Your children": each child with their own small form. */
+.web-child { padding: var(--space-4) 0; border-top: 1px solid var(--line); }
+.web-child-name { margin: 0 0 var(--space-2); font-weight: 600; }
+.web-child-age { margin-left: var(--space-2); font-weight: 400; font-size: 14px; color: var(--grey); }

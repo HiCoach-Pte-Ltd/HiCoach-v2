@@ -12,6 +12,8 @@ module Payments
   #   login's card and they are asked for a card again when they next book.
   # - payment_dispute.*: a student disputed a charge with their bank; it is recorded and the
   #   coach's wallet follows it (Payments::Chargeback).
+  # - payout.transfer.*: a payout to a coach moved on (paid, failed); Airwallex is asked where it
+  #   stands and the payout and its withdrawal follow (Payouts::Sync).
   #
   # Anything else is ignored.
   class Webhook
@@ -39,6 +41,7 @@ module Payments
       if name.start_with?("payment_intent.") then payment_changed(id)
       elsif name == "payment_consent.disabled" then card_stopped(id)
       elsif name.start_with?("payment_dispute.") then Chargeback.new(id, now: @now).call if id.present?
+      elsif name.start_with?("payout.transfer.") then payout_changed(event["data"])
       end
       nil
     end
@@ -72,6 +75,16 @@ module Payments
 
       purchase = PackagePurchase.find_by(intent_id: intent_id)
       Packages::Buy.settle(purchase, now: @now) if purchase
+    end
+
+    # A transfer's message carries the transfer itself as its data. One HiCoach didn't make is left
+    # alone.
+    def payout_changed(transfer)
+      id = transfer["id"].to_s
+      request_id = transfer["request_id"].to_s
+      payout = Payout.find_by(airwallex_id: id) if id.present?
+      payout ||= Payout.find_by(request_id: request_id) if request_id.present?
+      ::Payouts::Sync.new(payout, now: @now).call if payout
     end
 
     def card_stopped(consent_id)

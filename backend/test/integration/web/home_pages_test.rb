@@ -34,6 +34,7 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(href="/#{coach.slug}")
     assert_includes response.body, %(href="/home/lessons/#{lessons(:chloe_today).id}")
     assert_includes response.body, %(href="/home">Your lessons)
+    assert_includes response.body, %(href="/account/children">Your children)
   end
 
   test "a lesson's page shows the booking details and the notes" do

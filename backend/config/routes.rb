@@ -142,6 +142,18 @@ Rails.application.routes.draw do
         delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }
         resources :sports, only: :update, controller: "coach_sports"
       end
+      # A payout's :id is its withdrawal's.
+      resources :payouts, only: :index do
+        collection do
+          post :approve
+          post :check
+        end
+        member do
+          post :hold
+          delete :hold, action: :release
+          post :send_again
+        end
+      end
       resources :sports, only: %i[index update] do
         member do
           post :merge
@@ -175,6 +187,11 @@ Rails.application.routes.draw do
     get "auth/apple", to: "sessions#apple_return"
     delete "auth", to: "sessions#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
+    # "Your children" (spec, "Parents and children", 9 Dec 2026).
+    get "account/children", to: "children#index", as: :children_page
+    post "account/children", to: "children#create"
+    post "account/children/:id", to: "children#update"
+    post "account/children/:id/remove", to: "children#remove"
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").
     get "home", to: "home#show", as: :student_home_page
     get "home/lessons/:id", to: "home#lesson", as: :student_lesson_page

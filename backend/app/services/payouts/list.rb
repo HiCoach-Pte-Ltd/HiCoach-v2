@@ -1,0 +1,68 @@
+module Payouts
+  # The Payouts page of the admin panel: the withdrawals to send now, those with Airwallex, those
+  # for a later Sunday, and what Airwallex's balance is beside the list's total.
+  class List
+    FINISHED_SHOWN = 30
+
+    # problem: why this one isn't sent with the list ("On hold", "No bank account"), or nil.
+    Row = Data.define(:withdrawal, :bank_account, :problem) do
+      def ready? = problem.nil?
+    end
+
+    def initialize(now:)
+      @now = now.in_time_zone
+    end
+
+    # How many withdrawals are waiting to be sent today, for the link in the bar.
+    def self.due_count(now) = Withdrawal.to_send.where(paid_on: ..now.in_time_zone.to_date).count
+
+    def today = @now.to_date
+
+    # Withdrawals whose Sunday has come and that aren't with Airwallex: never sent, or sent and failed.
+    def due = @due ||= rows(Withdrawal.to_send.where(paid_on: ..today))
+
+    # Those approving the list sends.
+    def ready = due.select(&:ready?)
+
+    def total_cents = ready.sum { _1.withdrawal.amount_cents }
+
+    # Asked for after Saturday midnight: for a later Sunday.
+    def coming = @coming ||= rows(Withdrawal.where(status: "requested").where("paid_on > ?", today))
+
+    def with_airwallex = Payout.open.includes(:staff, withdrawal: { coach_profile: :user }).order(:created_at)
+
+    def finished
+      Payout.where(status: %w[paid failed]).includes(:staff, withdrawal: { coach_profile: :user })
+            .order(updated_at: :desc).limit(FINISHED_SHOWN)
+    end
+
+    # What HiCoach's Airwallex account has available; nil where payments are off or Airwallex can't
+    # be reached.
+    def balance_cents
+      return @balance_cents if defined?(@balance_cents)
+
+      @balance_cents = Payments.on? ? Payments.gateway.balance_cents : nil
+    rescue Payments::Unavailable
+      @balance_cents = nil
+    end
+
+    # The balance doesn't cover the list.
+    def short? = !balance_cents.nil? && balance_cents < total_cents
+
+    # Paying the list leaves less than the buffer.
+    def low? = !balance_cents.nil? && !short? && ready.any? && balance_cents - total_cents < BUFFER_CENTS
+
+    private
+
+    def rows(withdrawals)
+      loaded = withdrawals.includes(:payouts, :held_by, coach_profile: %i[user bank_accounts]).to_a
+      loaded.sort_by { [ _1.coach_profile.user.name.downcase, _1.requested_at ] }.map do |withdrawal|
+        account = withdrawal.coach_profile.bank_accounts.find { _1.replaced_at.nil? }
+        problem = if withdrawal.held? then "On hold"
+        elsif account.nil? then "No bank account"
+        end
+        Row.new(withdrawal: withdrawal, bank_account: account, problem: problem)
+      end
+    end
+  end
+end

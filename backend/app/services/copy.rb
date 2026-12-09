@@ -117,6 +117,7 @@ module Copy
     "book_too_long" => "A lesson can be up to 3 hours. Pick no more than 3 times in a row.",
     "book_asked_already" => "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.",
     "book_card_needed" => "Add a card before you book.",
+    "child_name" => "Type your child's name, up to 80 characters.",
     "book_card_declined" => "Your card was declined, so nothing is booked. Change your card, then book again.",
     "book_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then book.",
     "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
@@ -211,6 +212,16 @@ module Copy
   def self.no_reschedules(coach_profile)
     coach = first_name(coach_profile.user.name)
     "#{coach} doesn't take requests to move a lesson. Message #{coach}, or cancel the lesson."
+  end
+
+  # Children (spec, "Parents and children", 9 Dec 2026).
+  def self.child_birth_year(name) = "Choose #{name}'s birth year."
+  def self.child_twice(name) = "You already have a child called #{name}."
+  def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
+
+  # The age a child reaches this year, from the birth year (there is no birthday): "9 this year".
+  def self.age_this_year(birth_year, now)
+    "#{now.in_time_zone('Asia/Singapore').year - birth_year} this year"
   end
 
   def self.too_many_times(limit)

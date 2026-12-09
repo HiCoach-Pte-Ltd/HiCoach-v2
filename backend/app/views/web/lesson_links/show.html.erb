@@ -66,6 +66,17 @@
             <span class="web-hint"><%= @page.name_hint %></span>
           </label>
         <% end %>
+        <% if @page.needs_birth_year? %>
+          <label class="web-field">
+            <span class="web-label">Your child's birth year</span>
+            <select name="birth_year" required>
+              <option value="">Choose a year</option>
+              <% @page.birth_years.each do |year| %>
+                <option value="<%= year %>" <%= "selected" if year.to_s == flash[:birth_year] %>><%= year %></option>
+              <% end %>
+            </select>
+          </label>
+        <% end %>
         <% if @page.needs_place? %>
           <label class="web-field">
             <span class="web-label">Where would you like the lesson?</span>
