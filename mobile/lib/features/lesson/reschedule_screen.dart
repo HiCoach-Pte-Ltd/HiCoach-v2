@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -324,7 +325,7 @@ class _Header extends StatelessWidget {
             child: IconButton(
               tooltip: 'Close',
               onPressed: onClose,
-              icon: Icon(Icons.close, color: c.ink),
+              icon: Icon(Symbols.close_rounded, color: c.ink),
             ),
           ),
           Expanded(
@@ -553,7 +554,7 @@ class _ScopeLine extends StatelessWidget {
       spacing: HiCoachShape.space8,
       children: [
         ExcludeSemantics(
-          child: Icon(Icons.repeat, size: 18, color: c.emerald700),
+          child: Icon(Symbols.repeat_rounded, size: 18, color: c.emerald700),
         ),
         Expanded(
           child: Text.rich(
@@ -618,7 +619,7 @@ class _Week extends StatelessWidget {
                   ? () => onPage(earlier.isBefore(today) ? today : earlier)
                   : null,
               icon: Icon(
-                Icons.chevron_left,
+                Symbols.chevron_left_rounded,
                 color: canGoBack ? c.ink : c.grey2,
               ),
             ),
@@ -634,7 +635,10 @@ class _Week extends StatelessWidget {
               onPressed: canGoOn
                   ? () => onPage(last.add(const Duration(days: 1)))
                   : null,
-              icon: Icon(Icons.chevron_right, color: canGoOn ? c.ink : c.grey2),
+              icon: Icon(
+                Symbols.chevron_right_rounded,
+                color: canGoOn ? c.ink : c.grey2,
+              ),
             ),
           ],
         ),
@@ -813,23 +817,9 @@ class _Footer extends StatelessWidget {
               border: Border.all(color: c.line),
               borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: HiCoachShape.space8,
-              children: [
-                ExcludeSemantics(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: Icon(Icons.info_outline, size: 18, color: c.grey),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    pendingLine,
-                    style: HiCoachText.label.copyWith(color: c.ink),
-                  ),
-                ),
-              ],
+            child: Text(
+              pendingLine,
+              style: HiCoachText.label.copyWith(color: c.ink),
             ),
           ),
           if (pickedLine != null)

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -42,7 +43,7 @@ class HolidayHeader extends StatelessWidget {
                   : () => context.canPop()
                         ? context.pop()
                         : context.go(Routes.schedule),
-              icon: Icon(Icons.chevron_left, color: c.ink),
+              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
             ),
           ),
           Expanded(
@@ -196,7 +197,11 @@ class _RangePill extends StatelessWidget {
           spacing: HiCoachShape.space8,
           children: [
             ExcludeSemantics(
-              child: Icon(Icons.beach_access_outlined, size: 20, color: c.grey),
+              child: Icon(
+                Symbols.beach_access_rounded,
+                size: 20,
+                color: c.grey,
+              ),
             ),
             Flexible(
               child: Text(
@@ -292,7 +297,11 @@ class _Status extends StatelessWidget {
             ExcludeSemantics(
               child: Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Icon(Icons.event_busy_outlined, size: 20, color: c.grey),
+                child: Icon(
+                  Symbols.event_busy_rounded,
+                  size: 20,
+                  color: c.grey,
+                ),
               ),
             ),
             Expanded(child: body),

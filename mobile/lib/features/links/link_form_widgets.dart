@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -125,11 +126,9 @@ class LinkNotice extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: HiCoachShape.space8,
         children: [
-          Icon(
-            danger ? Icons.block : Icons.info_outline,
-            size: 18,
-            color: color,
-          ),
+          // Only the "can't" notice keeps a mark; the "i" added nothing
+          // (Joshua, 9 Dec 2026).
+          if (danger) Icon(Symbols.block_rounded, size: 18, color: color),
           Expanded(
             child: Text(text, style: HiCoachText.label.copyWith(color: color)),
           ),

@@ -98,6 +98,25 @@ class SampleWorldTest < ActiveSupport::TestCase
     assert_not User.find_by!(email: "daniel@example.sg").valid_password?("sample-only-password")
   end
 
+  test "the sample places are put on Google Maps while place search works, so their lessons can show rain" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    marcus = Lesson.find_by!(coach_profile: daniel, starts_at: t("2026-12-12 09:00"))
+    assert_nil marcus.place_id, "place search is off: the places stay typed"
+
+    with_places do |google|
+      # The stand-in for Google knows the two tennis centres, and no condo area.
+      assert_equal 2, SampleWorld.link_places!
+      assert_equal "ChIJfarrer02", marcus.reload.place.google_place_id
+      assert Lesson.where(coach_profile: daniel, location_name: "Kallang Tennis Centre").all? { _1.place&.google_place_id == "ChIJkallang01" }
+      assert Lesson.where(coach_profile: daniel, location_name: "Condo court, East Coast").all? { _1.place_id.nil? }
+      assert_equal "Farrer Park Tennis Centre", marcus.location_name
+
+      asked = google.searches.size
+      assert_equal 0, SampleWorld.link_places!, "running again links nothing new"
+      assert_not google.searches.drop(asked).any? { _1.first.include?("Tennis Centre") }, "a place already linked isn't searched again"
+    end
+  end
+
   test "an anchor that is not a Saturday is refused" do
     assert_raises(ArgumentError) { SampleWorld.load!(anchor_saturday: Date.new(2026, 12, 13)) }
   end

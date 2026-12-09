@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -121,7 +122,7 @@ class PackagesScreen extends ConsumerWidget {
                     for (final p in value.packages)
                       HcListRow(
                         key: ValueKey('package-${p.id}'),
-                        icon: Icons.confirmation_number_outlined,
+                        icon: Symbols.confirmation_number_rounded,
                         caption: p.paused ? 'Paused' : null,
                         title: p.title,
                         sub: '${p.priceLine}\n${p.termsLine}',
@@ -134,7 +135,7 @@ class PackagesScreen extends ConsumerWidget {
                 OutlinedButton.icon(
                   key: const ValueKey('packages-send'),
                   onPressed: () => context.push(Routes.packageSend),
-                  icon: const Icon(Icons.send_outlined, size: 18),
+                  icon: const Icon(Symbols.send_rounded, size: 18),
                   label: const Text('Send a package to a student'),
                 ),
               ],
@@ -148,8 +149,8 @@ class PackagesScreen extends ConsumerWidget {
                       HcListRow(
                         key: ValueKey('package-link-${l.id}'),
                         icon: l.bought
-                            ? Icons.check_circle_outline
-                            : Icons.link,
+                            ? Symbols.check_circle_rounded
+                            : Symbols.link_rounded,
                         caption: l.student,
                         title: l.title,
                         sub: l.line,

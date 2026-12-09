@@ -1,10 +1,11 @@
 import 'package:flutter/widgets.dart' show Row, ValueKey;
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:material_ui/material_ui.dart'
-    show Icons, Material, MaterialApp, SizedBox;
+    show Material, MaterialApp, SizedBox;
 
 void main() {
   const c = HiCoachColors.brand;
@@ -67,12 +68,12 @@ void main() {
       final plus = t.getRect(
         find.byKey(const ValueKey('side-menu-new-lesson-icon')),
       );
-      final person = t.getRect(find.byIcon(Icons.person_add_alt_outlined));
+      final person = t.getRect(find.byIcon(Symbols.person_add_rounded));
       final newWord = t.getRect(find.text('New lesson'));
       final inviteWord = t.getRect(find.text('Invite'));
 
-      // The plus takes only the width it draws (14 of its 24 units).
-      expect(plus.width, closeTo(18 * 14 / 24, 0.01));
+      // The plus takes only the width it draws (13.6 of its 24 units).
+      expect(plus.width, closeTo(18 * 13.6 / 24, 0.01));
       // So the gap from icon to word is the same in both buttons.
       expect(
         newWord.left - plus.right,

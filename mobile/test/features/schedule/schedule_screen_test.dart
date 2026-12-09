@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -228,7 +229,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('2 lessons, 1 class'), findsOneWidget);
       expect(find.text('Group class · 2 of 4 joined'), findsOneWidget);
-      expect(find.byIcon(Icons.groups_outlined), findsOneWidget);
+      expect(find.byIcon(Symbols.groups_rounded), findsOneWidget);
       // The 3 pm class comes after the 11 am lesson.
       expect(
         t.getTopLeft(find.text("Beginners' clinic")).dy,
@@ -239,7 +240,7 @@ void main() {
       await t.tap(semantic('Sun 13 Dec'));
       await t.pumpAndSettle();
       expect(find.text('Group class · 0 of 4 joined'), findsOneWidget);
-      expect(find.byIcon(Icons.hourglass_empty), findsWidgets);
+      expect(find.byIcon(Symbols.hourglass_empty_rounded), findsWidgets);
       expect(
         t.getTopLeft(find.text("Beginners' clinic")).dy,
         lessThan(t.getTopLeft(find.text('Priya Lim')).dy),
@@ -274,7 +275,7 @@ void main() {
       await t.tap(find.text('Day'));
       await t.pumpAndSettle();
       expect(find.text('Weekly class · 0 of 4 joined'), findsOneWidget);
-      expect(find.byIcon(Icons.groups_outlined), findsOneWidget);
+      expect(find.byIcon(Symbols.groups_rounded), findsOneWidget);
     });
 
     testPhone('a day with only a class is not a free day', (t) async {

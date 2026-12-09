@@ -95,6 +95,8 @@ module Student
       "#{Copy.day_time(starts_at)} with #{coach_first_name(coach)}#{", for #{learner.name}" unless own?(learner)}"
     end
 
+    def why_text(why) = WHY[why]
+
     def back_lines
       @change.back.map do |item|
         [ item.starts_at, Line.new(title: title_for(item.starts_at, item.series.coach_profile, item.series.learner),
@@ -110,7 +112,7 @@ module Student
 
         start = item.lesson ? "Stays cancelled" : "No lesson that week"
         [ item.starts_at, Line.new(title: title_for(item.starts_at, item.coach, item.learner),
-                                   detail: "#{start}: #{WHY[item.why] || why_line(item.why, item.coach, item.learner)}", charged: false) ]
+                                   detail: "#{start}: #{why_text(item.why) || why_line(item.why, item.coach, item.learner)}", charged: false) ]
       end
     end
 
@@ -118,7 +120,7 @@ module Student
       (@change.class_back + @change.class_staying).map do |item|
         group_class = item.group_class
         detail = if item.why
-          "#{whose(item.member.learner)} place stays given up: #{WHY[item.why] || why_line(item.why, group_class.coach_profile, item.member.learner)}"
+          "#{whose(item.member.learner)} place stays given up: #{why_text(item.why) || why_line(item.why, group_class.coach_profile, item.member.learner)}"
         else
           "#{whose(item.member.learner)} place is back."
         end

@@ -3,7 +3,7 @@ module Api
     module Coach
       # The coach sets a holiday for whole Singapore days, after reviewing it. Dates are "YYYY-MM-DD".
       class HolidaysController < CoachController
-        DATE_FORMAT = /\A\d{4}-\d{2}-\d{2}\z/
+        include HolidayDates
 
         # GET /api/v1/coach/holidays/preview?starts_on=2026-12-24&ends_on=2026-12-27
         def preview
@@ -24,8 +24,7 @@ module Api
         def change_preview
           return unless (holiday = find_holiday)
 
-          dates = params.key?(:starts_on) || params.key?(:ends_on) ? self.dates : {}
-          render json: ::Holidays::Change.new(holiday, **dates, now: Time.current).preview
+          render json: ::Holidays::Change.new(holiday, **dates_if_sent, now: Time.current).preview
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end
@@ -55,18 +54,6 @@ module Api
           holiday = CoachHoliday.find_by(id: params[:id], coach_profile: coach_profile)
           render_error(:not_found, "not_found", Copy.refusal("holiday_not_found")) unless holiday
           holiday
-        end
-
-        def dates
-          { starts_on: parse(params.require(:starts_on)), ends_on: parse(params.require(:ends_on)) }
-        end
-
-        def parse(text)
-          raise ArgumentError unless text.is_a?(String) && text.match?(DATE_FORMAT)
-
-          Date.iso8601(text)
-        rescue ArgumentError
-          raise ::Requests::Refused.new("invalid_date", Copy.refusal("holiday_date"))
         end
       end
     end

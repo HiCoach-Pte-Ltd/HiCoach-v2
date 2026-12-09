@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -270,7 +271,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
             FilledButton.icon(
               key: const ValueKey('send-package'),
               onPressed: _sending ? null : () => _send(picked),
-              icon: const Icon(Icons.send_outlined, size: 18),
+              icon: const Icon(Symbols.send_rounded, size: 18),
               label: Text(_sending ? 'Sending…' : 'Send package link'),
             ),
             Text(

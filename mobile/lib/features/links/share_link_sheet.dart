@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -77,7 +78,7 @@ class ShareLinkSheet extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.link, size: 20, color: c.grey),
+                  Icon(Symbols.link_rounded, size: 20, color: c.grey),
                   const SizedBox(width: HiCoachShape.space8),
                   Expanded(
                     child: Text(
@@ -122,23 +123,23 @@ class ShareLinkSheet extends ConsumerWidget {
             Row(
               children: [
                 _ShareTarget(
-                  icon: Icons.chat_outlined,
+                  icon: Symbols.chat_bubble_rounded,
                   label: 'WhatsApp',
                   onTap: () => open(ShareLinks.whatsapp(share.message)),
                 ),
                 _ShareTarget(
-                  icon: Icons.sms_outlined,
+                  icon: Symbols.sms_rounded,
                   label: 'Messages',
                   onTap: () => open(ShareLinks.sms(share.message)),
                 ),
                 _ShareTarget(
-                  icon: Icons.mail_outline,
+                  icon: Symbols.mail_rounded,
                   label: 'Mail',
                   onTap: () =>
                       open(ShareLinks.mail(share.heading, share.message)),
                 ),
                 _ShareTarget(
-                  icon: Icons.ios_share,
+                  icon: Symbols.ios_share_rounded,
                   label: 'More',
                   onTap: () =>
                       sharing.share(share.message, subject: share.heading),

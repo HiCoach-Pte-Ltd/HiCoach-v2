@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -267,7 +268,7 @@ class _InvitePill extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.person_add_alt_outlined, size: 18, color: c.ink),
+                  Icon(Symbols.person_add_rounded, size: 18, color: c.ink),
                   const SizedBox(width: 6),
                   Text(
                     'Invite',
@@ -678,7 +679,9 @@ class _RequestsState extends ConsumerState<_Requests> {
                     ),
                     const SizedBox(width: HiCoachShape.space8),
                     Icon(
-                      _open ? Icons.expand_less : Icons.expand_more,
+                      _open
+                          ? Symbols.keyboard_arrow_up_rounded
+                          : Symbols.keyboard_arrow_down_rounded,
                       size: 24,
                       color: c.emerald800,
                     ),

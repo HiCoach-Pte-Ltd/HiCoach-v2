@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -108,7 +109,7 @@ class HcSideMenu extends StatelessWidget {
                 OutlinedButton.icon(
                   key: const ValueKey('side-menu-invite'),
                   onPressed: onInvite,
-                  icon: const Icon(Icons.person_add_alt_outlined, size: 18),
+                  icon: const Icon(Symbols.person_add_rounded, size: 18),
                   label: const Text('Invite'),
                   style: OutlinedButton.styleFrom(
                     shape: const StadiumBorder(),
@@ -128,7 +129,7 @@ class HcSideMenu extends StatelessWidget {
                   _Item(
                     key: const ValueKey('side-menu-settings'),
                     label: 'Profile and settings',
-                    icon: Icons.account_circle_outlined,
+                    icon: Symbols.account_circle_rounded,
                     selected: settingsSelected,
                     badge: 0,
                     badgeNoun: '',
@@ -145,17 +146,17 @@ class HcSideMenu extends StatelessWidget {
 }
 
 /// The 18px plus of New lesson, in a box only as wide as what it draws.
-/// Material's plus is drawn in the middle 14 of its 24 units, leaving about
+/// The rounded plus is drawn in the middle 13.6 of its 24 units, leaving about
 /// 4px of empty box on each side. In a full box "+ New lesson" looks pushed
 /// right of centre, with a wide gap before "New", next to Invite, whose person
-/// icon fills its box.
+/// icon all but fills its box.
 class _Plus extends StatelessWidget {
   const _Plus({super.key});
 
   static const size = 18.0;
 
-  /// What the plus draws: 14 of its 24 units.
-  static const width = size * 14 / 24;
+  /// What the plus draws: 13.6 of its 24 units.
+  static const width = size * 13.6 / 24;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -163,7 +164,7 @@ class _Plus extends StatelessWidget {
     height: size,
     child: OverflowBox(
       maxWidth: size,
-      child: Icon(Icons.add, size: size),
+      child: Icon(Symbols.add_rounded, size: size),
     ),
   );
 }

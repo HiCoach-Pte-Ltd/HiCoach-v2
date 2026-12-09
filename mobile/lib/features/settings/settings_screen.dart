@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -51,7 +52,7 @@ class SettingsScreen extends ConsumerWidget {
                     child: IconButton(
                       tooltip: 'Back',
                       onPressed: leave,
-                      icon: Icon(Icons.chevron_left, color: c.ink),
+                      icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
                     ),
                   ),
                 ],
@@ -86,7 +87,7 @@ class SettingsScreen extends ConsumerWidget {
                   HcList(
                     children: [
                       HcListRow(
-                        icon: Icons.photo_camera_outlined,
+                        icon: Symbols.photo_camera_rounded,
                         title: 'Photo and showcase video',
                         sub: 'What students see first',
                         onTap: () => context.push(
@@ -95,7 +96,7 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       HcListRow(
                         key: const ValueKey('settings-number'),
-                        icon: Icons.phone_outlined,
+                        icon: Symbols.call_rounded,
                         title: 'WhatsApp number',
                         sub: number == null
                             ? 'Not added yet'
@@ -104,13 +105,13 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       HcListRow(
                         key: const ValueKey('settings-bank-account'),
-                        icon: Icons.account_balance_outlined,
+                        icon: Symbols.account_balance_rounded,
                         title: 'Bank account',
                         sub: 'Where your withdrawals are paid',
                         onTap: () => context.push(Routes.settingsBankAccount),
                       ),
                       HcListRow(
-                        icon: Icons.sports_tennis,
+                        icon: Symbols.sports_tennis_rounded,
                         title: 'Sports',
                         sub: 'What you teach',
                         onTap: () => context.push(
@@ -118,20 +119,20 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ),
                       HcListRow(
-                        icon: Icons.sell_outlined,
+                        icon: Symbols.sell_rounded,
                         title: 'Rates',
                         sub: 'What an hour costs, for each sport',
                         onTap: () => context.push(Routes.settingsRates),
                       ),
                       HcListRow(
                         key: const ValueKey('settings-packages'),
-                        icon: Icons.confirmation_number_outlined,
+                        icon: Symbols.confirmation_number_rounded,
                         title: 'Packages',
                         sub: 'Hours a student buys in one go',
                         onTap: () => context.push(Routes.settingsPackages),
                       ),
                       HcListRow(
-                        icon: Icons.schedule,
+                        icon: Symbols.schedule_rounded,
                         title: 'Weekly hours',
                         sub: 'When students can book you',
                         onTap: () => context.push(
@@ -141,7 +142,7 @@ class SettingsScreen extends ConsumerWidget {
                       if (calendar != null && calendar.shown)
                         HcListRow(
                           key: const ValueKey('settings-calendar'),
-                          icon: Icons.event_available_outlined,
+                          icon: Symbols.event_available_rounded,
                           title: 'Google Calendar',
                           sub: !calendar.connected
                               ? 'Busy times block lesson times'
@@ -151,7 +152,7 @@ class SettingsScreen extends ConsumerWidget {
                           onTap: () => context.push(Routes.settingsCalendar),
                         ),
                       HcListRow(
-                        icon: Icons.link,
+                        icon: Symbols.link_rounded,
                         title: 'Booking page',
                         sub: 'Share it with students',
                         onTap: () => context.push(Routes.inviteFrom(0)),
@@ -167,7 +168,7 @@ class SettingsScreen extends ConsumerWidget {
                     key: const ValueKey('settings-sign-out'),
                     onPressed: () =>
                         ref.read(sessionControllerProvider.notifier).signOut(),
-                    icon: const Icon(Icons.logout, size: 18),
+                    icon: const Icon(Symbols.logout_rounded, size: 18),
                     label: const Text('Sign out'),
                   ),
                 ],
@@ -238,7 +239,7 @@ class _Rules extends ConsumerWidget {
               ),
             HcListRow(
               key: const ValueKey('rule-surcharges'),
-              icon: Icons.directions_car_outlined,
+              icon: Symbols.directions_car_rounded,
               title: 'Distance surcharges',
               sub: s.surchargeTiers.isEmpty
                   ? 'None'

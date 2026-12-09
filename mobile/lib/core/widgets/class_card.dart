@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -27,7 +28,7 @@ class HcClassMark extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
-          held ? Icons.groups_outlined : Icons.hourglass_empty,
+          held ? Symbols.groups_rounded : Symbols.hourglass_empty_rounded,
           size: 14,
           color: color,
         ),
@@ -137,19 +138,19 @@ class HcClassCard extends StatelessWidget {
                           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                         ),
                         HcIconLine(
-                          icon: Icons.place_outlined,
+                          icon: Symbols.location_on_rounded,
                           text: groupClass.locationName,
                           textColor: c.grey,
                         ),
                         if (rain?.line case final line?)
                           HcIconLine(
-                            icon: Icons.water_drop_outlined,
+                            icon: Symbols.water_drop_rounded,
                             text: line,
                             textColor: c.grey,
                           ),
                         if (rainCheck != null)
                           HcIconLine(
-                            icon: Icons.umbrella_outlined,
+                            icon: Symbols.umbrella_rounded,
                             text: rainCheck.line,
                             textColor: rainCheck.rained ? c.ink : c.grey,
                           ),

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -201,7 +202,11 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                 Row(
                   spacing: HiCoachShape.space8,
                   children: [
-                    Icon(Icons.check_circle, color: c.emerald700, size: 20),
+                    Icon(
+                      Symbols.check_circle_rounded,
+                      color: c.emerald700,
+                      size: 20,
+                    ),
                     Expanded(
                       child: Text(
                         'Video added',
@@ -270,7 +275,7 @@ class _PhotoPreview extends StatelessWidget {
     final placeholder = ColoredBox(
       color: c.emerald50,
       child: Center(
-        child: Icon(Icons.person_outline, size: 40, color: c.emerald700),
+        child: Icon(Symbols.person_rounded, size: 40, color: c.emerald700),
       ),
     );
     return ClipRRect(
