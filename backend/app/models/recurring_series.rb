@@ -33,7 +33,6 @@ class RecurringSeries < ApplicationRecord
   validates :rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :next_rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
   validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
-  validates :reserved_credit_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :court_booker, inclusion: { in: Lesson::COURT_BOOKERS }, allow_nil: true
   # ends_on: the usual date of the last week, for a weekly lesson that stops where one of the coach's
   # weekly group classes starts (spec, "Weekly classes", 8 Dec 2026); nil runs until it is cancelled.

@@ -28,8 +28,11 @@ Joshua still has to answer.
   it came from (a package, weather, a waiver, a coach's refund). Booking reserves from the batch
   expiring soonest; a free cancellation puts the credit back with its old expiry; the lesson's end
   uses what is reserved, then credit added since booking, then the card. A weather cancellation or
-  stop, and a waiver, add a new batch. A check that runs every day expires what is left. The coach
-  and the student see the balance. No money moves in this piece.
+  stop, and a waiver, add a new batch. The coach and the student see the balance. No money moves
+  in this piece. **Built on 9 Dec 2026** (`credit_batches`, `credit_uses`, `Credits::Settle`): the
+  details are in the spec under "The credit a student has". Expired credit simply stops counting,
+  so nothing runs every day yet; the daily check comes with piece C, where credit that expires
+  unused pays the coach.
 - **B, packages a coach offers.** In "Rate and packages": the sport, the hours, the price, how
   long the credit lasts (52 weeks unless changed) and "Paid upfront" or "Paid per lesson"; pause and
   delete. "Paid upfront" is offered only to a verified coach or one who has finished a first package.

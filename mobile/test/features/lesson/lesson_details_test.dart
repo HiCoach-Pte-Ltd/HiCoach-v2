@@ -25,6 +25,8 @@ void main() {
     expect(d.payment?.cardCents, 0);
     expect(d.paymentLine, "1 h of credit reserved from Lisa's package");
     expect(d.payment?.note, isNull);
+    expect(d.payment?.creditLeft, isNull);
+    expect(d.payment?.sub, isNull);
     expect(d.notes.private, contains('Unit #12-04'));
     expect(d.notes.forStudent, 'Two-handed backhand today. Bring water.');
     expect(d.notes.fromStudent, contains('school team trials'));

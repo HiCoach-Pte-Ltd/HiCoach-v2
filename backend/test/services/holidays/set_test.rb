@@ -159,6 +159,7 @@ module Holidays
     test "the done summary, Thu 24 - Sun 27 Dec" do
       coach_holidays(:daniel_christmas).destroy!
       SeriesWeek.delete_all
+      give_credit(users(:lisa), 60)   # Chloe's lessons are paid with Lisa's credit
       RecurringSeries.where(status: "active").find_each { Series::Extend.new(_1, now: now).call }
       result = set("2026-12-24", "2026-12-27")
       assert_equal({ title: "2 lessons cancelled",

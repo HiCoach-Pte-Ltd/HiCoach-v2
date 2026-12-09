@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -240,6 +240,36 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100100) do
     t.index ["coach_profile_id", "person_id"], name: "index_conversations_on_coach_profile_id_and_person_id", unique: true
     t.index ["person_id"], name: "index_conversations_on_person_id"
     t.index ["waiting_since"], name: "index_conversations_on_waiting_since"
+  end
+
+  create_table "credit_batches", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "payer_id", null: false
+    t.uuid "coach_profile_id", null: false
+    t.uuid "sport_id", null: false
+    t.uuid "lesson_id"
+    t.string "source", null: false
+    t.integer "minutes", null: false
+    t.datetime "added_at", null: false
+    t.date "expires_on", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_credit_batches_on_coach_profile_id"
+    t.index ["lesson_id", "source"], name: "index_credit_batches_on_lesson_and_source", unique: true
+    t.index ["lesson_id"], name: "index_credit_batches_on_lesson_id"
+    t.index ["payer_id"], name: "index_credit_batches_on_payer_id"
+    t.index ["sport_id"], name: "index_credit_batches_on_sport_id"
+  end
+
+  create_table "credit_uses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "credit_batch_id", null: false
+    t.uuid "lesson_id", null: false
+    t.integer "minutes", null: false
+    t.string "status", default: "reserved", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["credit_batch_id", "lesson_id"], name: "index_credit_uses_on_batch_and_lesson", unique: true
+    t.index ["credit_batch_id"], name: "index_credit_uses_on_credit_batch_id"
+    t.index ["lesson_id"], name: "index_credit_uses_on_lesson_id"
   end
 
   create_table "group_class_members", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -546,7 +576,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100100) do
     t.integer "cancellation_window_hours", default: 24, null: false
     t.string "court_booker"
     t.string "title"
-    t.integer "reserved_credit_minutes", default: 0, null: false
     t.date "lessons_created_until"
     t.integer "cancellation_night_before_minute"
     t.integer "weather_step_minutes", default: 15, null: false
@@ -779,6 +808,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100100) do
   add_foreign_key "coach_verifications", "users", column: "staff_id"
   add_foreign_key "conversations", "coach_profiles"
   add_foreign_key "conversations", "users", column: "person_id"
+  add_foreign_key "credit_batches", "coach_profiles"
+  add_foreign_key "credit_batches", "lessons"
+  add_foreign_key "credit_batches", "sports"
+  add_foreign_key "credit_batches", "users", column: "payer_id"
+  add_foreign_key "credit_uses", "credit_batches"
+  add_foreign_key "credit_uses", "lessons"
   add_foreign_key "group_class_members", "group_class_series"
   add_foreign_key "group_class_members", "learners"
   add_foreign_key "group_class_members", "users", column: "payer_id"

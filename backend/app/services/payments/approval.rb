@@ -29,7 +29,7 @@ module Payments
       @reason = find_reason
     end
 
-    def amount_cents = @amount_cents ||= Lessons::Payment.new(@lesson, now: @now).card_cents
+    def amount_cents = @amount_cents ||= Lessons::Payment.new(@lesson, now: @now, confirming: @user).card_cents
 
     # A confirmed lesson whose hold is waiting for the student's bank: approve by this time or the
     # lesson is cancelled (PlaceHold.deadline). Nil otherwise.
@@ -95,7 +95,7 @@ module Payments
       case @lesson.status
       when "confirmed" then :hold if mine? && PlaceHold.due?(@lesson, @now)
       when "completed" then :unpaid if mine? && @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
-      when "waiting_for_student" then :link if link && PlaceHold.due?(@lesson, @now)
+      when "waiting_for_student" then :link if link && PlaceHold.due?(@lesson, @now, confirming: @user)
       end
     end
 
