@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -22,7 +23,7 @@ class HcSeriesMark extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.repeat, size: 14, color: color),
+        Icon(Symbols.repeat_rounded, size: 14, color: color),
         const SizedBox(width: HiCoachShape.space4),
         Text(
           SgFormat.everyWeekday(weekday),
@@ -146,7 +147,7 @@ class HcLessonCard extends StatelessWidget {
                         ),
                         if (place != null)
                           HcIconLine(
-                            icon: Icons.place_outlined,
+                            icon: Symbols.location_on_rounded,
                             text: place,
                             textColor: c.grey,
                           ),
@@ -159,15 +160,15 @@ class HcLessonCard extends StatelessWidget {
                             excludeSemantics: true,
                             child: HcIconLine(
                               icon: previous
-                                  ? Icons.history
-                                  : Icons.lock_outline,
+                                  ? Symbols.history_rounded
+                                  : Symbols.lock_rounded,
                               text: previous ? 'Previous: $note' : note,
                               textColor: c.ink,
                             ),
                           ),
                         if (lesson.money case final money?)
                           HcIconLine(
-                            icon: Icons.account_balance_wallet_outlined,
+                            icon: Symbols.account_balance_wallet_rounded,
                             text: money.line,
                             textColor: c.ink,
                           ),
@@ -178,13 +179,13 @@ class HcLessonCard extends StatelessWidget {
                           ),
                         if (rain?.line case final line?)
                           HcIconLine(
-                            icon: Icons.water_drop_outlined,
+                            icon: Symbols.water_drop_rounded,
                             text: line,
                             textColor: c.grey,
                           ),
                         if (rainCheck != null)
                           HcIconLine(
-                            icon: Icons.umbrella_outlined,
+                            icon: Symbols.umbrella_rounded,
                             text: rainCheck.line,
                             textColor: rainCheck.rained ? c.ink : c.grey,
                           ),
@@ -247,7 +248,7 @@ class _AskButton extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(Icons.chat_bubble_outline, size: 18, color: c.emerald700),
+              Icon(Symbols.chat_bubble_rounded, size: 18, color: c.emerald700),
               const SizedBox(width: HiCoachShape.space8),
               Expanded(
                 child: Text(

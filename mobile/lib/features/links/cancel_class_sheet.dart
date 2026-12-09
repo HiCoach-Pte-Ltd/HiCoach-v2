@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -328,7 +329,11 @@ class _WhatHappens extends StatelessWidget {
                 ExcludeSemantics(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 1),
-                    child: Icon(Icons.chevron_right, size: 18, color: c.grey),
+                    child: Icon(
+                      Symbols.chevron_right_rounded,
+                      size: 18,
+                      color: c.grey,
+                    ),
                   ),
                 ),
                 Expanded(

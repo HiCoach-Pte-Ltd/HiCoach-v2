@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -188,7 +189,7 @@ class _Body extends StatelessWidget {
                   children: [
                     for (final s in options.suggestions)
                       HcListRow(
-                        icon: Icons.schedule,
+                        icon: Symbols.schedule_rounded,
                         title: s.label,
                         onTap: () => answer(s.startsAt),
                       ),

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -279,7 +280,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
           children: [
             FilledButton.icon(
               onPressed: _sending || refusal != null ? null : _create,
-              icon: const Icon(Icons.link, size: 18),
+              icon: const Icon(Symbols.link_rounded, size: 18),
               label: Text(_sending ? 'Creating…' : 'Create class link'),
             ),
             Text(
@@ -300,7 +301,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       LinkFieldButton(
         label: _repeats ? 'First class' : 'Date',
         value: SgFormat.day(_date),
-        icon: Icons.calendar_today_outlined,
+        icon: Symbols.calendar_today_rounded,
         onTap: _pickDate,
       ),
       Row(
@@ -353,7 +354,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
           value: endsOn == null
               ? 'No end date'
               : '${SgFormat.day(endsOn)} ${endsOn.year}',
-          icon: Icons.event_outlined,
+          icon: Symbols.calendar_today_rounded,
           onTap: _pickEndDate,
         ),
         if (endsOn == null)

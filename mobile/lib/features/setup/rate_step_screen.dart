@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -137,7 +138,7 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                   children: [
                     for (final s in rated)
                       HcListRow(
-                        icon: Icons.sell_outlined,
+                        icon: Symbols.sell_rounded,
                         title: s.name,
                         sub: s.rateLabel,
                       ),
@@ -164,7 +165,7 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                   children: [
                     HcListRow(
                       key: const ValueKey('rate-packages'),
-                      icon: Icons.confirmation_number_outlined,
+                      icon: Symbols.confirmation_number_rounded,
                       title: 'Packages',
                       sub: 'Sell hours in one go, if you like',
                       onTap: () => context.push(Routes.settingsPackages),

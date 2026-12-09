@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -66,7 +67,7 @@ class SetupStepScaffold extends StatelessWidget {
                     child: IconButton(
                       tooltip: 'Back',
                       onPressed: () => leaveSetupStep(context),
-                      icon: Icon(Icons.chevron_left, color: c.ink),
+                      icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
                     ),
                   ),
                   Expanded(

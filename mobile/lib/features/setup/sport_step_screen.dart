@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -96,7 +97,7 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
                   children: [
                     for (final s in sports.sports)
                       HcListRow(
-                        icon: Icons.sports_tennis,
+                        icon: Symbols.sports_tennis_rounded,
                         title: s.name,
                         sub: s.rateLabel ?? 'Rate not set yet',
                         trailing: sports.sports.length > 1
@@ -105,7 +106,10 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
                                 onPressed: _sending
                                     ? null
                                     : () => _run(() => notifier.remove(s.id)),
-                                icon: Icon(Icons.close, color: c.grey),
+                                icon: Icon(
+                                  Symbols.close_rounded,
+                                  color: c.grey,
+                                ),
                               )
                             : null,
                       ),
@@ -183,7 +187,7 @@ class _ChoiceChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: onTap,
-      icon: const Icon(Icons.add, size: 18),
+      icon: const Icon(Symbols.add_rounded, size: 18),
       label: Text(choice.name),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -175,7 +176,7 @@ class _WalletBody extends StatelessWidget {
               ],
               if (!balance) ...[
                 const HcEmptyStateCard(
-                  icon: Icons.account_balance_wallet_outlined,
+                  icon: Symbols.account_balance_wallet_rounded,
                   title: 'No earnings yet',
                   text:
                       'What you earn from each lesson shows here. You can '
@@ -192,7 +193,7 @@ class _WalletBody extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 2),
                       child: ExcludeSemantics(
                         child: Icon(
-                          Icons.error_outline,
+                          Symbols.error_rounded,
                           size: 18,
                           color: c.danger,
                         ),
@@ -210,27 +211,9 @@ class _WalletBody extends StatelessWidget {
                 const SizedBox(height: HiCoachShape.space12),
               ],
               if (w.notice != null)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: ExcludeSemantics(
-                        child: Icon(
-                          Icons.info_outline,
-                          size: 16,
-                          color: c.grey,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: HiCoachShape.space8),
-                    Expanded(
-                      child: Text(
-                        w.notice!,
-                        style: HiCoachText.caption.copyWith(color: c.grey),
-                      ),
-                    ),
-                  ],
+                Text(
+                  w.notice!,
+                  style: HiCoachText.caption.copyWith(color: c.grey),
                 ),
               if (w.withdrawals.isNotEmpty) ...[
                 const SizedBox(height: HiCoachShape.space24),

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -103,7 +104,7 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
                   child: IconButton(
                     tooltip: 'Back',
                     onPressed: _leave,
-                    icon: Icon(Icons.chevron_left, color: c.ink),
+                    icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
                   ),
                 )
               else ...[

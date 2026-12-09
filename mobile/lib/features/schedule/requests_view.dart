@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -37,7 +38,6 @@ class RequestsView extends StatelessWidget {
       children: [
         if (requests.isEmpty)
           HcEmptyStateCard(
-            icon: Icons.inbox_outlined,
             title: 'All caught up',
             text: 'Share your booking page so students can ask for times.',
             actionLabel: 'Share your booking page',
@@ -241,15 +241,16 @@ class _RequestCard extends StatelessWidget {
                 )
               else if (reschedule == null)
                 _Line(
-                  icon: Icons.event_outlined,
+                  icon: Symbols.calendar_today_rounded,
                   text:
                       '${SgFormat.day(start)}, ${SgFormat.time(start)} · '
                       '$length',
                 ),
-              if (place != null) _Line(icon: Icons.place_outlined, text: place),
+              if (place != null)
+                _Line(icon: Symbols.location_on_rounded, text: place),
               if (lesson.money case final money?)
                 _Line(
-                  icon: Icons.account_balance_wallet_outlined,
+                  icon: Symbols.account_balance_wallet_rounded,
                   text: money.line,
                 ),
               if (lesson.credit case final credit?)
@@ -421,7 +422,9 @@ class _TimeOption extends StatelessWidget {
         children: [
           ExcludeSemantics(
             child: Icon(
-              selected ? Icons.radio_button_checked : Icons.radio_button_off,
+              selected
+                  ? Symbols.radio_button_checked_rounded
+                  : Symbols.radio_button_unchecked_rounded,
               size: 20,
               color: !free
                   ? c.grey2

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -214,7 +215,7 @@ class _Review extends StatelessWidget {
                 children: [
                   ExcludeSemantics(
                     child: Icon(
-                      Icons.beach_access_outlined,
+                      Symbols.beach_access_rounded,
                       size: 20,
                       color: c.grey,
                     ),
@@ -256,7 +257,11 @@ class _Review extends StatelessWidget {
                 spacing: HiCoachShape.space8,
                 children: [
                   ExcludeSemantics(
-                    child: Icon(Icons.error_outline, size: 20, color: c.danger),
+                    child: Icon(
+                      Symbols.error_rounded,
+                      size: 20,
+                      color: c.danger,
+                    ),
                   ),
                   Expanded(
                     child: Text(
@@ -363,7 +368,11 @@ class _Row extends StatelessWidget {
                 spacing: HiCoachShape.space4,
                 children: [
                   ExcludeSemantics(
-                    child: Icon(Icons.schedule, size: 14, color: c.danger),
+                    child: Icon(
+                      Symbols.schedule_rounded,
+                      size: 14,
+                      color: c.danger,
+                    ),
                   ),
                   Text(
                     'Within 24 hours',
@@ -404,7 +413,7 @@ class _OutcomeLine extends StatelessWidget {
         ExcludeSemantics(
           child: Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(Icons.chevron_right, size: 18, color: c.grey),
+            child: Icon(Symbols.chevron_right_rounded, size: 18, color: c.grey),
           ),
         ),
         Expanded(
@@ -446,7 +455,11 @@ class _WhatHappens extends StatelessWidget {
                 ExcludeSemantics(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 1),
-                    child: Icon(Icons.chevron_right, size: 18, color: c.grey),
+                    child: Icon(
+                      Symbols.chevron_right_rounded,
+                      size: 18,
+                      color: c.grey,
+                    ),
                   ),
                 ),
                 Expanded(

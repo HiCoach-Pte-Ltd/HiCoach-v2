@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -190,7 +191,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
                     child: IconButton(
                       tooltip: 'Back',
                       onPressed: _leave,
-                      icon: Icon(Icons.chevron_left, color: c.ink),
+                      icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
                     ),
                   ),
                   Expanded(
@@ -280,7 +281,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
             if (picker.available)
               OutlinedButton.icon(
                 onPressed: _fromContacts,
-                icon: const Icon(Icons.contacts_outlined, size: 18),
+                icon: const Icon(Symbols.contacts_rounded, size: 18),
                 label: const Text('Add from contacts'),
               ),
             HcTextField(
@@ -411,7 +412,7 @@ class _BookingPageCard extends ConsumerWidget {
                     const SnackBar(content: Text('Address copied')),
                   );
                 },
-                icon: const Icon(Icons.copy, size: 18),
+                icon: const Icon(Symbols.content_copy_rounded, size: 18),
                 label: const Text('Copy'),
               ),
               TextButton.icon(
@@ -419,7 +420,7 @@ class _BookingPageCard extends ConsumerWidget {
                   unawaited(sharing.share(page.message));
                   unawaited(markInviteDone(ref));
                 },
-                icon: const Icon(Icons.ios_share, size: 18),
+                icon: const Icon(Symbols.ios_share_rounded, size: 18),
                 label: const Text('Share'),
               ),
               TextButton.icon(
@@ -427,7 +428,7 @@ class _BookingPageCard extends ConsumerWidget {
                   context,
                   (_) => _ChangeAddressSheet(page: page),
                 ),
-                icon: const Icon(Icons.edit_outlined, size: 18),
+                icon: const Icon(Symbols.edit_rounded, size: 18),
                 label: const Text('Change'),
               ),
             ],
@@ -575,14 +576,14 @@ class _InviteRow extends StatelessWidget {
               IconButton(
                 tooltip: 'Remove ${student.name}',
                 onPressed: onRemove,
-                icon: Icon(Icons.close, size: 18, color: c.grey),
+                icon: Icon(Symbols.close_rounded, size: 18, color: c.grey),
               ),
             ],
           ),
           if (student.sent)
             TextButton.icon(
               onPressed: onSend,
-              icon: Icon(Icons.check, size: 18, color: c.emerald700),
+              icon: Icon(Symbols.check_rounded, size: 18, color: c.emerald700),
               label: const Text('Sent on WhatsApp'),
             )
           else

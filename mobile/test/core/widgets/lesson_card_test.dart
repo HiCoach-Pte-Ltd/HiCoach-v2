@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/models/lesson_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/pump.dart';
@@ -43,8 +44,8 @@ void main() {
       wrap(HcLessonCard(lesson: lesson({'private_note_from': 'Sat 5 Dec'}))),
     );
     expect(find.text('Previous: Bring the ball machine'), findsOneWidget);
-    expect(find.byIcon(Icons.history), findsOneWidget);
-    expect(find.byIcon(Icons.lock_outline), findsNothing);
+    expect(find.byIcon(Symbols.history_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.lock_rounded), findsNothing);
   });
 
   testWidgets('no note, no place and a one-off show no extras', (t) async {
@@ -55,8 +56,8 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(Icons.lock_outline), findsNothing);
-    expect(find.byIcon(Icons.place_outlined), findsNothing);
+    expect(find.byIcon(Symbols.lock_rounded), findsNothing);
+    expect(find.byIcon(Symbols.location_on_rounded), findsNothing);
     expect(find.textContaining('Every'), findsNothing);
   });
 
@@ -69,7 +70,7 @@ void main() {
     expect(paid.money!.coachReceivesCents, 7628);
     await t.pumpWidget(wrap(HcLessonCard(lesson: paid)));
     expect(find.text(line), findsOneWidget);
-    expect(find.byIcon(Icons.account_balance_wallet_outlined), findsOneWidget);
+    expect(find.byIcon(Symbols.account_balance_wallet_rounded), findsOneWidget);
   });
 
   testWidgets('no money line when the API sends none', (t) async {
@@ -80,7 +81,7 @@ void main() {
     ]) {
       expect(card.money, isNull);
       await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
-      expect(find.byIcon(Icons.account_balance_wallet_outlined), findsNothing);
+      expect(find.byIcon(Symbols.account_balance_wallet_rounded), findsNothing);
     }
   });
 
@@ -185,7 +186,7 @@ void main() {
     expect(card.credit!.finishes, isTrue);
     await t.pumpWidget(wrap(HcLessonCard(lesson: card, onOfferPackage: () {})));
     expect(bar(t).value, 1);
-    expect(find.byIcon(Icons.flag_outlined), findsOneWidget);
+    expect(find.byIcon(Symbols.flag_rounded), findsOneWidget);
     expect(
       find.text("Last lesson of Marcus's 10-hour package"),
       findsOneWidget,
@@ -218,7 +219,7 @@ void main() {
     await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
     expect(find.text('Paid with 1 h of credit'), findsOneWidget);
     expect(find.byKey(const ValueKey('package-bar')), findsNothing);
-    expect(find.byIcon(Icons.account_balance_wallet_outlined), findsNothing);
+    expect(find.byIcon(Symbols.account_balance_wallet_rounded), findsNothing);
   });
 
   testWidgets('no package lines when the API sends none', (t) async {
@@ -229,7 +230,7 @@ void main() {
       expect(card.credit, isNull);
       await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
       expect(find.byKey(const ValueKey('package-bar')), findsNothing);
-      expect(find.byIcon(Icons.confirmation_number_outlined), findsNothing);
+      expect(find.byIcon(Symbols.confirmation_number_rounded), findsNothing);
     }
   });
 

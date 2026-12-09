@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -233,7 +234,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
               children: [
                 HcListRow(
                   key: const ValueKey('price-start'),
-                  icon: Icons.event_outlined,
+                  icon: Symbols.calendar_today_rounded,
                   caption: 'Rises start',
                   title: SgFormat.day(p.risesFromOn),
                   sub:

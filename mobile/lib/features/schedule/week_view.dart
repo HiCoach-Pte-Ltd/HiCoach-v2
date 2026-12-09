@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -768,7 +769,7 @@ class ScheduleBusyRow extends StatelessWidget {
               ],
             ),
           ),
-          Icon(Icons.event_busy_outlined, size: 20, color: c.grey),
+          Icon(Symbols.event_busy_rounded, size: 20, color: c.grey),
         ],
       ),
     );
@@ -813,7 +814,7 @@ class ScheduleHolidayRow extends StatelessWidget {
                     borderRadius: radius,
                   ),
                   child: Icon(
-                    Icons.beach_access_outlined,
+                    Symbols.beach_access_rounded,
                     size: 20,
                     color: c.grey,
                   ),
@@ -837,7 +838,7 @@ class ScheduleHolidayRow extends StatelessWidget {
                 ),
               ),
               if (id != null)
-                Icon(Icons.chevron_right, size: 20, color: c.grey2),
+                Icon(Symbols.chevron_right_rounded, size: 20, color: c.grey2),
             ],
           ),
         ),

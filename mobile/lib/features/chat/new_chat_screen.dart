@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -85,7 +86,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                   onPressed: () => context.canPop()
                       ? context.pop()
                       : context.go(Routes.messages),
-                  icon: Icon(Icons.chevron_left, color: c.ink),
+                  icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
                 ),
               ),
             ),

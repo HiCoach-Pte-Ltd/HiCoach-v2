@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -60,7 +61,7 @@ class _UntilSheet extends StatelessWidget {
                   children: [
                     for (final choice in choices)
                       HcListRow(
-                        icon: Icons.event_outlined,
+                        icon: Symbols.calendar_today_rounded,
                         title: choice.label,
                         sub: same ? null : choice.caption,
                         onTap: () => Navigator.of(context).pop(choice.date),

@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -23,11 +24,11 @@ class HcTabBar extends StatelessWidget {
 
   /// Each tab's label and icon, in order; the side menu shows the same.
   static const tabs = [
-    ('Home', Icons.home_outlined),
-    ('Schedule', Icons.calendar_today_outlined),
-    ('Students', Icons.people_outline),
-    ('Messages', Icons.chat_bubble_outline),
-    ('Wallet', Icons.account_balance_wallet_outlined),
+    ('Home', Symbols.home_rounded),
+    ('Schedule', Symbols.calendar_today_rounded),
+    ('Students', Symbols.group_rounded),
+    ('Messages', Symbols.chat_bubble_rounded),
+    ('Wallet', Symbols.account_balance_wallet_rounded),
   ];
 
   final int currentIndex;

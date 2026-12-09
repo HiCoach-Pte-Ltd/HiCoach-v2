@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -73,7 +74,7 @@ class MessagesScreen extends ConsumerWidget {
                       TextButton.icon(
                         key: const ValueKey('messages-new'),
                         onPressed: () => context.push(Routes.newChat),
-                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        icon: const Icon(Symbols.edit_rounded, size: 20),
                         label: const Text('New message'),
                       ),
                     ],
@@ -146,7 +147,6 @@ class _ChatsState extends ConsumerState<_Chats> {
         padding: padding,
         children: [
           HcEmptyStateCard(
-            icon: Icons.chat_bubble_outline,
             title: 'No messages yet',
             text:
                 'Write to a student here, or tap Message on one of '
