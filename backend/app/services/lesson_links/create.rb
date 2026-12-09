@@ -5,6 +5,8 @@ module LessonLinks
   # date when it stops where one of the coach's weekly classes starts (Check#ends_on). For a new
   # student the learner is "New student", with no account and no payer, until someone claims the link.
   # The coach's two notes go on every lesson made now; the title and place go on the series as well.
+  # A place the coach picked gives the lesson its distance charge (Surcharges); one left to the
+  # student, or only typed, gives none.
   # Refused as Check refuses. The time isn't held: other students can still book it until the student
   # confirms (design Link-share).
   class Create
@@ -20,7 +22,9 @@ module LessonLinks
     def call
       CoachLock.with(@coach) do
         @form = Form.new(@coach, @params, now: @now)
-        check = Check.new(@form)
+        student_picks = @form.place_chosen_by == "student"
+        @quote = Surcharges.quote(@coach, @form.place)
+        check = Check.new(@form, quote: @quote, student_picks: student_picks)
         refusal = check.call[:refusal]
         raise Requests::Refused.new(refusal[:code], refusal[:message]) if refusal
 
@@ -42,7 +46,7 @@ module LessonLinks
                      court_booker: @form.court_booker, title: @form.title,
                      coach_note_for_student: @form.note_for_student, coach_private_note: @form.private_note,
                      status: "waiting_for_student", created_via: "payment_link", rate_cents: @form.rate_cents,
-                     **@coach.booked_settings)
+                     **@coach.booked_settings, **@quote.columns)
     end
 
     def make_series(learner, payer, check)
@@ -54,7 +58,7 @@ module LessonLinks
                                        status: "waiting_for_student", location_name: @form.location_name,
                                        place: @form.place, location_detail: @form.location_detail,
                                        court_booker: @form.court_booker, title: @form.title, rate_cents: @form.rate_cents,
-                                       **@coach.booked_settings)
+                                       **@coach.booked_settings, **@quote.columns)
       check.free_weeks.each { make_lesson(learner, payer, _1, series: series) }
       series
     end

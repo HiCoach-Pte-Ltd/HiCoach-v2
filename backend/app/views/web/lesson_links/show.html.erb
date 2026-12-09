@@ -31,6 +31,9 @@
     <% if @page.ends_line %>
       <p class="web-hint"><%= @page.ends_line %></p>
     <% end %>
+    <% if @page.surcharge_line %>
+      <p class="web-hint"><%= @page.surcharge_line %></p>
+    <% end %>
     <% if @page.note_for_student.present? && state != :other_account %>
       <div class="web-note">
         <p class="web-note-label">Note from <%= @page.coach_first_name %></p>

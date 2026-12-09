@@ -41,10 +41,12 @@ module Cancellations
 
     # What the charge uses: "Priya is charged S$80", "Lisa's 1 h of credit for the lesson is used",
     # "Priya's 1 h of credit for the lesson is used and the card is charged S$40", or, when it comes to S$0,
-    # "Priya isn't charged" (the rules may still give credit back, which the caller adds).
+    # "Priya isn't charged" (the rules may still give credit back, which the caller adds). The card's
+    # amount is what a cancellation takes: the distance charge is in it only when the coach still
+    # charges it with no trip (Lessons::Payment#no_trip_card_cents).
     def charge_clause
       credits = "#{@payer}'s #{Copy.credits(@payment.credit_minutes)} for the lesson is used" if @payment.credit_minutes.positive?
-      card = Copy.money(@payment.card_cents) if @payment.card_cents.positive?
+      card = Copy.money(@payment.no_trip_card_cents) if @payment.no_trip_card_cents.positive?
       if credits && card then "#{credits} and the card is charged #{card}"
       elsif credits then credits
       elsif card then "#{@payer} is charged #{card}"
@@ -55,7 +57,7 @@ module Cancellations
     # The charge, then what the payer gets back, worded so one sentence never has two "and"s.
     def with_credit_back(gets)
       if @payment.credit_minutes.zero? then "#{charge_clause} and gets #{gets}."
-      elsif @payment.card_cents.zero? then "#{charge_clause}, and #{@payer} gets #{gets}."
+      elsif @payment.no_trip_card_cents.zero? then "#{charge_clause}, and #{@payer} gets #{gets}."
       else "#{charge_clause}. #{@payer} gets #{gets}."
       end
     end

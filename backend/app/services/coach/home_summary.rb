@@ -59,7 +59,8 @@ module Coach
     end
 
     # Confirmed lessons later this month, not charged yet (a lesson is charged at its end time),
-    # each at what the coach would receive. No credits exist yet, so each counts as a card payment.
+    # each at what the coach would receive, its distance charge included. No credits exist yet, so
+    # each counts as a card payment.
     # Group classes add what the students who have joined would pay.
     def booked_cents
       booked_lesson_cents + booked_class_cents
@@ -68,8 +69,8 @@ module Coach
     def booked_lesson_cents
       Lesson.where(coach_profile: @coach, status: "confirmed", starts_at: month_start...(month_start + 1.month))
             .where("ends_at > ?", @now)
-            .group(:rate_cents, Arel.sql("ROUND(EXTRACT(EPOCH FROM (ends_at - starts_at)) / 60)::int")).count
-            .sum { |(rate_cents, minutes), count| Fees.coach_receives_cents(Lesson.price_cents_for(rate_cents, minutes)) * count }
+            .group(:rate_cents, Arel.sql("ROUND(EXTRACT(EPOCH FROM (ends_at - starts_at)) / 60)::int"), :surcharge_cents).count
+            .sum { |(rate_cents, minutes, surcharge), count| Fees.coach_receives_cents(Lesson.price_cents_for(rate_cents, minutes) + surcharge) * count }
     end
 
     # The highest total of any earlier calendar month (Singapore); null when none has earnings.

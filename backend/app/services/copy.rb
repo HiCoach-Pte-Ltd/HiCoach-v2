@@ -139,6 +139,7 @@ module Copy
     "media_unavailable" => "Uploads aren't working right now. Try again soon.",
     "places_unavailable" => "Place search isn't working right now. Type the place instead.",
     "place_pick" => "Pick the place from the suggestions.",
+    "distance_unmeasured" => "The distance to the new place couldn't be measured just now, so its distance charge isn't known. Try again in a minute.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "price_applies_to" => "Pick who the new price is for.",
@@ -236,6 +237,34 @@ module Copy
   # Chloe's series is already waiting for an answer."
   def self.series_change_waiting(series)
     "A change to #{first_name(series.learner.name)}'s series is already waiting for an answer."
+  end
+
+  # Under the price on New lesson: whether the price includes a distance charge, and why not when it
+  # doesn't (a Surcharges::Quote). student_picks: the place is left to the student.
+  def self.surcharge_form_line(quote, student_picks: false)
+    case quote.why
+    when :charged then "Includes your #{money(quote.cents)} distance charge: the place is #{surcharge_band(quote.km, 'your')}."
+    when :near then "No distance charge for this place."
+    when :no_tiers then "No distance charge."
+    when :no_start then "No distance charge: pick where your trips start in Settings to add one."
+    when :no_place
+      student_picks ? "No distance charge when the student chooses the place." : "Pick the place to see its distance charge."
+    when :no_route then "Google Maps finds no route to this place, so no distance charge is added."
+    else "The distance couldn't be measured just now, so no distance charge is added. Try again in a minute to include it."
+    end
+  end
+
+  # "5 km or more from where your trips start", "... where Daniel's trips start".
+  def self.surcharge_band(km, whose)
+    "#{km} km or more from where #{whose} trips start"
+  end
+
+  # What happens to a lesson's distance charge when no trip is made. late: "you cancel late" on
+  # the student's pages, "the student cancels late" on the coach's.
+  def self.surcharge_no_trip_line(lesson, late:)
+    if lesson.surcharge_when_no_trip then "It is still charged if #{late} or the lesson is cancelled for bad weather."
+    else "It isn't charged if the lesson is cancelled."
+    end
   end
 
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
