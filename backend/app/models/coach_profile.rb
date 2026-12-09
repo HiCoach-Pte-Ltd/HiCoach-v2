@@ -63,7 +63,9 @@ class CoachProfile < ApplicationRecord
   # of the plan review): the cancellation window and the weather step.
   def booked_settings
     { cancellation_window_hours: cancellation_window_hours, cancellation_night_before_minute: cancellation_night_before_minute,
-      weather_step_minutes: weather_step_minutes }
+      weather_step_minutes: weather_step_minutes,
+      # The distance charges as they are now: a lesson keeps the ones it was booked with (Surcharges).
+      surcharge_tiers: surcharge_tiers, surcharge_when_no_trip: surcharge_when_no_trip }
   end
 
   # The most times one reschedule request can offer (nil: no limit). The coach proposing a new time

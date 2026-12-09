@@ -20,6 +20,7 @@ module Coach
         court_booker: @lesson.court_booker,
         place: Places.shown(@lesson),
         payment: payment,
+        surcharge: LessonDetailLines.surcharge(@lesson),
         notes: notes,
         original_starts_at: (iso(@lesson.original_starts_at) if @lesson.original_starts_at),
         series: series,

@@ -13,7 +13,8 @@ class CoachProfileTest < ActiveSupport::TestCase
     assert_equal [ 24, nil, 0, 0, 15, nil, [], [], false ],
                  [ c.cancellation_window_hours, c.cancellation_night_before_minute, c.minimum_notice_hours, c.travel_minutes,
                    c.weather_step_minutes, c.reschedule_times_limit, c.surcharge_tiers, c.tags, c.surcharge_when_no_trip ]
-    assert_equal({ cancellation_window_hours: 24, cancellation_night_before_minute: nil, weather_step_minutes: 15 }, c.booked_settings)
+    assert_equal({ cancellation_window_hours: 24, cancellation_night_before_minute: nil, weather_step_minutes: 15,
+                   surcharge_tiers: [], surcharge_when_no_trip: false }, c.booked_settings)
   end
 
   test "each setting takes only its choices" do

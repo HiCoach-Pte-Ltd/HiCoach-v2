@@ -90,7 +90,7 @@ module Coach
                 end,
         weather_step: weather_step_line,
         reschedule_times: reschedule_line,
-        surcharges: "Saved for when distance charges are added to prices. Until then no distance charge is added." }
+        surcharges: surcharges_line }
     end
 
     def window_phrase
@@ -167,6 +167,18 @@ module Coach
           refuse(REFUSALS[:tags]) unless value.is_a?(Array) && value.all?(String)
           attributes[:tags] = value
         end
+      end
+    end
+
+    # What the distance charges do, and what is still missing before they do anything.
+    def surcharges_line
+      c = @coach
+      if c.surcharge_tiers.empty? then "Added to the price of a lesson whose place you pick, once for each lesson. You have set none."
+      elsif c.trips_start_place.nil?
+        "No distance charge is added yet: pick where your trips start from the suggestions, so the distance can be measured."
+      else
+        "Added to the price of a new lesson whose place you pick, by the driving distance on Google Maps from where " \
+          "your trips start. Lessons already booked keep the charge they were booked with."
       end
     end
 

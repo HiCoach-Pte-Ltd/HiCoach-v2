@@ -14,13 +14,25 @@ module LessonLinks
   class Check
     WEEKS_CHECKED = Series::Extend::AHEAD_DAYS / 7
 
+    # The form sends the place it has so far with the time (place_chosen_by, place_id), so the price
+    # can include the distance charge.
     def self.for_params(coach_profile, params, now:)
-      new(Form.new(coach_profile, params, now: now, time_only: true)).call
+      student_picks = params[:place_chosen_by] == "student"
+      place = Place.find_by(id: params[:place_id].to_s.presence) unless student_picks
+      new(Form.new(coach_profile, params, now: now, time_only: true),
+          quote: Surcharges.quote(coach_profile, place), student_picks: student_picks).call
     end
+
+    # The distance charge the lesson would have (Surcharges::Quote).
+    attr_reader :quote
 
     # until_date: a weekly class's end date, when it has one: weeks after it aren't checked.
     # noun: what the warnings call it, "lesson" or "class".
-    def initialize(form, until_date: nil, noun: "lesson")
+    # quote: the distance charge for the lesson's place (none for a class); student_picks: the
+    # place is left to the student, which the line under the price then says.
+    def initialize(form, until_date: nil, noun: "lesson", quote: Surcharges.none(:no_tiers), student_picks: false)
+      @quote = quote
+      @student_picks = student_picks
       @form = form
       @coach = form.coach
       @until_date = until_date
@@ -28,15 +40,17 @@ module LessonLinks
     end
 
     # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line:, hourly_rate_cents:,
-    #   usual_hourly_rate_cents:, ends_on: } (the rate the price is at, and the coach's rate for the
-    #   sport; ends_on: the last date when it stops for a weekly class, else nil)
+    #   usual_hourly_rate_cents:, ends_on: } (price: what the student pays for a lesson, the distance
+    #   charge included, and price_line says whether there is one; the rate the price is at, and the
+    #   coach's rate for the sport; ends_on: the last date when it stops for a weekly class, else nil)
     def call
       warnings = []
       refusal = refusal_or_skipped_weeks(warnings)
       warnings << stops_line(skipped: warnings.size) if refusal.nil? && ends_on
       warnings.unshift(Copy.refusal("calendar_busy")) if calendar_busy?
       warnings.unshift(Copy.refusal("outside_hours")) if outside_hours?
-      { refusal: refusal, warnings: warnings, price: Copy.money(@form.price_cents), price_line: "No travel fee for this place.",
+      { refusal: refusal, warnings: warnings, price: Copy.money(@form.price_cents + @quote.cents),
+        price_line: Copy.surcharge_form_line(@quote, student_picks: @student_picks),
         hourly_rate_cents: @form.rate_cents, usual_hourly_rate_cents: @form.usual_rate_cents,
         ends_on: (ends_on&.iso8601 unless refusal) }
     end

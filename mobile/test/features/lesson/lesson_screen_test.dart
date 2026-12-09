@@ -461,6 +461,28 @@ void main() {
     );
   });
 
+  testPhone('a lesson with a distance charge shows it in its own row', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      change: (j) => j['surcharge'] = {
+        'cents': 3000,
+        'line': r'S$30 · 5 km or more from where your trips start',
+        'note': "It isn't charged if the lesson is cancelled.",
+      },
+    );
+    expect(find.text('Distance charge'), findsOneWidget);
+    expect(
+      find.text(r'S$30 · 5 km or more from where your trips start'),
+      findsOneWidget,
+    );
+    expect(
+      find.text("It isn't charged if the lesson is cancelled."),
+      findsOneWidget,
+    );
+  });
+
   testPhone('a lesson without a place, notes or payment leaves them out', (
     t,
   ) async {
@@ -472,6 +494,7 @@ void main() {
     expect(find.text('NOTES'), findsNothing);
     expect(find.text('Place'), findsNothing);
     expect(find.text('Price and payment'), findsNothing);
+    expect(find.text('Distance charge'), findsNothing);
   });
 
   testPhone('tapping a lesson card on Schedule opens its details', (t) async {

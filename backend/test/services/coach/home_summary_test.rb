@@ -47,6 +47,12 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_equal 9 * LESSON + 11_492, summary.dig(:month, :booked_cents)
   end
 
+  test "a booked lesson with a distance charge counts with it, minus the fee" do
+    lessons(:marcus_today).update!(surcharge_cents: 3000, surcharge_km: 5)
+    # S$110, less 3.4% (S$3.74) and S$1.
+    assert_equal 9 * LESSON + 10_526, summary.dig(:month, :booked_cents)
+  end
+
   test "a confirmed S$0 lesson later this month adds nothing to booked" do
     lessons(:marcus_today).update!(rate_cents: 0)
     assert_equal 9 * LESSON, summary.dig(:month, :booked_cents)

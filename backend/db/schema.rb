@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -457,6 +457,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
     t.integer "weather_step_minutes", default: 15, null: false
     t.uuid "place_id"
     t.string "location_detail"
+    t.integer "surcharge_cents", default: 0, null: false
+    t.integer "surcharge_km"
+    t.jsonb "surcharge_tiers", default: [], null: false
+    t.boolean "surcharge_when_no_trip", default: false, null: false
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -687,6 +691,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
     t.date "ends_on"
     t.uuid "place_id"
     t.string "location_detail"
+    t.integer "surcharge_cents", default: 0, null: false
+    t.integer "surcharge_km"
+    t.jsonb "surcharge_tiers", default: [], null: false
+    t.boolean "surcharge_when_no_trip", default: false, null: false
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"

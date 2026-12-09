@@ -218,6 +218,22 @@ Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 - Courts: students usually book the court; sometimes the coach books it (Decided). Each booking records the lesson location and who booked the court (Decided).
 - Current app: locations are stored with latitude and longitude, and coach search already filters by radius.
 
+Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead of that day). Details settled while building (Recommended):
+
+- Which distance: the driving distance of the route Google Maps suggests, one way, from where the coach's trips start to the lesson's place, without live traffic, so the same two places always give the same charge.
+- A tier is reached at its exact distance: 5.0 km reaches a 5 km tier and 4.9 km doesn't. Nothing is rounded.
+- What is kept: Google's terms allow its content to be stored only where they say so, and they don't say so for a distance (Routes API policies, read 9 Dec 2026). So a lesson keeps the charge and the distance that charge starts at ("5 km or more"), not Google's distance. Google's answer is remembered for 10 minutes only, so the New lesson form and the save that follows ask once.
+- Where it applies now: a lesson or weekly lesson the coach makes on New lesson with a place picked from the suggestions, and a lesson whose place the coach changes in "Edit details". A weekly lesson has the charge on every week, as each week is a trip.
+- Where it doesn't yet: a place the student chooses, on a lesson link or when booking from the coach's booking page, is typed, so it has no map position and no charge until those pages search for places too. Group classes have none. Lessons booked before this was built have none.
+- No charge when there is nothing to measure: the coach has set no tiers, where their trips start isn't picked from the suggestions, or the place was only typed. Settings and the New lesson form say which.
+- When Google can't measure the distance: a new lesson is made with no distance charge, and the form says so before the link is sent ("Try again in a minute to include it"), just as a place can be typed while place search is down. A change of place on a lesson already made is refused until the distance can be measured, so a charge is never dropped or missed by accident.
+- The coach's choice for a lesson with no trip is fixed at booking, with the tiers.
+- What the student sees: the lesson link page gives the total as the price and says under it how much is the lesson and how much the distance charge, why, and whether it is still charged when no trip happens. The student's lesson page has a "Distance charge" row.
+- What the coach sees: the price on New lesson includes it, with a line saying so or saying why there is none; the lesson's screen has a "Distance charge" row; the money line on lesson cards and Home's booked money include it.
+- When the place changes: the charge is worked out again from the tiers the lesson was booked with, measured from where the coach's trips start at that moment. Whoever pays is told (recorded now, sent when notifications are built). A hold that no longer covers the lesson is replaced by the holds check that already runs every 5 minutes; a hold that is larger stays, and less is charged.
+- A lesson that credit covers in full still needs a card for the distance charge.
+- Still to do: place search on the student's lesson link and booking pages, so that a place the student chooses carries the charge.
+
 ### Charging and credits (Decided)
 
 1. One credit is worth 1 hour of lessons (Decided). A 45-minute slot uses 0.75 credit; a 2-hour lesson uses 2.
@@ -923,7 +939,7 @@ Limits (Recommended): only a signed-in person can search, and no more than 30 su
 
 Not in this piece:
 
-- Adding the distance surcharge to prices. It changes what the student's card is held for, so it is built with payments.
+- Adding the distance surcharge to prices. It changes what the student's card is held for, so it is built with payments. (Built 9 Dec 2026 for places the coach picks: see "Distance surcharges".)
 - The chance of rain and the rain check on lesson cards. They are built straight after this piece, on the positions it saves.
 - Distance travelled and real hourly earnings in "Earnings".
 
