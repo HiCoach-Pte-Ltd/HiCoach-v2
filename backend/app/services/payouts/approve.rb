@@ -1,7 +1,8 @@
 module Payouts
   # Staff approve the Sunday list (decided 9 Dec 2026): every withdrawal on it that isn't held and
   # has a bank account gets a Payout, and each is then sent to Airwallex in the background
-  # (SendPayoutJob). With only:, one withdrawal is sent: a failed one, sent again.
+  # (SendPayoutJob). With only:, one withdrawal is sent: a failed one, sent again. Only staff named
+  # to approve payouts on the staff list can do either (decided 9 Dec 2026).
   #
   # Nothing is sent when Airwallex's balance doesn't cover the total, or when the list is no longer
   # the one the staff member was looking at (count: and total_cents: are what their page showed).
@@ -14,6 +15,9 @@ module Payouts
 
     # The Payouts started. Raises Admin::Refused.
     def call(count: nil, total_cents: nil)
+      unless StaffMember.approves_payouts?(@staff)
+        raise Admin::Refused, "Only staff named to approve payouts can send them. The Staff page shows who they are."
+      end
       raise Admin::Refused, "Payouts can't be sent here: this site has no Airwallex keys." unless Payments.on?
 
       rows = List.new(now: @now).ready

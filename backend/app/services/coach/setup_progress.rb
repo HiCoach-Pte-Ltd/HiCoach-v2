@@ -61,7 +61,11 @@ module Coach
     def rate
       rates = sports.map(&:hourly_rate_cents)
       done = rates.any? && rates.all?
-      [ "Rate and packages", done ? rates.uniq.map { "#{Copy.money(_1)} an hour" }.join(", ") : "Packages come soon", done ]
+      return [ "Rate and packages", "What a lesson costs, and packages if you sell them", false ] unless done
+
+      packages = @coach.packages.kept.count
+      line = rates.uniq.map { "#{Copy.money(_1)} an hour" }.join(", ")
+      [ "Rate and packages", packages.zero? ? line : "#{line} · #{packages} #{'package'.pluralize(packages)}", true ]
     end
 
     def hours

@@ -1,0 +1,111 @@
+require "test_helper"
+
+# Buying a package while things change around the payment (spec, "Lesson packages" and "Payment
+# links"). Sarah Koh pays for Daniel's package of 10 hours of tennis in Airwallex's form.
+module Packages
+  class BuyTest < ActiveSupport::TestCase
+    def now = t("2026-12-12 08:45")
+    def daniel = coach_profiles(:daniel)
+    def sarah = users(:sarah_koh)
+
+    setup do
+      travel_to now
+      @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+      @link = PackageLink.create!(coach_profile: daniel, package: @package)
+    end
+
+    def buy(at: Time.current) = Buy.new(@link.reload, sarah, now: at)
+    def credit = CreditBatch.where(payer: sarah, coach_profile: daniel)
+
+    test "the login becomes a customer at Airwallex the first time it pays, and a purchase keeps the package as it was" do
+      with_payments do |fake|
+        assert_nil sarah.airwallex_customer_id
+        setup = buy.start
+        assert_equal sarah.reload.airwallex_customer_id, setup[:customer_id]
+        assert_equal [ "SGD", "sandbox" ], setup.values_at(:currency, :env)
+        assert_equal 95_500, fake.intent(setup[:intent_id]).amount_cents
+
+        # The coach changes the package while the student is paying.
+        @package.update!(price_cents: 99_000, expiry_weeks: 26, payout: "upfront")
+        fake.approve(setup[:intent_id])
+        purchase = buy.finish(setup[:intent_id])
+
+        assert_equal [ "paid", 95_500, 95_500, 52, "per_lesson" ],
+                     purchase.attributes.values_at("status", "price_cents", "charged_cents", "expiry_weeks", "payout")
+        assert_equal [ [ setup[:intent_id], 95_500 ] ], fake.captured
+        assert_equal [ 600, Date.new(2027, 12, 11) ], [ credit.sole.minutes, credit.sole.expires_on ]
+        assert_empty CoachEarning.where(package_purchase: purchase)
+      end
+    end
+
+    test "starting again gives up the earlier try, and finishing twice gives the credit once" do
+      with_payments do |fake|
+        first = buy.start[:intent_id]
+        second = buy.start[:intent_id]
+        assert_equal [ first ], fake.released
+        assert_equal %w[failed starting], PackagePurchase.where(package_link: @link).pluck(:status).sort
+
+        fake.approve(second)
+        buy.finish(second)
+        buy.finish(second)
+        assert_equal 1, credit.count
+        assert_equal [ [ second, 95_500 ] ], fake.captured
+        assert_raises(Requests::Refused) { buy.finish(first) }
+        assert_raises(Requests::Refused) { buy.start }
+      end
+    end
+
+    test "a link that closes while the student is paying takes nothing" do
+      with_payments do |fake|
+        intent_id = buy.start[:intent_id]
+        @package.update!(status: "paused")
+        fake.approve(intent_id)
+
+        error = assert_raises(Requests::Refused) { buy.finish(intent_id) }
+        assert_equal "package_link_closed", error.code
+        assert_equal [ intent_id ], fake.released
+        assert_empty fake.captured
+        assert_empty credit
+      end
+    end
+
+    test "when Airwallex can't be reached nothing is recorded as paid, and the hourly check finishes it" do
+      with_payments do |fake|
+        intent_id = buy.start[:intent_id]
+        fake.approve(intent_id)
+        fake.down = true
+        assert_raises(Payments::Unavailable) { buy.finish(intent_id) }
+        assert_empty credit
+
+        # Too soon: Airwallex's own message usually settles it first.
+        fake.down = false
+        Buy.sweep(now: now + 9.minutes)
+        assert_empty credit
+
+        travel_to now + 1.hour
+        PackageCreditsJob.perform_now
+        assert_equal 600, credit.sole.minutes
+        assert_equal [ "paid", now + 1.hour ], PackagePurchase.sole.attributes.values_at("status", "paid_at")
+      end
+    end
+
+    test "a payment nobody finished is asked about for 2 days, then given up" do
+      with_payments do |fake|
+        intent_id = buy.start[:intent_id]
+        Buy.sweep(now: now + 47.hours)
+        assert_equal "starting", PackagePurchase.sole.status
+        assert_empty fake.released
+
+        Buy.sweep(now: now + 49.hours)
+        assert_equal [ "failed", "abandoned" ], PackagePurchase.sole.attributes.values_at("status", "failure_code")
+        assert_equal [ intent_id ], fake.released
+        assert_empty credit
+      end
+    end
+
+    test "the form isn't offered while payments are off" do
+      error = assert_raises(Requests::Refused) { buy.start }
+      assert_equal "card_unavailable", error.code
+    end
+  end
+end

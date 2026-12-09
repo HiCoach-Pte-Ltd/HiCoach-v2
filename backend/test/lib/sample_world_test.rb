@@ -84,6 +84,8 @@ class SampleWorldTest < ActiveSupport::TestCase
     assert_equal [ [ 1, 7, 10 ], [ 1, 17, 21 ], [ 2, 17, 21 ], [ 3, 7, 10 ], [ 3, 17, 21 ], [ 4, 17, 21 ],
                    [ 6, 7, 12 ], [ 6, 16, 19 ], [ 7, 7, 11 ] ], hours
     assert_equal [ [ "Tennis", 8000 ] ], daniel.coach_sports.map { [ _1.sport.name, _1.hourly_rate_cents ] }
+    assert_equal [ [ "Tennis", 10, 75_000, 52, "per_lesson", "active" ] ],
+                 daniel.packages.map { [ _1.sport.name, _1.hours, _1.price_cents, _1.expiry_weeks, _1.payout, _1.status ] }
   end
 
   test "the coach can sign in with the password given, and only then" do
@@ -102,7 +104,7 @@ class SampleWorldTest < ActiveSupport::TestCase
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     counts = [ User, Learner, Lesson, RecurringSeries, CoachEarning, Withdrawal, CoachHoliday, CalendarBusyBlock,
                RescheduleRequest, Cancellation, WeeklyAvailability, CoachSport, CoachProfile, Sport, CalendarConnection,
-               SeriesWeek ].to_h { [ _1, _1.count ] }
+               SeriesWeek, Package, CreditBatch, CreditUse ].to_h { [ _1, _1.count ] }
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     assert_equal counts, counts.to_h { |model, _| [ model, model.count ] }
     assert_equal 1, CoachProfile.where(slug: "daniel-reyes").count

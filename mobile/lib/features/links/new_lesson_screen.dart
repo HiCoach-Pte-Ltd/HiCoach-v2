@@ -15,6 +15,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
+import '../packages/send_package_form.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
@@ -35,15 +36,15 @@ const _weekdays = [
 
 /// New lesson (design/canvas/project/New-lesson): who it's for, when, where,
 /// who books the court, a title and notes, and the price, then "Send lesson
-/// link". Package stays hidden until packages are built (spec, 7 Dec 2026).
-/// The rate box starts with the coach's rate; a different rate is for this
-/// link only (spec, 8 Dec 2026). "Group class" at the top swaps the form for
-/// [GroupClassForm]: one link that many students join.
+/// link". The rate box starts with the coach's rate; a different rate is for
+/// this link only (spec, 8 Dec 2026). "Group class" at the top swaps the form
+/// for [GroupClassForm]: one link that many students join. "Package" swaps
+/// it for [SendPackageForm]: one of the coach's packages, sent as a link.
 ///
 /// Opened from a chat ([chatId]) it sends the lesson into that chat as a card
 /// for the person in it (docs/requirements.md, "Chat, 8 Dec 2026"): the
 /// students offered are the ones that person books for, and there is no
-/// group class.
+/// group class or package.
 class NewLessonScreen extends ConsumerStatefulWidget {
   const NewLessonScreen({super.key, this.tabIndex = 0, this.chatId});
 
@@ -100,8 +101,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   bool _sending = false;
   String? _error;
 
-  /// "Lesson" (false) or "Group class" (true).
+  /// "Lesson" (both false), "Group class" or "Package".
   bool _groupClass = false;
+  bool _package = false;
 
   /// The class form stays built once opened, so switching back and forth
   /// keeps what was typed in it.
@@ -390,16 +392,22 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                   HiCoachShape.space24,
                 ),
                 children: [
-                  // A group class isn't sent into a chat.
+                  // A group class or a package isn't sent into a chat.
                   if (widget.chatId == null) ...[
                     HcSegmentedControl(
                       segments: const [
                         HcSegment('Lesson'),
                         HcSegment('Group class'),
+                        HcSegment('Package'),
                       ],
-                      selectedIndex: _groupClass ? 1 : 0,
+                      selectedIndex: _package
+                          ? 2
+                          : _groupClass
+                          ? 1
+                          : 0,
                       onChanged: (i) => setState(() {
                         _groupClass = i == 1;
+                        _package = i == 2;
                         _classOpened = _classOpened || _groupClass;
                       }),
                     ),
@@ -411,10 +419,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!_groupClass)
+                      if (!_groupClass && !_package)
                         KeyedSubtree(
                           key: const ValueKey('lesson-form'),
                           child: _lessonForm(context),
+                        ),
+                      if (_package)
+                        const SendPackageForm(
+                          key: ValueKey('package-form'),
+                          header: true,
                         ),
                       if (_classOpened)
                         Visibility(
@@ -514,8 +527,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                       ? 'No account yet. They add their name when they open the link.'
                       : 'They add the name when they confirm.')
                 : (widget.chatId != null && chosen.forChild
-                      ? null
-                      : chosen.line),
+                      ? chosen.learnerAge
+                      : chosen.detail),
             selected: true,
             trailing: TextButton(
               onPressed: () => setState(() {
@@ -580,7 +593,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                   : students.value!.where((s) => s.payerId == person))
             _ChoiceTile(
               title: chatId != null && s.forChild ? s.learnerName : s.name,
-              subtitle: chatId != null && s.forChild ? null : s.line,
+              subtitle: chatId != null && s.forChild ? s.learnerAge : s.detail,
               selected: false,
               onTap: () => setState(() {
                 _chosen = s;

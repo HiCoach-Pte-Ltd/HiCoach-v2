@@ -1,0 +1,60 @@
+module Coach
+  # The package links a coach has sent (spec, "Payment links"): those not bought yet, newest first,
+  # then the latest that were bought. A link the coach cancelled, or whose package they deleted
+  # before anyone bought through it, is gone from the list.
+  class PackageLinks
+    WAITING_SHOWN = 30
+    BOUGHT_SHOWN = 10
+
+    def initialize(coach_profile, now: Time.current)
+      @coach = coach_profile
+      @now = now
+    end
+
+    def call
+      links = @coach.package_links.where(cancelled_at: nil).includes(:learner, :payer, :coach_profile, package: :sport, package_purchases: :payer)
+                    .order(created_at: :desc, id: :desc).to_a
+      waiting, bought = links.partition { !_1.bought? }
+      waiting.reject! { _1.package.status == "deleted" }
+      (waiting.first(WAITING_SHOWN) + bought.sort_by { _1.purchase.paid_at }.reverse.first(BOUGHT_SHOWN)).map { shown(_1) }
+    end
+
+    # {package_id, student: {new: true} or {learner_id, payer_id}}. Returns the link, with how to share it.
+    def create!(params)
+      shown(::PackageLinks::Create.new(@coach, params).call)
+    end
+
+    # Cancelling: the link closes for good. One already bought through can't be cancelled.
+    def cancel!(id)
+      CoachLock.with(@coach) do
+        link = @coach.package_links.find_by(id: id.to_s, cancelled_at: nil) ||
+               raise(::Requests::Refused.new("not_found", "That isn't one of your package links."))
+        raise ::Requests::Refused.new("package_link_bought", Copy.refusal("package_link_bought")) if link.bought?
+
+        link.update!(cancelled_at: @now)
+      end
+    end
+
+    private
+
+    # status: "waiting" (can be bought), "paused" (closed while its package is paused) or "bought".
+    def shown(link)
+      purchase = link.purchase
+      status = "bought" if purchase
+      status ||= link.package.active? ? "waiting" : "paused"
+      { id: link.id, package_id: link.package_id,
+        title: Copy.package_title(purchase&.hours || link.package.hours, link.package.sport.name),
+        student: link.learner&.name || purchase&.payer&.name || "New student",
+        status: status, line: line(link, purchase, status),
+        share: (::PackageLinks::Share.call(link) unless purchase) }
+    end
+
+    def line(link, purchase, status)
+      case status
+      when "bought" then "Bought #{Copy.day(purchase.paid_at)} for #{Copy.money(purchase.price_cents)}"
+      when "paused" then "Sent #{Copy.day(link.created_at)} · closed while the package is paused"
+      else "Sent #{Copy.day(link.created_at)} · not bought yet"
+      end
+    end
+  end
+end

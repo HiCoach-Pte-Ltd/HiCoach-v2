@@ -1,0 +1,137 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../../core/api/api_client.dart';
+import '../../core/models/json_fields.dart';
+import '../setup/setup_controller.dart';
+import 'package_models.dart';
+
+/// The packages the coach offers.
+final packagesProvider =
+    AsyncNotifierProvider.autoDispose<PackagesController, CoachPackages>(
+      PackagesController.new,
+    );
+
+class PackagesController extends AsyncNotifier<CoachPackages> {
+  @override
+  Future<CoachPackages> build() async {
+    final json = await ref
+        .watch(apiClientProvider)
+        .get('/api/v1/coach/packages');
+    return CoachPackages.fromJson(json);
+  }
+
+  /// Adds a package. Throws ApiError with the API's message when it is
+  /// refused (`422 package_price`, `409 package_upfront`, …).
+  Future<void> add({
+    required String sportId,
+    required int hours,
+    required int priceCents,
+    required int expiryWeeks,
+    required String payout,
+  }) => _apply(
+    ref
+        .read(apiClientProvider)
+        .post(
+          '/api/v1/coach/packages',
+          body: {
+            'sport_id': sportId,
+            'hours': hours,
+            'price_cents': priceCents,
+            'expiry_weeks': expiryWeeks,
+            'payout': payout,
+          },
+        ),
+  );
+
+  /// Changes what is given: the price, the weeks, the payout, or the
+  /// [status] (`active` or `paused`). It reaches later purchases only.
+  Future<void> change(
+    String id, {
+    int? priceCents,
+    int? expiryWeeks,
+    String? payout,
+    String? status,
+  }) => _apply(
+    ref
+        .read(apiClientProvider)
+        .patch(
+          '/api/v1/coach/packages/$id',
+          body: {
+            'price_cents': ?priceCents,
+            'expiry_weeks': ?expiryWeeks,
+            'payout': ?payout,
+            'status': ?status,
+          },
+        ),
+  );
+
+  /// Deletes it: it can't be bought again, and credit already bought stays.
+  Future<void> remove(String id) =>
+      _apply(ref.read(apiClientProvider).delete('/api/v1/coach/packages/$id'));
+
+  /// Makes a link to the package for one of the coach's students (who
+  /// learns and who pays), or for a new student when they are left out.
+  /// Throws ApiError with the API's message when it is refused
+  /// (`409 package_paused`, `422 link_student`).
+  Future<PackageLinkSent> sendLink({
+    required String packageId,
+    String? learnerId,
+    String? payerId,
+  }) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(
+          '/api/v1/coach/package_links',
+          body: {
+            'package_id': packageId,
+            'student': learnerId == null || payerId == null
+                ? {'new': true}
+                : {'learner_id': learnerId, 'payer_id': payerId},
+          },
+        );
+    final link = PackageLinkSent.fromJson(jsonMap(json, 'link'));
+    // The list of links sent is read again.
+    if (ref.mounted) ref.invalidateSelf();
+    return link;
+  }
+
+  /// Cancels a link nobody has bought through: it closes for good.
+  Future<void> cancelLink(String id) => _apply(
+    ref.read(apiClientProvider).delete('/api/v1/coach/package_links/$id'),
+  );
+
+  Future<void> _apply(Future<Map<String, dynamic>> call) async {
+    final json = await call;
+    final packages = CoachPackages.fromJson(json);
+    if (!ref.mounted) return;
+    state = AsyncData(packages);
+    setupChanged(ref);
+  }
+}
+
+/// What a package would say: a new one of [hours] of [sportId], or the
+/// coach's package [id] with a new price, weeks or payout. Throws ApiError
+/// with the API's message when it is refused.
+Future<PackagePreview> fetchPackagePreview(
+  ApiClient api, {
+  String? id,
+  String? sportId,
+  int? hours,
+  required int priceCents,
+  required int expiryWeeks,
+  required String payout,
+}) async {
+  final json = await api.get(
+    '/api/v1/coach/packages/preview',
+    query: {
+      'id': ?id,
+      'sport_id': ?sportId,
+      if (hours != null) 'hours': '$hours',
+      'price_cents': '$priceCents',
+      'expiry_weeks': '$expiryWeeks',
+      'payout': payout,
+    },
+  );
+  return PackagePreview.fromJson(json);
+}

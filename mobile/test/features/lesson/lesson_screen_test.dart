@@ -70,6 +70,7 @@ void main() {
       "Chloe's backhand",
       'Sat 12 Dec, 11:00 am to 12:00 pm',
       'Chloe (Lisa Moh)',
+      '9 this year',
       'Lisa books the court',
       "1 h of credit reserved from Lisa's package",
       'Only you see this',

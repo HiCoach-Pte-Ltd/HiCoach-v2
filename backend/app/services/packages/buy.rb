@@ -1,0 +1,218 @@
+module Packages
+  # A student buys a package through its link (spec, "Lesson packages", "Package money" and "Payment
+  # links": one click once they are signed in and have a card).
+  #
+  # - call: the click. The price is taken from the student's saved card and the credit given at
+  #   once. A card that is declined buys nothing. When the bank wants to approve the payment with
+  #   the student, that try is let go and they approve a fresh one in Airwallex's own form on the
+  #   page (start, then finish), where HiCoach's server never receives a card number.
+  # - The form is told to hold the price, not take it. HiCoach then asks Airwallex what happened,
+  #   never trusting the browser, and takes the money only when the link can still be bought through
+  #   and the card was issued in Singapore; otherwise the hold is let go and nothing is taken.
+  # - Once the money is taken the credit is given: a CreditBatch lasting the package's weeks from
+  #   today. "Paid upfront" puts the price less HiCoach's fee in the coach's wallet now; "Paid per
+  #   lesson" puts it in as the credit is used (Packages::Earn). The coach is told (package_bought).
+  #
+  # A purchase keeps the package as it was when the student started paying. Airwallex's message
+  # about the payment runs the same check (settle), so a student who closes the page after their
+  # bank approved still gets their credit. Someone with a lesson that is still unpaid pays for it
+  # first, as before booking.
+  #
+  # On a site where payments are off (no Airwallex keys) the credit is given without paying, as
+  # lessons there are confirmed without paying, and the coach receives nothing for it.
+  class Buy
+    NOT_SINGAPORE = "card_not_singapore".freeze
+    LINK_CLOSED = "package_link_closed".freeze
+    # How long an unfinished payment is still asked about (Airwallex's message usually settles it
+    # within seconds); after that it is given up.
+    GIVE_UP_AFTER = 2.days
+
+    def initialize(link, user, now:)
+      @link = link
+      @user = user
+      @now = now
+    end
+
+    # Returns the PackagePurchase, paid. Raises Requests::Refused (package_link_closed,
+    # link_other_account, package_owed, package_card_needed, package_card_declined,
+    # package_needs_approval, card_hold_unavailable).
+    def call
+      return free unless Payments.on?
+
+      check!
+      card = @user.usable_card(Credits.today(@now))
+      refuse("package_card_needed") unless card && @user.airwallex_customer_id
+      purchase = open_purchase
+      purchase.update!(intent_id: gateway.create_payment(customer_id: @user.airwallex_customer_id, amount_cents: purchase.price_cents,
+                                                         order_id: "package-#{purchase.id}"))
+      hold = gateway.confirm_hold(purchase.intent_id, customer_id: @user.airwallex_customer_id, consent_id: card.consent_id,
+                                                      payment_method_id: card.payment_method_id)
+      finish_hold(purchase, hold)
+    rescue Payments::Unavailable => e
+      Rails.logger.warn("Package link #{@link.id}: #{e.message}")
+      refuse("card_hold_unavailable")
+    end
+
+    # What Airwallex's form in the browser needs. Raises Requests::Refused (as call, less the card)
+    # or Payments::Unavailable.
+    def start
+      refuse("card_unavailable") unless Payments.on?
+      check!
+      purchase = open_purchase
+      setup = gateway.start_payment(customer_id: customer_id, amount_cents: purchase.price_cents, order_id: "package-#{purchase.id}")
+      purchase.update!(intent_id: setup.intent_id)
+      { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: Payments::CURRENCY,
+        env: gateway.env, customer_id: @user.airwallex_customer_id }
+    end
+
+    # The form says the payment went through: Airwallex is asked, the money taken and the credit
+    # given. Returns the PackagePurchase, paid. Raises Requests::Refused (payment_not_approved,
+    # card_not_singapore, package_link_closed) or Payments::Unavailable.
+    def finish(intent_id)
+      purchase = PackagePurchase.find_by(intent_id: intent_id.to_s, payer: @user, package_link: @link) if intent_id.present?
+      refuse("payment_not_approved") unless purchase
+
+      self.class.settle(purchase, now: @now)
+      return purchase if purchase.paid?
+
+      refuse([ NOT_SINGAPORE, LINK_CLOSED ].include?(purchase.failure_code) ? purchase.failure_code : "payment_not_approved")
+    end
+
+    # Brings a purchase in line with what Airwallex says about its payment. Returns the purchase.
+    # Raises Payments::Unavailable when Airwallex can't be asked.
+    def self.settle(purchase, now:)
+      return purchase unless purchase.status == "starting" && purchase.intent_id.present?
+
+      intent = Payments.gateway.intent(purchase.intent_id)
+      CoachLock.with(purchase.coach_profile) do
+        purchase.reload
+        next purchase unless purchase.status == "starting"
+
+        case intent.status
+        when "REQUIRES_CAPTURE" then take(purchase, intent, now)
+        # The money was taken on an earlier try whose answer never arrived.
+        when "SUCCEEDED" then grant(purchase, charged_cents: purchase.price_cents, now: now)
+        when "CANCELLED" then purchase.update!(status: "failed", failure_code: "cancelled")
+        end
+        purchase
+      end
+    end
+
+    # Every hour: payments left unfinished are asked about again, and given up after 2 days.
+    def self.sweep(now:)
+      PackagePurchase.where(status: "starting").where.not(intent_id: nil).where(created_at: ..(now - 10.minutes)).find_each do |purchase|
+        settle(purchase, now: now)
+        next unless purchase.reload.status == "starting" && purchase.created_at < now - GIVE_UP_AFTER
+
+        purchase.update!(status: "failed", failure_code: "abandoned")
+        Payments.gateway.release(purchase.intent_id)
+      rescue Payments::Unavailable => e
+        Rails.logger.warn("Package purchase #{purchase.id}: #{e.message}")
+      end
+    end
+
+    # The price is held on the card: taken if the purchase can go ahead, let go if not.
+    def self.take(purchase, intent, now)
+      link = purchase.package_link
+      still_open = link.nil? || (PackageLinks::Page.open?(link) && PackageLinks::Page.for_user?(link, purchase.payer))
+      refusal = LINK_CLOSED unless still_open
+      refusal ||= NOT_SINGAPORE unless card_taken?(purchase, intent)
+      if refusal
+        purchase.update!(status: "failed", failure_code: refusal)
+        Payments.gateway.release(purchase.intent_id)
+      else
+        Payments.gateway.capture(purchase.intent_id, purchase.price_cents)
+        grant(purchase, charged_cents: purchase.price_cents, now: now)
+      end
+    end
+
+    # A card issued in Singapore or, when Airwallex doesn't say where, the buyer's saved card, which
+    # was checked when it was saved.
+    def self.card_taken?(purchase, intent)
+      return Payments.card_allowed?(intent.issuer_country) if intent.issuer_country
+
+      intent.consent_id.present? && purchase.payer.payment_cards.active.exists?(consent_id: intent.consent_id)
+    end
+
+    # The purchase is paid: the credit, the coach's money when it is paid upfront, and the coach told.
+    def self.grant(purchase, charged_cents:, now:)
+      payer = purchase.payer
+      purchase.update!(status: "paid", paid_at: now, charged_cents: charged_cents)
+      purchase.package_link&.update!(claimed_by: payer, claimed_at: now)
+      CreditBatch.create!(payer: payer, coach_profile: purchase.coach_profile, sport: purchase.sport, source: "package",
+                          package_purchase: purchase, minutes: purchase.minutes, added_at: now,
+                          expires_on: Credits.today(now) + purchase.expiry_weeks.weeks)
+      payer.update!(roles: payer.roles | [ "student" ]) unless payer.has_role?("student") || payer.has_role?("parent")
+      Earn.bought(purchase, now: now)
+      Notify.record(user: purchase.coach_profile.user, kind: "package_bought",
+                    data: { payer_name: payer.name, hours: purchase.hours, sport_name: purchase.sport.name,
+                            price_cents: purchase.price_cents, payout: purchase.payout })
+      purchase
+    end
+
+    private_class_method :take, :card_taken?
+
+    private
+
+    def gateway = Payments.gateway
+
+    # The credit without paying, only where payments are off.
+    def free
+      CoachLock.with(@link.coach_profile) do
+        @link.reload
+        check!
+        self.class.grant(PackagePurchase.create!(snapshot), charged_cents: 0, now: @now)
+      end
+    end
+
+    def check!
+      refuse(LINK_CLOSED) unless PackageLinks::Page.open?(@link)
+      refuse("link_other_account") unless PackageLinks::Page.for_user?(@link, @user)
+      refuse("package_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
+    end
+
+    # A fresh purchase of the package as it is now; an earlier try by this login through this link
+    # is given up, and its hold let go if it got that far.
+    def open_purchase
+      PackagePurchase.where(package_link: @link, payer: @user, status: "starting").find_each { give_up(_1, "replaced") }
+      PackagePurchase.create!(snapshot)
+    end
+
+    def snapshot
+      package = @link.package
+      { package: package, package_link: @link, coach_profile: @link.coach_profile, sport: package.sport, payer: @user,
+        hours: package.hours, price_cents: package.price_cents, expiry_weeks: package.expiry_weeks, payout: package.payout }
+    end
+
+    def finish_hold(purchase, hold)
+      if hold.status == "held"
+        self.class.settle(purchase, now: @now)
+        return purchase if purchase.paid?
+
+        refuse(purchase.failure_code == LINK_CLOSED ? LINK_CLOSED : "package_card_declined")
+      end
+      give_up(purchase, hold.status == "needs_action" ? "needs_approval" : hold.failure_code.presence || "declined")
+      refuse(hold.status == "needs_action" ? "package_needs_approval" : "package_card_declined")
+    end
+
+    def give_up(purchase, code)
+      purchase.update!(status: "failed", failure_code: code)
+      gateway.release(purchase.intent_id) if purchase.intent_id.present?
+    rescue Payments::Unavailable => e
+      # Nothing was taken; Airwallex drops a payment nobody finishes.
+      Rails.logger.warn("Package purchase #{purchase.id}: #{e.message}")
+    end
+
+    # The login's Airwallex customer, made the first time it pays for anything.
+    def customer_id
+      @user.with_lock do
+        @user.update!(airwallex_customer_id: gateway.create_customer(@user)) if @user.airwallex_customer_id.blank?
+        @user.airwallex_customer_id
+      end
+    end
+
+    def refuse(code)
+      raise ::Requests::Refused.new(code, Copy.refusal(code))
+    end
+  end
+end

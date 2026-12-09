@@ -11,10 +11,17 @@ class PayoutsSendingTest < ActiveSupport::TestCase
   def daniel = coach_profiles(:daniel)
   def told(kind) = Notification.where(user: daniel.user, kind: kind).count
 
+  # A staff member named to approve payouts.
+  def approver
+    user = users(:lisa)
+    StaffMember.create!(email: "lisa@hicoach.app", user: user, approves_payouts: true) unless StaffMember.approves_payouts?(user)
+    user
+  end
+
   # Daniel's payout, approved and not yet sent.
   def approved
     Coach::Withdraw.new(daniel, now: saturday).call
-    travel_to(sunday) { Payouts::Approve.new(staff: users(:lisa), now: Time.current).call.sole }
+    travel_to(sunday) { Payouts::Approve.new(staff: approver, now: Time.current).call.sole }
   end
 
   def send_job(payout, at: sunday) = travel_to(at) { SendPayoutJob.perform_now(payout.id) }
@@ -55,6 +62,20 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       every_five_minutes(sunday + 10.minutes)
       assert_equal "sent", payout.reload.status
       assert_equal 1, fake.payouts.size
+    end
+  end
+
+  test "only staff named to approve payouts can approve, even outside the admin page" do
+    with_payments do |fake|
+      Coach::Withdraw.new(daniel, now: saturday).call
+      [ users(:lisa), nil ].each do |staff|
+        error = assert_raises(Admin::Refused) { Payouts::Approve.new(staff: staff, now: sunday).call }
+        assert_includes error.message, "Only staff named to approve payouts"
+      end
+      # Someone named, then removed from the staff list, can't either.
+      StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true, removed_at: saturday)
+      assert_raises(Admin::Refused) { Payouts::Approve.new(staff: users(:lisa), now: sunday).call }
+      assert_equal [ 0, 0 ], [ Payout.count, fake.payouts.size ]
     end
   end
 
@@ -131,7 +152,7 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       assert_equal 0, Coach::Wallet.available_cents(daniel, sunday + 2.hours)
 
       # Sent again, it is the smaller amount.
-      again = travel_to(sunday + 3.hours) { Payouts::Approve.new(staff: users(:lisa), now: Time.current, only: withdrawal).call.sole }
+      again = travel_to(sunday + 3.hours) { Payouts::Approve.new(staff: approver, now: Time.current, only: withdrawal).call.sole }
       assert_equal [ 132_972, "starting" ], again.values_at(:amount_cents, :status)
       assert_equal 140_972, payout.reload.amount_cents
     end

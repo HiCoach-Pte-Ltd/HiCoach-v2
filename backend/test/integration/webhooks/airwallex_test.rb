@@ -62,6 +62,7 @@ class AirwallexWebhookTest < ActionDispatch::IntegrationTest
   test "a payout's message has Airwallex asked where the transfer stands, whatever the message says" do
     with_payments do |fake|
       Coach::Withdraw.new(coach_profiles(:daniel), now: now).call
+      StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true)
       payout = Payouts::Approve.new(staff: users(:lisa), now: t("2026-12-13 10:00")).call.sole
       transfer = ->(name, **data) { { id: "evt_#{SecureRandom.hex(4)}", name: name, data: data } }
 
@@ -130,6 +131,26 @@ class AirwallexWebhookTest < ActionDispatch::IntegrationTest
 
       assert_equal 200, deliver(event("payment_intent.requires_capture", payment.intent_id))
       assert_equal [ "held", now ], [ payment.reload.status, payment.held_at ]
+    end
+  end
+
+  test "a message about a package payment the bank approved takes the money and gives the credit" do
+    with_payments do |fake|
+      package = Package.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hours: 10, price_cents: 95_500)
+      link = PackageLink.create!(coach_profile: coach_profiles(:daniel), package: package)
+      intent_id = Packages::Buy.new(link, sarah, now: now).start.fetch(:intent_id)
+
+      # Not approved yet: nothing changes.
+      assert_equal 200, deliver(event("payment_intent.requires_capture", intent_id))
+      assert_equal "starting", PackagePurchase.sole.status
+
+      # Sarah's bank approves, and she closes the page before it finishes.
+      fake.approve(intent_id)
+      message = event("payment_intent.requires_capture", intent_id)
+      assert_equal [ 200, 200 ], [ deliver(message), deliver(message) ]
+      assert_equal [ "paid", now, 95_500 ], PackagePurchase.sole.attributes.values_at("status", "paid_at", "charged_cents")
+      assert_equal [ [ intent_id, 95_500 ] ], fake.captured
+      assert_equal [ 600 ], CreditBatch.where(payer: sarah, package_purchase: PackagePurchase.sole).pluck(:minutes)
     end
   end
 

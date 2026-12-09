@@ -40,6 +40,8 @@ module SampleWorld
   }.freeze
 
   HOURLY_RATE_CENTS = 8000
+  # The package Daniel offers: 10 hours of tennis for S$750, paid as each hour is used.
+  PACKAGE = { hours: 10, price_cents: 75_000 }.freeze
   WINDOW_HOURS = 24
   # Chloe's and Ravi Nair's series lessons are paid with credits (1 credit each); everyone else pays by card.
   CREDIT_SERIES = %i[chloe_saturdays ravi_mondays].freeze
@@ -96,7 +98,11 @@ module SampleWorld
     credit = CreditBatch.where(coach_profile: coach).or(CreditBatch.where(payer: users)).or(CreditBatch.where(lesson: lessons))
     CreditUse.where(credit_batch: credit).or(CreditUse.where(lesson: lessons)).delete_all
     credit.delete_all
-    CoachEarning.where(coach_profile: coach).or(CoachEarning.where(lesson: lessons)).delete_all
+    purchases = PackagePurchase.where(coach_profile: coach).or(PackagePurchase.where(payer: users))
+    CoachEarning.where(coach_profile: coach).or(CoachEarning.where(lesson: lessons)).or(CoachEarning.where(package_purchase: purchases)).delete_all
+    purchases.delete_all
+    PackageLink.where(coach_profile: coach).or(PackageLink.where(payer: users)).or(PackageLink.where(claimed_by: users))
+               .or(PackageLink.where(learner_id: learner_ids)).delete_all
     Withdrawal.where(coach_profile: coach).delete_all
     lessons.delete_all
     series.delete_all
@@ -138,7 +144,8 @@ module SampleWorld
       @learners = {
         priya: learner("Priya Lim", :priya), alex: learner("Alex Tan", :alex),
         james_wong: learner("James Wong", :james_wong), marcus: learner("Marcus Tan", :marcus),
-        chloe: Learner.create!(name: "Chloe"), # Lisa Moh's daughter: no login of her own, Lisa pays
+        # Lisa Moh's daughter: no login of her own, Lisa pays. Born in 2017: "9 this year" in 2026.
+        chloe: Learner.create!(name: "Chloe", birth_year: 2017),
         # A sample picture address so the Requests screen has a photo to show; not a real file.
         james_wu: Learner.create!(name: "James Wu", user: @users[:james_wu], photo_url: "https://hicoach.app/images/learners/james-wu.jpg"),
         sarah_koh: learner("Sarah Koh", :sarah_koh), ravi_nair: learner("Ravi Nair", :ravi_nair),
@@ -154,6 +161,7 @@ module SampleWorld
                                     photo_url: "https://hicoach.app/images/coaches/daniel-reyes.jpg")
       @tennis = Sport.find_by("lower(name) = ?", "tennis") || Sport.create!(name: "Tennis")
       CoachSport.create!(coach_profile: @coach, sport: @tennis, hourly_rate_cents: HOURLY_RATE_CENTS)
+      Package.create!(coach_profile: @coach, sport: @tennis, **PACKAGE)
       WEEKLY_HOURS.each do |weekday, spans|
         spans.each do |from, to|
           WeeklyAvailability.create!(coach_profile: @coach, weekday: weekday, start_minute: from * 60, end_minute: to * 60)

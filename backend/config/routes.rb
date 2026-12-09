@@ -41,6 +41,9 @@ Rails.application.routes.draw do
           get :price_change, on: :member
         end
         resources :price_changes, only: %i[index destroy], format: false
+        resources :packages, only: %i[index create update destroy], format: false do
+          get :preview, on: :collection
+        end
         resource :home, only: :show, format: false
         resource :wallet, only: :show, format: false
         resources :withdrawals, only: :create, format: false
@@ -62,6 +65,7 @@ Rails.application.routes.draw do
           resources :messages, only: :create, format: false, controller: "conversation_messages"
           post :lesson_card, to: "conversation_messages#lesson_card", format: false
         end
+        resources :package_links, only: %i[create destroy], format: false
         resources :lesson_links, only: :create, format: false do
           get :check, on: :collection
         end
@@ -124,7 +128,12 @@ Rails.application.routes.draw do
       get "sign_in", to: "sessions#new", as: :sign_in
       post "sign_in/google", to: "sessions#google", as: :google_sign_in
       delete "sign_in", to: "sessions#destroy"
-      resources :staff, only: %i[index create destroy]
+      resources :staff, only: %i[index create destroy] do
+        member do
+          post :approver
+          delete :approver, action: :not_approver
+        end
+      end
       resources :chats, only: %i[index show] do
         resources :messages, only: :create, controller: "chat_messages"
       end
@@ -172,6 +181,11 @@ Rails.application.routes.draw do
     post "l/:code/place", to: "lesson_links#place"
     # Place search for a place the student chooses (a POST: what was typed stays out of the address).
     post "account/places", to: "places#index"
+    # A package the coach sent: the page, buying with the saved card, and the bank's approval form.
+    get "p/:code", to: "package_links#show", as: :package_link_page
+    post "p/:code/buy", to: "package_links#buy"
+    post "p/:code/setup", to: "package_links#setup"
+    post "p/:code/pay", to: "package_links#pay"
     get "g/:code", to: "group_classes#show", as: :group_class_page
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
     post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page

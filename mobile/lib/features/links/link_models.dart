@@ -10,6 +10,7 @@ class StudentOption {
     required this.learnerName,
     required this.line,
     required this.forChild,
+    this.learnerAge,
   });
 
   final String learnerId;
@@ -19,9 +20,18 @@ class StudentOption {
   final String name;
   final String learnerName;
 
+  /// The age a child reaches this year, "9 this year"; null when not known.
+  final String? learnerAge;
+
   /// "Parent of Chloe", or null when the learner pays.
   final String? line;
   final bool forChild;
+
+  /// Under the payer's name: "Parent of Chloe · 9 this year".
+  String? get detail {
+    final parts = [?line, ?learnerAge];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
   factory StudentOption.fromJson(Map<String, dynamic> j) => StudentOption(
     learnerId: jsonString(j, 'learner_id'),
@@ -30,6 +40,10 @@ class StudentOption {
     learnerName: jsonString(j, 'learner_name'),
     line: jsonOptString(j, 'line'),
     forChild: jsonBool(j, 'for_child'),
+    // Read only when sent, so a response from before it existed still loads.
+    learnerAge: j.containsKey('learner_age')
+        ? jsonOptString(j, 'learner_age')
+        : null,
   );
 
   static List<StudentOption> listFromJson(Map<String, dynamic> j) =>

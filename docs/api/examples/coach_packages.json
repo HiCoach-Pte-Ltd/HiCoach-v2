@@ -1,0 +1,51 @@
+{
+  "packages": [
+    {
+      "id": "0b9d3c0e-6f0e-4d0b-9a55-6a1f4f1c2d10",
+      "sport_id": "5f2c8a4e-1b7d-4c3a-8e9f-2d6b7a1c0e45",
+      "sport": "Tennis",
+      "hours": 10,
+      "price_cents": 75000,
+      "expiry_weeks": 52,
+      "payout": "per_lesson",
+      "status": "active",
+      "title": "10 hours of tennis",
+      "price_line": "S$750 · S$75 an hour, S$5 less than your rate",
+      "terms_line": "Credit lasts 52 weeks · Paid per lesson",
+      "receive_line": "You receive S$723.50 after the S$26.50 fee: S$72.35 for each hour a student uses."
+    }
+  ],
+  "links": [
+    {
+      "id": "7c1e5f0a-2b3d-4e6f-8a9b-0c1d2e3f4a5b",
+      "package_id": "0b9d3c0e-6f0e-4d0b-9a55-6a1f4f1c2d10",
+      "title": "10 hours of tennis",
+      "student": "New student",
+      "status": "waiting",
+      "line": "Sent Sat 12 Dec · not bought yet",
+      "share": {
+        "url": "https://hicoach.app/p/K7QM4-XP2RD",
+        "shown": "hicoach.app/p/K7QM4-XP2RD",
+        "code": "K7QM4-XP2RD",
+        "heading": "10 hours of tennis with Daniel Reyes",
+        "message": "Hi, here's my package of 10 hours of tennis. See the price and buy it here: hicoach.app/p/K7QM4-XP2RD"
+      }
+    },
+    {
+      "id": "9d2f6a1b-3c4e-4f70-9b0c-1d2e3f4a5b6c",
+      "package_id": "0b9d3c0e-6f0e-4d0b-9a55-6a1f4f1c2d10",
+      "title": "10 hours of tennis",
+      "student": "Chloe",
+      "status": "bought",
+      "line": "Bought Sun 13 Dec for S$750",
+      "share": null
+    }
+  ],
+  "sports": [
+    { "sport_id": "5f2c8a4e-1b7d-4c3a-8e9f-2d6b7a1c0e45", "name": "Tennis", "hourly_rate_cents": 8000 }
+  ],
+  "hours_choices": [5, 10, 20],
+  "expiry_weeks": 52,
+  "upfront_allowed": false,
+  "upfront_line": "Paid upfront opens once HiCoach has verified you, or once a student has used every hour of a package."
+}

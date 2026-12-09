@@ -27,6 +27,9 @@ import '../features/links/invite_screen.dart';
 import '../features/links/new_lesson_screen.dart';
 import '../features/payments/wallet_screen.dart';
 import '../features/schedule/schedule_screen.dart';
+import '../features/packages/package_form_screen.dart';
+import '../features/packages/packages_screen.dart';
+import '../features/packages/send_package_form.dart';
 import '../features/settings/price_change_screen.dart';
 import '../features/settings/rates_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -68,6 +71,13 @@ abstract final class Routes {
   /// Changing the WhatsApp number from Settings. Open it with `push`.
   static const settingsNumber = '/settings/whatsapp-number';
   static String priceChange(String sportId) => '/settings/rates/$sportId';
+
+  /// The packages the coach offers, a new one, and one to change. Open
+  /// them with `push`.
+  static const settingsPackages = '/settings/packages';
+  static const packageNew = '/settings/packages/new';
+  static const packageSend = '/settings/packages/send';
+  static String packageEdit(String id) => '/settings/packages/$id';
 
   /// A set-up step opened from Settings: no step count or Skip, and its
   /// button says Save.
@@ -223,6 +233,23 @@ GoRouter buildRouter({
       path: '/settings/rates/:id',
       builder: (_, state) =>
           PriceChangeScreen(sportId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: Routes.settingsPackages,
+      builder: (_, _) => const PackagesScreen(),
+    ),
+    GoRoute(
+      path: Routes.packageNew,
+      builder: (_, _) => const PackageFormScreen(),
+    ),
+    GoRoute(
+      path: Routes.packageSend,
+      builder: (_, _) => const SendPackageScreen(),
+    ),
+    GoRoute(
+      path: '/settings/packages/:id',
+      builder: (_, state) =>
+          PackageFormScreen(packageId: state.pathParameters['id']!),
     ),
     GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
     GoRoute(

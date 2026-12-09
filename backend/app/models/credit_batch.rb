@@ -16,6 +16,9 @@ class CreditBatch < ApplicationRecord
   belongs_to :coach_profile
   belongs_to :sport
   belongs_to :lesson, optional: true
+  # The purchase it was bought in; nil for credit given back, and for credit from before purchases
+  # were recorded.
+  belongs_to :package_purchase, optional: true
   has_many :credit_uses, dependent: :destroy
 
   validates :source, inclusion: { in: SOURCES }

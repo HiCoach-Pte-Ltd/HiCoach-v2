@@ -3,7 +3,8 @@ module GroupClasses
   # by class size, and how to share it. Times are ISO 8601 Singapore time. A week of a weekly class
   # has repeats_line ("Every Wednesday", or "Every Wednesday until Wed 31 Mar 2027"; null for a
   # one-off class), counts the students in that week, and shares the weekly class's one link.
-  #   students        who is in it, in the order they joined: learner_name, and payer_name when a
+  #   students        who is in it, in the order they joined: learner_name, learner_age ("9 this
+  #                   year" for a child whose birth year is known), and payer_name when a
   #                   parent pays
   #   can_cancel      whether the coach can still cancel it: open and not started
   #   cancel_choices  what Cancel asks, each {scope, label, reasons}: "this_class", and for a
@@ -43,7 +44,10 @@ module GroupClasses
         joined_line: group_class.joined_line(joined), lines: lines(group_class, joined).compact,
         rates: group_class.rate_card.rows(from: group_class.min_students, up_to: group_class.capacity,
                                           minutes: group_class.duration_minutes),
-        students: places.map { { learner_name: _1.learner.name, payer_name: (_1.payer.name if _1.learner.user_id != _1.payer_id) } },
+        students: places.map do |place|
+          { learner_name: place.learner.name, learner_age: Copy.learner_age(place.learner, now),
+            payer_name: (place.payer.name if place.learner.user_id != place.payer_id) }
+        end,
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
         cancel_line: cancel_line(joined), cancelled_line: cancelled_line(group_class),
         link: Share.call(group_class) }

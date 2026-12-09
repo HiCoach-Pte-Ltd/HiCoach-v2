@@ -26,6 +26,9 @@ class CoachProfile < ApplicationRecord
   # Where the coach's trips start, picked from Google's suggestions; nil for a start that was only typed.
   belongs_to :trips_start_place, class_name: "Place", optional: true
   has_many :coach_sports, dependent: :destroy
+  has_many :package_purchases, dependent: :destroy
+  has_many :package_links, dependent: :destroy
+  has_many :packages, dependent: :destroy
   has_many :sports, through: :coach_sports
   has_many :coach_students, dependent: :destroy
   has_many :weekly_availabilities, dependent: :destroy

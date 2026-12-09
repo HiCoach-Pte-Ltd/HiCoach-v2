@@ -1,0 +1,61 @@
+module Packages
+  # The coach's money for a package a student bought (spec, "Package money" and "Rounding a credit's
+  # value"): the price less HiCoach's fee, which is taken once, on the payment.
+  #
+  # - Paid upfront: all of it goes into the wallet when the student pays (package_upfront).
+  # - Paid per lesson: it goes in as the credit is used (package_credit_used, with the lesson, so it
+  #   is pending for that lesson's 48 hours like a lesson charge). An hour of credit is worth the
+  #   money divided by the package's hours, rounded down to the cent; part of an hour is worth that
+  #   part. Credit that expires unused pays the coach what was still held for it
+  #   (package_credit_expired), the day after its last day. The cents left over by the rounding go
+  #   with the last of the credit, so the coach always receives the whole amount.
+  #
+  # Nothing is owed for a purchase on a site where payments are off: no money was taken.
+  module Earn
+    # The student has just paid.
+    def self.bought(purchase, now:)
+      cents = purchase.coach_cents
+      if purchase.upfront? && cents.positive?
+        CoachEarning.create!(coach_profile: purchase.coach_profile, package_purchase: purchase, source: "package_upfront",
+                             amount_cents: cents, earned_at: now)
+      end
+      return unless purchase.upfront? || cents.zero?
+
+      purchase.update!(paid_out_cents: purchase.upfront? ? cents : 0, earned_minutes: purchase.minutes, settled_at: now)
+    end
+
+    # A lesson has just used this part of a batch of credit (Credits::Settle).
+    def self.used(credit_use, lesson, now:)
+      purchase = credit_use.credit_batch.package_purchase
+      pay(purchase, credit_use.minutes, source: "package_credit_used", lesson: lesson, now: now) if purchase
+    end
+
+    # Once a day: credit past its last day that nobody used or has booked with pays the coach.
+    def self.expired(now:)
+      CreditBatch.where.not(package_purchase_id: nil).where(expires_on: ...Credits.today(now))
+                 .where(package_purchase_id: PackagePurchase.paid.where(settled_at: nil).select(:id))
+                 .includes(:package_purchase, :credit_uses).find_each do |batch|
+        purchase = batch.package_purchase
+        minutes = batch.left_minutes - purchase.expired_minutes
+        pay(purchase, minutes, source: "package_credit_expired", lesson: nil, now: now, expired: true) if minutes.positive?
+      end
+    end
+
+    def self.pay(purchase, minutes, source:, lesson:, now:, expired: false)
+      purchase.with_lock do
+        next if !purchase.paid? || purchase.settled?
+
+        earned = purchase.earned_minutes + minutes
+        last = earned >= purchase.minutes
+        cents = last ? purchase.coach_cents - purchase.paid_out_cents : purchase.hour_cents * minutes / 60
+        if cents.positive?
+          CoachEarning.create!(coach_profile: purchase.coach_profile, lesson: lesson, package_purchase: purchase, source: source,
+                               amount_cents: cents, earned_at: now)
+        end
+        purchase.update!(earned_minutes: earned, paid_out_cents: purchase.paid_out_cents + cents,
+                         expired_minutes: purchase.expired_minutes + (expired ? minutes : 0), settled_at: (now if last))
+      end
+    end
+    private_class_method :pay
+  end
+end
