@@ -362,10 +362,14 @@ class _DetailChip extends StatelessWidget {
             children: [
               if (chosen)
                 Icon(Symbols.check_rounded, size: 16, color: c.emerald700),
-              Text(
-                label,
-                style: (chosen ? HiCoachText.bodyStrong : HiCoachText.bodyText)
-                    .copyWith(color: c.ink),
+              // A long why wraps on a narrow phone rather than overflowing.
+              Flexible(
+                child: Text(
+                  label,
+                  style:
+                      (chosen ? HiCoachText.bodyStrong : HiCoachText.bodyText)
+                          .copyWith(color: c.ink),
+                ),
               ),
             ],
           ),

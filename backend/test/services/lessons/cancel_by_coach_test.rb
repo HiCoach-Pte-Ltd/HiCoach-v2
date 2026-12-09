@@ -73,10 +73,12 @@ module Lessons
       assert_nil lessons(:marcus_today).reload.cancellation.detail
     end
 
-    test "only Other keeps a note" do
+    test "the student asked keeps a note too; weather keeps none" do
       cancel(:priya_next_sunday, "student_asked", note: "She has a cold")
-      assert_nil lessons(:priya_next_sunday).reload.cancellation.note
-      assert_not Notification.find_by!(kind: "lesson_cancelled_by_coach").data.key?("note")
+      assert_equal "She has a cold", lessons(:priya_next_sunday).reload.cancellation.note
+      cancel(:marcus_today, "weather", note: "Thunder")
+      assert_nil lessons(:marcus_today).reload.cancellation.note
+      assert_not Notification.where(kind: "lesson_cancelled_by_coach", lesson: lessons(:marcus_today)).sole.data.key?("note")
     end
 
     test "test_penalty_boundary: exactly 24 hours away gives no point; a minute less gives one" do
