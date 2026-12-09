@@ -182,6 +182,11 @@ Rails.application.routes.draw do
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"
       end
+      resources :lessons, only: [] do
+        resource :change, only: %i[new create], controller: "lesson_changes"
+      end
+      # Place search for changing a lesson's place (a POST: what was typed stays out of the address).
+      post "places", to: "places#create", as: :places
       resources :unpaid_lessons, only: :index do
         member do
           post :cover

@@ -1,0 +1,115 @@
+require "test_helper"
+
+# Staff changing an upcoming lesson (spec, students piece of the admin panel, decided by Joshua on
+# 9 Dec 2026). Sat 12 Dec 2026, 8:45 am. Daniel teaches Chloe on Saturdays at 11 am (Sat 19 Dec and
+# Sat 2 Jan made; his holiday is Thu 24 - Sun 27 Dec); Priya has Sun 13 Dec at 8 am. Fridays are free.
+class AdminChangeLessonTest < ActiveSupport::TestCase
+  NOW = "2026-12-12 08:45"
+
+  setup { @sam = User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: []) }
+
+  def lisa = users(:lisa)
+  def series = recurring_series(:chloe_saturdays)
+
+  def change(lesson, reason: "Both agreed in WhatsApp", now: NOW, **options)
+    Admin::ChangeLesson.call(lesson, by: @sam, now: t(now), reason: reason, **options)
+  end
+
+  def refused(lesson, **options) = assert_raises(Admin::Refused) { change(lesson, **options) }.message
+
+  def one_off = @one_off ||= create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"),
+                                              location_name: "Condo court, East Coast")
+
+  test "a one-off lesson moves and takes its new length; the coach and the payer are told, without the reason" do
+    record = change(one_off, starts_at: t("2026-12-18 09:00"), minutes: 90)
+
+    one_off.reload
+    assert_equal [ t("2026-12-18 09:00"), t("2026-12-18 10:30"), 12_000, 1 ],
+                 [ one_off.starts_at, one_off.ends_at, one_off.price_cents, one_off.times_rescheduled ]
+    assert_equal [ @sam, "this_lesson", "Both agreed in WhatsApp" ], [ record.staff, record.scope, record.reason ]
+    assert_equal [ "2026-12-16T10:00:00+08:00", "2026-12-18T09:00:00+08:00" ], [ record.was["starts_at"], record.became["starts_at"] ]
+
+    told = Notification.where(kind: "lesson_changed_by_hicoach", lesson: one_off)
+    assert_equal [ users(:daniel), lisa ].map(&:id).sort, told.map(&:user_id).sort
+    data = told.first.data
+    assert_equal [ "this_lesson", 1, "2026-12-18T09:00:00+08:00", "2026-12-18T10:30:00+08:00", "2026-12-16T10:00:00+08:00" ],
+                 data.values_at("scope", "lessons", "starts_at", "ends_at", "was_starts_at")
+    assert_not_includes data.to_json, "WhatsApp"
+  end
+
+  test "a time the coach isn't free for is refused, in words for staff, and nothing changes" do
+    assert_equal "Not changed: Daniel Reyes has another lesson or class then.", refused(one_off, starts_at: t("2026-12-13 08:30"))
+    assert_equal "Not changed: Daniel Reyes is on holiday then.", refused(one_off, starts_at: t("2026-12-25 10:00"))
+    assert_equal "Pick a time that hasn't passed.", refused(one_off, starts_at: t("2026-12-12 08:00"))
+    assert_equal t("2026-12-16 10:00"), one_off.reload.starts_at
+    assert_not LessonChange.exists?
+    assert_not Notification.exists?(kind: "lesson_changed_by_hicoach")
+  end
+
+  test "only a booked lesson that hasn't started, with a reason and something to change" do
+    assert_equal "Only a booked lesson that hasn't started can be changed.",
+                 refused(lessons(:marcus_today), starts_at: t("2026-12-18 09:00"), now: "2026-12-12 09:30")
+    assert_equal "Only a booked lesson that hasn't started can be changed.", refused(lessons(:priya_request), starts_at: t("2026-12-18 09:00"))
+    assert_equal "Write why the lesson is changed.", refused(one_off, starts_at: t("2026-12-18 09:00"), reason: " ")
+    assert_equal "Change the day, time, length or place.", refused(one_off, minutes: 60)
+    assert_equal "Pick a length from the list.", refused(one_off, minutes: 45)
+    assert_equal "This lesson isn't part of a running weekly lesson, so only it can be changed.",
+                 refused(one_off, starts_at: t("2026-12-18 09:00"), scope: "all_later")
+  end
+
+  test "this lesson of a weekly lesson: only its week moves" do
+    change(lessons(:chloe_dec_19), starts_at: t("2026-12-18 11:00"))
+
+    assert_equal t("2026-12-18 11:00"), lessons(:chloe_dec_19).reload.starts_at
+    assert_equal t("2027-01-02 11:00"), lessons(:chloe_jan_2).reload.starts_at
+    week = SeriesWeek.find_by!(recurring_series: series, usual_starts_at: t("2026-12-19 11:00"))
+    assert_equal [ "moved", t("2026-12-18 11:00"), lessons(:chloe_dec_19) ], [ week.status, week.starts_at, week.lesson ]
+  end
+
+  test "this and later lessons: every week from this one moves, as an accepted reschedule" do
+    record = change(lessons(:chloe_dec_19), starts_at: t("2026-12-18 11:00"), scope: "all_later")
+
+    assert_equal t("2026-12-18 11:00"), lessons(:chloe_dec_19).reload.starts_at
+    assert_equal t("2027-01-01 11:00"), lessons(:chloe_jan_2).reload.starts_at
+    assert_equal t("2026-12-12 11:00"), lessons(:chloe_today).reload.starts_at
+    request = RescheduleRequest.find_by!(lesson: lessons(:chloe_dec_19))
+    assert_equal [ "accepted", "all_later", @sam, @sam ], [ request.status, request.scope, request.requested_by, request.answered_by ]
+    assert_equal "all_later", record.scope
+    assert_equal 2, Notification.find_by!(user: lisa, kind: "lesson_changed_by_hicoach").data["lessons"]
+  end
+
+  test "this and later lessons take the new length, and weeks made later follow it" do
+    change(lessons(:chloe_dec_19), minutes: 90, scope: "all_later")
+
+    assert_equal t("2026-12-19 12:30"), lessons(:chloe_dec_19).reload.ends_at
+    assert_equal t("2027-01-02 12:30"), lessons(:chloe_jan_2).reload.ends_at
+    assert_equal t("2026-12-12 12:00"), lessons(:chloe_today).reload.ends_at
+    assert_equal 90, series.reload.duration_minutes
+  end
+
+  test "a longer length that clashes in a later week refuses the whole change" do
+    create_confirmed(learner: :priya, starts_at: t("2027-01-02 12:00"), ends_at: t("2027-01-02 13:00"))
+
+    assert_equal "Not changed: on Sat 2 Jan, Daniel Reyes has another lesson or class then.",
+                 refused(lessons(:chloe_dec_19), minutes: 90, scope: "all_later")
+    assert_equal t("2026-12-19 12:00"), lessons(:chloe_dec_19).reload.ends_at
+    assert_equal 60, series.reload.duration_minutes
+  end
+
+  test "a place picked on the map is saved with its distance charge worked out again" do
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    coach_profiles(:daniel).update!(trips_start_from: "1 Home Rd", trips_start_place: home)
+    one_off.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ])
+    with_places do
+      with_trips do
+        ticket = Places::Ticket.for(Places.suggest("kallang tennis").first)
+        change(one_off, place_ticket: ticket, place_session: "typing-1", location_detail: "Court 3")
+      end
+    end
+
+    one_off.reload
+    assert_equal [ "Kallang Tennis Centre", "Court 3", 3000 ], [ one_off.location_name, one_off.location_detail, one_off.surcharge_cents ]
+    assert_equal t("2026-12-16 10:00"), one_off.starts_at
+    assert_equal "Kallang Tennis Centre", Notification.find_by!(user: lisa, kind: "lesson_changed_by_hicoach").data["location_name"]
+  end
+end

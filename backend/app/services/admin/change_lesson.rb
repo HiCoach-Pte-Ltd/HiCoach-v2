@@ -1,0 +1,165 @@
+module Admin
+  # Staff change one upcoming lesson (spec, "Admin panel sign-in", students piece, decided by Joshua
+  # on 9 Dec 2026): its day and time, its length and its place, with a typed reason, after both sides
+  # agreed. Only a confirmed lesson that hasn't started.
+  #
+  # - This lesson: it moves and takes its new length (a week of a weekly lesson is recorded as
+  #   moved, as when a reschedule is accepted).
+  # - This and later lessons (a lesson of a running weekly lesson): a new time is carried out as an
+  #   accepted "this and all later" reschedule (Reschedules::ApplySeriesChange: weeks the new time
+  #   can't have are skipped and the student told); a new length is given to every week from this
+  #   one, made or not, refused if a week already made would then clash; a new place goes to them all
+  #   (Lessons::EditDetails).
+  # - A new time or length is checked as accepting a reschedule is (Requests::TimeCheck), and the
+  #   place's distance charge is worked out again. The price is the lesson's rate for its new length;
+  #   credit follows the lesson (Lesson#settle_credit) and the hold is redone by CardHoldsJob.
+  # - Kept as a LessonChange. The coach and whoever pays are told (lesson_changed_by_hicoach); the
+  #   reason stays with staff.
+  class ChangeLesson
+    SCOPES = %w[this_lesson all_later].freeze
+    LENGTHS = LessonLinks::Form::LENGTHS
+    REASON_MAX = 500
+
+    # starts_at: the new start or nil; minutes: the new length or nil; place_ticket and place_session:
+    # a place picked from the suggestions (Places::Ticket), or nil to keep the place.
+    def self.call(lesson, **options) = new(lesson, **options).call
+
+    def initialize(lesson, by:, now:, reason:, scope: "this_lesson", starts_at: nil, minutes: nil, place_ticket: nil,
+                   place_session: nil, location_detail: nil)
+      @lesson = lesson
+      @by = by
+      @now = now
+      @reason = reason.to_s.strip
+      @scope = scope.to_s.presence || "this_lesson"
+      @starts_at = starts_at
+      @minutes = minutes
+      @ticket = place_ticket.to_s.presence
+      @session = place_session
+      @detail = location_detail
+    end
+
+    # The LessonChange.
+    def call
+      raise Refused, "Write why the lesson is changed." if @reason.empty?
+      raise Refused, "Keep the reason under #{REASON_MAX} characters." if @reason.length > REASON_MAX
+      raise Refused, "Pick a length from the list." if @minutes && !LENGTHS.include?(@minutes)
+      raise Refused, "Pick this lesson, or this and later lessons." unless SCOPES.include?(@scope)
+
+      # Before the coach's lock: picking the place can mean asking Google.
+      pick = Places::Chosen.read(coach, @ticket, now: @now, session: @session, tiers: @lesson.surcharge_tiers) if @ticket
+
+      change = CoachLock.with(coach) do
+        @lesson.reload
+        check_lesson!
+        was = snapshot(@lesson)
+        new_start = @starts_at || @lesson.starts_at
+        new_minutes = @minutes || @lesson.duration_minutes
+        moves = new_start != @lesson.starts_at
+        lengthens = new_minutes != @lesson.duration_minutes
+        raise Refused, "Change the day, time, length or place." unless moves || lengthens || pick
+        raise Refused, "Pick a time that hasn't passed." if moves && new_start <= @now
+
+        @skipped = []
+        @lessons = 1
+        if all_later? then change_later!(new_start, new_minutes, moves, lengthens)
+        elsif moves || lengthens then change_this!(new_start, new_minutes)
+        end
+        place!(pick) if pick
+        @lesson.reload
+        record = LessonChange.create!(lesson: @lesson, staff: @by, scope: @scope, reason: @reason, was: was, became: snapshot(@lesson))
+        tell(record)
+        record
+      end
+      change
+    end
+
+    private
+
+    def coach = @lesson.coach_profile
+    def series = @series ||= (@lesson.recurring_series if @lesson.recurring_series&.status == "active")
+    def all_later? = @scope == "all_later"
+
+    def check_lesson!
+      unless @lesson.status == "confirmed" && @lesson.starts_at > @now
+        raise Refused, "Only a booked lesson that hasn't started can be changed."
+      end
+      return unless all_later? && (series.nil? || @lesson.series_usual_starts_at.nil?)
+
+      raise Refused, "This lesson isn't part of a running weekly lesson, so only it can be changed."
+    end
+
+    def change_this!(new_start, new_minutes)
+      new_end = new_start + new_minutes.minutes
+      free!(new_start, new_end, except_lesson: @lesson)
+      @lesson.move_to!(new_start, new_end)
+      record_moved_week if @lesson.recurring_series && @lesson.series_usual_starts_at
+      ::Requests::DeclineCompeting.call(coach, starts_at: new_start, ends_at: new_end, except: [ @lesson ], now: @now)
+    end
+
+    # Every week from this one: the new time as an accepted "this and all later" reschedule, then the
+    # new length.
+    def change_later!(new_start, new_minutes, moves, lengthens)
+      if moves
+        length = @lesson.duration_minutes.minutes
+        free!(new_start, new_start + length, except_lesson: @lesson, except_series: series)
+        request = RescheduleRequest.create!(lesson: @lesson, requested_by: @by, new_starts_at: new_start,
+                                            new_ends_at: new_start + length, scope: "all_later")
+        result = Reschedules::ApplySeriesChange.call(request, now: @now)
+        request.update!(status: "accepted", answered_at: @now, answered_by: @by)
+        @skipped = result.skipped_dates
+      end
+      later = series.lessons.where(status: Lesson::OPEN_STATUSES).where("series_usual_starts_at >= ?", @lesson.series_usual_starts_at)
+                    .where("ends_at > ?", @now).order(:starts_at).to_a
+      @lessons = later.size
+      lengthen!(later, new_minutes) if lengthens
+    end
+
+    def lengthen!(lessons, minutes)
+      lessons.each do |lesson|
+        ends_at = lesson.starts_at + minutes.minutes
+        free!(lesson.starts_at, ends_at, except_lesson: lesson, except_series: series, on: lesson.starts_at)
+        lesson.update!(ends_at: ends_at)
+        SeriesWeek.where(lesson: lesson, status: "moved").update_all(ends_at: ends_at, updated_at: @now)
+      end
+      series.update!(duration_minutes: minutes)
+    end
+
+    def place!(pick)
+      params = { location_name: pick.name, place_id: pick.place.id, location_detail: @detail, scope: @scope }
+      Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now).call
+    rescue ::Requests::Refused => e
+      raise Refused, e.message
+    end
+
+    def record_moved_week
+      week = SeriesWeek.find_or_initialize_by(recurring_series: @lesson.recurring_series, usual_starts_at: @lesson.series_usual_starts_at)
+      week.update!(status: "moved", reason: "coach_choice", starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, lesson: @lesson)
+    end
+
+    # Refuses, in words for staff, a time the coach can't take. on: the day named for a later week.
+    def free!(starts_at, ends_at, on: nil, **except)
+      ::Requests::TimeCheck.refuse_unless_free!(coach, starts_at, ends_at, **except)
+    rescue ::Requests::Refused => e
+      name = coach.user.name
+      why = { "time_taken" => "#{name} has another lesson or class then", "on_holiday" => "#{name} is on holiday then",
+              "held_by_series" => "that time is kept for another of #{name}'s weekly lessons" }.fetch(e.code, e.message)
+      raise Refused, on ? "Not changed: on #{long(on)}, #{why}." : "Not changed: #{why}."
+    end
+
+    def snapshot(lesson)
+      { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
+        location_name: lesson.location_name, surcharge_cents: lesson.surcharge_cents }
+    end
+
+    def tell(record)
+      data = { scope: @scope, lessons: @lessons, skipped_dates: @skipped.map(&:iso8601),
+               starts_at: record.became["starts_at"], ends_at: record.became["ends_at"], location_name: record.became["location_name"],
+               was_starts_at: record.was["starts_at"], was_ends_at: record.was["ends_at"], was_location_name: record.was["location_name"] }
+      [ coach.user, @lesson.payer ].compact.uniq.each do |user|
+        Notify.record(user: user, kind: "lesson_changed_by_hicoach", lesson: @lesson, series: (series if all_later?), data: data)
+      end
+    end
+
+    def long(time) = time.in_time_zone.strftime("%a %-d %b")
+  end
+end
