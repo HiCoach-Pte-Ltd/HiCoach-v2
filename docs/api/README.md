@@ -360,9 +360,12 @@ Both sources require a visible credit wherever their data shows (spec, "Weather 
   "capacity": 4,
   "joined": 2,
   "joined_line": "2 of 4 joined",
-  "weekly": false
+  "weekly": false,
+  "rain": null
 }
 ```
+
+`rain` is what the card says about rain, in the shape a lesson card's has ("Rain on a lesson card" above), for an open class whose place was picked from Google Maps, from 24 hours before it starts until it ends; else null. Its `check` never has an `ask`: a class has several students and a chat is with one. It is filled on Schedule and on Home (`group_classes` and `next_class`), and null on the holiday preview.
 
 `title` is the class's own, or "Tennis group class". `weekly` is true for one week of a weekly class. With `joined` 0 a one-off class does not hold the coach's time yet (other students can still book it), so the app draws it as waiting; a weekly class holds its time every week from the day it is made, whoever has joined. Listed: open classes still to start, and open classes with a student in. A class that started with nobody in it, that lost its time to another booking, or that was cancelled is not listed. `id` opens `GET /api/v1/coach/group_classes/:id`.
 

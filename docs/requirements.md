@@ -831,7 +831,8 @@ Weather on the lesson card:
 - What it needs: the lesson's place picked from Google Maps, so it has a map position (see "Lesson places from Google Maps, 8 Dec 2026"); the chat (slice 10), for the message button; NEA's data; and an OpenWeather key, which Joshua creates and adds to the cloud environment's secrets, never to the repo or a chat (the steps are in `docs/deploy/staging.md`, step 6).
 - Details settled while building (Recommended, 9 Dec 2026):
   - The chance of rain stays on the card until the lesson ends. The rain check says so when it is dry too, "No rain near Farrer Park Tennis Centre in the last hour", with no button.
-  - Which lessons: confirmed lessons and lessons waiting for the student, whose place was picked from Google Maps. Group class cards show no rain yet.
+  - Which lessons: confirmed lessons and lessons waiting for the student, whose place was picked from Google Maps.
+  - Group class cards show rain too (Decided, Joshua, 9 Dec 2026): the chance of rain and the rain check, for a class that is open and whose place was picked from Google Maps, on Home and Schedule. Details (Recommended): the rain check has no message button, because a class has several students and a chat is with one student; the class's own screen doesn't show rain yet.
   - Where: Home, Schedule, the lesson lists and lesson details.
   - Rain counts when a station measured any rain at all, more than 0 mm, in one of its 5-minute readings.
   - NEA's 24-hour forecast names five regions and no boundaries. A place belongs to the region whose centre point, as NEA's own feeds give it, is nearest.

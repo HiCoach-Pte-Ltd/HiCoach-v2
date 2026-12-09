@@ -134,6 +134,20 @@ class RainCardsTest < ActiveSupport::TestCase
     assert_nil card("2026-12-12 08:35")[:check]
   end
 
+  test "a group class shows the chance of rain and the rain check, with no message to send" do
+    group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-12 09:00"),
+                                     ends_at: t("2026-12-12 10:30"), location_name: "Farrer Park Tennis Centre", place: @place,
+                                     capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+    forecast("08:00" => 60)
+    rain({ "S1" => NEAR }, "08:10" => { "S1" => 0.2 }, "08:45" => {})
+    assert_equal({ chance: 60, words: nil, line: "60% chance of rain",
+                   check: { rained: true, line: "Rain near Farrer Park Tennis Centre in the last hour", ask: nil } },
+                 card("2026-12-12 08:45", group_class))
+    assert_nil card("2026-12-12 10:30", group_class), "the class has ended"
+    group_class.update_columns(status: "cancelled")
+    assert_nil card("2026-12-12 08:45", group_class)
+  end
+
   test "a lesson link nobody has confirmed has no student to ask" do
     rain({ "S1" => NEAR }, "08:40" => { "S1" => 1.0 })
     lessons(:marcus_today).update_columns(status: "waiting_for_student", payer_id: nil)

@@ -139,7 +139,7 @@ module Coach
                           .includes(:sport).order(:starts_at, :id).first
       return nil if group_class.nil? || (next_lesson && next_lesson.starts_at <= group_class.starts_at)
 
-      GroupClasses::Card.call(group_class, group_class.joined)
+      GroupClasses::Card.call(group_class, group_class.joined, rain: Rain::Cards.for([ group_class ], now: @now)[group_class.id])
     end
 
     def requests_waiting

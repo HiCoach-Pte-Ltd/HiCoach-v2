@@ -18,6 +18,9 @@ module Rain
   #
   # A lesson with nothing to say (no picked place, too far ahead, nothing kept) isn't in the answer.
   #
+  # A group class is read the same way (Decided, Joshua, 9 Dec 2026), while it is open. Its rain
+  # check has no message to send: a class has several students and a chat is with one.
+  #
   # When what is kept has fallen behind (a test server that sleeps runs no jobs while asleep),
   # building a card asks RefreshRainJob to run now, at most once every 2 minutes; the card shows
   # the result the next time it is loaded.
@@ -52,8 +55,12 @@ module Rain
     private
 
     def shows?(lesson)
-      lesson.place_id.present? && STATUSES.include?(lesson.status) &&
+      lesson.place_id.present? && on?(lesson) &&
         @now < lesson.ends_at && @now >= lesson.starts_at - FORECAST_AHEAD
+    end
+
+    def on?(event)
+      event.is_a?(GroupClass) ? event.status == CLASS_STATUS : STATUSES.include?(event.status)
     end
 
     def card(lesson)
@@ -113,9 +120,9 @@ module Rain
     end
 
     # The message the coach can send, shown to them first. A lesson link nobody has confirmed yet
-    # has no student to ask.
+    # has no student to ask, and neither has a group class (it has several).
     def ask(lesson)
-      return nil unless lesson.payer
+      return nil unless lesson.is_a?(Lesson) && lesson.payer
 
       name = Copy.first_name(lesson.payer.name)
       { label: Copy.rain_ask_label(name), message: Copy.rain_ask_message(name, lesson.location_name, lesson.starts_at) }

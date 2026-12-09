@@ -73,6 +73,8 @@ class HcClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final start = SgFormat.toSingapore(groupClass.startsAt);
+    final rain = groupClass.rain;
+    final rainCheck = rain?.check;
     final (blockFill, timeColor, lengthColor) = next
         ? (c.emerald500, c.ink, c.ink)
         : groupClass.held && !over
@@ -139,6 +141,18 @@ class HcClassCard extends StatelessWidget {
                           text: groupClass.locationName,
                           textColor: c.grey,
                         ),
+                        if (rain?.line case final line?)
+                          HcIconLine(
+                            icon: Icons.water_drop_outlined,
+                            text: line,
+                            textColor: c.grey,
+                          ),
+                        if (rainCheck != null)
+                          HcIconLine(
+                            icon: Icons.umbrella_outlined,
+                            text: rainCheck.line,
+                            textColor: rainCheck.rained ? c.ink : c.grey,
+                          ),
                         const SizedBox(height: HiCoachShape.space12),
                         HcClassMark(groupClass: groupClass, over: over),
                       ],

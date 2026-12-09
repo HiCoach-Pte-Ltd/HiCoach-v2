@@ -1,6 +1,7 @@
 module Rain
   # What RefreshRainJob does every 5 minutes (spec, "Weather on the lesson card", 8 Dec 2026).
-  # While no lesson with a picked place is within 24 hours, nothing is asked. Otherwise:
+  # While no lesson or group class with a picked place is within 24 hours, nothing is asked.
+  # Otherwise (a group class counts as a lesson in what follows):
   #
   # - NEA's forecasts in words are read again: the 2-hour one every 15 minutes, the 24-hour one
   #   every 30 minutes.
@@ -31,8 +32,10 @@ module Rain
     def call
       return unless Rain.on?
 
-      lessons = Lesson.where(status: STATUSES).where.not(place_id: nil)
-                      .where("starts_at <= ? AND ends_at > ?", @now + FORECAST_AHEAD, @now).order(:starts_at).to_a
+      # Lessons and group classes alike: what follows only reads their times and places.
+      lessons = [ Lesson.where(status: STATUSES), GroupClass.where(status: CLASS_STATUS) ].flat_map do |events|
+        events.where.not(place_id: nil).where("starts_at <= ? AND ends_at > ?", @now + FORECAST_AHEAD, @now).to_a
+      end.sort_by(&:starts_at)
       return if lessons.empty?
 
       words
