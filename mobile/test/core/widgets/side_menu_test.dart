@@ -70,7 +70,7 @@ void main() {
       );
       final person = t.getRect(find.byIcon(Symbols.person_add_rounded));
       final newWord = t.getRect(find.text('New lesson'));
-      final inviteWord = t.getRect(find.text('Invite'));
+      final inviteWord = t.getRect(find.text('Invite students'));
 
       // The plus takes only the width it draws (13.6 of its 24 units).
       expect(plus.width, closeTo(18 * 13.6 / 24, 0.01));
@@ -98,7 +98,7 @@ void main() {
       t.getSize(find.byKey(const ValueKey('side-menu-new-lesson'))),
     );
     await t.tap(find.text('New lesson'));
-    await t.tap(find.text('Invite'));
+    await t.tap(find.text('Invite students'));
     expect(lessons, 1);
     expect(invites, 1);
   });

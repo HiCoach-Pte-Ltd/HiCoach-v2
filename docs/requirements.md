@@ -754,7 +754,7 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 ### New lesson button, 8 Dec 2026
 
 - The coach always has a button to create a lesson and share its link, by WhatsApp or as a link to copy (Decided, Joshua, 8 Dec 2026).
-- How (Recommended, built in the app): on a phone, "New lesson" floats above the tabs on Home and Schedule; on a computer it is the main button at the bottom of the left menu, on every screen, with Invite under it. It opens New lesson, and sending the link opens "Share the link": WhatsApp, Messages, Mail, the phone's other apps, or Copy. The "Send a lesson link" lines on a free day or week stay.
+- How (Recommended, built in the app): on a phone, "New lesson" floats above the tabs on Home and Schedule; on a computer it is the main button at the bottom of the left menu, on every screen, with "Invite students" under it (Joshua, 10 Dec 2026; the small Invite button on a phone's Home keeps the short word). It opens New lesson, and sending the link opens "Share the link": WhatsApp, Messages, Mail, the phone's other apps, or Copy. The "Send a lesson link" lines on a free day or week stay.
 - The button creates both one-to-one lessons and group classes (Decided, Joshua, 8 Dec 2026): New lesson starts with the choice "Lesson" or "Group class" (see Group classes).
 
 ### Group classes (Decided, 7 Dec 2026; details Open)
