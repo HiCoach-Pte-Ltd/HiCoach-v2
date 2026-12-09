@@ -1,5 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+
+import 'dart:io';
+
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -27,6 +32,7 @@ Map<String, dynamic> overviewJson() =>
 Future<TestApp> openStudents(
   WidgetTester t, {
   Map<String, dynamic>? json,
+  Map<String, dynamic> Function()? live,
 }) async {
   final body = json ?? overviewJson();
   final app = TestApp(
@@ -35,7 +41,7 @@ Future<TestApp> openStudents(
     reply: (o) => switch ((o.method, o.path)) {
       (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
       ('GET', '/api/v1/coach/home') => jsonReply(200, homeJson()),
-      ('GET', _overview) => jsonReply(200, body),
+      ('GET', _overview) => jsonReply(200, live?.call() ?? body),
       ('POST', _chats) => jsonReply(201, {
         'conversation': {'id': 'chat-lisa'},
       }),
@@ -58,6 +64,32 @@ Future<void> tapButton(WidgetTester t, String label) async {
   await t.pumpAndSettle();
   await t.tap(button(label));
   await t.pumpAndSettle();
+}
+
+/// The app's own fonts, so widths are the real ones (tests otherwise draw
+/// every letter as the same square).
+Future<void> loadAppFonts() async {
+  for (final (family, files) in [
+    ('Sora', ['Sora-SemiBold', 'Sora-Bold']),
+    (
+      'PlusJakartaSans',
+      [
+        'PlusJakartaSans-Regular',
+        'PlusJakartaSans-Medium',
+        'PlusJakartaSans-SemiBold',
+      ],
+    ),
+  ]) {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      loader.addFont(
+        Future.value(
+          ByteData.sublistView(File('assets/fonts/$f.ttf').readAsBytesSync()),
+        ),
+      );
+    }
+    await loader.load();
+  }
 }
 
 void main() {
@@ -192,5 +224,64 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(find.text('Chloe'), findsOneWidget);
+  });
+
+  testPhone('screen readers can press the three buttons', (t) async {
+    final handle = t.ensureSemantics();
+    await openStudents(t);
+    for (final label in [
+      'Message Lisa',
+      'New lesson for Chloe',
+      'Send Lisa a package',
+    ]) {
+      expect(
+        t.getSemantics(button(label)),
+        isSemantics(isButton: true, hasTapAction: true),
+        reason: label,
+      );
+    }
+    handle.dispose();
+  });
+
+  testWidgets('with large text on a small phone the button words fit', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(320, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.runAsync(loadAppFonts);
+    await openStudents(t);
+    // Large text from here: Home, where the app starts, isn't under test.
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    await t.pumpAndSettle();
+    for (final word in ['Message', 'New lesson', 'Package']) {
+      final paragraph = t.renderObject<RenderParagraph>(find.text(word).first);
+      expect(paragraph.didExceedMaxLines, isFalse, reason: word);
+    }
+    final sizes = {
+      for (final label in [
+        'Message Lisa',
+        'New lesson for Chloe',
+        'Send Lisa a package',
+      ])
+        t.getSize(button(label)),
+    };
+    expect(sizes, hasLength(1));
+  });
+
+  testPhone('after adding a package, Package sends one', (t) async {
+    var onOffer = false;
+    final app = await openStudents(
+      t,
+      live: () => overviewJson()..['packages_on_offer'] = onOffer,
+    );
+    await tapButton(t, 'Send Lisa a package');
+    expect(path(app), Routes.settingsPackages);
+    onOffer = true;
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    await tapButton(t, 'Send Lisa a package');
+    expect(path(app), startsWith(Routes.packageSend));
   });
 }

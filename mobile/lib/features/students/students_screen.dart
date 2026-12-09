@@ -204,6 +204,18 @@ class _StudentCardState extends ConsumerState<_StudentCard> {
     }
   }
 
+  /// Sends the payer a package; with none on offer, opens Packages, and
+  /// reads the list again on the way back in case one was added.
+  Future<void> _package() async {
+    final s = widget.student;
+    if (widget.packagesOnOffer) {
+      await context.push(Routes.packageSendTo(s.learnerId, s.payerId));
+      return;
+    }
+    await context.push(Routes.settingsPackages);
+    ref.invalidate(studentsOverviewProvider);
+  }
+
   void _say(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -286,33 +298,35 @@ class _StudentCardState extends ConsumerState<_StudentCard> {
             ),
           for (final credit in s.credit) _Credit(credit: credit),
           const SizedBox(height: HiCoachShape.space16),
-          Row(
-            spacing: HiCoachShape.space8,
-            children: [
-              _Action(
-                icon: Symbols.chat_bubble_rounded,
-                label: 'Message',
-                semanticsLabel: 'Message ${s.payerFirstName}',
-                onTap: _message,
-              ),
-              _Action(
-                icon: Symbols.add_rounded,
-                label: 'New lesson',
-                semanticsLabel: 'New lesson for ${s.name}',
-                onTap: () =>
-                    context.push(Routes.lessonLinkFor(s.learnerId, s.payerId)),
-              ),
-              _Action(
-                icon: Symbols.send_rounded,
-                label: 'Package',
-                semanticsLabel: 'Send ${s.payerFirstName} a package',
-                onTap: () => context.push(
-                  widget.packagesOnOffer
-                      ? Routes.packageSendTo(s.learnerId, s.payerId)
-                      : Routes.settingsPackages,
+          // One height for all three, the tallest one's when large text
+          // wraps a word.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HiCoachShape.space8,
+              children: [
+                _Action(
+                  icon: Symbols.chat_bubble_rounded,
+                  label: 'Message',
+                  semanticsLabel: 'Message ${s.payerFirstName}',
+                  onTap: _message,
                 ),
-              ),
-            ],
+                _Action(
+                  icon: Symbols.add_rounded,
+                  label: 'New lesson',
+                  semanticsLabel: 'New lesson for ${s.name}',
+                  onTap: () => context.push(
+                    Routes.lessonLinkFor(s.learnerId, s.payerId),
+                  ),
+                ),
+                _Action(
+                  icon: Symbols.send_rounded,
+                  label: 'Package',
+                  semanticsLabel: 'Send ${s.payerFirstName} a package',
+                  onTap: _package,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -424,10 +438,15 @@ class _Action extends StatelessWidget {
         button: true,
         label: semanticsLabel,
         excludeSemantics: true,
+        onTap: onTap,
         child: HcPressable(
           onTap: onTap,
           builder: (context, pressed) => Container(
-            height: 56,
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(
+              horizontal: HiCoachShape.space4,
+              vertical: HiCoachShape.space8,
+            ),
             decoration: BoxDecoration(
               color: pressed ? c.emerald50 : c.paper2,
               borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
@@ -439,7 +458,8 @@ class _Action extends StatelessWidget {
                 Icon(icon, size: 18, fill: 1, color: c.ink),
                 Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: HiCoachText.labelStrong.copyWith(
                     color: c.ink,

@@ -217,7 +217,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   }
 
   /// From the Students tab: picks the student [learnerId] that [payerId]
-  /// pays for. If they aren't found, the coach picks as usual.
+  /// pays for. The list to pick from is all the coach's students, as usual,
+  /// so Change, or a student no longer found, offers every one.
   Future<void> _loadStudent(String learnerId, String payerId) async {
     try {
       final json = await ref
@@ -228,15 +229,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       final match = all
           .where((s) => s.learnerId == learnerId && s.payerId == payerId)
           .firstOrNull;
-      setState(() {
-        _students = AsyncData(all);
-        if (_chosen == null && !_newStudent) _chosen = match;
-      });
-    } on ApiError catch (e, s) {
-      if (mounted) setState(() => _students = AsyncError(e, s));
-    } on FormatException catch (e, s) {
-      if (mounted) setState(() => _students = AsyncError(e, s));
+      if (_chosen == null && !_newStudent && match != null) {
+        setState(() => _chosen = match);
+      }
+    } on ApiError {
+      // The coach picks from the list instead.
+    } on FormatException {
+      // The coach picks from the list instead.
     }
+    if (mounted) await _search(_query.text.trim());
   }
 
   /// From a chat: the students [person] books for. The student is picked for
