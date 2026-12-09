@@ -3,8 +3,8 @@
 9 Dec 2026. Checked against the anti-slop design rules (`.claude/skills/antislop`, with the UI,
 human and mobile-layout parts) and `docs/brand.md`. Joshua picks the numbers to fix.
 
-**Status.** Joshua approved 1, 2, 3, 4, 6 and 8 on 9 Dec 2026; they are fixed on branch
-`ccr-7ae67f4c-x66yy5`. Findings 5, 7, 9 and 10 are open. What changed, against each finding:
+**Status.** Joshua approved 1, 2, 3, 4, 6 and 8 on 9 Dec 2026, then the rest the same day ("fix
+everything"). All ten are fixed on branch `ccr-7ae67f4c-x66yy5`. What changed, against each finding:
 
 - 1: `HcPressable` takes Tab, Enter and Space, shows the hand cursor, a faint tint under the mouse
   and the 2px Emerald 700 focus ring; the calendar's day cells use it too. This reaches every
@@ -18,7 +18,17 @@ human and mobile-layout parts) and `docs/brand.md`. Joshua picks the numbers to 
   full size. At 390px they fit on one row at about 12.5px.
 - 6: Day and Week show only on Upcoming. Hidden, they keep their space (so the header does not
   jump) and cannot be reached with Tab or by a screen reader.
+- 5: Day view has a line above its day strip with the week ("Mon 14 – Sun 20 Dec") between
+  "Previous week" and "Next week" arrows. They move to the same weekday a week back or on, and
+  stop at the first and last of the four weeks Schedule loads.
+- 7: on a tablet (600 to 1023px) the header and every view are held to 720px, centred, as the
+  lists already were on a computer. The computer's two-column Week view is unchanged.
 - 8: a 16px gap under the header on Week, Day, Requests, Completed and Cancelled.
+- 9: in Day view for today, the next lesson or class still on gets the solid Emerald 500 block
+  with "Next", by the same rule as Home (the rule now lives in one place, `DayItem`). A class
+  that has ended today shows as over, as on Home.
+- 10: Day view leaves out the "Confirmed" chip, as Week view does; any other status still shows.
+  Home and the other lists keep it (`HcLessonCard(quietWhenConfirmed: true)` is Day view only).
 
 ## What was checked, and how
 
