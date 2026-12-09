@@ -1,0 +1,238 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/lesson_card.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart' show readExample;
+import '../home/home_screen_test.dart' show deepCopy, saturdayMorning;
+import 'students_screen_test.dart'
+    show homeJson, loadAppFonts, overviewJson, path, testPhone;
+
+const _chloe = '5b0c9d0e-6f1a-4b2c-8d3e-4f5a6b7c8d02';
+const _page = '/api/v1/coach/students/$_chloe';
+
+Map<String, dynamic> pageJson() =>
+    deepCopy(readExample('coach_student')) as Map<String, dynamic>;
+
+/// The coach's app on Chloe's page, opened from her card on Students.
+Future<TestApp> openChloe(
+  WidgetTester t, {
+  Map<String, dynamic>? json,
+  bool failSave = false,
+}) async {
+  final body = json ?? pageJson();
+  final app = TestApp(
+    token: 'tok',
+    now: saturdayMorning,
+    reply: (o) {
+      return switch ((o.method, o.path)) {
+        (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        ('GET', '/api/v1/coach/home') => jsonReply(200, homeJson()),
+        ('GET', '/api/v1/coach/students/overview') => jsonReply(
+          200,
+          overviewJson(),
+        ),
+        ('GET', _page) => jsonReply(200, body),
+        ('GET', '$_page/history') => jsonReply(200, {
+          'lessons': [
+            {
+              'id': 'old-lesson',
+              'starts_at': '2026-11-14T09:00:00+08:00',
+              'ends_at': '2026-11-14T10:00:00+08:00',
+              'location_name': 'Bishan court 2',
+              'outcome': 'Cancelled by you',
+            },
+          ],
+          'next_page': null,
+        }),
+        ('PUT', '$_page/note') when failSave => errorReply(
+          422,
+          'note_too_long',
+        ),
+        ('PUT', '$_page/note') => jsonReply(200, {
+          'note': {'text': 'Serve is better', 'saved_on': 'Sat 12 Dec'},
+        }),
+        _ => errorReply(404, 'not_found'),
+      };
+    },
+  );
+  await app.pump(t);
+  app.container.read(routerProvider).go(Routes.students);
+  await t.pumpAndSettle();
+  await t.tap(find.text('Chloe'));
+  await t.pumpAndSettle();
+  return app;
+}
+
+Finder get _save => find.widgetWithText(FilledButton, 'Save');
+
+void main() {
+  testPhone('tapping a student opens their page, Back returns', (t) async {
+    final app = await openChloe(t);
+    expect(path(app), '/students/$_chloe');
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(path(app), '/students');
+  });
+
+  testPhone('a screen reader can open the page from the card', (t) async {
+    final handle = t.ensureSemantics();
+    final app = TestApp(
+      token: 'tok',
+      now: saturdayMorning,
+      reply: (o) => switch ((o.method, o.path)) {
+        (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        ('GET', '/api/v1/coach/home') => jsonReply(200, homeJson()),
+        ('GET', '/api/v1/coach/students/overview') => jsonReply(
+          200,
+          overviewJson(),
+        ),
+        ('GET', _page) => jsonReply(200, pageJson()),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.students);
+    await t.pumpAndSettle();
+    const label = 'Chloe, 9 this year · Lisa Moh pays';
+    expect(
+      t.getSemantics(find.bySemanticsLabel(label)),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    t.semantics.tap(find.semantics.byLabel(label));
+    await t.pumpAndSettle();
+    expect(path(app), '/students/$_chloe');
+    handle.dispose();
+  });
+
+  testPhone('shows the card, the note, what is coming up and history', (
+    t,
+  ) async {
+    await openChloe(t);
+    expect(find.text(r'S$1,120'), findsOneWidget);
+    expect(
+      find.text('Lisa has 3 h of tennis credit left, expires 30 Nov 2027'),
+      findsOneWidget,
+    );
+    expect(find.text('Your note'), findsOneWidget);
+    expect(
+      find.text(
+        'Backhand is getting stronger. Wants to try the junior league.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Saved Sat 5 Dec · only you see this'), findsOneWidget);
+    expect(find.text('Coming up'), findsOneWidget);
+    expect(find.byType(HcLessonCard), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    for (final outcome in [
+      r'S$76.28 earned',
+      'Cancelled by Lisa',
+      r'S$76.28 late cancel',
+      'Rained off',
+    ]) {
+      expect(find.text(outcome), findsOneWidget);
+    }
+    expect(find.text('Tue 8 Dec'), findsWidgets);
+    expect(find.text('4:00 to 5:00 pm'), findsOneWidget);
+    expect(find.text('Bishan court 2'), findsWidgets);
+    expect(find.text('Sat 12 Dec'), findsOneWidget);
+    expect(find.text('Show more'), findsNothing);
+    expect(find.textContaining('@'), findsNothing);
+  });
+
+  testPhone('Show more adds the next page', (t) async {
+    final json = pageJson();
+    (json['history'] as Map<String, dynamic>)['next_page'] = 2;
+    final app = await openChloe(t, json: json);
+    await t.ensureVisible(find.text('Show more'));
+    await t.tap(find.text('Show more'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('GET', '$_page/history').single.queryParameters['page'],
+      '2',
+    );
+    expect(find.text('Cancelled by you'), findsOneWidget);
+    expect(find.text('Rained off'), findsOneWidget);
+    expect(find.text('Show more'), findsNothing);
+  });
+
+  testPhone('Save is on once the note changes, and saves it', (t) async {
+    final app = await openChloe(t);
+    expect(t.widget<FilledButton>(_save).onPressed, isNull);
+    await t.enterText(find.byType(TextField), 'Serve is better');
+    await t.pump();
+    expect(t.widget<FilledButton>(_save).onPressed, isNotNull);
+    await t.tap(_save);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('PUT', '$_page/note').single.data, {
+      'text': 'Serve is better',
+    });
+    expect(find.text('Saved Sat 12 Dec · only you see this'), findsOneWidget);
+    expect(t.widget<FilledButton>(_save).onPressed, isNull);
+  });
+
+  testPhone('a failed save keeps the text and says why', (t) async {
+    await openChloe(t, failSave: true);
+    await t.enterText(find.byType(TextField), 'Serve is better');
+    await t.pump();
+    await t.tap(_save);
+    await t.pumpAndSettle();
+    expect(find.text('test message for note_too_long'), findsOneWidget);
+    expect(find.text('Serve is better'), findsOneWidget);
+    expect(t.widget<FilledButton>(_save).onPressed, isNotNull);
+  });
+
+  testPhone('a new student: no note, nothing booked, no lessons', (t) async {
+    final json = pageJson()
+      ..['note'] = null
+      ..['coming_up'] = []
+      ..['history'] = {'lessons': [], 'next_page': null};
+    final student = json['student'] as Map<String, dynamic>;
+    student
+      ..['lessons_taught'] = 0
+      ..['earned'] = null
+      ..['last_lesson'] = null
+      ..['next_lesson'] = 'Sat 19 Dec, 9:00 am';
+    await openChloe(t, json: json);
+    expect(
+      find.text('No lessons yet · Next lesson Sat 19 Dec, 9:00 am'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Add a note about Chloe. Only you see it.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Saved'), findsNothing);
+    expect(find.text('Nothing booked'), findsOneWidget);
+    expect(find.text('No lessons yet'), findsOneWidget);
+  });
+
+  testPhone('tapping a history row opens the lesson', (t) async {
+    final app = await openChloe(t);
+    await t.ensureVisible(find.text('Rained off'));
+    await t.tap(find.text('Rained off'));
+    await t.pumpAndSettle();
+    expect(path(app), '/lessons/9a1c3e5f-7b2d-4e6f-8a0c-1d3e5f7a9b04');
+  });
+
+  testWidgets('with large text on a small phone nothing is cut off', (t) async {
+    await t.runAsync(loadAppFonts);
+    t.view.physicalSize = const Size(320, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await openChloe(t);
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    final cut = t
+        .renderObjectList<RenderParagraph>(find.byType(RichText))
+        .where((p) => p.didExceedMaxLines)
+        .map((p) => p.text.toPlainText())
+        .toList();
+    expect(cut, isEmpty);
+  });
+}

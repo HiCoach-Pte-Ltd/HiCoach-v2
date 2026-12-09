@@ -50,9 +50,8 @@ class StudentPageController extends AsyncNotifier<StudentPage> {
     if (page == null) return;
     state = AsyncData(
       page.copyWith(
-        note: () => note is Map<String, dynamic>
-            ? StudentNote.fromJson(note)
-            : null,
+        note: () =>
+            note is Map<String, dynamic> ? StudentNote.fromJson(note) : null,
       ),
     );
   }
