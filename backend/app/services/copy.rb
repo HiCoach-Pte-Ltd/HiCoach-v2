@@ -427,6 +427,23 @@ module Copy
     text.to_s.sub(/\s*\((?:day|night)\)\s*\z/i, "").squish.downcase.upcase_first.presence
   end
 
+  # The kind of sky NEA's words describe, for the card's icon (Joshua, 9 Dec 2026: the icon follows
+  # the forecast): thunder, rain, haze, wind, cloudy, partly_cloudy_day or partly_cloudy_night, sunny
+  # or clear_night. Night is a lesson starting from 7 pm to before 7 am, Singapore time. nil for
+  # words it doesn't know, and with no words (the card then shows a raindrop for the chance alone).
+  def self.rain_sky(words, starts_at)
+    text = words.to_s.downcase
+    night = !(7...19).cover?(starts_at.in_time_zone("Asia/Singapore").hour)
+    if text.include?("thunder") then "thunder"
+    elsif text.match?(/rain|shower|drizzle/) then "rain"
+    elsif text.match?(/haz|mist|fog|smok/) then "haze"
+    elsif text.include?("wind") then "wind"
+    elsif text.include?("partly cloudy") then night ? "partly_cloudy_night" : "partly_cloudy_day"
+    elsif text.match?(/cloud|overcast/) then "cloudy"
+    elsif text.match?(/fair|sunny|clear|warm/) then night ? "clear_night" : "sunny"
+    end
+  end
+
   def self.rain_check_line(place, rained)
     rained ? "Rain near #{place} in the last hour" : "No rain near #{place} in the last hour"
   end

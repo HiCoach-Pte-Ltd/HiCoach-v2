@@ -8,6 +8,7 @@ import '../format/sg_format.dart';
 import '../models/lesson_card.dart';
 import 'package_progress.dart';
 import 'pressable.dart';
+import 'rain_icon.dart';
 import 'status_chip.dart';
 
 /// The series mark: a repeat icon plus the rule in words ("Every Sat").
@@ -179,7 +180,7 @@ class HcLessonCard extends StatelessWidget {
                           ),
                         if (rain?.line case final line?)
                           HcIconLine(
-                            icon: Symbols.water_drop_rounded,
+                            icon: rainIcon(rain!),
                             text: line,
                             textColor: c.grey,
                           ),

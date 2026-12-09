@@ -106,13 +106,18 @@ class RainCheck {
 /// What a lesson card says about rain (docs/api/README.md, "Rain on a lesson
 /// card"). Every sentence is written by the backend.
 class LessonRain {
-  const LessonRain({this.chance, this.words, this.line, this.check});
+  const LessonRain({this.chance, this.words, this.sky, this.line, this.check});
 
   /// The chance of rain for the lesson's time, 0 to 100.
   final int? chance;
 
   /// NEA's forecast in words: "Thundery showers".
   final String? words;
+
+  /// The kind of sky [words] describes, for the icon: `thunder`, `rain`,
+  /// `haze`, `wind`, `cloudy`, `partly_cloudy_day`, `partly_cloudy_night`,
+  /// `sunny` or `clear_night`; null when there are no words.
+  final String? sky;
 
   /// What the card shows: "60% chance of rain · Thundery showers".
   final String? line;
@@ -123,6 +128,7 @@ class LessonRain {
     return LessonRain(
       chance: _optInt(json, 'chance'),
       words: _optString(json, 'words'),
+      sky: _optString(json, 'sky'),
       line: _optString(json, 'line'),
       check: check == null ? null : RainCheck.fromJson(check),
     );

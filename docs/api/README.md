@@ -339,6 +339,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 |---|---|
 | `chance` | The chance of rain for the lesson's time, 0 to 100, from OpenWeather. Null when no forecast newer than 6 hours is kept |
 | `words` | NEA's forecast in words ("Thundery showers"), or null |
+| `sky` | The kind of sky `words` describes, for the icon beside `line`: `thunder`, `rain`, `haze`, `wind`, `cloudy`, `partly_cloudy_day`, `partly_cloudy_night`, `sunny` or `clear_night` (night: a lesson starting from 7 pm to before 7 am). Null with no `words`, or words it doesn't know; the app then shows a raindrop |
 | `line` | The sentence the card shows: "60% chance of rain · Thundery showers", or either half alone when the other is missing |
 | `check` | The rain check, from 1 hour before the lesson starts until it starts; null at other times and when no rain reading newer than 15 minutes is kept. `rained`; `line` ("Rain near Farrer Park Tennis Centre in the last hour", or "No rain near Farrer Park Tennis Centre in the last hour"); `ask`, null unless it rained: `label` ("Ask Marcus about the court") and `message`, which the app puts in the chat with that student as a draft the coach can change before sending |
 

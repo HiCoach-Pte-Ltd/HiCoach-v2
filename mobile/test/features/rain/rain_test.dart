@@ -4,9 +4,11 @@ import 'package:hi_coach/core/models/lesson_card.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
+import 'package:hi_coach/core/widgets/rain_icon.dart';
 import 'package:hi_coach/features/rain/rain.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart'
-    show AssetImage, Image, TextField, ValueKey;
+    show AssetImage, IconData, Image, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/pump.dart';
@@ -84,6 +86,7 @@ void main() {
     final rain = LessonRain.fromJson(_rain());
     expect(rain.chance, 60);
     expect(rain.words, 'Thundery showers');
+    expect(rain.sky, 'thunder');
     expect(rain.line, _forecast);
     expect(rain.check!.rained, isTrue);
     expect(rain.check!.line, _rained);
@@ -154,6 +157,26 @@ void main() {
     await t.tap(find.text('Marcus Tan'));
     await t.pump();
     expect((asked, opened), (1, 1));
+  });
+
+  test('the icon follows the forecast; a chance alone keeps the raindrop', () {
+    IconData icon(String? sky) => rainIcon(
+      LessonRain.fromJson({..._rain(), 'sky': sky}),
+    );
+    expect(icon('cloudy'), Symbols.cloud_rounded);
+    expect(icon('thunder'), Symbols.thunderstorm_rounded);
+    expect(icon('partly_cloudy_night'), Symbols.partly_cloudy_night_rounded);
+    expect(icon('clear_night'), Symbols.clear_night_rounded);
+    expect(icon(null), Symbols.water_drop_rounded);
+    expect(icon('something new'), Symbols.water_drop_rounded);
+  });
+
+  testWidgets('the card shows the forecast's icon', (t) async {
+    await t.pumpWidget(
+      wrap(HcLessonCard(lesson: _lesson({..._dry(), 'sky': 'cloudy'}))),
+    );
+    expect(find.byIcon(Symbols.cloud_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.water_drop_rounded), findsNothing);
   });
 
   testWidgets('a dry hour says so, with no button', (t) async {
