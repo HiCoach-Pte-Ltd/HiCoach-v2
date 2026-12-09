@@ -17,14 +17,29 @@ module Admin
       staff
     end
 
+    # Who approves payouts (Decided, Joshua, 9 Dec 2026): only someone who does can name another or
+    # take it away, and nobody takes it from themselves, so there is always someone who can.
+    def approves_payouts!(staff, approves)
+      raise Refused, "Only someone who approves payouts can change who does." unless StaffMember.approves_payouts?(@by)
+      raise Refused, "You can't take this from yourself." if !approves && staff.user_id == @by.id
+      raise Refused, "#{staff.email} is no longer on the staff list." if staff.removed?
+
+      staff.update!(approves_payouts: approves)
+      staff
+    end
+
     # Nobody removes themselves, so the list is never left empty. The admin role goes with the place
-    # on the list; the next click of someone removed finds them signed out.
+    # on the list; the next click of someone removed finds them signed out. Someone who approves
+    # payouts is removed only by another who does, so the approvers can't be removed by the rest.
     def remove!(staff)
       raise Refused, "You can't remove yourself." if staff.user_id == @by.id
       return staff if staff.removed?
+      if staff.approves_payouts? && !StaffMember.approves_payouts?(@by)
+        raise Refused, "#{staff.email} approves payouts, so only someone else who does can remove them."
+      end
 
       StaffMember.transaction do
-        staff.update!(removed_at: @now, removed_by: @by)
+        staff.update!(removed_at: @now, removed_by: @by, approves_payouts: false)
         user = staff.user
         user&.update!(roles: user.roles - %w[admin]) unless StaffMember.active_user?(user)
       end

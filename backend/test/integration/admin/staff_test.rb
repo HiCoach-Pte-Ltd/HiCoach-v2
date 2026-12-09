@@ -2,7 +2,8 @@ require "test_helper"
 require_relative "admin_test_helper"
 
 # The staff list (spec, "Admin panel sign-in", Decided 8 Dec 2026): staff add and remove each other
-# by email; only @hicoach.app addresses; nobody removes themselves.
+# by email; only @hicoach.app addresses; nobody removes themselves. Who approves payouts (Decided,
+# Joshua, 9 Dec 2026): only someone who does can name another.
 class AdminStaffTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
 
@@ -49,6 +50,53 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     sign_in_staff("sam@hicoach.app")
     post "/admin/staff", params: { email: "lee@hicoach.app" }
     assert_equal 1, StaffMember.active.where(email: "lee@hicoach.app").count
+  end
+
+  test "only someone who approves payouts can name another, and nobody takes it from themselves" do
+    lee = StaffMember.create!(email: "lee@hicoach.app", added_by: @sam)
+    mine = StaffMember.active.find_by!(user: @sam)
+
+    # Sam isn't named: the page says so and offers no button, and asking anyway is refused.
+    get "/admin/staff"
+    assert_includes response.body, "you aren't one of them"
+    assert_not_includes response.body, "Let them approve"
+    post "/admin/staff/#{lee.id}/approver"
+    assert_redirected_to "/admin/staff"
+    assert_equal "Only someone who approves payouts can change who does.", flash[:alert]
+    post "/admin/staff/#{mine.id}/approver"
+    assert_equal "Only someone who approves payouts can change who does.", flash[:alert]
+    assert_equal [ false, false ], [ lee.reload.approves_payouts, mine.reload.approves_payouts ]
+
+    # Named from the server (bin/rails admin:payout_approver), Sam can name Lee.
+    mine.update!(approves_payouts: true)
+    get "/admin/staff"
+    assert_includes response.body, "Let them approve"
+    assert_not_includes response.body, "you aren't one of them"
+    post "/admin/staff/#{lee.id}/approver"
+    assert_equal "lee@hicoach.app can now approve payouts.", flash[:notice]
+    assert lee.reload.approves_payouts
+    assert_not StaffMember.approves_payouts?(lee.user)
+
+    delete "/admin/staff/#{mine.id}/approver"
+    assert_equal "You can't take this from yourself.", flash[:alert]
+    assert mine.reload.approves_payouts
+    delete "/admin/staff/#{lee.id}/approver"
+    assert_equal "lee@hicoach.app can no longer approve payouts.", flash[:notice]
+    assert_not lee.reload.approves_payouts
+  end
+
+  test "someone who approves payouts is removed only by another who does, and loses it when removed" do
+    lee = StaffMember.create!(email: "lee@hicoach.app", added_by: @sam, approves_payouts: true)
+    delete "/admin/staff/#{lee.id}"
+    assert_equal "lee@hicoach.app approves payouts, so only someone else who does can remove them.", flash[:alert]
+    assert_nil lee.reload.removed_at
+
+    StaffMember.active.find_by!(user: @sam).update!(approves_payouts: true)
+    delete "/admin/staff/#{lee.id}"
+    assert_equal "lee@hicoach.app can no longer sign in.", flash[:notice]
+    assert_equal [ true, false ], [ lee.reload.removed?, lee.approves_payouts ]
+    post "/admin/staff/#{lee.id}/approver"
+    assert_response :not_found
   end
 
   test "nobody can remove themselves" do
