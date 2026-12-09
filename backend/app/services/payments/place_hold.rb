@@ -48,7 +48,11 @@ module Payments
       rescue Unavailable => e
         error = e
       end
-      raise error if error
+      if error
+        # Callers tell the student or coach only that it didn't work, so why is recorded here.
+        Rails.logger.warn("PlaceHold: hold for lesson #{@lesson.id} not placed: #{error.message}")
+        raise error
+      end
 
       payment
     end

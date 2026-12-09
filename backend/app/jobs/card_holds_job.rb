@@ -88,11 +88,11 @@ class CardHoldsJob < ApplicationJob
                           approve_by: Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 })
   end
 
-  # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached.
+  # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached (PlaceHold
+  # records why).
   def try_hold(lesson, now)
     Payments::PlaceHold.new(lesson, now: now).call
-  rescue Payments::Unavailable => e
-    Rails.logger.warn("CardHoldsJob: hold for lesson #{lesson.id} not placed: #{e.message}")
+  rescue Payments::Unavailable
     nil
   end
 

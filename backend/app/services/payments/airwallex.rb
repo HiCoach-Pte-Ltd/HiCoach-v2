@@ -242,12 +242,15 @@ module Payments
       20.minutes.from_now
     end
 
-    # Only Airwallex's error code goes into the message (and so the logs), never the body.
+    # Only Airwallex's error code and the name of the request field it faults go into the message
+    # (and so the logs), never the rest of the body.
     def parse(response)
       body = JSON.parse(response.body.presence || "{}")
       unless response.is_a?(Net::HTTPSuccess)
         code = body.is_a?(Hash) ? body["code"].to_s.presence : nil
-        raise Unavailable.new("Airwallex answered #{response.code} #{code}".strip, code: code, status: response.code.to_i)
+        field = body.is_a?(Hash) ? body["source"].to_s[/\A[\w.\[\]]{1,60}\z/] : nil
+        said = [ "Airwallex answered #{response.code}", code, field && "(#{field})" ].compact.join(" ")
+        raise Unavailable.new(said, code: code, status: response.code.to_i)
       end
 
       body
