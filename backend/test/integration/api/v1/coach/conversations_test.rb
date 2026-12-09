@@ -157,6 +157,18 @@ class CoachConversationsApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, theirs.messages.count
   end
 
+  test "a coach who booked a lesson for themself can't start a chat with themself" do
+    own = Lesson.create!(coach_profile: daniel, sport: sports(:tennis), learner: Learner.create!(name: "Daniel Reyes", user: users(:daniel)),
+                         payer: users(:daniel), starts_at: t(NOW) + 1.day, ends_at: t(NOW) + 1.day + 1.hour, status: "confirmed",
+                         created_via: "student_booking", rate_cents: 8000, cancellation_window_hours: 24, reserved_credit_minutes: 0)
+    [ { person_id: users(:daniel).id }, { lesson_id: own.id } ].each do |params|
+      post_at("/api/v1/coach/conversations", **params)
+      assert_response :unprocessable_entity
+      assert_equal({ "code" => "chat_with_yourself", "message" => "You can't start a chat with yourself." }, response.parsed_body["error"])
+    end
+    assert_not Conversation.exists?(person: users(:daniel))
+  end
+
   test "the coach starts a chat with someone who has a lesson with them, once" do
     body = post_at("/api/v1/coach/conversations", person_id: users(:lisa).id)
     assert_response :created
