@@ -2,7 +2,7 @@ module Rain
   # What the coach's lesson cards say about rain (spec, "Weather on the lesson card", 8 Dec 2026),
   # for a list of lessons, read only from what RefreshRainJob has kept:
   #
-  #   { lesson.id => { chance:, words:, line:, check: } }
+  #   { lesson.id => { chance:, words:, sky:, line:, check: } }
   #
   # - chance: OpenWeather's chance of rain for the lesson's time, 0 to 100, from 24 hours before the
   #   start until the lesson ends. OpenWeather's page doesn't say whether a block's time is where
@@ -11,6 +11,7 @@ module Rain
   # - words: NEA's forecast, "Thundery showers". A lesson starting within 2 hours uses the 2-hour
   #   forecast of the nearest area; a later one uses its region's 24-hour forecast for the part of
   #   the day it starts in.
+  # - sky: what kind of sky the words describe, for the card's icon (Copy.rain_sky): "thunder".
   # - line: "60% chance of rain · Thundery showers".
   # - check: from 1 hour before the start until the start, whether rain fell in the last hour at a
   #   station within 2 km of the place (or at the nearest station), with the message the coach can
@@ -70,7 +71,7 @@ module Rain
       check = check(lesson, place)
       return nil unless chance || words || check
 
-      { chance: chance, words: words, line: Copy.rain_line(chance, words), check: check }
+      { chance: chance, words: words, sky: Copy.rain_sky(words, lesson.starts_at), line: Copy.rain_line(chance, words), check: check }
     end
 
     def chance(lesson)

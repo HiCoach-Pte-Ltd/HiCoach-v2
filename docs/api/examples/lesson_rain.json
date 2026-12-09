@@ -1,6 +1,7 @@
 {
   "chance": 60,
   "words": "Thundery showers",
+  "sky": "thunder",
   "line": "60% chance of rain · Thundery showers",
   "check": {
     "rained": true,

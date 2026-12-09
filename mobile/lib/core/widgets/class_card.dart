@@ -8,6 +8,7 @@ import '../format/sg_format.dart';
 import '../models/class_card.dart';
 import 'lesson_card.dart' show HcIconLine;
 import 'pressable.dart';
+import 'rain_icon.dart';
 
 /// "Group class · 2 of 4 joined" ("Weekly class · ..." for a class that
 /// repeats), with people for a class that holds its time and an hourglass for
@@ -144,7 +145,7 @@ class HcClassCard extends StatelessWidget {
                         ),
                         if (rain?.line case final line?)
                           HcIconLine(
-                            icon: Symbols.water_drop_rounded,
+                            icon: rainIcon(rain!),
                             text: line,
                             textColor: c.grey,
                           ),
