@@ -160,9 +160,8 @@ void main() {
   });
 
   test('the icon follows the forecast; a chance alone keeps the raindrop', () {
-    IconData icon(String? sky) => rainIcon(
-      LessonRain.fromJson({..._rain(), 'sky': sky}),
-    );
+    IconData icon(String? sky) =>
+        rainIcon(LessonRain.fromJson({..._rain(), 'sky': sky}));
     expect(icon('cloudy'), Symbols.cloud_rounded);
     expect(icon('thunder'), Symbols.thunderstorm_rounded);
     expect(icon('partly_cloudy_night'), Symbols.partly_cloudy_night_rounded);
@@ -171,7 +170,7 @@ void main() {
     expect(icon('something new'), Symbols.water_drop_rounded);
   });
 
-  testWidgets('the card shows the forecast's icon', (t) async {
+  testWidgets("the card shows the forecast's icon", (t) async {
     await t.pumpWidget(
       wrap(HcLessonCard(lesson: _lesson({..._dry(), 'sky': 'cloudy'}))),
     );
