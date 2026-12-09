@@ -13,7 +13,8 @@ module Requests
                              package_sport package_hours package_price package_expiry package_payout package_status
                              package_fixed
                              child_name child_birth_year child_twice
-                             bank_unknown bank_account_number bank_account_name bank_account_refused].freeze
+                             bank_unknown bank_account_number bank_account_name bank_account_refused
+                             calendar_pick].freeze
 
     attr_reader :code
 
