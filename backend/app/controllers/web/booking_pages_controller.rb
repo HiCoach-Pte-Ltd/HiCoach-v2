@@ -48,6 +48,7 @@ module Web
 
       made = result.lessons + result.series
       flash[:notice] = ::Student::BookingPage.sent_notice(@coach, made, weekly: result.series.any?)
+      flash[:calendar_offer] = true if ::Student::CalendarPage.offer?(current_user, made)
       redirect_to(result.lessons.one? ? "/home/lessons/#{result.lessons.first.id}" : "/home")
     rescue Requests::Refused => e
       flash[:book_error] = e.message

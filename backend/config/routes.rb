@@ -211,7 +211,8 @@ Rails.application.routes.draw do
 
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
-    # Where Google sends a coach back after connecting their calendar; they go on to the coach app.
+    # Where Google sends someone back after connecting their calendar: a coach goes on to the coach
+    # app, a student to their Google Calendar page.
     get "calendar/google/return", to: "google_calendars#finish"
     # "Add to calendar" on a lesson: its calendar file (LessonCalendarFile).
     get "calendar/lesson", to: "lesson_calendar_files#show"
@@ -247,6 +248,10 @@ Rails.application.routes.draw do
     post "account/children/:id/parent_link", to: "children#parent_link"
     post "account/children/:id/parents/:parent_id/remove", to: "children#remove_parent"
     # "Holidays": the student sets the dates they are away (spec, "Student holidays", 9 Dec 2026).
+    # "Google Calendar": a student or parent connects theirs (Joshua, 10 Dec 2026).
+    get "account/calendar", to: "calendars#show", as: :student_calendar_page
+    post "account/calendar/connect", to: "calendars#connect"
+    post "account/calendar/disconnect", to: "calendars#disconnect"
     get "account/holidays", to: "holidays#index", as: :holidays_page
     get "account/holidays/review", to: "holidays#review"
     post "account/holidays", to: "holidays#create"

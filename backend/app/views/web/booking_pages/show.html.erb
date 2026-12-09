@@ -55,6 +55,9 @@
     <% else %>
       <h2 class="web-subtitle">Book a lesson</h2>
       <p class="web-intro"><%= @page.pick_line %></p>
+      <% if @page.days.any? { |day| day.slots.any?(&:busy) } %>
+        <p class="web-hint"><%= @page.busy_line %></p>
+      <% end %>
       <%= form_with url: @page.book_path, method: :post, class: "web-form" do %>
         <% if @page.choose_sport? %>
           <fieldset class="web-day">
@@ -69,9 +72,10 @@
             <legend><%= day.label %></legend>
             <div class="web-slots">
               <% day.slots.each do |slot| %>
-                <label class="web-slot">
+                <label class="web-slot<%= " web-slot-busy" if slot.busy %>">
                   <input type="checkbox" name="times[]" value="<%= slot.value %>">
                   <span><%= slot.label %></span>
+                  <% if slot.busy %><span class="web-slot-busy-note"><%= Student::BookingPage::BUSY_WORDS %></span><% end %>
                 </label>
               <% end %>
             </div>

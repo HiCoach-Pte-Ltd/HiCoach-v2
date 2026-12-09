@@ -120,8 +120,9 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
 
         get "/calendar/google/return", params: { code: "c", state: "not-ours" }
         assert_redirected_to back_to_app("expired")
+        # Someone who isn't a coach connects as a student and goes back to their own page (10 Dec 2026).
         get "/calendar/google/return", params: { code: "c", state: GoogleCalendar.state_for(users(:lisa)) }
-        assert_redirected_to back_to_app("expired")
+        assert_redirected_to "/account/calendar?calendar=connected"
 
         get "/calendar/google/return", params: { code: "expired", state: state }
         assert_redirected_to back_to_app("unavailable")

@@ -29,6 +29,8 @@
     <% end %>
   </section>
 
+  <% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
+
   <% [ [ "Waiting for you", @home.waiting_for_you ], [ "Waiting for your coach", @home.waiting_for_coach ],
        [ "Skipped weeks", @home.skipped_weeks ], [ "Coming up", @home.later_lessons ] ].each do |heading, items| %>
     <% next if items.empty? %>
@@ -71,5 +73,6 @@
     </section>
   <% end %>
   <p class="web-center"><a class="web-change-link" href="<%= Student::HolidaysPage::PATH %>">Holidays</a></p>
+  <p class="web-center"><a class="web-change-link" href="<%= Student::CalendarPage::PATH %>">Google Calendar</a></p>
   <p class="web-center"><a class="web-change-link" href="<%= Student::ChildrenPage::PATH %>">Your children</a></p>
 <% end %>
