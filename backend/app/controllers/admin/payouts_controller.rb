@@ -1,0 +1,66 @@
+module Admin
+  # The Sunday payouts (spec, "Payouts and earnings", 9 Dec 2026): the withdrawals to pay, holding
+  # one back, and approving the list, which tells Airwallex to send each one. The Payouts link in
+  # the bar shows how many are waiting to be sent.
+  class PayoutsController < BaseController
+    # GET /payouts
+    def index
+      @list = Payouts::List.new(now: Time.current)
+    end
+
+    # POST /payouts/approve {count, total_cents}: what the page showed, so a list that has changed
+    # since isn't sent unseen.
+    def approve
+      act do
+        sent = Payouts::Approve.new(staff: current_staff, now: Time.current).call(count: params[:count], total_cents: params[:total_cents])
+        "Approved. #{sent.size} #{sent.size == 1 ? 'payout is' : 'payouts are'} being sent: " \
+          "#{Copy.money(sent.sum(&:amount_cents))} in all. This page shows what Airwallex says came of each."
+      end
+    end
+
+    # POST /payouts/:id/send_again: one failed payout, sent again now.
+    def send_again
+      act do
+        Payouts::Approve.new(staff: current_staff, now: Time.current, only: withdrawal).call
+        "#{coach_name}'s #{Copy.money(withdrawal.amount_cents)} is being sent again."
+      end
+    end
+
+    # POST /payouts/:id/hold {reason}
+    def hold
+      act do
+        Payouts::Hold.new(withdrawal, by: current_staff, now: Time.current).hold!(params[:reason])
+        "#{coach_name}'s #{Copy.money(withdrawal.amount_cents)} is held back."
+      end
+    end
+
+    # DELETE /payouts/:id/hold
+    def release
+      act do
+        Payouts::Hold.new(withdrawal, by: current_staff, now: Time.current).release!
+        "#{coach_name}'s #{Copy.money(withdrawal.amount_cents)} is back on the list."
+      end
+    end
+
+    # POST /payouts/check: asks Airwallex now where each payout it has stands.
+    def check
+      act do
+        raise Refused, "Payouts can't be checked here: this site has no Airwallex keys." unless Payments.on?
+
+        PayoutsJob.new.perform
+        "Checked with Airwallex."
+      end
+    end
+
+    private
+
+    def withdrawal = @withdrawal ||= Withdrawal.includes(coach_profile: :user).find(params[:id])
+    def coach_name = withdrawal.coach_profile.user.name
+
+    def act
+      redirect_to admin_payouts_path, notice: yield
+    rescue Refused => e
+      redirect_to admin_payouts_path, alert: e.message
+    end
+  end
+end

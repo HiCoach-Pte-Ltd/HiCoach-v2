@@ -24,11 +24,13 @@ module LessonLinks
     # ending: a Series::Ending::Summary for a series link whose series has an end date, else nil.
     Result = Data.define(:status, :skipped_dates, :ending)
 
-    def initialize(link, user, now:, learner_name: nil, location_name: nil)
+    # birth_year: for a link marked for a child, the child's (Children.year); a new child needs it.
+    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil)
       @link = link
       @user = user
       @now = now
       @learner_name = learner_name.to_s.strip.presence
+      @birth_year = Children.year(birth_year, now)
       @location_name = location_name.to_s.strip.presence
       @coach = link.coach_profile
     end
@@ -111,6 +113,7 @@ module LessonLinks
       if new_student?(lesson) && @link.claimed_by_id.nil?
         refuse("link_name") if @learner_name.nil?
         refuse("text_too_long") if @learner_name.length > NAME_MAX
+        raise Requests::Refused.new("child_birth_year", Copy.child_birth_year(@learner_name)) if @link.for_child && @birth_year.nil?
       end
       return unless @link.place_chosen_by == "student"
 
@@ -160,7 +163,7 @@ module LessonLinks
     # student who already learns under their own account keeps that learner.
     def claimed_learner(placeholder)
       if @link.for_child
-        placeholder.update!(name: @learner_name)
+        placeholder.update!({ name: @learner_name, birth_year: @birth_year }.compact)
         GuardianLink.find_or_create_by!(parent: @user, learner: placeholder)
         return placeholder
       end

@@ -162,6 +162,9 @@ module LessonLinks
     # The open link, for the account it's for: what the confirm form asks.
     def needs_name? = @lesson.payer_id.nil? && @link.claimed_by_id.nil?
     def child? = @link.for_child
+    # A new child is added with a birth year (spec, "Parents and children", 9 Dec 2026).
+    def needs_birth_year? = needs_name? && child?
+    def birth_years = Children.years(@now)
     def needs_place? = @link.place_chosen_by == "student" && state == :waiting
 
     def name_label = child? ? "Your child's name" : "Your name"

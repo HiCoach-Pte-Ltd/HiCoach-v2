@@ -1,0 +1,35 @@
+module Payouts
+  # Staff hold a coach's payout back from the list, with a reason, and release it later (decided
+  # 9 Dec 2026). Only one that isn't with Airwallex can be held or released.
+  class Hold
+    def initialize(withdrawal, by:, now:)
+      @withdrawal = withdrawal
+      @by = by
+      @now = now
+    end
+
+    def hold!(reason)
+      reason = reason.to_s.squish
+      raise Admin::Refused, "Type why this payout is held back." if reason.blank?
+      raise Admin::Refused, "Keep the reason to #{Withdrawal::HELD_REASON_MAX} characters." if reason.length > Withdrawal::HELD_REASON_MAX
+
+      change { @withdrawal.update!(held_at: @now, held_by: @by, held_reason: reason) }
+    end
+
+    def release!
+      change { @withdrawal.update!(held_at: nil, held_by: nil, held_reason: nil) }
+    end
+
+    private
+
+    def change
+      CoachLock.with(@withdrawal.coach_profile) do
+        @withdrawal.lock!
+        raise Admin::Refused, "That payout is already with Airwallex, or paid." unless @withdrawal.to_send?
+
+        yield
+      end
+      @withdrawal
+    end
+  end
+end

@@ -55,17 +55,17 @@ module Requests
       coach_sports(coach_profile).any? && coach_profile.weekly_availabilities.exists?
     end
 
-    # The children the login already pays for (a learner with no login of their own), by name.
-    def self.children_of(user)
-      ids = GuardianLink.where(parent_id: user.id).pluck(:learner_id) | CoachStudent.where(payer_id: user.id).pluck(:learner_id) |
-            Lesson.where(payer_id: user.id).distinct.pluck(:learner_id)
-      Learner.where(id: ids, user_id: nil).order(:name).to_a
-    end
+    # What the form sends as learner_id for a child named on the form (child_name, child_birth_year).
+    NEW_CHILD = "new".freeze
+
+    # The login's children, by name (Children.of).
+    def self.children_of(user) = Children.of(user)
 
     # times: the 1-hour starts picked (Times; nil for any that couldn't be read). learner_id: one of
-    # the login's children, or blank for the person themself.
+    # the login's children, blank for the person themself, or NEW_CHILD with the child's name and
+    # birth year (Children.find_or_add: child_name, child_birth_year).
     def initialize(user, coach_profile, times:, now:, sport_id: nil, repeat: false, learner_id: nil,
-                   location_name: nil, court_booker: nil, note: nil)
+                   child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, note: nil)
       @user = user
       @coach = coach_profile
       @times = Array(times)
@@ -73,6 +73,8 @@ module Requests
       @sport_id = sport_id
       @repeat = ActiveModel::Type::Boolean.new.cast(repeat) || false
       @learner_id = learner_id.to_s.presence
+      @child_name = child_name
+      @child_birth_year = child_birth_year
       @location_name = location_name.to_s.squish.presence
       @court_booker = court_booker.to_s.presence
       @note = note.to_s.strip.presence
@@ -173,11 +175,13 @@ module Requests
       Coach::FreeSlots.new(@coach, date: date, length_minutes: 60, now: @now, diary: @diary).free?(starts_at, ends_at)
     end
 
-    # The person themself (their learner is made the first time they book), or one of their children.
+    # The person themself (their learner is made the first time they book), one of their children,
+    # or a child named on the form.
     def learner!
       return Learner.find_by(user: @user) || Learner.create!(user: @user, name: @user.name) unless @learner_id
+      return Children.find_or_add(@user, name: @child_name, birth_year: @child_birth_year, now: @now) if @learner_id == NEW_CHILD
 
-      self.class.children_of(@user).find { _1.id == @learner_id } || refuse("book_who")
+      Children.of(@user).find { _1.id == @learner_id } || refuse("book_who")
     end
 
     # Whether a request of this login already waits for a time that overlaps this one with the coach.

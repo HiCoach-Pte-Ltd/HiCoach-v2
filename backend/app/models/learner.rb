@@ -4,4 +4,6 @@ class Learner < ApplicationRecord
   has_many :coach_students, dependent: :destroy
 
   validates :name, presence: true
+  # A child's birth year (Children); empty for adults and for children added before it was asked.
+  validates :birth_year, numericality: { only_integer: true, greater_than: 1900 }, allow_nil: true
 end

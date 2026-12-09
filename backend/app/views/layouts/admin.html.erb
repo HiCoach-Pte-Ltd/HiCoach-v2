@@ -23,6 +23,9 @@
           <%= link_to "Chat log", admin_chat_openings_path, class: ("is-current" if controller_name == "chat_openings") %>
           <%= link_to "Coaches", admin_coaches_path, class: ("is-current" if controller_name.in?(%w[coaches coach_verifications penalty_points coach_media coach_sports])) %>
           <%= link_to "Sports", admin_sports_path, class: ("is-current" if controller_name == "sports") %>
+          <% to_pay = Payouts::List.due_count(Time.current) %>
+          <%= link_to(to_pay.zero? ? "Payouts" : "Payouts (#{to_pay})", admin_payouts_path,
+                      class: ("is-current" if controller_name == "payouts")) %>
           <% owed = UnpaidCharge.owing.count %>
           <%= link_to(owed.zero? ? "Unpaid" : "Unpaid (#{owed})", admin_unpaid_lessons_path,
                       class: ("is-current" if controller_name == "unpaid_lessons")) %>

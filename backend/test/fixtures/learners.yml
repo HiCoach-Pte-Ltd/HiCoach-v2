@@ -17,6 +17,7 @@ marcus:
 # Chloe is Lisa Moh's daughter: no login of her own, Lisa pays.
 chloe:
   name: Chloe
+  birth_year: 2017
 
 james_wu:
   name: James Wu

@@ -123,10 +123,30 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_on_the_page(:lisa)
       post "#{path}/join", params: { child_names: [ "Chloe" ] }
-      post "#{path}/join", params: { child_names: [ "Chloe", "Ethan" ] }
+      post "#{path}/join", params: { child_names: [ "Chloe", "Ethan" ], child_birth_years: [ "", "2019" ] }
     end
     assert_equal %w[Chloe Ethan], @class.places.confirmed.includes(:learner).map { _1.learner.name }.sort
     assert_equal 2, Notification.where(kind: "class_joined").count
+    assert_equal 2019, Learner.find_by!(name: "Ethan").birth_year
+    assert_equal 2017, learners(:chloe).reload.birth_year
+  end
+
+  test "a new child needs a birth year; a child the account already has doesn't" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      get path
+      assert_includes response.body, %(<select name="child_birth_years[]">)
+      assert_includes response.body, "Needed for a child you haven't added before."
+
+      assert_no_difference([ "Learner.count", "GroupClassPlace.count" ]) do
+        post "#{path}/join", params: { child_names: [ "Chloe", "Ethan" ], child_birth_years: [ "", "" ] }
+      end
+      follow_redirect!
+      assert_includes response.body, "Choose Ethan&#39;s birth year."
+
+      post "#{path}/join", params: { child_names: [ "Chloe" ], child_birth_years: [ "" ] }
+    end
+    assert_equal [ "Chloe" ], @class.places.confirmed.includes(:learner).map { _1.learner.name }
   end
 
   test "the class holds Daniel's time only once someone has joined" do
@@ -166,12 +186,12 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_on_the_page(:lisa)
       assert_no_difference([ "Learner.count", "GroupClassPlace.count" ]) do
-        post "#{small_path}/join", params: { myself: "1", child_names: %w[Chloe Ethan] }
+        post "#{small_path}/join", params: { myself: "1", child_names: %w[Chloe Ethan], child_birth_years: [ "", "2019" ] }
       end
       follow_redirect!
       assert_includes response.body, "There aren&#39;t enough places left for everyone you added."
 
-      post "#{small_path}/join", params: { child_names: %w[Chloe Ethan] }
+      post "#{small_path}/join", params: { child_names: %w[Chloe Ethan], child_birth_years: [ "", "2019" ] }
       delete "/auth", params: { return_to: small_path }
       get small_path
     end

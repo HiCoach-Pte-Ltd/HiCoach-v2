@@ -1,0 +1,113 @@
+# The children a login books for (spec, "Roles and features": parent accounts; "Parents and children",
+# 9 Dec 2026). A child is a learner with no login of their own: the parent's account does
+# everything. A child is added with a name and a birth year, wherever a new child is named: on
+# "Your children", the booking page, a lesson link for a child and a group class.
+#
+# Refused (Requests::Refused): child_name (empty, or over 80 characters), child_birth_year (not one
+# of the years offered), child_twice (the parent already has a child of that name), child_in_use
+# (removing a child who has had a lesson or class booked).
+module Children
+  # A child is under 18: the years offered run from this year back this far.
+  MAX_AGE = 17
+  NAME_MAX = 80
+
+  # The login's children, by name: those it is a parent of, or already pays a coach for.
+  def self.of(user)
+    ids = GuardianLink.where(parent_id: user.id).pluck(:learner_id) | CoachStudent.where(payer_id: user.id).pluck(:learner_id) |
+          Lesson.where(payer_id: user.id).distinct.pluck(:learner_id)
+    Learner.where(id: ids, user_id: nil).order(:name, :created_at).to_a
+  end
+
+  # The login's child of that name (any case), or nil.
+  def self.named(user, name) = of(user).find { _1.name.casecmp?(name.to_s.strip) }
+
+  # The birth years offered, this year first (Singapore time).
+  def self.years(now)
+    this_year = now.in_time_zone("Asia/Singapore").year
+    (this_year - MAX_AGE..this_year).to_a.reverse
+  end
+
+  # The birth year given, if it is one of the years offered; else nil.
+  def self.year(value, now)
+    year = Integer(value.to_s, 10, exception: false)
+    year if year && years(now).include?(year)
+  end
+
+  # Adds a child on "Your children".
+  def self.add(user, name:, birth_year:, now:)
+    name = name!(name)
+    year = year!(birth_year, now, name)
+    existing = named(user, name)
+    refuse("child_twice", Copy.child_twice(existing.name)) if existing
+
+    create(user, name, year)
+  end
+
+  # The login's child of that name, or a new one: where a parent types a child's name while
+  # booking. A new child needs the birth year; one they already have keeps theirs, and gets the
+  # year given if it had none.
+  def self.find_or_add(user, name:, birth_year:, now:)
+    name = name!(name)
+    year = year(birth_year, now)
+    child = named(user, name)
+    return create(user, name, year || refuse("child_birth_year", Copy.child_birth_year(name))) unless child
+
+    child.update!(birth_year: year) if year && child.birth_year.nil?
+    GuardianLink.find_or_create_by!(parent: user, learner: child)
+    child
+  end
+
+  # Changes a child's name and birth year. The year the child already has stays allowed.
+  def self.change(user, child, name:, birth_year:, now:)
+    name = name!(name)
+    year = child.birth_year && birth_year.to_s == child.birth_year.to_s ? child.birth_year : year!(birth_year, now, name)
+    other = named(user, name)
+    refuse("child_twice", Copy.child_twice(other.name)) if other && other.id != child.id
+
+    child.update!(name: name, birth_year: year)
+    child
+  end
+
+  # Whether the child has ever had a lesson or class booked, or is one of a coach's students.
+  def self.used?(child)
+    [ Lesson, RecurringSeries, GroupClassPlace, GroupClassMember, StudentHoliday, CoachStudent ].any? { _1.exists?(learner_id: child.id) }
+  end
+
+  # Removes a child who has never had a lesson or class booked. With another parent linked, only
+  # this parent's link goes.
+  def self.remove(user, child)
+    refuse("child_in_use", Copy.child_in_use(child.name)) if used?(child)
+
+    if child.guardian_links.where.not(parent_id: user.id).exists?
+      child.guardian_links.where(parent_id: user.id).destroy_all
+    else
+      child.destroy!
+    end
+    child
+  end
+
+  def self.create(user, name, year)
+    child = Learner.create!(name: name, birth_year: year)
+    GuardianLink.create!(parent: user, learner: child)
+    user.update!(roles: user.roles | [ "parent" ])
+    child
+  end
+  private_class_method :create
+
+  def self.name!(name)
+    name = name.to_s.squish
+    refuse("child_name", Copy.refusal("child_name")) if name.empty? || name.length > NAME_MAX
+    name
+  end
+  private_class_method :name!
+
+  def self.year!(value, now, name)
+    year(value, now) || refuse("child_birth_year", Copy.child_birth_year(name))
+  end
+  private_class_method :year!
+
+  def self.refuse(code, message)
+    raise Requests::Refused.new(code, message)
+  end
+  private_class_method :refuse
+end

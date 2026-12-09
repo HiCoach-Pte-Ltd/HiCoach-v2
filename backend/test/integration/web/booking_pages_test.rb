@@ -46,6 +46,10 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Repeat every week"
     assert_includes response.body, "Who is it for?"
     assert_includes response.body, %(name="learner_id" value="#{learners(:chloe).id}")
+    assert_includes response.body, %(name="learner_id" value="new" > <span>A new child</span>)
+    assert_includes response.body, %(name="child_name")
+    assert_includes response.body, %(<select name="child_birth_year">)
+    assert_includes response.body, %(<option value="2009">2009</option>)
     assert_includes response.body, "Where? (optional)"
     assert_includes response.body, "Daniel books the court"
     assert_includes response.body, "Note for Daniel (optional)"
@@ -85,6 +89,27 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get "/home"
       assert_includes response.body, "Waiting for your coach"
       assert_includes response.body, "Daniel hasn&#39;t confirmed yet."
+    end
+  end
+
+  test "Lisa asks for a lesson for a new child: the child needs a birth year" do
+    at_sample_time do
+      sign_in_as_lisa
+      assert_no_difference([ "Learner.count", "Lesson.count" ]) do
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: "new", child_name: "Ethan" }
+      end
+      assert_redirected_to PAGE
+      follow_redirect!
+      assert_includes response.body, "Choose Ethan&#39;s birth year."
+
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: "new", child_name: "Ethan",
+                                     child_birth_year: "2019" }
+      lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+      assert_redirected_to "/home/lessons/#{lesson.id}"
+      assert_equal [ "Ethan", 2019 ], [ lesson.learner.name, lesson.learner.birth_year ]
+
+      get "/account/children"
+      assert_includes response.body, %(Ethan <span class="web-child-age">7 this year</span>)
     end
   end
 

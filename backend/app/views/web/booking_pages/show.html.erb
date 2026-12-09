@@ -80,14 +80,26 @@
           </fieldset>
         <% end %>
         <label class="web-check"><input type="checkbox" name="repeat" value="1"> <span>Repeat every week</span></label>
-        <% if @page.people.any? %>
-          <fieldset class="web-day">
-            <legend>Who is it for?</legend>
-            <% @page.people.each_with_index do |(id, name), i| %>
-              <label class="web-check"><input type="radio" name="learner_id" value="<%= id %>" <%= "checked" if i.zero? %>> <span><%= name %></span></label>
+        <fieldset class="web-day">
+          <legend>Who is it for?</legend>
+          <% @page.people.each_with_index do |(id, name), i| %>
+            <label class="web-check"><input type="radio" name="learner_id" value="<%= id %>" <%= "checked" if i.zero? %>> <span><%= name %></span></label>
+          <% end %>
+        </fieldset>
+        <label class="web-field">
+          <span class="web-label">New child's name</span>
+          <input type="text" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off">
+          <span class="web-hint">Only if you chose "A new child".</span>
+        </label>
+        <label class="web-field">
+          <span class="web-label">New child's birth year</span>
+          <select name="child_birth_year">
+            <option value="">Choose a year</option>
+            <% @page.birth_years.each do |year| %>
+              <option value="<%= year %>"><%= year %></option>
             <% end %>
-          </fieldset>
-        <% end %>
+          </select>
+        </label>
         <label class="web-field">
           <span class="web-label"><%= @page.place_label %></span>
           <input type="text" name="location_name" maxlength="<%= @page.place_max %>" placeholder="<%= @page.place_placeholder %>">
