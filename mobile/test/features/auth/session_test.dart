@@ -113,6 +113,9 @@ void main() {
         if (o.path == '/api/v1/coach/home') {
           return jsonReply(200, readExample('coach_home'));
         }
+        if (o.path == '/api/v1/coach/earnings_trend') {
+          return jsonReply(200, readExample('coach_earnings_trend'));
+        }
         return held.future;
       },
     );
@@ -151,6 +154,11 @@ void main() {
         '/api/v1/coach/requests' => jsonReply(
           200,
           readExample('coach_requests'),
+        ),
+        // And the earnings graph.
+        '/api/v1/coach/earnings_trend' => jsonReply(
+          200,
+          readExample('coach_earnings_trend'),
         ),
         _ => errorReply(401, 'unauthorized'),
       },

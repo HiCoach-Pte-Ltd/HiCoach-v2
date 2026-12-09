@@ -301,9 +301,11 @@ class _TrendBodyState extends State<_TrendBody> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      t.averageLine!,
-                      style: HiCoachText.label.copyWith(color: c.grey),
+                    Expanded(
+                      child: Text(
+                        t.averageLine!,
+                        style: HiCoachText.label.copyWith(color: c.grey),
+                      ),
                     ),
                   ],
                 ),

@@ -69,7 +69,7 @@ class Coach::EarningsTrendTest < ActiveSupport::TestCase
     year = trend("2026", at: at)
     assert_equal [ [ "Nov", 30_000 ], [ "Dec", 0 ] ], figures(year)
     assert_equal [ false, false ], year[:points].map { _1[:so_far] }
-    assert_equal "S$500 in 2026", year[:total_line]
+    assert_equal "S$300 in 2026", year[:total_line]
 
     assert_equal [ [ "Jan", 20_000 ], [ "Feb", 0 ] ], figures(trend("2027", at: at))
   end
