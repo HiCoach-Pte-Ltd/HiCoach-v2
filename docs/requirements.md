@@ -1249,6 +1249,25 @@ Details of parents and children (Recommended: Claude's choices, for Joshua to ch
 - What stays with the parent who pays: approving a payment with the bank, confirming a lesson link the coach sent them, their card and their credits. Only they see the bank's warning on the lesson's page.
 - A parent who is removed, or who takes the child off their list, stops seeing the lessons the other parent booked. Lessons they booked themselves stay theirs.
 
+Student holidays and skipped weeks (Joshua's answers of 9 Dec 2026, before piece 5 was built; the rules themselves are in "Recurring lessons": "Holiday periods" and "A skipped week"):
+
+- Group classes in a holiday (Decided): the holiday gives up the student's place in each group class inside its dates, so another student can take it. A member of a weekly class keeps their place in the weeks after the holiday. The coach is told once, with the lessons.
+- Removing or shortening a holiday (Decided): each weekly lesson the holiday cancelled that starts more than 24 hours later comes back at its usual time, if the coach hasn't given that time to someone else meanwhile. The coach is told. This is the rule for a coach removing their own holiday. One-off lessons stay cancelled; the student books again.
+- Picking another time for a skipped week (Decided): the coach accepts first. The student offers one or more times, the coach accepts one or declines, and the lesson is booked when the coach accepts, as when a student asks to move a lesson.
+- Which times can be picked (Decided): any of the coach's free times in the next 4 weeks, the list a student sees when moving a lesson. The nearest free times on the same day, and the same time on other days, come first.
+
+Details of student holidays (Recommended: Claude's choices, for Joshua to change):
+
+- Piece 5 is four small pieces: 5a, the student sets a holiday; 5b, removing or changing one; 5c, picking another time for a skipped week; 5d, the coach sets a holiday for one student, in the coach's app.
+- "Holidays" is at hicoach.app/account/holidays, with a link from the home. It lists the holidays that haven't ended, and "Add a holiday" asks for the first and last day away. A parent with lessons of their own also ticks who is away ("Me", "Chloe"), with everyone ticked to start. Either parent of a child can set the child's holiday.
+- Before anything is set, a review page says what the holiday changes: each lesson cancelled with what it costs, in the cancel page's wording ("Cancelled. Nothing is charged.", or "Cancelled. It's less than 24 hours before the lesson, so your 1 h of credit for the lesson is used and doesn't come back."); each week with no lesson made yet ("No lesson that week."); each class place given up; each booking taken back; and when the weekly lesson starts again ("Chloe's weekly lesson with Daniel starts again on Sat 16 Jan."). A holiday longer than a month shows the coach's warning, in case the dates were a slip.
+- A holiday can start today, and has no maximum length. A lesson that has started is left alone. Two holidays of the same person can't share a day: "Chloe already has a holiday in those dates."
+- A booking in the dates that the coach hasn't answered is taken back, free. A lesson link the coach sent and nobody confirmed is left: the student simply doesn't confirm it. A weekly request that still waits for the coach is left too: when the coach accepts it, its weeks in the holiday are skipped.
+- A request to move a lesson into the holiday's dates is left alone; the student takes theirs back, or declines the coach's.
+- Each coach the holiday changes something with is told once, with the lessons cancelled (and whether each is charged), the weeks skipped and the class places given up. When one parent sets a holiday that cancels a lesson the other parent pays for, that parent is told the same way. The student gets no "week skipped" notice for a week their own holiday skips.
+- A lesson a holiday cancelled says so on its page: "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 9 Jan. Nothing is charged."
+- Until piece 5b is built, a holiday can't be removed on the page.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.

@@ -1,0 +1,48 @@
+require "test_helper"
+
+module StudentHolidays
+  # A holiday and group classes (Joshua, 9 Dec 2026): the places in classes inside the holiday are
+  # given up, and a member of a weekly class keeps the weeks after it. Sat 12 Dec 2026, 8:45 am:
+  # Chloe is in Daniel's Wednesday 8:00 am class, which has weeks on 16, 23 and 30 Dec and 6 Jan.
+  class ClassPlacesTest < ActiveSupport::TestCase
+    setup do
+      CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+      params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, repeats: true, location_name: "Kallang Tennis Centre",
+                 capacity: 4, min_students: 2, title: "Beginners' clinic",
+                 rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 },
+                          { students: 4, hourly_rate_cents: 5500 } ] }
+      first = GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+      @weekly = first.group_class_series
+      GroupClasses::Join.new(first, lisa, now: now, child_names: [ "Chloe" ]).call
+    end
+
+    def now = t("2026-12-12 08:45")
+    def coach = coach_profiles(:daniel)
+    def lisa = users(:lisa)
+    def chloe = learners(:chloe)
+
+    def set(from, to) = Set.new(lisa, learners: [ chloe ], starts_on: Date.iso8601(from), ends_on: Date.iso8601(to), now: now).call
+    def places = GroupClassPlace.where(learner: chloe).joins(:group_class).order("group_classes.starts_at")
+
+    test "the places in the holiday are given up, and Chloe keeps the other weeks" do
+      assert_equal %w[confirmed confirmed confirmed confirmed], places.map(&:status)
+      set("2026-12-21", "2027-01-01")
+      assert_equal %w[confirmed cancelled cancelled confirmed], places.map(&:status)
+      assert @weekly.members.confirmed.exists?(learner: chloe)
+      note = Notification.find_by!(user: users(:daniel), kind: "student_holiday_set")
+      assert_equal [ [ "Beginners' clinic", "2026-12-23T08:00:00+08:00", "Chloe" ], [ "Beginners' clinic", "2026-12-30T08:00:00+08:00", "Chloe" ] ],
+                   note.data["classes"].map { _1.values_at("title", "starts_at", "learner_name") }
+      assert_equal [ [ "Chloe" ], [], [] ], note.data.values_at("learner_names", "lessons", "skipped_dates")
+    end
+
+    test "a week made later inside a holiday has no place for Chloe; the week after it does" do
+      set("2027-01-11", "2027-01-17")
+      made = GroupClasses::ExtendWeekly.new(@weekly, now: t("2026-12-20 03:17")).call
+      assert_equal [ t("2027-01-13 08:00") ], made.map(&:starts_at)
+      assert_empty made.first.places
+      later = GroupClasses::ExtendWeekly.new(@weekly, now: t("2026-12-27 03:17")).call
+      assert_equal [ t("2027-01-20 08:00") ], later.map(&:starts_at)
+      assert_equal [ chloe ], later.first.places.confirmed.map(&:learner)
+    end
+  end
+end

@@ -40,6 +40,11 @@ No design has a student screen. The pages are built in the style of the lesson l
    "Add another parent" and its one-use link that lasts 7 days; the coach sees the child's age.
 5. **Holidays and skipped weeks.** The student sets the dates they are away (every coach); a coach's
    holiday for one student; picking another time for a skipped week.
+   Split into 5a to 5d on 9 Dec 2026: 5a, the student sets a holiday (`StudentHolidays::Plan` and
+   `Set`, `/account/holidays` with a review page); 5b, removing or changing one (weekly lessons more
+   than 24 hours away come back if the time is still free); 5c, picking another time for a skipped
+   week (a request the coach accepts, from the free times of the next 4 weeks); 5d, the coach sets a
+   holiday for one student, in the coach's app.
 6. **Weather, no-show and contests.** "Report weather" from 1.5 hours before the lesson until it
    ends, and the coach's approval in the coach app; "My coach didn't show up" and the coach's
    confirmation; the "Disagree" button for the 48-hour contest window, recorded in a dispute log;
@@ -132,3 +137,4 @@ requests:
 - 9 Dec 2026: 4a merged (pull request 131). 4b built: `learner_age` on the coach's lesson card, the student picker and a class's students (`Copy.learner_age`); the coach's app shows it on a request, a lesson's screen, the picker and a class. Left: 4c (a second parent).
 - 9 Dec 2026: 4b merged (pull request 135). Joshua answered 4c's two questions (the inviter removes; up to 4 parents). 4c split in two: 4c built, the "Add another parent" link (`ParentInvite`, `ParentLinks`, `guardian_links.invited_by_id`, notification kinds `parent_joined` and `parent_removed`). Left: 4d, the second parent sees and changes the child's lessons.
 - 9 Dec 2026: 4c is pull request 140. 4d built on top of it: `Family` decides whose lessons a login sees and changes (it pays, or it is a parent of the child), used by the home, the lesson page, cancelling, moving, answering, taking back and a class place; the parent who pays is told by `lesson_changed_by_parent`. Next: piece 5.
+- 9 Dec 2026: 4d is pull request 142. Joshua answered piece 5's four questions (a holiday gives up class places; a removed holiday's weekly lessons come back if free; the coach accepts a time picked for a skipped week; times from the next 4 weeks). 5a built on top of 4d: the student sets a holiday (`StudentHolidays`, `Student::HolidaysPage`, `Student::HolidayReview`, `Web::HolidaysController`, cancellation kind `student_holiday`, notification `student_holiday_set`). Next: 5b.

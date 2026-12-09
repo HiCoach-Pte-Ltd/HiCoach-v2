@@ -41,6 +41,7 @@ module Copy
     # invalid_date, for a holiday's dates
     "holiday_date" => "Pick a first and last day that are today or later, with the last day not before the first.",
     "holiday_overlaps" => "You already have a holiday in those dates.",
+    "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
     "holiday_over" => "That holiday is over, so there is nothing to change.",
     "holiday_started" => "This holiday has started, so its first day stays. To start it on another day, remove it and set a new one.",
@@ -223,6 +224,9 @@ module Copy
   def self.child_birth_year(name) = "Choose #{name}'s birth year."
   def self.child_twice(name) = "You already have a child called #{name}."
   def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
+
+  # A second holiday for a child over the same days (holiday_overlaps).
+  def self.child_holiday_overlaps(name) = "#{name} already has a holiday in those dates."
 
   # The age a child reaches this year, from the birth year (there is no birthday): "9 this year".
   def self.age_this_year(birth_year, now)

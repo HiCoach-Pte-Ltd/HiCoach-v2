@@ -1,0 +1,67 @@
+module Web
+  # "Holidays", hicoach.app/account/holidays (spec, "Student holidays", 9 Dec 2026): the student
+  # sets the dates they, or their children, are away. A review page says what the holiday changes
+  # before it is set. Signed out, the page shows the sign-in buttons.
+  class HolidaysController < BaseController
+    PATH = ::Student::HolidaysPage::PATH
+
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
+
+    before_action -> { ask_for_number(PATH) }
+    before_action -> { redirect_to(PATH) unless current_user }, except: :index
+
+    # GET /account/holidays
+    def index
+      @page = ::Student::HolidaysPage.new(current_user, now: Time.current, ticked: flash[:ticked]) if current_user
+    end
+
+    # GET /account/holidays/review {starts_on, ends_on, learner_ids[]}: asks first, and says what
+    # the holiday changes.
+    def review
+      now = Time.current
+      plan = ::StudentHolidays::Plan.new(current_user, learners: learners, starts_on: date(:starts_on), ends_on: date(:ends_on), now: now)
+      plan.validate!
+      @review = ::Student::HolidayReview.new(plan, current_user, now: now)
+    rescue Requests::Refused => e
+      back_with(e)
+    end
+
+    # POST /account/holidays {starts_on, ends_on, learner_ids[]}
+    def create
+      set = ::StudentHolidays::Set.new(current_user, learners: learners, starts_on: date(:starts_on), ends_on: date(:ends_on), now: Time.current)
+      set.call
+      flash[:notice] = ::Student::HolidaysPage.set_notice(set.plan)
+      redirect_to PATH
+    rescue Requests::Refused => e
+      back_with(e)
+    end
+
+    private
+
+    # Who is away: the people ticked; with one person to choose from, that person.
+    def learners
+      people = ::StudentHolidays.people(current_user)
+      return people if people.size == 1
+
+      people.select { ticked.include?(_1.id) }
+    end
+
+    def ticked = Array(params[:learner_ids]).map(&:to_s)
+
+    # A Date, or nil for anything that isn't one (the plan refuses it).
+    def date(name)
+      Date.iso8601(params[name].to_s)
+    rescue Date::Error
+      nil
+    end
+
+    # Back to the form with the reason, and what was typed.
+    def back_with(error)
+      flash[:error] = error.message
+      flash[:starts_on] = params[:starts_on].to_s.first(10)
+      flash[:ends_on] = params[:ends_on].to_s.first(10)
+      flash[:ticked] = ticked.first(20)
+      redirect_to PATH
+    end
+  end
+end
