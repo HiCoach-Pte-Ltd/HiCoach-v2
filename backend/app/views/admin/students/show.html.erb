@@ -21,7 +21,7 @@
     <%= form_with url: admin_student_booking_stop_path(user), method: :post, class: "admin-inline-form" do %>
       <label class="admin-field">
         <span class="admin-label">Why can't they book?</span>
-        <input type="text" name="reason" required maxlength="<%= BookingStop::REASON_MAX %>" placeholder="Card disputes on two lessons; waiting to hear back">
+        <input type="text" name="reason" required maxlength="<%= BookingStop::REASON_MAX %>" placeholder="Two card disputes">
       </label>
       <button type="submit" class="admin-button admin-button-secondary">Stop booking</button>
     <% end %>
