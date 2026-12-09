@@ -110,7 +110,7 @@ class HcSideMenu extends StatelessWidget {
                   key: const ValueKey('side-menu-invite'),
                   onPressed: onInvite,
                   icon: const Icon(Symbols.person_add_rounded, size: 18),
-                  label: const Text('Invite'),
+                  label: const Text('Invite students'),
                   style: OutlinedButton.styleFrom(
                     shape: const StadiumBorder(),
                     // The app's secondary button is light, made for Paper

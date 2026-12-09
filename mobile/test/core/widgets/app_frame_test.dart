@@ -58,7 +58,7 @@ void main() {
     ) async {
       await window(t, 1280);
       await appWith(home()).pump(t);
-      await t.tap(find.text('Invite'));
+      await t.tap(find.text('Invite students'));
       await t.pumpAndSettle();
       expect(t.getSize(find.byKey(const ValueKey('wide-main'))).width, 560);
       expect(find.byKey(const ValueKey('side-menu-0')), findsOneWidget);
@@ -81,7 +81,10 @@ void main() {
     await appWith(home()).pump(t);
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.widgetWithText(FilledButton, 'New lesson'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Invite'), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, 'Invite students'),
+      findsOneWidget,
+    );
     await t.tap(find.text('New lesson'));
     await t.pumpAndSettle();
     expect(t.getSize(find.byKey(const ValueKey('wide-main'))).width, 560);
