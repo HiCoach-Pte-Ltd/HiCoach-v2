@@ -1,0 +1,6 @@
+# Daniel's payouts go to a DBS account. Only Airwallex's id for it and the last 4 digits are kept.
+daniel:
+  coach_profile: daniel
+  recipient_id: ben_fixture_daniel
+  bank: dbs
+  last4: "4321"

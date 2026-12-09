@@ -13,6 +13,7 @@
   "on_the_way": null,
   "owed_line": null,
   "notice": "Bank accounts come in a later update: on this test site no money is sent.",
+  "bank_account": null,
   "withdrawals": [
     {
       "id": "0b9c2f0e-7d0a-4c55-9a7e-2f6f1f1d3a10",
