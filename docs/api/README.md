@@ -647,6 +647,18 @@ The coach changes a lesson's details (spec, "Class title and notes"). Body: any 
 
 The coach's students, for New lesson's student picker. Query: `query` (optional; matches the student's or the parent's name, any case) and `payer_id` (optional; only the students that person books for, which is what New lesson asks for when it is opened from their chat). `200` `{"students": [{"learner_id", "payer_id", "name": "Lisa Moh", "learner_name": "Chloe", "learner_age": "9 this year", "line": "Parent of Chloe", "for_child": true}]}`: one entry per learner and payer pair, by payer name, at most 50. `name` is who pays; `line` is `null` and `for_child` `false` when the learner pays. `learner_age` is as on a lesson card: `null` unless the learner is a child whose birth year is known.
 
+### GET /api/v1/coach/students/overview
+
+The Students tab (`docs/superpowers/specs/2026-12-09-students-tab-design.md`): every student the coach has, one row per learner, with the figures worked out here (`Coach::StudentsOverview`). Example: `examples/coach_students_overview.json`. `200` `{"count_line": "12 students", "packages_on_offer", "students": [...]}`. `packages_on_offer` is whether the coach has a package on offer, so the app knows where "Package" goes. Each row:
+
+- `learner_id`, `name`, `learner_age` (as on a lesson card); `payer_id`: who "Message" and "Package" are for, the payer of the learner's latest lesson with the coach; `payer_first_name`; `payer_line`: "Lisa Moh pays", "Lisa Moh and Tom Moh pay" with two parents, `null` when the student pays.
+- `lessons_taught`: lessons completed with the coach, from the start. `last_lesson_on` (`YYYY-MM-DD`) and `last_lesson` ("Tue 8 Dec", with the year when it isn't this year's) are the latest of those; `null` with none.
+- `earned_cents`: what the coach earned from the learner after HiCoach's fee, from the start, as Home's "Your students" counts it (`Coach::StudentEarnings`): lesson and cancellation charges, package money, a chargeback taking its amount off. `earned` ("S$1,120") is `null` unless it is above S$0.
+- `next_lesson` ("Sat 19 Dec, 9:00 am"): only for a learner with nothing taught yet, their earliest lesson still to come that is waiting or confirmed; otherwise `null`.
+- `credit`: one entry for each payer and sport with credit left, `{"line": "Lisa has 3 h of tennis credit left, expires 30 Nov 2027", "package_used": 0.7}`. `package_used` is the share of the package behind the soonest-expiring credit that is booked or used, `null` when that credit didn't come from a package.
+
+Order: learners with nothing taught first, the latest joined first; then the latest lesson first; then by name.
+
 ### GET /api/v1/coach/lesson_links/check
 
 What New lesson shows about a time before the link is sent; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes`, `repeats` (`true` for a weekly series), `sport_id` (only when the coach teaches more than one sport), `hourly_rate_cents` (only for a rate the coach sets for this link), and the place the form has so far, for the distance charge: `place_chosen_by` and `place_id` (the saved place's `id`, when one is picked). Errors: `422 link_time`, `422 link_length`, `422 link_sport`, `422 link_rate`.

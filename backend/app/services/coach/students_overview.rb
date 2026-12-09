@@ -1,0 +1,100 @@
+module Coach
+  # The Students tab (docs/superpowers/specs/2026-12-09-students-tab-design.md): one row for each
+  # learner the coach has, with the lessons taught, what the coach earned from them after HiCoach's
+  # fee, the last lesson, and the credit left to book with. Every figure is worked out here; the app
+  # only shows it.
+  class StudentsOverview
+    def initialize(coach_profile, now: Time.current)
+      @coach = coach_profile
+      @now = now.in_time_zone
+    end
+
+    def call
+      pairs = @coach.coach_students.includes(:learner, :payer).to_a.group_by(&:learner_id)
+      @earned = StudentEarnings.new(@coach).by_learner
+      @taught = taught_by_learner(pairs.keys)
+      @latest_payer = latest_payer_by_learner(pairs.keys)
+      @sports = Sport.where(id: CreditBatch.where(coach_profile_id: @coach.id).distinct.select(:sport_id)).pluck(:id, :name).to_h
+      rows = pairs.map { |learner_id, learner_pairs| row(learner_id, learner_pairs) }
+      { count_line: rows.one? ? "1 student" : "#{rows.size} students",
+        packages_on_offer: @coach.packages.where(status: "active").exists?,
+        students: rows.sort_by { order(_1) }.map { _1.except(:joined_on) } }
+    end
+
+    private
+
+    def row(learner_id, learner_pairs)
+      learner = learner_pairs.first.learner
+      payers = learner_pairs.map(&:payer).uniq.sort_by(&:name)
+      payer = payers.find { _1.id == @latest_payer[learner_id] } || learner_pairs.max_by(&:joined_on).payer
+      taught = @taught[learner_id]
+      count = taught&.first.to_i
+      earned = @earned.fetch(learner_id, 0)
+      { learner_id: learner_id, payer_id: payer.id, name: learner.name, learner_age: Copy.learner_age(learner, @now),
+        payer_line: payer_line(learner, payers), payer_first_name: Copy.first_name(payer.name),
+        lessons_taught: count, earned_cents: earned, earned: (Copy.money(earned) if earned.positive?),
+        last_lesson_on: taught&.last&.in_time_zone&.to_date&.iso8601, last_lesson: (day(taught.last) if count.positive?),
+        next_lesson: (next_lesson(learner_id) if count.zero?),
+        credit: payers.flat_map { credit_lines(_1) },
+        joined_on: learner_pairs.map(&:joined_on).max }
+    end
+
+    # "Lisa Moh pays", or with two parents "Lisa Moh and Tom Moh pay"; nil for a student who pays.
+    def payer_line(learner, payers)
+      return nil if payers.all? { _1.id == learner.user_id }
+      payers.one? ? "#{payers.first.name} pays" : "#{payers.map(&:name).to_sentence} pay"
+    end
+
+    # { learner id => [completed lessons, latest completed start] }
+    def taught_by_learner(learner_ids)
+      Lesson.where(coach_profile: @coach, learner_id: learner_ids, status: "completed")
+            .group(:learner_id).pluck(:learner_id, Arel.sql("COUNT(*)"), Arel.sql("MAX(starts_at)"))
+            .to_h { |id, count, latest| [ id, [ count, latest ] ] }
+    end
+
+    # { learner id => the payer of their latest lesson with the coach, whatever became of it }
+    def latest_payer_by_learner(learner_ids)
+      Lesson.where(coach_profile: @coach, learner_id: learner_ids).where.not(payer_id: nil)
+            .order(:starts_at, :created_at).pluck(:learner_id, :payer_id).to_h
+    end
+
+    def next_lesson(learner_id)
+      lesson = Lesson.where(coach_profile: @coach, learner_id: learner_id, status: Lesson::OPEN_STATUSES)
+                     .where("starts_at > ?", @now).order(:starts_at).first
+      Copy.day_time(lesson.starts_at.in_time_zone) if lesson
+    end
+
+    # One line for each sport the payer has credit left in with the coach.
+    def credit_lines(payer)
+      @sports.filter_map do |sport_id, sport_name|
+        balance = Credits.balance(payer_id: payer.id, coach_profile_id: @coach.id, sport_id: sport_id, now: @now)
+        line = Credits.line(balance, sport_name: sport_name, now: @now, owner: Copy.first_name(payer.name))
+        next unless line
+        { line: line, package_used: package_used(payer, sport_id) }
+      end
+    end
+
+    # How much of the package behind the soonest-expiring credit is booked or used; nil when that
+    # credit didn't come from a package.
+    def package_used(payer, sport_id)
+      batch = Credits.open_batches(payer_id: payer.id, coach_profile_id: @coach.id, sport_id: sport_id, now: @now).first
+      return nil unless batch&.package_purchase_id && batch.minutes.positive?
+      (batch.taken_minutes.to_f / batch.minutes).round(2)
+    end
+
+    # "Tue 8 Dec", with the year when it isn't this year's: "Tue 8 Dec 2025".
+    def day(time)
+      date = time.in_time_zone.to_date
+      date.year == @now.year ? Copy.day(date) : "#{Copy.day(date)} #{date.year}"
+    end
+
+    # Nothing taught yet first, the latest joined first; then the latest lesson first; then by name.
+    def order(row)
+      if row[:lessons_taught].zero?
+        [ 0, -row[:joined_on].jd, row[:name] ]
+      else
+        [ 1, -Date.iso8601(row[:last_lesson_on]).jd, row[:name] ]
+      end
+    end
+  end
+end

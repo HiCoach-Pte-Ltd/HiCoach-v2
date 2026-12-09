@@ -1,0 +1,140 @@
+require "test_helper"
+
+class Coach::StudentsOverviewTest < ActiveSupport::TestCase
+  # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now".
+  def now = t("2026-12-12 08:45")
+  def coach = coach_profiles(:daniel)
+  def overview = Coach::StudentsOverview.new(coach, now: now).call
+  def row(learner) = overview[:students].find { _1[:learner_id] == learner.id }
+
+  # A child of Lisa's with no lessons in the sample data, so every figure below is this test's own.
+  def ethan = @ethan ||= Learner.create!(name: "Ethan", birth_year: 2019)
+
+  def student(learner, payer, joined_on: Date.new(2026, 9, 1))
+    CoachStudent.create!(coach_profile: coach, payer: payer, learner: learner, joined_on: joined_on)
+  end
+
+  def lesson(learner, starts_at, status: "completed", payer: users(:lisa))
+    Lesson.create!(coach_profile: coach, sport: sports(:tennis), learner: learner, payer: payer, starts_at: t(starts_at),
+                   ends_at: t(starts_at) + 1.hour, status: status, created_via: "student_booking", rate_cents: 8000,
+                   cancellation_window_hours: 24, reserved_credit_minutes: 0)
+  end
+
+  def earn(lesson, cents, source: "lesson_charge")
+    CoachEarning.create!(coach_profile: coach, lesson: lesson, amount_cents: cents, source: source, earned_at: lesson.ends_at + 5.minutes)
+  end
+
+  def credit(payer, minutes, expires_on:, purchase: nil)
+    CreditBatch.create!(payer: payer, coach_profile: coach, sport: sports(:tennis), source: "package", minutes: minutes,
+                        added_at: t("2026-11-01 10:00"), expires_on: expires_on, package_purchase: purchase)
+  end
+
+  test "one row per child, named with who pays" do
+    student(ethan, users(:lisa))
+    assert_equal({ name: "Ethan", learner_age: "7 this year", payer_line: "Lisa Moh pays", payer_first_name: "Lisa",
+                   payer_id: users(:lisa).id },
+                 row(ethan).slice(:name, :learner_age, :payer_line, :payer_first_name, :payer_id))
+  end
+
+  test "a student who pays for themself has no payer line" do
+    student(learners(:priya), users(:priya))
+    assert_nil row(learners(:priya))[:payer_line]
+  end
+
+  test "counts only taught lessons and their last date" do
+    student(ethan, users(:lisa))
+    lesson(ethan, "2026-11-07 10:00")
+    lesson(ethan, "2026-12-08 10:00")
+    lesson(ethan, "2026-12-10 10:00", status: "cancelled")
+    assert_equal({ lessons_taught: 2, last_lesson_on: "2026-12-08", last_lesson: "Tue 8 Dec", next_lesson: nil },
+                 row(ethan).slice(:lessons_taught, :last_lesson_on, :last_lesson, :next_lesson))
+  end
+
+  test "a last lesson in another year says the year" do
+    student(ethan, users(:lisa))
+    lesson(ethan, "2025-11-04 10:00")
+    assert_equal "Tue 4 Nov 2025", row(ethan)[:last_lesson]
+  end
+
+  test "a student with nothing taught shows the next lesson" do
+    student(ethan, users(:lisa))
+    lesson(ethan, "2026-12-05 10:00", status: "cancelled")
+    lesson(ethan, "2026-12-19 10:00", status: "confirmed")
+    assert_equal({ lessons_taught: 0, last_lesson: nil, last_lesson_on: nil, next_lesson: "Sat 19 Dec, 10:00 am" },
+                 row(ethan).slice(:lessons_taught, :last_lesson, :last_lesson_on, :next_lesson))
+  end
+
+  test "a student whose lessons were all cancelled has no next lesson either" do
+    student(ethan, users(:lisa))
+    lesson(ethan, "2026-12-19 10:00", status: "cancelled")
+    assert_nil row(ethan)[:next_lesson]
+  end
+
+  test "a child with two paying parents is one row" do
+    student(ethan, users(:lisa))
+    student(ethan, users(:marcus))
+    earn(lesson(ethan, "2026-11-07 10:00"), 7_628)
+    earn(lesson(ethan, "2026-12-05 10:00", payer: users(:marcus)), 7_628)
+    rows = overview[:students].select { _1[:learner_id] == ethan.id }
+    assert_equal 1, rows.size
+    assert_equal({ lessons_taught: 2, earned_cents: 15_256, payer_id: users(:marcus).id, payer_line: "Lisa Moh and Marcus Tan pay" },
+                 rows.first.slice(:lessons_taught, :earned_cents, :payer_id, :payer_line))
+  end
+
+  test "earned is after the fee, all time, and a chargeback takes its amount off" do
+    student(ethan, users(:lisa))
+    first = lesson(ethan, "2026-10-03 10:00")
+    earn(first, 7_628)
+    earn(lesson(ethan, "2026-12-05 10:00"), 7_628)
+    assert_equal [ 15_256, "S$152.56" ], row(ethan).values_at(:earned_cents, :earned)
+    earn(first, -8_000, source: "chargeback")
+    assert_equal [ 7_256, "S$72.56" ], row(ethan).values_at(:earned_cents, :earned)
+  end
+
+  test "nothing earned, or less than nothing, shows no earned figure" do
+    student(ethan, users(:lisa))
+    assert_nil row(ethan)[:earned]
+    earn(lesson(ethan, "2026-10-03 10:00"), -8_000, source: "chargeback")
+    assert_equal [ -8_000, nil ], row(ethan).values_at(:earned_cents, :earned)
+  end
+
+  test "credit lines name who pays, and expired credit shows none" do
+    student(ethan, users(:lisa))
+    student(learners(:priya), users(:priya))
+    credit(users(:lisa), 180, expires_on: Date.new(2027, 11, 30))
+    credit(users(:priya), 120, expires_on: Date.new(2026, 12, 1))
+    assert_equal [ { line: "Lisa has 3 h of tennis credit left, expires 30 Nov 2027", package_used: nil } ], row(ethan)[:credit]
+    assert_equal [], row(learners(:priya))[:credit]
+  end
+
+  test "package_used is the share of the package booked or used" do
+    student(ethan, users(:lisa))
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "per_lesson")
+    purchase = PackagePurchase.create!(package: package, coach_profile: coach, sport: sports(:tennis), payer: users(:lisa),
+                                       hours: 10, price_cents: 95_500, expiry_weeks: 52, payout: "per_lesson")
+    batch = credit(users(:lisa), 600, expires_on: Date.new(2027, 11, 30), purchase: purchase)
+    CreditUse.create!(credit_batch: batch, lesson: lesson(ethan, "2026-11-07 10:00"), minutes: 420, status: "used")
+    assert_equal [ { line: "Lisa has 3 h of tennis credit left, expires 30 Nov 2027", package_used: 0.7 } ], row(ethan)[:credit]
+  end
+
+  test "order: nothing taught first, then the latest lesson" do
+    newcomer = Learner.create!(name: "Mia", birth_year: 2018)
+    student(newcomer, users(:lisa), joined_on: Date.new(2026, 12, 10))
+    student(ethan, users(:lisa))
+    student(learners(:priya), users(:priya))
+    lesson(ethan, "2026-11-07 10:00")
+    lesson(learners(:priya), "2026-12-08 10:00", payer: users(:priya))
+    names = overview[:students].map { _1[:name] }
+    assert_equal [ "Mia", "Priya Lim", "Ethan" ], names.select { [ "Mia", "Priya Lim", "Ethan" ].include?(_1) }
+    assert_equal "Mia", names.first
+  end
+
+  test "the count line and whether a package is on offer" do
+    student(ethan, users(:lisa))
+    assert_equal "1 student", overview[:count_line]
+    assert_not overview[:packages_on_offer]
+    Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "per_lesson")
+    student(learners(:priya), users(:priya))
+    assert_equal [ "2 students", true ], overview.values_at(:count_line, :packages_on_offer)
+  end
+end
