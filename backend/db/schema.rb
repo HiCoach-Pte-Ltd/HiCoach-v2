@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_190500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -55,10 +55,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_180000) do
     t.jsonb "blocking_ids", default: [], null: false
     t.datetime "busy_read_at"
     t.datetime "access_lost_at"
+    t.string "hicoach_calendar_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id", "google_account"], name: "index_calendar_connections_on_user_id_and_google_account", unique: true
     t.index ["user_id"], name: "index_calendar_connections_on_user_id"
+  end
+
+  create_table "calendar_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "calendar_connection_id", null: false
+    t.string "record_type", null: false
+    t.uuid "record_id", null: false
+    t.string "google_event_id", null: false
+    t.jsonb "written", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["calendar_connection_id", "record_type", "record_id"], name: "index_calendar_events_on_record", unique: true
+    t.index ["calendar_connection_id"], name: "index_calendar_events_on_calendar_connection_id"
   end
 
   create_table "cancellations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -954,6 +967,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_180000) do
   add_foreign_key "booking_times", "lessons"
   add_foreign_key "calendar_busy_blocks", "users"
   add_foreign_key "calendar_connections", "users"
+  add_foreign_key "calendar_events", "calendar_connections"
   add_foreign_key "cancellations", "coach_holidays"
   add_foreign_key "cancellations", "lessons"
   add_foreign_key "cancellations", "student_holidays"

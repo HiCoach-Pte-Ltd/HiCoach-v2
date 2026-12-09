@@ -1,5 +1,7 @@
-# Every 15 minutes: the busy times of every connected Google Calendar are read again
-# (GoogleCalendar::BusyTimes). One calendar Google won't answer for doesn't stop the others.
+# Every 15 minutes, for every connected Google Calendar: busy times are read again
+# (GoogleCalendar::BusyTimes), and the "HiCoach" calendar is brought up to date, which puts back an
+# event the coach deleted or changed there (GoogleCalendar::WriteLessons). One calendar Google won't
+# answer for doesn't stop the others.
 class CalendarBusyJob < ApplicationJob
   queue_as :default
 
@@ -8,8 +10,9 @@ class CalendarBusyJob < ApplicationJob
 
     CalendarConnection.readable.find_each do |connection|
       GoogleCalendar::BusyTimes.new(connection, now: now).call
+      GoogleCalendar::WriteLessons.new(connection, now: now).call
     rescue GoogleCalendar::Unavailable, GoogleCalendar::AccessLost => e
-      Rails.logger.warn("Busy times not read for calendar connection #{connection.id}: #{e.class}: #{e.message}")
+      Rails.logger.warn("Calendar connection #{connection.id} not brought up to date: #{e.class}: #{e.message}")
     end
   end
 end

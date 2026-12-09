@@ -1,6 +1,8 @@
 # One student's place in a group class: who learns and who pays (a parent takes a place for each
 # child who joins). Each student confirms separately (spec, "Group classes").
 class GroupClassPlace < ApplicationRecord
+  include WritesToCalendar
+
   STATUSES = %w[confirmed cancelled].freeze
 
   belongs_to :group_class
