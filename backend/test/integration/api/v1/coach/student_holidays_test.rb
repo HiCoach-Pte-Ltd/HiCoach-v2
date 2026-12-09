@@ -64,9 +64,9 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
   test "changing the dates asks first, then changes them" do
     as_coach(:post, PATH, dates)
     id = body.dig("holiday", "id")
-    as_coach(:get, "#{PATH}/#{id}/change_preview", starts_on: "2026-12-19", ends_on: "2026-12-26")
+    as_coach(:get, "#{PATH}/#{id}/change_preview", { starts_on: "2026-12-19", ends_on: "2026-12-26" })
     assert_equal [ "Change Chloe's holiday?", [ "From Sat 19 Dec – Sat 9 Jan to Sat 19 – Sat 26 Dec." ] ], body.values_at("title", "intro_lines")
-    as_coach(:patch, "#{PATH}/#{id}", starts_on: "2026-12-19", ends_on: "2026-12-26")
+    as_coach(:patch, "#{PATH}/#{id}", { starts_on: "2026-12-19", ends_on: "2026-12-26" })
     assert_equal "The holiday is now Sat 19 – Sat 26 Dec. 2 lessons are back on. Lisa has been told.", body["notice"]
     assert_equal "2026-12-26", body.dig("holiday", "ends_on")
   end

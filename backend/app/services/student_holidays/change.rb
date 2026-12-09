@@ -378,11 +378,11 @@ module StudentHolidays
       Notify.record(user: user, kind: removing? ? "student_holiday_removed" : "student_holiday_changed",
                     data: { was_starts_on: was[0].iso8601, was_ends_on: was[1].iso8601,
                             starts_on: after && after[0].iso8601, ends_on: after && after[1].iso8601,
-                            changed_by_name: @by.name, learner_names: [ @learner.name ], waived: @waive,
+                            changed_by_name: @by.name, learner_names: [ @learner.name ],
                             back_dates: back.map { _1.starts_at.in_time_zone.to_date.iso8601 }.uniq.sort,
                             back_classes: classes.map { class_data(_1.group_class) },
                             lessons: added.flat_map { _1[:lessons] }, skipped_dates: added.flat_map { _1[:skipped_dates] }.uniq.sort,
-                            classes: added.flat_map { _1[:classes] } })
+                            classes: added.flat_map { _1[:classes] } }.merge(@coach ? { waived: @waive } : {}))
     end
 
     def class_data(group_class)
