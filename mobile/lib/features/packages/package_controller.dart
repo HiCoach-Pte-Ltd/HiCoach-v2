@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
+import '../../core/models/json_fields.dart';
 import '../setup/setup_controller.dart';
 import 'package_models.dart';
 
@@ -68,6 +69,37 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
   /// Deletes it: it can't be bought again, and credit already bought stays.
   Future<void> remove(String id) =>
       _apply(ref.read(apiClientProvider).delete('/api/v1/coach/packages/$id'));
+
+  /// Makes a link to the package for one of the coach's students (who
+  /// learns and who pays), or for a new student when they are left out.
+  /// Throws ApiError with the API's message when it is refused
+  /// (`409 package_paused`, `422 link_student`).
+  Future<PackageLinkSent> sendLink({
+    required String packageId,
+    String? learnerId,
+    String? payerId,
+  }) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(
+          '/api/v1/coach/package_links',
+          body: {
+            'package_id': packageId,
+            'student': learnerId == null || payerId == null
+                ? {'new': true}
+                : {'learner_id': learnerId, 'payer_id': payerId},
+          },
+        );
+    final link = PackageLinkSent.fromJson(jsonMap(json, 'link'));
+    // The list of links sent is read again.
+    if (ref.mounted) ref.invalidateSelf();
+    return link;
+  }
+
+  /// Cancels a link nobody has bought through: it closes for good.
+  Future<void> cancelLink(String id) => _apply(
+    ref.read(apiClientProvider).delete('/api/v1/coach/package_links/$id'),
+  );
 
   Future<void> _apply(Future<Map<String, dynamic>> call) async {
     final json = await call;

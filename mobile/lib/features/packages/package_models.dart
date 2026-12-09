@@ -1,10 +1,12 @@
 import '../../core/models/json_fields.dart';
+import '../links/link_models.dart' show LinkShare;
 
 /// The packages the coach offers (`GET /api/v1/coach/packages`): hours of
 /// one sport for one price. The API words every line; the app shows them.
 class CoachPackages {
   const CoachPackages({
     required this.packages,
+    required this.links,
     required this.sports,
     required this.hoursChoices,
     required this.expiryWeeks,
@@ -13,6 +15,10 @@ class CoachPackages {
   });
 
   final List<CoachPackage> packages;
+
+  /// The package links sent: those not bought yet first, then the latest
+  /// that were bought.
+  final List<PackageLinkSent> links;
 
   /// The sports the coach teaches, to pick a new package's sport from.
   final List<PackageSport> sports;
@@ -34,6 +40,7 @@ class CoachPackages {
 
   factory CoachPackages.fromJson(Map<String, dynamic> json) => CoachPackages(
     packages: jsonList(json, 'packages', CoachPackage.fromJson),
+    links: jsonList(json, 'links', PackageLinkSent.fromJson),
     sports: jsonList(json, 'sports', PackageSport.fromJson),
     hoursChoices: _ints(json, 'hours_choices'),
     expiryWeeks: jsonInt(json, 'expiry_weeks'),
@@ -48,6 +55,53 @@ List<int> _ints(Map<String, dynamic> j, String key) {
     throw FormatException('"$key" must be a list of whole numbers, got $v');
   }
   return v.cast<int>();
+}
+
+/// A package link the coach sent (spec, "Payment links").
+class PackageLinkSent {
+  const PackageLinkSent({
+    required this.id,
+    required this.packageId,
+    required this.title,
+    required this.student,
+    required this.status,
+    required this.line,
+    required this.share,
+  });
+
+  final String id;
+  final String packageId;
+
+  /// "10 hours of tennis".
+  final String title;
+
+  /// Who it was sent to ("Chloe"), or "New student".
+  final String student;
+
+  /// `waiting` (can be bought), `paused` (closed while its package is
+  /// paused) or `bought`.
+  final String status;
+
+  /// "Sent Sat 12 Dec · not bought yet".
+  final String line;
+
+  /// How to share it again; null once it is bought.
+  final LinkShare? share;
+
+  bool get bought => status == 'bought';
+
+  factory PackageLinkSent.fromJson(Map<String, dynamic> j) {
+    final share = jsonOptMap(j, 'share');
+    return PackageLinkSent(
+      id: jsonString(j, 'id'),
+      packageId: jsonString(j, 'package_id'),
+      title: jsonString(j, 'title'),
+      student: jsonString(j, 'student'),
+      status: jsonString(j, 'status'),
+      line: jsonString(j, 'line'),
+      share: share == null ? null : LinkShare.fromJson(share),
+    );
+  }
 }
 
 class CoachPackage {

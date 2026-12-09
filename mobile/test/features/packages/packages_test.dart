@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/packages/package_models.dart';
 import 'package:material_ui/material_ui.dart' show Size, TextField, ValueKey;
 
@@ -18,18 +19,70 @@ const _receives =
     'You receive S\$723.50 after the S\$26.50 fee: S\$72.35 for each hour a '
     'student uses.';
 
-/// The packages example, with [changes] on top.
+const _waitingLink = '7c1e5f0a-2b3d-4e6f-8a9b-0c1d2e3f4a5b';
+const _boughtLink = '9d2f6a1b-3c4e-4f70-9b0c-1d2e3f4a5b6c';
+
+Map<String, dynamic> get _example =>
+    readExample('coach_packages')! as Map<String, dynamic>;
+
+/// The example's links: one not bought yet, one bought.
+List<Object?> get _links => _example['links'] as List<Object?>;
+
+/// The packages example with no links sent, and [changes] on top.
 Map<String, dynamic> packagesWith([Map<String, dynamic> changes = const {}]) =>
-    {...readExample('coach_packages')! as Map<String, dynamic>, ...changes};
+    {..._example, 'links': <Object?>[], ...changes};
+
+/// Lisa Moh, who pays for Chloe, and Marcus Tan, who pays for himself.
+const _students = {
+  'students': [
+    {
+      'learner_id': 'l1',
+      'payer_id': 'p1',
+      'name': 'Lisa Moh',
+      'learner_name': 'Chloe',
+      'line': 'Parent of Chloe',
+      'for_child': true,
+    },
+    {
+      'learner_id': 'l2',
+      'payer_id': 'p2',
+      'name': 'Marcus Tan',
+      'learner_name': 'Marcus Tan',
+      'line': null,
+      'for_child': false,
+    },
+  ],
+};
+
+/// Records what the app asked to copy, open or share.
+class _FakeSharing implements Sharing {
+  final copied = <String>[];
+  final opened = <Uri>[];
+  final shared = <String>[];
+
+  @override
+  Future<void> copy(String text) async => copied.add(text);
+
+  @override
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    return true;
+  }
+
+  @override
+  Future<void> share(String text, {String? subject}) async => shared.add(text);
+}
 
 /// A signed-in coach: the examples answer, and any of [replies] (by method
-/// and path) answers instead.
+/// and path) answers instead. [sharing] stands in for the phone's apps.
 TestApp packagesApp({
   Map<(String, String), ResponseBody Function(RequestOptions)> replies =
       const {},
+  Sharing? sharing,
 }) => TestApp(
   token: 'tok',
   now: _saturdayMorning,
+  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
   reply: (o) {
     final own = replies[(o.method, o.path)];
     if (own != null) return own(o);
@@ -47,6 +100,25 @@ TestApp packagesApp({
         readExample('coach_setup'),
       ),
       ('GET', '/api/v1/coach/packages') => jsonReply(200, packagesWith()),
+      ('GET', '/api/v1/coach/students') => jsonReply(200, _students),
+      ('GET', '/api/v1/coach/lesson_links/check') => jsonReply(200, {
+        'refusal': null,
+        'warnings': <Object?>[],
+        'price': r'S$80',
+        'price_line': 'No travel fee for this place.',
+        'hourly_rate_cents': 8000,
+        'usual_hourly_rate_cents': 8000,
+      }),
+      ('POST', '/api/v1/coach/package_links') => jsonReply(
+        201,
+        readExample('coach_package_link'),
+      ),
+      ('DELETE', '/api/v1/coach/package_links/$_waitingLink') => jsonReply(
+        200,
+        packagesWith({
+          'links': [_links.last],
+        }),
+      ),
       ('GET', '/api/v1/coach/packages/preview') => jsonReply(
         200,
         readExample('coach_package_preview'),
@@ -126,6 +198,20 @@ void main() {
     expect(all.hoursChoices, [5, 10, 20]);
     expect([all.expiryWeeks, all.upfrontAllowed], [52, false]);
     expect(all.upfrontLine, startsWith('Paid upfront opens once'));
+    expect(all.links, isEmpty);
+
+    final links = CoachPackages.fromJson(_example).links;
+    expect(links.map((l) => l.id), [_waitingLink, _boughtLink]);
+    expect(links.map((l) => l.student), ['New student', 'Chloe']);
+    expect(links.map((l) => l.bought), [false, true]);
+    expect(links.first.line, 'Sent Sat 12 Dec · not bought yet');
+    expect(links.first.share!.shown, 'hicoach.app/p/K7QM4-XP2RD');
+    expect(links.last.share, isNull);
+    final sent = PackageLinkSent.fromJson(
+      (readExample('coach_package_link')! as Map<String, dynamic>)['link']
+          as Map<String, dynamic>,
+    );
+    expect([sent.student, sent.status], ['Chloe', 'waiting']);
 
     final preview = PackagePreview.fromJson(
       readExample('coach_package_preview')! as Map<String, dynamic>,
@@ -464,5 +550,221 @@ void main() {
     await t.pumpAndSettle();
     await tapKey(t, 'settings-packages');
     expect(find.text('10 hours of tennis'), findsOneWidget);
+  });
+
+  testPhone('Send a package: the student, the package, then Share the link', (
+    t,
+  ) async {
+    final sharing = _FakeSharing();
+    final app = packagesApp(sharing: sharing);
+    await openPackages(t, app);
+    expect(find.text('LINKS SENT'), findsNothing);
+    await tapKey(t, 'packages-send');
+    expect(find.text('Send a package'), findsOneWidget);
+    expect(find.text('Lisa Moh · Parent of Chloe'), findsOneWidget);
+    expect(find.text('Marcus Tan'), findsOneWidget);
+    expect(find.text('New student'), findsOneWidget);
+    // The coach's one package is already picked.
+    expect(find.text(r'10 hours of tennis · S$750'), findsOneWidget);
+
+    // Nothing is sent until a student is chosen.
+    await tapKey(t, 'send-package');
+    expect(find.text('Choose the student.'), findsOneWidget);
+    expect(app.requestsTo('POST', '/api/v1/coach/package_links'), isEmpty);
+
+    await tapKey(t, 'send-student-l1');
+    await tapKey(t, 'send-package');
+    expect(app.requestsTo('POST', '/api/v1/coach/package_links').single.data, {
+      'package_id': _package,
+      'student': {'learner_id': 'l1', 'payer_id': 'p1'},
+    });
+    // "Share the link" is up, with the message ready.
+    expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
+    expect(find.text('Message to Lisa'), findsOneWidget);
+    await tapText(t, 'WhatsApp');
+    expect(sharing.opened.single.host, 'wa.me');
+    expect(
+      sharing.opened.single.queryParameters['text'],
+      endsWith('hicoach.app/p/K7QM4-XP2RD'),
+    );
+    await tapText(t, 'Done');
+    // Back on Packages.
+    expect(find.text('Send a package'), findsNothing);
+    expect(find.text('Add a package'), findsOneWidget);
+  });
+
+  testPhone('a package for a new student, and what the API refuses', (t) async {
+    var refuse = true;
+    final app = packagesApp(
+      sharing: _FakeSharing(),
+      replies: {
+        ('POST', '/api/v1/coach/package_links'): (_) => refuse
+            ? errorReply(409, 'package_paused')
+            : jsonReply(201, readExample('coach_package_link')),
+      },
+    );
+    await openPackages(t, app);
+    await tapKey(t, 'packages-send');
+    await tapKey(t, 'send-student-new');
+    expect(find.textContaining('Whoever opens the link first'), findsOneWidget);
+    await tapKey(t, 'send-package');
+    expect(find.text('test message for package_paused'), findsOneWidget);
+
+    refuse = false;
+    await tapKey(t, 'send-package');
+    expect(app.requestsTo('POST', '/api/v1/coach/package_links').last.data, {
+      'package_id': _package,
+      'student': {'new': true},
+    });
+    expect(find.text('Message'), findsOneWidget);
+  });
+
+  testPhone(
+    'with several packages the coach picks one; paused ones are left out',
+    (t) async {
+      final one = packagesWith()['packages'] as List<Object?>;
+      final first = one.single! as Map<String, dynamic>;
+      final app = packagesApp(
+        sharing: _FakeSharing(),
+        replies: {
+          ('GET', '/api/v1/coach/packages'): (_) => jsonReply(
+            200,
+            packagesWith({
+              'packages': [
+                first,
+                {
+                  ...first,
+                  'id': 'five',
+                  'hours': 5,
+                  'title': '5 hours of tennis',
+                  'price_cents': 40000,
+                },
+                {
+                  ...first,
+                  'id': 'paused',
+                  'title': '20 hours of tennis',
+                  'status': 'paused',
+                },
+              ],
+            }),
+          ),
+        },
+      );
+      await openPackages(t, app);
+      await tapKey(t, 'packages-send');
+      expect(find.text(r'5 hours of tennis · S$400'), findsOneWidget);
+      expect(find.textContaining('20 hours of tennis'), findsNothing);
+
+      await tapKey(t, 'send-student-l2');
+      await tapKey(t, 'send-package');
+      expect(find.text('Choose the package.'), findsOneWidget);
+      await tapKey(t, 'send-package-five');
+      await tapKey(t, 'send-package');
+      expect(
+        (app.requestsTo('POST', '/api/v1/coach/package_links').single.data
+            as Map<String, dynamic>)['package_id'],
+        'five',
+      );
+    },
+  );
+
+  testPhone('with no package on offer there is nothing to send', (t) async {
+    final paused = {
+      ...(packagesWith()['packages'] as List<Object?>).single!
+          as Map<String, dynamic>,
+      'status': 'paused',
+    };
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) => jsonReply(
+          200,
+          packagesWith({
+            'packages': [paused],
+          }),
+        ),
+      },
+    );
+    await openPackages(t, app);
+    expect(find.byKey(const ValueKey('packages-send')), findsNothing);
+    app.container.read(routerProvider).push(Routes.packageSend);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Your packages are paused.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('send-package')), findsNothing);
+  });
+
+  testPhone('the links sent: one not bought is shared again or cancelled', (
+    t,
+  ) async {
+    final sharing = _FakeSharing();
+    final app = packagesApp(
+      sharing: sharing,
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) =>
+            jsonReply(200, packagesWith({'links': _links})),
+      },
+    );
+    await openPackages(t, app);
+    expect(find.text('LINKS SENT'), findsOneWidget);
+    expect(find.text('New student'), findsOneWidget);
+    expect(find.text('Sent Sat 12 Dec · not bought yet'), findsOneWidget);
+    expect(find.text(r'Bought Sun 13 Dec for S$750'), findsOneWidget);
+
+    // A bought link has nothing to open.
+    await tapKey(t, 'package-link-$_boughtLink');
+    expect(find.text('Share the link again'), findsNothing);
+
+    await tapKey(t, 'package-link-$_waitingLink');
+    expect(find.text('10 hours of tennis for New student'), findsOneWidget);
+    await tapText(t, 'Share the link again');
+    expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
+    await tapText(t, 'Copy');
+    expect(sharing.copied, ['https://hicoach.app/p/K7QM4-XP2RD']);
+    await tapText(t, 'Done');
+
+    await tapKey(t, 'package-link-$_waitingLink');
+    await tapText(t, 'Cancel this link');
+    expect(find.text('Cancel this link?'), findsOneWidget);
+    await tapText(t, 'Keep it');
+    expect(
+      app.requestsTo('DELETE', '/api/v1/coach/package_links/$_waitingLink'),
+      isEmpty,
+    );
+
+    await tapKey(t, 'package-link-$_waitingLink');
+    await tapText(t, 'Cancel this link');
+    await tapText(t, 'Cancel link');
+    expect(
+      app.requestsTo('DELETE', '/api/v1/coach/package_links/$_waitingLink'),
+      hasLength(1),
+    );
+    expect(find.text('Sent Sat 12 Dec · not bought yet'), findsNothing);
+    expect(find.text(r'Bought Sun 13 Dec for S$750'), findsOneWidget);
+  });
+
+  testPhone('New lesson offers Package beside Lesson and Group class', (
+    t,
+  ) async {
+    final app = packagesApp(sharing: _FakeSharing());
+    await app.pump(t);
+    app.container.read(routerProvider).push(Routes.lessonLink);
+    await t.pumpAndSettle();
+    expect(find.text('Send a lesson link'), findsOneWidget);
+    await tapText(t, 'Package');
+    expect(find.text('Send a lesson link'), findsNothing);
+    expect(find.text('Send a package link'), findsOneWidget);
+
+    await tapKey(t, 'send-student-l2');
+    await tapKey(t, 'send-package');
+    expect(app.requestsTo('POST', '/api/v1/coach/package_links').single.data, {
+      'package_id': _package,
+      'student': {'learner_id': 'l2', 'payer_id': 'p2'},
+    });
+    expect(find.text('Message to Marcus'), findsOneWidget);
+    await tapText(t, 'Done');
+    // Still on New lesson, ready for another.
+    expect(find.text('Send a package link'), findsOneWidget);
+
+    await tapText(t, 'Lesson');
+    expect(find.text('Send a lesson link'), findsOneWidget);
   });
 }
