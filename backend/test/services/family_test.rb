@@ -1,0 +1,171 @@
+require "test_helper"
+
+# What a second parent sees and can change (spec, "Parents and children", 9 Dec 2026). Sat 12 Dec
+# 2026, 8:45 am: Lisa pays for her daughter Chloe's Saturday 11:00 am lessons with Daniel (today,
+# Sat 19 Dec and Sat 2 Jan). Her husband Tom joined as Chloe's parent through Lisa's link.
+class FamilyTest < ActiveSupport::TestCase
+  setup do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    ParentLinks.accept(ParentLinks.create(lisa, chloe, now: now), tom, now: now)
+  end
+
+  def now = t("2026-12-12 08:45")
+  def coach = coach_profiles(:daniel)
+  def daniel = users(:daniel)
+  def lisa = users(:lisa)
+  def chloe = learners(:chloe)
+  def tom = @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
+  def today = lessons(:chloe_today)
+  def dec_19 = lessons(:chloe_dec_19)
+
+  # What Lisa, who pays, was told about Tom's changes.
+  def told = Notification.where(user: lisa, kind: "lesson_changed_by_parent").order(:id)
+  def ask(by, *times) = Reschedules::Ask.new(by, dec_19, times: times, now: now).call
+  def answer(request, by:, accept:) = Reschedules::Answer.new(request, by: by, accept: accept, now: now).call
+  # Daniel asks to move today's lesson.
+  def propose(time) = Reschedules::Propose.new(coach, today, times: [ time ], now: now).call
+
+  test "both parents see every lesson of Chloe, whoever pays, and nobody else's" do
+    assert_equal Lesson.where(learner: chloe).pluck(:id).sort, Family.lessons(tom).pluck(:id).sort
+    assert_equal [ recurring_series(:chloe_saturdays) ], Family.series(tom).to_a
+    assert Family.member?(tom, dec_19)
+    assert_not Family.member?(tom, lessons(:alex_next_sunday))
+    assert_not Family.member?(users(:alex), dec_19)
+    assert_equal [ lisa, nil ], [ Family.payer_for(tom, dec_19), Family.payer_for(lisa, dec_19) ]
+
+    # A lesson Tom pays for is Lisa's to see as well.
+    dec_19.update!(payer: tom)
+    assert_includes Family.lessons(lisa), dec_19
+    assert_equal tom, Family.payer_for(lisa, dec_19)
+  end
+
+  test "a parent who is removed sees Chloe's lessons no more" do
+    ParentLinks.remove(lisa, chloe, tom.id)
+    assert_empty Family.lessons(tom)
+    assert_not Family.member?(tom, dec_19)
+    assert_raises(ArgumentError) { Lessons::CancelByStudent.new(tom, dec_19, scope: "this_lesson", now: now).call }
+    assert_equal "confirmed", dec_19.reload.status
+  end
+
+  test "Tom cancels today's lesson late: it is charged to Lisa, who pays, and she is told" do
+    Lessons::CancelByStudent.new(tom, today, scope: "this_lesson", now: now).call
+    cancellation = today.reload.cancellation
+    assert_equal [ "cancelled", lisa, tom, "student", true ],
+                 [ today.status, today.payer, cancellation.cancelled_by, cancellation.reason, cancellation.charged? ]
+    assert Notification.exists?(user: daniel, kind: "lesson_cancelled_by_student", lesson: today)
+    note = told.sole
+    assert_equal today, note.lesson
+    assert_equal [ "cancelled", "Tom Lee", "Chloe", "2026-12-12T11:00:00+08:00", "this_lesson", [ true ] ],
+                 [ *note.data.values_at("change", "parent_name", "learner_name", "starts_at", "scope"), note.data["lessons"].map { _1["charged"] } ]
+  end
+
+  test "Lisa cancelling her own lesson tells only the coach" do
+    Lessons::CancelByStudent.new(lisa, dec_19, scope: "this_lesson", now: now).call
+    assert_empty told
+    assert_empty Notification.where(user: tom)
+  end
+
+  test "Tom asks to move a lesson: Daniel has the request and Lisa is told; both hear Daniel's answer" do
+    request = ask(tom, t("2026-12-13 09:00"))
+    assert_equal [ tom, "waiting" ], [ request.requested_by, request.status ]
+    assert Notification.exists?(user: daniel, kind: "reschedule_requested", lesson: dec_19)
+    assert_equal [ "asked_to_move", "Tom Lee", "Chloe", "2026-12-19T11:00:00+08:00", "2026-12-13T09:00:00+08:00" ],
+                 told.sole.data.values_at("change", "parent_name", "learner_name", "starts_at", "new_starts_at")
+
+    answer(request, by: daniel, accept: true)
+    assert_equal t("2026-12-13 09:00"), dec_19.reload.starts_at
+    assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: "reschedule_accepted", lesson: dec_19).map(&:user).sort_by(&:id)
+    assert_equal 1, told.count
+  end
+
+  test "Daniel declining Tom's request tells both parents" do
+    answer(ask(tom, t("2026-12-13 09:00")), by: daniel, accept: false)
+    assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: "reschedule_declined", lesson: dec_19).map(&:user).sort_by(&:id)
+    assert_equal t("2026-12-19 11:00"), dec_19.reload.starts_at
+  end
+
+  test "Tom answers Daniel's request to move a lesson, and Lisa is told" do
+    request = propose(t("2026-12-13 09:00"))
+    assert_equal request, Student::RequestCard.for(today, tom, now: now).request
+    assert_nil Student::RequestCard.for(today, users(:alex), now: now)
+    answer(request, by: tom, accept: true)
+    assert_equal [ "accepted", tom ], [ request.reload.status, request.answered_by ]
+    assert_equal t("2026-12-13 09:00"), today.reload.starts_at
+    assert Notification.exists?(user: daniel, kind: "reschedule_accepted", lesson: today)
+    assert_equal [ "accepted_move", "Tom Lee", "2026-12-13T09:00:00+08:00" ], told.sole.data.values_at("change", "parent_name", "new_starts_at")
+  end
+
+  test "Tom declining Daniel's request tells Lisa; Lisa answering it herself tells only Daniel" do
+    request = propose(t("2026-12-13 09:00"))
+    assert_raises(ArgumentError) { answer(request, by: users(:alex), accept: true) }
+    answer(request, by: tom, accept: false)
+    assert_equal [ "declined", tom ], [ request.reload.status, request.answered_by ]
+    assert Notification.exists?(user: daniel, kind: "reschedule_declined", lesson: today)
+    assert_equal "declined_move", told.sole.data["change"]
+
+    again = propose(t("2026-12-16 07:00"))
+    answer(again, by: lisa, accept: true)
+    assert_equal t("2026-12-16 07:00"), today.reload.starts_at
+    assert_equal 1, told.count
+  end
+
+  test "either parent takes back the other's request to move a lesson" do
+    lisas = ask(lisa, t("2026-12-13 09:00"))
+    assert_equal "Lisa asked to move this lesson", Student::OwnRequestCard.for(dec_19, tom, now: now).title
+    assert_equal "You asked to move this lesson", Student::OwnRequestCard.for(dec_19, lisa, now: now).title
+    Reschedules::TakeBack.new(lisas, by: tom, now: now).call
+    assert_equal "withdrawn", lisas.reload.status
+    assert_equal [ "took_back", "Tom Lee" ], told.sole.data.values_at("change", "parent_name")
+
+    toms = ask(tom, t("2026-12-13 09:00"))
+    Reschedules::TakeBack.new(toms, by: lisa, now: now).call
+    assert_equal "withdrawn", toms.reload.status
+    # Lisa was told that Tom asked; nothing more when she takes it back herself.
+    assert_equal %w[took_back asked_to_move], told.map { _1.data["change"] }
+  end
+
+  test "nobody outside the family takes a request back, and the coach's request isn't the family's to take back" do
+    request = ask(lisa, t("2026-12-13 09:00"))
+    assert_raises(ArgumentError) { Reschedules::TakeBack.new(request, by: users(:alex), now: now).call }
+    assert_equal "waiting", request.reload.status
+
+    coachs = propose(t("2026-12-13 09:00"))
+    assert_raises(ArgumentError) { Reschedules::TakeBack.new(coachs, by: tom, now: now).call }
+    assert_equal "waiting", coachs.reload.status
+    assert_nil Student::OwnRequestCard.for(today, tom, now: now)
+  end
+
+  test "Tom takes back a booking Lisa asked for, and Lisa is told" do
+    lesson = Requests::Book.new(lisa, coach, times: [ t("2026-12-13 09:00") ], now: now, learner_id: chloe.id).call.lessons.sole
+    assert_equal [ chloe, lisa, "waiting_for_coach" ], [ lesson.learner, lesson.payer, lesson.status ]
+    assert Requests::TakeBack.open?(lesson, tom)
+    assert_not Requests::TakeBack.open?(lesson, users(:alex))
+
+    Requests::TakeBack.new(tom, lesson, now: now + 1.hour).call
+    assert_equal [ "cancelled", "request_withdrawn", tom, false ],
+                 [ lesson.reload.status, lesson.cancellation.reason, lesson.cancellation.cancelled_by, lesson.cancellation.charged? ]
+    assert_equal [ "took_back", "Tom Lee", "2026-12-13T09:00:00+08:00" ], told.sole.data.values_at("change", "parent_name", "starts_at")
+  end
+
+  test "a lesson Tom books for Chloe is his to pay for, and Lisa sees it" do
+    lesson = Requests::Book.new(tom, coach, times: [ t("2026-12-13 09:00") ], now: now, learner_id: chloe.id).call.lessons.sole
+    assert_equal [ chloe, tom ], [ lesson.learner, lesson.payer ]
+    assert_includes Family.lessons(lisa), lesson
+    assert_equal tom, Family.payer_for(lisa, lesson)
+  end
+
+  test "Tom gives up the place in a group class that Lisa took for Chloe; the coach is told who pays" do
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, location_name: "Kallang Tennis Centre",
+               capacity: 4, min_students: 2, title: "Beginners' clinic",
+               rates: [ { students: 1, hourly_rate_cents: 10_000 }, { students: 2, hourly_rate_cents: 6000 },
+                        { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }
+    group_class = GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+    GroupClasses::Join.new(group_class, lisa, now: now, child_names: [ "Chloe" ]).call
+    assert_equal [ "Chloe" ], GroupClasses::Page.new(group_class, tom, now: now).my_learners.map(&:name)
+    assert_empty GroupClasses::Page.new(group_class, users(:alex), now: now).my_learners
+
+    GroupClasses::Leave.new(group_class, tom, learner_id: chloe.id, scope: "this_class", now: now).call
+    assert_empty group_class.places.confirmed
+    assert_equal [ "Chloe", "Lisa Moh" ], Notification.where(user: daniel, kind: "class_left").sole.data.values_at("learner_name", "payer_name")
+  end
+end

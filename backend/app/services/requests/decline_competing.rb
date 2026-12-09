@@ -114,8 +114,12 @@ module Requests
 
         request.update!(status: "declined", answered_at: now)
         coach_proposal = request.requested_by_id == coach_profile.user_id
-        tell(request.lesson.payer, lesson: request.lesson, starts_at: request.new_starts_at, ends_at: request.new_ends_at,
-                                   kind: coach_proposal ? "reschedule_withdrawn" : "time_taken")
+        # The one who pays; and the other parent as well, when they asked (Family).
+        told = coach_proposal ? [ request.lesson.payer ] : Reschedules::Answer.told(request)
+        told.each do |user|
+          tell(user, lesson: request.lesson, starts_at: request.new_starts_at, ends_at: request.new_ends_at,
+                     kind: coach_proposal ? "reschedule_withdrawn" : "time_taken")
+        end
         request.lesson.payer.name unless coach_proposal
       end
     end

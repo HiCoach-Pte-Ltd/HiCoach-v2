@@ -34,11 +34,11 @@ module Web
 
     # POST /home/lessons/:id/requests/:request_id/take_back
     def take_back
-      request = @lesson.reschedule_requests.where(requested_by_id: current_user.id).find_by(id: params[:request_id])
+      request = @lesson.reschedule_requests.where.not(requested_by_id: @lesson.coach_profile.user_id).find_by(id: params[:request_id])
       return not_found unless request
 
       ::Reschedules::TakeBack.new(request, by: current_user, now: Time.current).call
-      flash[:notice] = ::Student::OwnRequestCard.taken_back_notice(@lesson)
+      flash[:notice] = ::Student::OwnRequestCard.taken_back_notice(@lesson, own: request.requested_by_id == current_user.id)
       redirect_to lesson_path
     rescue Requests::Refused => e
       flash[:error] = e.message

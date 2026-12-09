@@ -38,7 +38,7 @@ module Web
       return redirect_to("/home") unless current_user
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
-      @request = @lesson && @lesson.reschedule_requests.where.not(requested_by_id: current_user.id).find_by(id: params[:request_id])
+      @request = @lesson && @lesson.reschedule_requests.where(requested_by_id: @lesson.coach_profile.user_id).find_by(id: params[:request_id])
       not_found unless @request
     end
 

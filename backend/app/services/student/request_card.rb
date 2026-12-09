@@ -1,6 +1,6 @@
 module Student
-  # On a lesson's page: the coach's request to move the lesson, for the person who pays to accept
-  # or decline (spec, "Rescheduling" and "Student side, 8 Dec 2026"). One new time; several, of
+  # On a lesson's page: the coach's request to move the lesson, for the person who pays, or another
+  # parent of the child (Family), to accept or decline (spec, "Rescheduling" and "Student side, 8 Dec 2026"). One new time; several, of
   # which the student picks one (a time that can't be had any more shows "No longer free"); or a
   # change to a weekly lesson, until a date or for good, with the weeks it leaves out. Every
   # sentence is written here; the view shows it as given.
@@ -14,9 +14,9 @@ module Student
 
     # The coach's request waiting on the lesson for this login to answer, or nil.
     def self.for(lesson, user, now:)
-      return unless lesson.status == "confirmed" && lesson.starts_at > now && lesson.payer_id == user.id
+      return unless lesson.status == "confirmed" && lesson.starts_at > now && Family.member?(user, lesson)
 
-      request = lesson.reschedule_requests.where(status: "waiting").where.not(requested_by_id: user.id)
+      request = lesson.reschedule_requests.where(status: "waiting", requested_by_id: lesson.coach_profile.user_id)
                       .includes(:reschedule_request_times, :reschedule_request_weeks).first
       new(request, now: now) if request
     end

@@ -6,9 +6,9 @@ module Student
   class WeeklyRequestPage
     attr_reader :series
 
-    # The weekly request, if this login asked for it; else nil.
+    # The weekly request, if this login asked for it or is a parent of the child it is for; else nil.
     def self.find(user, id)
-      RecurringSeries.where(payer_id: user.id).includes(:sport, :learner, coach_profile: :user).find_by(id: id)
+      Family.series(user).includes(:sport, :learner, coach_profile: :user).find_by(id: id)
     end
 
     def initialize(series, user)

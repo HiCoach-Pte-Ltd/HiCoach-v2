@@ -1,7 +1,7 @@
 module Web
   # The student's home, hicoach.app/home, and a lesson's own page under it, with cancelling (spec,
-  # "Student side, 8 Dec 2026"). Signed out, the home shows the sign-in buttons; a lesson someone
-  # else pays for is "not found", the same as one that doesn't exist.
+  # "Student side, 8 Dec 2026"). Signed out, the home shows the sign-in buttons; a lesson that is
+  # neither the login's nor their child's (Family) is "not found", the same as one that doesn't exist.
   class HomeController < BaseController
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
 
@@ -33,7 +33,7 @@ module Web
 
       scope = params[:scope].presence_in(::Lessons::CancelByStudent::SCOPES)
       scope = nil if scope == "all_later" && !::Lessons::CancelByStudent.series?(lesson)
-      @cancel = ::Student::CancelPage.new(lesson, scope: scope, now: Time.current)
+      @cancel = ::Student::CancelPage.new(lesson, scope: scope, now: Time.current, user: current_user)
     end
 
     # POST /home/lessons/:id/cancel {scope, note}

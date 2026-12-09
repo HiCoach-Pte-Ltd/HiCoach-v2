@@ -10,7 +10,7 @@ class NotificationTest < ActiveSupport::TestCase
                     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings lesson_hold_failed lesson_unpaid
                     lesson_needs_approval lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
                     lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
-                    package_bought parent_joined parent_removed], Notification::KINDS
+                    package_bought parent_joined parent_removed lesson_changed_by_parent], Notification::KINDS
   end
 
   test "defaults to in-app, unsent, unread, with empty data" do

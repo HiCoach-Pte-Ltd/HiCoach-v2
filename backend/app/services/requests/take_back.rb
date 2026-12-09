@@ -14,7 +14,7 @@ module Requests
     # Whether the lesson's page offers it: a booking of this login that waits for the coach, or the
     # first lesson of a weekly request that does.
     def self.open?(lesson, user)
-      lesson.payer_id == user.id && lesson.status == "waiting_for_coach"
+      Family.member?(user, lesson) && lesson.status == "waiting_for_coach"
     end
 
     # record: the Lesson (a booking) or the RecurringSeries (a weekly request).
@@ -27,11 +27,12 @@ module Requests
 
     # The record, taken back.
     def call
-      raise ArgumentError, "only the person who asked takes a request back" unless @record.payer_id == @user.id
+      raise ArgumentError, "only the family that asked takes a request back" unless Family.member?(@user, @record)
 
       CoachLock.with(@coach) do
         @record.reload
         @record.is_a?(RecurringSeries) ? take_back_series : take_back_booking
+        Family.tell_payer(@record, by: @user, change: "took_back")
         @record
       end
     end

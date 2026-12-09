@@ -1,6 +1,7 @@
 module GroupClasses
   # A student gives up a place in a group class (spec, "Leaving and cancelling a class", 8 Dec
-  # 2026): any time before the class starts, for one learner the account pays for. For a weekly
+  # 2026): any time before the class starts, for one learner the account pays for, or a child it
+  # is a parent of (Family). For a weekly
   # class the student chooses:
   #   this_class  that week only: they keep their place in every other week.
   #   every_week  the entire series: their place in every week still to come goes, and they are no
@@ -30,12 +31,14 @@ module GroupClasses
         refuse("class_started") unless @class.to_come?(@now)
 
         places = places_to_give_up
-        member = @series.members.confirmed.find_by(payer: @user, learner_id: @learner_id) if @scope == "every_week"
+        if @scope == "every_week"
+          member = @series.members.confirmed.where(id: Family.members(@user).select(:id)).find_by(learner_id: @learner_id)
+        end
         refuse("class_no_place") if places.empty? && member.nil?
 
         places.each { _1.update!(status: "cancelled", cancelled_at: @now) }
         member&.update!(status: "cancelled", cancelled_at: @now)
-        tell_coach(places.first&.learner || member.learner)
+        tell_coach(places.first || member)
         places
       end
     end
@@ -45,13 +48,15 @@ module GroupClasses
     # This class's place, or for the entire series the place in every week still to come.
     def places_to_give_up
       classes = @scope == "every_week" ? @series.group_classes.where(status: "open").where("starts_at > ?", @now) : [ @class ]
-      GroupClassPlace.confirmed.where(group_class: classes, payer: @user, learner_id: @learner_id).includes(:learner).to_a
+      GroupClassPlace.confirmed.where(group_class: classes, learner_id: @learner_id)
+                     .where(id: Family.places(@user).select(:id)).includes(:learner, :payer).to_a
     end
 
-    def tell_coach(learner)
+    # given: the place or the membership given up, which names the learner and who pays.
+    def tell_coach(given)
       Notify.record(user: @coach.user, kind: "class_left",
                     data: { group_class_id: @class.id, title: @class.shown_title, starts_at: @class.starts_at.in_time_zone.iso8601,
-                            learner_name: learner.name, payer_name: @user.name, every_week: @scope == "every_week",
+                            learner_name: given.learner.name, payer_name: given.payer.name, every_week: @scope == "every_week",
                             joined: @class.joined, capacity: @class.capacity })
     end
 
