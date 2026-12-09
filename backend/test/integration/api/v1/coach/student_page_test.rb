@@ -104,4 +104,9 @@ class CoachStudentPageApiTest < ActionDispatch::IntegrationTest
     page(user: :lisa)
     assert_response :forbidden
   end
+
+  test "a note saved in another year says the year" do
+    StudentNote.create!(coach_profile: coach, learner: chloe, body: "Old note", updated_at: t("2025-12-10 10:00"))
+    assert_equal "Wed 10 Dec 2025", page["note"]["saved_on"]
+  end
 end
