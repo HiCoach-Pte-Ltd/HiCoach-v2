@@ -12,6 +12,7 @@ class Wallet {
     required this.onTheWay,
     this.owedLine,
     required this.notice,
+    required this.bankAccount,
     required this.withdrawals,
     required this.earnings,
   });
@@ -36,6 +37,10 @@ class Wallet {
   /// site.
   final String? notice;
 
+  /// Where payouts go; null where payments are off (there is then no bank
+  /// account to add, and [notice] says no money is sent).
+  final WalletBankAccount? bankAccount;
+
   /// Newest first.
   final List<WalletWithdrawal> withdrawals;
 
@@ -46,6 +51,7 @@ class Wallet {
 
   factory Wallet.fromJson(Map<String, dynamic> json) {
     final onTheWay = jsonOptMap(json, 'on_the_way');
+    final bankAccount = jsonOptMap(json, 'bank_account');
     return Wallet(
       availableCents: jsonInt(json, 'available_cents'),
       pendingCents: jsonInt(json, 'pending_cents'),
@@ -57,10 +63,31 @@ class Wallet {
           ? jsonOptString(json, 'owed_line')
           : null,
       notice: jsonOptString(json, 'notice'),
+      bankAccount: bankAccount == null
+          ? null
+          : WalletBankAccount.fromJson(bankAccount),
       withdrawals: jsonList(json, 'withdrawals', WalletWithdrawal.fromJson),
       earnings: jsonList(json, 'earnings', WalletEarning.fromJson),
     );
   }
+}
+
+/// Where the coach's payouts go, as the Wallet tab shows it.
+class WalletBankAccount {
+  const WalletBankAccount({required this.needed, required this.line});
+
+  /// No bank account yet: withdrawing opens the bank account screen instead.
+  final bool needed;
+
+  /// "Paid to your DBS / POSB account ending 4321.", or "Add your bank
+  /// account to withdraw." when [needed].
+  final String line;
+
+  factory WalletBankAccount.fromJson(Map<String, dynamic> json) =>
+      WalletBankAccount(
+        needed: jsonBool(json, 'needed'),
+        line: jsonString(json, 'line'),
+      );
 }
 
 /// Pending money that becomes available on one day.
