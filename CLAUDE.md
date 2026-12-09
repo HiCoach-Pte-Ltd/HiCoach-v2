@@ -29,6 +29,7 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
   See `backend/CLAUDE.md`.
 - `website/` – the hicoach.app website (static, Firebase Hosting). See `website/README.md`.
 - `docs/` – `requirements.md` (product spec) and `brand.md` (colours, fonts, logo, components, copy rules).
+- `.claude/skills/` – the anti-slop design rules every screen and page is checked against (see "Design work").
 - `SETUP.md` – how the projects were generated and what a machine needs to run them.
 - `codemagic.yaml` – iOS and Android release builds on Codemagic, run from `mobile/` (setup steps are in its header).
 - `.github/workflows/` – automatic checks on every pull request (`backend.yml`, `mobile.yml`, `website.yml`); the Cloud Run deploy is still to be added. `.github/dependabot.yml` opens weekly library-update pull requests.
@@ -52,3 +53,29 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
   "lesson" in UI copy (coach, student, lesson, package, booking).
 - App identity must match the live store listings exactly (case-sensitive):
   Android applicationId `com.app.hiCoach`, iOS bundle ID `com.app.hiCoach`.
+
+## Design work (Joshua, 9 Dec 2026)
+
+Any task that builds, changes or reviews a screen or page (the coach app, the student and parent
+pages, the admin panel, the website) follows the anti-slop rules in `.claude/skills/`. Backend-only
+and test-only work does not.
+
+- Read `.claude/skills/antislop/SKILL.md` first, then `antislop-ui`, `antislop-human` and
+  `antislop-layoutmobile` as the work needs. Where they come from and what was left out is in
+  `.claude/skills/README.md`.
+- `docs/brand.md` is the design direction (the skill calls this file `DESIGN.md`). The skill is a
+  filter on top of it and never replaces it. Where the two collide, stop and ask Joshua, then
+  record his answer in `docs/brand.md` under "Design rules".
+- When to use it is decided: both ways. Do not ask the skill's "during or after" question. New and
+  changed screens follow the rules as they are built. Screens that already exist are audited one
+  area at a time: a numbered list of findings goes to Joshua, and only the numbers he picks are
+  fixed.
+- The skill's PASS/FAIL report goes in the pull request description. To Joshua, say in plain words
+  what was checked, what failed and what was fixed. If a page could not be run on the machine, say
+  "not run" (rule R-35); never claim a click-through that did not happen.
+- For Flutter screens, the web-only rules (pointer cursor, HTML landmarks) mean their Flutter
+  equivalents: Semantics labels, 44 to 48px tap targets, visible focus, text scaling and the
+  reduce-motion setting.
+- Edit views, CSS and widgets in the source files, not with scripts that replace strings (R-33).
+- Never run the skill's installer (`npx antislop-ai`) or any script from its source repo. The
+  copies here are text only.
