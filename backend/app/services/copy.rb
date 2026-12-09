@@ -342,9 +342,10 @@ module Copy
   end
 
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
-  # A lesson card's money line: "S$80 on Marcus's card · you receive S$76.28".
-  def self.card_money_line(card_cents, receives_cents, payer_first_name)
-    "#{money(card_cents)} on #{payer_first_name}'s card · you receive #{money(receives_cents)}"
+  # A lesson card's money line: only what the coach earns, "You earn S$76.28" (Joshua, 9 Dec 2026).
+  # What the student's card pays is on the lesson's own page.
+  def self.card_money_line(receives_cents)
+    "You earn #{money(receives_cents)}"
   end
 
   def self.money(cents)
@@ -428,31 +429,17 @@ module Copy
 
   # Rain on the coach's lesson card (spec, "Weather on the lesson card"). The forecast and the rain
   # check may say "rain"; cancellations and reports keep "weather" (Decided, 8 Dec 2026).
-  # "60% chance of rain · Thundery showers", or either half alone; nil with neither.
-  def self.rain_line(chance, words)
-    [ ("#{chance}% chance of rain" if chance), words ].compact.join(" · ").presence
+  # The lesson's page: "60% chance of rain", nil without a chance.
+  def self.rain_line(chance)
+    "#{chance}% chance of rain" if chance
   end
 
-  # NEA's "Partly Cloudy (Night)" as the card says it: "Partly cloudy".
-  def self.rain_words(text)
-    text.to_s.sub(/\s*\((?:day|night)\)\s*\z/i, "").squish.downcase.upcase_first.presence
-  end
-
-  # The kind of sky NEA's words describe, for the card's icon (Joshua, 9 Dec 2026: the icon follows
-  # the forecast): thunder, rain, haze, wind, cloudy, partly_cloudy_day or partly_cloudy_night, sunny
-  # or clear_night. Night is a lesson starting from 7 pm to before 7 am, Singapore time. nil for
-  # words it doesn't know, and with no words (the card then shows a raindrop for the chance alone).
-  def self.rain_sky(words, starts_at)
-    text = words.to_s.downcase
-    night = !(7...19).cover?(starts_at.in_time_zone("Asia/Singapore").hour)
-    if text.include?("thunder") then "thunder"
-    elsif text.match?(/rain|shower|drizzle/) then "rain"
-    elsif text.match?(/haz|mist|fog|smok/) then "haze"
-    elsif text.include?("wind") then "wind"
-    elsif text.include?("partly cloudy") then night ? "partly_cloudy_night" : "partly_cloudy_day"
-    elsif text.match?(/cloud|overcast/) then "cloudy"
-    elsif text.match?(/fair|sunny|clear|warm/) then night ? "clear_night" : "sunny"
-    end
+  # The card's one line, beside a rain-cloud icon (Joshua, 9 Dec 2026: only the chance of rain, no
+  # forecast words): "60% · no rain in the last hour", "60%", or "Rain in the last hour" alone. The
+  # place is left out: it is on the line above.
+  def self.rain_card_line(chance, rained)
+    check = rained.nil? ? nil : (rained ? "rain in the last hour" : "no rain in the last hour")
+    [ ("#{chance}%" if chance), check ].compact.join(" · ").upcase_first.presence
   end
 
   def self.rain_check_line(place, rained)

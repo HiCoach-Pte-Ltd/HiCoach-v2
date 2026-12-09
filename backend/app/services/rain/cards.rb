@@ -2,17 +2,16 @@ module Rain
   # What the coach's lesson cards say about rain (spec, "Weather on the lesson card", 8 Dec 2026),
   # for a list of lessons, read only from what RefreshRainJob has kept:
   #
-  #   { lesson.id => { chance:, words:, sky:, line:, check: } }
+  #   { lesson.id => { chance:, line:, card_line:, check: } }
   #
   # - chance: OpenWeather's chance of rain for the lesson's time, 0 to 100, from 24 hours before the
   #   start until the lesson ends. OpenWeather's page doesn't say whether a block's time is where
   #   its 3 hours start or end, so the card takes the highest chance among the blocks on either
   #   side: every block given for a time within 3 hours of the lesson.
-  # - words: NEA's forecast, "Thundery showers". A lesson starting within 2 hours uses the 2-hour
-  #   forecast of the nearest area; a later one uses its region's 24-hour forecast for the part of
-  #   the day it starts in.
-  # - sky: what kind of sky the words describe, for the card's icon (Copy.rain_sky): "thunder".
-  # - line: "60% chance of rain · Thundery showers".
+  # - line: "60% chance of rain", for the lesson's page.
+  # - card_line: the card's one line, the chance and the rain check together, "60% · no rain in the
+  #   last hour" (Copy.rain_card_line). NEA's forecast in words is no longer shown (Joshua, 9 Dec
+  #   2026: only whether it will rain).
   # - check: from 1 hour before the start until the start, whether rain fell in the last hour at a
   #   station within 2 km of the place (or at the nearest station), with the message the coach can
   #   send the student when it did.
@@ -27,7 +26,6 @@ module Rain
   # the result the next time it is loaded.
   class Cards
     BLOCK = 3.hours
-    TWO_HOUR_AHEAD = 2.hours
     # What was kept longer ago than this says nothing: the job stopped, or the source did.
     FORECAST_LIFE = 6.hours
     READING_LIFE = 15.minutes
@@ -67,11 +65,10 @@ module Rain
     def card(lesson)
       place = places[lesson.place_id]
       chance = chance(lesson)
-      words = words(lesson, place)
       check = check(lesson, place)
-      return nil unless chance || words || check
+      return nil unless chance || check
 
-      { chance: chance, words: words, sky: Copy.rain_sky(words, lesson.starts_at), line: Copy.rain_line(chance, words), check: check }
+      { chance: chance, line: Copy.rain_line(chance), card_line: Copy.rain_card_line(chance, check&.fetch(:rained)), check: check }
     end
 
     def chance(lesson)
@@ -82,30 +79,6 @@ module Rain
         at = time(block["at"])
         block["chance"] if at > lesson.starts_at - BLOCK && at < lesson.ends_at + BLOCK
       end.max
-    end
-
-    def words(lesson, place)
-      return nil unless positioned?(place)
-
-      Copy.rain_words(area_words(lesson, place) || region_words(lesson, place))
-    end
-
-    def area_words(lesson, place)
-      two_hour = feeds[WeatherFeed::TWO_HOUR]&.payload
-      return nil unless two_hour && two_hour["to"].present? && lesson.starts_at <= @now + TWO_HOUR_AHEAD
-      return nil unless time(two_hour["to"]) > @now
-
-      nearest(two_hour["areas"], place) { [ _1["latitude"], _1["longitude"] ] }&.fetch("words", nil)
-    end
-
-    def region_words(lesson, place)
-      periods = feeds[WeatherFeed::DAY]&.payload&.fetch("periods", nil)
-      at = [ lesson.starts_at, @now ].max
-      period = Array(periods).find { time(_1["from"]) <= at && at < time(_1["to"]) }
-      return nil unless period
-
-      region = nearest(REGIONS.keys, place) { REGIONS.fetch(_1) }
-      period["regions"][region]
     end
 
     def check(lesson, place)
@@ -136,18 +109,15 @@ module Rain
       near.presence || [ away.min_by { |_, km| km }&.first ].compact
     end
 
-    def nearest(items, place)
-      Array(items).min_by do |item|
-        latitude, longitude = yield(item)
-        Rain.km_between(place.latitude, place.longitude, latitude, longitude)
-      end
-    end
-
     def positioned?(place) = place&.latitude.present? && place.longitude.present?
 
+    # Behind when, with a lesson starting within the next hour or so, the rain readings weren't
+    # added to on the job's last runs, or when a lesson place's chance of rain is overdue.
     def behind?
-      words_at = feeds[WeatherFeed::TWO_HOUR]&.fetched_at
-      return true if Rain.nea && (words_at.nil? || words_at < @now - Refresh::TWO_HOUR_EVERY - LATE)
+      if Rain.nea && Refresh.readings_due?(@lessons, @now)
+        read_at = feeds[WeatherFeed::RAIN]&.fetched_at
+        return true if read_at.nil? || read_at < @now - Refresh::EVERY - LATE
+      end
 
       Rain.forecaster.present? && @lessons.any? do |lesson|
         asked_at = forecasts[lesson.place_id]&.fetched_at

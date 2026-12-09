@@ -106,31 +106,25 @@ class RainCheck {
 /// What a lesson card says about rain (docs/api/README.md, "Rain on a lesson
 /// card"). Every sentence is written by the backend.
 class LessonRain {
-  const LessonRain({this.chance, this.words, this.sky, this.line, this.check});
+  const LessonRain({this.chance, this.line, this.cardLine, this.check});
 
   /// The chance of rain for the lesson's time, 0 to 100.
   final int? chance;
 
-  /// NEA's forecast in words: "Thundery showers".
-  final String? words;
-
-  /// The kind of sky [words] describes, for the icon: `thunder`, `rain`,
-  /// `haze`, `wind`, `cloudy`, `partly_cloudy_day`, `partly_cloudy_night`,
-  /// `sunny` or `clear_night`; null when there are no words, and from a
-  /// server older than the field.
-  final String? sky;
-
-  /// What the card shows: "60% chance of rain · Thundery showers".
+  /// What the lesson's page shows: "60% chance of rain".
   final String? line;
+
+  /// The card's one line, the chance and the rain check together:
+  /// "60% · no rain in the last hour". Null from a server older than it.
+  final String? cardLine;
   final RainCheck? check;
 
   factory LessonRain.fromJson(Map<String, dynamic> json) {
     final check = _optMap(json, 'check');
     return LessonRain(
       chance: _optInt(json, 'chance'),
-      words: _optString(json, 'words'),
-      sky: _optString(json, 'sky', required: false),
       line: _optString(json, 'line'),
+      cardLine: _optString(json, 'card_line', required: false),
       check: check == null ? null : RainCheck.fromJson(check),
     );
   }
@@ -146,7 +140,7 @@ class LessonMoney {
     required this.coachReceivesCents,
   });
 
-  /// What the card shows: "S$80 on Marcus's card · you receive S$76.28".
+  /// What the card shows: "You earn S$76.28".
   final String line;
 
   /// What the student's card pays for the lesson.
