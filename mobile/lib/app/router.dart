@@ -18,6 +18,7 @@ import '../features/holiday/holiday_change_screens.dart';
 import '../features/holiday/holiday_dates_screen.dart';
 import '../features/holiday/holiday_done_screen.dart';
 import '../features/holiday/holiday_review_screen.dart';
+import '../features/student_holiday/student_holiday_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/lesson/lesson_screen.dart';
 import '../features/lesson/reschedule_screen.dart';
@@ -121,6 +122,15 @@ abstract final class Routes {
   static const holiday = '/holiday';
   static const holidayReview = '/holiday/review';
   static const holidayDone = '/holiday/done';
+
+  /// "Who is away?": the coach (the screens above) or one student. A
+  /// student's holiday then has its own dates, review and done screens; a
+  /// lesson's Holiday button opens the dates. All start with `/holiday`, so
+  /// "Done" leaves them all.
+  static const holidayWho = '/holiday/who';
+  static const studentHolidayDates = '/holiday/student';
+  static const studentHolidayReview = '/holiday/student/review';
+  static const studentHolidayDone = '/holiday/student/done';
 
   /// One holiday already set: change its dates or remove it. Open each with
   /// `push`; "Back to schedule" leaves them all.
@@ -353,6 +363,22 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.holidayDone,
         builder: (_, _) => const HolidayDoneScreen(),
+      ),
+      GoRoute(
+        path: Routes.holidayWho,
+        builder: (_, _) => const WhoIsAwayScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentHolidayDates,
+        builder: (_, _) => const StudentHolidayDatesScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentHolidayReview,
+        builder: (_, _) => const StudentHolidayReviewScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentHolidayDone,
+        builder: (_, _) => const StudentHolidayDoneScreen(),
       ),
       GoRoute(
         path: '/holidays/:id',

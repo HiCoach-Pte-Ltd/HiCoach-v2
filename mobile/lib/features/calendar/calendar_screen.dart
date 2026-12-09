@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
@@ -221,6 +222,31 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           'Busy times are checked every 15 minutes.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
+        if (page.lessonsWritten) ...[
+          const SizedBox(height: HiCoachShape.space24),
+          const HcSectionLabel('Your lessons'),
+          const SizedBox(height: HiCoachShape.space8),
+          Text(
+            'Your lessons and group classes go into a calendar called '
+            'HiCoach in your Google Calendar. Move or cancel them here in '
+            'HiCoach: a lesson deleted or moved there is put back.',
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
+          const SizedBox(height: HiCoachShape.space8),
+          Text(
+            'Using Apple’s Calendar app on an iPhone? Switch the HiCoach '
+            'calendar on once, on Google’s page.',
+            style: HiCoachText.bodyText.copyWith(color: c.grey),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const ValueKey('calendar-apple'),
+              onPressed: () => ref.read(sharingProvider).open(appleSync),
+              child: const Text('Open Google’s page'),
+            ),
+          ),
+        ],
         const SizedBox(height: HiCoachShape.space24),
       ],
       OutlinedButton(
@@ -231,6 +257,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     ];
   }
 }
+
+/// Google's page where an iPhone's own Calendar app is told which Google
+/// calendars to show.
+final appleSync = Uri.parse('https://calendar.google.com/calendar/syncselect');
 
 /// A line about what just happened: Emerald 50 when it went well.
 class _Notice extends StatelessWidget {

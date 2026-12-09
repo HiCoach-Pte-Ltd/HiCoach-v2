@@ -6,6 +6,7 @@ class CalendarPage {
     required this.connected,
     required this.googleAccount,
     required this.accessLost,
+    required this.lessonsWritten,
     required this.calendars,
   });
 
@@ -14,6 +15,7 @@ class CalendarPage {
     connected: json['connected'] as bool? ?? false,
     googleAccount: json['google_account'] as String?,
     accessLost: json['access_lost'] as bool? ?? false,
+    lessonsWritten: json['lessons_written'] as bool? ?? false,
     calendars: [
       for (final c in json['calendars'] as List<dynamic>? ?? const [])
         GoogleCalendarInfo.fromJson(c as Map<String, dynamic>),
@@ -28,6 +30,9 @@ class CalendarPage {
   /// Google stopped HiCoach's access: busy times no longer block lesson
   /// times until the coach connects again.
   final bool accessLost;
+
+  /// Lessons are written into a calendar called HiCoach in the account.
+  final bool lessonsWritten;
   final List<GoogleCalendarInfo> calendars;
 
   /// Whether Settings shows the Google Calendar row at all.

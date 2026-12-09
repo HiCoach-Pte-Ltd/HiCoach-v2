@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/calendar/calendar_controller.dart';
+import 'package:hi_coach/features/calendar/calendar_screen.dart';
 import 'package:material_ui/material_ui.dart' show Size, ValueKey;
 
 import '../../support/fake_api.dart';
@@ -11,6 +13,23 @@ final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
 
 const _main = 'daniel.reyes@gmail.example';
 const _family = 'family@group.calendar.example';
+
+/// Records the links opened outside the app.
+class _OpenedLinks implements Sharing {
+  final opened = <Uri>[];
+
+  @override
+  Future<void> copy(String text) async {}
+
+  @override
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    return true;
+  }
+
+  @override
+  Future<void> share(String text, {String? subject}) async {}
+}
 
 Map<String, dynamic> _calendar({
   bool available = true,
@@ -34,6 +53,7 @@ TestApp _app(
   Map<String, dynamic> calendar, {
   Map<String, dynamic>? after,
   List<Uri>? opened,
+  Sharing? sharing,
 }) => TestApp(
   token: 'tok',
   now: _saturdayMorning,
@@ -42,6 +62,7 @@ TestApp _app(
       opened?.add(uri);
       return true;
     }),
+    if (sharing != null) sharingProvider.overrideWithValue(sharing),
   ],
   reply: (o) => switch ((o.method, o.path)) {
     (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
@@ -174,5 +195,18 @@ void main() {
     expect(find.byKey(const ValueKey('calendar-access-lost')), findsOneWidget);
     expect(find.text('Connect again'), findsOneWidget);
     expect(find.byKey(const ValueKey('calendar-$_main')), findsNothing);
+  });
+
+  testPhone('once lessons are written, the screen says where they go and '
+      'how to show them on an iPhone', (t) async {
+    final sharing = _OpenedLinks();
+    final app = _app(_calendar(), sharing: sharing);
+    await _open(t, app);
+
+    expect(find.textContaining('a calendar called HiCoach'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const ValueKey('calendar-apple')));
+    await t.tap(find.byKey(const ValueKey('calendar-apple')));
+    await t.pumpAndSettle();
+    expect(sharing.opened.single, appleSync);
   });
 }

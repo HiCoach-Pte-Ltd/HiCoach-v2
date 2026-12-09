@@ -40,7 +40,7 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
     with_google_calendar do
       get "/api/v1/coach/calendar", headers: auth(:new_coach)
       assert_equal({ "available" => true, "connected" => false, "google_account" => nil, "access_lost" => false, "busy_read_at" => nil,
-                     "calendars" => [] }, page)
+                     "lessons_written" => false, "calendars" => [] }, page)
     end
   end
 

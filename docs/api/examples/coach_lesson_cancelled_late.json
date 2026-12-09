@@ -171,6 +171,7 @@
   "cancel": null,
   "link": null,
   "edit": null,
+  "learner": { "id": "ba6aa9d7-4883-51d2-b30a-bf3c076e184a", "name": "James Wong" },
   "actions": [
     "waive"
   ]

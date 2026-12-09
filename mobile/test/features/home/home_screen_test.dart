@@ -528,7 +528,18 @@ void main() {
         )
         .widthFactor!;
 
-    testPhone('the top three are ranked bars with each amount', (t) async {
+    String medal(WidgetTester t, int rank) => t
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('student-medal-$rank')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+
+    testPhone('the top three are a leaderboard; a tie shares its place', (
+      t,
+    ) async {
       final handle = t.ensureSemantics();
       await appWith(home()).pump(t);
       for (final s in ['Alex Tan', 'Priya Lim', 'Chloe']) {
@@ -539,8 +550,37 @@ void main() {
       expect(fill(t, 1), 1.0);
       expect(fill(t, 2), 1.0);
       expect(fill(t, 3), closeTo(22884 / 30512, 1e-9));
-      expect(find.bySemanticsLabel('3, Chloe, S\$228.84'), findsOneWidget);
+      // Alex and Priya earned the same: both 1st, and Chloe is 3rd.
+      expect([medal(t, 1), medal(t, 2), medal(t, 3)], ['1', '1', '3']);
+      expect(find.text('Tied for the top spot'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          'Joint 1st, Alex Tan, S\$305.12, Tied for the top spot',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Joint 1st, Priya Lim, S\$305.12'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('3rd, Chloe, S\$228.84'), findsOneWidget);
       handle.dispose();
+    });
+
+    testPhone('the leader says how far ahead it is', (t) async {
+      await appWith(
+        home({
+          'students': card(
+            top: [
+              {'name': 'Alex Tan', 'earned_cents': 30512},
+              {'name': 'Priya Lim', 'earned_cents': 22884},
+              {'name': 'Chloe', 'earned_cents': 7628},
+            ],
+          ),
+        }),
+      ).pump(t);
+      expect([medal(t, 1), medal(t, 2), medal(t, 3)], ['1', '2', '3']);
+      expect(find.text('S\$76.28 ahead of Priya'), findsOneWidget);
     });
 
     testPhone("the card sits under the day's lessons", (t) async {
@@ -588,6 +628,9 @@ void main() {
       ).pump(t);
       expect(fill(t, 1), 1.0);
       expect(find.byKey(const ValueKey('student-bar-fill-2')), findsNothing);
+      // Nobody to be ahead of.
+      expect(find.textContaining('ahead of'), findsNothing);
+      expect(find.text('Tied for the top spot'), findsNothing);
     });
 
     testPhone('no card when the server sends none', (t) async {

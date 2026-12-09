@@ -31,6 +31,7 @@ module Coach
         cancel: cancel,
         link: link,
         edit: edit,
+        learner: { id: @lesson.learner_id, name: @lesson.learner.name },
         actions: actions
       }
     end
@@ -294,7 +295,10 @@ module Coach
         ("cancel" if cancellable?),
         ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now) ||
                     credit_refund&.waivable?(now: @now)),
-        ("skip_week" if series&.dig(:skip_choices)&.any?)
+        ("skip_week" if series&.dig(:skip_choices)&.any?),
+        # A holiday for this student, for lessons with this coach (spec, "A coach's holiday for one
+        # student", Joshua, 9 Dec 2026).
+        ("student_holiday" if status == "confirmed" && not_started)
       ].compact
     end
   end

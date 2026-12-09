@@ -1,5 +1,6 @@
 class CalendarConnection < ApplicationRecord
   belongs_to :user
+  has_many :calendar_events, dependent: :delete_all
 
   # Keys come from environment variables (set in config/application.rb).
   encrypts :access_token, :refresh_token

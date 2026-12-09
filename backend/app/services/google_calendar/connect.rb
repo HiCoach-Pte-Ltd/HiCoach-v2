@@ -1,6 +1,7 @@
 module GoogleCalendar
   # The coach said yes on Google's page and Google sent back a code: HiCoach trades it for tokens,
-  # reads the coach's calendars and their busy times. One Google account per coach (Recommended, 9
+  # reads the coach's calendars and their busy times, and writes their lessons into the "HiCoach"
+  # calendar (CalendarEventsJob). One Google account per coach (Recommended, 9
   # Dec 2026): connecting another replaces the first. The main calendar blocks lesson times to begin
   # with; connecting the same account again keeps the coach's choice.
   #
@@ -18,12 +19,14 @@ module GoogleCalendar
       return refuse(tokens) unless (SCOPES - tokens.scopes).empty?
 
       calendars = GoogleCalendar.client.calendars(tokens.access_token)
-      connection = save(tokens, calendars)
+      connection = save(tokens, calendars.reject(&:hicoach), calendars.find(&:hicoach)&.id)
       begin
         BusyTimes.new(connection, now: @now).call
       rescue Unavailable => e
         Rails.logger.warn("Busy times not read on connecting: #{e.message}")
       end
+      # Lessons go into the "HiCoach" calendar in the background: there may be many.
+      CalendarEventsJob.perform_later(connection.id)
       "connected"
     rescue Unavailable, AccessLost => e
       Rails.logger.warn("Google Calendar not connected: #{e.class}: #{e.message}")
@@ -38,7 +41,8 @@ module GoogleCalendar
       "not_allowed"
     end
 
-    def save(tokens, calendars)
+    # hicoach_id: a calendar HiCoach made in this account before, used again rather than made twice.
+    def save(tokens, calendars, hicoach_id)
       main = calendars.find(&:main)
       account = main&.id || "Google account"
       ids = calendars.map(&:id)
@@ -51,7 +55,8 @@ module GoogleCalendar
         connection.update!(access_token: tokens.access_token, token_expires_at: tokens.expires_at,
                            refresh_token: tokens.refresh_token || connection.refresh_token,
                            calendars: calendars.map { { "id" => _1.id, "name" => _1.name, "main" => _1.main } },
-                           blocking_ids: kept.presence || [ main&.id ].compact, access_lost_at: nil)
+                           blocking_ids: kept.presence || [ main&.id ].compact, access_lost_at: nil,
+                           hicoach_calendar_id: connection.hicoach_calendar_id || hicoach_id)
         connection
       end
     end
