@@ -44,6 +44,7 @@ module Copy
     "holiday_overlaps" => "You already have a holiday in those dates.",
     "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
+    "student_not_found" => "That student hasn't booked with you.",
     "holiday_over" => "That holiday is over, so there is nothing to change.",
     "holiday_started" => "This holiday has started, so its first day stays. To start it on another day, remove it and set a new one.",
     # Sending a lesson link

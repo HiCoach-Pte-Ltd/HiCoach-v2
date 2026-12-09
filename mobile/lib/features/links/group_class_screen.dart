@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -128,7 +129,7 @@ class _Header extends StatelessWidget {
               onPressed: () => context.canPop()
                   ? context.pop()
                   : context.go(Routes.schedule),
-              icon: Icon(Icons.chevron_left, color: c.ink),
+              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
             ),
           ),
           Expanded(
@@ -217,13 +218,16 @@ class _Body extends StatelessWidget {
                   ),
                 ),
                 _Fact(
-                  icon: Icons.schedule,
+                  icon: Symbols.schedule_rounded,
                   text: _range(details.startsAt, details.endsAt),
                 ),
                 if (details.repeatsLine != null)
-                  _Fact(icon: Icons.repeat, text: details.repeatsLine!),
+                  _Fact(
+                    icon: Symbols.repeat_rounded,
+                    text: details.repeatsLine!,
+                  ),
                 _Fact(
-                  icon: Icons.place_outlined,
+                  icon: Symbols.location_on_rounded,
                   text: [
                     details.locationName,
                     ?details.place.detail,
@@ -374,7 +378,7 @@ class _Joined extends StatelessWidget {
           Row(
             spacing: HiCoachShape.space8,
             children: [
-              Icon(Icons.groups_outlined, size: 20, color: c.emerald800),
+              Icon(Symbols.groups_rounded, size: 20, color: c.emerald800),
               Expanded(
                 child: Text(
                   details.joinedLine,
@@ -391,7 +395,7 @@ class _Joined extends StatelessWidget {
           const SizedBox(height: HiCoachShape.space4),
           FilledButton.icon(
             onPressed: onShare,
-            icon: const Icon(Icons.ios_share, size: 18),
+            icon: const Icon(Symbols.ios_share_rounded, size: 18),
             label: const Text('Share the link'),
           ),
         ],

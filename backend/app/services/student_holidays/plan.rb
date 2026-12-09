@@ -12,9 +12,11 @@ module StudentHolidays
   #             (Joshua, 9 Dec 2026); a member of a weekly class keeps the later weeks
   # A lesson link the coach sent and nobody confirmed is left alone, and so is a weekly request
   # that waits for the coach: its weeks in the holiday are skipped when it is accepted (Series::Extend).
+  # A holiday a coach sets for one student (coach:) plans only what is with that coach, and leaves
+  # the bookings that wait for the coach to the coach to answer.
   # Refuses (Requests::Refused): invalid_date (not dates, the end before the start, the start before
   # today), holiday_nobody (no one ticked), holiday_overlaps (one of them already has a holiday of
-  # their own sharing a day).
+  # their own sharing a day; for a coach's holiday, also one that coach set).
   class Plan
     # lesson: the Lesson, or nil for a week not made yet. series: the active series it is a week
     # of, or nil. decision: Cancellations::Rules' for the lesson, or nil.
@@ -24,17 +26,20 @@ module StudentHolidays
 
     LOOKAHEAD = 1.year
 
-    attr_reader :user, :learners, :starts_on, :ends_on
+    attr_reader :user, :learners, :starts_on, :ends_on, :coach
 
-    # learners: who is away, each one of StudentHolidays.people(user). except: a holiday that may
-    # share these days (Change plans the days a change of dates adds to that holiday).
-    def initialize(user, learners:, starts_on:, ends_on:, now:, except: nil)
+    # learners: who is away, each one of StudentHolidays.people(user), or, for a coach's holiday,
+    # the one student. coach: the CoachProfile a coach's holiday is for, or nil for the student's
+    # own. except: a holiday that may share these days (Change plans the days a change of dates
+    # adds to that holiday).
+    def initialize(user, learners:, starts_on:, ends_on:, now:, except: nil, coach: nil)
       @user = user
       @learners = learners
       @starts_on = starts_on
       @ends_on = ends_on
       @now = now
       @except = except
+      @coach = coach
     end
 
     def validate!
@@ -43,8 +48,8 @@ module StudentHolidays
       end
       refuse("holiday_nobody", Copy.refusal("holiday_nobody")) if @learners.empty?
 
-      taken = StudentHoliday.where(learner_id: learner_ids, coach_profile_id: nil).where.not(id: @except&.id)
-                            .where("starts_on <= ? AND ends_on >= ?", @ends_on, @starts_on).includes(:learner).order(:starts_on).first
+      taken = StudentHolidays::Plan.covering(StudentHoliday.where(learner_id: learner_ids), @coach).where.not(id: @except&.id)
+                                   .where("starts_on <= ? AND ends_on >= ?", @ends_on, @starts_on).includes(:learner).order(:starts_on).first
       return unless taken
 
       own = taken.learner.user_id == @user.id
@@ -55,7 +60,15 @@ module StudentHolidays
       @items ||= (lesson_items + week_items).sort_by { [ _1.starts_at, _1.learner.name ] }
     end
 
+    # The holidays that already cover a coach's lessons with a learner: the learner's own, and one
+    # that coach set. With no coach, the learner's own.
+    def self.covering(holidays, coach)
+      coach ? holidays.where("coach_profile_id IS NULL OR coach_profile_id = ?", coach.id) : holidays.where(coach_profile_id: nil)
+    end
+
     def bookings
+      return @bookings = [] if @coach
+
       @bookings ||= in_dates(Lesson.where(learner_id: learner_ids).waiting_for_coach)
                     .where("recurring_series_id IS NULL OR recurring_series_id NOT IN " \
                            "(SELECT id FROM recurring_series WHERE status = 'waiting_for_coach')")
@@ -65,7 +78,7 @@ module StudentHolidays
 
     def places
       @places ||= GroupClassPlace.confirmed.where(learner_id: learner_ids).joins(:group_class)
-                                 .where(group_classes: { status: "open" })
+                                 .where(group_classes: { status: "open", **with_coach })
                                  .where("group_classes.starts_at < ? AND group_classes.ends_at > ? AND group_classes.starts_at > ?",
                                         day_end, day_start, @now)
                                  .includes(:learner, :payer, group_class: [ :group_class_series, { coach_profile: :user } ])
@@ -91,6 +104,10 @@ module StudentHolidays
     private
 
     def learner_ids = @learners.map(&:id)
+
+    # Only what is with the coach a coach's holiday is for.
+    def with_coach = @coach ? { coach_profile_id: @coach.id } : {}
+
     def day_start = @starts_on.in_time_zone
 
     # The start of the day after the last, so the whole of the last day is in.
@@ -105,7 +122,7 @@ module StudentHolidays
     end
 
     def lesson_items
-      lessons = in_dates(Lesson.where(learner_id: learner_ids, status: "confirmed"))
+      lessons = in_dates(Lesson.where(learner_id: learner_ids, status: "confirmed", **with_coach))
                 .includes(:learner, :payer, :recurring_series, coach_profile: :user)
       lessons.map do |lesson|
         series = lesson.recurring_series if lesson.recurring_series&.status == "active" && lesson.series_usual_starts_at
@@ -118,7 +135,7 @@ module StudentHolidays
     # The weeks of every active weekly lesson that fall in the dates and have no lesson (made, moved
     # away or cancelled); a week already skipped is not one.
     def week_items
-      series = RecurringSeries.where(learner_id: learner_ids, status: "active")
+      series = RecurringSeries.where(learner_id: learner_ids, status: "active", **with_coach)
                               .includes(:learner, :payer, :series_periods, :series_weeks, coach_profile: :user)
       series.flat_map do |one|
         occurrences = Series::Occurrences.new(one)

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/lesson_action_bar.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/pump.dart';
@@ -21,7 +22,11 @@ Future<void> pumpBar(WidgetTester t, double width, int count) async {
           child: HcLessonActionBar(
             actions: [
               for (final l in labels.take(count))
-                HcLessonAction(icon: Icons.circle, label: l, onTap: () {}),
+                HcLessonAction(
+                  icon: Symbols.circle_rounded,
+                  label: l,
+                  onTap: () {},
+                ),
             ],
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -179,7 +180,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
           HcList(
             children: [
               HcListRow(
-                icon: Icons.account_balance_outlined,
+                icon: Symbols.account_balance_rounded,
                 title: current,
                 sub: 'Where your payouts go now',
               ),

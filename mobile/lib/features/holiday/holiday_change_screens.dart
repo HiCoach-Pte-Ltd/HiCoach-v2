@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -404,7 +405,7 @@ class _ChangeReview extends StatelessWidget {
             children: [
               for (final l in change.back)
                 HcListRow(
-                  icon: Icons.event_available_outlined,
+                  icon: Symbols.event_available_rounded,
                   title: l.learnerName,
                   sub: _when(l),
                 ),
@@ -424,7 +425,7 @@ class _ChangeReview extends StatelessWidget {
             children: [
               for (final l in change.cancelled)
                 HcListRow(
-                  icon: Icons.event_busy_outlined,
+                  icon: Symbols.event_busy_rounded,
                   title: '${l.card.learnerName} · ${_when(l.card)}',
                   sub: l.outcome.join(' '),
                 ),
@@ -437,7 +438,7 @@ class _ChangeReview extends StatelessWidget {
             children: [
               for (final k in change.classes)
                 HcListRow(
-                  icon: Icons.groups_outlined,
+                  icon: Symbols.groups_rounded,
                   title:
                       '${k.card.title} · '
                       '${SgFormat.day(SgFormat.toSingapore(k.card.startsAt))}',
@@ -457,7 +458,7 @@ class _ChangeReview extends StatelessWidget {
             children: [
               for (final s in change.students)
                 HcListRow(
-                  icon: Icons.notifications_none,
+                  icon: Symbols.notifications_rounded,
                   title: s.name,
                   sub: s.line,
                 ),
@@ -552,12 +553,12 @@ class HolidayChangeDoneScreen extends ConsumerWidget {
                           children: [
                             for (final line in done.lines)
                               HcListRow(
-                                icon: Icons.event_note_outlined,
+                                icon: Symbols.event_note_rounded,
                                 title: line,
                               ),
                             if (done.told != null)
                               HcListRow(
-                                icon: Icons.notifications_none,
+                                icon: Symbols.notifications_rounded,
                                 title: done.told!,
                               ),
                           ],

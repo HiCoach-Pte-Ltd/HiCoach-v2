@@ -52,6 +52,9 @@ dependencies:
   # The live connection an open chat keeps (slice 10), on phones and in the
   # browser.
   web_socket_channel: ^3.0.3
+  # The app's icons: Material Symbols Rounded (docs/brand.md, decided 9 Dec
+  # 2026).
+  material_symbols_icons: ^4.2960.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

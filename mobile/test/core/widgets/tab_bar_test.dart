@@ -4,8 +4,9 @@ import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart'
-    show Icons, MaterialApp, Scaffold, SizedBox;
+    show MaterialApp, Scaffold, SizedBox;
 
 import '../../support/pump.dart';
 
@@ -92,16 +93,16 @@ void main() {
       final label = ['Home', 'Schedule', 'Students', 'Messages', 'Wallet'][i];
       expect(t.getCenter(find.text(label)).dx, closeTo(bar.dx, 0.5));
       final icon = [
-        Icons.home_outlined,
-        Icons.calendar_today_outlined,
-        Icons.people_outline,
-        Icons.chat_bubble_outline,
-        Icons.account_balance_wallet_outlined,
+        Symbols.home_rounded,
+        Symbols.calendar_today_rounded,
+        Symbols.group_rounded,
+        Symbols.chat_bubble_rounded,
+        Symbols.account_balance_wallet_rounded,
       ][i];
       expect(t.getCenter(find.byIcon(icon)).dx, closeTo(bar.dx, 0.5));
     }
     // The badge sits at the Schedule icon's top right.
-    final icon = t.getRect(find.byIcon(Icons.calendar_today_outlined));
+    final icon = t.getRect(find.byIcon(Symbols.calendar_today_rounded));
     final badge = t.getRect(find.byKey(const ValueKey('hc-tab-badge')));
     expect(badge.center.dx, greaterThan(icon.center.dx));
     expect(badge.left, lessThan(icon.right));

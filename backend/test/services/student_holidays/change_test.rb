@@ -195,13 +195,14 @@ module StudentHolidays
       assert_equal [ "Tom Lee", %w[2026-12-19 2027-01-02 2027-01-09] ], note.data.values_at("changed_by_name", "back_dates")
     end
 
-    test "only the student's own people find a holiday, and never one a coach set" do
+    test "only the student's own people find a holiday, also one a coach set" do
       holiday = set
       assert_equal holiday, StudentHolidays.find(lisa, holiday.id)
       assert_nil StudentHolidays.find(users(:alex), holiday.id)
       assert_nil StudentHolidays.find(lisa, "not-an-id")
       by_coach = StudentHoliday.create!(learner: chloe, coach_profile: coach, set_by: daniel, starts_on: day("2027-02-01"), ends_on: day("2027-02-07"))
-      assert_nil StudentHolidays.find(lisa, by_coach.id)
+      assert_equal by_coach, StudentHolidays.find(lisa, by_coach.id)
+      assert_nil StudentHolidays.find(users(:alex), by_coach.id)
     end
   end
 end

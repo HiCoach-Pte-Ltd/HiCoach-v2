@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -35,7 +36,11 @@ class HcStepper extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: HiCoachShape.space16,
       children: [
-        _StepButton(icon: Icons.remove, label: lessLabel, onTap: onLess),
+        _StepButton(
+          icon: Symbols.remove_rounded,
+          label: lessLabel,
+          onTap: onLess,
+        ),
         Semantics(
           container: true,
           liveRegion: true,
@@ -61,7 +66,7 @@ class HcStepper extends StatelessWidget {
             ),
           ),
         ),
-        _StepButton(icon: Icons.add, label: moreLabel, onTap: onMore),
+        _StepButton(icon: Symbols.add_rounded, label: moreLabel, onTap: onMore),
       ],
     );
   }
