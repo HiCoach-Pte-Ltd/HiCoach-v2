@@ -175,7 +175,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
 
   test "students is the \"Your students\" card, and null for a coach with nothing to show" do
     assert_equal Coach::HomeStudents.new(coach, now: now).call, summary[:students]
-    assert_equal [ "Alex Tan", "Priya Lim", "Chloe" ], summary.dig(:students, :top).map { _1[:name] }
+    assert_equal [ "Alex Tan", "Priya Lim", "Chloe", "James Wong", "Marcus Tan" ], summary.dig(:students, :top).map { _1[:name] }
     assert_nil summary(for_coach: coach_profiles(:new_coach))[:students]
   end
 

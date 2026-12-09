@@ -3,7 +3,8 @@ module Coach
   # 8 Dec 2026"): the top students by what the coach earned from their lessons this month, and the
   # lines the coach can act on. nil when there is nothing to show, so Home draws no card.
   class HomeStudents
-    TOP = 3
+    # The top five (Joshua, 9 Dec 2026: "also have the next 2 top so top 5").
+    TOP = 5
     QUIET_DAYS = 30
     # A package is about to finish with this much or less left to book (as on the lesson card).
     FINISHING_MINUTES = LessonCredit::OFFER_WITHIN_MINUTES

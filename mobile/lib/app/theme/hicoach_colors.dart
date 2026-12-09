@@ -27,6 +27,11 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     required this.greyOnDark,
     required this.gold,
     required this.goldSoft,
+    required this.goldDeep,
+    required this.silver,
+    required this.silverDeep,
+    required this.bronze,
+    required this.bronzeDeep,
     required this.danger,
     required this.amberSoft,
     required this.amber,
@@ -57,6 +62,11 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     greyOnDark: Color(0xFFA9B6AF),
     gold: Color(0xFFC6A86A),
     goldSoft: Color(0xFFE7D9BB),
+    goldDeep: Color(0xFF9C7E42),
+    silver: Color(0xFFC9CFD3),
+    silverDeep: Color(0xFF808A90),
+    bronze: Color(0xFFD9A77A),
+    bronzeDeep: Color(0xFFA97650),
     danger: Color(0xFFB5443F),
     amberSoft: Color(0xFFFFF1CC),
     amber: Color(0xFFB86E00),
@@ -88,6 +98,10 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
   /// Premium cues only; never text on light backgrounds.
   final Color gold;
   final Color goldSoft;
+
+  /// The leaderboard's crowns only (docs/brand.md, "Design rules", 9 Dec
+  /// 2026): each metal's fill, and its deeper edge. Never text, never state.
+  final Color goldDeep, silver, silverDeep, bronze, bronzeDeep;
   final Color danger;
 
   /// "This needs your answer", and nothing else: the fill ([amberSoft]), the

@@ -46,7 +46,8 @@ class CoachHomeApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "name" => "December", "earned_cents" => 160_188, "booked_cents" => 38_140, "best_month_cents" => 468_984 }, body["month"])
     assert_equal 148_600, body.dig("money", "wallet_cents")
     assert_equal 4, body["requests_waiting"]
-    assert_equal [ [ "Alex Tan", 30_512 ], [ "Priya Lim", 30_512 ], [ "Chloe", 22_884 ] ], body.dig("students", "top").map(&:values)
+    assert_equal [ [ "Alex Tan", 30_512 ], [ "Priya Lim", 30_512 ], [ "Chloe", 22_884 ], [ "James Wong", 22_884 ], [ "Marcus Tan", 22_884 ] ],
+                 body.dig("students", "top").map(&:values)
     assert_equal [], body.dig("students", "lines")
     assert_equal [ "Marcus Tan", "Chloe" ], body.dig("today", "lessons").map { _1["learner_name"] }
     assert_equal "Priya Lim", body.dig("today", "next_lesson", "learner_name")

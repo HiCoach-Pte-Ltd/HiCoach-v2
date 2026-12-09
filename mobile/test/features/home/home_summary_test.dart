@@ -39,8 +39,20 @@ void main() {
   test('students is the card, or null when there is none to show', () {
     final s = HomeSummary.fromJson(example()).students!;
     expect(s.heading, 'Top by earnings in December');
-    expect(s.top.map((x) => x.name), ['Alex Tan', 'Priya Lim', 'Chloe']);
-    expect(s.top.map((x) => x.earnedCents), [30512, 30512, 22884]);
+    expect(s.top.map((x) => x.name), [
+      'Alex Tan',
+      'Priya Lim',
+      'Chloe',
+      'James Wong',
+      'Marcus Tan',
+    ]);
+    expect(s.top.map((x) => x.earnedCents), [
+      30512,
+      30512,
+      22884,
+      22884,
+      22884,
+    ]);
     expect(s.lines, isEmpty);
     final none = example()..['students'] = null;
     expect(HomeSummary.fromJson(none).students, isNull);

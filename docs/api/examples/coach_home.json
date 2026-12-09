@@ -91,7 +91,9 @@
     "top": [
       { "name": "Alex Tan", "earned_cents": 30512 },
       { "name": "Priya Lim", "earned_cents": 30512 },
-      { "name": "Chloe", "earned_cents": 22884 }
+      { "name": "Chloe", "earned_cents": 22884 },
+      { "name": "James Wong", "earned_cents": 22884 },
+      { "name": "Marcus Tan", "earned_cents": 22884 }
     ],
     "lines": []
   },

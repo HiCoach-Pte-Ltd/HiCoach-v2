@@ -135,7 +135,7 @@ class HomeStudents {
   /// "Top by earnings in December".
   final String heading;
 
-  /// Up to three students, the one the coach earned most from first.
+  /// Up to five students, the one the coach earned most from first.
   final List<TopStudent> top;
 
   /// Sentences the coach can act on, shown as sent; empty when none apply.
