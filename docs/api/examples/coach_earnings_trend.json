@@ -1,0 +1,49 @@
+{
+  "period": "12m",
+  "periods": [
+    {
+      "key": "3m",
+      "label": "3 months"
+    },
+    {
+      "key": "12m",
+      "label": "12 months"
+    },
+    {
+      "key": "2026",
+      "label": "2026"
+    },
+    {
+      "key": "all",
+      "label": "All time"
+    }
+  ],
+  "unit": "month",
+  "points": [
+    {
+      "starts_on": "2026-10-01",
+      "label": "Oct",
+      "long_label": "October 2026",
+      "cents": 47628,
+      "so_far": false
+    },
+    {
+      "starts_on": "2026-11-01",
+      "label": "Nov",
+      "long_label": "November 2026",
+      "cents": 50000,
+      "so_far": false
+    },
+    {
+      "starts_on": "2026-12-01",
+      "label": "Dec",
+      "long_label": "December 2026",
+      "cents": 12000,
+      "so_far": true
+    }
+  ],
+  "total_cents": 109628,
+  "total_line": "S$1,096.28 in the last 12 months",
+  "average_cents": 48800,
+  "average_line": "S$488 a month on average"
+}

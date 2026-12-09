@@ -369,6 +369,18 @@ Both sources require a visible credit wherever their data shows (spec, "Weather 
 
 `title` is the class's own, or "Tennis group class". `weekly` is true for one week of a weekly class. With `joined` 0 a one-off class does not hold the coach's time yet (other students can still book it), so the app draws it as waiting; a weekly class holds its time every week from the day it is made, whoever has joined. Listed: open classes still to start, and open classes with a student in. A class that started with nobody in it, that lost its time to another booking, or that was cancelled is not listed. `id` opens `GET /api/v1/coach/group_classes/:id`.
 
+### GET /api/v1/coach/earnings_trend
+
+Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph on Home"), worked out by `Coach::EarningsTrend`. Query: `period`, one of the `periods` keys: `3m` (the last 13 weeks, week by week), `12m` (the last 12 months, month by month; also what any other value gives), a calendar year the coach has earned in such as `2026` (month by month), or `all` (month by month from the first earning). Example (Sat 12 Dec 2026, 8:45 am): [`examples/coach_earnings_trend.json`](examples/coach_earnings_trend.json).
+
+`200` `{"period", "periods", "unit", "points", "total_cents", "total_line", "average_cents", "average_line"}`:
+
+- `period`: the period answered. `periods`: the buttons, in order, `[{"key": "3m", "label": "3 months"}, {"key": "12m", "label": "12 months"}, {"key": "2026", "label": "2026"}, {"key": "all", "label": "All time"}]`, with one entry for each calendar year the coach has earned in, the newest first.
+- `unit`: `week` or `month`.
+- `points`: oldest first, each `{"starts_on": "2026-11-01", "label": "Nov", "long_label": "November 2026", "cents": 61200, "so_far": false}`. `cents` is what reached the wallet in that week (Monday to Sunday) or month, Singapore time, after HiCoach's fee, as `month.earned_cents` on Home counts it; it can be `0`, and below `0` when a chargeback outweighs the rest. `label` goes under the graph: "Nov", or with the year ("Jan 2027") where a year begins in a period that spans two; a week is named by its Monday, "23 Nov". `long_label` is for touching a point and for screen readers ("Week of 23 Nov", with the year when it isn't this year's). `so_far` is true for the week or month that today is in. Weeks and months before the coach's first earning are left out, so `points` is `[]` for a coach who has never earned.
+- `total_cents` and `total_line` ("S$4,820 in the last 12 months", "S$300 in total", "S$500 in 2026"; `null` with no points).
+- `average_cents` and `average_line` ("S$402 a month on average"): the average of the weeks or months shown that are over, to the whole dollar; `null` when none is over yet.
+
 ### GET /api/v1/coach/schedule
 
 The coach's Day and Week schedule. Needs the `coach` role (`403`; `404 not_found` without a coach profile).
