@@ -44,6 +44,27 @@
         <% else %>
           <p class="web-hint"><%= @page.kept_line(child) %></p>
         <% end %>
+
+        <% if child.parents_line %>
+          <p class="web-child-parents"><%= child.parents_line %></p>
+        <% end %>
+        <% child.others.each do |parent| %>
+          <%= form_with url: parent.remove_path, method: :post, class: "web-form" do %>
+            <button type="submit" class="web-link-button web-danger-link"><%= parent.label %></button>
+          <% end %>
+        <% end %>
+        <% if child.invite %>
+          <p class="web-hint"><%= child.invite.line %></p>
+          <p class="web-child-link"><a href="<%= child.invite.url %>"><%= child.invite.shown %></a></p>
+          <a class="web-button web-button-secondary" href="<%= child.invite.whatsapp_url %>" target="_blank" rel="noopener">Send on WhatsApp</a>
+        <% elsif child.invite_path %>
+          <%= form_with url: child.invite_path, method: :post, class: "web-form" do %>
+            <button type="submit" class="web-button web-button-secondary"><%= @page.add_parent_label %></button>
+          <% end %>
+          <p class="web-hint"><%= @page.add_parent_hint(child) %></p>
+        <% else %>
+          <p class="web-hint"><%= child.full_line %></p>
+        <% end %>
       </div>
     <% end %>
 

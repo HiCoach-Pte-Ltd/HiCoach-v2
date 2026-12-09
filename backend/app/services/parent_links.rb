@@ -1,0 +1,107 @@
+# "Add another parent" (spec, "Parents and children", 9 Dec 2026). Lisa makes a link for her
+# daughter Chloe and sends it to her husband Tom. The link works once and for 7 days. Tom opens it,
+# signs in and joins as a parent of Chloe: Chloe is then one of his children too. A child has at
+# most 4 parents.
+#
+# Who can take a parent off a child again: the parent who sent the link they joined through (Lisa
+# removes Tom), and each parent themself (Children.remove). Tom can't remove Lisa.
+#
+# Refused (Requests::Refused): parent_limit (the child has 4 parents), parent_link_closed (a link
+# that is used, has ended, is the login's own, or whose child is full), parent_remove (removing a
+# parent the login didn't add).
+module ParentLinks
+  MAX_PARENTS = 4
+  DAYS = 7
+
+  # The child's parents, the first to join first.
+  def self.parents(child)
+    child.guardian_links.includes(:parent).order(:created_at, :id).map(&:parent)
+  end
+
+  def self.full?(child) = child.guardian_links.count >= MAX_PARENTS
+
+  # The login's link for the child that can still be used, or nil.
+  def self.open_for(user, child, now:)
+    ParentInvite.where(learner: child, invited_by: user, used_at: nil).where("expires_at > ?", now).order(:created_at).last
+  end
+
+  # The link to send: the one still open, or a new one. The login is one of the child's parents
+  # (the caller has checked that the child is theirs).
+  def self.create(user, child, now:)
+    child.with_lock do
+      GuardianLink.find_or_create_by!(parent: user, learner: child)
+      refuse("parent_limit", Copy.parent_limit(child.name)) if full?(child)
+
+      open_for(user, child, now: now) || ParentInvite.create!(learner: child, invited_by: user, expires_at: now + DAYS.days)
+    end
+  end
+
+  # What the link's page shows this login (nil when signed out):
+  #   :already  they are a parent of the child
+  #   :used     the link has been used
+  #   :expired  its 7 days are over
+  #   :own      it is the link they sent
+  #   :full     the child has 4 parents
+  #   :open     they can join
+  def self.state(invite, user, now:)
+    own = user && invite.invited_by_id == user.id
+    return :already if user && !own && GuardianLink.exists?(parent_id: user.id, learner_id: invite.learner_id)
+    return :used if invite.used_at
+    return :expired if invite.expires_at <= now
+    return :own if own
+    return :full if full?(invite.learner)
+
+    :open
+  end
+
+  # The login joins as a parent of the link's child, and the parent who sent it is told
+  # (parent_joined). Someone who is a parent already changes nothing. Returns the child.
+  def self.accept(invite, user, now:)
+    child = invite.learner
+    child.with_lock do
+      invite.reload
+      found = state(invite, user, now: now)
+      next child if found == :already
+
+      refuse("parent_link_closed", closed_line(invite, found)) unless found == :open
+      GuardianLink.create!(parent: user, learner: child, invited_by: invite.invited_by)
+      invite.update!(used_at: now, used_by: user)
+      user.update!(roles: user.roles | [ "parent" ])
+      Notify.record(user: invite.invited_by, kind: "parent_joined", data: { learner_name: child.name, parent_name: user.name })
+      child
+    end
+  end
+
+  # Why a link can't be used, as its page and a refusal say it.
+  def self.closed_line(invite, state)
+    sender = Copy.first_name(invite.invited_by.name)
+    case state
+    when :used then "This link has already been used. Ask #{sender} for a new one."
+    when :expired then "This link ended on #{Copy.day(invite.expires_at)}. Ask #{sender} for a new one."
+    when :own then "This is your own link. Send it to the other parent: it works once, until #{Copy.day(invite.expires_at)}."
+    when :full then Copy.parent_limit(invite.learner.name)
+    end
+  end
+
+  # The parents of the child the login can remove: the ones who joined through the login's links.
+  def self.removable_by(user, child)
+    child.guardian_links.where(invited_by_id: user.id).where.not(parent_id: user.id).includes(:parent).order(:created_at, :id).map(&:parent)
+  end
+
+  # The login removes a parent who joined through their link. The lessons that parent booked stay
+  # theirs. They are told (parent_removed). Returns the parent removed.
+  def self.remove(user, child, parent_id)
+    link = child.guardian_links.where(invited_by_id: user.id).where.not(parent_id: user.id).find_by(parent_id: parent_id.to_s)
+    refuse("parent_remove", Copy.refusal("parent_remove")) unless link
+
+    parent = link.parent
+    link.destroy!
+    Notify.record(user: parent, kind: "parent_removed", data: { learner_name: child.name, parent_name: user.name })
+    parent
+  end
+
+  def self.refuse(code, message)
+    raise Requests::Refused.new(code, message)
+  end
+  private_class_method :refuse
+end

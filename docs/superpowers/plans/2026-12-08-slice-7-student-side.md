@@ -112,9 +112,12 @@ requests:
   new child joining a group class (`GroupClasses::Join`).
 - 4b, the coach sees the age: "9 this year" beside a child's name in the coach's app (the lesson
   card, a request, the student picker), from the API.
-- 4c, a second parent: "Add another parent" makes a link that works once and for 7 days; the
-  parent who opens it signs in and is linked. A parent sees every lesson of their children and can
-  cancel or move any of them; the parent who booked pays.
+- 4c, the second parent's link: "Add another parent" makes a link that works once and for 7 days
+  (`ParentInvite`, `ParentLinks`, `Student::ParentLinkPage`, `Web::ParentLinksController`,
+  `/parent/:code`); the parent who opens it signs in and is linked. Up to 4 parents; the parent who
+  sent the link can remove the one who joined through it.
+- 4d, what the second parent sees and does: a parent sees every lesson of their children and can
+  cancel or move any of them; the parent who booked pays, and is told.
 
 ## Progress
 
@@ -127,3 +130,4 @@ requests:
 - 9 Dec 2026: 2d and 3a merged (pull requests 114 and 119). 3b built: `Requests::Book` holds the card for a lesson within 6 days (`Payments::PlaceHold`), `CardHoldsJob` keeps a waiting booking's hold, `Payments::Approval` knows a booking, `Requests::TakeBack`, `Student::WeeklyRequestPage`. Piece 3 is complete with it; piece 4 (parents and children) is next.
 - 9 Dec 2026: 3b merged (pull request 121). Piece 4's questions answered; 4a (children and the birth year) begun.
 - 9 Dec 2026: 4a merged (pull request 131). 4b built: `learner_age` on the coach's lesson card, the student picker and a class's students (`Copy.learner_age`); the coach's app shows it on a request, a lesson's screen, the picker and a class. Left: 4c (a second parent).
+- 9 Dec 2026: 4b merged (pull request 135). Joshua answered 4c's two questions (the inviter removes; up to 4 parents). 4c split in two: 4c built, the "Add another parent" link (`ParentInvite`, `ParentLinks`, `guardian_links.invited_by_id`, notification kinds `parent_joined` and `parent_removed`). Left: 4d, the second parent sees and changes the child's lessons.

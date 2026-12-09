@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_123000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -384,6 +384,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
     t.uuid "learner_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "invited_by_id"
+    t.index ["invited_by_id"], name: "index_guardian_links_on_invited_by_id"
     t.index ["learner_id"], name: "index_guardian_links_on_learner_id"
     t.index ["parent_id", "learner_id"], name: "index_guardian_links_on_parent_id_and_learner_id", unique: true
     t.index ["parent_id"], name: "index_guardian_links_on_parent_id"
@@ -566,6 +568,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
     t.datetime "updated_at", null: false
     t.index ["coach_profile_id"], name: "index_packages_on_coach_profile_id"
     t.index ["sport_id"], name: "index_packages_on_sport_id"
+  end
+
+  create_table "parent_invites", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "code", null: false
+    t.uuid "learner_id", null: false
+    t.uuid "invited_by_id", null: false
+    t.uuid "used_by_id"
+    t.datetime "expires_at", null: false
+    t.datetime "used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code"], name: "index_parent_invites_on_code", unique: true
+    t.index ["invited_by_id"], name: "index_parent_invites_on_invited_by_id"
+    t.index ["learner_id"], name: "index_parent_invites_on_learner_id"
+    t.index ["used_by_id"], name: "index_parent_invites_on_used_by_id"
   end
 
   create_table "payment_cards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -946,6 +963,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
   add_foreign_key "group_classes", "places"
   add_foreign_key "group_classes", "sports"
   add_foreign_key "guardian_links", "learners"
+  add_foreign_key "guardian_links", "users", column: "invited_by_id", on_delete: :nullify
   add_foreign_key "guardian_links", "users", column: "parent_id"
   add_foreign_key "invited_students", "coach_profiles"
   add_foreign_key "learners", "users"
@@ -967,6 +985,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
   add_foreign_key "notifications", "recurring_series"
   add_foreign_key "notifications", "users"
   add_foreign_key "package_links", "coach_profiles"
+  add_foreign_key "parent_invites", "learners", on_delete: :cascade
+  add_foreign_key "parent_invites", "users", column: "invited_by_id", on_delete: :cascade
+  add_foreign_key "parent_invites", "users", column: "used_by_id", on_delete: :nullify
   add_foreign_key "package_links", "learners"
   add_foreign_key "package_links", "packages"
   add_foreign_key "package_links", "users", column: "claimed_by_id"
