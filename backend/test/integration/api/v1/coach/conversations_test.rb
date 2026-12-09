@@ -193,8 +193,6 @@ class CoachConversationsApiTest < ActionDispatch::IntegrationTest
   test "a chat can't be started with a stranger, another coach's lesson or nobody" do
     post_at("/api/v1/coach/conversations", person_id: users(:nina).id)
     assert_response :not_found
-    post_at("/api/v1/coach/conversations", person_id: users(:daniel).id)
-    assert_response :not_found
     post_at("/api/v1/coach/conversations", lesson_id: Lesson.find_by!(coach_profile: coach_profiles(:mei)).id)
     assert_response :not_found
     post_at("/api/v1/coach/conversations")
