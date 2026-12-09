@@ -16,9 +16,31 @@ module Coach
     end
 
     test "the answer names the lesson's date and who is told" do
-      assert_equal({ date: "2027-01-18", line: "Ravi Nair's Mon 18 Jan lesson is skipped. Ravi Nair is told and can pick another time for that week." },
+      assert_equal({ date: "2027-01-18", dates: [ "2027-01-18" ], line: "Ravi Nair's Mon 18 Jan lesson is skipped. Ravi Nair is told and can pick another time for that week." },
                    skip(ravi, "2027-01-18"))
       assert_equal "Chloe's Sat 19 Dec lesson is skipped. Lisa Moh is told and can pick another time for that week.", skip(chloe, "2026-12-19")[:line]
+    end
+
+    test "several weeks at once: each is skipped, the payer is told of each, and one line names them all" do
+      result = nil
+      assert_difference(-> { Notification.where(kind: "week_skipped").count }, 3) do
+        result = SeriesWeekSkip.new(coach, ravi, dates: %w[2027-01-25 2027-01-18 2027-02-01 2027-01-18], now: now).call
+      end
+      assert_equal %w[2027-01-18 2027-01-25 2027-02-01], result[:dates]
+      assert_equal "Ravi Nair's Mon 18 Jan, Mon 25 Jan and Mon 1 Feb lessons are skipped. " \
+                   "Ravi Nair is told and can pick another time for each of those weeks.", result[:line]
+      assert_equal 3, SeriesWeek.where(recurring_series: ravi, status: "skipped", reason: "coach").count
+    end
+
+    test "several weeks: one that can't be skipped refuses them all, and nothing changes" do
+      skip(ravi, "2027-01-25")
+      assert_no_difference(%w[SeriesWeek.count Notification.count]) do
+        error = assert_raises(::Requests::Refused) { SeriesWeekSkip.new(coach, ravi, dates: %w[2027-01-18 2027-01-25], now: now).call }
+        assert_equal "not_skippable", error.code
+        error = assert_raises(::Requests::Refused) { SeriesWeekSkip.new(coach, ravi, dates: %w[2027-01-18 2027-01-19], now: now).call }
+        assert_equal "invalid_date", error.code
+      end
+      assert_equal "invalid_date", assert_raises(::Requests::Refused) { SeriesWeekSkip.new(coach, ravi, dates: [], now: now).call }.code
     end
 
     test "a week shifted by a period is named by the date it now falls on" do
