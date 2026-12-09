@@ -113,7 +113,9 @@ void main() {
       'Your students',
       'Top by earnings in December',
     ]) {
-      expect(find.text(s), findsOneWidget, reason: s);
+      // Marcus is today's lesson and 5th on the leaderboard.
+      final count = s == 'Marcus Tan' ? 2 : 1;
+      expect(find.text(s), findsNWidgets(count), reason: s);
     }
     expect(
       find.text('Wallet'),
