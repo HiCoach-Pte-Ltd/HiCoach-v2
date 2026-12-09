@@ -251,11 +251,13 @@
       "all_later"
     ]
   },
+  "learner": { "id": "7b2da536-c80b-5001-84a6-4629d8a85abd", "name": "Chloe" },
   "actions": [
     "reschedule",
     "message",
     "report_weather",
     "cancel",
-    "skip_week"
+    "skip_week",
+    "student_holiday"
   ]
 }

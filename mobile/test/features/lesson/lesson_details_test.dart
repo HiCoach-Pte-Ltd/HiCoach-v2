@@ -53,7 +53,12 @@ void main() {
       LessonAction.reportWeather,
       LessonAction.cancel,
       LessonAction.skipWeek,
+      LessonAction.studentHoliday,
     ]);
+    expect(d.learner, (
+      id: '7b2da536-c80b-5001-84a6-4629d8a85abd',
+      name: 'Chloe',
+    ));
   });
 
   test("James Wong's late cancellation: cancellation and waiver", () {

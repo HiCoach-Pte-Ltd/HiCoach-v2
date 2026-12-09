@@ -51,11 +51,15 @@ TestApp holidayApp({
           : jsonReply(200, example('coach_holiday_preview')),
     ('POST', '/api/v1/coach/holidays') =>
       setReply != null ? setReply(o) : jsonReply(201, doneBody()),
+    ('GET', '/api/v1/coach/students') => jsonReply(200, {'students': []}),
+    ('GET', '/api/v1/coach/student_holidays') => jsonReply(200, {
+      'holidays': [],
+    }),
     _ => errorReply(404, 'not_found'),
   },
 );
 
-/// Opens Schedule, Week view, and "Set a holiday".
+/// Opens Schedule, Week view, "Set a holiday" and, for who is away, "Me".
 Future<TestApp> openDates(
   WidgetTester t, {
   Map<String, dynamic>? schedule,
@@ -72,6 +76,8 @@ Future<TestApp> openDates(
   await t.pumpAndSettle();
   await t.ensureVisible(find.text('Set a holiday'));
   await t.tap(find.text('Set a holiday'));
+  await t.pumpAndSettle();
+  await t.tap(find.text('Me'));
   await t.pumpAndSettle();
   return app;
 }
