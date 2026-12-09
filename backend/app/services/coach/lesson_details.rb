@@ -168,6 +168,8 @@ module Coach
 
       { reason: c.reason,
         note: c.note,
+        detail: c.detail,
+        detail_label: Copy.cancel_detail(c.reason, c.detail),
         cancelled_at: iso(c.cancelled_at),
         cancelled_by: cancelled_by(c),
         inside_window: c.inside_window,

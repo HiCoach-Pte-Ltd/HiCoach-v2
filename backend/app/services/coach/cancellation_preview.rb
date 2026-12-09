@@ -12,7 +12,7 @@ module Coach
     end
 
     # {reason:, scope:, lessons_count:, note_needed:, outcome: [String]}. reason is nil for a lesson link
-    # being withdrawn; note_needed says the coach must type a reason (Other).
+    # being withdrawn; note_needed is always false: since 9 Dec 2026 no reason needs a typed note.
     def call
       Lessons::CancelByCoach.check!(@lesson, scope: @scope, now: @now)
       kind = Lessons::CancelByCoach.kind_for(@lesson, @reason, scope: @scope, now: @now)
@@ -22,7 +22,7 @@ module Coach
       end
 
       { reason: (@reason unless Lessons::CancelByCoach.withdraw?(@lesson)), scope: @scope, lessons_count: lessons.size,
-        note_needed: kind == "coach_other", outcome: outcome(cancellations) }
+        note_needed: false, outcome: outcome(cancellations) }
     end
 
     private

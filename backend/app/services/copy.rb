@@ -411,6 +411,17 @@ module Copy
     full_names.uniq.to_h { [ _1, shared.include?(first_name(_1)) ? _1 : first_name(_1) ] }
   end
 
+  # A coach's cancellation's detail (Cancellation::DETAILS), in the words of the cancel sheet: for
+  # reason student (the student asked) the student's side, for coach the coach's own. nil without one.
+  CANCEL_DETAILS = {
+    "student" => { "cant_make_it" => "Can't make it anymore", "family_emergency" => "Family emergency", "unwell" => "Feeling unwell" },
+    "coach" => { "unwell" => "Sick", "family_emergency" => "Family emergency", "cant_make_it" => "No longer able to make it" }
+  }.freeze
+
+  def self.cancel_detail(reason, detail)
+    CANCEL_DETAILS.dig(reason.to_s, detail.to_s)
+  end
+
   def self.first_name(name)
     name.to_s.split.first
   end

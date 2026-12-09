@@ -225,7 +225,7 @@ void main() {
     FontWeight? weight(String label) =>
         t.widget<Text>(find.text(label)).style?.fontWeight;
     expect(weight('Weather'), FontWeight.w600);
-    expect(weight('Other'), FontWeight.w400);
+    expect(weight("I'm not able to make it"), FontWeight.w400);
     final q = app
         .requestsTo(
           'GET',

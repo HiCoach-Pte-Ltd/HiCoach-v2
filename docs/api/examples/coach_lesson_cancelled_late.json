@@ -42,6 +42,8 @@
   "cancellation": {
     "reason": "student",
     "note": null,
+    "detail": null,
+    "detail_label": null,
     "cancelled_at": "2026-12-12T08:30:00+08:00",
     "cancelled_by": "student",
     "inside_window": true,
