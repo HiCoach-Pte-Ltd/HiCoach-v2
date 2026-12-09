@@ -752,7 +752,7 @@ class _StudentsCard extends StatelessWidget {
                 children: [
                   ExcludeSemantics(
                     child: Icon(
-                      Icons.emoji_events_outlined,
+                      Symbols.emoji_events_rounded,
                       size: 18,
                       color: c.emerald700,
                     ),
