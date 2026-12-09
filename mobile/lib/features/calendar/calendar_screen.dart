@@ -5,8 +5,9 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/widgets/eyebrow.dart';
 import '../../core/widgets/list_row.dart';
+import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/section_label.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'calendar_controller.dart';
 import 'calendar_models.dart';
@@ -191,7 +192,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
         const SizedBox(height: HiCoachShape.space24),
       ] else ...[
-        const HcEyebrow('Calendars that block lesson times'),
+        const HcSectionLabel('Calendars that block lesson times'),
         const SizedBox(height: HiCoachShape.space8),
         HcList(
           children: [
