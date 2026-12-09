@@ -200,8 +200,7 @@ void main() {
     final example0 = example('coach_weather_options')
       ..['stop_times'] = <Object>[]
       ..['before_start'] = {
-        'line':
-            "The lesson hasn't started. If weather stops it before then, cancel it for weather.",
+        'line': "The lesson hasn't started. If weather stops it before then, cancel it for weather.",
         'button': 'Cancel for weather',
       };
     final app = await openWeatherSheet(
