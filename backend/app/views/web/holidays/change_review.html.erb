@@ -1,0 +1,42 @@
+<% content_for :title, "#{@review.button} · HiCoach" %>
+
+<p class="web-back"><a href="<%= Student::HolidaysPage::PATH %>">Holidays</a></p>
+<section class="web-card">
+  <h1 class="web-title"><%= @review.title %></h1>
+  <% @review.intro_lines.each do |line| %>
+    <p class="web-intro"><%= line %></p>
+  <% end %>
+  <% if @review.warning %>
+    <p class="web-error" role="alert"><%= @review.warning %></p>
+  <% end %>
+  <% if @review.nothing_line %>
+    <p class="web-intro"><%= @review.nothing_line %></p>
+  <% end %>
+  <% if @review.lines.any? %>
+    <ul class="web-cancel-lines">
+      <% @review.lines.each do |line| %>
+        <li>
+          <p class="web-cancel-when"><%= line.title %></p>
+          <p class="web-cancel-cost <%= "web-cancel-cost-charged" if line.charged %>"><%= line.detail %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <% @review.resume_lines.each do |line| %>
+    <p class="web-intro"><%= line %></p>
+  <% end %>
+  <% @review.rejoins.each do |rejoin| %>
+    <p class="web-hint"><%= rejoin.line %> <a href="<%= rejoin.path %>">Open the class</a></p>
+  <% end %>
+  <% if @review.told_line %>
+    <p class="web-hint"><%= @review.told_line %></p>
+  <% end %>
+  <%= form_with url: @path, method: :post, class: "web-form" do %>
+    <% if @review.starts_on %>
+      <%= hidden_field_tag :starts_on, @review.starts_on, id: nil %>
+      <%= hidden_field_tag :ends_on, @review.ends_on, id: nil %>
+    <% end %>
+    <button type="submit" class="web-button"><%= @review.button %></button>
+  <% end %>
+  <a class="web-keep" href="<%= Student::HolidaysPage::PATH %>"><%= @review.keep_label %></a>
+</section>

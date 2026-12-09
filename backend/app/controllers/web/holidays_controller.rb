@@ -9,6 +9,7 @@ module Web
 
     before_action -> { ask_for_number(PATH) }
     before_action -> { redirect_to(PATH) unless current_user }, except: :index
+    before_action :find_holiday, only: %i[remove_review remove change_review change]
 
     # GET /account/holidays
     def index
@@ -36,7 +37,45 @@ module Web
       back_with(e)
     end
 
+    # GET /account/holidays/:id/remove: asks first, and says which lessons come back.
+    def remove_review = review_change(nil)
+
+    # POST /account/holidays/:id/remove
+    def remove = make_change(nil)
+
+    # GET /account/holidays/:id/change {starts_on, ends_on}: asks first.
+    def change_review = review_change([ date(:starts_on), date(:ends_on) ])
+
+    # POST /account/holidays/:id/change {starts_on, ends_on}
+    def change = make_change([ date(:starts_on), date(:ends_on) ])
+
     private
+
+    # A holiday the login set for itself or a child; anyone else's, and one a coach set, is "not found".
+    def find_holiday
+      @holiday = ::StudentHolidays.find(current_user, params[:id])
+      not_found unless @holiday
+    end
+
+    def review_change(dates)
+      now = Time.current
+      change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: now, dates: dates).preview
+      @review = ::Student::HolidayChangeReview.new(change, current_user, now: now)
+      @path = request.path
+      render :change_review
+    rescue Requests::Refused => e
+      flash[:holiday_error] = e.message
+      redirect_to PATH
+    end
+
+    def make_change(dates)
+      change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: dates).call
+      flash[:notice] = ::Student::HolidaysPage.changed_notice(change)
+      redirect_to PATH
+    rescue Requests::Refused => e
+      flash[:holiday_error] = e.message
+      redirect_to PATH
+    end
 
     # Who is away: the people ticked; with one person to choose from, that person.
     def learners

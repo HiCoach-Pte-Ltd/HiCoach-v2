@@ -29,7 +29,7 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
   See `backend/CLAUDE.md`.
 - `website/` – the hicoach.app website (static, Firebase Hosting). See `website/README.md`.
 - `docs/` – `requirements.md` (product spec) and `brand.md` (colours, fonts, logo, components, copy rules).
-- `.claude/skills/` – the anti-slop design rules every screen and page is checked against (see "Design work").
+- `.claude/skills/` – the anti-slop design rules every screen and page is checked against (see "Design work"), and the development skills for building, reviewing and shipping changes (see "Development skills"). Sources are in `.claude/skills/README.md`.
 - `SETUP.md` – how the projects were generated and what a machine needs to run them.
 - `codemagic.yaml` – iOS and Android release builds on Codemagic, run from `mobile/` (setup steps are in its header).
 - `.github/workflows/` – automatic checks on every pull request (`backend.yml`, `mobile.yml`, `website.yml`); the Cloud Run deploy is still to be added. `.github/dependabot.yml` opens weekly library-update pull requests.
@@ -79,3 +79,29 @@ and test-only work does not.
 - Edit views, CSS and widgets in the source files, not with scripts that replace strings (R-33).
 - Never run the skill's installer (`npx antislop-ai`) or any script from its source repo. The
   copies here are text only.
+
+## Development skills (Joshua, 9 Dec 2026)
+
+Joshua asked for these skills to be used while building the app. They live in `.claude/skills/`;
+where they come from is in `.claude/skills/README.md`. The rules in this file win where a skill
+says otherwise: every change still comes with tests, `docs/requirements.md` gaps still go to
+Joshua, and pull requests are never merged by Claude.
+
+- Coding work (backend, mobile, website): follow `ponytail` at the full level: the smallest change
+  that fully solves the task, using what the repo already has. A deliberate limit gets a
+  `shortcut: <the limit>, <when to upgrade>` comment. End the reply with what was skipped and any risk.
+- While building, apply the `principle-*` skills where they fit: `principle-fix-root-causes` when
+  debugging, `principle-test-behavior-not-implementation` when writing tests,
+  `principle-boundary-discipline` for validation and API input, `principle-model-the-domain` for
+  stateful rules (lesson, booking, credit and payout states), and `principle-prove-it-works` before
+  calling anything done.
+- Before changing an unfamiliar area, use `how` (how it works) and `why` (why it was built that
+  way). For a risky change, money or credits above all, run `blast-radius` before opening the
+  pull request.
+- Before opening a pull request: `deslop` on the branch, `ponytail-review` on the diff, then
+  `make-pr-easy-to-review` for the description. Write pull request text, docs and hand-overs
+  through `unslop`.
+- On an open pull request: `fix-ci` for failing checks, `fix-merge-conflicts` for conflicts,
+  `get-pr-comments` for review comments. `verify-this` when a fix needs proof that it worked.
+- Only when Joshua asks: `ponytail-audit` (a whole folder or the repo), `ponytail-debt`,
+  `thermo-nuclear-review`, `bro`.

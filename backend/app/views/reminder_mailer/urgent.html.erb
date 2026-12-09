@@ -1,0 +1,13 @@
+<div style="max-width: 480px; margin: 0 auto; padding: 24px 20px; font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 16px; line-height: 24px; color: #0B1311;">
+  <p style="margin: 0 0 16px;">Hi <%= @name %>,</p>
+  <% @message.lines.each do |line| %>
+    <p style="margin: 0 0 16px;"><%= line %></p>
+  <% end %>
+  <p style="margin: 24px 0;">
+    <a href="<%= @message.url %>" style="display: inline-block; padding: 12px 20px; border-radius: 12px; background: #09C07A; color: #0B1311; font-weight: 700; text-decoration: none;"><%= @message.button %></a>
+  </p>
+  <p style="margin: 32px 0 0; padding-top: 16px; border-top: 1px solid #DDE6E1; font-size: 13px; line-height: 20px; color: #5D6B65;">
+    HiCoach only emails you when a lesson needs you.<br>
+    <a href="<%= @stop_url %>" style="color: #5D6B65;">I no longer want to receive reminders</a>
+  </p>
+</div>

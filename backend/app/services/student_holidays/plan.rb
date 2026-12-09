@@ -26,13 +26,15 @@ module StudentHolidays
 
     attr_reader :user, :learners, :starts_on, :ends_on
 
-    # learners: who is away, each one of StudentHolidays.people(user).
-    def initialize(user, learners:, starts_on:, ends_on:, now:)
+    # learners: who is away, each one of StudentHolidays.people(user). except: a holiday that may
+    # share these days (Change plans the days a change of dates adds to that holiday).
+    def initialize(user, learners:, starts_on:, ends_on:, now:, except: nil)
       @user = user
       @learners = learners
       @starts_on = starts_on
       @ends_on = ends_on
       @now = now
+      @except = except
     end
 
     def validate!
@@ -41,7 +43,7 @@ module StudentHolidays
       end
       refuse("holiday_nobody", Copy.refusal("holiday_nobody")) if @learners.empty?
 
-      taken = StudentHoliday.where(learner_id: learner_ids, coach_profile_id: nil)
+      taken = StudentHoliday.where(learner_id: learner_ids, coach_profile_id: nil).where.not(id: @except&.id)
                             .where("starts_on <= ? AND ends_on >= ?", @ends_on, @starts_on).includes(:learner).order(:starts_on).first
       return unless taken
 
