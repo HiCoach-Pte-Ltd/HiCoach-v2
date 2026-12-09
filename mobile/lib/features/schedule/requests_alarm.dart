@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,9 +17,11 @@ import 'schedule_models.dart';
 
 /// The alarm-style pop-up for everything waiting on the coach's answer
 /// (docs/requirements.md, "Notifications"): it covers the app whenever the
-/// coach has it open and something waits, and only goes away when they
-/// accept, decline or snooze. Snooze hides it for 30 minutes, on every
-/// device (the server keeps the time).
+/// coach has it open and something waits. It goes away when they answer
+/// everything, snooze or close it (the cross, a tap beside it, or Escape).
+/// Snooze hides it for 30 minutes, on every device (the server keeps the
+/// time). Closing hides it on this device until a new request arrives or the
+/// app comes back to the front.
 ///
 /// While the app is open it asks again every minute and whenever the app
 /// comes back to the front, so a request that arrives meanwhile brings the
@@ -62,7 +65,10 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _again();
+    if (state != AppLifecycleState.resumed) return;
+    // Opening the app again shows what still waits, even if it was closed.
+    ref.read(requestsAlarmClosedProvider.notifier).open();
+    _again();
   }
 
   @override
@@ -84,8 +90,12 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     if (on) {
       final requests = ref.watch(requestsProvider).value ?? const [];
       final snoozed = ref.watch(requestsSnoozeProvider);
+      final closed = ref.watch(requestsAlarmClosedProvider);
       final now = ref.watch(clockProvider)();
-      show = requests.isNotEmpty && (snoozed == null || !now.isBefore(snoozed));
+      show =
+          requests.isNotEmpty &&
+          (snoozed == null || !now.isBefore(snoozed)) &&
+          (closed == null || requests.any((r) => !closed.contains(r.id)));
     }
     return Stack(
       fit: StackFit.expand,
@@ -159,6 +169,15 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     if (mounted) setState(() => _snoozing = false);
   }
 
+  /// Hides the pop-up without answering, until a request not listed now
+  /// arrives or the app is opened again.
+  void _close() {
+    final requests = ref.read(requestsProvider).value ?? const [];
+    ref
+        .read(requestsAlarmClosedProvider.notifier)
+        .close(requests.map((r) => r.id));
+  }
+
   void _failed(ScaffoldMessengerState messenger, String message) {
     messenger
       ..hideCurrentSnackBar()
@@ -178,88 +197,120 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     // last answer closes the alarm.
     return Scaffold(
       backgroundColor: c.ink.withValues(alpha: 0.6),
-      body: Builder(
-        builder: (context) => SafeArea(
-          minimum: const EdgeInsets.all(HiCoachShape.space16),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Semantics(
-                scopesRoute: true,
-                namesRoute: true,
-                explicitChildNodes: true,
-                label: 'Requests waiting for your answer',
-                child: Material(
-                  key: const ValueKey('requests-alarm'),
-                  color: c.paper,
-                  borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-                  clipBehavior: Clip.antiAlias,
-                  child: Padding(
-                    padding: const EdgeInsets.all(HiCoachShape.space20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
+        child: Focus(
+          autofocus: true,
+          child: Stack(
+            children: [
+              // A tap on the dimmed app beside the pop-up closes it. Screen
+              // readers use the close button instead.
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: _close,
+                ),
+              ),
+              Builder(builder: (context) => _panel(context, title, requests)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _panel(
+    BuildContext context,
+    String title,
+    List<CoachRequest> requests,
+  ) {
+    final c = context.colors;
+    return SafeArea(
+      minimum: const EdgeInsets.all(HiCoachShape.space16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: 'Requests waiting for your answer',
+            child: Material(
+              key: const ValueKey('requests-alarm'),
+              color: c.paper,
+              borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(HiCoachShape.space20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: c.amberSoft,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.notifications_active_outlined,
-                                color: c.amberDeep,
-                              ),
-                            ),
-                            const SizedBox(width: HiCoachShape.space12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Semantics(
-                                    header: true,
-                                    child: Text(
-                                      title,
-                                      style: HiCoachText.title2.copyWith(
-                                        color: c.ink,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: HiCoachShape.space4),
-                                  Text(
-                                    'Accept or decline, or snooze for 30 '
-                                    'minutes.',
-                                    style: HiCoachText.label.copyWith(
-                                      color: c.grey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: HiCoachShape.space16),
-                        Flexible(
-                          child: SingleChildScrollView(
-                            child: RequestCardList(
-                              requests: requests,
-                              openLessons: false,
-                            ),
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: c.amberSoft,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.notifications_active_outlined,
+                            color: c.amberDeep,
                           ),
                         ),
-                        const SizedBox(height: HiCoachShape.space16),
-                        OutlinedButton.icon(
-                          key: const ValueKey('alarm-snooze'),
-                          onPressed: _snoozing ? null : () => _snooze(context),
-                          icon: const Icon(Icons.snooze, size: 18),
-                          label: const Text('Snooze for 30 minutes'),
+                        const SizedBox(width: HiCoachShape.space12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  title,
+                                  style: HiCoachText.title2.copyWith(
+                                    color: c.ink,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: HiCoachShape.space4),
+                              Text(
+                                'Accept or decline, or snooze for 30 '
+                                'minutes.',
+                                style: HiCoachText.label.copyWith(
+                                  color: c.grey,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('alarm-close'),
+                          onPressed: _close,
+                          tooltip: 'Close for now',
+                          icon: Icon(Icons.close, color: c.grey),
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: HiCoachShape.space16),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: RequestCardList(
+                          requests: requests,
+                          openLessons: false,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: HiCoachShape.space16),
+                    OutlinedButton.icon(
+                      key: const ValueKey('alarm-snooze'),
+                      onPressed: _snoozing ? null : () => _snooze(context),
+                      icon: const Icon(Icons.snooze, size: 18),
+                      label: const Text('Snooze for 30 minutes'),
+                    ),
+                  ],
                 ),
               ),
             ),

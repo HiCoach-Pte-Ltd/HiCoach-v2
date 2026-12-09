@@ -166,7 +166,7 @@ Every change to a confirmed lesson updates both the coach's and the student's Go
 1. Student finds a coach by location (Stated policy).
 2. Student picks one or more 1-hour slots. Times that clash with the coach's Google Calendar are blocked, and the booking page shows the student which slots don't clash with their own Google Calendar (Decided).
 3. A lesson can also be booked from chat (Decided), or created by the coach and sent as a payment link (Decided).
-4. The coach must accept or decline at least 1 hour before the lesson starts. There is no 24-hour expiry. Until the coach answers, the app keeps notifying them and shows an alarm-style pop-up that only goes away when they snooze, accept or decline (Decided).
+4. The coach must accept or decline at least 1 hour before the lesson starts. There is no 24-hour expiry. Until the coach answers, the app keeps notifying them and shows an alarm-style pop-up that goes away when they answer, snooze or close it (Decided; closing added by Joshua, 9 Dec 2026).
 5. On confirmation, the lesson is added to the coach's and the student's Google Calendar (Decided).
 6. The lesson takes place. There is no GPS or in-app check-in (Stated policy).
 7. Credits are reserved at booking; the card is checked at booking and any part credits don't cover is held 6 days before the lesson. If the hold fails, the lesson is cancelled immediately. The lesson counts as completed at its end time and is charged then (Decided; see Charging and credits).
@@ -203,7 +203,8 @@ Notifications (Decided): only at critical times.
   - Still to settle: the line "The student gets a push notification and email at once, then daily" under the move from v1 ("Add your card to keep your lesson") is not built, and a daily repeat is not part of this.
 - The alarm-style pop-up inside the app (Recommended details, 9 Dec 2026). Built for the coach app in the browser and on the phone while it is open:
   - It covers the whole app when the coach opens it and anything waits on their answer (a booking request, a weekly request, a student's reschedule request). It lists each one with Accept and Decline, under "3 requests are waiting for your answer".
-  - It goes away only when every request is answered or the coach taps "Snooze for 30 minutes". The snooze is kept on the server, so it holds on every device and after the page is loaded again. Snoozing hides new requests too until the 30 minutes are over.
+  - It goes away when every request is answered or the coach taps "Snooze for 30 minutes". The snooze is kept on the server, so it holds on every device and after the page is loaded again. Snoozing hides new requests too until the 30 minutes are over.
+  - The coach can also close it without answering (Decided, Joshua, 9 Dec 2026: "there needs to be a way to click out of this screen if I don't want to answer now"). How it closes, and when it comes back (Recommended): a cross at its top right, a tap on the dimmed app beside it, or Escape on a computer. Closing is kept on that device only and sends nothing to the server. The pop-up comes back when a request that wasn't in it arrives, or when the coach opens the app again (on the web, when its tab or window comes back to the front, or the page is loaded again). The requests still wait under the Schedule tab, and the reminders still come.
   - While the app is open it checks again every minute and whenever the coach comes back to it, so a request that arrives meanwhile brings the pop-up up without any push.
   - Not built yet: the alarm when the app is closed, the reminder schedule, push, the daily briefing and the settings screen. They need the phone app's builds.
 
