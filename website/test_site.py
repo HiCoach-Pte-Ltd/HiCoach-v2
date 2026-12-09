@@ -44,7 +44,7 @@ class SiteTest(unittest.TestCase):
             self.assertEqual(len(re.findall(r'<h1[ >]', html)), 1, name)
 
     def test_internal_links_resolve(self):
-        rewrites = ('/explore',)  # served by the Rails app through firebase.json rewrites
+        rewrites = ('/explore', '/home')  # served by the Rails app through firebase.json rewrites (/home: the student's sign-in and home)
         for name in PAGES:
             for href in re.findall(r'(?:href|src)="(/[^"#?]*)', read(name)):
                 if href.startswith(rewrites):
