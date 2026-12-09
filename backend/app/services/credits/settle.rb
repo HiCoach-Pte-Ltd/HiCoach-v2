@@ -1,0 +1,129 @@
+module Credits
+  # Makes a lesson's credit match what has happened to the lesson (spec, "Charging and credits",
+  # "What happens to the held amount" and "Lesson packages"). The one place credit is reserved,
+  # used, returned and added; it runs whenever a lesson, its cancellation or its weather report is
+  # saved, and can be run again at any time.
+  #
+  # - Booked (waiting for the coach, or confirmed): the lesson reserves its length from the payer's
+  #   credit with that coach for that sport, the batch that expires soonest first, as far as the
+  #   credit goes. Run again, it reserves credit added since (the lesson's end does this before the
+  #   card is charged), and gives back what a lesson made shorter no longer needs. A free lesson
+  #   reserves nothing. A lesson link reserves when the student confirms it.
+  # - Ended, or cancelled with a charge: what was reserved is used.
+  # - Cancelled free, or declined: what was reserved goes back to its batches, which keep the expiry
+  #   they always had. No new credit is given.
+  # - A weather cancellation gives the lesson's length as new credit, weather that stops a lesson
+  #   gives the time not played, and a waiver gives what the coach chose: each is its own batch,
+  #   lasting 52 weeks from the day it was added. Changing a waiver changes its batch, never below
+  #   what lessons have already taken from it.
+  #
+  # lessons.reserved_credit_minutes is kept equal to what the lesson's uses take. A lesson with a
+  # number there and no uses had it written straight on (sample data and tests from before credit
+  # was recorded): it is left as it is.
+  class Settle
+    def initialize(lesson, now:)
+      @lesson = lesson
+      @now = now
+    end
+
+    def call
+      return if @lesson.payer_id.nil?
+
+      CreditBatch.transaction do
+        case state
+        when :booked then reserve
+        when :used then uses.select(&:reserved?).each { _1.update!(status: "used") }
+        when :back then uses.select(&:reserved?).each { _1.update!(status: "returned") }
+        end
+        give_back
+      end
+    end
+
+    private
+
+    def state
+      case @lesson.status
+      when "confirmed", "waiting_for_coach" then :booked
+      when "completed" then :used
+      when "declined" then :back
+      when "cancelled" then cancellation&.charged? ? :used : :back
+      end
+    end
+
+    # Read afresh: the lesson in hand may have been loaded before they were written.
+    def cancellation = @cancellation ||= Cancellation.find_by(lesson_id: @lesson.id)
+    def weather_report = @weather_report ||= WeatherReport.find_by(lesson_id: @lesson.id)
+    def uses = @uses ||= CreditUse.where(lesson_id: @lesson.id).includes(:credit_batch).to_a
+
+    def reserve
+      return if uses.empty? && @lesson.reserved_credit_minutes.positive?
+
+      # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
+      uses.select(&:returned?).each(&:destroy!)
+      uses.reject!(&:destroyed?)
+      wanted = Cancellations::Rules.free?(@lesson) ? 0 : @lesson.duration_minutes
+      held = uses.sum(&:minutes)
+      held -= let_go(held - wanted) if held > wanted
+      held += take(wanted - held) if held < wanted
+      @lesson.update_columns(reserved_credit_minutes: held) if @lesson.reserved_credit_minutes != held
+    end
+
+    # Takes up to `minutes` from the payer's batches, soonest expiry first. The batches are locked,
+    # so two lessons booked at once can't both take the same credit. Credit given back for this
+    # very lesson is for another one: weather that stops a lesson is still charged in full. Returns
+    # the minutes taken.
+    def take(minutes)
+      taken = 0
+      batches = CreditBatch.of(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id)
+                           .bookable(Credits.today(@now)).lock.to_a
+      batches.reject { _1.lesson_id == @lesson.id }.each do |batch|
+        part = [ batch.left_minutes, minutes - taken ].min
+        next unless part.positive?
+
+        use = uses.find { _1.credit_batch_id == batch.id }
+        if use then use.update!(minutes: use.minutes + part)
+        else uses << CreditUse.create!(credit_batch: batch, lesson: @lesson, minutes: part, status: "reserved")
+        end
+        taken += part
+        break if taken == minutes
+      end
+      taken
+    end
+
+    # Gives `minutes` back, to the batch that expires last first. Returns the minutes given back.
+    def let_go(minutes)
+      back = 0
+      uses.sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at ] }.reverse_each do |use|
+        part = [ use.minutes, minutes - back ].min
+        part == use.minutes ? use.destroy! : use.update!(minutes: use.minutes - part)
+        back += part
+        break if back == minutes
+      end
+      uses.reject!(&:destroyed?)
+      back
+    end
+
+    # The credit the lesson's cancellation or weather report gives the payer: one batch for what the
+    # rules give, one for what the coach waived.
+    def give_back
+      given = [ cancellation, weather_report ].compact
+      grant("weather", given.sum(&:rules_credit_back_minutes), given.filter_map { _1.try(:cancelled_at) || _1.try(:reported_at) }.min)
+      grant("waiver", given.sum { _1.waived_minutes.to_i }, given.filter_map(&:waived_at).min)
+    end
+
+    def grant(source, minutes, added_at)
+      batch = CreditBatch.find_by(lesson_id: @lesson.id, source: source)
+      if batch
+        minutes = [ minutes, batch.taken_minutes ].max
+        if minutes.zero? then batch.destroy!
+        elsif batch.minutes != minutes then batch.update!(minutes: minutes)
+        end
+      elsif minutes.positive?
+        added_at ||= @now
+        CreditBatch.create!(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id,
+                            lesson: @lesson, source: source, minutes: minutes, added_at: added_at,
+                            expires_on: Credits.given_back_expires_on(added_at))
+      end
+    end
+  end
+end

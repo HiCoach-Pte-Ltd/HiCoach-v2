@@ -14,7 +14,9 @@
 #   never set up to pay by card: it was booked before payments were turned on.
 # - Holds left on lessons that are cancelled or declined and not charged for it are released
 #   (Payments::ReleaseHold), and so is a hold left by a lesson link's confirmation that didn't go
-#   through, or a payment still waiting on a lesson that has ended.
+#   through, or a payment still waiting on a lesson that has ended. A booking waiting for the coach
+#   keeps the hold placed when it was asked for (Requests::Book), until it is answered, lapses or
+#   is taken back.
 #
 # When Airwallex can't be reached, a release is left for the next run.
 class CardHoldsJob < ApplicationJob
@@ -108,8 +110,10 @@ class CardHoldsJob < ApplicationJob
     # A lesson that ended with its payment still waiting (CardChargesJob charges what is held).
     when "declined" then true
     # Not at once: the student may be approving a late payment with their bank (Payments::Approval).
-    when "completed" then !payment.held? && payment.updated_at < now - LEFT_BEHIND_AFTER
-    when "waiting_for_student", "waiting_for_coach" then payment.updated_at < now - LEFT_BEHIND_AFTER
+    # A hold on a lesson that credit paid for in the end has nothing to charge and is let go.
+    when "completed"
+      payment.held? ? Lessons::Payment.new(lesson, now: now).card_cents.zero? : payment.updated_at < now - LEFT_BEHIND_AFTER
+    when "waiting_for_student" then payment.updated_at < now - LEFT_BEHIND_AFTER
     else false
     end
   end

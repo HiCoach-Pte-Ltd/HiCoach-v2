@@ -22,6 +22,9 @@ class Lesson < ApplicationRecord
   has_one :unpaid_charge, dependent: :destroy
   has_one :penalty_point, dependent: :destroy
   has_one :weather_report, dependent: :destroy
+  # The credit the lesson takes, and the credit given back for it (Credits::Settle).
+  has_many :credit_uses, dependent: :destroy
+  has_many :credit_batches, dependent: :nullify
   # A series week keeps its record, and a notification its text, if the lesson goes.
   has_many :series_weeks, dependent: :nullify
   has_many :notifications, dependent: :nullify
@@ -34,10 +37,15 @@ class Lesson < ApplicationRecord
   validates :rate_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
   # Credit reserved for the lesson, in minutes (60 = 1 credit); the card pays the rest of the price.
+  # Credits::Settle keeps it equal to what the lesson's uses take from the payer's credit.
   validates :reserved_credit_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   # A series lesson knows which week of its series it is (the week's usual start).
   validates :series_usual_starts_at, presence: true, if: :recurring_series_id?
   validate :ends_after_start
+
+  # A lesson that is booked, moved, finished, cancelled or declined takes, keeps or gives back its
+  # credit (Credits::Settle).
+  after_save :settle_credit, if: -> { saved_change_to_status? || saved_change_to_starts_at? || saved_change_to_ends_at? }
 
   scope :upcoming, -> { where(status: OPEN_STATUSES).where("starts_at > ?", Time.current) }
   scope :completed, -> { where(status: "completed") }
@@ -89,6 +97,8 @@ class Lesson < ApplicationRecord
   end
 
   private
+
+  def settle_credit = Credits::Settle.new(self, now: Time.current).call
 
   def ends_after_start
     return if starts_at.blank? || ends_at.blank?

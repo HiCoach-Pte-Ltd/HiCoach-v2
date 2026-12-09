@@ -8,8 +8,9 @@ module Student
 
     # One line of a list: what it is, when, a line under it (or nil) and the page it opens (or nil).
     Item = Data.define(:title, :when_line, :detail, :path)
-    # One of the student's coaches: where to book and to message them.
-    CoachCard = Data.define(:name, :first_name, :photo_url, :booking_path, :chat_path)
+    # One of the student's coaches: where to book and to message them, and the credit the student
+    # has with them, a line for each sport ("3 h of tennis credit, expires 1 Oct").
+    CoachCard = Data.define(:name, :first_name, :photo_url, :booking_path, :chat_path, :credit_lines)
 
     def initialize(user, now:)
       @user = user
@@ -38,7 +39,7 @@ module Student
       @coaches ||= coach_profiles.map do |coach|
         name = coach.user.name
         CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-                      booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}")
+                      booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: credit_lines(coach))
       end
     end
 
@@ -138,13 +139,14 @@ module Student
     end
 
     # A weekly request made on the coach's booking page has no lesson until the coach accepts, so
-    # its line opens no page.
+    # its line opens the request's own page (WeeklyRequestPage).
     def weekly_request_rows(except:)
       RecurringSeries.where(payer_id: @user.id, status: "waiting_for_coach").where.not(id: except)
                      .includes(:sport, :learner, coach_profile: :user).map do |series|
         first = series.first_starts_at
         [ first, Item.new(title: lesson_title(series), when_line: series_or_day(series, first),
-                          detail: "#{coach_first_name(series.coach_profile)} hasn't confirmed yet.", path: nil) ]
+                          detail: "#{coach_first_name(series.coach_profile)} hasn't confirmed yet.",
+                          path: "/home/requests/#{series.id}") ]
       end
     end
 
@@ -174,6 +176,15 @@ module Student
       when "all_later" then "#{line}, and every later lesson with it"
       when "until" then "#{line}, and the lessons up to #{Copy.day(request.until_on)} with it"
       else line
+      end
+    end
+
+    # The login's credit with a coach: a line for each sport they have some in.
+    def credit_lines(coach)
+      sports = Sport.where(id: CreditBatch.where(payer_id: @user.id, coach_profile_id: coach.id).select(:sport_id)).order(:name)
+      sports.filter_map do |sport|
+        balance = Credits.balance(payer_id: @user.id, coach_profile_id: coach.id, sport_id: sport.id, now: @now)
+        Credits.line(balance, sport_name: sport.name, now: @now)
       end
     end
 

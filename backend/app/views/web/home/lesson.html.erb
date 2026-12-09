@@ -29,6 +29,11 @@
     <a class="web-button" href="<%= @approve_path %>">Approve the payment</a>
   <% end %>
 
+  <% if @page.approve_booking_line %>
+    <p class="web-error" role="alert"><%= @page.approve_booking_line %></p>
+    <a class="web-button" href="<%= @approve_path %>">Approve the payment</a>
+  <% end %>
+
   <% if (card = @page.request_card) %>
     <div class="web-request">
       <p class="web-request-title"><%= card.title %></p>
@@ -90,6 +95,11 @@
         <a class="web-danger-link" href="<%= @page.cancel_path %>">Cancel lesson</a>
       <% end %>
     </p>
+  <% end %>
+  <% if @page.take_back_path %>
+    <%= form_with url: @page.take_back_path, method: :post, class: "web-form" do %>
+      <button type="submit" class="web-button web-button-secondary">Take back request</button>
+    <% end %>
   <% end %>
   <% if @page.no_moves_line %>
     <p class="web-hint"><%= @page.no_moves_line %></p>

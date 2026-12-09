@@ -22,6 +22,9 @@ class WeatherReport < ApplicationRecord
 
   include Waivable
 
+  # The time not played and a waiver add credit to what the payer has (Credits::Settle).
+  after_save { Credits::Settle.new(lesson, now: Time.current).call }
+
   # The credit the rules give back before any waiver (Waivable): the time not played. A free lesson
   # gives nothing back (spec, 7 Dec 2026).
   def rules_credit_back_minutes

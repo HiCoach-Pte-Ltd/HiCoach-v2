@@ -42,8 +42,8 @@ module Student
     def intro
       case @lesson.status
       when "waiting_for_coach"
-        "#{coach_first_name} hasn't confirmed yet. If someone else is confirmed for this time first, " \
-        "you'll be told and can pick another time."
+        [ "#{coach_first_name} hasn't confirmed yet. If someone else is confirmed for this time first, " \
+          "you'll be told and can pick another time.", held_line ].compact.join(" ")
       when "declined" then "#{coach_first_name} couldn't take this time."
       when "cancelled" then cancelled_line
       end
@@ -82,6 +82,20 @@ module Student
       "/home/lessons/#{@lesson.id}/cancel" if Lessons::CancelByStudent.cancellable?(@lesson, now: @now)
     end
 
+    # Where "Take back request" posts, for a booking the coach hasn't answered; else nil.
+    def take_back_path
+      "/home/lessons/#{@lesson.id}/take_back" if Requests::TakeBack.open?(@lesson, @user)
+    end
+
+    # A booking whose hold the bank wants to approve with the person: the line above "Approve the
+    # payment", or nil.
+    def approve_booking_line
+      return unless @lesson.status == "waiting_for_coach" && @lesson.card_payments.any? { _1.status == "needs_action" }
+
+      "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when " \
+        "#{coach_first_name} accepts."
+    end
+
     # A lesson link still waiting for the student is confirmed on its own page.
     def link_path
       link = @lesson.lesson_link || @lesson.recurring_series&.lesson_link
@@ -118,10 +132,17 @@ module Student
         who = cancellation.cancelled_by_id == @user.id ? "You" : "#{coach_first_name}, because you asked,"
         charge = cancellation.charged? ? "It was a late cancellation, so the lesson is charged." : "Nothing is charged."
         "#{who} cancelled this lesson on #{on}. #{charge}"
+      when "request_withdrawn" then "You took this request back on #{on}. Nothing is charged."
       when "coach"
         [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",
           ("#{coach_first_name}'s reason: #{cancellation.note}" if cancellation.note.present?) ].compact.join(" ")
       end
+    end
+
+    # "S$80 is held on your card, not taken." while a booking's hold waits with it; else nil.
+    def held_line
+      payment = @lesson.card_payments.find(&:held?)
+      "#{Copy.money(payment.amount_cents)} is held on your card, not taken. It is let go if the lesson isn't booked." if payment
     end
 
     def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)

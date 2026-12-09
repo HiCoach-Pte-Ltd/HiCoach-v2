@@ -188,6 +188,9 @@ Rails.application.routes.draw do
     get "home/lessons/:id/move", to: "lesson_moves#show", as: :student_move_page
     post "home/lessons/:id/move", to: "lesson_moves#create"
     post "home/lessons/:id/requests/:request_id/take_back", to: "lesson_moves#take_back"
+    post "home/lessons/:id/take_back", to: "home#take_back"
+    get "home/requests/:id", to: "home#weekly_request", as: :student_weekly_request_page
+    post "home/requests/:id/take_back", to: "home#take_back_weekly"
     # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page
     post "account/card/setup", to: "cards#setup"

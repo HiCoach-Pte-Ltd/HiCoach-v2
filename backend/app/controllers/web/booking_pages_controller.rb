@@ -21,6 +21,11 @@ module Web
                                                           repeat: params[:repeat], learner_id: params[:learner_id],
                                                           location_name: params[:location_name], court_booker: params[:court_booker],
                                                           note: params[:note]).call
+      # The bank wants to approve a hold with them: that page first, then the lesson's own page.
+      if result.approve
+        return redirect_to(payment_page_path(result.approve.id, return_to: "/home/lessons/#{result.approve.id}"))
+      end
+
       made = result.lessons + result.series
       flash[:notice] = ::Student::BookingPage.sent_notice(@coach, made, weekly: result.series.any?)
       redirect_to(result.lessons.one? ? "/home/lessons/#{result.lessons.first.id}" : "/home")

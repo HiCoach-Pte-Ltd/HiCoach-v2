@@ -9,9 +9,10 @@ module Payments
   # answers).
   class PlaceHold
     # A hold is due from 6 days before the lesson until it starts, when part of it is paid by card.
-    def self.due?(lesson, now)
+    # confirming: the login about to confirm a lesson link, whose credit pays first (Lessons::Payment).
+    def self.due?(lesson, now, confirming: nil)
       Payments.on? && lesson.starts_at > now && lesson.starts_at <= now + Lessons::Payment::HOLD_DAYS_BEFORE.days &&
-        Lessons::Payment.new(lesson, now: now).card_cents.positive?
+        Lessons::Payment.new(lesson, now: now, confirming: confirming).card_cents.positive?
     end
 
     # When a lesson must have its hold: 24 hours before it starts, or when the student's free
@@ -63,7 +64,7 @@ module Payments
       return nil unless card && @payer.airwallex_customer_id
 
       CardPayment.create!(lesson: @lesson, payer: @payer, payment_card: card, status: "starting",
-                          amount_cents: Lessons::Payment.new(@lesson, now: @now).card_cents)
+                          amount_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @payer).card_cents)
     rescue ActiveRecord::RecordNotUnique
       # Another call started it a moment ago.
       open_payment
