@@ -128,6 +128,8 @@ void main() {
     for (final key in _example(
       'coach_wallet',
     ).keys.where((key) => key != 'owed_line')) {
+      // The app doesn't read bank_account until its bank account screen.
+      if (key == 'bank_account') continue;
       final json = _example('coach_wallet')..remove(key);
       expect(() => Wallet.fromJson(json), throwsFormatException, reason: key);
     }

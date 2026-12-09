@@ -805,13 +805,27 @@ The Wallet tab (`Coach::Wallet`; spec, "Payouts and earnings"). Example (Sat 12 
 | `withdraw` | What withdrawing now would do: `amount_cents` (0 when there is nothing to take; the app then turns the button off), `withdraw_by` (the coming Saturday 11:59 pm Singapore time), `paid_on` (the Sunday after it) and a `line` |
 | `on_the_way` | `null`, or the withdrawals asked for and not paid yet as one amount: `amount_cents`, `paid_on`, `line` ("S$1,409.72 is to be paid on Sun 13 Dec.") |
 | `owed_line` | `null`, or what a disputed payment left the coach owing while `available_cents` is below zero: "You owe S$30 for a disputed payment. It comes off your next earnings, and you can withdraw again once it's cleared." |
-| `notice` | A line shown until coaches can add a bank account and payouts are sent: on the test site no money moves |
+| `notice` | `null` where payments are on. Where they are off (no Airwallex keys), a line saying that on the test site no money moves |
+| `bank_account` | `null` where payments are off. Otherwise where payouts go: `needed` and a `line`. With a bank account: `needed` false, "Paid to your DBS / POSB account ending 4321.". Without one: `needed` true, "Add your bank account to withdraw."; the app then sends the coach to the bank account screen instead of withdrawing |
 | `withdrawals` | The latest 20, newest first: `id`, `amount_cents`, `status` (`requested` or `paid`), `requested_at`, `paid_on`, `line` ("To be paid on Sun 13 Dec", "Paid on Sun 6 Dec"; a withdrawal a chargeback was recovered from adds ", less S$80 for a disputed payment") |
 | `earnings` | The latest 30, newest first: `id`, `amount_cents` (after the fee), `title` ("Lesson with Alex Tan", "Cancelled lesson, James Wong", "Package paid upfront", "Lesson with Alex Tan, from a package"; for a chargeback "Disputed payment, Sarah Koh" with an amount below zero, and "Disputed payment returned, Sarah Koh"), `earned_at`, and `available_on` while it is still pending (else `null`) |
 
 ### POST /api/v1/coach/withdrawals
 
-Withdraws everything available (`Coach::Withdraw`): no body, no minimum and no fee. The withdrawal is `requested`, to be paid on the Sunday after the coming Saturday midnight, and the earnings it covers are marked with it. Answers `201` with the wallet as it now is (the shape above). `409 nothing_to_withdraw` when `available_cents` is 0 or less.
+Withdraws everything available (`Coach::Withdraw`): no body, no minimum and no fee. The withdrawal is `requested`, to be paid on the Sunday after the coming Saturday midnight, and the earnings it covers are marked with it. Answers `201` with the wallet as it now is (the shape above). `409 nothing_to_withdraw` when `available_cents` is 0 or less. `409 bank_account_needed` where payments are on and the coach has no bank account yet.
+
+### GET /api/v1/coach/bank_account, PUT /api/v1/coach/bank_account
+
+The bank account a coach's payouts go to (spec, "Payouts and earnings", 9 Dec 2026). Example: `examples/coach_bank_account.json`.
+
+| Field | Meaning |
+| --- | --- |
+| `bank_account` | `null`, or the coach's bank account as HiCoach keeps it: `bank` (a code from `banks`), `bank_name`, `last4` and the `line` to show ("DBS / POSB account ending 4321"). The account number itself is with Airwallex only |
+| `can_save` | False where payments are off (no Airwallex keys): the app then shows the screen without the form |
+| `kept_line` | A sentence to show under the form, saying where the account number is kept |
+| `banks` | The Singapore banks to pick from, in the order to show: `code`, `name`, `digits` (how long that bank's account numbers are, such as `[9, 10]`) and `digits_line` ("9 or 10 digits") |
+
+`PUT` adds the bank account or replaces it (`Coach::SaveBankAccount`), with `bank` (a code from `banks`), `account_number` (spaces and dashes are dropped) and `account_name` (the name on the account, 2 to 200 characters). The number and the name are passed to Airwallex, which saves them as a payout recipient, and are kept out of HiCoach's database and logs; a bank account this one replaces is removed from Airwallex. Answers `200` with the screen as it now is. `422 bank_unknown`, `422 bank_account_number` (not digits, or not a length that bank uses: "DBS / POSB account numbers have 9 or 10 digits."), `422 bank_account_name`, `422 bank_account_refused` (Airwallex wouldn't take the details), `409 payouts_off` where payments are off, and `503 bank_account_unavailable` when Airwallex can't be reached.
 
 ## Student pages (not API)
 

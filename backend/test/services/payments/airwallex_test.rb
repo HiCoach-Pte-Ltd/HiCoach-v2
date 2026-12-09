@@ -220,6 +220,46 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_raises(Payments::Unavailable) { @gateway.dispute("../accounts") }
   end
 
+  test "a coach's bank account is saved as a person's Singapore account, paid by instant transfer" do
+    @replies.push(signed_in, reply(201, id: "ben-1"))
+    assert_equal "ben-1", @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "123456789", account_name: "Tan Wei Ming")
+    assert_equal "/api/v1/beneficiaries/create", @requests.last.path
+    assert_equal "2025-06-30", @requests.last["x-api-version"]
+    assert_equal [ "LOCAL" ], sent(1)["transfer_methods"]
+    beneficiary = sent(1)["beneficiary"]
+    assert_equal [ "BANK_ACCOUNT", "PERSONAL", "Tan Wei", "Ming" ], beneficiary.values_at("type", "entity_type", "first_name", "last_name")
+    assert_equal({ "account_currency" => "SGD", "account_name" => "Tan Wei Ming", "account_number" => "123456789",
+                   "swift_code" => "DBSSSGSG", "bank_country_code" => "SG", "local_clearing_system" => "FAST" },
+                 beneficiary["bank_details"])
+
+    # A name of one word is sent as both names.
+    @replies.push(reply(201, id: "ben-2"))
+    @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "123456789", account_name: "Sukarno")
+    assert_equal [ "Sukarno", "Sukarno" ], sent(2)["beneficiary"].values_at("first_name", "last_name")
+  end
+
+  test "details Airwallex won't take are a refusal; any other fault is not" do
+    @replies.push(signed_in, reply(400, code: "invalid_argument", message: "account_number is not valid"))
+    error = assert_raises(Payments::BankAccountRefused) do
+      @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "123456789", account_name: "Tan Wei Ming")
+    end
+    assert_equal "Airwallex answered 400 invalid_argument", error.message
+
+    @replies.push(reply(500, code: "service_unavailable"))
+    error = assert_raises(Payments::Unavailable) do
+      @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "123456789", account_name: "Tan Wei Ming")
+    end
+    assert_equal [ "service_unavailable", 500 ], [ error.code, error.status ]
+  end
+
+  test "a replaced bank account is removed from Airwallex" do
+    @replies.push(signed_in, reply(200, "true"))
+    assert_nil @gateway.delete_recipient("370d83d6-52e8-4bdd-97b6-56d18c5ba4d0")
+    assert_equal "/api/v1/beneficiaries/370d83d6-52e8-4bdd-97b6-56d18c5ba4d0/delete", @requests.last.path
+    assert_equal "2025-06-30", @requests.last["x-api-version"]
+    assert_raises(Payments::Unavailable) { @gateway.delete_recipient("../transfers") }
+  end
+
   test "payments are off without keys" do
     assert_nil Payments.build
   end

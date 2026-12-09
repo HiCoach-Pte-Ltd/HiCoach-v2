@@ -101,6 +101,12 @@ module Copy
     "link_place_needed" => "Type where you'd like the lesson.",
     # Payments (slice 4)
     "nothing_to_withdraw" => "There is nothing to withdraw yet.",
+    "bank_account_needed" => "Add your bank account before you withdraw.",
+    "bank_unknown" => "Pick your bank from the list.",
+    "bank_account_name" => "Type the name on the account, as your bank has it.",
+    "bank_account_refused" => "Those bank details weren't accepted. Check the account number and the name on the account, then try again.",
+    "payouts_off" => "Bank accounts can't be added here yet.",
+    "bank_account_unavailable" => "Your bank account couldn't be saved just now. Try again in a minute.",
     "card_needed" => "Add a card before you confirm.",
     "book_own_page" => "This is your own booking page. Students book here.",
     "book_closed" => "This coach isn't taking bookings here yet.",
