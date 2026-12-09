@@ -86,7 +86,7 @@ text scaling; don't clamp text, let containers grow.
 | bodyStrong | Plus Jakarta Sans | 16 / 24 | 600 | 0 | Buttons, emphasis |
 | label | Plus Jakarta Sans | 14 / 20 | 500 | 0 | Form labels, list meta |
 | caption | Plus Jakarta Sans | 12 / 16 | 500 | +0.01em | Timestamps, helper text |
-| eyebrow | Plus Jakarta Sans | 12 / 16 | 600 | +0.08em, uppercase | Section kickers |
+| labelStrong | Plus Jakarta Sans | 14 / 20 | 600 | 0 | Section and status labels, in sentence case |
 
 ## Shape and spacing
 

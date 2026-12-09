@@ -5,11 +5,20 @@
   <p class="web-error" role="alert" id="sign-in-error" <%= "hidden" unless flash[:sign_in_error] %>><%= flash[:sign_in_error] %></p>
 
   <% if google_client_id %>
-    <script src="https://accounts.google.com/gsi/client" async></script>
     <div id="g_id_onload" data-client_id="<%= google_client_id %>" data-callback="hicoachGoogle"
          data-auto_prompt="false" data-ux_mode="popup"></div>
-    <div class="web-provider g_id_signin" data-type="standard" data-text="continue_with" data-shape="rectangular"
-         data-width="320" data-logo_alignment="center"></div>
+    <div class="web-provider g_id_signin" id="google-sign-in" data-type="standard" data-text="continue_with"
+         data-shape="rectangular" data-width="320" data-logo_alignment="center"></div>
+    <script>
+      // Google draws its button at one fixed width (200 to 400). On a phone the card is narrower than 320,
+      // so the width is set to the room there is, before Google's script reads it.
+      (function () {
+        var holder = document.getElementById("google-sign-in");
+        var room = holder ? Math.floor(holder.clientWidth) : 0;
+        if (room) holder.setAttribute("data-width", Math.max(200, Math.min(320, room)));
+      })();
+    </script>
+    <script src="https://accounts.google.com/gsi/client" async></script>
   <% end %>
 
   <% if apple_client_id %>

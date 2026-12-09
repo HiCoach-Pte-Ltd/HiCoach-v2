@@ -121,7 +121,8 @@ module Holidays
 
         lesson = week.lesson if week.lesson&.status == "cancelled" && week.lesson.cancellation&.coach_holiday_id == @holiday.id
         series_lessons << lesson.id if lesson
-        if series.status != "active" || starts_at <= @now + NOTICE
+        # A week another time was picked for (SkippedWeeks) stays as it is.
+        if series.status != "active" || starts_at <= @now + NOTICE || SkippedWeeks.made_up?(series, week.usual_starts_at)
           @staying << lesson if lesson
         elsif student_away?(series, starts_at)
           @away << week

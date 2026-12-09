@@ -3,19 +3,39 @@ module Requests
   # and every other request waiting for that time is declined (DeclineCompeting). Refused when the
   # booking isn't waiting (a second call changes nothing), at or after its answer deadline, or when
   # the time is taken, held by a series or in a holiday (TimeCheck).
+  #
+  # A booking offering several times (another time for a skipped week) is accepted at the one picked
+  # (starts_at), as a request to move a lesson is: without one, or one it doesn't offer, pick_a_time;
+  # one that can't be taken any more (its own deadline has passed, or the time is taken, held by a
+  # series or in a holiday), time_not_free, and the others can still be picked. The lesson moves to
+  # the time picked before it is confirmed.
   class AcceptBooking
     Result = Data.define(:lesson, :declined_names)
 
-    def initialize(coach_profile, lesson, now:)
+    # starts_at: the time picked, for a booking that offers several; optional for one that offers one.
+    def initialize(coach_profile, lesson, now:, starts_at: nil)
       @coach = coach_profile
       @lesson = lesson
       @now = now
+      @starts_at = starts_at
+    end
+
+    # Whether one offered time can still be picked: its own deadline hasn't passed and the coach can
+    # take it. The Requests list shows the others as "No longer free".
+    def self.free?(lesson, time, now:)
+      return false if now >= Lesson.answer_by_for(time.starts_at, asked_at: lesson.created_at)
+
+      TimeCheck.refuse_unless_free!(lesson.coach_profile, time.starts_at, time.ends_at, except_lesson: lesson)
+      true
+    rescue Refused
+      false
     end
 
     def call
       CoachLock.with(@coach) do
         @lesson.reload
         Answering.refuse_unless_waiting_booking!(@coach, @lesson, @now)
+        pick_time! if @lesson.several_times?
         TimeCheck.refuse_unless_free!(@coach, @lesson.starts_at, @lesson.ends_at, except_lesson: @lesson)
 
         @lesson.update!(status: "confirmed")
@@ -24,6 +44,20 @@ module Requests
         declined = DeclineCompeting.call(@coach, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, except: @lesson, now: @now)
         Result.new(lesson: @lesson, declined_names: declined)
       end
+    end
+
+    private
+
+    def pick_time!
+      picked = @lesson.times.find { _1.starts_at == @starts_at } if @starts_at
+      refuse("pick_a_time") unless picked
+      refuse("time_not_free") unless self.class.free?(@lesson, picked, now: @now)
+
+      @lesson.update!(starts_at: picked.starts_at, ends_at: picked.ends_at)
+    end
+
+    def refuse(code)
+      raise Refused.new(code, Copy.refusal(code))
     end
   end
 end

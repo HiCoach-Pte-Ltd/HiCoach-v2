@@ -46,7 +46,7 @@
     <p class="web-error" id="card-error" role="alert" hidden></p>
     <div id="card-form" class="web-card-form" hidden></div>
     <button type="button" class="web-button<%= " web-button-secondary" if @card && !@expired %>" id="card-start"
-            data-return="<%= @return_to %>"><%= @card ? "Use a different card" : "Add a card" %></button>
+            data-busy="Opening the card form" data-return="<%= @return_to %>"><%= @card ? "Use a different card" : "Add a card" %></button>
     <p class="web-hint web-center"><% if @owed.empty? %>Nothing is taken when you add a card. <% end %>Your card details go straight to Airwallex, the
       payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken.</p>
 
@@ -66,6 +66,14 @@
         var setup = null, finished = false;
 
         function say(text) { error.textContent = text || ""; error.hidden = !text; }
+
+        // While the card form loads the button is switched off and says what it is opening.
+        var label = button.textContent;
+        function busy(on) {
+          button.disabled = on;
+          button.textContent = on ? button.getAttribute("data-busy") : label;
+          if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
+        }
 
         function send(path, body) {
           return fetch(path, { method: "POST", credentials: "same-origin",
@@ -105,7 +113,7 @@
         }
 
         button.addEventListener("click", function () {
-          button.disabled = true;
+          busy(true);
           say("");
           send("/account/card/setup")
             .then(function (j) { setup = j; return loadForm(); })
@@ -123,7 +131,7 @@
               form.on("success", done);
               form.on("error", failed);
             })
-            .catch(function (e) { button.disabled = false; say((e && e.message) || sorry); });
+            .catch(function (e) { busy(false); say((e && e.message) || sorry); });
         });
       })();
     </script>

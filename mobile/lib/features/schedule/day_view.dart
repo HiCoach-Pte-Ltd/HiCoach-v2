@@ -9,7 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/class_card.dart';
 import '../../core/widgets/class_card.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/new_lesson_button.dart';
@@ -106,7 +106,7 @@ class DayView extends StatelessWidget {
           textBaseline: TextBaseline.alphabetic,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Flexible(child: HcEyebrow(title)),
+            Flexible(child: HcSectionLabel(title)),
             if (count != null)
               Text(count, style: HiCoachText.caption.copyWith(color: c.grey)),
           ],

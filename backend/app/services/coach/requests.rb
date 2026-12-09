@@ -36,7 +36,8 @@ module Coach
     # occurrences: a series request's weeks (Series::Occurrences), or the weeks a series change would
     # give its series, limited to those it covers (Series::Occurrences.for_change); else nil.
     # change: what a series change changes ({scope, until_on, line}), else nil.
-    # times: a reschedule request's times when it offers several (RescheduleRequest::OfferedTime), else nil.
+    # times: a reschedule request's or a booking's times when it offers several
+    # (RescheduleRequest::OfferedTime), else nil. request: the RescheduleRequest, or the booking's Lesson.
     Entry = Struct.new(:kind, :id, :made_at, :learner, :starts_at, :ends_at, :card, :note, :series, :occurrences, :change,
                        :times, :request, keyword_init: true)
 
@@ -60,12 +61,13 @@ module Coach
 
     def bookings
       self.class.waiting_bookings(@coach)
-          .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
+          .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests, :booking_times)
           .map do |lesson|
         Entry.new(kind: "booking", id: lesson.id, made_at: lesson.created_at, learner: lesson.learner,
                   starts_at: lesson.starts_at, ends_at: lesson.ends_at,
                   card: LessonCard.call(lesson, money: true, now: @now),
-                  note: lesson.student_note_for_coach, series: nil)
+                  note: lesson.student_note_for_coach, series: nil,
+                  times: (lesson.times if lesson.several_times?), request: lesson)
       end
     end
 
@@ -114,17 +116,27 @@ module Coach
     def present(entry, all)
       { kind: entry.kind, id: entry.id, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
         student_note: entry.note.presence, series: entry.series, change: entry.change, times: times(entry),
-        also_requested_by: also_requested_by(entry, all) }
+        make_up_line: make_up_line(entry), also_requested_by: also_requested_by(entry, all) }
     end
 
-    # The times a reschedule request offers when there are several, earliest first, each with whether it
-    # can still be picked; nil for any other request.
+    # For a booking in place of a skipped week: "Instead of Chloe's Sat 26 Dec lesson, which was
+    # skipped."; nil for any other request.
+    def make_up_line(entry)
+      lesson = entry.request if entry.kind == "booking"
+      return unless lesson&.make_up?
+
+      "Instead of #{entry.learner.name}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
+    end
+
+    # The times a reschedule request, or a booking, offers when there are several, earliest first, each
+    # with whether it can still be picked; nil for any other request.
     def times(entry)
       return unless entry.times
 
-      lesson = entry.request.lesson
       entry.times.map do |time|
-        free = Reschedules::Answer.free?(entry.request, time, lesson, now: @now)
+        free = if entry.kind == "booking" then ::Requests::AcceptBooking.free?(entry.request, time, now: @now)
+        else Reschedules::Answer.free?(entry.request, time, entry.request.lesson, now: @now)
+        end
         { starts_at: LessonCard.iso(time.starts_at), ends_at: LessonCard.iso(time.ends_at), label: Copy.day_time(time.starts_at),
           free: free, line: (NO_LONGER_FREE unless free) }
       end

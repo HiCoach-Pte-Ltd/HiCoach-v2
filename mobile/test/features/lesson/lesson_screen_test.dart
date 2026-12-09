@@ -73,7 +73,7 @@ void main() {
         ];
       },
     );
-    expect(find.text('TIMES YOU OFFERED'), findsOneWidget);
+    expect(find.text('Times you offered'), findsOneWidget);
     expect(find.textContaining('Sun 13 Dec, 9:00 am'), findsWidgets);
     expect(find.textContaining('Wed 16 Dec, 7:00 am'), findsWidgets);
   });
@@ -192,7 +192,7 @@ void main() {
     // The coach's own request waits for Lisa: nothing to answer here.
     expect(find.text('Accept new time'), findsNothing);
     expect(find.text('Reschedule requested'), findsOneWidget);
-    expect(find.text('NEW TIME YOU ASKED FOR'), findsOneWidget);
+    expect(find.text('New time you asked for'), findsOneWidget);
     expect(find.text('Sun 13 Dec, 9:00 am to 10:00 am'), findsOneWidget);
     expect(find.text('Booked time'), findsOneWidget);
     // The booked time shows twice: struck through above the new time, and
@@ -231,7 +231,7 @@ void main() {
     );
     expect(find.text('Sun 13 Dec, 9:00 am to 10:00 am'), findsOneWidget);
     expect(find.text('Moved from Sat 12 Dec, 11:00 am'), findsOneWidget);
-    expect(find.text('WHAT CHANGED'), findsOneWidget);
+    expect(find.text('What changed'), findsOneWidget);
     expect(find.text('This lesson only.'), findsOneWidget);
     expect(find.text('The series stays on Saturdays.'), findsOneWidget);
     expect(find.text('Reschedule requested'), findsNothing);
@@ -250,7 +250,7 @@ void main() {
       },
     );
     expect(find.textContaining('accepted.'), findsNothing);
-    expect(find.text('WHAT CHANGED'), findsOneWidget);
+    expect(find.text('What changed'), findsOneWidget);
   });
 
   testPhone('a student request waiting is not "Request sent"', (t) async {
@@ -262,7 +262,7 @@ void main() {
       },
     );
     expect(find.text('Request sent to Lisa'), findsNothing);
-    expect(find.text('NEW TIME LISA ASKED FOR'), findsOneWidget);
+    expect(find.text('New time Lisa asked for'), findsOneWidget);
     // The coach has to answer: the box is amber, and the booked time is
     // struck through above the time Lisa asked for.
     expect(proposalFill(t), HiCoachColors.brand.amberSoft);
@@ -525,7 +525,7 @@ void main() {
       example: 'coach_lesson_cancelled_late',
       change: (j) => j['payment'] = null,
     );
-    expect(find.text('NOTES'), findsNothing);
+    expect(find.text('Notes'), findsNothing);
     expect(find.text('Place'), findsNothing);
     expect(find.text('Price and payment'), findsNothing);
     expect(find.text('Distance charge'), findsNothing);
@@ -553,7 +553,7 @@ void main() {
     // Back keeps the Day view the coach was on.
     await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
-    expect(find.text('TODAY · SAT 12 DEC'), findsOneWidget);
+    expect(find.text('Today · Sat 12 Dec'), findsOneWidget);
   });
 
   testPhone('tapping a lesson on Home opens its details', (t) async {

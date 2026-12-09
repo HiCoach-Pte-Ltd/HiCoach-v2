@@ -110,6 +110,7 @@ class CoachRequest {
     required this.series,
     required this.alsoRequestedBy,
     this.times,
+    this.makeUpLine,
   });
 
   /// What the request is answered by: the lesson id (booking), the series id
@@ -124,9 +125,13 @@ class CoachRequest {
   /// Names of other learners waiting for an overlapping time.
   final List<String> alsoRequestedBy;
 
-  /// The times a reschedule request offers when it offers several (the coach
-  /// picks one); null for one time and for every other kind.
+  /// The times a reschedule request, or a booking, offers when it offers
+  /// several (the coach picks one); null for one time and for a series.
   final List<OfferedTime>? times;
+
+  /// For a booking in place of a skipped week: "Instead of Chloe's Sat 26 Dec
+  /// lesson, which was skipped."; null otherwise.
+  final String? makeUpLine;
 
   factory CoachRequest.fromJson(Map<String, dynamic> json) {
     final lesson = json['lesson'];
@@ -151,6 +156,7 @@ class CoachRequest {
           ? null
           : LessonSeries.fromJson(series as Map<String, dynamic>),
       alsoRequestedBy: List<String>.from(also),
+      makeUpLine: _optString(json, 'make_up_line'),
       times: switch (json['times']) {
         null => null,
         final List<dynamic> list => [

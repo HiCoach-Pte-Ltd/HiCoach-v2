@@ -119,8 +119,8 @@ class HcLessonCard extends StatelessWidget {
                     children: [
                       if (next)
                         Text(
-                          'NEXT',
-                          style: HiCoachText.eyebrow.copyWith(color: c.ink),
+                          'Next',
+                          style: HiCoachText.labelStrong.copyWith(color: c.ink),
                         ),
                       Text(
                         SgFormat.time(start),

@@ -125,6 +125,7 @@ class TestApp {
     this.now,
     this.web = false,
     this.alarm = false,
+    this.welcomeMotion = false,
     this.overrides = const [],
   }) : tokens = store ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
@@ -149,6 +150,10 @@ class TestApp {
   /// test is about it: it would cover the screen under test.
   final bool alarm;
 
+  /// Whether the welcome screen's ball plays its rally. Off unless a test is
+  /// about it, so the sign-in screen settles at once, not after the rally.
+  final bool welcomeMotion;
+
   /// More provider overrides (fake sharing, a contacts picker).
   final List<Override> overrides;
 
@@ -159,8 +164,7 @@ class TestApp {
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       if (now != null) clockProvider.overrideWithValue(() => now!),
       isWebProvider.overrideWithValue(web),
-      // The welcome ball would never let pumpAndSettle settle.
-      welcomeMotionProvider.overrideWithValue(false),
+      welcomeMotionProvider.overrideWithValue(welcomeMotion),
       chatLiveProvider.overrideWithValue(live),
       requestsAlarmProvider.overrideWithValue(alarm),
       ...overrides,

@@ -12,7 +12,7 @@
   </div>
 
   <% if state == :bought %>
-    <p class="web-eyebrow web-eyebrow-done">Bought</p>
+    <p class="web-label-strong web-label-done">Bought</p>
   <% end %>
   <h1 class="web-title"><%= @page.title %></h1>
   <% if @page.intro %>
@@ -43,7 +43,7 @@
         <p class="web-intro"><%= @page.approve_line %></p>
         <p class="web-error" id="pay-error" role="alert" hidden></p>
         <div id="pay-form" class="web-card-form" hidden></div>
-        <button type="button" class="web-button" id="pay-start" data-path="<%= @page.path %>">Approve with your bank</button>
+        <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= @page.path %>">Approve with your bank</button>
         <p class="web-hint web-center">Your card details go straight to Airwallex, the payment company HiCoach uses.
           HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
           cards.<% end %></p>
@@ -62,6 +62,14 @@
           var setup = null, finished = false;
 
           function say(text) { error.textContent = text || ""; error.hidden = !text; }
+
+          // While the payment form loads the button is switched off and says what it is opening.
+          var label = button.textContent;
+          function busy(on) {
+            button.disabled = on;
+            button.textContent = on ? button.getAttribute("data-busy") : label;
+            if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
+          }
 
           function send(to, body) {
             return fetch(to, { method: "POST", credentials: "same-origin",
@@ -101,7 +109,7 @@
           }
 
           button.addEventListener("click", function () {
-            button.disabled = true;
+            busy(true);
             say("");
             send(path + "/setup")
               .then(function (j) { setup = j; return loadForm(); })
@@ -120,7 +128,7 @@
                 form.on("success", done);
                 form.on("error", failed);
               })
-              .catch(function (e) { button.disabled = false; say((e && e.message) || sorry); });
+              .catch(function (e) { busy(false); say((e && e.message) || sorry); });
           });
         })();
       </script>

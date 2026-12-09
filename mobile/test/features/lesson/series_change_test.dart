@@ -194,7 +194,7 @@ void main() {
     await t.tap(find.text('9:00 am'));
     await t.pumpAndSettle();
     for (final s in [
-      'SOME WEEKS ARE TAKEN AT THIS TIME',
+      'Some weeks are taken at this time',
       takenWeek,
       'Skip this week',
       'Pick another time',
@@ -220,11 +220,11 @@ void main() {
     await tapScrolled(t, find.text('Pick another time'));
     for (final s in [
       'Another time for Sun 20 Dec',
-      'SUGGESTED TIMES',
+      'Suggested times',
       'Sun 20 Dec, 8:00 am',
       'Sun 20 Dec, 10:00 am',
       'Mon 14 Dec, 9:00 am',
-      'OR ANY FREE TIME THAT WEEK',
+      'Or any free time that week',
       'Mon 14 – Sun 20 Dec',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
@@ -232,7 +232,7 @@ void main() {
     // Suggestions come above the day strip.
     expect(
       t.getTopLeft(find.text('Sun 20 Dec, 8:00 am')).dy,
-      lessThan(t.getTopLeft(find.text('OR ANY FREE TIME THAT WEEK')).dy),
+      lessThan(t.getTopLeft(find.text('Or any free time that week')).dy),
     );
     final q = app
         .requestsTo('GET', '/api/v1/coach/lessons/$lessonId/week_options')

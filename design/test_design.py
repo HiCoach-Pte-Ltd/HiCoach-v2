@@ -18,7 +18,7 @@ STYLES = {
     "bodyStrong": (16, 24, 600, 0, "body"),
     "label": (14, 20, 500, 0, "body"),
     "caption": (12, 16, 500, 0.01, "body"),
-    "eyebrow": (12, 16, 600, 0.08, "body"),
+    "labelStrong": (14, 20, 600, 0, "body"),
 }
 
 

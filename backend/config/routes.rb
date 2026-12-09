@@ -230,6 +230,9 @@ Rails.application.routes.draw do
     post "home/lessons/:id/move", to: "lesson_moves#create"
     post "home/lessons/:id/requests/:request_id/take_back", to: "lesson_moves#take_back"
     post "home/lessons/:id/take_back", to: "home#take_back"
+    # Another time for a skipped week (spec, "Picking another time for a skipped week", 9 Dec 2026).
+    get "home/weeks/:id", to: "skipped_weeks#show", as: :skipped_week_page
+    post "home/weeks/:id", to: "skipped_weeks#create"
     get "home/requests/:id", to: "home#weekly_request", as: :student_weekly_request_page
     post "home/requests/:id/take_back", to: "home#take_back_weekly"
     # The card a student or parent pays with (only while payments are on).

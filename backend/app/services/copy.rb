@@ -28,6 +28,7 @@ module Copy
     # Answering a request that offers several times
     "pick_a_time" => "Pick one of the times offered.",
     "time_not_free" => "That time is no longer free. Pick another of the times offered.",
+    "week_not_open" => "Another time can't be picked for that week any more.",
     "invalid_scope" => "That isn't one of the ways to reschedule this lesson.",
     # invalid_date, for the reschedule picker's date
     "picker_date" => "Pick a date the picker shows.",

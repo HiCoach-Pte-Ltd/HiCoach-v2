@@ -7,7 +7,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/day_strip.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/slot_chip.dart';
@@ -183,7 +183,7 @@ class _Body extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space8,
               children: [
-                const HcEyebrow('Suggested times'),
+                const HcSectionLabel('Suggested times'),
                 HcList(
                   children: [
                     for (final s in options.suggestions)
@@ -201,7 +201,7 @@ class _Body extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space8,
               children: [
-                const HcEyebrow('Or any free time that week'),
+                const HcSectionLabel('Or any free time that week'),
                 Text(
                   range!,
                   style: HiCoachText.caption.copyWith(color: c.grey),
