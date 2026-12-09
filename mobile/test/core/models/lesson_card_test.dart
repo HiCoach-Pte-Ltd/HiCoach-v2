@@ -98,6 +98,17 @@ void main() {
     expect(l.series!.startsOn, '2026-12-16');
     expect(l.reschedule!.newStartsAt, DateTime.utc(2026, 12, 12, 23, 0));
     expect(l.reschedule!.newEndsAt, DateTime.utc(2026, 12, 13, 0, 0));
+    expect(l.reschedule!.byCoach, isFalse);
+  });
+
+  test('a reschedule says whether the coach sent it', () {
+    LessonReschedule by(String who) => LessonReschedule.fromJson({
+      'new_starts_at': '2026-12-13T07:00:00+08:00',
+      'new_ends_at': '2026-12-13T08:00:00+08:00',
+      'requested_by': who,
+    });
+    expect(by('coach').byCoach, isTrue);
+    expect(by('student').byCoach, isFalse);
   });
 
   test('all six statuses parse', () {

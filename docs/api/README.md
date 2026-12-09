@@ -305,11 +305,11 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
   "rain": null,
   "money": null,
   "series": { "weekday": 6 },
-  "reschedule": { "new_starts_at": "…", "new_ends_at": "…" }
+  "reschedule": { "new_starts_at": "…", "new_ends_at": "…", "requested_by": "student" }
 }
 ```
 
-`payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. On Home, Schedule, the lesson lists and lesson details, a lesson still to come with no private note of its own carries the one from the student's previous lesson; `private_note_from` then holds that lesson's day (`"Sat 5 Dec"`) and the card says "Previous". It is `null` everywhere else. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson and for a lesson of a series that has ended (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
+`payer_name` is null when the learner pays for themselves. `private_note`, `location_name` and `reschedule` are null when there is none. `reschedule.requested_by` is `student` for a request the coach has to answer and `coach` for one the coach sent. On Home, Schedule, the lesson lists and lesson details, a lesson still to come with no private note of its own carries the one from the student's previous lesson; `private_note_from` then holds that lesson's day (`"Sat 5 Dec"`) and the card says "Previous". It is `null` everywhere else. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson and for a lesson of a series that has ended (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
 
 **Money on a lesson card.** `money` is null, or what a card-paid lesson earns (spec, "Money on the lesson card"): `line`, the sentence the card shows, "S$80 on Marcus's card · you receive S$76.28"; `card_cents`, what the student's card pays for the lesson; and `coach_receives_cents`, what reaches the coach after HiCoach's fee (3.4% rounded up to the cent, plus S$1). It is filled on Home, Schedule, the lesson lists and Requests, for a lesson that is waiting for the coach, waiting for the student or confirmed, when a card pays for some of it. A lesson partly paid with credit names the card's part only. It is null for a lesson credit covers in full, for a weekly request (a series), for a lesson that is over or cancelled, and on every other screen; the lesson's own screen says what happened on the card in `payment`.
 

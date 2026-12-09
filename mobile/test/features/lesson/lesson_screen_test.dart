@@ -1,5 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart'
+    show BoxDecoration, DecoratedBox, Text, TextDecoration, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 
 import '../../support/fake_api.dart';
 import 'lesson_support.dart';
@@ -33,8 +36,19 @@ void waiting(Map<String, dynamic> j, {String by = 'coach'}) {
   (j['lesson'] as Map)['reschedule'] = {
     'new_starts_at': r['new_starts_at'],
     'new_ends_at': r['new_ends_at'],
+    'requested_by': by,
   };
 }
+
+/// The fill of the box that shows the new time.
+Object? proposalFill(WidgetTester t) =>
+    (t
+                .widget<DecoratedBox>(
+                  find.byKey(const ValueKey('reschedule-proposal')),
+                )
+                .decoration
+            as BoxDecoration)
+        .color;
 
 /// The id of the lesson in docs/api/examples/coach_lesson.json.
 const _chloeLesson = 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885';
@@ -180,7 +194,16 @@ void main() {
     expect(find.text('NEW TIME YOU ASKED FOR'), findsOneWidget);
     expect(find.text('Sun 13 Dec, 9:00 am to 10:00 am'), findsOneWidget);
     expect(find.text('Booked time'), findsOneWidget);
-    expect(find.text('Sat 12 Dec, 11:00 am to 12:00 pm'), findsOneWidget);
+    // The booked time shows twice: struck through above the new time, and
+    // in its own row, because the lesson is still booked for it.
+    expect(find.text('Sat 12 Dec, 11:00 am to 12:00 pm'), findsNWidgets(2));
+    final struck = t.widget<Text>(
+      find.byKey(const ValueKey('reschedule-booked')),
+    );
+    expect(struck.data, 'Sat 12 Dec, 11:00 am to 12:00 pm');
+    expect(struck.style?.decoration, TextDecoration.lineThrough);
+    // Waiting for Lisa, so nothing here is amber.
+    expect(proposalFill(t), HiCoachColors.brand.emerald50);
     for (final line in rescheduleJson('waiting')['lines'] as List) {
       expect(find.textContaining(line as String), findsOneWidget);
     }
@@ -239,6 +262,16 @@ void main() {
     );
     expect(find.text('Request sent to Lisa'), findsNothing);
     expect(find.text('NEW TIME LISA ASKED FOR'), findsOneWidget);
+    // The coach has to answer: the box is amber, and the booked time is
+    // struck through above the time Lisa asked for.
+    expect(proposalFill(t), HiCoachColors.brand.amberSoft);
+    expect(
+      t
+          .widget<Text>(find.byKey(const ValueKey('reschedule-booked')))
+          .style
+          ?.decoration,
+      TextDecoration.lineThrough,
+    );
   });
 
   group("answering the student's reschedule request on the lesson", () {

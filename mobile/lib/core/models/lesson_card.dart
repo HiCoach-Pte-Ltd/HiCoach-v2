@@ -42,15 +42,25 @@ class LessonSeries {
 
 /// A proposed new time while a reschedule request waits for an answer.
 class LessonReschedule {
-  const LessonReschedule({required this.newStartsAt, required this.newEndsAt});
+  const LessonReschedule({
+    required this.newStartsAt,
+    required this.newEndsAt,
+    this.byCoach = false,
+  });
 
   final DateTime newStartsAt;
   final DateTime newEndsAt;
+
+  /// The coach sent the request, so it waits for the student. False for a
+  /// request from the student, which the coach has to answer (and for a
+  /// server that doesn't say who asked).
+  final bool byCoach;
 
   factory LessonReschedule.fromJson(Map<String, dynamic> json) =>
       LessonReschedule(
         newStartsAt: _time(json, 'new_starts_at'),
         newEndsAt: _time(json, 'new_ends_at'),
+        byCoach: json['requested_by'] == 'coach',
       );
 }
 
