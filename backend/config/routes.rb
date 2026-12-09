@@ -169,6 +169,9 @@ Rails.application.routes.draw do
   scope module: :web, format: false do
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
+    post "l/:code/place", to: "lesson_links#place"
+    # Place search for a place the student chooses (a POST: what was typed stays out of the address).
+    post "account/places", to: "places#index"
     get "g/:code", to: "group_classes#show", as: :group_class_page
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
     post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page
