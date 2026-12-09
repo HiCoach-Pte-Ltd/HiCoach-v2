@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/session_controller.dart';
+import '../features/students/students_screen.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
@@ -329,11 +330,7 @@ GoRouter buildRouter({
           showRequests: state.uri.queryParameters['show'] == 'requests',
         ),
       ),
-      GoRoute(
-        path: Routes.students,
-        builder: (_, _) =>
-            const ComingLaterScreen(tabIndex: 2, name: 'Students'),
-      ),
+      GoRoute(path: Routes.students, builder: (_, _) => const StudentsScreen()),
       GoRoute(path: Routes.messages, builder: (_, _) => const MessagesScreen()),
       GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
       GoRoute(

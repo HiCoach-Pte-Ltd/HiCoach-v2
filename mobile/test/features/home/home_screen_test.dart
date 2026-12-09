@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/app.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
@@ -916,18 +917,17 @@ void main() {
   });
 
   group('tabs', () {
-    testPhone('Students opens a placeholder', (t) async {
-      await appWith(home()).pump(t);
-      for (final name in ['Students']) {
-        await t.tap(find.text(name));
-        await t.pumpAndSettle();
-        expect(
-          find.text('$name is coming in a later update.'),
-          findsOneWidget,
-          reason: name,
-        );
-        expect(find.text('Home'), findsOneWidget, reason: 'tab bar on $name');
-      }
+    testPhone('Students opens /students', (t) async {
+      final app = appWith(home());
+      await app.pump(t);
+      await t.tap(find.text('Students'));
+      await t.pumpAndSettle();
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.students,
+      );
+      expect(find.text('Students is coming in a later update.'), findsNothing);
+      expect(find.text('Home'), findsOneWidget, reason: 'tab bar on Students');
     });
 
     testPhone('Schedule opens /schedule', (t) async {
