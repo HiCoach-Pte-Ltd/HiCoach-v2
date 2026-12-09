@@ -1,0 +1,84 @@
+require "test_helper"
+
+# A student's figures on their admin page (spec, students piece, decided by Joshua on 9 Dec 2026):
+# cancellations this year, what they spent, and the list's credit lines.
+class AdminStudentsTest < ActiveSupport::TestCase
+  NOW = "2026-12-12 12:00"
+
+  setup do
+    @hana = User.create!(email: "hana@example.sg", name: "Hana Lee", roles: [ "student" ])
+    @me = Learner.create!(name: "Hana Lee", user: @hana)
+  end
+
+  def page = Admin::Students::Page.new(@hana, now: t(NOW))
+
+  def lesson(day, status: "completed", **attributes)
+    Lesson.create!({ coach_profile: coach_profiles(:daniel), sport: sports(:tennis), learner: @me, payer: @hana,
+                     starts_at: t("#{day} 10:00"), ends_at: t("#{day} 11:00"), status: status,
+                     created_via: "student_booking", rate_cents: 8000, cancellation_window_hours: 24 }.merge(attributes))
+  end
+
+  def cancelled(day, reason)
+    lesson(day, status: "cancelled").tap { Cancellation.create!(lesson: _1, reason: reason, inside_window: false) }
+  end
+
+  test "cancellations count the student's own, out of lessons booked for a day this year" do
+    assert_equal "No lessons booked yet", page.cancellation_line
+
+    travel_to(t(NOW)) do
+      lesson("2026-03-01")
+      lesson("2026-12-19", status: "confirmed")
+      cancelled("2026-05-01", "student")
+      cancelled("2026-06-01", "student_holiday")
+      cancelled("2026-07-01", "coach")
+      cancelled("2026-08-01", "request_withdrawn")  # never booked: not counted at all
+      lesson("2026-09-01", status: "declined")      # never booked
+      cancelled("2025-11-01", "student")            # last year
+    end
+    assert_equal "2 of 5 lessons (40%)", page.cancellation_line
+  end
+
+  test "spent is card charges and packages this year, less money a bank took back in a dispute" do
+    card = give_card(@hana)
+    charge = lambda do |day, cents, settled|
+      CardPayment.create!(lesson: lesson(day), payer: @hana, payment_card: card, status: "charged",
+                          amount_cents: cents, charged_cents: cents, intent_id: "int_#{day}", settled_at: t(settled))
+    end
+    charge.("2026-03-01", 8000, "2026-03-01 12:00")
+    disputed = charge.("2026-04-01", 6000, "2026-04-01 12:00")
+    charge.("2025-12-20", 9000, "2025-12-20 12:00") # last year
+    CardPayment.create!(lesson: lesson("2026-05-01"), payer: @hana, payment_card: card, status: "released",
+                        amount_cents: 8000, intent_id: "int_released", settled_at: t("2026-05-01 12:00"))
+    package = Package.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hours: 10, price_cents: 75_000)
+    PackagePurchase.create!(package: package, coach_profile: coach_profiles(:daniel), sport: sports(:tennis), payer: @hana,
+                            hours: 10, price_cents: 75_000, expiry_weeks: 52, payout: "per_lesson", status: "paid",
+                            charged_cents: 75_000, paid_at: t("2026-06-01 09:00"))
+    CardDispute.create!(card_payment: disputed, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                        amount_cents: 6000, reason: "PRODUCT_NOT_RECEIVED", respond_by: t("2026-04-20 10:00"),
+                        opened_at: t("2026-04-10 08:45"))
+
+    assert_equal 8000 + 6000 + 75_000 - 6000, page.spent_cents
+  end
+
+  test "credit lines add up what is left with one coach for one sport, with the soonest expiry" do
+    daniel = coach_profiles(:daniel)
+    batch = ->(minutes, expires) { CreditBatch.create!(payer: @hana, coach_profile: daniel, sport: sports(:tennis), source: "package",
+                                                       minutes: minutes, added_at: t("2026-11-01 10:00"), expires_on: Date.parse(expires)) }
+    first = batch.(120, "2027-01-31")
+    batch.(90, "2027-03-01")
+    batch.(60, "2026-12-01") # expired: not counted
+    CreditUse.create!(credit_batch: first, lesson: lesson("2026-12-05"), minutes: 30, status: "used")
+
+    rows = Admin::Students.rows([ @hana ], today: Date.new(2026, 12, 12))
+    assert_equal [ "3 h of tennis with Daniel Reyes, expires Sun 31 Jan" ], rows.sole.credit
+    assert_equal [ @hana.id ], Admin::Students.with_credit(Date.new(2026, 12, 12)).pluck(:payer_id).uniq
+  end
+
+  test "coaches and staff aren't students" do
+    StaffMember.create!(email: "hana@hicoach.app", user: @hana)
+    ids = Admin::Students.all.ids
+    assert_not_includes ids, @hana.id
+    assert_not_includes ids, users(:daniel).id
+    assert_includes ids, users(:lisa).id
+  end
+end

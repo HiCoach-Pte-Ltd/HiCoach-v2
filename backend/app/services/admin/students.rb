@@ -1,0 +1,158 @@
+module Admin
+  # Students in the admin panel (spec, "Admin panel sign-in", students piece, decided by Joshua on
+  # 9 Dec 2026): every login that isn't a coach or on the staff list. The list (Students.list and
+  # rows) and one student's page (Students::Page). Read only; nothing here changes a student.
+  module Students
+    VIEWS = %w[all credit owes].freeze
+    LIST_SIZE = 100
+    PAST_SHOWN = 20
+    # Lessons cancelled before they were ever booked: they count neither as booked nor as cancelled.
+    NEVER_BOOKED = %w[request_withdrawn no_answer_from_coach no_answer_from_student another_booking_accepted].freeze
+    # Cancellations that were the student's own choice.
+    BY_STUDENT = %w[student student_holiday].freeze
+
+    Row = Struct.new(:user, :children, :coaches, :credit, :owed_cents, keyword_init: true)
+
+    # Logins that are students: not coaches, and not on the staff list.
+    def self.all
+      staff = StaffMember.where.not(user_id: nil).select(:user_id)
+      User.where.not("'coach' = ANY(roles)").where.not(id: staff)
+    end
+
+    # The list's users, newest first: view "credit" (credit left to book with), "owes" (an unpaid
+    # lesson) or "all"; query matches the name, email or WhatsApp number.
+    def self.list(view:, query:, today:)
+      scope = all
+      scope = scope.where(id: with_credit(today).select(:payer_id)) if view == "credit"
+      scope = scope.where(id: UnpaidCharge.owing.select(:payer_id)) if view == "owes"
+      scope = search(scope, query) if query.present?
+      scope.order(created_at: :desc).limit(LIST_SIZE)
+    end
+
+    def self.search(scope, query)
+      like = "%#{User.sanitize_sql_like(query)}%"
+      digits = query.gsub(/\D/, "")
+      matches = scope.where("users.name ILIKE :q OR users.email ILIKE :q", q: like)
+      digits.length >= 3 ? matches.or(scope.where("users.whatsapp_number LIKE ?", "%#{digits}%")) : matches
+    end
+    private_class_method :search
+
+    # Credit that can still be booked with today and has minutes left.
+    def self.with_credit(today)
+      CreditBatch.bookable(today).where(<<~SQL.squish)
+        credit_batches.minutes > COALESCE((SELECT SUM(credit_uses.minutes) FROM credit_uses
+          WHERE credit_uses.credit_batch_id = credit_batches.id AND credit_uses.status <> 'returned'), 0)
+      SQL
+    end
+
+    # One Row for each user: their children, coaches, credit lines and what they owe.
+    def self.rows(users, today:)
+      ids = users.map(&:id)
+      children = GuardianLink.where(parent_id: ids).includes(:learner).group_by(&:parent_id)
+      coaches = CoachStudent.where(payer_id: ids).includes(coach_profile: :user).group_by(&:payer_id)
+      credit = with_credit(today).where(payer_id: ids).includes(:sport, :credit_uses, coach_profile: :user).group_by(&:payer_id)
+      owed = UnpaidCharge.owing.where(payer_id: ids).group(:payer_id).sum(:amount_cents)
+      users.map do |user|
+        Row.new(user: user, children: (children[user.id] || []).map { _1.learner.name }.uniq,
+                coaches: (coaches[user.id] || []).map { _1.coach_profile.user.name }.uniq,
+                credit: credit_lines(credit[user.id] || []), owed_cents: owed.fetch(user.id, 0))
+      end
+    end
+
+    # "3 h of tennis with Daniel Reyes, expires Thu 1 Oct": the minutes left with one coach for one
+    # sport, and the soonest expiry among them.
+    def self.credit_lines(batches)
+      batches.group_by { [ _1.coach_profile, _1.sport ] }.map do |(coach, sport), group|
+        "#{Copy.duration(group.sum(&:left_minutes))} of #{sport.name.downcase} with #{coach.user.name}, " \
+          "expires #{Copy.day(group.map(&:expires_on).min)}"
+      end
+    end
+
+    # One student's page.
+    class Page
+      def initialize(user, now:)
+        @user = user
+        @now = now
+        @today = now.in_time_zone.to_date
+      end
+
+      attr_reader :user
+
+      # "Google, password": how they can sign in.
+      def sign_in_ways
+        [ ("Google" if user.google_uid), ("Apple" if user.apple_uid), ("password" if user.encrypted_password.present?) ].compact
+      end
+
+      def children = @children ||= GuardianLink.where(parent: user).includes(:learner).map(&:learner).uniq
+
+      # The children's other parents, by child.
+      def other_parents
+        @other_parents ||= GuardianLink.where(learner: children).where.not(parent: user).includes(:parent)
+                                       .group_by(&:learner_id).transform_values { |links| links.map(&:parent) }
+      end
+
+      def coaches = @coaches ||= CoachStudent.where(payer: user).includes(:learner, coach_profile: :user).order(:joined_on)
+
+      def credit = @credit ||= Students.with_credit(@today).where(payer: user).includes(:sport, :credit_uses, coach_profile: :user)
+
+      def cards = @cards ||= user.payment_cards.order(created_at: :desc)
+
+      def owed = @owed ||= UnpaidCharge.owing.where(payer: user).includes(:lesson).order(:created_at)
+
+      def chats = @chats ||= Conversation.where(person: user).includes(coach_profile: :user).order(Arel.sql("last_message_at DESC NULLS LAST"))
+
+      def upcoming = @upcoming ||= lessons.where(status: Lesson::OPEN_STATUSES).where("lessons.starts_at > ?", @now).order(:starts_at)
+
+      def past = @past ||= lessons.where("lessons.starts_at <= ?", @now).order(starts_at: :desc).limit(PAST_SHOWN)
+
+      # This year, from 1 Jan in Singapore: lessons booked for a day this year, and those the student
+      # cancelled.
+      def year_lessons
+        year = @now.in_time_zone.all_year
+        booked = theirs.where(starts_at: year)
+                        .where("lessons.status IN ('confirmed', 'completed') OR (lessons.status = 'cancelled' AND " \
+                               "lessons.id NOT IN (SELECT lesson_id FROM cancellations WHERE reason IN (?)))", NEVER_BOOKED)
+        cancelled = booked.joins(:cancellation).where(cancellations: { reason: BY_STUDENT })
+        [ cancelled.count, booked.count ]
+      end
+
+      # "3 of 20 lessons (15%)", or "No lessons yet".
+      def cancellation_line
+        cancelled, booked = year_lessons
+        return "No lessons booked yet" if booked.zero?
+
+        "#{cancelled} of #{booked} #{booked == 1 ? 'lesson' : 'lessons'} (#{(cancelled * 100.0 / booked).round}%)"
+      end
+
+      # Card charges for lessons and packages this year, less money their bank took back in a dispute.
+      def spent_cents
+        range = @now.in_time_zone.beginning_of_year..@now
+        charges = CardPayment.where(payer: user, status: "charged", settled_at: range).sum(:charged_cents)
+        packages = PackagePurchase.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
+        taken = CardDispute.joins(:card_payment).where(card_payments: { payer_id: user.id }, opened_at: range)
+                           .select(&:money_taken?).sum(&:amount_cents)
+        charges + packages - taken
+      end
+
+      # How a lesson was or will be paid: "S$80 charged", "1 h of credit", "S$80 owed", or nil.
+      def paid_line(lesson)
+        parts = []
+        parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive?
+        charged = lesson.card_payments.find { _1.status == "charged" }
+        parts << "#{Copy.money(charged.charged_cents)} charged" if charged
+        unpaid = lesson.unpaid_charge
+        parts << "#{Copy.money(unpaid.amount_cents)} owed" if unpaid && !unpaid.paid?
+        parts.join(", ").presence
+      end
+
+      private
+
+      # Lessons they pay for, their children's included, and their own.
+      def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: user.learners.select(:id)))
+
+      def lessons
+        theirs.includes(:learner, :sport, :cancellation, :card_payments, :unpaid_charge, coach_profile: :user)
+      end
+    end
+  end
+end

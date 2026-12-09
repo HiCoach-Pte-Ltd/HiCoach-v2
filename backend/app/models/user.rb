@@ -28,6 +28,14 @@ class User < ApplicationRecord
     card unless card.nil? || card.expired?(today)
   end
 
+  # Records that they used the app or the student pages now, at most once an hour (the admin
+  # panel's "Last seen"). Skips validations and updated_at: it is a note, not a change they made.
+  SEEN_EVERY = 1.hour
+
+  def seen!(now = Time.current)
+    update_column(:last_seen_at, now) if last_seen_at.nil? || last_seen_at <= now - SEEN_EVERY
+  end
+
   def has_role?(role)
     roles.include?(role.to_s)
   end

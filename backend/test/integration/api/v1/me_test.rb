@@ -10,6 +10,13 @@ class MeTest < ActionDispatch::IntegrationTest
     assert response.parsed_body["user"].key?("whatsapp_number")
   end
 
+  test "using the app records when the person was last seen, for the admin panel" do
+    headers = auth(:daniel)
+    users(:daniel).update_column(:last_seen_at, nil)
+    travel_to(t("2026-12-12 10:00")) { get "/api/v1/me", headers: headers }
+    assert_equal t("2026-12-12 10:00"), users(:daniel).reload.last_seen_at
+  end
+
   test "PATCH saves the number with its country code" do
     headers = auth(:daniel)
     patch "/api/v1/me", params: { whatsapp_number: "8765 4321" }, headers: headers, as: :json

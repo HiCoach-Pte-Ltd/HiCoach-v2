@@ -1,7 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
-import 'package:material_ui/material_ui.dart' show Size, TextField, ValueKey;
+import 'package:material_ui/material_ui.dart'
+    show FilledButton, Size, TextButton, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -192,10 +193,88 @@ void main() {
       await open(t, app, Routes.setupSport);
       await t.tap(find.byTooltip('Stop teaching Pickleball'));
       await t.pumpAndSettle();
+      // It asks first; "Keep it" sends nothing.
+      expect(find.text('Stop teaching Pickleball?'), findsOneWidget);
+      await t.tap(find.text('Keep it'));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('DELETE', '/api/v1/coach/sports/$_pickleball'),
+        isEmpty,
+      );
+      await t.tap(find.byTooltip('Stop teaching Pickleball'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Pickleball'));
+      await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_pickleball'),
         hasLength(1),
       );
+    });
+
+    testPhone('the only sport can be removed too, after a warning', (t) async {
+      final only = {
+        'sports': [
+          {
+            'id': _tennis,
+            'sport_id': '1b0e6a52-7d4c-4e21-a7a5-3f2d9c8b6e10',
+            'name': 'Tennis',
+            'hourly_rate_cents': 8000,
+            'rate_label': 'S\$80 an hour',
+          },
+        ],
+        'choices': <Object?>[],
+      };
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/sports'): (_) => jsonReply(200, only),
+          ('DELETE', '/api/v1/coach/sports/$_tennis'): (_) =>
+              jsonReply(200, {'sports': <Object?>[], 'choices': <Object?>[]}),
+        },
+      );
+      await open(t, app, Routes.setupSport);
+      await t.tap(find.byTooltip('Stop teaching Tennis'));
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining("It's your only sport, so add the one you teach"),
+        findsOneWidget,
+      );
+      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Tennis'));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('DELETE', '/api/v1/coach/sports/$_tennis'),
+        hasLength(1),
+      );
+      expect(find.text('Tennis'), findsNothing);
+      // Nothing to save until a sport is added.
+      expect(
+        t
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Save and continue'),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
+    testPhone('tapping a sport with a rate opens its price sheet', (t) async {
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/sports/$_tennis/price_change'): (_) =>
+              jsonReply(200, readExample('coach_price_change')),
+        },
+      );
+      await open(t, app, Routes.setupSport);
+      await t.tap(find.text('Tennis'));
+      await t.pumpAndSettle();
+      expect(find.text('New rate for Tennis'), findsOneWidget);
+    });
+
+    testPhone('tapping a sport without a rate opens the Rate step', (t) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupSport);
+      await t.tap(find.text('Pickleball'));
+      await t.pumpAndSettle();
+      expect(find.text('Your rate'), findsOneWidget);
     });
 
     testPhone('Save and continue goes back to the path', (t) async {

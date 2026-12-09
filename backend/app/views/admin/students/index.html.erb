@@ -1,0 +1,40 @@
+<% content_for :title, "Students" %>
+<h1 class="admin-title">Students</h1>
+
+<nav class="admin-tabs" aria-label="Student lists">
+  <%= link_to "All students", admin_students_path, class: ("is-current" if @view == "all") %>
+  <%= link_to "With unused credit", admin_students_path(view: "credit"), class: ("is-current" if @view == "credit") %>
+  <%= link_to "Owes money", admin_students_path(view: "owes"), class: ("is-current" if @view == "owes") %>
+</nav>
+
+<%= form_with url: admin_students_path, method: :get, class: "admin-inline-form" do %>
+  <%= hidden_field_tag :view, @view %>
+  <label class="admin-field">
+    <span class="admin-label">Find a student</span>
+    <input type="search" name="q" value="<%= @query %>" placeholder="Name, email or WhatsApp number">
+  </label>
+  <button type="submit" class="admin-button admin-button-secondary">Search</button>
+<% end %>
+
+<% if @rows.empty? %>
+  <p class="admin-empty"><%= @query.empty? ? "No students here." : "No student matches “#{@query}”." %></p>
+<% else %>
+  <table class="admin-table">
+    <thead><tr><th>Student</th><th>WhatsApp</th><th>Children</th><th>Coaches</th><th>Credit left</th><th>Owes</th></tr></thead>
+    <tbody>
+      <% @rows.each do |row| %>
+        <tr>
+          <td><%= link_to admin_student_path(row.user), class: "admin-row-link" do %><strong><%= row.user.name %></strong> <span class="admin-muted"><%= row.user.email %></span><% end %></td>
+          <td><%= row.user.whatsapp_number %></td>
+          <td><%= row.children.join(", ") %></td>
+          <td><%= row.coaches.join(", ") %></td>
+          <td><%= safe_join(row.credit, tag.br) %></td>
+          <td><%= Copy.money(row.owed_cents) if row.owed_cents.positive? %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <% if @rows.size == Admin::Students::LIST_SIZE %>
+    <p class="admin-hint">The newest <%= Admin::Students::LIST_SIZE %> are shown. Search to find someone else.</p>
+  <% end %>
+<% end %>
