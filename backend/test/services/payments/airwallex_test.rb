@@ -155,8 +155,8 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
     assert_equal [ "held", nil ], [ hold.status, hold.failure_code ]
     assert_equal "/api/v1/pa/payment_intents/int_9/confirm", @requests.last.path
-    assert_equal [ "cus_1", "cst_1", "merchant" ], sent(1).values_at("customer_id", "payment_consent_id", "triggered_by")
-    assert_equal({ "id" => "mtd_1" }, sent(1)["payment_method"])
+    assert_equal %w[customer_id payment_consent_id payment_method_options request_id], sent(1).keys.sort
+    assert_equal [ "cus_1", "cst_1" ], sent(1).values_at("customer_id", "payment_consent_id")
     assert_equal false, sent(1).dig("payment_method_options", "card", "auto_capture")
   end
 
@@ -164,7 +164,6 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     @replies.push(signed_in, reply(200, id: "int_9", status: "REQUIRES_CUSTOMER_ACTION"))
     hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: nil)
     assert_equal "needs_action", hold.status
-    assert_not sent(1).key?("payment_method")
   end
 
   test "the bank saying no is a declined hold with its reason" do
