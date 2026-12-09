@@ -112,21 +112,34 @@ module Coach
 
     # Withdrawals asked for and not paid yet, as one amount; nil when there are none.
     def on_the_way
-      waiting = @coach.withdrawals.where(status: "requested").to_a
+      waiting = @coach.withdrawals.unpaid.to_a
       return nil if waiting.empty?
 
       cents = waiting.sum(&:amount_cents)
       paid_on = waiting.map(&:paid_on).max
-      line = paid_on >= @now.to_date ? "#{Copy.money(cents)} is to be paid on #{Copy.day(paid_on)}." : "#{Copy.money(cents)} is waiting to be paid."
+      line = if waiting.all? { _1.status == "sending" } then "#{Copy.money(cents)} is on its way to your bank."
+      elsif waiting.all? { _1.status == "requested" } && paid_on >= @now.to_date
+        "#{Copy.money(cents)} is to be paid on #{Copy.day(paid_on)}."
+      else "#{Copy.money(cents)} is waiting to be paid."
+      end
       { amount_cents: cents, paid_on: paid_on.iso8601, line: line }
     end
 
     def withdrawals
       @coach.withdrawals.order(requested_at: :desc, id: :desc).limit(WITHDRAWALS_SHOWN).map do |withdrawal|
-        paid = withdrawal.status == "paid"
         { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
           requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
-          line: "#{paid ? 'Paid on' : 'To be paid on'} #{Copy.day(withdrawal.paid_on)}#{reduced(withdrawal)}" }
+          line: "#{standing(withdrawal)}#{reduced(withdrawal)}" }
+      end
+    end
+
+    # Where a withdrawal stands, for the coach.
+    def standing(withdrawal)
+      case withdrawal.status
+      when "paid" then "Paid on #{Copy.day(withdrawal.paid_on)}"
+      when "sending" then "On its way to your bank"
+      when "failed" then "Couldn't be paid: check your bank account, and HiCoach will send it again"
+      else withdrawal.held? ? "On hold while HiCoach checks it" : "To be paid on #{Copy.day(withdrawal.paid_on)}"
       end
     end
 

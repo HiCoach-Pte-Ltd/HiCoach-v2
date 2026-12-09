@@ -9,6 +9,9 @@
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
   <%# The address is hicoach.app plus the coach's checked name (CoachProfile::SLUG_FORMAT). %>
   <a href="<%= WebAddress.url(@coach.slug) %>" target="_blank" rel="noopener">Booking page</a> · Joined <%= sg_time(@coach.created_at) %></p>
+<% bank_account = @coach.bank_accounts.current.first %>
+<p class="admin-hint">Payouts go to: <%= bank_account ? "#{bank_account.line} (added #{sg_time(bank_account.created_at)})" : "no bank account yet" %>.
+  The account number is with Airwallex only.</p>
 
 <section class="admin-card" id="badge">
   <h2 class="admin-subtitle">Verified badge</h2>

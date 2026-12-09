@@ -1,0 +1,60 @@
+module Payouts
+  # Staff approve the Sunday list (decided 9 Dec 2026): every withdrawal on it that isn't held and
+  # has a bank account gets a Payout, and each is then sent to Airwallex in the background
+  # (SendPayoutJob). With only:, one withdrawal is sent: a failed one, sent again.
+  #
+  # Nothing is sent when Airwallex's balance doesn't cover the total, or when the list is no longer
+  # the one the staff member was looking at (count: and total_cents: are what their page showed).
+  class Approve
+    def initialize(staff:, now:, only: nil)
+      @staff = staff
+      @now = now
+      @only = only
+    end
+
+    # The Payouts started. Raises Admin::Refused.
+    def call(count: nil, total_cents: nil)
+      raise Admin::Refused, "Payouts can't be sent here: this site has no Airwallex keys." unless Payments.on?
+
+      rows = List.new(now: @now).ready
+      rows = rows.select { _1.withdrawal.id == @only.id } if @only
+      total = rows.sum { _1.withdrawal.amount_cents }
+      raise Admin::Refused, "There is nothing to send." if rows.empty?
+      if count && (rows.size != count.to_i || total != total_cents.to_i)
+        raise Admin::Refused, "The list changed while you were looking at it. Check it and approve again."
+      end
+
+      check_balance!(total)
+      payouts = rows.filter_map { start(_1.withdrawal) }
+      payouts.each { SendPayoutJob.perform_later(_1.id) }
+      payouts
+    end
+
+    private
+
+    def check_balance!(total)
+      balance = Payments.gateway.balance_cents
+      return if balance >= total
+
+      raise Admin::Refused, "Airwallex has #{Copy.money(balance)} and this comes to #{Copy.money(total)}. Nothing was sent: " \
+                            "top up the Airwallex account first."
+    rescue Payments::Unavailable
+      raise Admin::Refused, "Airwallex couldn't be reached to check the balance. Nothing was sent: try again in a minute."
+    end
+
+    # The Payout, or nil when the withdrawal can no longer be sent (a chargeback used it up, someone
+    # else approved it, or the coach's bank account is gone).
+    def start(listed)
+      coach = listed.coach_profile
+      CoachLock.with(coach) do
+        withdrawal = Withdrawal.lock.find_by(id: listed.id)
+        account = coach.bank_accounts.current.first
+        next unless withdrawal&.to_send? && !withdrawal.held? && account
+
+        withdrawal.update!(status: "sending")
+        withdrawal.payouts.create!(staff: @staff, amount_cents: withdrawal.amount_cents, recipient_id: account.recipient_id,
+                                   bank: account.bank, last4: account.last4, request_id: SecureRandom.uuid)
+      end
+    end
+  end
+end
