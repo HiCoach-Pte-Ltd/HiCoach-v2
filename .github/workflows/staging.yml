@@ -13,7 +13,9 @@
 #             it again from this week.
 #   coach-web – builds the coach app for the browser against that backend and publishes it: a push
 #             to main goes live on coach.hicoach.app; a pull request that changes the app gets its own
-#             preview address (pr-<number>, kept 7 days; the link is in the run's summary).
+#             preview address (pr-<number>, kept 7 days; the link is in the run's summary). Firebase
+#             allows a site only 50 previews, so each run first deletes the previews of pull requests
+#             that are closed (the limit was reached on 8 Dec 2026 and every preview after it failed).
 #
 # Both sign in to Google Cloud with Workload Identity Federation, so no key is stored anywhere. Both
 # are skipped until the one-time setup in docs/deploy/staging.md is done (the repository variable
@@ -170,6 +172,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      pull-requests: read   # to see which pull requests are closed, so their previews can go
     concurrency:
       group: staging-coach-web-${{ github.ref }}
       cancel-in-progress: false
@@ -214,11 +217,32 @@ jobs:
         with:
           node-version: "22"
 
+      # Firebase allows a site 50 previews. A preview lasts 7 days, so a busy week fills them up and
+      # every new one fails. Delete the previews of pull requests that are no longer open. A preview
+      # that can't be deleted is only a warning: the deploy below then says whether room is short.
+      # --site is needed: without it Firebase uses the project's first site, the website (hicoach-app).
+      - name: Delete the previews of closed pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npx --yes firebase-tools@15.38.1 hosting:channel:list --site hicoach-coach --project "$PROJECT" --non-interactive --json > channels.json \
+            || { echo "::warning::Couldn't list the previews: $(cat channels.json)"; exit 0; }
+          for channel in $(jq -r '.result.channels[].name | split("/") | last | select(test("^pr-[0-9]+$"))' channels.json); do
+            state=$(gh pr view "${channel#pr-}" --repo "$GITHUB_REPOSITORY" --json state --jq .state 2>/dev/null || echo UNKNOWN)
+            if [ "$state" = "CLOSED" ] || [ "$state" = "MERGED" ]; then
+              echo "Deleting $channel (pull request $state)"
+              npx --yes firebase-tools@15.38.1 hosting:channel:delete "$channel" --site hicoach-coach --force --project "$PROJECT" --non-interactive \
+                || echo "::warning::Couldn't delete the preview $channel"
+            fi
+          done
+
       - name: Publish a preview of this pull request
         if: github.event_name == 'pull_request'
         run: |
+          # Firebase's answer goes to deploy.json, so show it when the deploy fails.
           npx --yes firebase-tools@15.38.1 hosting:channel:deploy "pr-${{ github.event.number }}" \
-            --expires 7d --project "$PROJECT" --non-interactive --json > deploy.json
+            --expires 7d --project "$PROJECT" --non-interactive --json > deploy.json \
+            || { echo "::error::Firebase didn't publish the preview: $(cat deploy.json)"; exit 1; }
           url=$(python3 -c "import json; r = json.load(open('deploy.json'))['result']; print(next(iter(r.values()))['url'])")
           echo "Preview of the coach app for this pull request: $url" >> "$GITHUB_STEP_SUMMARY"
           echo "Preview: $url"
