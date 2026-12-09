@@ -128,7 +128,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
 
   # Sarah's card was declined at the lesson's end: S$80 owed.
   def owed(fake, ended = lesson)
-    give_card(sarah) unless sarah.airwallex_customer_id
+    give_card(sarah) unless sarah.payment_cards.exists?
     fake.decline_with = "issuer_declined"
     end_unpaid(fake, ended)
   end
