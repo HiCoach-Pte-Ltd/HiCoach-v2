@@ -110,7 +110,7 @@ class _CreditSheet extends ConsumerWidget {
               onTap: () => open(_openWeather),
             ),
             const SizedBox(height: HiCoachShape.space12),
-            Text('The rain check and the forecast in words', style: caption),
+            Text('The rain check', style: caption),
             const SizedBox(height: HiCoachShape.space4),
             Text(
               "Contains information from the National Environment Agency's "
