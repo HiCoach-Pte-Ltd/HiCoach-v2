@@ -136,7 +136,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       sign_in_on_the_page(:lisa)
       get path
       assert_includes response.body, %(<select name="child_birth_years[]">)
-      assert_includes response.body, "Needed for a child you haven&#39;t added before."
+      assert_includes response.body, "Needed for a child you haven't added before."
 
       assert_no_difference([ "Learner.count", "GroupClassPlace.count" ]) do
         post "#{path}/join", params: { child_names: [ "Chloe", "Ethan" ], child_birth_years: [ "", "" ] }
