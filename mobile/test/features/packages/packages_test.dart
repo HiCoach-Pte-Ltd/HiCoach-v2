@@ -558,7 +558,7 @@ void main() {
     final sharing = _FakeSharing();
     final app = packagesApp(sharing: sharing);
     await openPackages(t, app);
-    expect(find.text('LINKS SENT'), findsNothing);
+    expect(find.text('Links sent'), findsNothing);
     await tapKey(t, 'packages-send');
     expect(find.text('Send a package'), findsOneWidget);
     expect(find.text('Lisa Moh · Parent of Chloe'), findsOneWidget);
@@ -704,7 +704,7 @@ void main() {
       },
     );
     await openPackages(t, app);
-    expect(find.text('LINKS SENT'), findsOneWidget);
+    expect(find.text('Links sent'), findsOneWidget);
     expect(find.text('New student'), findsOneWidget);
     expect(find.text('Sent Sat 12 Dec · not bought yet'), findsOneWidget);
     expect(find.text(r'Bought Sun 13 Dec for S$750'), findsOneWidget);

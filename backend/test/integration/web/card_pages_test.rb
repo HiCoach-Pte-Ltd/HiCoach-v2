@@ -37,6 +37,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         get "/account/card"
         assert_includes response.body, "Add a card"
+        assert_includes response.body, %(data-busy="Opening the card form")
         assert_includes response.body, "Nothing is taken when you add a card"
         assert_includes response.body, "HiCoach never sees your card number"
         assert_includes response.body, "Only cards issued in Singapore are taken."

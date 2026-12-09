@@ -13,7 +13,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
@@ -861,7 +861,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      HcEyebrow(title),
+      HcSectionLabel(title),
       const SizedBox(height: HiCoachShape.space8),
       child,
     ],
@@ -961,7 +961,7 @@ class _Today extends StatelessWidget {
           textBaseline: TextBaseline.alphabetic,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const HcEyebrow('Today'),
+            const HcSectionLabel('Today'),
             if (count != null)
               Text(count, style: HiCoachText.caption.copyWith(color: c.grey))
             else if (later != null)

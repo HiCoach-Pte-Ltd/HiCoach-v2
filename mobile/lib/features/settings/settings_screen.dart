@@ -8,7 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
@@ -79,7 +79,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ],
                   const SizedBox(height: HiCoachShape.space24),
-                  const HcEyebrow('Profile'),
+                  const HcSectionLabel('Profile'),
                   const SizedBox(height: HiCoachShape.space8),
                   HcList(
                     children: [
@@ -140,7 +140,7 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: HiCoachShape.space24),
                   const _Rules(),
                   const SizedBox(height: HiCoachShape.space24),
-                  const HcEyebrow('Account'),
+                  const HcSectionLabel('Account'),
                   const SizedBox(height: HiCoachShape.space8),
                   OutlinedButton.icon(
                     key: const ValueKey('settings-sign-out'),
@@ -174,7 +174,7 @@ class _Rules extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HiCoachShape.space8,
         children: [
-          const HcEyebrow('Lesson rules'),
+          const HcSectionLabel('Lesson rules'),
           if (state.hasError) ...[
             Text(
               "Couldn't load your settings.",
@@ -203,7 +203,7 @@ class _Rules extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const HcEyebrow('Lesson rules'),
+        const HcSectionLabel('Lesson rules'),
         const SizedBox(height: HiCoachShape.space8),
         HcList(
           children: [
@@ -227,7 +227,7 @@ class _Rules extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: HiCoachShape.space24),
-        const HcEyebrow('Tags'),
+        const HcSectionLabel('Tags'),
         const SizedBox(height: HiCoachShape.space4),
         Text(
           'Students can narrow their search by these.',
@@ -236,7 +236,7 @@ class _Rules extends ConsumerWidget {
         const SizedBox(height: HiCoachShape.space8),
         _Tags(settings: s),
         const SizedBox(height: HiCoachShape.space24),
-        const HcEyebrow('Chat replies'),
+        const HcSectionLabel('Chat replies'),
         const SizedBox(height: HiCoachShape.space4),
         Text(
           s.responseTime == null

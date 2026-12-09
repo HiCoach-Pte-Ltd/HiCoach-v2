@@ -168,6 +168,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes response.body, "Your bank wants to approve this payment with you. S$955 is taken from your card once it has."
         assert_includes response.body, "Approve with your bank"
+        assert_includes response.body, %(data-busy="Opening the payment form")
         assert_empty credit
 
         post "#{path}/pay", params: { intent_id: "int_someone_elses" }, as: :json

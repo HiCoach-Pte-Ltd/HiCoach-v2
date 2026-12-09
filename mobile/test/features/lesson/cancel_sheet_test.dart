@@ -133,7 +133,7 @@ void main() {
       'Other',
       'What is the reason?',
       'Your student and HiCoach see this.',
-      'WHAT HAPPENS',
+      'What happens',
       "Priya isn't charged. The S\$80 hold on the card is released.",
       'You get 1 penalty point, because the lesson is less than 24 hours away.',
       "The lesson leaves your Google Calendar and Priya's.",

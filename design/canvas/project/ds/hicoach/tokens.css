@@ -109,12 +109,12 @@
   letter-spacing: 0.01em;
 }
 
-.eyebrow {
+.labelStrong {
   font-family: var(--font-body);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
 }
 
 @font-face {

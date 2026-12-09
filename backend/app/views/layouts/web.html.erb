@@ -34,6 +34,12 @@
     </main>
 
     <footer class="web-foot">
+      <%# The website's own pages, in a new tab so a half-filled form stays as it is. %>
+      <nav class="web-foot-links" aria-label="Help and terms">
+        <a href="<%= WebAddress.site("terms") %>" target="_blank" rel="noopener">Terms</a>
+        <a href="<%= WebAddress.site("privacy") %>" target="_blank" rel="noopener">Privacy</a>
+        <a href="<%= WebAddress.site("support") %>" target="_blank" rel="noopener">Support</a>
+      </nav>
       <p>HiCoach. Coach more. Chase less.</p>
     </footer>
   </body>

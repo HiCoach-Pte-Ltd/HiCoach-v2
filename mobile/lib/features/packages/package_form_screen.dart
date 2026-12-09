@@ -8,7 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
@@ -285,7 +285,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           style: HiCoachText.label.copyWith(color: c.grey),
         ),
         const SizedBox(height: HiCoachShape.space24),
-        const HcEyebrow('When you are paid'),
+        const HcSectionLabel('When you are paid'),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
           label: 'When you are paid',
@@ -374,7 +374,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     final c = context.colors;
     return [
       if (data.sports.length > 1) ...[
-        const HcEyebrow('Sport'),
+        const HcSectionLabel('Sport'),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
           label: 'Sport',
@@ -397,7 +397,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         ],
         const SizedBox(height: HiCoachShape.space24),
       ],
-      const HcEyebrow('Hours'),
+      const HcSectionLabel('Hours'),
       const SizedBox(height: HiCoachShape.space8),
       HcRadioList(
         label: 'Hours',
