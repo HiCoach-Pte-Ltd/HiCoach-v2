@@ -207,12 +207,17 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   test "lesson cards carry the fields later screens need" do
     marcus, chloe = summary.dig(:today, :lessons)
     assert_equal({ id: lessons(:marcus_today).id, starts_at: "2026-12-12T09:00:00+08:00", ends_at: "2026-12-12T10:00:00+08:00",
-                   learner_name: "Marcus Tan", payer_name: nil, location_name: "Farrer Park Tennis Centre",
+                   learner_name: "Marcus Tan", learner_age: nil, payer_name: nil, location_name: "Farrer Park Tennis Centre",
                    private_note: "Bring the ball machine", private_note_from: nil, status: "confirmed", late_cancellation: false,
                    rain: nil, series: nil, reschedule: nil,
                    money: { line: "S$80 on Marcus's card · you receive S$76.28", card_cents: 8000, coach_receives_cents: 7628 } }, marcus)
     assert_nil chloe[:money], "credit covers Chloe's lesson"
     assert_equal "Lisa Moh", chloe[:payer_name]
+    # Chloe was born in 2017: the coach sees the age she reaches this year, and next year's from 1 Jan.
+    assert_equal "9 this year", chloe[:learner_age]
+    assert_equal "10 this year", Coach::LessonCard.call(lessons(:chloe_today), now: t("2027-01-01 00:30"))[:learner_age]
+    learners(:chloe).update!(birth_year: nil)
+    assert_nil Coach::LessonCard.call(lessons(:chloe_today).reload, now: now)[:learner_age]
     assert_equal "Unit #12-04, tell the guard it's the tennis coach", chloe[:private_note]
     assert_equal({ weekday: 6 }, chloe[:series])
   end

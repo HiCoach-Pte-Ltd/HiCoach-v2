@@ -87,9 +87,16 @@ class ClassRate {
 
 /// A student in a class: the learner, and who pays when that is a parent.
 class ClassStudent {
-  const ClassStudent({required this.learnerName, required this.payerName});
+  const ClassStudent({
+    required this.learnerName,
+    required this.payerName,
+    this.learnerAge,
+  });
 
   final String learnerName;
+
+  /// The age a child reaches this year, "9 this year"; null when not known.
+  final String? learnerAge;
 
   /// The parent who pays, or null when the learner pays.
   final String? payerName;
@@ -97,7 +104,15 @@ class ClassStudent {
   factory ClassStudent.fromJson(Map<String, dynamic> j) => ClassStudent(
     learnerName: jsonString(j, 'learner_name'),
     payerName: jsonOptString(j, 'payer_name'),
+    // Read only when sent, so a response from before it existed still loads.
+    learnerAge: j.containsKey('learner_age')
+        ? jsonOptString(j, 'learner_age')
+        : null,
   );
+
+  /// "Chloe, 9 this year" for a child whose age is known, else the name.
+  String get label =>
+      learnerAge == null ? learnerName : '$learnerName, $learnerAge';
 }
 
 /// One reason a class can be cancelled for: the API's `reason` ("weather" or

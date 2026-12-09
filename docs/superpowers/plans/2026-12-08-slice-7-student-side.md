@@ -126,3 +126,4 @@ requests:
 - 9 Dec 2026: 2d is pull request 114 (open). Piece 3's questions answered; 3a (booking) begun.
 - 9 Dec 2026: 2d and 3a merged (pull requests 114 and 119). 3b built: `Requests::Book` holds the card for a lesson within 6 days (`Payments::PlaceHold`), `CardHoldsJob` keeps a waiting booking's hold, `Payments::Approval` knows a booking, `Requests::TakeBack`, `Student::WeeklyRequestPage`. Piece 3 is complete with it; piece 4 (parents and children) is next.
 - 9 Dec 2026: 3b merged (pull request 121). Piece 4's questions answered; 4a (children and the birth year) begun.
+- 9 Dec 2026: 4a merged (pull request 131). 4b built: `learner_age` on the coach's lesson card, the student picker and a class's students (`Copy.learner_age`); the coach's app shows it on a request, a lesson's screen, the picker and a class. Left: 4c (a second parent).

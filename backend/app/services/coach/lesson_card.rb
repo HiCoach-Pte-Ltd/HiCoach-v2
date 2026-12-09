@@ -7,9 +7,10 @@ module Coach
     # money: true where the card shows what a card-paid lesson earns (LessonMoney): Home, Schedule,
     # the lesson lists and Requests. credit: what those cards say about the credit that pays for the
     # lesson (LessonCredit), when a list has already read it.
-    def self.call(lesson, previous_note: nil, rain: nil, money: false, credit: nil)
-      credit ||= LessonCredit.for([ lesson ])[lesson.id] if money
-      new(lesson, previous_note: previous_note, rain: rain, money: money, credit: credit).call
+    # now: the year a child's age is counted in (Copy.learner_age).
+    def self.call(lesson, previous_note: nil, rain: nil, money: false, credit: nil, now: Time.current)
+      credit ||= LessonCredit.for([ lesson ], now: now)[lesson.id] if money
+      new(lesson, previous_note: previous_note, rain: rain, money: money, credit: credit, now: now).call
     end
 
     # The cards of a list of lessons, as Home and Schedule show them: each with the student's
@@ -20,29 +21,31 @@ module Coach
       previous = PreviousNotes.private_for(lessons, now: now)
       rain = Rain::Cards.for(lessons, now: now)
       credit = LessonCredit.for(lessons, now: now)
-      lessons.map { new(_1, previous_note: previous[_1.id], rain: rain[_1.id], money: true, credit: credit[_1.id]).call }
+      lessons.map { new(_1, previous_note: previous[_1.id], rain: rain[_1.id], money: true, credit: credit[_1.id], now: now).call }
     end
 
     # A series request has no lesson yet: this is the card for the lesson it would start with,
     # in the same shape (id is the series id, "series" also carries the first date).
-    def self.for_series(series)
+    def self.for_series(series, now: Time.current)
       starts_at = series.first_starts_at
       card(id: series.id, starts_at: starts_at, ends_at: starts_at + series.duration_minutes.minutes,
            learner: series.learner, payer: series.payer,
            location_name: series.location_name, private_note: nil, status: "waiting_for_coach",
            late_cancellation: false, series: { weekday: series.weekday, starts_on: starts_at.to_date.iso8601 },
-           reschedule: nil)
+           reschedule: nil, now: now)
     end
 
     # The one place the shape is written down, so a lesson and a series occurrence cannot drift apart.
     def self.card(id:, starts_at:, ends_at:, learner:, payer:, location_name:, private_note:,
                   status:, late_cancellation:, series:, reschedule:, private_note_from: nil, rain: nil, money: nil,
-                  credit: nil)
+                  credit: nil, now: Time.current)
       {
         id: id,
         starts_at: iso(starts_at),
         ends_at: iso(ends_at),
         learner_name: learner.name,
+        # "9 this year" for a child whose birth year is known (spec, "Parents and children"), else nil.
+        learner_age: Copy.learner_age(learner, now),
         # Named only when someone other than the learner pays (a parent). A link for a new student has
         # no payer until it is claimed.
         payer_name: (payer.name if payer && learner.user_id != payer.id),
@@ -70,12 +73,13 @@ module Coach
       time.in_time_zone.iso8601
     end
 
-    def initialize(lesson, previous_note: nil, rain: nil, money: false, credit: nil)
+    def initialize(lesson, previous_note: nil, rain: nil, money: false, credit: nil, now: Time.current)
       @lesson = lesson
       @previous_note = previous_note
       @rain = rain
       @money = money
       @credit = credit
+      @now = now
     end
 
     def call
@@ -85,7 +89,8 @@ module Coach
                       private_note: @lesson.coach_private_note.presence || @previous_note&.text,
                       private_note_from: @previous_note && Copy.day(@previous_note.from),
                       status: @lesson.status, late_cancellation: late_cancellation?, series: series,
-                      reschedule: reschedule, rain: @rain, money: (LessonMoney.for(@lesson) if @money), credit: @credit)
+                      reschedule: reschedule, rain: @rain, money: (LessonMoney.for(@lesson) if @money), credit: @credit,
+                      now: @now)
     end
 
     private

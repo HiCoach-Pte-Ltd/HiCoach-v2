@@ -141,7 +141,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     sarah = entry("Sarah Koh")
     series = recurring_series(:sarah_koh_wednesdays)
     assert_equal({ id: series.id, starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00",
-                   learner_name: "Sarah Koh", payer_name: nil, location_name: "Condo court, Tiong Bahru",
+                   learner_name: "Sarah Koh", learner_age: nil, payer_name: nil, location_name: "Condo court, Tiong Bahru",
                    private_note: nil, private_note_from: nil, status: "waiting_for_coach", late_cancellation: false,
                    rain: nil, money: nil, series: { weekday: 3, starts_on: "2026-12-16" }, reschedule: nil }, sarah[:lesson])
     assert_equal({ weekday: 3, starts_on: "2026-12-16" }, sarah[:series])

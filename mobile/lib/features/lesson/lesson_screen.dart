@@ -797,6 +797,7 @@ class _Facts extends StatelessWidget {
           lead: HcAvatar(name: card.learnerName, photoUrl: null),
           caption: 'Student',
           title: card.whoLabel,
+          sub: card.learnerAge,
         ),
         if (place != null)
           HcListRow(
