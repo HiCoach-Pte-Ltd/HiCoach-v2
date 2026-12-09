@@ -298,10 +298,9 @@ module Requests
     test "a charge that has gone up since the page showed it is refused; a lower one is simply taken" do
       charge_for_far_places
       with_google do
-        refused = refusal(t("2026-12-13 09:00"), place_ticket: ticket, place_charge_cents: "0")
+        refused = assert_no_difference(-> { Lesson.count }) { refusal(t("2026-12-13 09:00"), place_ticket: ticket, place_charge_cents: "0") }
         assert_equal [ "book_charge_changed", "Daniel's distance charge for this place is now S$30 a lesson. Pick the place again to see it, then ask." ],
                      [ refused.code, refused.message ]
-        assert_empty Lesson.where(created_via: "student_booking")
         assert_equal 3000, book(t("2026-12-13 09:00"), place_ticket: ticket, place_charge_cents: "4000").lessons.sole.surcharge_cents
       end
     end
@@ -320,13 +319,14 @@ module Requests
 
     test "a wrong ticket, a detail line that is too long and a distance that can't be measured book nothing" do
       charge_for_far_places
+      lessons = Lesson.count
       with_google do |_places, trips|
         assert_equal "place_pick", refusal(t("2026-12-13 09:00"), place_ticket: "made-up").code
         assert_equal "text_too_long", refusal(t("2026-12-13 09:00"), place_ticket: ticket, place_charge_cents: 3000, location_detail: "x" * 61).code
         trips.down = true
         assert_equal "link_distance_unmeasured", refusal(t("2026-12-13 09:00"), place_ticket: ticket, place_charge_cents: 3000).code
       end
-      assert_empty Lesson.where(created_via: "student_booking")
+      assert_equal lessons, Lesson.count
     end
 
     test "what the page says about the charge for a picked place" do
