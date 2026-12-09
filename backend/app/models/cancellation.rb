@@ -2,6 +2,7 @@ class Cancellation < ApplicationRecord
   REASONS = %w[
     student coach weather coach_no_show no_answer_from_coach no_answer_from_student
     failed_hold series_cancelled student_holiday coach_holiday another_booking_accepted week_skipped
+    request_withdrawn
   ].freeze
 
   belongs_to :lesson

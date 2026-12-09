@@ -32,6 +32,7 @@ class CoachProfile < ApplicationRecord
   has_many :coach_holidays, dependent: :destroy
   has_many :coach_earnings, dependent: :destroy
   has_many :withdrawals, dependent: :destroy
+  has_many :bank_accounts, class_name: "CoachBankAccount", dependent: :destroy
   has_many :penalty_points, dependent: :destroy
   has_many :verifications, class_name: "CoachVerification", dependent: :destroy
   has_many :old_slugs, class_name: "CoachProfileOldSlug", dependent: :destroy

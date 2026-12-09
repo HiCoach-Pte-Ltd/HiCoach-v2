@@ -18,6 +18,10 @@
 #   release(intent_id)         -> lets a hold go; nothing is taken
 #   capture(intent_id, amount_cents) -> takes the money from a hold: all of it or less
 #   dispute(id)                -> Dispute: a student's dispute of a charge with their bank
+#   create_recipient(swift_code:, account_number:, account_name:)
+#                              -> Airwallex's id for a coach's bank account, saved there to pay out to.
+#                                 Raises BankAccountRefused when Airwallex won't take the details.
+#   delete_recipient(id)       -> removes a saved bank account from Airwallex
 #
 # Only cards issued in Singapore are taken (decided 9 Dec 2026; card_allowed?). Airwallex's test
 # cards are all issued elsewhere, so the test site names the countries its test cards may also come
@@ -31,13 +35,18 @@ module Payments
   # Airwallex couldn't be reached, or refused the request. code is Airwallex's word for why, when
   # it gave one.
   class Unavailable < StandardError
-    attr_reader :code
+    attr_reader :code, :status
 
-    def initialize(message = nil, code: nil)
+    # status: the HTTP status of Airwallex's answer, when there was one.
+    def initialize(message = nil, code: nil, status: nil)
       super(message)
       @code = code
+      @status = status
     end
   end
+
+  # Airwallex won't save a bank account as given: the details aren't a real account's.
+  class BankAccountRefused < StandardError; end
 
   CardSetup = Data.define(:intent_id, :client_secret)
   # status: "held", "needs_action" (the bank wants the student to approve it) or "declined", with

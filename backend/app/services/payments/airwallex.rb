@@ -12,6 +12,11 @@ module Payments
     DECLINES = %w[issuer_declined provider_declined risk_declined authentication_declined 3ds_not_supported
                   no_3ds_liability_shift card_brand_not_supported].freeze
 
+    # The version of Airwallex's API the payout calls are written for (the x-api-version header).
+    # Their addresses and field names differ between versions: before 2024-09-27 a recipient was
+    # removed at /beneficiaries/delete/{id}, and /transfers meant something else.
+    PAYOUTS_VERSION = "2025-06-30".freeze
+
     # http: what sends a request and returns the response (tests pass their own).
     def initialize(client_id:, api_key:, live: false, http: nil)
       @client_id = client_id
@@ -122,6 +127,31 @@ module Payments
                   respond_by: time(answer["due_at"]))
     end
 
+    # Saves a coach's Singapore bank account with Airwallex as someone to pay out to, by instant
+    # transfer (FAST) in Singapore dollars. The account number goes to Airwallex and is kept nowhere
+    # in HiCoach. Airwallex asks for a person's first and last name as well as the name on the
+    # account, so the name is sent both ways.
+    def create_recipient(swift_code:, account_number:, account_name:)
+      first, _, last = account_name.rpartition(" ")
+      post("/api/v1/beneficiaries/create", version: PAYOUTS_VERSION,
+           beneficiary: { type: "BANK_ACCOUNT", entity_type: "PERSONAL",
+                          first_name: first.presence || last, last_name: last,
+                          bank_details: { account_currency: CURRENCY, account_name: account_name,
+                                          account_number: account_number, swift_code: swift_code,
+                                          bank_country_code: "SG", local_clearing_system: "FAST" } },
+           transfer_methods: [ "LOCAL" ]).fetch("id")
+    rescue Unavailable => e
+      # 400 is Airwallex's answer to details it won't take.
+      raise unless e.status == 400
+
+      raise BankAccountRefused, e.message
+    end
+
+    def delete_recipient(id)
+      call(Net::HTTP::Post, "/api/v1/beneficiaries/#{path_part(id)}/delete", version: PAYOUTS_VERSION)
+      nil
+    end
+
     private
 
     # Where a card was issued, as Airwallex's two-letter code; nil when it gives none.
@@ -144,11 +174,12 @@ module Payments
     end
 
     def get(path) = call(Net::HTTP::Get, path)
-    def post(path, body) = call(Net::HTTP::Post, path, body)
+    def post(path, body = nil, version: nil, **fields) = call(Net::HTTP::Post, path, body || fields, version: version)
 
-    def call(verb, path, body = nil)
+    def call(verb, path, body = nil, version: nil)
       request = verb.new(URI("#{@base}#{path}"))
       request["Authorization"] = "Bearer #{token}"
+      request["x-api-version"] = version if version
       if body
         request["Content-Type"] = "application/json"
         request.body = body.to_json
@@ -179,7 +210,8 @@ module Payments
     def parse(response)
       body = JSON.parse(response.body.presence || "{}")
       unless response.is_a?(Net::HTTPSuccess)
-        raise Unavailable.new("Airwallex answered #{response.code} #{body['code']}".strip, code: body["code"].to_s.presence)
+        code = body.is_a?(Hash) ? body["code"].to_s.presence : nil
+        raise Unavailable.new("Airwallex answered #{response.code} #{code}".strip, code: code, status: response.code.to_i)
       end
 
       body

@@ -1,0 +1,65 @@
+module Requests
+  # The person who asked takes back a booking, or a weekly request, the coach hasn't answered (spec,
+  # "Student side": taking back a booking, 9 Dec 2026). It leaves the coach's Requests list and
+  # costs nothing, however close the lesson is: nothing was booked. A hold placed when it was asked
+  # for is let go (CardHoldsJob, within 5 minutes), and reserved credit goes back. The coach isn't
+  # sent a notification, as when a request to move a lesson is taken back.
+  #
+  # A booking is cancelled with the reason request_withdrawn; a weekly request is cancelled whole,
+  # with any lesson waiting as part of it.
+  # Refused: not_waiting (answered, lapsed or taken back already; a second call changes nothing).
+  class TakeBack
+    KIND = "request_withdrawn".freeze
+
+    # Whether the lesson's page offers it: a booking of this login that waits for the coach, or the
+    # first lesson of a weekly request that does.
+    def self.open?(lesson, user)
+      lesson.payer_id == user.id && lesson.status == "waiting_for_coach"
+    end
+
+    # record: the Lesson (a booking) or the RecurringSeries (a weekly request).
+    def initialize(user, record, now:)
+      @user = user
+      @record = record
+      @now = now
+      @coach = record.coach_profile
+    end
+
+    # The record, taken back.
+    def call
+      raise ArgumentError, "only the person who asked takes a request back" unless @record.payer_id == @user.id
+
+      CoachLock.with(@coach) do
+        @record.reload
+        @record.is_a?(RecurringSeries) ? take_back_series : take_back_booking
+        @record
+      end
+    end
+
+    private
+
+    def take_back_booking
+      refuse unless Coach::Requests.waiting_bookings(@coach).exists?(id: @record.id)
+
+      cancel(@record)
+    end
+
+    def take_back_series
+      refuse unless Coach::Requests.waiting_series(@coach).exists?(id: @record.id)
+
+      @record.update!(status: "cancelled")
+      @record.lessons.waiting_for_coach.each { cancel(_1) }
+    end
+
+    def cancel(lesson)
+      decision = Cancellations::Rules.decide(lesson: lesson, kind: KIND, now: @now)
+      Cancellation.create!(lesson: lesson, reason: decision.reason, inside_window: decision.inside_window,
+                           cancelled_by: @user, cancelled_at: @now)
+      lesson.update!(status: "cancelled")
+    end
+
+    def refuse
+      raise Refused.new("not_waiting", Copy.refusal("not_waiting"))
+    end
+  end
+end

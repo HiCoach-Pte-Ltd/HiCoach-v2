@@ -106,6 +106,14 @@ module Student
         "we'll tell you and you can pick another time."
     end
 
+    # While payments are on: what asking does to the card for a lesson that is near. Else nil.
+    def hold_line
+      return unless Payments.on?
+
+      "For a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days, the price is held on your card when you ask, " \
+        "not taken. It is let go if the lesson isn't booked."
+    end
+
     # What the next page says once the request is sent. made: lessons or series requests.
     def self.sent_notice(coach_profile, made, weekly:)
       coach = Copy.first_name(coach_profile.user.name)

@@ -139,13 +139,14 @@ module Student
     end
 
     # A weekly request made on the coach's booking page has no lesson until the coach accepts, so
-    # its line opens no page.
+    # its line opens the request's own page (WeeklyRequestPage).
     def weekly_request_rows(except:)
       RecurringSeries.where(payer_id: @user.id, status: "waiting_for_coach").where.not(id: except)
                      .includes(:sport, :learner, coach_profile: :user).map do |series|
         first = series.first_starts_at
         [ first, Item.new(title: lesson_title(series), when_line: series_or_day(series, first),
-                          detail: "#{coach_first_name(series.coach_profile)} hasn't confirmed yet.", path: nil) ]
+                          detail: "#{coach_first_name(series.coach_profile)} hasn't confirmed yet.",
+                          path: "/home/requests/#{series.id}") ]
       end
     end
 
