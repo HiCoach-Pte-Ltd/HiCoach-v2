@@ -126,11 +126,12 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
 
   def earnings(lesson) = daniel.coach_earnings.where(lesson: lesson).pluck(:amount_cents, :source)
 
-  # Sarah's card was declined at the lesson's end: S$80 owed.
-  def owed(fake, ended = lesson)
+  # Sarah's card was declined at the lesson's end: S$80 owed. The card is saved before the lesson
+  # is made, so the lesson's payer has it.
+  def owed(fake, ended = nil)
     give_card(sarah) unless sarah.payment_cards.exists?
     fake.decline_with = "issuer_declined"
-    end_unpaid(fake, ended)
+    end_unpaid(fake, ended || lesson)
   end
 
   test "covering: HiCoach pays the coach now, the payer still owes, and their later payment is HiCoach's" do
