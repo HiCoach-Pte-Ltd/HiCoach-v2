@@ -2,6 +2,7 @@ class Cancellation < ApplicationRecord
   REASONS = %w[
     student coach weather coach_no_show no_answer_from_coach no_answer_from_student
     failed_hold series_cancelled student_holiday coach_holiday another_booking_accepted week_skipped
+    request_withdrawn
   ].freeze
 
   belongs_to :lesson
@@ -19,6 +20,9 @@ class Cancellation < ApplicationRecord
   validates :waived_minutes, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
 
   include Waivable
+
+  # A weather cancellation and a waiver add credit to what the payer has (Credits::Settle).
+  after_save { Credits::Settle.new(lesson, now: Time.current).call }
 
   # Charged: a weather cancellation, and a student's cancellation inside the window (their own, the
   # coach cancelling because the student asked, or a coach-set student holiday). Before the window, and

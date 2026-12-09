@@ -102,8 +102,8 @@ module Cancellations
       assert_equal [ "coach_holiday", false, true ], [ d.reason, d.charged, d.reserved_credits_returned ]
     end
 
-    test "a request declined for another booking, or left unanswered, costs nobody anything" do
-      %w[another_booking_accepted no_answer_from_coach].each do |kind|
+    test "a request declined for another booking, left unanswered or taken back costs nobody anything" do
+      %w[another_booking_accepted no_answer_from_coach request_withdrawn].each do |kind|
         d = decide(:priya_request, kind)
         assert_equal [ kind, false, true, 0, nil ], [ d.reason, d.charged, d.reserved_credits_returned, d.credit_back_minutes, d.penalty_reason ], kind
       end

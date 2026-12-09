@@ -40,6 +40,32 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "credit the payer got since booking is used before the card, and the hold is let go when it pays for it all" do
+    give_card(sarah)
+    part = lesson
+    whole = lesson(starts_at: t("2026-12-15 14:00"))
+    with_payments do |fake|
+      [ part, whole ].each { Payments::PlaceHold.new(_1, now: booked_at).call }
+      batch = CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "package", minutes: 90,
+                                  added_at: t("2026-12-13 10:00"), expires_on: Date.new(2030, 1, 1))
+
+      # 10:00 - 11:00 takes an hour of it and is charged nothing; 2:00 - 3:00 takes the last half hour.
+      run_at("2026-12-15 11:00")
+      run_at("2026-12-15 15:00")
+      assert_equal [ "completed", "completed" ], [ part, whole ].map { _1.reload.status }
+      assert_equal [ 60, 30 ], [ part, whole ].map(&:reserved_credit_minutes)
+      assert_equal [ "used" ], batch.credit_uses.pluck(:status).uniq
+      assert_equal [ "held", nil ], [ part.card_payments.sole.status, part.card_payments.sole.charged_cents ]
+      assert_equal [ "charged", 4000 ], [ whole.card_payments.sole.status, whole.card_payments.sole.charged_cents ]
+      assert_equal 1, fake.captured.size
+      assert_equal 1, CoachEarning.where(lesson: [ part, whole ]).count
+
+      travel_to(t("2026-12-15 15:05")) { CardHoldsJob.perform_now }
+      assert_equal "released", part.card_payments.sole.status
+      assert_equal [ part.card_payments.sole.intent_id ], fake.released
+    end
+  end
+
   test "a lesson paid with credits, or by someone with no saved card, just becomes completed" do
     credits = lesson(reserved_credit_minutes: 60)
     no_card = lesson(starts_at: t("2026-12-14 10:00"))

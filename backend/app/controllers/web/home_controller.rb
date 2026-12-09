@@ -48,6 +48,48 @@ module Web
       redirect_to lesson_path(lesson)
     end
 
+    # POST /home/lessons/:id/take_back: takes back a booking the coach hasn't answered (for the
+    # first lesson of a weekly request, the whole request).
+    def take_back
+      return unless (lesson = find_lesson)
+
+      series = lesson.recurring_series
+      record = series&.status == "waiting_for_coach" ? series : lesson
+      ::Requests::TakeBack.new(current_user, record, now: Time.current).call
+      flash[:notice] = TAKEN_BACK
+      redirect_to "/home"
+    rescue Requests::Refused => e
+      flash[:error] = e.message
+      redirect_to lesson_path(lesson)
+    end
+
+    # GET /home/requests/:id: a weekly request, which has no lesson until the coach accepts.
+    def weekly_request
+      return redirect_to("/home") unless current_user
+
+      series = ::Student::WeeklyRequestPage.find(current_user, params[:id])
+      return not_found unless series
+
+      @page = ::Student::WeeklyRequestPage.new(series, current_user)
+    end
+
+    # POST /home/requests/:id/take_back
+    def take_back_weekly
+      return redirect_to("/home") unless current_user
+
+      series = ::Student::WeeklyRequestPage.find(current_user, params[:id])
+      return not_found unless series
+
+      ::Requests::TakeBack.new(current_user, series, now: Time.current).call
+      flash[:notice] = TAKEN_BACK
+      redirect_to "/home"
+    rescue Requests::Refused => e
+      flash[:error] = e.message
+      redirect_to "/home/requests/#{series.id}"
+    end
+
+    TAKEN_BACK = "You took your request back. Nothing is charged.".freeze
+
     private
 
     # The lesson, if the signed-in login pays for it; else the home (signed out) or "not found".

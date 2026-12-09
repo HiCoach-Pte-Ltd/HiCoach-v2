@@ -105,6 +105,9 @@
         </label>
         <button type="submit" class="web-button"><%= @page.button %></button>
         <p class="web-hint web-center"><%= @page.waiting_line %></p>
+        <% if @page.hold_line %>
+          <p class="web-hint web-center"><%= @page.hold_line %></p>
+        <% end %>
       <% end %>
     <% end %>
   <% end %>
