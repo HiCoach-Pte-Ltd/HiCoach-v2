@@ -8,6 +8,7 @@
 class GroupClass < ApplicationRecord
   include LinkCode
   include CancellationWindow
+  include WritesToCalendar
 
   # When a class too small to run is first checked: this time on the day before it, Singapore time
   # (GroupClasses::MinimumCheck).

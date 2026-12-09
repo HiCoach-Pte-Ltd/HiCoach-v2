@@ -64,6 +64,43 @@ class GoogleCalendarGoogleTest < ActiveSupport::TestCase
     assert_equal "p2", URI.decode_www_form(@requests[1].uri.query).to_h["pageToken"]
   end
 
+  test "HiCoach's own calendar is made in Singapore time and switched to shown; it is known again by its name and description" do
+    @replies.push(reply(200, id: "cal-1"), reply(200, {}),
+                  reply(200, items: [ { id: "cal-1", summary: "HiCoach", description: GoogleCalendar::WriteLessons::ABOUT },
+                                      { id: "x@group.example", summary: "HiCoach" } ]))
+    assert_equal "cal-1", @google.create_calendar("acc", name: "HiCoach", description: "About")
+    assert_equal({ "summary" => "HiCoach", "description" => "About", "timeZone" => "Asia/Singapore" }, JSON.parse(@requests[0].body))
+    @google.show_calendar("acc", "cal-1")
+    assert_equal [ "PATCH", "/calendar/v3/users/me/calendarList/cal-1" ], [ @requests[1].method, @requests[1].path ]
+    assert_equal({ "selected" => true, "hidden" => false }, JSON.parse(@requests[1].body))
+    assert_equal [ true, false ], @google.calendars("acc").map(&:hicoach)
+  end
+
+  test "an event is written with its place, times in Singapore time, and HiCoach's key; deleted ones are listed too" do
+    draft = GoogleCalendar::Events::Draft.new(key: [ "Lesson", "l-1" ], summary: "[HiCoach] Tennis Lesson with Marcus", location: "Farrer Park",
+                                              description: "Booked with HiCoach.", starts_at: t("2026-12-12 09:00"), ends_at: t("2026-12-12 10:00"))
+    @replies.push(reply(200, id: "ev-1"),
+                  reply(200, items: [ { id: "ev-1", status: "cancelled", summary: "x", start: { dateTime: "2026-12-12T09:00:00+08:00" },
+                                        end: { dateTime: "2026-12-12T10:00:00+08:00" } } ]))
+    assert_equal "ev-1", @google.insert_event("acc", "cal@group.example", draft)
+    assert_equal "/calendar/v3/calendars/cal%40group.example/events", @requests[0].path
+    assert_equal({ "summary" => "[HiCoach] Tennis Lesson with Marcus", "location" => "Farrer Park", "description" => "Booked with HiCoach.",
+                   "status" => "confirmed", "start" => { "dateTime" => "2026-12-12T09:00:00+08:00", "timeZone" => "Asia/Singapore" },
+                   "end" => { "dateTime" => "2026-12-12T10:00:00+08:00", "timeZone" => "Asia/Singapore" },
+                   "extendedProperties" => { "private" => { "hicoach" => "Lesson:l-1" } } }, JSON.parse(@requests[0].body))
+
+    event = @google.events("acc", "cal@group.example", from: t("2026-12-12 00:00"), to: t("2026-12-13 00:00")).sole
+    assert_equal [ "ev-1", "cancelled", t("2026-12-12 09:00") ], [ event.id, event.status, event.starts_at ]
+    assert_equal "true", URI.decode_www_form(@requests[1].uri.query).to_h["showDeleted"]
+  end
+
+  test "an event Google no longer has is nil, or nothing to delete; a calendar it no longer has is CalendarGone" do
+    @replies.push(reply(404, error: { code: 404 }), reply(410, error: { code: 410 }), reply(404, error: { code: 404 }))
+    assert_nil @google.event("acc", "cal", "ev-1")
+    assert_nil @google.delete_event("acc", "cal", "ev-1")
+    assert_raises(GoogleCalendar::CalendarGone) { @google.events("acc", "cal", from: t("2026-12-12 00:00"), to: t("2026-12-13 00:00")) }
+  end
+
   test "busy times are only times, for the calendars asked about; a token Google refuses means access is lost" do
     @replies.push(reply(200, calendars: { "me@gmail.example" => { busy: [ { start: "2026-12-14T02:00:00Z", end: "2026-12-14T03:00:00Z" } ] } }),
                   reply(401, error: { code: 401 }))

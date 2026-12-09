@@ -14,6 +14,14 @@
 #   revoke(token)                         -> gives up HiCoach's access
 #   calendars(access_token)               -> [Calendar]: the calendars the coach can see busy times in
 #   busy(access_token, ids:, from:, to:)  -> [Span]: when the coach is busy in those calendars
+#   create_calendar(access_token, name:, description:) -> the id of a new calendar HiCoach makes
+#   show_calendar(access_token, id)       -> switches that calendar to shown in Google Calendar
+#   events(access_token, calendar_id, from:, to:) -> [Event] in it, deleted ones too
+#   event(access_token, calendar_id, id)  -> Event, or nil when Google no longer has it
+#   insert_event(access_token, calendar_id, draft) -> the new event's id
+#   update_event(access_token, calendar_id, id, draft)
+#   delete_event(access_token, calendar_id, id) (one already gone is no fault)
+# The event calls raise CalendarGone when the coach deleted HiCoach's calendar itself.
 module GoogleCalendar
   # What HiCoach asks Google for: the list of calendars, busy times only, and calendars HiCoach
   # makes itself (for lessons, written in a later piece). Never what an event is called or says.
@@ -34,11 +42,25 @@ module GoogleCalendar
   class Unavailable < StandardError; end
   # Google no longer lets HiCoach in: the coach removed its access, or it ran out.
   class AccessLost < StandardError; end
+  # The "HiCoach" calendar is no longer there: the coach deleted it.
+  class CalendarGone < StandardError; end
 
   # scopes: what the coach allowed (Google lets them untick some).
   Tokens = Data.define(:access_token, :refresh_token, :expires_at, :scopes)
   # main: the account's own calendar; its id is the account's email address.
-  Calendar = Data.define(:id, :name, :main)
+  # hicoach: a calendar HiCoach made (its lessons), never one whose busy times count.
+  Calendar = Data.define(:id, :name, :main, :hicoach) do
+    def initialize(id:, name:, main:, hicoach: false) = super
+  end
+  # An event in the "HiCoach" calendar as Google has it now. status "cancelled": deleted.
+  Event = Data.define(:id, :status, :summary, :location, :description, :starts_at, :ends_at) do
+    # Whether it is still as HiCoach wrote it (CalendarEvent#written).
+    def same_as?(written)
+      summary.to_s == written["summary"].to_s && location.to_s == written["location"].to_s &&
+        description.to_s == written["description"].to_s && starts_at.to_i == Time.iso8601(written["starts_at"]).to_i &&
+        ends_at.to_i == Time.iso8601(written["ends_at"]).to_i
+    end
+  end
   Span = Data.define(:starts_at, :ends_at)
 
   class << self
@@ -64,9 +86,12 @@ module GoogleCalendar
   def self.return_url = WebAddress.url(RETURN_PATH)
 
   # COACH_APP_URL is the coach app's address; coach.hicoach.app without it.
-  def self.app_url(result)
+  def self.app_url(result) = "#{app_link(APP_PATH.delete_prefix('#/'))}?calendar=#{result}"
+
+  # A screen of the coach app, such as "lessons/ID": https://coach.hicoach.app/#/lessons/ID.
+  def self.app_link(path)
     base = ENV.fetch("COACH_APP_URL", "").strip.delete_suffix("/").presence || COACH_APP
-    "#{base}/#{APP_PATH}?calendar=#{result}"
+    "#{base}/#/#{path}"
   end
 
   # The signed note that goes to Google and comes back: who is connecting. It lasts 15 minutes.

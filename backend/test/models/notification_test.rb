@@ -11,7 +11,7 @@ class NotificationTest < ActiveSupport::TestCase
                     lesson_needs_approval lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
                     lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
                     package_bought parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
-                    student_holiday_removed student_holiday_changed], Notification::KINDS
+                    student_holiday_removed student_holiday_changed calendar_event_restored], Notification::KINDS
   end
 
   test "defaults to in-app, unsent, unread, with empty data" do

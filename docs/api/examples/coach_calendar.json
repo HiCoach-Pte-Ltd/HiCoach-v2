@@ -4,6 +4,7 @@
   "google_account": "daniel.reyes@gmail.example",
   "access_lost": false,
   "busy_read_at": null,
+  "lessons_written": true,
   "calendars": [
     { "id": "daniel.reyes@gmail.example", "name": "Daniel Reyes", "main": true, "blocks": true },
     { "id": "family@group.calendar.example", "name": "Family", "main": false, "blocks": false }

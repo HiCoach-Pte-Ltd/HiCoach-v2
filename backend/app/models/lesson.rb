@@ -1,5 +1,6 @@
 class Lesson < ApplicationRecord
   include CancellationWindow
+  include WritesToCalendar
 
   STATUSES = %w[waiting_for_coach waiting_for_student confirmed completed cancelled declined].freeze
   COURT_BOOKERS = %w[student coach].freeze

@@ -9,6 +9,10 @@ module GoogleCalendar
     TOKEN = "https://oauth2.googleapis.com/token".freeze
     REVOKE = "https://oauth2.googleapis.com/revoke".freeze
     API = "https://www.googleapis.com/calendar/v3".freeze
+    ZONE = "Asia/Singapore".freeze
+
+    # Google answers 404 or 410 for an event (or calendar) it doesn't have.
+    class Gone < StandardError; end
 
     # http: what sends a request and returns the response (tests pass their own).
     def initialize(client_id:, client_secret:, http: nil)
@@ -49,7 +53,8 @@ module GoogleCalendar
         answer = api(Net::HTTP::Get, "/users/me/calendarList?#{URI.encode_www_form(query)}", access_token)
         found += answer.fetch("items", []).map do |item|
           Calendar.new(id: item.fetch("id"), name: (item["summaryOverride"].presence || item["summary"]).to_s,
-                       main: item["primary"] == true)
+                       main: item["primary"] == true,
+                       hicoach: item["summary"] == WriteLessons::NAME && item["description"] == WriteLessons::ABOUT)
         end
         page = answer["nextPageToken"]
         break if page.blank?
@@ -65,7 +70,82 @@ module GoogleCalendar
       end
     end
 
+    def create_calendar(access_token, name:, description:)
+      api(Net::HTTP::Post, "/calendars", access_token, summary: name, description: description, timeZone: ZONE).fetch("id")
+    end
+
+    def show_calendar(access_token, id)
+      api(Net::HTTP::Patch, "/users/me/calendarList/#{part(id)}", access_token, selected: true, hidden: false)
+      nil
+    end
+
+    def events(access_token, calendar_id, from:, to:)
+      found = []
+      page = nil
+      loop do
+        query = { timeMin: from.utc.iso8601, timeMax: to.utc.iso8601, showDeleted: true, singleEvents: true,
+                  maxResults: 2500, pageToken: page }.compact
+        answer = calendar_api(Net::HTTP::Get, "/calendars/#{part(calendar_id)}/events?#{URI.encode_www_form(query)}", access_token)
+        found += answer.fetch("items", []).map { event_from(_1) }
+        page = answer["nextPageToken"]
+        break if page.blank?
+      end
+      found
+    end
+
+    def event(access_token, calendar_id, id)
+      event_from(calendar_api(Net::HTTP::Get, "/calendars/#{part(calendar_id)}/events/#{part(id)}", access_token))
+    rescue Gone
+      nil
+    end
+
+    def insert_event(access_token, calendar_id, draft)
+      calendar_api(Net::HTTP::Post, "/calendars/#{part(calendar_id)}/events", access_token, event_body(draft)).fetch("id")
+    end
+
+    # A deleted event can't be changed back; the caller writes a new one instead.
+    def update_event(access_token, calendar_id, id, draft)
+      calendar_api(Net::HTTP::Patch, "/calendars/#{part(calendar_id)}/events/#{part(id)}", access_token, event_body(draft))
+      nil
+    end
+
+    def delete_event(access_token, calendar_id, id)
+      calendar_api(Net::HTTP::Delete, "/calendars/#{part(calendar_id)}/events/#{part(id)}", access_token)
+      nil
+    rescue Gone
+      nil
+    end
+
     private
+
+    # An event call: when the event isn't there, Gone; when HiCoach's calendar itself isn't, CalendarGone.
+    def calendar_api(verb, path, access_token, body = nil)
+      api(verb, path, access_token, body)
+    rescue Gone
+      # One event that isn't there is the caller's to handle; for the list, or a new event, it is the calendar.
+      raise if path.match?(%r{/events/[^?]})
+
+      raise CalendarGone, "HiCoach's calendar is gone"
+    end
+
+    def part(id) = ERB::Util.url_encode(id)
+
+    def event_body(draft)
+      { summary: draft.summary, location: draft.location, description: draft.description, status: "confirmed",
+        start: { dateTime: draft.starts_at.in_time_zone(ZONE).iso8601, timeZone: ZONE },
+        end: { dateTime: draft.ends_at.in_time_zone(ZONE).iso8601, timeZone: ZONE },
+        extendedProperties: { private: { hicoach: draft.key.join(":") } } }
+    end
+
+    def event_from(item)
+      Event.new(id: item.fetch("id"), status: item["status"], summary: item["summary"], location: item["location"],
+                description: item["description"], starts_at: time(item["start"]), ends_at: time(item["end"]))
+    end
+
+    def time(field)
+      text = field && (field["dateTime"] || field["date"])
+      text && Time.iso8601(text.include?("T") ? text : "#{text}T00:00:00+08:00")
+    end
 
     def tokens(answer)
       Tokens.new(access_token: answer.fetch("access_token"), refresh_token: answer["refresh_token"],
@@ -98,6 +178,7 @@ module GoogleCalendar
 
       lost = sign_in ? answer["error"] == "invalid_grant" : status == 401
       raise AccessLost, "Google refused HiCoach's access (#{status})" if lost
+      raise Gone, "Google has no such thing (#{status})" if !sign_in && [ 404, 410 ].include?(status)
 
       raise Unavailable, "Google answered #{status}"
     rescue JSON::ParserError
