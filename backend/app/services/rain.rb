@@ -1,18 +1,18 @@
 # Rain on the coach's lesson cards (spec, "Weather on the lesson card", 8 Dec 2026): the chance of
 # rain for the lesson's time from OpenWeather and, in the hour before the lesson starts, whether rain
-# fell near its place. NEA's forecast in words is still read but no longer shown (Joshua, 9 Dec 2026).
+# fell near its place. NEA's forecast in words is neither shown nor read (Joshua, 9 Dec 2026).
 #
 # Nothing is asked for while a card is built. RefreshRainJob asks the sources every 5 minutes, for
 # the places with a lesson in the next 24 hours, and keeps the answers (RainForecast, WeatherFeed);
 # Rain::Cards reads only what is kept.
 #
-# OPENWEATHER_API_KEY turns the percentage on. NEA's feeds need no key and are read in production
-# only; DATA_GOV_SG_API_KEY, when set, is sent with each request (data.gov.sg allows more requests
+# OPENWEATHER_API_KEY turns the percentage on. NEA's rain readings need no key and are read in
+# production only; DATA_GOV_SG_API_KEY, when set, is sent with each request (data.gov.sg allows more requests
 # with one). Tests put Rain::Fake in place of both.
 #
 # The sources answer:
 #   forecaster.forecast(latitude, longitude) -> [Block]: the chance of rain in 3-hour blocks
-#   nea.two_hour, nea.twenty_four_hour, nea.rainfall(date:) -> a WeatherFeed payload
+#   nea.rainfall(date:) -> a WeatherFeed payload
 module Rain
   # A source couldn't be reached, or refused the request.
   class Unavailable < StandardError; end

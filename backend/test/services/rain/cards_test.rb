@@ -24,22 +24,9 @@ class RainCardsTest < ActiveSupport::TestCase
                          blocks: chances.map { |at, chance| { "at" => t("2026-12-12 #{at}").iso8601, "chance" => chance } })
   end
 
-  def two_hour(from, to, areas, fetched_at = "2026-12-12 08:40")
-    WeatherFeed.create!(name: "nea_two_hour", fetched_at: t(fetched_at), payload: {
-      "from" => t(from).iso8601, "to" => t(to).iso8601,
-      "areas" => areas.map { |name, (latitude, longitude, words)| { "name" => name, "latitude" => latitude, "longitude" => longitude, "words" => words } }
-    })
-  end
-
-  def day(periods)
-    WeatherFeed.create!(name: "nea_day", fetched_at: t("2026-12-12 08:40"), payload: {
-      "periods" => periods.map { |from, to, regions| { "from" => t(from).iso8601, "to" => t(to).iso8601, "regions" => regions } }
-    })
-  end
-
   # stations: id => position; readings: time => { id => mm }
-  def rain(stations, readings)
-    WeatherFeed.create!(name: "nea_rain", fetched_at: t("2026-12-12 08:45"), payload: {
+  def rain(stations, readings, fetched_at = "2026-12-12 08:45")
+    WeatherFeed.create!(name: "nea_rain", fetched_at: t(fetched_at), payload: {
       "stations" => stations, "readings" => readings.map { |at, wet| { "at" => t("2026-12-12 #{at}").iso8601, "wet" => wet } }
     })
   end
@@ -74,14 +61,6 @@ class RainCardsTest < ActiveSupport::TestCase
   test "a forecast kept for more than 6 hours says nothing" do
     forecast({ "08:00" => 60 }, "2026-12-12 01:59")
     assert_nil card("2026-12-12 08:00")
-  end
-
-  test "NEA's forecast in words is no longer shown (Joshua, 9 Dec 2026: only whether it will rain)" do
-    two_hour("2026-12-12 08:30", "2026-12-12 10:30", "Kallang" => [ 1.312, 103.862, "Thundery Showers" ])
-    day([ [ "2026-12-12 06:00", "2026-12-12 12:00", { "south" => "Cloudy" } ] ])
-    assert_nil card("2026-12-12 08:40"), "words alone say nothing"
-    forecast("08:00" => 60)
-    assert_equal({ chance: 60, line: "60% chance of rain", card_line: "60%", check: nil }, card("2026-12-12 08:40"))
   end
 
   test "the card's one line puts the chance and the rain check together, without the place" do
@@ -151,7 +130,6 @@ class RainCardsTest < ActiveSupport::TestCase
 
   test "a place whose position was cleared keeps its chance of rain but has no rain check" do
     forecast("08:00" => 60)
-    two_hour("2026-12-12 08:30", "2026-12-12 10:30", "Kallang" => [ 1.312, 103.862, "Thundery Showers" ])
     rain({ "S1" => NEAR }, "08:40" => { "S1" => 1.0 })
     @place.update_columns(latitude: nil, longitude: nil, position_fetched_at: nil)
     assert_equal({ chance: 60, line: "60% chance of rain", card_line: "60%", check: nil }, card("2026-12-12 08:45"))
@@ -163,8 +141,25 @@ class RainCardsTest < ActiveSupport::TestCase
     with_rain do
       assert_enqueued_with(job: RefreshRainJob) { card("2026-12-12 08:00") }
       RainForecast.update_all(fetched_at: t("2026-12-12 07:00"))
-      two_hour("2026-12-12 07:30", "2026-12-12 09:30", {}, "2026-12-12 07:50")
+      rain({ "S1" => NEAR }, { "07:55" => {} }, "2026-12-12 07:55")
       assert_no_enqueued_jobs { card("2026-12-12 08:00") }
+    end
+  end
+
+  test "rain readings that stopped being added in the hour before a lesson ask for a run now" do
+    forecast({ "08:00" => 60 }, "2026-12-12 07:00")
+    rain({ "S1" => NEAR }, { "08:00" => {} }, "2026-12-12 08:00")
+    with_rain do
+      assert_no_enqueued_jobs { card("2026-12-12 08:15") }
+      assert_enqueued_with(job: RefreshRainJob) { card("2026-12-12 08:16") }
+    end
+  end
+
+  test "rain readings kept from long ago don't ask for a run while no lesson is within the hour" do
+    forecast({ "08:00" => 60 }, "2026-12-12 05:00")
+    rain({ "S1" => NEAR }, { "08:00" => {} }, "2026-12-11 08:00")
+    with_rain do
+      assert_no_enqueued_jobs { card("2026-12-12 07:00") }
     end
   end
 end
