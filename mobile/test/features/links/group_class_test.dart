@@ -504,12 +504,19 @@ void main() {
       (details['group_class'] as Map<String, dynamic>)['students'] = [
         {'learner_name': 'Marcus Tan', 'payer_name': null},
         {'learner_name': 'Chloe', 'payer_name': 'Lisa Moh'},
+        {
+          'learner_name': 'Ethan',
+          'learner_age': '7 this year',
+          'payer_name': 'Lisa Moh',
+        },
       ];
       await open(t, classApp(details: details), Routes.groupClass(classId));
       expect(find.text("Who's in it"), findsOneWidget);
       expect(find.text('Marcus Tan'), findsOneWidget);
       expect(find.text('Chloe'), findsOneWidget);
-      expect(find.text('Lisa Moh pays'), findsOneWidget);
+      // A child whose birth year is known shows the age they reach this year.
+      expect(find.text('Ethan, 7 this year'), findsOneWidget);
+      expect(find.text('Lisa Moh pays'), findsNWidgets(2));
     });
 
     testPhone('Cancel class asks first, then says who was told', (t) async {

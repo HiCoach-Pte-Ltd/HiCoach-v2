@@ -3,14 +3,16 @@ module Coach
   # the paying parent's name (design New-lesson: "Lisa Moh", "Parent of Chloe"). With no query, all of
   # them. Shown by the payer's name, with the child named for a parent; sorted by that name. With
   # payer_id, only the students that person books for: the form opened from their chat, which must
-  # never lose them to the limit.
+  # never lose them to the limit. A child whose birth year is known carries the age they reach this
+  # year, learner_age "9 this year" (spec, "Parents and children", 9 Dec 2026).
   class StudentSearch
     LIMIT = 50
 
-    def initialize(coach_profile, query:, payer_id: nil)
+    def initialize(coach_profile, query:, payer_id: nil, now: Time.current)
       @coach = coach_profile
       @query = query.to_s.squish.downcase
       @payer_id = payer_id.to_s.presence
+      @now = now
     end
 
     def call
@@ -25,6 +27,7 @@ module Coach
     def entry(pair)
       parent = pair.learner.user_id != pair.payer_id
       { learner_id: pair.learner_id, payer_id: pair.payer_id, name: pair.payer.name, learner_name: pair.learner.name,
+        learner_age: Copy.learner_age(pair.learner, @now),
         line: ("Parent of #{Copy.first_name(pair.learner.name)}" if parent), for_child: parent }
     end
   end

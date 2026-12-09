@@ -75,6 +75,29 @@ void main() {
     expect(LessonCard.fromJson(base()).whoLabel, 'Marcus Tan');
   });
 
+  test("a child's age is read when sent, and joins the name", () {
+    final child = LessonCard.fromJson(
+      base({'learner_name': 'Chloe', 'learner_age': '9 this year'}),
+    );
+    expect(child.learnerAge, '9 this year');
+    expect(child.learnerLabel, 'Chloe, 9 this year');
+    // An adult, a child with no birth year, and a response from before it.
+    final adult = LessonCard.fromJson(base({'learner_age': null}));
+    expect(adult.learnerAge, isNull);
+    expect(adult.learnerLabel, 'Marcus Tan');
+    expect(LessonCard.fromJson(base()).learnerAge, isNull);
+    expect(
+      () => LessonCard.fromJson(base({'learner_age': 9})),
+      throwsFormatException,
+    );
+    // The sample week's Chloe was born in 2017.
+    final home = parseExample('coach_home', readExample('coach_home'));
+    expect(
+      home.where((l) => l.learnerName == 'Chloe').map((l) => l.learnerAge),
+      everyElement('9 this year'),
+    );
+  });
+
   test('null location, note, payer and series stay null', () {
     final l = LessonCard.fromJson(base({'location_name': null}));
     expect(l.locationName, isNull);

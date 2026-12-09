@@ -9,7 +9,8 @@ module Credits
   #   credit goes. Run again, it reserves credit added since (the lesson's end does this before the
   #   card is charged), and gives back what a lesson made shorter no longer needs. A free lesson
   #   reserves nothing. A lesson link reserves when the student confirms it.
-  # - Ended, or cancelled with a charge: what was reserved is used.
+  # - Ended, or cancelled with a charge: what was reserved is used. Credit bought in a "Paid per
+  #   lesson" package then pays the coach for it (Packages::Earn).
   # - Cancelled free, or declined: what was reserved goes back to its batches, which keep the expiry
   #   they always had. No new credit is given.
   # - A weather cancellation gives the lesson's length as new credit, weather that stops a lesson
@@ -32,7 +33,7 @@ module Credits
       CreditBatch.transaction do
         case state
         when :booked then reserve
-        when :used then uses.select(&:reserved?).each { _1.update!(status: "used") }
+        when :used then uses.select(&:reserved?).each { use!(_1) }
         when :back then uses.select(&:reserved?).each { _1.update!(status: "returned") }
         end
         give_back
@@ -54,6 +55,11 @@ module Credits
     def cancellation = @cancellation ||= Cancellation.find_by(lesson_id: @lesson.id)
     def weather_report = @weather_report ||= WeatherReport.find_by(lesson_id: @lesson.id)
     def uses = @uses ||= CreditUse.where(lesson_id: @lesson.id).includes(:credit_batch).to_a
+
+    def use!(credit_use)
+      credit_use.update!(status: "used")
+      Packages::Earn.used(credit_use, @lesson, now: @now)
+    end
 
     def reserve
       return if uses.empty? && @lesson.reserved_credit_minutes.positive?

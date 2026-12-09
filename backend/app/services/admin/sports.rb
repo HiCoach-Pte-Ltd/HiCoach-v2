@@ -5,7 +5,7 @@ module Admin
   # that has gone.
   class Sports
     # Every table that names a sport; each also names the coach.
-    TABLES = [ CoachSport, Lesson, RecurringSeries, GroupClass, GroupClassSeries, PriceChange, Package, CreditBatch ].freeze
+    TABLES = [ CoachSport, Lesson, RecurringSeries, GroupClass, GroupClassSeries, PriceChange, Package, PackagePurchase, CreditBatch ].freeze
 
     def rename!(sport, name)
       name = name.to_s.squish

@@ -6,8 +6,9 @@ module Coach
     # shown when the lesson has none of its own. rain: what the card says about rain (Rain::Cards).
     # money: true where the card shows what a card-paid lesson earns (LessonMoney): Home, Schedule,
     # the lesson lists and Requests.
-    def self.call(lesson, previous_note: nil, rain: nil, money: false)
-      new(lesson, previous_note: previous_note, rain: rain, money: money).call
+    # now: the year a child's age is counted in (Copy.learner_age).
+    def self.call(lesson, previous_note: nil, rain: nil, money: false, now: Time.current)
+      new(lesson, previous_note: previous_note, rain: rain, money: money, now: now).call
     end
 
     # The cards of a list of lessons, as Home and Schedule show them: each with the student's
@@ -16,28 +17,31 @@ module Coach
     def self.for_list(lessons, now:)
       previous = PreviousNotes.private_for(lessons, now: now)
       rain = Rain::Cards.for(lessons, now: now)
-      lessons.map { call(_1, previous_note: previous[_1.id], rain: rain[_1.id], money: true) }
+      lessons.map { call(_1, previous_note: previous[_1.id], rain: rain[_1.id], money: true, now: now) }
     end
 
     # A series request has no lesson yet: this is the card for the lesson it would start with,
     # in the same shape (id is the series id, "series" also carries the first date).
-    def self.for_series(series)
+    def self.for_series(series, now: Time.current)
       starts_at = series.first_starts_at
       card(id: series.id, starts_at: starts_at, ends_at: starts_at + series.duration_minutes.minutes,
            learner: series.learner, payer: series.payer,
            location_name: series.location_name, private_note: nil, status: "waiting_for_coach",
            late_cancellation: false, series: { weekday: series.weekday, starts_on: starts_at.to_date.iso8601 },
-           reschedule: nil)
+           reschedule: nil, now: now)
     end
 
     # The one place the shape is written down, so a lesson and a series occurrence cannot drift apart.
     def self.card(id:, starts_at:, ends_at:, learner:, payer:, location_name:, private_note:,
-                  status:, late_cancellation:, series:, reschedule:, private_note_from: nil, rain: nil, money: nil)
+                  status:, late_cancellation:, series:, reschedule:, private_note_from: nil, rain: nil, money: nil,
+                  now: Time.current)
       {
         id: id,
         starts_at: iso(starts_at),
         ends_at: iso(ends_at),
         learner_name: learner.name,
+        # "9 this year" for a child whose birth year is known (spec, "Parents and children"), else nil.
+        learner_age: Copy.learner_age(learner, now),
         # Named only when someone other than the learner pays (a parent). A link for a new student has
         # no payer until it is claimed.
         payer_name: (payer.name if payer && learner.user_id != payer.id),
@@ -62,11 +66,12 @@ module Coach
       time.in_time_zone.iso8601
     end
 
-    def initialize(lesson, previous_note: nil, rain: nil, money: false)
+    def initialize(lesson, previous_note: nil, rain: nil, money: false, now: Time.current)
       @lesson = lesson
       @previous_note = previous_note
       @rain = rain
       @money = money
+      @now = now
     end
 
     def call
@@ -76,7 +81,7 @@ module Coach
                       private_note: @lesson.coach_private_note.presence || @previous_note&.text,
                       private_note_from: @previous_note && Copy.day(@previous_note.from),
                       status: @lesson.status, late_cancellation: late_cancellation?, series: series,
-                      reschedule: reschedule, rain: @rain, money: (LessonMoney.for(@lesson) if @money))
+                      reschedule: reschedule, rain: @rain, money: (LessonMoney.for(@lesson) if @money), now: @now)
     end
 
     private

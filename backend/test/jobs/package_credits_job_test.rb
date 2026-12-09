@@ -1,0 +1,30 @@
+require "test_helper"
+
+# Every hour: expired package credit pays the coach, and unfinished package payments are asked
+# about again (Packages::Earn and Packages::Buy, which have the detailed tests).
+class PackageCreditsJobTest < ActiveJob::TestCase
+  test "expired credit pays the coach from the day after its last day" do
+    daniel, sarah = coach_profiles(:daniel), users(:sarah_koh)
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500, expiry_weeks: 4)
+    purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: sports(:tennis), payer: sarah, hours: 10,
+                                       price_cents: 95_500, expiry_weeks: 4, payout: "per_lesson")
+    Packages::Buy.grant(purchase, charged_cents: 95_500, now: t("2026-12-01 10:00"))
+
+    travel_to(t("2026-12-29 12:00")) { PackageCreditsJob.perform_now }
+    assert_empty CoachEarning.where(package_purchase: purchase)
+
+    travel_to(t("2026-12-30 00:05")) { PackageCreditsJob.perform_now }
+    earning = CoachEarning.where(package_purchase: purchase).sole
+    assert_equal [ "package_credit_expired", 92_153, t("2026-12-30 00:05") ], [ earning.source, earning.amount_cents, earning.earned_at ]
+  end
+
+  test "runs every hour in development and production" do
+    config = YAML.load_file(Rails.root.join("config/recurring.yml"))
+    %w[development production].each do |env|
+      task = config.fetch(env).fetch("package_credits")
+      assert_equal "PackageCreditsJob", task["class"]
+      next_run = Fugit.parse(task["schedule"]).next_time(t("2026-12-15 16:57:30")).to_t
+      assert_equal t("2026-12-15 17:00"), next_run.in_time_zone
+    end
+  end
+end

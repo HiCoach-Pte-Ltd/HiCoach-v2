@@ -37,12 +37,16 @@ Joshua still has to answer.
   long the credit lasts (52 weeks unless changed) and "Paid upfront" or "Paid per lesson"; pause and
   delete. "Paid upfront" is offered only to a verified coach or one who has finished a first package.
   **Built on 9 Dec 2026** (`packages`, `Coach::Packages`, the app's Packages screens): the details
-  are in the spec under "The packages a coach offers". Nobody can buy one until piece C.
+  are in the spec under "The packages a coach offers".
 - **C, buying a package.** The "Package" choice on New lesson makes a package link
   (`hicoach.app/p/` and a code). The student signs in, pays by card and gets the credit at once.
   The fee is taken once. "Paid upfront" puts the rest in the coach's wallet at once; "Paid per
   lesson" puts each credit's value in as it is used, with the rounding already decided, and what is
-  left when the credit expires.
+  left when the credit expires. **Built on 9 Dec 2026** (`package_links`, `package_purchases`,
+  `Packages::Buy`, `Packages::Earn`, `PackageCreditsJob`, the page at `/p/CODE`, "Package" on New
+  lesson and "Send a package" in Packages): the details are in the spec under "Buying a package".
+  It has not been tried against Airwallex's test site yet, like the rest of card payments, because
+  the test keys are not stored yet.
 - **D, PayNow** at the package checkout, shown first, once Airwallex's PayNow can be tried with the
   test keys.
 - **E, what the coach sees.** The package progress bar and line on lesson cards ("Money on the

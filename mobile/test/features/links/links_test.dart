@@ -78,6 +78,7 @@ const studentsJson = {
       'payer_id': 'p1',
       'name': 'Lisa Moh',
       'learner_name': 'Chloe',
+      'learner_age': '9 this year',
       'line': 'Parent of Chloe',
       'for_child': true,
     },
@@ -239,7 +240,7 @@ void main() {
       });
 
       await tapText(t, 'Lisa Moh');
-      expect(find.text('Parent of Chloe'), findsOneWidget);
+      expect(find.text('Parent of Chloe · 9 this year'), findsOneWidget);
       expect(find.text('Note for Lisa'), findsOneWidget);
       await typeIn(t, 'Place', 'Condo court');
       await typeIn(t, 'Title', "Chloe's serve");

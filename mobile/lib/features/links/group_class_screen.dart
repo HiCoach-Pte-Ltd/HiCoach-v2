@@ -425,7 +425,7 @@ class _StudentRow extends StatelessWidget {
         spacing: 2,
         children: [
           Text(
-            student.learnerName,
+            student.label,
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
           if (payer != null)

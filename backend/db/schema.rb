@@ -149,10 +149,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "card_dispute_id"
+    t.uuid "package_purchase_id"
     t.index ["card_dispute_id"], name: "index_coach_earnings_on_card_dispute_id"
     t.index ["coach_profile_id", "earned_at"], name: "index_coach_earnings_on_coach_profile_id_and_earned_at"
     t.index ["coach_profile_id"], name: "index_coach_earnings_on_coach_profile_id"
     t.index ["lesson_id"], name: "index_coach_earnings_on_lesson_id"
+    t.index ["package_purchase_id"], name: "index_coach_earnings_on_package_purchase_id"
     t.index ["withdrawal_id"], name: "index_coach_earnings_on_withdrawal_id"
   end
 
@@ -265,9 +267,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
     t.date "expires_on", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "package_purchase_id"
     t.index ["coach_profile_id"], name: "index_credit_batches_on_coach_profile_id"
     t.index ["lesson_id", "source"], name: "index_credit_batches_on_lesson_and_source", unique: true
     t.index ["lesson_id"], name: "index_credit_batches_on_lesson_id"
+    t.index ["package_purchase_id"], name: "index_credit_batches_on_package_purchase_id"
     t.index ["payer_id"], name: "index_credit_batches_on_payer_id"
     t.index ["sport_id"], name: "index_credit_batches_on_sport_id"
   end
@@ -499,6 +503,55 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
     t.index ["lesson_id"], name: "index_notifications_on_lesson_id"
     t.index ["recurring_series_id"], name: "index_notifications_on_recurring_series_id"
     t.index ["user_id"], name: "index_notifications_on_user_id"
+  end
+
+  create_table "package_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "code", null: false
+    t.uuid "coach_profile_id", null: false
+    t.uuid "package_id", null: false
+    t.uuid "payer_id"
+    t.uuid "learner_id"
+    t.uuid "claimed_by_id"
+    t.datetime "claimed_at"
+    t.datetime "cancelled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["claimed_by_id"], name: "index_package_links_on_claimed_by_id"
+    t.index ["coach_profile_id"], name: "index_package_links_on_coach_profile_id"
+    t.index ["code"], name: "index_package_links_on_code", unique: true
+    t.index ["learner_id"], name: "index_package_links_on_learner_id"
+    t.index ["package_id"], name: "index_package_links_on_package_id"
+    t.index ["payer_id"], name: "index_package_links_on_payer_id"
+  end
+
+  create_table "package_purchases", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "package_id", null: false
+    t.uuid "package_link_id"
+    t.uuid "coach_profile_id", null: false
+    t.uuid "sport_id", null: false
+    t.uuid "payer_id", null: false
+    t.integer "hours", null: false
+    t.integer "price_cents", null: false
+    t.integer "expiry_weeks", null: false
+    t.string "payout", null: false
+    t.string "status", default: "starting", null: false
+    t.string "intent_id"
+    t.string "failure_code"
+    t.datetime "paid_at"
+    t.integer "charged_cents", default: 0, null: false
+    t.integer "paid_out_cents", default: 0, null: false
+    t.integer "earned_minutes", default: 0, null: false
+    t.integer "expired_minutes", default: 0, null: false
+    t.datetime "settled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_package_purchases_on_coach_profile_id"
+    t.index ["intent_id"], name: "index_package_purchases_on_intent_id", unique: true
+    t.index ["package_id"], name: "index_package_purchases_on_package_id"
+    t.index ["package_link_id"], name: "index_package_purchases_on_link_paid_once", unique: true, where: "((status)::text = 'paid'::text)"
+    t.index ["package_link_id"], name: "index_package_purchases_on_package_link_id"
+    t.index ["payer_id"], name: "index_package_purchases_on_payer_id"
+    t.index ["sport_id"], name: "index_package_purchases_on_sport_id"
   end
 
   create_table "packages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -857,6 +910,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
   add_foreign_key "coach_earnings", "card_disputes"
   add_foreign_key "coach_earnings", "coach_profiles"
   add_foreign_key "coach_earnings", "lessons"
+  add_foreign_key "coach_earnings", "package_purchases"
   add_foreign_key "coach_earnings", "withdrawals"
   add_foreign_key "coach_holidays", "coach_profiles"
   add_foreign_key "coach_profile_old_slugs", "coach_profiles"
@@ -873,6 +927,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
   add_foreign_key "conversations", "users", column: "person_id"
   add_foreign_key "credit_batches", "coach_profiles"
   add_foreign_key "credit_batches", "lessons"
+  add_foreign_key "credit_batches", "package_purchases"
   add_foreign_key "credit_batches", "sports"
   add_foreign_key "credit_batches", "users", column: "payer_id"
   add_foreign_key "credit_uses", "credit_batches"
@@ -911,6 +966,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
   add_foreign_key "notifications", "lessons"
   add_foreign_key "notifications", "recurring_series"
   add_foreign_key "notifications", "users"
+  add_foreign_key "package_links", "coach_profiles"
+  add_foreign_key "package_links", "learners"
+  add_foreign_key "package_links", "packages"
+  add_foreign_key "package_links", "users", column: "claimed_by_id"
+  add_foreign_key "package_links", "users", column: "payer_id"
+  add_foreign_key "package_purchases", "coach_profiles"
+  add_foreign_key "package_purchases", "package_links"
+  add_foreign_key "package_purchases", "packages"
+  add_foreign_key "package_purchases", "sports"
+  add_foreign_key "package_purchases", "users", column: "payer_id"
   add_foreign_key "packages", "coach_profiles"
   add_foreign_key "packages", "sports"
   add_foreign_key "payment_cards", "users"
