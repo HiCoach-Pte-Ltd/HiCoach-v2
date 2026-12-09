@@ -990,6 +990,12 @@ class _Today extends StatelessWidget {
               next: true,
               onTap: () => context.push(Routes.lesson(nextLesson.id)),
               onAskAboutRain: () => askAboutRain(context, nextLesson),
+              onOfferPackage: switch (nextLesson.credit?.offer) {
+                final offer? => () => context.push(
+                  Routes.packageSendTo(offer.learnerId, offer.payerId),
+                ),
+                null => null,
+              },
             ),
         ] else if (items.isEmpty && !hoursSet)
           HcEmptyStateCard(
@@ -1016,6 +1022,12 @@ class _Today extends StatelessWidget {
                 next: i == nextIndex,
                 onTap: () => context.push(Routes.lesson(lesson.id)),
                 onAskAboutRain: () => askAboutRain(context, lesson),
+                onOfferPackage: switch (lesson.credit?.offer) {
+                  final offer? => () => context.push(
+                    Routes.packageSendTo(offer.learnerId, offer.payerId),
+                  ),
+                  null => null,
+                },
               )
             else if (item.groupClass case final groupClass?)
               HcClassCard(

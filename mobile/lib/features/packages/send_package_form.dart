@@ -25,7 +25,11 @@ const _studentsShown = 8;
 /// "Send a package" from Packages in Settings: [SendPackageForm] on a page
 /// of its own, which closes once the link is made.
 class SendPackageScreen extends StatelessWidget {
-  const SendPackageScreen({super.key});
+  const SendPackageScreen({super.key, this.learnerId, this.payerId});
+
+  /// The student chosen to begin with, when opened from their lesson.
+  final String? learnerId;
+  final String? payerId;
 
   @override
   Widget build(BuildContext context) => SettingsPage(
@@ -35,6 +39,8 @@ class SendPackageScreen extends StatelessWidget {
         'theirs at once.',
     children: [
       SendPackageForm(
+        learnerId: learnerId,
+        payerId: payerId,
         onSent: () => context.canPop()
             ? context.pop()
             : context.go(Routes.settingsPackages),
@@ -48,7 +54,18 @@ class SendPackageScreen extends StatelessWidget {
 /// shows the package's price as it is when the student opens it. It is the
 /// "Package" choice on New lesson, and "Send a package" in Packages.
 class SendPackageForm extends ConsumerStatefulWidget {
-  const SendPackageForm({super.key, this.header = false, this.onSent});
+  const SendPackageForm({
+    super.key,
+    this.header = false,
+    this.onSent,
+    this.learnerId,
+    this.payerId,
+  });
+
+  /// One of the coach's students to choose to begin with (the learner and
+  /// who pays for them); the coach can still pick someone else.
+  final String? learnerId;
+  final String? payerId;
 
   /// Whether the form says what it is ("Send a package link") at its top.
   final bool header;
@@ -89,7 +106,19 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
           .read(apiClientProvider)
           .get('/api/v1/coach/students');
       if (!mounted) return;
-      setState(() => _students = AsyncData(StudentOption.listFromJson(json)));
+      final students = StudentOption.listFromJson(json);
+      setState(() {
+        _students = AsyncData(students);
+        if (_chosen == null && !_newStudent) {
+          _chosen = students
+              .where(
+                (s) =>
+                    s.learnerId == widget.learnerId &&
+                    s.payerId == widget.payerId,
+              )
+              .firstOrNull;
+        }
+      });
     } on ApiError catch (e, s) {
       if (mounted) setState(() => _students = AsyncError(e, s));
     } on FormatException catch (e, s) {

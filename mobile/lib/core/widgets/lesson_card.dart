@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../format/sg_format.dart';
 import '../models/lesson_card.dart';
+import 'package_progress.dart';
 import 'pressable.dart';
 import 'status_chip.dart';
 
@@ -45,6 +46,7 @@ class HcLessonCard extends StatelessWidget {
     required this.lesson,
     this.onTap,
     this.onAskAboutRain,
+    this.onOfferPackage,
     this.next = false,
   });
 
@@ -55,6 +57,10 @@ class HcLessonCard extends StatelessWidget {
   /// a draft. The button shows only when it has rained near the place in the
   /// hour before the lesson.
   final VoidCallback? onAskAboutRain;
+
+  /// Opens "Send a package" for this lesson's student. The button shows only
+  /// on a lesson near the end of a package (LessonCredit.offer).
+  final VoidCallback? onOfferPackage;
 
   /// The coach's next lesson: its time block is solid Emerald 500 with
   /// "Next" above the time.
@@ -164,6 +170,11 @@ class HcLessonCard extends StatelessWidget {
                             icon: Icons.account_balance_wallet_outlined,
                             text: money.line,
                             textColor: c.ink,
+                          ),
+                        if (lesson.credit case final credit?)
+                          HcPackageProgress(
+                            credit: credit,
+                            onOffer: onOfferPackage,
                           ),
                         if (rain?.line case final line?)
                           HcIconLine(

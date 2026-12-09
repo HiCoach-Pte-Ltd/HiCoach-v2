@@ -26,8 +26,9 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "booked counts confirmed lessons later this month at price minus the fee" do
-    # Marcus and Chloe today, Priya and Alex on Sunday, Ravi x3, Sarah Chen x2, Chloe on the 19th
-    assert_equal 10 * LESSON, summary.dig(:month, :booked_cents)
+    # Marcus today, Priya and Alex on Sunday, Sarah Chen x2. Chloe's two and Ravi's three are paid
+    # with credit that puts nothing more in the wallet.
+    assert_equal 5 * LESSON, summary.dig(:month, :booked_cents)
   end
 
   test "booked leaves out requests, lessons waiting for the student and lessons next month" do
@@ -35,27 +36,27 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     lessons(:james_wu_request).update!(starts_at: t("2026-12-16 18:00"), ends_at: t("2026-12-16 19:00"))
     lessons(:priya_request).update!(starts_at: t("2026-12-16 19:00"), ends_at: t("2026-12-16 20:00"), status: "waiting_for_student")
     assert_equal "confirmed", lessons(:chloe_jan_2).status
-    assert_equal 10 * LESSON, summary.dig(:month, :booked_cents)
+    assert_equal 5 * LESSON, summary.dig(:month, :booked_cents)
   end
 
   test "a lesson that has ended but is still confirmed is not booked any more" do
-    assert_equal 9 * LESSON, summary(at: t("2026-12-12 10:30")).dig(:month, :booked_cents)
+    assert_equal 4 * LESSON, summary(at: t("2026-12-12 10:30")).dig(:month, :booked_cents)
   end
 
   test "a 90-minute booked lesson counts at its price minus the fee" do
     lessons(:marcus_today).update!(ends_at: t("2026-12-12 10:30"))
-    assert_equal 9 * LESSON + 11_492, summary.dig(:month, :booked_cents)
+    assert_equal 4 * LESSON + 11_492, summary.dig(:month, :booked_cents)
   end
 
   test "a booked lesson with a distance charge counts with it, minus the fee" do
     lessons(:marcus_today).update!(surcharge_cents: 3000, surcharge_km: 5)
     # S$110, less 3.4% (S$3.74) and S$1.
-    assert_equal 9 * LESSON + 10_526, summary.dig(:month, :booked_cents)
+    assert_equal 4 * LESSON + 10_526, summary.dig(:month, :booked_cents)
   end
 
   test "a confirmed S$0 lesson later this month adds nothing to booked" do
     lessons(:marcus_today).update!(rate_cents: 0)
-    assert_equal 9 * LESSON, summary.dig(:month, :booked_cents)
+    assert_equal 4 * LESSON, summary.dig(:month, :booked_cents)
   end
 
   test "next lesson is the first confirmed lesson on a later Singapore day, as a lesson card" do
@@ -169,7 +170,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "the month block for the sample Saturday" do
-    assert_equal({ name: "December", earned_cents: 160_188, booked_cents: 76_280, best_month_cents: 468_984 }, summary[:month])
+    assert_equal({ name: "December", earned_cents: 160_188, booked_cents: 38_140, best_month_cents: 468_984 }, summary[:month])
   end
 
   test "students is the \"Your students\" card, and null for a coach with nothing to show" do
@@ -209,9 +210,10 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_equal({ id: lessons(:marcus_today).id, starts_at: "2026-12-12T09:00:00+08:00", ends_at: "2026-12-12T10:00:00+08:00",
                    learner_name: "Marcus Tan", learner_age: nil, payer_name: nil, location_name: "Farrer Park Tennis Centre",
                    private_note: "Bring the ball machine", private_note_from: nil, status: "confirmed", late_cancellation: false,
-                   rain: nil, series: nil, reschedule: nil,
+                   rain: nil, series: nil, reschedule: nil, credit: nil,
                    money: { line: "S$80 on Marcus's card · you receive S$76.28", card_cents: 8000, coach_receives_cents: 7628 } }, marcus)
     assert_nil chloe[:money], "credit covers Chloe's lesson"
+    assert_equal "Paid with 1 h of credit", chloe.dig(:credit, :line)
     assert_equal "Lisa Moh", chloe[:payer_name]
     # Chloe was born in 2017: the coach sees the age she reaches this year, and next year's from 1 Jan.
     assert_equal "9 this year", chloe[:learner_age]
