@@ -1,8 +1,8 @@
 module Api
   module V1
     module Coach
-      # The coach cancels one of their lessons (reason weather, student_asked or other, with a typed
-      # note for other; scope this_lesson or, for a series lesson, all_later), after a preview of what
+      # The coach cancels one of their lessons (reason weather, student_asked or other, with an optional
+      # detail and typed note for the last two; scope this_lesson or, for a series lesson, all_later), after a preview of what
       # will happen. A lesson link the student has not accepted takes no reason: it is withdrawn. Another
       # coach's lesson, or an id that is no lesson, is not found.
       class CancellationsController < CoachController
@@ -20,7 +20,7 @@ module Api
         def create
           now = Time.current
           ::Lessons::CancelByCoach.new(coach_profile, @lesson, reason: params[:reason], scope: scope_param, note: params[:note],
-                                                              now: now).call
+                                                              detail: params[:detail], now: now).call
           render json: ::Coach::LessonDetails.new(coach_profile, @lesson.reload, now: now).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

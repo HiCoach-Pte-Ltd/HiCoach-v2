@@ -8,10 +8,10 @@ module Lessons
     def coach = coach_profiles(:daniel)
     def chloe = recurring_series(:chloe_saturdays)
 
-    # Other needs a typed reason: "Court closed" unless the test says otherwise.
-    def cancel(fixture, reason, scope: "this_lesson", now: self.now, note: ("Court closed" if reason == "other"))
+    # Other with the typed note "Court closed" unless the test says otherwise.
+    def cancel(fixture, reason, scope: "this_lesson", now: self.now, note: ("Court closed" if reason == "other"), detail: nil)
       lesson = fixture.is_a?(Symbol) ? lessons(fixture) : fixture
-      CancelByCoach.new(coach, lesson, reason: reason, scope: scope, now: now, note: note).call
+      CancelByCoach.new(coach, lesson, reason: reason, scope: scope, now: now, note: note, detail: detail).call
     end
 
     def refused(fixture, reason, **options)
@@ -44,24 +44,41 @@ module Lessons
                      "lessons" => [ { "starts_at" => "2026-12-12T11:00:00+08:00", "ends_at" => "2026-12-12T12:00:00+08:00" } ] }, n.data)
     end
 
-    test "Other needs a typed reason, kept on the cancellation for the student and HiCoach" do
+    test "Other's typed note is optional, kept on the cancellation for the student and HiCoach" do
       assert_no_difference([ "Cancellation.count", "Notification.count", "PenaltyPoint.count" ]) do
-        [ nil, "", "   " ].each do |blank|
-          r = refused(:priya_next_sunday, "other", note: blank)
-          assert_equal [ "reason_needed", "Type the reason, so your student and HiCoach know why." ], [ r.code, r.message ]
-        end
         long = refused(:priya_next_sunday, "other", note: "a" * 301)
         assert_equal [ "reason_needed", "Keep the reason to 300 characters." ], [ long.code, long.message ]
       end
       cancel(:priya_next_sunday, "other", note: "  My car broke   down.\n ")
       assert_equal "My car broke down.", lessons(:priya_next_sunday).reload.cancellation.note
       assert_equal "My car broke down.", Notification.find_by!(kind: "lesson_cancelled_by_coach").data["note"]
+      cancel(:alex_next_sunday, "other", note: "  ")
+      assert_nil lessons(:alex_next_sunday).reload.cancellation.note
     end
 
-    test "only Other keeps a note" do
+    test "the student asked, and Other, keep the detail picked; weather keeps none; a detail that isn't one is refused" do
+      assert_equal "invalid_reason", refusal(:priya_next_sunday, "other", detail: "bored")
+      cancel(:priya_next_sunday, "other", note: nil, detail: "family_emergency")
+      cancellation = lessons(:priya_next_sunday).reload.cancellation
+      assert_equal [ "coach", "family_emergency", nil ], [ cancellation.reason, cancellation.detail, cancellation.note ]
+      assert_equal "family_emergency", Notification.find_by!(kind: "lesson_cancelled_by_coach").data["detail"]
+      assert_equal "Family emergency", Copy.cancel_detail("coach", "family_emergency")
+
+      cancel(:alex_next_sunday, "student_asked", detail: "unwell")
+      assert_equal [ "student", "unwell" ], lessons(:alex_next_sunday).reload.cancellation.then { [ _1.reason, _1.detail ] }
+      assert_equal "Feeling unwell", Copy.cancel_detail("student", "unwell")
+      assert_equal "Sick", Copy.cancel_detail("coach", "unwell")
+
+      cancel(:marcus_today, "weather", detail: "unwell")
+      assert_nil lessons(:marcus_today).reload.cancellation.detail
+    end
+
+    test "the student asked keeps a note too; weather keeps none" do
       cancel(:priya_next_sunday, "student_asked", note: "She has a cold")
-      assert_nil lessons(:priya_next_sunday).reload.cancellation.note
-      assert_not Notification.find_by!(kind: "lesson_cancelled_by_coach").data.key?("note")
+      assert_equal "She has a cold", lessons(:priya_next_sunday).reload.cancellation.note
+      cancel(:marcus_today, "weather", note: "Thunder")
+      assert_nil lessons(:marcus_today).reload.cancellation.note
+      assert_not Notification.where(kind: "lesson_cancelled_by_coach", lesson: lessons(:marcus_today)).sole.data.key?("note")
     end
 
     test "test_penalty_boundary: exactly 24 hours away gives no point; a minute less gives one" do

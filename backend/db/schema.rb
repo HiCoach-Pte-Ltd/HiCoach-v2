@@ -103,6 +103,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_235000) do
     t.datetime "updated_at", null: false
     t.integer "waived_minutes"
     t.text "note"
+    t.string "detail"
     t.index ["cancelled_by_id"], name: "index_cancellations_on_cancelled_by_id"
     t.index ["coach_holiday_id"], name: "index_cancellations_on_coach_holiday_id"
     t.index ["lesson_id"], name: "index_cancellations_on_lesson_id", unique: true

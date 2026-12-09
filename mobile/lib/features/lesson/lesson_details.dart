@@ -418,6 +418,7 @@ class CancellationInfo {
   const CancellationInfo({
     required this.reason,
     required this.note,
+    this.detailLabel,
     required this.cancelledAt,
     required this.cancelledBy,
     required this.insideWindow,
@@ -432,8 +433,12 @@ class CancellationInfo {
   /// `student`, `coach`, `weather`, ...
   final String reason;
 
-  /// The reason the coach typed when cancelling with Other, else null.
+  /// What the coach typed when cancelling, else null.
   final String? note;
+
+  /// Why, as the coach picked it when cancelling ("Sick", "Feeling
+  /// unwell"), else null.
+  final String? detailLabel;
   final DateTime cancelledAt;
 
   /// `student`, `coach`, or null when nobody did.
@@ -451,6 +456,7 @@ class CancellationInfo {
     return CancellationInfo(
       reason: jsonString(json, 'reason'),
       note: jsonOptString(json, 'note'),
+      detailLabel: jsonOptString(json, 'detail_label'),
       cancelledAt: jsonInstant(json, 'cancelled_at'),
       cancelledBy: jsonOptString(json, 'cancelled_by'),
       insideWindow: jsonBool(json, 'inside_window'),

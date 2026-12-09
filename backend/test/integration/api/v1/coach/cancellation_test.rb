@@ -77,15 +77,21 @@ class CoachCancellationApiTest < ActionDispatch::IntegrationTest
     assert_equal "confirmed", lessons(:priya_next_sunday).reload.status
   end
 
-  test "Other with no typed reason is 422 reason_needed; weather too early is 422 with its own sentence" do
-    post_cancel(:priya_next_sunday, { reason: "other" })
+  test "weather too early is 422 with its own sentence; a detail that isn't one is 422 invalid_reason" do
+    post_cancel(:priya_next_sunday, { reason: "other", detail: "bored" })
     assert_response :unprocessable_entity
-    assert_equal [ "reason_needed", "Type the reason, so your student and HiCoach know why." ], response.parsed_body["error"].values_at("code", "message")
+    assert_equal "invalid_reason", error_code
     post_cancel(:priya_next_sunday, { reason: "weather" })
     assert_response :unprocessable_entity
     assert_equal [ "invalid_reason", "A lesson can be cancelled for weather from 2 hours before it starts." ],
                  response.parsed_body["error"].values_at("code", "message")
     assert_equal "confirmed", lessons(:priya_next_sunday).reload.status
+  end
+
+  test "Other with a detail and no typed note cancels, and the lesson says why" do
+    post_cancel(:priya_next_sunday, { reason: "other", detail: "unwell" })
+    assert_response :ok
+    assert_equal [ "coach", nil, "unwell", "Sick" ], response.parsed_body["cancellation"].values_at("reason", "note", "detail", "detail_label")
   end
 
   test "a lesson link the student hasn't accepted is withdrawn with no reason" do
