@@ -27,6 +27,7 @@ import '../schedule/schedule_controller.dart';
 import '../schedule/schedule_models.dart';
 import '../setup/setup_models.dart';
 import '../setup/setup_steps_card.dart';
+import 'earnings_trend.dart';
 import 'home_controller.dart';
 import 'home_summary.dart';
 import 'ranked_avatar.dart';
@@ -85,7 +86,8 @@ class HomeScreen extends ConsumerWidget {
       try {
         ref
           ..invalidate(homeControllerProvider)
-          ..invalidate(requestsProvider);
+          ..invalidate(requestsProvider)
+          ..invalidate(earningsTrendProvider);
         await ref.read(homeControllerProvider.future);
       } on Object {
         // The screen shows the failure (or keeps what it had).
@@ -377,6 +379,10 @@ class _HomeBody extends StatelessWidget {
                 const SizedBox(height: HiCoachShape.space24),
                 _StudentsCard(students: s.students!),
               ],
+              if (!neverEarned) ...[
+                const SizedBox(height: HiCoachShape.space24),
+                const _TrendSection(),
+              ],
             ],
           ),
         ),
@@ -437,6 +443,10 @@ class _WideHome extends StatelessWidget {
             const SizedBox(height: HiCoachShape.space24),
             _StudentsCard(students: s.students!),
           ],
+          if (s.earnedCents != null) ...[
+            const SizedBox(height: HiCoachShape.space24),
+            const _TrendSection(),
+          ],
         ],
       );
     } else if (s != null) {
@@ -485,6 +495,11 @@ class _WideHome extends StatelessWidget {
                 if (_MoneyBand.shows(s) && s.students != null)
                   const SizedBox(height: HiCoachShape.space24),
                 if (s.students != null) _StudentsCard(students: s.students!),
+                if (s.earnedCents != null) ...[
+                  if (_MoneyBand.shows(s) || s.students != null)
+                    const SizedBox(height: HiCoachShape.space24),
+                  const _TrendSection(),
+                ],
               ],
             ),
           ),
@@ -966,6 +981,16 @@ class _StudentBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Your earnings": the trend graph, under "Your students" so the students
+/// and rankings come first (docs/requirements.md, 8 Dec 2026).
+class _TrendSection extends StatelessWidget {
+  const _TrendSection();
+
+  @override
+  Widget build(BuildContext context) =>
+      const _Section(title: 'Your earnings', child: EarningsTrendCard());
 }
 
 class _Section extends StatelessWidget {

@@ -65,6 +65,10 @@ TestApp appWith(
     (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
     (_, '/api/v1/coach/home') =>
       homeReply != null ? homeReply(o) : jsonReply(200, body),
+    (_, '/api/v1/coach/earnings_trend') => jsonReply(
+      200,
+      readExample('coach_earnings_trend'),
+    ),
     ('GET', '/api/v1/coach/requests') => jsonReply(
       200,
       requests ?? {'requests': <Object?>[]},
