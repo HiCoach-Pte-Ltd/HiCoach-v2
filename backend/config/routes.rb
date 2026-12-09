@@ -238,4 +238,5 @@ Rails.application.routes.draw do
   # A coach's booking page, hicoach.app/daniel-reyes; last, so every other address wins.
   get ":slug", to: "web/booking_pages#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }, as: :booking_page
   post ":slug/book", to: "web/booking_pages#create", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  post ":slug/place", to: "web/booking_pages#place", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
 end

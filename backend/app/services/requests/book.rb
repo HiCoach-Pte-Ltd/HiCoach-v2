@@ -21,18 +21,28 @@ module Requests
   # lesson yet, so its first lessons are held once the coach accepts (CardHoldsJob). The hold stays
   # while the request waits, and is let go when the request is declined, lapses or is taken back.
   #
+  # The place (spec, "A place the student gives on the coach's booking page", 9 Dec 2026) is
+  # optional. While place search works it is picked from Google's suggestions (place_ticket:
+  # Places::Chosen), and every lesson asked for gets the coach's distance charge for it, which the
+  # page showed before asking (place_charge_cents: a charge that has gone up since is refused,
+  # book_charge_changed). A place only typed is then refused (place_pick); while place search
+  # doesn't work it is typed as before and has no charge. With no place, the place is agreed with
+  # the coach, whose change of place then sets the charge (Lessons::EditDetails).
+  #
   # Refused (Requests::Refused): book_own_page, book_closed (the coach has no rate or no weekly
   # hours yet), book_sport, text_too_long, book_court, book_who, payment_owed, card_needed,
   # book_times (none, too many, or one that can't be read), book_too_long (more than 3 hours in a
   # row), slot_not_offered (a time that isn't free, is past the 4 weeks, or is sooner than the
   # coach's minimum notice), book_asked_already (a request of theirs already waits for that time),
-  # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked).
+  # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
+  # place_pick, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed.
   class Book
     HORIZON_DAYS = 28
     MAX_HOURS = 3
     MAX_TIMES = 12
     PLACE_MAX = LessonLinks::Form::PLACE_MAX
     NOTE_MAX = 300
+    DETAIL_MAX = Places::Choice::DETAIL_MAX
     COURT_BOOKERS = Lesson::COURT_BOOKERS
 
     # lessons: the bookings made; series: the weekly requests made; approve: the first lesson whose
@@ -63,9 +73,12 @@ module Requests
 
     # times: the 1-hour starts picked (Times; nil for any that couldn't be read). learner_id: one of
     # the login's children, blank for the person themself, or NEW_CHILD with the child's name and
-    # birth year (Children.find_or_add: child_name, child_birth_year).
+    # birth year (Children.find_or_add: child_name, child_birth_year). place_ticket: the suggestion
+    # picked for the place, with place_charge_cents, the distance charge the page showed for it;
+    # location_detail: the optional "Court or meeting point" line.
     def initialize(user, coach_profile, times:, now:, sport_id: nil, repeat: false, learner_id: nil,
-                   child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, note: nil)
+                   child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, note: nil,
+                   place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil)
       @user = user
       @coach = coach_profile
       @times = Array(times)
@@ -76,6 +89,10 @@ module Requests
       @child_name = child_name
       @child_birth_year = child_birth_year
       @location_name = location_name.to_s.squish.presence
+      @place_ticket = place_ticket.to_s.presence
+      @shown_charge_cents = place_charge_cents.to_s.to_i
+      @place_session = place_session
+      @location_detail = location_detail.to_s.squish.presence
       @court_booker = court_booker.to_s.presence
       @note = note.to_s.strip.presence
     end
@@ -89,6 +106,8 @@ module Requests
       refuse("book_court") unless @court_booker.nil? || COURT_BOOKERS.include?(@court_booker)
       refuse("payment_owed", "book_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+      # Before the coach's lock: reading the place can mean asking Google.
+      @pick = pick!
 
       made = CoachLock.with(@coach) do
         runs = runs!
@@ -152,6 +171,30 @@ module Requests
       nil
     end
 
+    # The place picked from the suggestions, with the coach's distance charge for it; nil for a
+    # place that is typed (only while place search isn't working) or left to be agreed.
+    def pick!
+      refuse("text_too_long") if @location_detail && @location_detail.length > DETAIL_MAX
+      unless @place_ticket
+        refuse("place_pick") if @location_name && Places.working?
+        return nil
+      end
+
+      pick = Places::Chosen.read(@coach, @place_ticket, now: @now, session: @place_session)
+      # The page showed a smaller charge than the coach's is now: they see the new one before asking.
+      raise Refused.new("book_charge_changed", Copy.book_charge_changed(@coach, pick.quote)) if pick.quote.cents > @shown_charge_cents
+
+      @location_name = pick.name
+      pick
+    end
+
+    # What a lesson or series keeps about its place: the words, the saved place, the "Court or
+    # meeting point" line (only with a place) and the distance charge.
+    def place_columns
+      { location_name: @location_name, place: @pick&.place, location_detail: (@location_detail if @location_name),
+        **(@pick&.quote || Surcharges.none(:no_place)).columns }
+    end
+
     # [[starts_at, ends_at]] for each lesson asked for: the times, with those next to each other on
     # the same day joined into one, earliest first. Every one must be free as a whole.
     def runs!
@@ -196,18 +239,18 @@ module Requests
 
     def make_lesson(coach_sport, learner, starts_at, ends_at)
       Lesson.create!(coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
-                     starts_at: starts_at, ends_at: ends_at, location_name: @location_name, court_booker: @court_booker,
+                     starts_at: starts_at, ends_at: ends_at, court_booker: @court_booker,
                      student_note_for_coach: @note, status: "waiting_for_coach", created_via: "student_booking",
-                     rate_cents: coach_sport.hourly_rate_cents, created_at: @now, **@coach.booked_settings)
+                     rate_cents: coach_sport.hourly_rate_cents, created_at: @now, **@coach.booked_settings, **place_columns)
     end
 
     def make_series(coach_sport, learner, starts_at, ends_at)
       RecurringSeries.create!(coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
                               weekday: starts_at.to_date.cwday, start_minute: starts_at.hour * 60,
                               duration_minutes: ((ends_at - starts_at) / 60).round, starts_on: starts_at.to_date,
-                              location_name: @location_name, court_booker: @court_booker, student_note_for_coach: @note,
+                              court_booker: @court_booker, student_note_for_coach: @note,
                               status: "waiting_for_coach", rate_cents: coach_sport.hourly_rate_cents, created_at: @now,
-                              **@coach.booked_settings)
+                              **@coach.booked_settings, **place_columns)
     end
 
     def tell_coach(record)
