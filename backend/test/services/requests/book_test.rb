@@ -255,5 +255,86 @@ module Requests
       end
       assert_equal 0, CardPayment.count
     end
+
+    # The place (spec, "A place the student gives on the coach's booking page", 9 Dec 2026). Daniel
+    # charges S$30 for a place 5 km or more from his home and S$40 from 10 km; the stand-in for
+    # Google measures every trip as 7.2 km.
+    TIERS = [ { "km" => 5, "cents" => 3000 }, { "km" => 10, "cents" => 4000 } ].freeze
+    KALLANG = "ChIJkallang01".freeze
+
+    def charge_for_far_places
+      home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+      coach.update!(surcharge_tiers: TIERS, trips_start_from: "1 Home Rd", trips_start_place: home)
+    end
+
+    def ticket = Places::Ticket.for(Places::Suggestion.new(google_place_id: KALLANG, name: "Kallang Tennis Centre", address: nil))
+
+    def with_google
+      with_places { |places| with_trips { |trips| yield places, trips } }
+    end
+
+    test "a place picked from the suggestions is kept with the coach's distance charge, on every lesson asked for" do
+      charge_for_far_places
+      with_google do
+        lessons = book(t("2026-12-13 09:00"), t("2026-12-16 07:00"), place_ticket: ticket, place_charge_cents: "3000",
+                                                                  location_name: "what was typed", location_detail: " Court 3 ").lessons
+        assert_equal [ [ "Kallang Tennis Centre", KALLANG, "Court 3", 3000, 5 ] ] * 2,
+                     lessons.map { [ _1.location_name, _1.place.google_place_id, _1.location_detail, _1.surcharge_cents, _1.surcharge_km ] }
+        assert_equal TIERS, lessons.first.surcharge_tiers
+      end
+    end
+
+    test "a weekly request keeps the place and the charge, and so do its lessons once the coach accepts" do
+      charge_for_far_places
+      with_google do
+        series = book(t("2026-12-16 07:00"), repeat: true, place_ticket: ticket, place_charge_cents: 3000).series.sole
+        assert_equal [ "Kallang Tennis Centre", KALLANG, 3000, 5 ],
+                     [ series.location_name, series.place.google_place_id, series.surcharge_cents, series.surcharge_km ]
+        AcceptSeries.new(coach, series, now: now + 1.hour).call
+        assert_equal [ 3000 ], series.lessons.reload.map(&:surcharge_cents).uniq
+      end
+    end
+
+    test "a charge that has gone up since the page showed it is refused; a lower one is simply taken" do
+      charge_for_far_places
+      with_google do
+        refused = refusal(t("2026-12-13 09:00"), place_ticket: ticket, place_charge_cents: "0")
+        assert_equal [ "book_charge_changed", "Daniel's distance charge for this place is now S$30 a lesson. Pick the place again to see it, then ask." ],
+                     [ refused.code, refused.message ]
+        assert_empty Lesson.where(created_via: "student_booking")
+        assert_equal 3000, book(t("2026-12-13 09:00"), place_ticket: ticket, place_charge_cents: "4000").lessons.sole.surcharge_cents
+      end
+    end
+
+    test "while place search works a typed place is refused; while it doesn't it is taken with no charge; no place is agreed later" do
+      charge_for_far_places
+      with_google do |places|
+        assert_equal "place_pick", refusal(t("2026-12-13 09:00"), location_name: "Condo court").code
+        assert_equal [ nil, nil, 0 ],
+                     book(t("2026-12-13 09:00"), location_detail: "Court 3").lessons.sole.then { [ _1.location_name, _1.location_detail, _1.surcharge_cents ] }
+        places.down = true
+        assert_equal [ "Condo court", nil, 0 ],
+                     book(t("2026-12-16 07:00"), location_name: "Condo court").lessons.sole.then { [ _1.location_name, _1.place_id, _1.surcharge_cents ] }
+      end
+    end
+
+    test "a wrong ticket, a detail line that is too long and a distance that can't be measured book nothing" do
+      charge_for_far_places
+      with_google do |_places, trips|
+        assert_equal "place_pick", refusal(t("2026-12-13 09:00"), place_ticket: "made-up").code
+        assert_equal "text_too_long", refusal(t("2026-12-13 09:00"), place_ticket: ticket, place_charge_cents: 3000, location_detail: "x" * 61).code
+        trips.down = true
+        assert_equal "link_distance_unmeasured", refusal(t("2026-12-13 09:00"), place_ticket: ticket, place_charge_cents: 3000).code
+      end
+      assert_empty Lesson.where(created_via: "student_booking")
+    end
+
+    test "what the page says about the charge for a picked place" do
+      assert_equal "Daniel adds a S$30 distance charge to each lesson here, because the place is 5 km or more from where " \
+                   "Daniel's trips start. It isn't charged if the lesson is cancelled.",
+                   Copy.surcharge_booking_line(coach, Surcharges::Quote.new(cents: 3000, km: 5, why: :charged))
+      assert_equal "No distance charge for this place.", Copy.surcharge_booking_line(coach, Surcharges.none(:near))
+      assert_nil Copy.surcharge_booking_line(coach, Surcharges.none(:no_tiers))
+    end
   end
 end

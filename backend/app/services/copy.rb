@@ -294,6 +294,25 @@ module Copy
     end
   end
 
+  # Under the place picked on the coach's booking page: "Daniel adds a S$30 distance charge to each
+  # lesson here, because the place is 5 km or more from where Daniel's trips start. It isn't charged
+  # if the lesson is cancelled." nil when the coach charges nothing for any place.
+  def self.surcharge_booking_line(coach_profile, quote)
+    first = first_name(coach_profile.user.name)
+    if quote.charged?
+      "#{first} adds a #{money(quote.cents)} distance charge to each lesson here, because the place is " \
+        "#{surcharge_band(quote.km, "#{first}'s")}. " + surcharge_no_trip_line(coach_profile, late: "you cancel late")
+    elsif %i[near no_route].include?(quote.why)
+      "No distance charge for this place."
+    end
+  end
+
+  # Asking was refused because the charge is now more than the page showed.
+  def self.book_charge_changed(coach_profile, quote)
+    "#{first_name(coach_profile.user.name)}'s distance charge for this place is now #{money(quote.cents)} a lesson. " \
+      "Pick the place again to see it, then ask."
+  end
+
   # "5 km or more from where your trips start", "... where Daniel's trips start".
   def self.surcharge_band(km, whose)
     "#{km} km or more from where #{whose} trips start"

@@ -23,26 +23,15 @@ module LessonLinks
     # link_other_account, link_place_fixed, place_pick, place_not_found, places_unavailable,
     # link_distance_unmeasured).
     def call
-      picked = Places::Ticket.read(@ticket)
-      refuse("place_pick") if picked.nil?
       check
       # Google is asked outside the coach's lock: it can take seconds.
-      place = Places.pick(picked.google_place_id, session: @session, now: @now)
-      quote = Surcharges.quote(@coach, place, tiers: @link.first_lesson.surcharge_tiers, strict: true)
+      pick = Places::Chosen.read(@coach, @ticket, now: @now, session: @session, tiers: @link.first_lesson.surcharge_tiers)
       CoachLock.with(@coach) do
         @link.reload
         check
-        @link.waiting_records.each do |record|
-          record.update!(location_name: picked.name.first(Form::PLACE_MAX), place: place, **quote.columns)
-        end
+        @link.waiting_records.each { _1.update!(location_name: pick.name, place: pick.place, **pick.quote.columns) }
       end
-      quote
-    rescue Places::NotFound
-      refuse("place_not_found")
-    rescue Places::Unavailable
-      refuse("places_unavailable")
-    rescue Trips::Unavailable
-      refuse("link_distance_unmeasured")
+      pick.quote
     end
 
     private

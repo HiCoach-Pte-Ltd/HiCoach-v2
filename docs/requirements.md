@@ -223,8 +223,8 @@ Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead o
 - Which distance: the driving distance of the route Google Maps suggests, one way, from where the coach's trips start to the lesson's place, without live traffic, so the same two places always give the same charge.
 - A tier is reached at its exact distance: 5.0 km reaches a 5 km tier and 4.9 km doesn't. Nothing is rounded.
 - What is kept: Google's terms allow its content to be stored only where they say so, and they don't say so for a distance (Routes API policies, read 9 Dec 2026). So a lesson keeps the charge and the distance that charge starts at ("5 km or more"), not Google's distance. Google's answer is remembered for 10 minutes only, so the New lesson form and the save that follows ask once.
-- Where it applies now: a lesson or weekly lesson the coach makes on New lesson with a place picked from the suggestions, and a lesson whose place the coach changes in "Edit details". A weekly lesson has the charge on every week, as each week is a trip. Since 9 Dec 2026 it also applies to a place the student picks on a lesson link (see "A place the student chooses on a lesson link" below).
-- Where it doesn't yet: a place the student gives when booking from the coach's booking page is typed, so it has no map position and no charge until that page searches for places too. Group classes have none. Lessons booked before this was built have none.
+- Where it applies now: a lesson or weekly lesson the coach makes on New lesson with a place picked from the suggestions, and a lesson whose place the coach changes in "Edit details". A weekly lesson has the charge on every week, as each week is a trip. Since 9 Dec 2026 it also applies to a place the student picks on a lesson link or on the coach's booking page (see the two blocks below).
+- Where it doesn't: group classes have none. Lessons booked before this was built have none.
 - No charge when there is nothing to measure: the coach has set no tiers, where their trips start isn't picked from the suggestions, or the place was only typed. Settings and the New lesson form say which.
 - When Google can't measure the distance: a new lesson is made with no distance charge, and the form says so before the link is sent ("Try again in a minute to include it"), just as a place can be typed while place search is down. A change of place on a lesson already made is refused until the distance can be measured, so a charge is never dropped or missed by accident.
 - The coach's choice for a lesson with no trip is fixed at booking, with the tiers.
@@ -243,7 +243,15 @@ Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead o
   - While place search isn't working, the student types the place as before, and it has no charge.
   - The coach sees the place and its charge on the waiting lesson as soon as it is picked.
   - A suggestion's name and Google's id for it travel together and signed, so a far place can't be sent under a near place's id. What the student types to search goes in the body of the request and is left out of the server's logs, because it can be a home address.
-- Still to do: place search on the coach's booking page, so that a place the student gives there carries the charge.
+- A place the student gives on the coach's booking page (built 9 Dec 2026; details settled while building, Recommended):
+  - The place stays optional. Left empty, it is agreed with the coach as before, and the charge is set when the coach then puts the place in with "Edit details" (the student is told, as for any change of place).
+  - While place search works, "Where?" is a search box with Google's suggestions, as on a lesson link. Text that is typed but not picked isn't a place: the form says "Pick the place from the suggestions, or leave the box empty." and doesn't send.
+  - Picking a place shows its address and what the coach charges for it, before asking: "Daniel adds a S$30 distance charge to each lesson here, because the place is 5 km or more from where Daniel's trips start. It isn't charged if the lesson is cancelled.", or "No distance charge for this place." Nothing is said when the coach charges for no place. Nothing is saved by picking.
+  - Before a place is picked, the form says when the coach charges: "Daniel adds a distance charge for a place 5 km or more away. It shows here when you pick the place."
+  - Asking saves the place and the charge on every lesson asked for, or on a weekly request and each of its lessons once the coach accepts. A hold placed at asking is for the price with the charge.
+  - If the coach's charge for the place has gone up between the page showing it and the student asking, nothing is asked: "Daniel's distance charge for this place is now S$40 a lesson. Pick the place again to see it, then ask." A charge that has gone down is simply taken.
+  - When Google can't measure the distance the place isn't taken, as on a lesson link. While place search isn't working the place is typed as before and has no charge.
+  - The student can add the optional "Court or meeting point" line (up to 60 characters).
 
 ### Charging and credits (Decided)
 
