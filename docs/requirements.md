@@ -1274,7 +1274,17 @@ Details of student holidays (Recommended: Claude's choices, for Joshua to change
 - A request to move a lesson into the holiday's dates is left alone; the student takes theirs back, or declines the coach's.
 - Each coach the holiday changes something with is told once, with the lessons cancelled (and whether each is charged), the weeks skipped and the class places given up. When one parent sets a holiday that cancels a lesson the other parent pays for, that parent is told the same way. The student gets no "week skipped" notice for a week their own holiday skips.
 - A lesson a holiday cancelled says so on its page: "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 9 Jan. Nothing is charged."
-- Until piece 5b is built, a holiday can't be removed on the page.
+
+Details of removing or changing a student holiday (Recommended: Claude's choices, for Joshua to change; built in piece 5b):
+
+- Each holiday the student set has "Change dates" and "Remove holiday" on the Holidays page. Either parent of a child can change or remove the child's holiday. A holiday a coach set for the student (piece 5d) has neither.
+- A page asks first, as when the holiday was set: each weekly lesson that comes back ("Back on."), each lesson that stays cancelled with the reason, and, for days the new dates add, each lesson cancelled with what it costs.
+- A weekly lesson stays cancelled when it is less than 24 hours away, when it was a late cancellation (it was charged, and stays charged), when the coach has given the time to someone else ("Daniel has given this time to someone else.") or is away then, when the weekly lesson has ended, or when another holiday covers it. A week no lesson was made for yet simply goes back to the weekly lesson, and its lesson is made as usual.
+- Group classes follow the same idea. A member of a weekly class gets their place back in each week's class in the days removed, when that class is more than 24 hours away and not full. A place in a one-off class stays given up, like a one-off lesson: the student joins the class again from its page.
+- Bookings the holiday took back stay taken back; the student asks again.
+- Changing the dates removes the days the new dates leave out and sets a holiday on the days they add, each by its own rules. So a later last day cancels the lessons in the added days as setting a holiday does.
+- A holiday that has started keeps its first day, and removing it ends it yesterday: the days already past stay as holiday. A holiday that has ended can't be changed.
+- Each coach something changes with is told once, with the dates back on and anything newly cancelled. When one parent changes a holiday, the parent who pays is told the same way.
 
 ## Data migration
 

@@ -207,6 +207,10 @@ Rails.application.routes.draw do
     get "account/holidays", to: "holidays#index", as: :holidays_page
     get "account/holidays/review", to: "holidays#review"
     post "account/holidays", to: "holidays#create"
+    get "account/holidays/:id/remove", to: "holidays#remove_review"
+    post "account/holidays/:id/remove", to: "holidays#remove"
+    get "account/holidays/:id/change", to: "holidays#change_review"
+    post "account/holidays/:id/change", to: "holidays#change"
     get "parent/:code", to: "parent_links#show"
     post "parent/:code/join", to: "parent_links#join"
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").

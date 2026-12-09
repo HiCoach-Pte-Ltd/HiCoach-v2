@@ -265,6 +265,8 @@ p.web-label { margin: 0; }
 /* "Your children": each child with their own small form. */
 .web-child { padding: var(--space-4) 0; border-top: 1px solid var(--line); }
 .web-child-name { margin: 0 0 var(--space-2); font-weight: 600; }
+.web-holiday-change summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
+.web-holiday-change .web-form { margin: var(--space-2) 0 var(--space-3); }
 .web-child-age { margin-left: var(--space-2); font-weight: 400; font-size: 14px; color: var(--grey); }
 .web-child-parents { margin: var(--space-3) 0 0; font-size: 14px; }
 .web-child-link { margin: var(--space-1) 0 var(--space-2); font-weight: 600; overflow-wrap: anywhere; }
