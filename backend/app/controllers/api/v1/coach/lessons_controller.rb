@@ -14,6 +14,8 @@ module Api
           lesson = Lesson.find_by(id: params[:id], coach_profile: coach_profile)
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless lesson
 
+          # The coach opening a lesson the student cancelled is when they saw it (LessonEvent).
+          LessonEvent.seen!(lesson, current_user)
           render json: ::Coach::LessonDetails.new(coach_profile, lesson).call
         end
 

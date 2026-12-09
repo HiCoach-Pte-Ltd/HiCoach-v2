@@ -1,0 +1,5 @@
+<% content_for :title, "Group class" %>
+<p><%= link_to "Lessons", admin_lessons_path %></p>
+<h1 class="admin-title"><%= @group_class.shown_title %> with <%= @group_class.coach_profile.user.name %></h1>
+<p class="admin-hint"><%= sg_time(@group_class.starts_at) %> · <%= @group_class.location_name %> · <%= @group_class.status.capitalize %></p>
+<%= render "admin/lessons/timeline", rows: @rows %>

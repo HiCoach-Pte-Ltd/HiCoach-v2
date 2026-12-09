@@ -40,6 +40,7 @@ module Api
           group_class = coach_profile.group_classes.find_by(id: params[:id])
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless group_class
 
+          LessonEvent.seen!(group_class, current_user)
           render json: { group_class: ::GroupClasses::Details.call(group_class) }
         end
 

@@ -152,6 +152,8 @@ Rails.application.routes.draw do
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
+      resources :group_classes, only: :show
+      get "response_times", to: "response_times#index", as: :response_times
       resources :chat_reports, only: [] do
         post :dealt_with, on: :member
       end
@@ -186,7 +188,7 @@ Rails.application.routes.draw do
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"
       end
-      resources :lessons, only: [] do
+      resources :lessons, only: %i[index show] do
         resource :change, only: %i[new create], controller: "lesson_changes"
       end
       # Place search for changing a lesson's place (a POST: what was typed stays out of the address).

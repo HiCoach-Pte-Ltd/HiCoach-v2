@@ -1,0 +1,55 @@
+<% content_for :title, "Lessons" %>
+<h1 class="admin-title">Lessons</h1>
+<p class="admin-hint">Find a coach's or a student's lessons and classes, then open one to see each step with its time.
+  <%= link_to "Response times", admin_response_times_path %> shows how long people take to answer.</p>
+
+<%= form_with url: admin_lessons_path, method: :get, class: "admin-inline-form" do %>
+  <label class="admin-field">
+    <span class="admin-label">Coach or student</span>
+    <input type="search" name="q" value="<%= @query %>" placeholder="Name or email">
+  </label>
+  <button type="submit" class="admin-button admin-button-secondary">Search</button>
+<% end %>
+
+<% if @query.present? && @lessons.empty? && @classes.empty? %>
+  <p class="admin-empty">No lesson or class matches “<%= @query %>”.</p>
+<% end %>
+
+<% if @lessons.any? %>
+  <section class="admin-card">
+    <h2 class="admin-subtitle">Lessons, latest made first</h2>
+    <table class="admin-table">
+      <thead><tr><th>Made</th><th>Lesson</th><th>Coach</th><th>Student</th><th>State</th></tr></thead>
+      <tbody>
+        <% @lessons.each do |lesson| %>
+          <tr>
+            <td><%= sg_time(lesson.created_at) %></td>
+            <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
+            <td><%= lesson.coach_profile.user.name %></td>
+            <td><%= lesson.learner.name %></td>
+            <td><%= lesson.status.tr("_", " ").capitalize %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+<% end %>
+
+<% if @classes.any? %>
+  <section class="admin-card">
+    <h2 class="admin-subtitle">Group classes, latest made first</h2>
+    <table class="admin-table">
+      <thead><tr><th>Made</th><th>Class</th><th>Coach</th><th>State</th></tr></thead>
+      <tbody>
+        <% @classes.each do |group_class| %>
+          <tr>
+            <td><%= sg_time(group_class.created_at) %></td>
+            <td><%= link_to "#{group_class.shown_title}, #{sg_time(group_class.starts_at)}", admin_group_class_path(group_class) %></td>
+            <td><%= group_class.coach_profile.user.name %></td>
+            <td><%= group_class.status.capitalize %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+<% end %>

@@ -645,6 +645,14 @@ A coach who leaves:
 - When a coach with "Paid per lesson" packages does leave or is removed, each student gets back the money still held for their unused credits: each credit's value, the part that was going to the coach (Decided, 7 Dec 2026). HiCoach's fee on the package is not returned.
 - Still Open: who covers students when HiCoach removes a coach whose wallet holds less than the value of unused credits on "Paid upfront" packages.
 - The admin panel shows coaches who have not been answering messages or lesson requests, so HiCoach can act (Decided, 7 Dec 2026). How long without an answer puts a coach on the list is Open.
+- Lesson timings in the admin panel (Decided, Joshua, 9 Dec 2026), so HiCoach can see what is going on and whether notifications need improving:
+  - Every lesson and group class keeps its history, each step with its time and who did it: asked for or sent as a link, accepted (by the coach, or the student confirming a link), declined, expired with nobody answering, taken by another booking, taken back by the student, moved, cancelled (by whom, and why), back on after a holiday was removed, and for a group class each student joining or leaving.
+  - "Seen": the first time the other side opens a cancelled lesson or class (the student its page, the coach its details screen) is recorded. Example: Daniel cancels Priya's Sunday lesson at 11:00; Priya opens it at 11:40; it was seen 40 minutes later.
+  - The admin panel's Lessons page finds a coach's or student's lessons and classes by name or email and shows each one's history, with how long each answer took.
+  - Its Response times page shows, over the last 30 days, for all coaches and for each coach: how long coaches take to answer a booking, students to confirm a lesson link, either side to answer a request to move a lesson, and the other side to see a cancellation. Each shows how many, the typical time (the middle one), the slowest 1 in 10 (Recommended), and how many nobody answered.
+  - Counting: the hours from 10 pm to 10 am Singapore time aren't counted, as for the coach's reply time in chat, but an answer given during those hours counts the night time up to it (Joshua). A request at 11 pm answered at 10:30 am took 30 minutes; one at 11 pm answered at 11:20 pm took 20 minutes.
+  - The history starts when this is built: lessons made earlier show only when they were made and cancelled.
+  - Recommended: phone alerts and emails don't get their own "sent" and "opened" times yet; the in-app message's read time and the "seen" step cover it for now.
 
 Rules:
 
