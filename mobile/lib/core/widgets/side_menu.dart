@@ -95,7 +95,7 @@ class HcSideMenu extends StatelessWidget {
                 FilledButton.icon(
                   key: const ValueKey('side-menu-new-lesson'),
                   onPressed: onNewLesson,
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const _Plus(key: ValueKey('side-menu-new-lesson-icon')),
                   label: const Text('New lesson'),
                   style: FilledButton.styleFrom(
                     shape: const StadiumBorder(),
@@ -142,6 +142,31 @@ class HcSideMenu extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The 18px plus of New lesson, in a box only as wide as what it draws.
+/// Material's plus
+/// is drawn in the middle 14 of its 24 units, leaving about 4px of empty box
+/// on each side. In a full box "+ New lesson" looks pushed right of centre,
+/// with a wide gap before "New", next to Invite, whose person icon fills its
+/// box.
+class _Plus extends StatelessWidget {
+  const _Plus({super.key});
+
+  static const size = 18.0;
+
+  /// What the plus draws: 14 of its 24 units.
+  static const width = size * 14 / 24;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    height: size,
+    child: OverflowBox(
+      maxWidth: size,
+      child: Icon(Icons.add, size: size),
+    ),
+  );
 }
 
 class _Item extends StatelessWidget {

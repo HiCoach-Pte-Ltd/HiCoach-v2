@@ -4,7 +4,7 @@ import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:material_ui/material_ui.dart'
-    show Material, MaterialApp, SizedBox;
+    show Icons, Material, MaterialApp, SizedBox;
 
 void main() {
   const c = HiCoachColors.brand;
@@ -55,6 +55,38 @@ void main() {
     expect(newLesson.color, c.emerald500);
     expect(newLesson.textStyle?.color, c.ink);
   });
+
+  testWidgets(
+    'the icon and word of each button sit in its middle, spaced alike',
+    (t) async {
+      await pumpMenu(t);
+      final newLesson = t.getRect(
+        find.byKey(const ValueKey('side-menu-new-lesson')),
+      );
+      final invite = t.getRect(find.byKey(const ValueKey('side-menu-invite')));
+      final plus = t.getRect(
+        find.byKey(const ValueKey('side-menu-new-lesson-icon')),
+      );
+      final person = t.getRect(find.byIcon(Icons.person_add_alt_outlined));
+      final newWord = t.getRect(find.text('New lesson'));
+      final inviteWord = t.getRect(find.text('Invite'));
+
+      // The plus takes only the width it draws (14 of its 24 units).
+      expect(plus.width, closeTo(18 * 14 / 24, 0.01));
+      // So the gap from icon to word is the same in both buttons.
+      expect(
+        newWord.left - plus.right,
+        closeTo(inviteWord.left - person.right, 0.01),
+      );
+      // And each icon-and-word group is centred in its button.
+      expect((plus.left + newWord.right) / 2, closeTo(newLesson.center.dx, 1));
+      expect(
+        (person.left + inviteWord.right) / 2,
+        closeTo(invite.center.dx, 1),
+      );
+      expect(newLesson.center.dx, invite.center.dx);
+    },
+  );
 
   testWidgets('the two buttons are the same size and both work', (t) async {
     var lessons = 0;
