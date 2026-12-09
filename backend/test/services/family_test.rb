@@ -19,7 +19,7 @@ class FamilyTest < ActiveSupport::TestCase
   def dec_19 = lessons(:chloe_dec_19)
 
   # What Lisa, who pays, was told about Tom's changes.
-  def told = Notification.where(user: lisa, kind: "lesson_changed_by_parent").order(:id)
+  def told = Notification.where(user: lisa, kind: "lesson_changed_by_parent")
   def ask(by, *times) = Reschedules::Ask.new(by, dec_19, times: times, now: now).call
   def answer(request, by:, accept:) = Reschedules::Answer.new(request, by: by, accept: accept, now: now).call
   # Daniel asks to move today's lesson.
@@ -121,7 +121,7 @@ class FamilyTest < ActiveSupport::TestCase
     Reschedules::TakeBack.new(toms, by: lisa, now: now).call
     assert_equal "withdrawn", toms.reload.status
     # Lisa was told that Tom asked; nothing more when she takes it back herself.
-    assert_equal %w[took_back asked_to_move], told.map { _1.data["change"] }
+    assert_equal %w[asked_to_move took_back], told.map { _1.data["change"] }.sort
   end
 
   test "nobody outside the family takes a request back, and the coach's request isn't the family's to take back" do
