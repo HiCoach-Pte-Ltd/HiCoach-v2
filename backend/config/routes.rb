@@ -138,6 +138,18 @@ Rails.application.routes.draw do
         delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }
         resources :sports, only: :update, controller: "coach_sports"
       end
+      # A payout's :id is its withdrawal's.
+      resources :payouts, only: :index do
+        collection do
+          post :approve
+          post :check
+        end
+        member do
+          post :hold
+          delete :hold, action: :release
+          post :send_again
+        end
+      end
       resources :sports, only: %i[index update] do
         member do
           post :merge

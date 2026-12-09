@@ -19,6 +19,25 @@ module Payments
       @now = now
     end
 
+    # A wallet below zero is made up from withdrawals not yet paid, the latest first: one that is
+    # used up is removed, and its earnings can be withdrawn again later. One whose transfer is with
+    # Airwallex can't be changed any more; one whose transfer failed can (Payouts::Outcome asks for
+    # this again when a transfer fails). Call it inside CoachLock.
+    def self.recover(coach, now)
+      short = -Coach::Wallet.available_cents(coach, now)
+      coach.withdrawals.to_send.order(requested_at: :desc, id: :desc).each do |withdrawal|
+        break unless short.positive?
+
+        take = [ short, withdrawal.amount_cents ].min
+        if take == withdrawal.amount_cents
+          withdrawal.destroy!
+        else
+          withdrawal.update!(amount_cents: withdrawal.amount_cents - take, reduced_cents: withdrawal.reduced_cents + take)
+        end
+        short -= take
+      end
+    end
+
     # The CardDispute, or nil. Raises Unavailable when Airwallex can't be asked.
     def call
       found = Payments.gateway.dispute(@airwallex_id)
@@ -57,27 +76,10 @@ module Payments
       taken = change.negative?
       CoachEarning.create!(coach_profile: coach, lesson: lesson, card_dispute: dispute, earned_at: @now,
                            source: taken ? "chargeback" : "chargeback_returned", amount_cents: change)
-      recover(coach) if taken
+      self.class.recover(coach, @now) if taken
       Notify.record(user: coach.user, kind: taken ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             amount_cents: change.abs, student_name: lesson.learner.name })
-    end
-
-    # A wallet below zero is made up from withdrawals not yet paid, the latest first: one that is
-    # used up is removed, and its earnings can be withdrawn again later.
-    def recover(coach)
-      short = -Coach::Wallet.available_cents(coach, @now)
-      coach.withdrawals.where(status: "requested").order(requested_at: :desc, id: :desc).each do |withdrawal|
-        break unless short.positive?
-
-        take = [ short, withdrawal.amount_cents ].min
-        if take == withdrawal.amount_cents
-          withdrawal.destroy!
-        else
-          withdrawal.update!(amount_cents: withdrawal.amount_cents - take, reduced_cents: withdrawal.reduced_cents + take)
-        end
-        short -= take
-      end
     end
   end
 end

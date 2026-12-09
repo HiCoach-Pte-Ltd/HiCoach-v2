@@ -1,0 +1,153 @@
+require "test_helper"
+
+# Sending approved payouts through Airwallex when something goes wrong on the way (spec, "Payouts
+# and earnings", 9 Dec 2026). Daniel asks for his S$1,409.72 on Sat 12 Dec; staff approve the list
+# on Sun 13 Dec, 10 am.
+class PayoutsSendingTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
+  def saturday = t("2026-12-12 08:45")
+  def sunday = t("2026-12-13 10:00")
+  def daniel = coach_profiles(:daniel)
+  def told(kind) = Notification.where(user: daniel.user, kind: kind).count
+
+  # Daniel's payout, approved and not yet sent.
+  def approved
+    Coach::Withdraw.new(daniel, now: saturday).call
+    travel_to(sunday) { Payouts::Approve.new(staff: users(:lisa), now: Time.current).call.sole }
+  end
+
+  def send_job(payout, at: sunday) = travel_to(at) { SendPayoutJob.perform_now(payout.id) }
+  def every_five_minutes(at) = travel_to(at) { PayoutsJob.perform_now }
+
+  test "a transfer whose answer was lost is found again, and never made twice" do
+    with_payments do |fake|
+      payout = approved
+      fake.lose_answer = true
+      send_job(payout)
+      assert_equal [ "starting", nil ], payout.reload.values_at(:status, :airwallex_id)
+      assert_equal 1, fake.payouts.size
+
+      fake.lose_answer = false
+      # For its first two minutes a payout is left to its own job.
+      every_five_minutes(sunday + 1.minute)
+      assert_equal "starting", payout.reload.status
+      every_five_minutes(sunday + 5.minutes)
+      assert_equal [ "sent", fake.payouts.keys.sole, "SCHEDULED" ], payout.reload.values_at(:status, :airwallex_id, :airwallex_status)
+      assert_equal [ 1, 10_000_000 - 140_972 ], [ fake.payouts.size, fake.balance ]
+
+      # Sending one that is already with Airwallex does nothing.
+      send_job(payout, at: sunday + 6.minutes)
+      assert_equal 1, fake.payouts.size
+    end
+  end
+
+  test "while Airwallex can't be reached the payout waits, and goes when it is back" do
+    with_payments do |fake|
+      payout = approved
+      fake.down = true
+      send_job(payout)
+      every_five_minutes(sunday + 5.minutes)
+      assert_equal %w[starting sending], [ payout.reload.status, payout.withdrawal.status ]
+      assert_empty fake.payouts
+
+      fake.down = false
+      every_five_minutes(sunday + 10.minutes)
+      assert_equal "sent", payout.reload.status
+      assert_equal 1, fake.payouts.size
+    end
+  end
+
+  test "with payments off the five-minute check does nothing" do
+    payout = with_payments { approved }
+    every_five_minutes(sunday + 5.minutes)
+    assert_equal "starting", payout.reload.status
+  end
+
+  test "a transfer Airwallex won't make fails the payout, and the coach is told once" do
+    with_payments do |fake|
+      payout = approved
+      fake.refuse_payout = true
+      send_job(payout)
+      assert_equal [ "failed", "Airwallex wouldn't make the transfer (refused)", nil, sunday ],
+                   payout.reload.values_at(:status, :failure_reason, :airwallex_id, :failed_at)
+      assert_equal "failed", payout.withdrawal.status
+      assert_empty fake.payouts
+
+      send_job(payout, at: sunday + 1.minute)
+      every_five_minutes(sunday + 5.minutes)
+      assert_equal [ 1, 0 ], [ told("payout_failed"), told("payout_paid") ]
+      assert_equal 1, Payouts::List.due_count(sunday + 5.minutes)
+    end
+  end
+
+  test "a paid transfer the coach's bank turns away becomes failed, and waits to be sent again" do
+    with_payments do |fake|
+      payout = approved
+      send_job(payout)
+      fake.payout_becomes(payout.reload.airwallex_id, "PAID")
+      every_five_minutes(sunday + 5.minutes)
+      every_five_minutes(sunday + 10.minutes)
+      assert_equal [ "paid", sunday + 5.minutes ], payout.reload.values_at(:status, :paid_at)
+      assert_equal [ "paid", 0, 1 ], [ payout.withdrawal.status, Payouts::List.due_count(sunday + 10.minutes), told("payout_paid") ]
+
+      fake.payout_becomes(payout.airwallex_id, "FAILED", failure_reason: "Returned by the beneficiary bank")
+      every_five_minutes(sunday + 6.hours)
+      assert_equal [ "failed", "Returned by the beneficiary bank", nil, sunday + 6.hours ],
+                   payout.reload.values_at(:status, :failure_reason, :paid_at, :failed_at)
+      assert_equal [ "failed", 1, 1 ], [ payout.withdrawal.status, Payouts::List.due_count(sunday + 6.hours), told("payout_failed") ]
+      assert_equal 0, Coach::Wallet.available_cents(daniel, sunday + 6.hours)
+    end
+  end
+
+  test "a paid transfer is asked after for three days, and a cancelled one has failed" do
+    with_payments do |fake|
+      payout = approved
+      send_job(payout)
+      fake.payout_becomes(payout.reload.airwallex_id, "PAID")
+      every_five_minutes(sunday + 5.minutes)
+      fake.payout_becomes(payout.airwallex_id, "CANCELLED")
+      every_five_minutes(sunday + 4.days)
+      assert_equal "paid", payout.reload.status
+
+      # Airwallex's own message about it is still acted on.
+      Payouts::Sync.new(payout, now: sunday + 4.days).call
+      assert_equal [ "failed", "Cancelled at Airwallex", "CANCELLED" ], payout.reload.values_at(:status, :failure_reason, :airwallex_status)
+    end
+  end
+
+  test "a chargeback that came while the transfer was with Airwallex comes off the withdrawal when it fails" do
+    with_payments do |fake|
+      payout = approved
+      send_job(payout)
+      withdrawal = payout.withdrawal
+      # A student's bank takes back S$80: the wallet goes below zero, as the transfer can't be changed.
+      CoachEarning.create!(coach_profile: daniel, amount_cents: -8000, source: "chargeback", earned_at: sunday + 1.hour)
+      assert_equal(-8000, Coach::Wallet.available_cents(daniel, sunday + 1.hour))
+
+      fake.payout_becomes(payout.reload.airwallex_id, "FAILED", failure_reason: "90101: Invalid account name/number")
+      Payouts::Sync.new(payout, now: sunday + 2.hours).call
+      assert_equal [ "failed", 132_972, 8000 ], withdrawal.reload.values_at(:status, :amount_cents, :reduced_cents)
+      assert_equal 0, Coach::Wallet.available_cents(daniel, sunday + 2.hours)
+
+      # Sent again, it is the smaller amount.
+      again = travel_to(sunday + 3.hours) { Payouts::Approve.new(staff: users(:lisa), now: Time.current, only: withdrawal).call.sole }
+      assert_equal [ 132_972, "starting" ], again.values_at(:amount_cents, :status)
+      assert_equal 140_972, payout.reload.amount_cents
+    end
+  end
+
+  test "a chargeback bigger than the failed withdrawal uses it up" do
+    with_payments do |fake|
+      payout = approved
+      send_job(payout)
+      CoachEarning.create!(coach_profile: daniel, amount_cents: -150_000, source: "chargeback", earned_at: sunday + 1.hour)
+      fake.payout_becomes(payout.reload.airwallex_id, "FAILED")
+      Payouts::Sync.new(payout, now: sunday + 2.hours).call
+
+      assert_equal [ 0, 0 ], [ daniel.withdrawals.unpaid.count, Payout.count ]
+      assert_equal 140_972 - 150_000, Coach::Wallet.available_cents(daniel, sunday + 2.hours)
+      assert_equal 1, told("payout_failed")
+    end
+  end
+end
