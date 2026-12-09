@@ -6,7 +6,7 @@ module Coach
   # call gives nil while payments are off or nothing is paid by card (the screen then keeps its
   # projection), else:
   # - state: a LessonDetailLines.payment state (:open, :held, :charging, :charged, :unpaid,
-  #   :not_charged).
+  #   :paid_to_hicoach, :paid_to_you, :not_charged).
   # - cents: the amount the line names; nil for a line that names the lesson's price or no amount.
   # - note: a LessonDetailLines.payment_note kind, with at for the ones that name a time and
   #   note_cents for the ones that name an amount of their own; or nil.
@@ -72,13 +72,20 @@ module Coach
       end
     end
 
-    # A lesson that went ahead, or a cancellation that is charged: unpaid, about to be charged, or
-    # never charged through HiCoach.
+    # A lesson that went ahead, or a cancellation that is charged: unpaid (perhaps with HiCoach
+    # having paid the coach), paid outside the app, about to be charged, or never charged through
+    # HiCoach.
     def after_the_end
       unpaid = @lesson.unpaid_charge
       if unpaid && !unpaid.paid?
-        return Money.new(state: :unpaid, cents: unpaid.amount_cents,
-                         note: unpaid.reason == "needs_approval" ? :unpaid_approval : :unpaid_declined)
+        note = if unpaid.covered? then :unpaid_covered
+        elsif unpaid.reason == "needs_approval" then :unpaid_approval
+        else :unpaid_declined
+        end
+        return Money.new(state: :unpaid, cents: unpaid.amount_cents, note: note)
+      end
+      if unpaid&.paid_to
+        return Money.new(state: unpaid.paid_to == "coach" ? :paid_to_you : :paid_to_hicoach, cents: unpaid.amount_cents)
       end
       return Money.new(state: :charging, cents: held_cents, note: :charging) if held
 

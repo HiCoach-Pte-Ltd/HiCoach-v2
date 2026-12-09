@@ -869,7 +869,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_180000) do
     t.datetime "paid_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "covered_at"
+    t.uuid "covered_by_id"
+    t.string "paid_to"
+    t.uuid "marked_paid_by_id"
+    t.index ["covered_by_id"], name: "index_unpaid_charges_on_covered_by_id"
     t.index ["lesson_id"], name: "index_unpaid_charges_on_lesson_id", unique: true
+    t.index ["marked_paid_by_id"], name: "index_unpaid_charges_on_marked_paid_by_id"
     t.index ["payer_id"], name: "index_unpaid_charges_on_payer_id"
   end
 
@@ -1075,6 +1081,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_180000) do
   add_foreign_key "student_holidays", "learners"
   add_foreign_key "student_holidays", "users", column: "set_by_id"
   add_foreign_key "unpaid_charges", "lessons"
+  add_foreign_key "unpaid_charges", "users", column: "covered_by_id"
+  add_foreign_key "unpaid_charges", "users", column: "marked_paid_by_id"
   add_foreign_key "unpaid_charges", "users", column: "payer_id"
   add_foreign_key "weather_reports", "lessons"
   add_foreign_key "weather_reports", "users", column: "reported_by_id"

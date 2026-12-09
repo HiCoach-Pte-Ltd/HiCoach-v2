@@ -117,6 +117,106 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     end
   end
 
+  # Lisa, on the staff list and named to approve payouts.
+  def approver
+    staff = users(:lisa)
+    StaffMember.create!(email: "lisa@hicoach.app", user: staff, approves_payouts: true) unless StaffMember.approves_payouts?(staff)
+    staff
+  end
+
+  def earnings(lesson) = daniel.coach_earnings.where(lesson: lesson).pluck(:amount_cents, :source)
+
+  # Sarah's card was declined at the lesson's end: S$80 owed. The card is saved before the lesson
+  # is made, so the lesson's payer has it.
+  def owed(fake, ended = nil)
+    give_card(sarah) unless sarah.payment_cards.exists?
+    fake.decline_with = "issuer_declined"
+    end_unpaid(fake, ended || lesson)
+  end
+
+  test "covering: HiCoach pays the coach now, the payer still owes, and their later payment is HiCoach's" do
+    with_payments do |fake|
+      charge = owed(fake)
+      ended = charge.lesson
+      Payments::Unpaid.cover(charge, by: approver, now: later)
+
+      assert_equal [ later, approver ], [ charge.reload.covered_at, charge.covered_by ]
+      assert_equal [ [ 7628, "lesson_charge" ] ], earnings(ended)
+      assert UnpaidCharge.owing_by?(sarah)
+      error = assert_raises(Admin::Refused) { Payments::Unpaid.cover(charge, by: approver, now: later) }
+      assert_equal "HiCoach has covered that lesson already.", error.message
+
+      # Sarah pays by card later: the money is taken, and Daniel isn't paid a second time.
+      assert pay(at: later + 1.day).sole.paid?
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal [ [ 7628, "lesson_charge" ] ], earnings(ended)
+    end
+  end
+
+  test "paid to HiCoach outside the app: the coach earns as usual and the payer can book again" do
+    with_payments do |fake|
+      charge = owed(fake)
+      Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later)
+
+      assert_equal [ later, "hicoach", approver ], [ charge.reload.paid_at, charge.paid_to, charge.marked_paid_by ]
+      assert_equal [ [ 7628, "lesson_charge" ] ], earnings(charge.lesson)
+      assert_not UnpaidCharge.owing_by?(sarah)
+      assert_empty fake.captured
+      error = assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(charge, to: "coach", by: approver, now: later) }
+      assert_equal "That lesson is paid already.", error.message
+    end
+  end
+
+  test "paid to the coach in person: no earning; after HiCoach covered the coach it is refused" do
+    with_payments do |fake|
+      charge = owed(fake)
+      Payments::Unpaid.mark_paid(charge, to: "coach", by: approver, now: later)
+      assert_equal "coach", charge.reload.paid_to
+      assert_empty earnings(charge.lesson)
+      assert_not UnpaidCharge.owing_by?(sarah)
+
+      covered = owed(fake, create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00")))
+      Payments::Unpaid.cover(covered, by: approver, now: later)
+      error = assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(covered, to: "coach", by: approver, now: later) }
+      assert_match "ask the coach to pass it on", error.message
+      assert_not covered.reload.paid?
+
+      # Paid to HiCoach instead: Daniel was paid already, so nothing more is earned.
+      Payments::Unpaid.mark_paid(covered, to: "hicoach", by: approver, now: later)
+      assert covered.reload.paid?
+      assert_equal [ [ 7628, "lesson_charge" ] ], earnings(covered.lesson)
+    end
+  end
+
+  test "marking it paid lets go of a bank approval still waiting, so the card isn't charged as well" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      charge = end_unpaid(fake, ended)
+      waiting = ended.card_payments.sole
+
+      Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later)
+      assert_equal [ waiting.intent_id ], fake.released
+      assert_equal "released", waiting.reload.status
+    end
+  end
+
+  test "only staff named to approve payouts can cover a coach or mark a lesson paid" do
+    with_payments do |fake|
+      charge = owed(fake)
+      staff = users(:lisa)
+      StaffMember.create!(email: "lisa@hicoach.app", user: staff)
+      [ -> { Payments::Unpaid.cover(charge, by: staff, now: later) },
+        -> { Payments::Unpaid.mark_paid(charge, to: "hicoach", by: staff, now: later) } ].each do |act|
+        assert_equal Payments::Unpaid::APPROVERS_ONLY, assert_raises(Admin::Refused, &act).message
+      end
+      assert_not charge.reload.covered?
+      assert_not charge.paid?
+      assert_empty earnings(charge.lesson)
+    end
+  end
+
   test "a lesson paid wholly with credits owes nothing" do
     give_card(sarah)
     ended = lesson
