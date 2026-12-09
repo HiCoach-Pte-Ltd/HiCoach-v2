@@ -98,17 +98,21 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert sent(1)["request_id"].present?
   end
 
-  test "a refusal says Airwallex's code and never its message" do
-    @replies.push(signed_in, reply(400, code: "invalid_argument", message: "customer cus_1 has a private detail"))
+  test "a refused card payment says Airwallex's code and its sentence; a refused payout never its sentence" do
+    @replies.push(signed_in, reply(400, code: "validation_error", message: "card must be provided
+ when type is card"))
     error = assert_raises(Payments::Unavailable) { @gateway.card_setup("cus_1") }
-    assert_includes error.message, "400 invalid_argument"
-    assert_not_includes error.message, "private detail"
+    assert_equal "Airwallex answered 400 validation_error: card must be provided when type is card", error.message
+
+    @replies.push(reply(500, code: "internal_error", message: "account 123-456-789 has a private detail"))
+    error = assert_raises(Payments::Unavailable) { @gateway.payout("tra_1") }
+    assert_equal "Airwallex answered 500 internal_error", error.message
   end
 
   test "a refusal names the request field Airwallex faults, when it is a field's name" do
     @replies.push(signed_in, reply(400, code: "validation_error", source: "payment_method.id", message: "must be provided"))
     error = assert_raises(Payments::Unavailable) { @gateway.card_setup("cus_1") }
-    assert_equal "Airwallex answered 400 validation_error (payment_method.id)", error.message
+    assert_equal "Airwallex answered 400 validation_error (payment_method.id): must be provided", error.message
 
     @replies.push(reply(400, code: "validation_error", source: "a private detail"))
     error = assert_raises(Payments::Unavailable) { @gateway.card_setup("cus_1") }
@@ -152,7 +156,7 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal [ "held", nil ], [ hold.status, hold.failure_code ]
     assert_equal "/api/v1/pa/payment_intents/int_9/confirm", @requests.last.path
     assert_equal [ "cus_1", "cst_1", "merchant" ], sent(1).values_at("customer_id", "payment_consent_id", "triggered_by")
-    assert_equal({ "id" => "mtd_1", "type" => "card" }, sent(1)["payment_method"])
+    assert_equal({ "id" => "mtd_1" }, sent(1)["payment_method"])
     assert_equal false, sent(1).dig("payment_method_options", "card", "auto_capture")
   end
 

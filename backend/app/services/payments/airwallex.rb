@@ -79,11 +79,12 @@ module Payments
     end
 
     # Asks the saved card to set the amount aside without taking it (auto_capture false), with the
-    # student absent (triggered_by merchant).
+    # student absent (triggered_by merchant). The saved card goes by its id alone, as in Airwallex's
+    # own example: its reference says a type of "card" must come with the card's details.
     def confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
       body = { request_id: SecureRandom.uuid, customer_id: customer_id, payment_consent_id: consent_id,
                triggered_by: "merchant", payment_method_options: { card: { auto_capture: false } } }
-      body[:payment_method] = { id: payment_method_id, type: "card" } if payment_method_id
+      body[:payment_method] = { id: payment_method_id } if payment_method_id
       status = post("/api/v1/pa/payment_intents/#{path_part(intent_id)}/confirm", body)["status"]
       case status
       when "REQUIRES_CAPTURE" then Hold.new(status: "held", failure_code: nil)
@@ -220,7 +221,7 @@ module Payments
         request["Content-Type"] = "application/json"
         request.body = body.to_json
       end
-      parse(@http.call(request))
+      parse(@http.call(request), explain: path.start_with?("/api/v1/pa/"))
     end
 
     def token
@@ -243,13 +244,17 @@ module Payments
     end
 
     # Only Airwallex's error code and the name of the request field it faults go into the message
-    # (and so the logs), never the rest of the body.
-    def parse(response)
+    # (and so the logs), never the rest of the body. explain: Airwallex's own sentence is added, for
+    # card payments only, whose requests hold ids and amounts and nothing about a person. A payout's
+    # can repeat a bank account number.
+    def parse(response, explain: false)
       body = JSON.parse(response.body.presence || "{}")
       unless response.is_a?(Net::HTTPSuccess)
         code = body.is_a?(Hash) ? body["code"].to_s.presence : nil
         field = body.is_a?(Hash) ? body["source"].to_s[/\A[\w.\[\]]{1,60}\z/] : nil
         said = [ "Airwallex answered #{response.code}", code, field && "(#{field})" ].compact.join(" ")
+        why = explain && body.is_a?(Hash) ? body["message"].to_s.squish.first(200).presence : nil
+        said = "#{said}: #{why}" if why
         raise Unavailable.new(said, code: code, status: response.code.to_i)
       end
 
