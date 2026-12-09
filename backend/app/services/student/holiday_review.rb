@@ -38,7 +38,7 @@ module Student
     def resume_lines
       @plan.resumes.map do |resume|
         whose = own?(resume.learner) ? "Your" : "#{Copy.first_name(resume.learner.name)}'s"
-        "#{whose} weekly lesson with #{coach_first_name(resume.coach)} starts again on #{Copy.day(resume.date)}."
+        "#{whose} weekly lesson#{with_coach(resume.coach)} starts again on #{Copy.day(resume.date)}."
       end
     end
 
@@ -61,9 +61,12 @@ module Student
     def own?(learner) = learner.user_id == @user.id
     def coach_first_name(coach) = Copy.first_name(coach.user.name)
 
+    # " with Daniel"
+    def with_coach(coach) = " with #{coach_first_name(coach)}"
+
     # "Sat 19 Dec, 11:00 am with Daniel, for Chloe"
     def title_for(starts_at, coach, learner)
-      "#{Copy.day_time(starts_at)} with #{coach_first_name(coach)}#{", for #{learner.name}" unless own?(learner)}"
+      "#{Copy.day_time(starts_at)}#{with_coach(coach)}#{", for #{learner.name}" unless own?(learner)}"
     end
 
     # [time, line] pairs, so everything sorts together.
@@ -72,10 +75,12 @@ module Student
         title = title_for(item.starts_at, item.coach, item.learner)
         next [ item.starts_at, Line.new(title: title, detail: "No lesson that week.", charged: false) ] unless item.lesson
 
-        cost = CancelPage.new(item.lesson, scope: "this_lesson", now: @now, user: @user).intro_lines.first
-        [ item.starts_at, Line.new(title: title, detail: "Cancelled. #{cost}", charged: item.decision.charged) ]
+        [ item.starts_at, Line.new(title: title, detail: "Cancelled. #{cost(item)}", charged: item.decision.charged) ]
       end
     end
+
+    # What the cancelled lesson costs, in the cancel page's wording.
+    def cost(item) = CancelPage.new(item.lesson, scope: "this_lesson", now: @now, user: @user).intro_lines.first
 
     def booking_lines
       @plan.bookings.map do |lesson|

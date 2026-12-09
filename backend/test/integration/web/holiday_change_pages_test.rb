@@ -39,6 +39,24 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a holiday Daniel set for Chloe can be removed too, and Daniel is told" do
+    at_sample_time do
+      holiday = StudentHolidays::Set.new(users(:daniel), learners: [ chloe ], starts_on: Date.new(2026, 12, 19), ends_on: Date.new(2027, 1, 9),
+                                         now: Time.current, coach: coach_profiles(:daniel)).call.sole
+      sign_in_as_lisa
+      get PATH
+      assert_includes response.body, "Set by Daniel Reyes, for lessons with Daniel only."
+      assert_includes response.body, %(href="#{PATH}/#{holiday.id}/remove">Remove holiday)
+      get "#{PATH}/#{holiday.id}/remove"
+      assert_includes response.body, "Daniel is told."
+      post "#{PATH}/#{holiday.id}/remove"
+      assert_redirected_to PATH
+      assert_not StudentHoliday.exists?(holiday.id)
+      assert_equal "confirmed", dec_19.reload.status
+      assert_equal [ users(:daniel) ], Notification.where(kind: "student_holiday_removed").map(&:user)
+    end
+  end
+
   test "removing asks first, and says which lessons come back" do
     with_holiday do |holiday|
       assert_no_difference([ "StudentHoliday.count", "Cancellation.count", "Notification.count" ]) do

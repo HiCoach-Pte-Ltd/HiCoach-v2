@@ -9,9 +9,10 @@ module Student
 
     # Someone the login can set a holiday for: "Me", or a child's name.
     Person = Data.define(:id, :name, :ticked)
-    # A holiday set: its dates, who is away, and who set it when it wasn't the login. For one the
-    # login can remove or change (not one a coach set): remove_path, and change_path with the
-    # first and last day as the form shows them; first_day_stays for a holiday that has started.
+    # A holiday set: its dates, who is away, and who set it when it wasn't the login. Every one can
+    # be removed or changed, also one a coach set (Joshua, 9 Dec 2026): remove_path, and change_path
+    # with the first and last day as the form shows them; first_day_stays for a holiday that has
+    # started.
     Row = Data.define(:dates, :who, :set_by_line, :remove_path, :change_path, :starts_on, :ends_on, :first_day_stays)
 
     # ticked: the ids ticked on a form that was refused; nil ticks everyone.
@@ -41,9 +42,8 @@ module Student
 
     def rows
       @rows ||= StudentHolidays.upcoming(@user, now: @now).map do |holiday|
-        own = !holiday.set_by_coach?
         Row.new(dates: self.class.dates(holiday.starts_on, holiday.ends_on), who: who(holiday.learner), set_by_line: set_by_line(holiday),
-                remove_path: ("#{PATH}/#{holiday.id}/remove" if own), change_path: ("#{PATH}/#{holiday.id}/change" if own),
+                remove_path: "#{PATH}/#{holiday.id}/remove", change_path: "#{PATH}/#{holiday.id}/change",
                 starts_on: holiday.starts_on.iso8601, ends_on: holiday.ends_on.iso8601,
                 first_day_stays: holiday.starts_on < @now.in_time_zone.to_date)
       end

@@ -1300,7 +1300,7 @@ Student holidays and skipped weeks (Joshua's answers of 9 Dec 2026, before piece
 
 Details of student holidays (Recommended: Claude's choices, for Joshua to change):
 
-- Piece 5 is four small pieces: 5a, the student sets a holiday; 5b, removing or changing one; 5c, picking another time for a skipped week; 5d, the coach sets a holiday for one student, in the coach's app.
+- Piece 5 is five small pieces: 5a, the student sets a holiday; 5b, removing or changing one; 5c, picking another time for a skipped week; 5d, the rules for a holiday a coach sets for one student, with the coach's API and the student's Change and Remove; 5e, its screens in the coach's app.
 - "Holidays" is at hicoach.app/account/holidays, with a link from the home. It lists the holidays that haven't ended, and "Add a holiday" asks for the first and last day away. A parent with lessons of their own also ticks who is away ("Me", "Chloe"), with everyone ticked to start. Either parent of a child can set the child's holiday.
 - Before anything is set, a review page says what the holiday changes: each lesson cancelled with what it costs, in the cancel page's wording ("Cancelled. Nothing is charged.", or "Cancelled. It's less than 24 hours before the lesson, so your 1 h of credit for the lesson is used and doesn't come back."); each week with no lesson made yet ("No lesson that week."); each class place given up; each booking taken back; and when the weekly lesson starts again ("Chloe's weekly lesson with Daniel starts again on Sat 16 Jan."). A holiday longer than a month shows the coach's warning, in case the dates were a slip.
 - A holiday can start today, and has no maximum length. A lesson that has started is left alone. Two holidays of the same person can't share a day: "Chloe already has a holiday in those dates."
@@ -1311,7 +1311,7 @@ Details of student holidays (Recommended: Claude's choices, for Joshua to change
 
 Details of removing or changing a student holiday (Recommended: Claude's choices, for Joshua to change; built in piece 5b):
 
-- Each holiday the student set has "Change dates" and "Remove holiday" on the Holidays page. Either parent of a child can change or remove the child's holiday. A holiday a coach set for the student (piece 5d) has neither.
+- Each holiday the student set has "Change dates" and "Remove holiday" on the Holidays page. Either parent of a child can change or remove the child's holiday. So can they a holiday a coach set for the student (Joshua, 9 Dec 2026; see "A coach's holiday for one student").
 - A page asks first, as when the holiday was set: each weekly lesson that comes back ("Back on."), each lesson that stays cancelled with the reason, and, for days the new dates add, each lesson cancelled with what it costs.
 - A weekly lesson stays cancelled when it is less than 24 hours away, when it was a late cancellation (it was charged, and stays charged), when the coach has given the time to someone else ("Daniel has given this time to someone else.") or is away then, when the weekly lesson has ended, or when another holiday covers it. A week no lesson was made for yet simply goes back to the weekly lesson, and its lesson is made as usual.
 - Group classes follow the same idea. A member of a weekly class gets their place back in each week's class in the days removed, when that class is more than 24 hours away and not full. A place in a one-off class stays given up, like a one-off lesson: the student joins the class again from its page.
@@ -1335,6 +1335,22 @@ Details of picking another time for a skipped week (Recommended: Claude's choice
 - Once accepted it is a lesson of its own, not a week of the weekly lesson: moving or cancelling the weekly lesson doesn't change it, and it is moved or cancelled as any lesson is.
 - One request at a time for a week. While one waits, or once one is booked, the week leaves "Skipped weeks".
 - A week with another time picked (waiting or booked) stays skipped if the holiday that skipped it is removed, the coach's or the student's.
+
+A coach's holiday for one student (Joshua's answers of 9 Dec 2026, before piece 5d was built). For example, Lisa messages Daniel that her daughter Chloe is away 19 Dec – 9 Jan:
+
+- Where (Decided): both ways in the coach's app. "Set a holiday" on Schedule first asks who is away, the coach or one student (found by name), and one of Chloe's upcoming lessons has a button for it. Then the dates, the review and the done screens, as for the coach's own holiday.
+- Changing and removing (Decided): the coach, the student, and either parent of a child can change its dates or remove it, by the same rules as a student's own holiday (weekly lessons more than 24 hours away come back if the time is still free).
+- Who is told (Decided): both parents of a child (Lisa and Tom), or the student when they have their own login, with the dates and each lesson cancelled and what it costs.
+- Late charges (Decided): the review has a "Waive the late charges" switch. Turned on, each lesson inside the coach's cancellation window is waived as the Waive button does: Lisa is still charged and gets the whole lesson back as credit with Daniel.
+
+Details of a coach's holiday for one student (Recommended: Claude's choices, for Joshua to change; built in piece 5d):
+
+- It covers only the student's lessons, weekly lessons and class places with that coach, by the student holiday rules: lessons before the window closes are cancelled free, lessons inside it are charged unless the switch is on, and the coach gets no penalty point.
+- A booking of Chloe's that waits for Daniel in the dates is left for Daniel to answer.
+- It can't share a day with another holiday that already covers Chloe's lessons with Daniel, her own or one Daniel set: "Chloe already has a holiday in those dates." Lisa can still set Chloe's own holiday over those dates, because hers covers every coach.
+- The switch shows only when a lesson would be charged. The parents' notification says which lessons were waived; there is no separate "waived" notification.
+- When Lisa or Tom changes or removes it, Daniel is told, as for any student holiday, even when nothing comes back. When Daniel changes or removes it, Lisa and Tom are told.
+- On Lisa's Holidays page it says "Set by Daniel, for lessons with Daniel only." and has "Change dates" and "Remove holiday".
 
 ## Data migration
 
