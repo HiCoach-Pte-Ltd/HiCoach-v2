@@ -13,6 +13,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": { "line": "S$80 on Marcus's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "credit": null,
       "series": null,
       "reschedule": null
     },
@@ -29,6 +30,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
+      "credit": null,
       "series": {
         "weekday": 6
       },
@@ -47,6 +49,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": { "line": "S$80 on Priya's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "credit": null,
       "series": null,
       "reschedule": null
     },
@@ -63,6 +66,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": { "line": "S$80 on Alex's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "credit": null,
       "series": null,
       "reschedule": {
         "new_starts_at": "2026-12-13T07:00:00+08:00",
@@ -82,6 +86,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
+      "credit": null,
       "series": {
         "weekday": 1
       },
@@ -100,6 +105,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": { "line": "S$80 on Sarah's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "credit": null,
       "series": {
         "weekday": 4
       },
@@ -118,6 +124,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
+      "credit": null,
       "series": {
         "weekday": 6
       },
@@ -136,6 +143,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
+      "credit": null,
       "series": {
         "weekday": 1
       },
@@ -154,6 +162,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
+      "credit": null,
       "series": {
         "weekday": 1
       },
@@ -172,6 +181,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": { "line": "S$80 on Sarah's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "credit": null,
       "series": {
         "weekday": 4
       },
@@ -190,6 +200,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
+      "credit": null,
       "series": {
         "weekday": 6
       },

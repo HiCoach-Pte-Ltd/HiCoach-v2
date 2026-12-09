@@ -5,6 +5,8 @@ module Coach
   class HomeStudents
     TOP = 3
     QUIET_DAYS = 30
+    # A package is about to finish with this much or less left to book (as on the lesson card).
+    FINISHING_MINUTES = LessonCredit::OFFER_WITHIN_MINUTES
     # A lesson the student has asked for or holds, so the student counts as booking.
     BOOKING_STATUSES = %w[waiting_for_coach waiting_for_student confirmed completed].freeze
 
@@ -15,27 +17,60 @@ module Coach
 
     def call
       top = top_students
-      lines = [ quiet_line ].compact
+      lines = [ finishing_line, quiet_line ].compact
       return nil if top.empty? && lines.empty?
       { heading: "Top by earnings in #{@now.strftime("%B")}", top: top, lines: lines }
     end
 
     private
 
-    # This calendar month's earnings (Singapore, after HiCoach's fee) that came from a lesson, added
-    # up for each student: the highest first, the same amount by name. Package money paid upfront
-    # has no lesson, so it joins when packages are built.
+    # This calendar month's earnings (Singapore, after HiCoach's fee), added up for each student:
+    # the highest first, the same amount by name. Money from a lesson counts for the lesson's
+    # student; package money with no lesson (paid upfront, or for credit that expired unused) counts
+    # for the student the package was sent to.
     def top_students
       month_start = @now.beginning_of_month
-      @coach.coach_earnings.joins(lesson: :learner)
-            .where(earned_at: month_start...(month_start + 1.month))
-            .group("learners.id", "learners.name")
-            .having("SUM(coach_earnings.amount_cents) > 0")
-            .order(Arel.sql("SUM(coach_earnings.amount_cents) DESC, learners.name, learners.id"))
-            .limit(TOP)
-            .sum(:amount_cents)
-            .map { |(_id, name), cents| { name: name, earned_cents: cents } }
+      month = month_start...(month_start + 1.month)
+      totals = @coach.coach_earnings.where(earned_at: month).joins(:lesson).group("lessons.learner_id").sum(:amount_cents)
+      package_totals(month).each { |learner_id, cents| totals[learner_id] = totals.fetch(learner_id, 0) + cents }
+      names = Learner.where(id: totals.keys).pluck(:id, :name).to_h
+      totals.select { |_id, cents| cents.positive? }
+            .sort_by { |id, cents| [ -cents, names[id], id ] }.first(TOP)
+            .map { |id, cents| { name: names[id], earned_cents: cents } }
     end
+
+    # { learner id => cents } of the month's package money that has no lesson. A package sent to a
+    # new student counts for the first student its buyer booked for with the coach; until they
+    # book, it is in nobody's total.
+    def package_totals(month)
+      by_purchase = @coach.coach_earnings.where(earned_at: month, lesson_id: nil).where.not(package_purchase_id: nil)
+                          .group(:package_purchase_id).sum(:amount_cents)
+      return {} if by_purchase.empty?
+
+      purchases = PackagePurchase.where(id: by_purchase.keys).includes(:package_link).to_a
+      # Listed latest first, so the earliest student of each payer is the one kept.
+      first_student = CoachStudent.where(coach_profile_id: @coach.id, payer_id: purchases.map(&:payer_id))
+                                  .order(joined_on: :desc, created_at: :desc, id: :desc).pluck(:payer_id, :learner_id).to_h
+      purchases.each_with_object(Hash.new(0)) do |purchase, totals|
+        learner_id = purchase.package_link&.learner_id || first_student[purchase.payer_id]
+        totals[learner_id] += by_purchase[purchase.id] if learner_id
+      end
+    end
+
+    def finishing_line
+      count = finishing_packages
+      return nil if count.zero?
+      count == 1 ? "1 package about to finish" : "#{count} packages about to finish"
+    end
+
+    # Packages a student can still book with, with 2 hours or less not yet booked and something
+    # still to be used: the next lessons finish them.
+    def finishing_packages
+      CreditBatch.where(coach_profile_id: @coach.id, source: "package").bookable(Credits.today(@now)).includes(:credit_uses).to_a
+                 .count { |batch| batch.left_minutes <= FINISHING_MINUTES && used_minutes(batch) < batch.minutes }
+    end
+
+    def used_minutes(batch) = batch.credit_uses.select { _1.status == "used" }.sum(&:minutes)
 
     def quiet_line
       count = quiet_students

@@ -35,9 +35,55 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     assert_equal({ name: "James Wong", earned_cents: 5 * LESSON }, students[:top].first)
   end
 
-  test "money with no lesson, like a package paid upfront, is in nobody's total" do
+  test "money with no lesson and no package is in nobody's total" do
     CoachEarning.create!(coach_profile: coach, amount_cents: 70_000, source: "package_upfront", earned_at: now - 1.hour)
     assert_equal [ 4 * LESSON, 4 * LESSON, 3 * LESSON ], students[:top].map { _1[:earned_cents] }
+  end
+
+  # A package of 10 hours for S$955, paid upfront an hour ago: S$921.53 after the fee, in the
+  # wallet at once.
+  def buy_upfront(payer, sent_to: nil)
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "upfront")
+    link = PackageLink.create!(coach_profile: coach, package: package, payer: (payer if sent_to), learner: sent_to)
+    purchase = PackagePurchase.create!(package: package, package_link: link, coach_profile: coach, sport: sports(:tennis), payer: payer,
+                                       hours: 10, price_cents: 95_500, expiry_weeks: 52, payout: "upfront")
+    Packages::Buy.grant(purchase, charged_cents: 95_500, now: now - 1.hour)
+  end
+
+  test "a package paid upfront counts for the student it was sent to" do
+    buy_upfront(users(:lisa), sent_to: learners(:chloe))
+    assert_equal({ name: "Chloe", earned_cents: 3 * LESSON + 92_153 }, students[:top].first)
+  end
+
+  test "a package sent to a new student counts once that login has a student with the coach" do
+    buy_upfront(users(:sarah_koh))
+    assert_equal [ "Alex Tan", "Priya Lim", "Chloe" ], students[:top].map { _1[:name] }
+
+    CoachStudent.create!(coach_profile: coach, payer: users(:sarah_koh), learner: learners(:sarah_koh), joined_on: Date.new(2026, 12, 12))
+    assert_equal({ name: "Sarah Koh", earned_cents: 92_153 }, students[:top].first)
+  end
+
+  test "a package with 2 hours or less left to book is about to finish, until its last hour is used" do
+    give_credit(users(:sarah_koh), 180)
+    assert_equal [], students[:lines]
+
+    booked = [ create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00")) ]
+    assert_equal [ "1 package about to finish" ], students[:lines]
+
+    booked += [ 21, 22 ].map { create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-#{_1} 10:00"), ends_at: t("2026-12-#{_1} 11:00")) }
+    assert_equal [ "1 package about to finish" ], students[:lines], "every hour is booked, none of them taught yet"
+
+    give_credit(users(:lisa), 60)
+    assert_equal [ "2 packages about to finish" ], students[:lines]
+
+    booked.each { _1.update!(status: "completed") }
+    assert_equal [ "1 package about to finish" ], students[:lines], "Sarah's is finished"
+  end
+
+  test "credit that has expired, or that came from no package, is not a package about to finish" do
+    give_credit(users(:sarah_koh), 60, expires_on: Date.new(2026, 12, 11))
+    give_credit(users(:lisa), 60, source: "weather")
+    assert_equal [], students[:lines]
   end
 
   test "only this calendar month counts, by Singapore time" do

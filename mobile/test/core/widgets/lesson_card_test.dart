@@ -94,6 +94,164 @@ void main() {
     expect(() => lesson({'money': 'S\$80'}), throwsFormatException);
   });
 
+  // A lesson of a 10-hour package, [done] hours in once it is taught.
+  Map<String, dynamic> credit(
+    String line,
+    int done, {
+    String? wallet = r'S$92.15 to your wallet',
+    bool offer = false,
+    String? unlock,
+  }) => {
+    'line': line,
+    'done_minutes': done * 60,
+    'total_minutes': 600,
+    'wallet_cents': 9215,
+    'wallet_line': wallet,
+    'offer_line': offer ? 'A good time to offer Marcus the next package' : null,
+    'unlock_line': unlock,
+    'offer': offer ? {'learner_id': 'l1', 'payer_id': 'p1'} : null,
+  };
+
+  LinearProgressIndicator bar(WidgetTester t) => t.widget(
+    find.descendant(
+      of: find.byKey(const ValueKey('package-bar')),
+      matching: find.byType(LinearProgressIndicator),
+    ),
+  );
+
+  testWidgets('a lesson of a package shows how far the package is', (t) async {
+    final card = lesson({
+      'money': null,
+      'credit': credit('After this lesson: 3 of 10 hours done', 3),
+    });
+    expect(card.credit!.fraction, 0.3);
+    expect(card.credit!.finishes, isFalse);
+    var opened = 0;
+    await t.pumpWidget(
+      wrap(HcLessonCard(lesson: card, onOfferPackage: () => opened++)),
+    );
+    expect(bar(t).value, 0.3);
+    expect(find.text('After this lesson: 3 of 10 hours done'), findsOneWidget);
+    expect(find.text(r'S$92.15 to your wallet'), findsOneWidget);
+    // It isn't time to offer the next one yet.
+    expect(find.byKey(const ValueKey('offer-package')), findsNothing);
+    expect(find.textContaining('A good time'), findsNothing);
+    expect(opened, 0);
+  });
+
+  testWidgets('near the end the card offers the next package', (t) async {
+    final card = lesson({
+      'credit': credit('2 hours left after this lesson', 8, offer: true),
+    });
+    var opened = 0;
+    var offered = 0;
+    await t.pumpWidget(
+      wrap(
+        HcLessonCard(
+          lesson: card,
+          onTap: () => opened++,
+          onOfferPackage: () => offered++,
+        ),
+      ),
+    );
+    expect(bar(t).value, 0.8);
+    expect(
+      find.text('A good time to offer Marcus the next package'),
+      findsOneWidget,
+    );
+    await t.tap(find.byKey(const ValueKey('offer-package')));
+    await t.pump();
+    // The button sends a package; it doesn't open the lesson.
+    expect([offered, opened], [1, 0]);
+    expect(card.credit!.offer!.learnerId, 'l1');
+    expect(card.credit!.offer!.payerId, 'p1');
+
+    // A screen with nowhere to send from shows the line without the button.
+    await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
+    expect(find.textContaining('A good time'), findsOneWidget);
+    expect(find.byKey(const ValueKey('offer-package')), findsNothing);
+  });
+
+  testWidgets('the last lesson of a package is a finish line', (t) async {
+    final card = lesson({
+      'credit': credit(
+        "Last lesson of Marcus's 10-hour package",
+        10,
+        wallet: 'Paid upfront',
+        offer: true,
+        unlock: 'Finishing this package unlocks Paid upfront',
+      ),
+    });
+    expect(card.credit!.finishes, isTrue);
+    await t.pumpWidget(wrap(HcLessonCard(lesson: card, onOfferPackage: () {})));
+    expect(bar(t).value, 1);
+    expect(find.byIcon(Icons.flag_outlined), findsOneWidget);
+    expect(
+      find.text("Last lesson of Marcus's 10-hour package"),
+      findsOneWidget,
+    );
+    expect(find.text('Paid upfront'), findsOneWidget);
+    expect(
+      find.text('Finishing this package unlocks Paid upfront'),
+      findsOneWidget,
+    );
+    expect(find.text('Send a package link'), findsOneWidget);
+  });
+
+  testWidgets('credit that came from no package has a line and no bar', (
+    t,
+  ) async {
+    final card = lesson({
+      'credit': {
+        'line': 'Paid with 1 h of credit',
+        'done_minutes': null,
+        'total_minutes': null,
+        'wallet_cents': 0,
+        'wallet_line': null,
+        'offer_line': null,
+        'unlock_line': null,
+        'offer': null,
+      },
+    });
+    expect(card.credit!.fraction, isNull);
+    expect(card.credit!.finishes, isFalse);
+    await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
+    expect(find.text('Paid with 1 h of credit'), findsOneWidget);
+    expect(find.byKey(const ValueKey('package-bar')), findsNothing);
+    expect(find.byIcon(Icons.account_balance_wallet_outlined), findsNothing);
+  });
+
+  testWidgets('no package lines when the API sends none', (t) async {
+    for (final card in [
+      lesson({'credit': null}),
+      lesson({}),
+    ]) {
+      expect(card.credit, isNull);
+      await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
+      expect(find.byKey(const ValueKey('package-bar')), findsNothing);
+      expect(find.byIcon(Icons.confirmation_number_outlined), findsNothing);
+    }
+  });
+
+  test('credit in a shape the app does not know is refused', () {
+    expect(
+      () => lesson({
+        'credit': {...credit('x', 3), 'done_minutes': '180'},
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => lesson({
+        'credit': {
+          ...credit('x', 3, offer: true),
+          'offer': {'learner_id': 'l1'},
+        },
+      }),
+      throwsFormatException,
+    );
+    expect(() => lesson({'credit': '3 hours'}), throwsFormatException);
+  });
+
   testWidgets('times are Singapore time whatever the stored instant', (
     t,
   ) async {

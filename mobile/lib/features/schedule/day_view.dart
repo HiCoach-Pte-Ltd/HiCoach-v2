@@ -58,6 +58,12 @@ class DayView extends StatelessWidget {
             lesson: l,
             onTap: () => context.push(Routes.lesson(l.id)),
             onAskAboutRain: () => askAboutRain(context, l),
+            onOfferPackage: switch (l.credit?.offer) {
+              final offer? => () => context.push(
+                Routes.packageSendTo(offer.learnerId, offer.payerId),
+              ),
+              null => null,
+            },
           ),
         ),
       for (final g in classes)

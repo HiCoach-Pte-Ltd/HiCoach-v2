@@ -51,7 +51,9 @@ Joshua still has to answer.
   test keys.
 - **E, what the coach sees.** The package progress bar and line on lesson cards ("Money on the
   lesson card"), "A good time to offer Marcus the next package" with its button, and package money
-  in Home's figures.
+  in Home's figures. **Built on 9 Dec 2026** (`Coach::LessonCredit`, `credit` on the lesson card,
+  the app's `HcPackageProgress`): the details are in the spec under "Package progress on the lesson
+  card".
 - **F, a coach giving credit back** for a lesson, up to 2 weeks after it ("Coach-issued credit
   refunds").
 - **With the student side:** buying a package from the coach's booking page, and the credit line on

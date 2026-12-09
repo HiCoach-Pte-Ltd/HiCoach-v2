@@ -20,6 +20,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
+      "credit": null,
       "series": {
         "weekday": 4
       },
@@ -38,6 +39,7 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
+      "credit": null,
       "series": {
         "weekday": 6
       },

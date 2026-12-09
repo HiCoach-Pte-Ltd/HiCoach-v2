@@ -12,6 +12,7 @@
     "late_cancellation": false,
     "rain": null,
     "money": null,
+    "credit": null,
     "series": null,
     "reschedule": null
   },

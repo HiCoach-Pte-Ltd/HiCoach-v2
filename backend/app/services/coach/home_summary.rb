@@ -59,18 +59,22 @@ module Coach
     end
 
     # Confirmed lessons later this month, not charged yet (a lesson is charged at its end time),
-    # each at what the coach would receive, its distance charge included. No credits exist yet, so
-    # each counts as a card payment.
+    # each at what the coach would receive: the card's part after the fee, its distance charge
+    # included, and the credit it holds at what that credit will put in the wallet (a "Paid per
+    # lesson" package's share; nothing for credit that was paid upfront or given back).
     # Group classes add what the students who have joined would pay.
     def booked_cents
       booked_lesson_cents + booked_class_cents
     end
 
     def booked_lesson_cents
-      Lesson.where(coach_profile: @coach, status: "confirmed", starts_at: month_start...(month_start + 1.month))
-            .where("ends_at > ?", @now)
-            .group(:rate_cents, Arel.sql("ROUND(EXTRACT(EPOCH FROM (ends_at - starts_at)) / 60)::int"), :surcharge_cents).count
-            .sum { |(rate_cents, minutes, surcharge), count| Fees.coach_receives_cents(Lesson.price_cents_for(rate_cents, minutes) + surcharge) * count }
+      lessons = Lesson.where(coach_profile: @coach, status: "confirmed", starts_at: month_start...(month_start + 1.month))
+                      .where("ends_at > ?", @now).includes(:payer).to_a
+      credit = LessonCredit.for(lessons, now: @now)
+      lessons.sum do |lesson|
+        card_cents = Lessons::Payment.new(lesson, now: @now).card_cents
+        (card_cents.positive? ? Fees.coach_receives_cents(card_cents) : 0) + credit.dig(lesson.id, :wallet_cents).to_i
+      end
     end
 
     # The highest total of any earlier calendar month (Singapore); null when none has earnings.
