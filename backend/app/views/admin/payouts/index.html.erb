@@ -56,7 +56,7 @@
                   <button type="submit" class="admin-link-button">Release</button>
                 <% end %>
               <% else %>
-                <% if withdrawal.status == "failed" && row.ready? && Payments.on? %>
+                <% if withdrawal.status == "failed" && row.ready? && Payments.on? && @approver %>
                   <%= form_with url: send_again_admin_payout_path(withdrawal), method: :post, class: "admin-row-form" do %>
                     <button type="submit" class="admin-link-button">Send again now</button>
                   <% end %>
@@ -73,7 +73,9 @@
     </table>
   <% end %>
 
-  <% if Payments.on? && ready.any? && !@list.balance_cents.nil? && !@list.short? %>
+  <% if ready.any? && !@approver %>
+    <p class="admin-note">Only staff named to approve payouts can send this list. The <%= link_to "Staff page", admin_staff_index_path %> shows who they are.</p>
+  <% elsif Payments.on? && ready.any? && !@list.balance_cents.nil? && !@list.short? %>
     <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form" do %>
       <input type="hidden" name="count" value="<%= ready.size %>">
       <input type="hidden" name="total_cents" value="<%= @list.total_cents %>">

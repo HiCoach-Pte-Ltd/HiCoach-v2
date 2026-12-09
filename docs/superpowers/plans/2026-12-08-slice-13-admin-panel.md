@@ -115,6 +115,11 @@ How piece 2 is built:
 - Jobs: `SendPayoutJob` for each approved payout; `PayoutsJob` every 5 minutes for payouts that
   haven't reached Airwallex, those on their way, and those paid in the last 3 days.
 - Airwallex's `payout.transfer.*` messages go to `Payouts::Sync`.
+- Who approves: `staff_members.approves_payouts`. `Payouts::Approve` refuses anyone else, and
+  `Admin::StaffList#approves_payouts!` lets only someone who has it give it or take it away. The
+  first one: `bin/rails admin:payout_approver EMAIL=joshua@hicoach.app`, run once per environment
+  (it also puts the email on the staff list). This command goes into the setup guide with the rest
+  of the admin panel's setup.
 - `Payments` gateway methods `send_payout`, `payout`, `find_payout` and `balance_cents`, in
   `Payments::Airwallex` and `Payments::Fake`.
 
@@ -139,8 +144,8 @@ addresses changed between versions.
 2. Answered 9 Dec 2026: no set time; a staff sign-in lasts as long as the browser keeps its cookie.
 3. Whether staff may remove themselves. Built: nobody can remove themselves, so the list can't end up
    empty.
-4. Who may approve the Sunday payouts. Built: anyone on the staff list, with each payout recording
-   who approved it. The 7 Dec decision says "Joshua (an admin) approves".
+4. Answered 9 Dec 2026: only named people approve and send the Sunday payouts; someone who already
+   does names the others on the Staff page; other staff see the page and can hold back or release.
 
 ## Checks
 

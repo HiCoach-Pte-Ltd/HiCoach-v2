@@ -22,4 +22,11 @@ module AdminTestHelper
     assert_response :ok
     User.find_by!(email: email)
   end
+
+  # Signs in a staff member who is named to approve payouts; returns their login.
+  def sign_in_approver(email = "sam@hicoach.app", name: "Sam Staff")
+    user = sign_in_staff(email, name: name)
+    StaffMember.active.find_by!(email: email).update!(approves_payouts: true)
+    user
+  end
 end

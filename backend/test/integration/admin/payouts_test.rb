@@ -54,7 +54,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
   test "approving the list sends each payout through Airwallex, and the coach is paid" do
     with_payments do |fake|
       withdrawal = asked
-      staff = sign_in_staff
+      staff = sign_in_approver
       travel_to t(SUNDAY) do
         body = page
         [ "Payouts (1)", "Airwallex has <strong>S$100,000</strong> available", "<strong>S$1,409.72</strong> for 1 payout",
@@ -102,7 +102,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
   test "a list that changed since the page was opened isn't sent, and nothing is sent twice" do
     with_payments do |fake|
       asked
-      sign_in_staff
+      sign_in_approver
       travel_to t(SUNDAY) do
         assert_includes approve(count: 1, total_cents: 100), "The list changed while you were looking at it."
         assert_includes approve(count: 2, total_cents: 140_972), "The list changed while you were looking at it."
@@ -121,7 +121,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       daniels = asked
       meis = mei_asks
-      staff = sign_in_staff
+      staff = sign_in_approver
       travel_to t(SUNDAY) do
         post hold_admin_payout_path(daniels)
         assert_includes back_on_the_page, "Type why this payout is held back."
@@ -157,7 +157,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
   test "a payout that fails stays out of the wallet and is sent again, to the coach's new bank account" do
     with_payments do |fake|
       withdrawal = asked
-      sign_in_staff
+      sign_in_approver
       first = nil
       travel_to t(SUNDAY) do
         approve(count: 1, total_cents: 140_972)
@@ -209,7 +209,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
   test "the list can't be approved when Airwallex's balance doesn't cover it, and a thin balance is flagged" do
     with_payments do |fake|
       withdrawal = asked
-      sign_in_staff
+      sign_in_approver
       travel_to t(SUNDAY) do
         fake.balance = 100_000
         body = page
@@ -238,7 +238,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     mei_earns
     asked(mei)
     asked(daniel, at: "2026-12-13 09:00")
-    sign_in_staff
+    sign_in_approver
     travel_to t(SUNDAY) do
       body = page
       [ "Payouts (1)", "Payouts can't be sent here: this site has no Airwallex keys.", "Mei Tan", "None yet",
@@ -254,6 +254,42 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_not_includes body, "Approve and send"
         assert_includes approve(count: 0, total_cents: 0), "There is nothing to send."
         assert_empty fake.payouts
+      end
+    end
+  end
+
+  test "staff who aren't named to approve payouts see the list and can hold back, but can't send" do
+    with_payments do |fake|
+      withdrawal = asked
+      sign_in_staff
+      travel_to t(SUNDAY) do
+        body = page
+        [ "Payouts (1)", "Daniel Reyes", "Ready", "Only staff named to approve payouts can send this list.", "Hold back" ].each do |text|
+          assert_includes body, text
+        end
+        assert_not_includes body, "Approve and send"
+        assert_includes approve(count: 1, total_cents: 140_972), "Only staff named to approve payouts can send them."
+        assert_equal [ 0, "requested" ], [ Payout.count, withdrawal.reload.status ]
+        assert_no_enqueued_jobs
+
+        post hold_admin_payout_path(withdrawal), params: { reason: "Checking a complaint" }
+        assert_includes back_on_the_page, "is held back."
+        delete hold_admin_payout_path(withdrawal)
+        assert_includes back_on_the_page, "is back on the list."
+
+        # A failed payout can't be sent again by them either.
+        withdrawal.update!(status: "failed")
+        assert_not_includes page, "Send again now"
+        post send_again_admin_payout_path(withdrawal)
+        assert_includes back_on_the_page, "Only staff named to approve payouts can send them."
+        assert_empty fake.payouts
+      end
+
+      # Named by someone who approves payouts, they can.
+      StaffMember.active.find_by!(email: "sam@hicoach.app").update!(approves_payouts: true)
+      travel_to t(SUNDAY) do
+        assert_includes page, "Send again now"
+        assert_includes approve(count: 1, total_cents: 140_972), "Approved. 1 payout is being sent"
       end
     end
   end

@@ -1,11 +1,13 @@
 module Admin
   # The Sunday payouts (spec, "Payouts and earnings", 9 Dec 2026): the withdrawals to pay, holding
-  # one back, and approving the list, which tells Airwallex to send each one. The Payouts link in
-  # the bar shows how many are waiting to be sent.
+  # one back, and approving the list, which tells Airwallex to send each one. Any staff member sees
+  # the page and can hold a payout back; only those named to approve payouts on the staff list can
+  # approve or send again. The Payouts link in the bar shows how many are waiting to be sent.
   class PayoutsController < BaseController
     # GET /payouts
     def index
       @list = Payouts::List.new(now: Time.current)
+      @approver = StaffMember.approves_payouts?(current_staff)
     end
 
     # POST /payouts/approve {count, total_cents}: what the page showed, so a list that has changed
