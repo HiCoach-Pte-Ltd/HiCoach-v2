@@ -13,7 +13,7 @@
 #   create_payment(customer_id:, amount_cents:, order_id:) -> Airwallex's id for a payment not yet held
 #   start_payment(customer_id:, amount_cents:, order_id:) -> CardSetup: a payment for the student to
 #                                 complete in Airwallex's form, where their bank can approve it
-#   confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
+#   confirm_hold(intent_id, customer_id:, consent_id:)
 #                              -> Hold: the amount set aside on the saved card, the student absent
 #   release(intent_id)         -> lets a hold go; nothing is taken
 #   capture(intent_id, amount_cents) -> takes the money from a hold: all of it or less
