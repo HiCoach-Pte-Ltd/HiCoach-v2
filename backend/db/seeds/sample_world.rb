@@ -146,6 +146,7 @@ module SampleWorld
     PackageLink.where(coach_profile: coach).or(PackageLink.where(payer: users)).or(PackageLink.where(claimed_by: users))
                .or(PackageLink.where(learner_id: learner_ids)).delete_all
     Withdrawal.where(coach_profile: coach).delete_all
+    LessonEvent.where(lesson: lessons).or(LessonEvent.where(user: users)).delete_all
     lessons.delete_all
     series.delete_all
     Learner.where(id: learner_ids).destroy_all

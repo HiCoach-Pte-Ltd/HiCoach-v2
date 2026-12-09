@@ -13,4 +13,12 @@ class GroupClassPlace < ApplicationRecord
   validates :learner_id, uniqueness: { scope: :group_class_id }
 
   scope :confirmed, -> { where(status: "confirmed") }
+
+  # The class's history (LessonEvent): a student joined, or left.
+  after_create { record_step("joined") if status == "confirmed" }
+  after_update { record_step(status == "confirmed" ? "joined" : "left") if saved_change_to_status? }
+
+  private
+
+  def record_step(kind) = LessonEvent.record!(group_class, kind, user: payer, data: { learner: learner_id })
 end

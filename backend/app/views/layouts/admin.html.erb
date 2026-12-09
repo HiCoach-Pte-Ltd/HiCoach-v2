@@ -23,6 +23,8 @@
           <%= link_to "Chat log", admin_chat_openings_path, class: ("is-current" if controller_name == "chat_openings") %>
           <%= link_to "Coaches", admin_coaches_path, class: ("is-current" if controller_name.in?(%w[coaches coach_verifications penalty_points coach_media coach_sports])) %>
           <%= link_to "Students", admin_students_path, class: ("is-current" if controller_name == "students") %>
+          <%= link_to "Lessons", admin_lessons_path, class: ("is-current" if controller_name.in?(%w[lessons group_classes])) %>
+          <%= link_to "Response times", admin_response_times_path, class: ("is-current" if controller_name == "response_times") %>
           <%= link_to "Sports", admin_sports_path, class: ("is-current" if controller_name == "sports") %>
           <% to_pay = Payouts::List.due_count(Time.current) %>
           <%= link_to(to_pay.zero? ? "Payouts" : "Payouts (#{to_pay})", admin_payouts_path,
