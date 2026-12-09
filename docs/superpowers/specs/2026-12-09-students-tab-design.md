@@ -19,8 +19,13 @@ for two children shows as two rows. Each row:
 Chloe · 9 this year · Lisa Moh pays
 14 lessons · S$1,120 earned · Last lesson Sat 5 Dec
 ████████░░  Lisa has 3 h of tennis credit left, expires 30 Nov 2027
-[ Message Lisa ]  [ New lesson ]  [ Send a package ]
+[ Message ]  [ New lesson ]  [ Package ]
 ```
+
+The three buttons are always one row of three equal buttons, icon above a short word (Joshua,
+9 Dec 2026: buttons of different widths that wrapped onto two or three lines looked "very non
+uniform"). Screen readers hear the whole action: "Message Lisa", "New lesson for Chloe", "Send
+Lisa a package".
 
 Details Claude filled in (Recommended, for Joshua to correct):
 
@@ -43,11 +48,11 @@ Details Claude filled in (Recommended, for Joshua to correct):
   came from a package, a bar shows how much of that package is used, like the lesson card's
   package bar. Two children of one parent show the same credit, because either can use it.
 - **Buttons:**
-  - "Message Lisa" (or "Message Chloe" when the student pays for themself) opens the chat with
-    whoever pays. With no chat yet it opens a new one, as the lesson's "Message" does.
+  - "Message" opens the chat with whoever pays (Lisa, for Chloe). With no chat yet it opens a
+    new one, as the lesson's "Message" does.
   - "New lesson" opens New lesson with this student already picked.
-  - "Send a package" opens "Send a package" with this student already picked. Hidden when the
-    coach has no package on offer.
+  - "Package" opens "Send a package" with this student already picked. When the coach has no
+    package on offer it opens Packages to add one, so the row keeps its three buttons.
   - Tapping the row itself does nothing for now: a student's own page is not part of this piece.
 - **Order:** the most recent lesson first; students with none taught yet at the top, by when they
   joined. Same date, by name.
