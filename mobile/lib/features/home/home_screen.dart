@@ -705,9 +705,20 @@ class _RequestsState extends ConsumerState<_Requests> {
   }
 }
 
+/// The line under the top place: how far ahead it is of the next student,
+/// or that the top spot is shared; null with one student.
+String? _leaderNote(List<TopStudent> top, List<int> places) {
+  if (top.length < 2) return null;
+  if (places[1] == 1) return 'Tied for the top spot';
+  final next = top[1].name.trim().split(' ').first;
+  final gap = SgFormat.money(top[0].earnedCents - top[1].earnedCents);
+  return '$gap ahead of $next';
+}
+
 /// "Your students" on Home (docs/requirements.md, "Coach Home, lesson cards
-/// and earnings data, 8 Dec 2026"): the month's top students as ranked bars,
-/// each drawn against the first, then the lines the coach can act on.
+/// and earnings data, 8 Dec 2026"): the month's top students as a
+/// leaderboard, each bar drawn against the first, then the lines the coach
+/// can act on.
 class _StudentsCard extends StatelessWidget {
   const _StudentsCard({required this.students});
 
@@ -718,6 +729,7 @@ class _StudentsCard extends StatelessWidget {
     final c = context.colors;
     final top = students.top;
     final most = top.isEmpty ? 0 : top.first.earnedCents;
+    final places = _places(top);
     final lines = students.lines;
     return _Section(
       title: 'Your students',
@@ -733,16 +745,34 @@ class _StudentsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (top.isNotEmpty) ...[
-              Text(
-                students.heading,
-                style: HiCoachText.label.copyWith(color: c.grey),
+              Row(
+                children: [
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.emoji_events_outlined,
+                      size: 18,
+                      color: c.emerald700,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      students.heading,
+                      style: HiCoachText.labelStrong.copyWith(color: c.grey),
+                    ),
+                  ),
+                ],
               ),
+              const SizedBox(height: HiCoachShape.space4),
               for (var i = 0; i < top.length; i++) ...[
-                const SizedBox(height: HiCoachShape.space12),
+                const SizedBox(height: HiCoachShape.space4),
                 _StudentBar(
                   rank: i + 1,
+                  place: places[i],
+                  joint: places.where((p) => p == places[i]).length > 1,
                   student: top[i],
                   share: most > 0 ? top[i].earnedCents / most : 0.0,
+                  note: i == 0 ? _leaderNote(top, places) : null,
                 ),
               ],
               if (lines.isNotEmpty) ...[
@@ -784,68 +814,178 @@ class _StudentsCard extends StatelessWidget {
   }
 }
 
-/// One student in the ranking: the name, the amount, and a bar as long as the
-/// student's share of the first student's amount.
+/// The place a student holds: students with the same amount share it, and
+/// the next one counts everyone above ("1st, 1st, 3rd").
+List<int> _places(List<TopStudent> top) {
+  final places = <int>[];
+  for (var i = 0; i < top.length; i++) {
+    final tied = i > 0 && top[i].earnedCents == top[i - 1].earnedCents;
+    places.add(tied ? places[i - 1] : i + 1);
+  }
+  return places;
+}
+
+String _ordinal(int place) => switch (place) {
+  1 => '1st',
+  2 => '2nd',
+  3 => '3rd',
+  _ => '${place}th',
+};
+
+/// One row of the leaderboard: the place as a medal, the student's initial,
+/// the name and amount, and a bar as long as the student's share of the
+/// first student's amount. The top place is a Gold medal on an Emerald 50
+/// row with a line saying how far ahead it is; the bar grows in once, unless
+/// motion is turned off.
 class _StudentBar extends StatelessWidget {
   const _StudentBar({
     required this.rank,
+    required this.place,
+    required this.joint,
     required this.student,
     required this.share,
+    required this.note,
   });
 
+  /// 1 to 3: the row's position, which keys its bar.
   final int rank;
+
+  /// The place shown: tied students share one.
+  final int place;
+
+  /// Another student has the same place.
+  final bool joint;
   final TopStudent student;
 
   /// 0 to 1: this student's amount over the first student's.
   final double share;
 
+  /// Under the name of the top place: "S$76.28 ahead of Priya", "Tied for
+  /// the top spot"; null on the other rows.
+  final String? note;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final amount = SgFormat.money(student.earnedCents);
+    final top = place == 1;
+    final placeWords = joint ? 'Joint ${_ordinal(place)}' : _ordinal(place);
+    final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       container: true,
-      label: '$rank, ${student.name}, $amount',
+      label: [placeWords, student.name, amount, ?note].join(', '),
       excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  student.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
-              ),
-              const SizedBox(width: HiCoachShape.space12),
-              Text(amount, style: HiCoachText.label.copyWith(color: c.ink)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
-            child: Container(
-              height: 6,
-              color: c.paper2,
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                key: ValueKey('student-bar-fill-$rank'),
-                widthFactor: share.clamp(0.0, 1.0),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: c.emerald500,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HiCoachShape.space8,
+          vertical: HiCoachShape.space8,
+        ),
+        decoration: BoxDecoration(
+          color: top ? c.emerald50 : null,
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            _Medal(key: ValueKey('student-medal-$rank'), place: place),
+            const SizedBox(width: HiCoachShape.space8),
+            HcAvatar(name: student.name, photoUrl: null),
+            const SizedBox(width: HiCoachShape.space12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          student.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                        ),
+                      ),
+                      const SizedBox(width: HiCoachShape.space8),
+                      Text(
+                        amount,
+                        style:
+                            (top ? HiCoachText.bodyStrong : HiCoachText.label)
+                                .copyWith(color: c.ink),
+                      ),
+                    ],
+                  ),
+                  if (note != null)
+                    Text(
+                      note!,
+                      style: HiCoachText.caption.copyWith(
+                        color: c.emerald800,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
                     borderRadius: BorderRadius.circular(
                       HiCoachShape.radiusPill,
                     ),
+                    child: Container(
+                      height: 8,
+                      color: top ? c.emerald100 : c.paper2,
+                      alignment: Alignment.centerLeft,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: share.clamp(0.0, 1.0)),
+                        duration: still
+                            ? Duration.zero
+                            : const Duration(milliseconds: 700),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, width, _) => FractionallySizedBox(
+                          key: ValueKey('student-bar-fill-$rank'),
+                          widthFactor: width,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: top ? c.emerald500 : c.emerald400,
+                              borderRadius: BorderRadius.circular(
+                                HiCoachShape.radiusPill,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A place on the leaderboard as a round medal: Gold with Ink for the top
+/// place, Paper 2 with a Grey edge for the others. The number is always
+/// there, so the place never rests on colour alone.
+class _Medal extends StatelessWidget {
+  const _Medal({super.key, required this.place});
+
+  final int place;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final top = place == 1;
+    return Container(
+      width: 28,
+      height: 28,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: top ? c.gold : c.paper2,
+        shape: BoxShape.circle,
+        border: Border.all(color: top ? c.gold : c.grey2),
+      ),
+      child: Text(
+        '$place',
+        style: HiCoachText.labelStrong.copyWith(color: c.ink, height: 1),
       ),
     );
   }
