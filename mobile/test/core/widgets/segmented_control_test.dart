@@ -2,7 +2,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter/semantics.dart' show SemanticsRole;
 import 'package:flutter/widgets.dart'
-    show Container, EdgeInsets, Padding, Size, ValueKey;
+    show Center, Container, EdgeInsets, Padding, Size, SizedBox, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/segmented_control.dart';
 
@@ -125,6 +125,72 @@ void main() {
     for (final label in ['Requests', 'Completed', 'Cancelled']) {
       expect(t.getSize(find.text(label)).height, line, reason: label);
     }
+  });
+
+  // Audit 002, finding 4: each label used to shrink on its own, so "Completed"
+  // read smaller than "Upcoming" and a 320px phone showed them at about 10px.
+  Future<void> pumpFilters(WidgetTester t, double width) => t.pumpWidget(
+    wrap(
+      Center(
+        child: SizedBox(
+          width: width,
+          child: HcSegmentedControl(
+            segments: const [
+              HcSegment('Requests', count: 3),
+              HcSegment('Upcoming'),
+              HcSegment('Completed'),
+              HcSegment('Cancelled'),
+            ],
+            selectedIndex: 1,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    ),
+  );
+  // The height a label is drawn at, after any shrinking: the label style is
+  // 14px on a 20px line, so 12px text is drawn about 17px tall.
+  double drawn(WidgetTester t, String label) =>
+      t.getRect(find.text(label)).height;
+  const fullLine = 20.0;
+  const labels = ['Requests', 'Upcoming', 'Completed', 'Cancelled'];
+
+  testWidgets('labels that need to shrink shrink together, never below 12px', (
+    t,
+  ) async {
+    // Test text is wider than the app's fonts: at 540px these do not fit at
+    // full size, but do a little smaller.
+    await pumpFilters(t, 540);
+    final height = drawn(t, 'Requests');
+    expect(height, lessThan(fullLine));
+    expect(height, greaterThanOrEqualTo(fullLine * 12 / 14 - 0.01));
+    for (final label in labels) {
+      expect(drawn(t, label), closeTo(height, 0.01), reason: label);
+    }
+    // The count stays on the label's line.
+    expect(
+      t.getCenter(find.text('3')).dy,
+      closeTo(t.getCenter(find.text('Requests')).dy, 1),
+    );
+  });
+
+  testWidgets('too narrow even at 12px: two rows, every label whole and seen', (
+    t,
+  ) async {
+    // Test text is wider than the app's fonts: 360px here is like a 320px
+    // phone with the real ones.
+    await pumpFilters(t, 360);
+    final control = t.getRect(find.byType(HcSegmentedControl));
+    for (final label in labels) {
+      expect(drawn(t, label), closeTo(fullLine, 0.01), reason: label);
+      final rect = t.getRect(find.text(label));
+      expect(control.contains(rect.topLeft), isTrue, reason: label);
+      expect(control.contains(rect.bottomRight), isTrue, reason: label);
+    }
+    expect(
+      t.getCenter(find.text('Completed')).dy,
+      greaterThan(t.getRect(find.text('Requests')).bottom),
+    );
   });
 
   testWidgets('2 to 4 segments only', (t) {

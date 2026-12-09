@@ -86,10 +86,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             dayView: _dayView,
             show: _show.index,
             requestsWaiting: waiting,
-            onView: (day) => setState(() {
-              _dayView = day;
-              _show = _Show.upcoming;
-            }),
+            onView: (day) => setState(() => _dayView = day),
             onShow: (i) => setState(() => _show = _Show.values[i]),
           ),
           Expanded(
@@ -305,15 +302,7 @@ class _Header extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: HiCoachShape.space12),
-                    SizedBox(
-                      width: 144,
-                      child: HcSegmentedControl(
-                        segments: const [HcSegment('Day'), HcSegment('Week')],
-                        selectedIndex: dayView ? 0 : 1,
-                        onChanged: (i) => onView(i == 0),
-                        onDark: true,
-                      ),
-                    ),
+                    SizedBox(width: 144, child: _views()),
                   ],
                 ),
                 HcSegmentedControl(
@@ -382,12 +371,28 @@ class _Header extends StatelessWidget {
     );
   }
 
-  Widget _views() => HcSegmentedControl(
-    segments: const [HcSegment('Day'), HcSegment('Week')],
-    selectedIndex: dayView ? 0 : 1,
-    onChanged: (i) => onView(i == 0),
-    onDark: true,
-  );
+  /// Day or Week, shown only on Upcoming: the other lists have no days to
+  /// switch. Its space is kept so the header does not jump when the filter
+  /// changes.
+  Widget _views() {
+    final upcoming = show == _Show.upcoming.index;
+    return Visibility(
+      visible: upcoming,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      // Hidden, it is out of reach of Tab too.
+      child: ExcludeFocus(
+        excluding: !upcoming,
+        child: HcSegmentedControl(
+          segments: const [HcSegment('Day'), HcSegment('Week')],
+          selectedIndex: dayView ? 0 : 1,
+          onChanged: (i) => onView(i == 0),
+          onDark: true,
+        ),
+      ),
+    );
+  }
 
   Widget _filters() => HcSegmentedControl(
     segments: [

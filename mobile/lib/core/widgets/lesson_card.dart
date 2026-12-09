@@ -91,6 +91,7 @@ class HcLessonCard extends StatelessWidget {
 
     return HcPressable(
       onTap: onTap,
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
       builder: (context, pressed) => Semantics(
         container: true,
         button: onTap != null,
@@ -232,6 +233,7 @@ class _AskButton extends StatelessWidget {
       excludeSemantics: true,
       child: HcPressable(
         onTap: onTap,
+        radius: BorderRadius.circular(HiCoachShape.radiusMd),
         builder: (context, pressed) => Container(
           key: const ValueKey('ask-about-rain'),
           constraints: const BoxConstraints(minHeight: 44),

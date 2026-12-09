@@ -1,8 +1,24 @@
 # Audit 002: the coach app's Schedule
 
 9 Dec 2026. Checked against the anti-slop design rules (`.claude/skills/antislop`, with the UI,
-human and mobile-layout parts) and `docs/brand.md`. Joshua picks the numbers to fix; nothing has
-been changed yet.
+human and mobile-layout parts) and `docs/brand.md`. Joshua picks the numbers to fix.
+
+**Status.** Joshua approved 1, 2, 3, 4, 6 and 8 on 9 Dec 2026; they are fixed on branch
+`ccr-7ae67f4c-x66yy5`. Findings 5, 7, 9 and 10 are open. What changed, against each finding:
+
+- 1: `HcPressable` takes Tab, Enter and Space, shows the hand cursor, a faint tint under the mouse
+  and the 2px Emerald 700 focus ring; the calendar's day cells use it too. This reaches every
+  screen built on it (Home, the side menu, Students, Messages and others), not only Schedule.
+- 2: `HcList` draws its border above its rows. The cause, found by reading the pixels of the
+  old screen: the holiday row's fill covered the border where its corners curve in.
+- 3: the week list's time column is as wide as "10:00 pm" at the phone's text size.
+- 4: the switch measures its labels. If they fit, nothing changes. If not, segments take their
+  label's width with tighter side padding and every label shrinks by the same amount, never
+  below 12px. On a phone too narrow even for that (320px), the four filters sit in two rows at
+  full size. At 390px they fit on one row at about 12.5px.
+- 6: Day and Week show only on Upcoming. Hidden, they keep their space (so the header does not
+  jump) and cannot be reached with Tab or by a screen reader.
+- 8: a 16px gap under the header on Week, Day, Requests, Completed and Cancelled.
 
 ## What was checked, and how
 

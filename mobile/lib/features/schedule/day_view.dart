@@ -89,7 +89,7 @@ class DayView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
-        0,
+        HiCoachShape.space16,
         HiCoachShape.space20,
         HiCoachShape.space20 + NewLessonButton.clearance,
       ),
@@ -200,6 +200,7 @@ class _Strip extends StatelessWidget {
                   onTap: () => onPick(d),
                   child: HcPressable(
                     onTap: () => onPick(d),
+                    radius: BorderRadius.circular(HiCoachShape.radiusMd),
                     builder: (context, pressed) => Container(
                       constraints: const BoxConstraints(minHeight: 56),
                       padding: const EdgeInsets.symmetric(vertical: 6),
