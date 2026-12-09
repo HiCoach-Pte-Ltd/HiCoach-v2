@@ -145,11 +145,10 @@ class HcSideMenu extends StatelessWidget {
 }
 
 /// The 18px plus of New lesson, in a box only as wide as what it draws.
-/// Material's plus
-/// is drawn in the middle 14 of its 24 units, leaving about 4px of empty box
-/// on each side. In a full box "+ New lesson" looks pushed right of centre,
-/// with a wide gap before "New", next to Invite, whose person icon fills its
-/// box.
+/// Material's plus is drawn in the middle 14 of its 24 units, leaving about
+/// 4px of empty box on each side. In a full box "+ New lesson" looks pushed
+/// right of centre, with a wide gap before "New", next to Invite, whose person
+/// icon fills its box.
 class _Plus extends StatelessWidget {
   const _Plus({super.key});
 
