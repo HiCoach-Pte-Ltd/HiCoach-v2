@@ -47,13 +47,24 @@ const _weekdays = [
 /// students offered are the ones that person books for, and there is no
 /// group class or package.
 class NewLessonScreen extends ConsumerStatefulWidget {
-  const NewLessonScreen({super.key, this.tabIndex = 0, this.chatId});
+  const NewLessonScreen({
+    super.key,
+    this.tabIndex = 0,
+    this.chatId,
+    this.learnerId,
+    this.payerId,
+  });
 
   /// The tab to go back to.
   final int tabIndex;
 
   /// The chat the lesson is sent into, when opened from one.
   final String? chatId;
+
+  /// The student already chosen, when opened from the Students tab: the
+  /// learner and who pays for them.
+  final String? learnerId;
+  final String? payerId;
 
   @override
   ConsumerState<NewLessonScreen> createState() => _NewLessonScreenState();
@@ -115,7 +126,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     super.initState();
     _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
     final chatId = widget.chatId;
-    if (chatId == null) {
+    final learnerId = widget.learnerId;
+    final payerId = widget.payerId;
+    if (chatId == null && learnerId != null && payerId != null) {
+      _loadStudent(learnerId, payerId);
+    } else if (chatId == null) {
       _search('');
     } else {
       // From a chat the list is who that person books for, so it waits for
@@ -194,6 +209,29 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           );
       if (!mounted || _query.text.trim() != query) return;
       setState(() => _students = AsyncData(StudentOption.listFromJson(json)));
+    } on ApiError catch (e, s) {
+      if (mounted) setState(() => _students = AsyncError(e, s));
+    } on FormatException catch (e, s) {
+      if (mounted) setState(() => _students = AsyncError(e, s));
+    }
+  }
+
+  /// From the Students tab: picks the student [learnerId] that [payerId]
+  /// pays for. If they aren't found, the coach picks as usual.
+  Future<void> _loadStudent(String learnerId, String payerId) async {
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/coach/students', query: {'payer_id': payerId});
+      if (!mounted) return;
+      final all = StudentOption.listFromJson(json);
+      final match = all
+          .where((s) => s.learnerId == learnerId && s.payerId == payerId)
+          .firstOrNull;
+      setState(() {
+        _students = AsyncData(all);
+        if (_chosen == null && !_newStudent) _chosen = match;
+      });
     } on ApiError catch (e, s) {
       if (mounted) setState(() => _students = AsyncError(e, s));
     } on FormatException catch (e, s) {

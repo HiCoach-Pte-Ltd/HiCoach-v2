@@ -425,6 +425,25 @@ void main() {
       );
     });
 
+    testPhone('opened for a student, New lesson starts with them', (t) async {
+      final app = await open(t, linksApp(), Routes.lessonLinkFor('l1', 'p1'));
+      expect(find.text('Lisa Moh'), findsOneWidget);
+      expect(find.text('Parent of Chloe · 9 this year'), findsOneWidget);
+      expect(find.text('Change'), findsOneWidget);
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/students').last.queryParameters,
+        {'payer_id': 'p1'},
+      );
+    });
+
+    testPhone('opened for a student no longer found, the coach picks', (
+      t,
+    ) async {
+      await open(t, linksApp(), Routes.lessonLinkFor('gone', 'p1'));
+      expect(find.text('Change'), findsNothing);
+      expect(find.text('Search your students'), findsOneWidget);
+    });
+
     testPhone('searching asks the API with the words typed', (t) async {
       final app = await open(t, linksApp(), Routes.lessonLink);
       await t.enterText(find.byType(TextField).first, 'chl');

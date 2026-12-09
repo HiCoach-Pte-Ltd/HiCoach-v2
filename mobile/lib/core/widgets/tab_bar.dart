@@ -19,6 +19,7 @@ class HcTabBar extends StatelessWidget {
   });
 
   static const scheduleIndex = 1;
+  static const studentsIndex = 2;
   static const messagesIndex = 3;
   static const walletIndex = 4;
 

@@ -178,6 +178,12 @@ abstract final class Routes {
       '${until == null ? '' : '&until=$until'}';
 
   static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
+
+  /// New lesson with one of the coach's students already chosen, from the
+  /// Students tab.
+  static String lessonLinkFor(String learnerId, String payerId) =>
+      '$lessonLink?tab=${HcTabBar.studentsIndex}'
+      '&learner=$learnerId&payer=$payerId';
   static String inviteFrom(int tab) => '$invite?tab=$tab';
 
   /// The screen behind each coach tab: Home, Schedule, Students, Messages,
@@ -344,7 +350,11 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.lessonLink,
-        builder: (_, state) => NewLessonScreen(tabIndex: _tabParam(state)),
+        builder: (_, state) => NewLessonScreen(
+          tabIndex: _tabParam(state),
+          learnerId: state.uri.queryParameters['learner'],
+          payerId: state.uri.queryParameters['payer'],
+        ),
       ),
       GoRoute(
         path: '/messages/chat/:id/lesson',
