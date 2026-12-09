@@ -251,7 +251,7 @@ module Coach
         current_minutes: waivable.waived_minutes,
         options: waivable.waiver_steps.map do |minutes|
           LessonDetailLines.waiver_option(minutes, payer: payer, current_minutes: waivable.waived_minutes,
-                                          whole_late_cancellation: !weather && waivable.reason == "student" && minutes == @lesson.duration_minutes,
+                                          whole_late_cancellation: waivable.is_a?(Cancellation) && waivable.reason == "student" && minutes == @lesson.duration_minutes,
                                           whole_weather: (weather || waivable.is_a?(CreditRefund)) && minutes == max)
         end }
     end
