@@ -1,6 +1,7 @@
 <%# Place search on a student page (spec, "Lesson places from Google Maps"): as someone types in
     `input`, Google's suggestions (through POST /account/places) are listed under it as buttons.
-    hicoachPlaceSearch({input, list, status, credit, onPick, onType, onOff}):
+    hicoachPlaceSearch({input, list, status, credit, onPick, onType, onOff, url}):
+      url                          where to ask; /account/places unless given (the admin panel's own)
       onPick(suggestion, session)  one was chosen: {name, address, ticket}
       onType()                     the text changed
       onOff()                      place search stopped working; the place is typed from here on
@@ -59,7 +60,7 @@
       var typed = input.value.replace(/\s+/g, " ").trim();
       var mine = ++asked;
       if (typed.length < shortest) { clear(); say(""); return; }
-      fetch("/account/places", { method: "POST", credentials: "same-origin",
+      fetch(options.url || "/account/places", { method: "POST", credentials: "same-origin",
                                  headers: { "Content-Type": "application/json", "Accept": "application/json",
                                             "X-CSRF-Token": token ? token.content : "" },
                                  body: JSON.stringify({ q: typed, session: session }) })

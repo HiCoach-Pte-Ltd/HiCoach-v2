@@ -85,11 +85,12 @@
 </section>
 
 <% [ [ "Upcoming lessons", @page.upcoming, "None booked." ], [ "Past lessons", @page.past, "None yet." ] ].each do |title, lessons, none| %>
-  <section class="admin-card">
+  <% upcoming = title == "Upcoming lessons" %>
+  <section class="admin-card" id="<%= upcoming ? "upcoming" : "past" %>">
     <h2 class="admin-subtitle"><%= title %></h2>
     <% if lessons.any? %>
       <table class="admin-table">
-        <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th></tr></thead>
+        <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th><% if upcoming %><th></th><% end %></tr></thead>
         <tbody>
           <% lessons.each do |lesson| %>
             <tr>
@@ -99,6 +100,9 @@
               <td><%= lesson.location_name %></td>
               <td><%= lesson.status.tr("_", " ").capitalize %><% if lesson.cancellation %>: <%= lesson.cancellation.reason.tr("_", " ") %><% end %></td>
               <td><%= @page.paid_line(lesson) %></td>
+              <% if upcoming %>
+                <td><% if lesson.status == "confirmed" %><%= link_to "Change", new_admin_lesson_change_path(lesson) %><% end %></td>
+              <% end %>
             </tr>
           <% end %>
         </tbody>
