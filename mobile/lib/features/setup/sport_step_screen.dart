@@ -6,7 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -91,7 +91,7 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
             ]
           : [
               if (sports.sports.isNotEmpty) ...[
-                const HcEyebrow('You teach'),
+                const HcSectionLabel('You teach'),
                 const SizedBox(height: HiCoachShape.space8),
                 HcList(
                   children: [
@@ -118,7 +118,9 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
                 const SizedBox(height: HiCoachShape.space24),
               ],
               if (sports.choices.isNotEmpty) ...[
-                HcEyebrow(sports.sports.isEmpty ? 'Pick one' : 'Add another'),
+                HcSectionLabel(
+                  sports.sports.isEmpty ? 'Pick one' : 'Add another',
+                ),
                 const SizedBox(height: HiCoachShape.space8),
                 Wrap(
                   spacing: HiCoachShape.space8,

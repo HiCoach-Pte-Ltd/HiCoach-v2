@@ -1,0 +1,169 @@
+require "test_helper"
+
+module SkippedWeeks
+  # Another time for a skipped week (spec, "Picking another time for a skipped week", Joshua, 9 Dec
+  # 2026). Sat 12 Dec 2026, 8:45 am: Lisa pays for her daughter Chloe's Saturday 11:00 am lessons with
+  # Daniel. Daniel's own holiday, Thu 24 to Sun 27 Dec, skips Sat 26 Dec.
+  class AskTest < ActiveSupport::TestCase
+    def now = t("2026-12-12 08:45")
+    def coach = coach_profiles(:daniel)
+    def daniel = users(:daniel)
+    def lisa = users(:lisa)
+    def chloe = learners(:chloe)
+    def series = recurring_series(:chloe_saturdays)
+
+    def boxing_day(user = lisa, at: now) = SkippedWeeks.for_user(user, now: at).find { _1.starts_at == t("2026-12-26 11:00") }
+
+    # The first n times Daniel is free for an hour on the page that picks another time.
+    def free_times(n, week = boxing_day)
+      Student::SkippedWeekPage.new(week, lisa, now: now).days.flat_map(&:slots).first(n).map { Time.zone.iso8601(_1.value) }
+    end
+
+    def ask(times, user: lisa, week: boxing_day, at: now, note: nil)
+      Ask.new(user, week, times: times, note: note, now: at).call.lesson
+    end
+
+    def refusal(...) = assert_raises(::Requests::Refused) { ask(...) }
+
+    test "the week Daniel's holiday skipped can have another time picked for 4 weeks" do
+      week = boxing_day
+      assert_equal [ series, "holiday", t("2027-01-23 11:00") ], [ week.series, week.reason, week.pick_by ]
+      assert_equal [ week ], SkippedWeeks.for_user(lisa, now: now).select { _1.series == series }
+      assert_empty SkippedWeeks.for_user(users(:alex), now: now).select { _1.series == series }
+      assert_nil boxing_day(at: t("2027-01-23 11:00"))
+      assert_equal week.id, boxing_day(at: t("2027-01-23 10:59")).id
+    end
+
+    test "asking makes one booking that offers the times, and Daniel is told" do
+      times = free_times(2)
+      lesson = ask(times, note: "Any morning works")
+      assert_equal [ "waiting_for_coach", "skipped_week", series, t("2026-12-26 11:00"), lisa, chloe, 8000, 60 ],
+                   [ lesson.status, lesson.created_via, lesson.make_up_series, lesson.make_up_usual_starts_at, lesson.payer,
+                     lesson.learner, lesson.rate_cents, lesson.duration_minutes ]
+      assert_nil lesson.recurring_series
+      assert_equal times, lesson.times.map(&:starts_at)
+      assert_equal times.first, lesson.starts_at
+      assert lesson.several_times?
+      assert_equal "Any morning works", lesson.student_note_for_coach
+      note = Notification.find_by!(user: daniel, kind: "booking_requested")
+      assert_equal [ "2026-12-26", "Chloe", 2 ], [ note.data["skipped_date"], note.data["learner_name"], note.data["times"].size ]
+      assert_nil boxing_day, "the week leaves the list while the request waits"
+      assert_includes ::Coach::Requests.waiting_bookings(coach), lesson
+      # The answer deadline is the last time's.
+      assert_equal times.last - 1.hour, lesson.answer_by
+    end
+
+    test "one time makes a plain booking" do
+      lesson = ask(free_times(1))
+      assert_not lesson.several_times?
+      assert_empty lesson.booking_times
+      assert_nil Notification.find_by!(kind: "booking_requested").data["times"]
+    end
+
+    test "refusals: no time, a time that isn't free, a time twice, too many times, and a second request" do
+      times = free_times(3)
+      assert_equal "book_times", refusal([]).code
+      assert_equal "book_times", refusal([ nil ]).code
+      assert_equal "slot_not_offered", refusal([ t("2026-12-15 03:00") ]).code
+      assert_equal "slot_not_offered", refusal([ times.first, times.first ]).code
+      assert_equal "slot_not_offered", refusal([ t("2027-01-20 07:00") ]).code, "more than 4 weeks ahead"
+      coach.update!(reschedule_times_limit: 2)
+      error = refusal(times)
+      assert_equal [ "too_many_times", Copy.too_many_times(2) ], [ error.code, error.message ]
+      assert_equal "text_too_long", refusal(times.first(1), note: "x" * 301).code
+      assert_equal 0, Lesson.where(created_via: "skipped_week").count
+
+      week = boxing_day
+      ask(times.first(2), week: week)
+      assert_equal "week_not_open", refusal(times.last(1), week: week).code
+    end
+
+    test "a coach who takes no requests to move a lesson still takes these" do
+      coach.update!(reschedule_times_limit: 0)
+      assert_equal Ask::MAX_TIMES, Ask.limit(coach)
+      assert ask(free_times(3)).several_times?
+    end
+
+    test "every skipped week counts, also one of the student's own holiday" do
+      StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 19), ends_on: Date.new(2026, 12, 19), now: now).call
+      weeks = SkippedWeeks.for_user(lisa, now: now).select { _1.series == series }
+      assert_equal [ [ t("2026-12-19 11:00"), "student_holiday" ], [ t("2026-12-26 11:00"), "holiday" ] ],
+                   weeks.map { [ _1.starts_at, _1.reason ] }
+      # Daniel is free on Sat 19 Dec, so other times that day are suggested first, never 11:00 itself.
+      suggestions = Student::SkippedWeekPage.new(weeks.first, lisa, now: now).suggestions.map(&:label)
+      assert suggestions.first.start_with?("Sat 19 Dec"), suggestions.inspect
+      assert_not_includes suggestions, "Sat 19 Dec, 11:00 am"
+    end
+
+    test "the other parent asks: Lisa, who pays, is told" do
+      tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
+      ParentLinks.accept(ParentLinks.create(lisa, chloe, now: now), tom, now: now)
+      lesson = ask(free_times(1), user: tom, week: boxing_day(tom))
+      assert_equal lisa, lesson.payer
+      note = Notification.find_by!(user: lisa, kind: "lesson_changed_by_parent")
+      assert_equal [ "asked_for_another_time", "Tom Lee", "2026-12-26" ], note.data.values_at("change", "parent_name", "skipped_date")
+    end
+
+    test "Daniel accepts one of the times: the lesson is booked there" do
+      times = free_times(2)
+      lesson = ask(times)
+      error = assert_raises(::Requests::Refused) { ::Requests::AcceptBooking.new(coach, lesson, now: now).call }
+      assert_equal "pick_a_time", error.code
+      error = assert_raises(::Requests::Refused) { ::Requests::AcceptBooking.new(coach, lesson, now: now, starts_at: t("2026-12-15 03:00")).call }
+      assert_equal "pick_a_time", error.code
+
+      ::Requests::AcceptBooking.new(coach, lesson, now: now, starts_at: times.last).call
+      lesson.reload
+      assert_equal [ "confirmed", times.last, times.last + 1.hour ], [ lesson.status, lesson.starts_at, lesson.ends_at ]
+      assert_equal times.last.iso8601, Notification.find_by!(user: lisa, kind: "booking_accepted").data["starts_at"]
+      assert_nil boxing_day, "a booked time keeps the week off the list"
+    end
+
+    test "a time taken since can't be picked; the others can, and the request goes only when none is left" do
+      first, second = free_times(2)
+      lesson = ask([ first, second ])
+      marcus = create_request(learner: :marcus, starts_at: first, ends_at: first + 1.hour, created_at: now)
+      ::Requests::AcceptBooking.new(coach, marcus, now: now).call
+      assert_equal "waiting_for_coach", lesson.reload.status
+      entry = ::Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == lesson.id }
+      assert_equal [ false, true ], entry[:times].map { _1[:free] }
+      assert_equal "Instead of Chloe's Sat 26 Dec lesson, which was skipped.", entry[:make_up_line]
+      error = assert_raises(::Requests::Refused) { ::Requests::AcceptBooking.new(coach, lesson, now: now, starts_at: first).call }
+      assert_equal "time_not_free", error.code
+
+      alex = create_request(learner: :alex, starts_at: second, ends_at: second + 1.hour, created_at: now)
+      ::Requests::AcceptBooking.new(coach, alex, now: now).call
+      assert_equal "declined", lesson.reload.status
+      assert Notification.exists?(user: lisa, kind: "time_taken", lesson: lesson)
+    end
+
+    test "it lapses when the last time can't be picked any more" do
+      first, second = free_times(2)
+      skip "the first two free times are an hour apart at most" if second - first < 2.hours
+
+      lesson = ask([ first, second ])
+      ::Requests::Lapse.new(now: first - 30.minutes).call
+      assert_equal "waiting_for_coach", lesson.reload.status
+      ::Requests::Lapse.new(now: second - 1.hour).call
+      assert_equal "cancelled", lesson.reload.status
+    end
+
+    test "removing the holiday that skipped the week leaves a week with another time picked as it is" do
+      ask(free_times(1))
+      Holidays::Change.new(coach_holidays(:daniel_christmas), now: now).call
+      week = SeriesWeek.find_by!(recurring_series: series, usual_starts_at: t("2026-12-26 11:00"))
+      assert_equal "skipped", week.status
+      assert_not series.lessons.exists?(starts_at: t("2026-12-26 11:00"))
+    end
+
+    test "removing the student's own holiday leaves a week with another time picked cancelled" do
+      holiday = StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 19), ends_on: Date.new(2026, 12, 19),
+                                               now: now).call.sole
+      week = SkippedWeeks.for_user(lisa, now: now).find { _1.starts_at == t("2026-12-19 11:00") }
+      ask(free_times(1, week), week: week)
+      done = StudentHolidays::Change.new(holiday, by: lisa, now: now).call
+      assert_equal [ [ lessons(:chloe_dec_19), "made_up" ] ], done.staying.map { [ _1.lesson, _1.why ] }
+      assert_equal "cancelled", lessons(:chloe_dec_19).reload.status
+    end
+  end
+end

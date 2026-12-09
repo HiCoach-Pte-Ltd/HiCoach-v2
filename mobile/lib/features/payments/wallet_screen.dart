@@ -12,7 +12,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/tab_bar.dart';
 import 'wallet_controller.dart';
@@ -217,7 +217,7 @@ class _WalletBody extends StatelessWidget {
                 ),
               if (w.withdrawals.isNotEmpty) ...[
                 const SizedBox(height: HiCoachShape.space24),
-                const HcEyebrow('Withdrawals'),
+                const HcSectionLabel('Withdrawals'),
                 const SizedBox(height: HiCoachShape.space8),
                 HcList(
                   children: [
@@ -234,7 +234,7 @@ class _WalletBody extends StatelessWidget {
               ],
               if (w.earnings.isNotEmpty) ...[
                 const SizedBox(height: HiCoachShape.space24),
-                const HcEyebrow('Earnings'),
+                const HcSectionLabel('Earnings'),
                 const SizedBox(height: HiCoachShape.space8),
                 HcList(
                   children: [

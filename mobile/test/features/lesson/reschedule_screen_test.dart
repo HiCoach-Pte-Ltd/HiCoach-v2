@@ -60,7 +60,7 @@ void main() {
       'Chloe (Lisa Moh)',
       'Booked Sat 12 Dec, 11:00 am · Condo court, East Coast',
       'Your Sunday hours: 7:00 am – 11:00 am',
-      'SUN 13 DEC · 1-HOUR LESSONS',
+      'Sun 13 Dec · 1-hour lessons',
       '7:00 am',
       '8:00 am',
       'Priya Lim',
@@ -93,14 +93,14 @@ void main() {
     expect(find.text('Pick a time'), findsOneWidget);
     await t.tap(find.text('Day off'));
     await t.pumpAndSettle();
-    expect(find.text('SUN 13 DEC · 1-HOUR LESSONS'), findsOneWidget);
+    expect(find.text('Sun 13 Dec · 1-hour lessons'), findsOneWidget);
   });
 
   testPhone('another day shows its own times and hours', (t) async {
     await openPicker(t);
     await t.tap(find.text('14'));
     await t.pumpAndSettle();
-    expect(find.text('MON 14 DEC · 1-HOUR LESSONS'), findsOneWidget);
+    expect(find.text('Mon 14 Dec · 1-hour lessons'), findsOneWidget);
     expect(
       find.text('Your Monday hours: 7:00 am – 10:00 am and 5:00 pm – 9:00 pm'),
       findsOneWidget,
@@ -232,7 +232,7 @@ void main() {
           .queryParameters['from'],
       '2026-12-14',
     );
-    expect(find.text('MON 14 DEC · 1-HOUR LESSONS'), findsOneWidget);
+    expect(find.text('Mon 14 Dec · 1-hour lessons'), findsOneWidget);
     expect(find.text('No free times on Sun 13 Dec.'), findsNothing);
   });
 

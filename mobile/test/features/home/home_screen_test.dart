@@ -106,9 +106,9 @@ void main() {
       'Withdraw by 11:59 pm tonight to be paid Sun 13 Dec',
       'December to date',
       'S\$1,601.88 of your best month, S\$4,689.84',
-      'TODAY',
+      'Today',
       'Invite',
-      'YOUR STUDENTS',
+      'Your students',
       'Top by earnings in December',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
@@ -136,16 +136,16 @@ void main() {
     t,
   ) async {
     await appWith(home()).pump(t);
-    expect(find.text('MONEY COMING IN'), findsNothing);
-    expect(find.text('ON YOUR WAY'), findsNothing);
+    expect(find.text('Money coming in'), findsNothing);
+    expect(find.text('On your way'), findsNothing);
     expect(find.text('Month to date'), findsOneWidget);
   });
 
   testPhone('the first lesson still to come is marked Next', (t) async {
     await appWith(home()).pump(t);
-    expect(find.text('NEXT'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
     final next = find.ancestor(
-      of: find.text('NEXT'),
+      of: find.text('Next'),
       matching: find.byType(HcLessonCard),
     );
     expect(
@@ -160,7 +160,7 @@ void main() {
       now: DateTime.utc(2026, 12, 12, 2, 30), // 10:30 am in Singapore
     ).pump(t);
     final next = find.ancestor(
-      of: find.text('NEXT'),
+      of: find.text('Next'),
       matching: find.byType(HcLessonCard),
     );
     expect(
@@ -306,7 +306,7 @@ void main() {
     expect(find.text('Month to date'), findsNothing);
     expect(find.textContaining('expected from booked'), findsNothing);
     expect(find.text('December to date'), findsNothing);
-    expect(find.text('ON YOUR WAY'), findsNothing);
+    expect(find.text('On your way'), findsNothing);
     expect(find.text('S\$1,486'), findsOneWidget); // the wallet stays
     expect(find.text('Invite a student'), findsOneWidget);
     expect(find.text('Money from lessons shows here.'), findsOneWidget);
@@ -339,7 +339,7 @@ void main() {
       }),
       findsNothing,
     );
-    expect(find.text('MONEY COMING IN'), findsOneWidget);
+    expect(find.text('Money coming in'), findsOneWidget);
     expect(find.text('Invite a student'), findsOneWidget);
     expect(find.text('Wallet'), findsOneWidget); // the tab only
   });
@@ -355,7 +355,7 @@ void main() {
 
   testPhone('no lessons today shows the next lesson', (t) async {
     await appWith(home({'today.lessons': <Object?>[]})).pump(t);
-    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
     expect(find.text('Free today'), findsOneWidget);
     expect(find.text('Next lesson · Sun 13 Dec'), findsOneWidget);
     expect(
@@ -494,7 +494,7 @@ void main() {
     testPhone('no best month: no milestone', (t) async {
       await appWith(home({'month.best_month_cents': null})).pump(t);
       expect(find.text('December to date'), findsNothing);
-      expect(find.text('ON YOUR WAY'), findsNothing);
+      expect(find.text('On your way'), findsNothing);
       expect(find.byKey(const ValueKey('milestone-bar-fill')), findsNothing);
       expect(find.text('S\$1,601.88'), findsOneWidget); // the stat
     });
@@ -502,7 +502,7 @@ void main() {
     testPhone('never earned: no milestone', (t) async {
       await appWith(home({'month.earned_cents': null})).pump(t);
       expect(find.text('December to date'), findsNothing);
-      expect(find.text('ON YOUR WAY'), findsNothing);
+      expect(find.text('On your way'), findsNothing);
     });
   });
 
@@ -546,7 +546,7 @@ void main() {
     testPhone("the card sits under the day's lessons", (t) async {
       await appWith(home()).pump(t);
       final lesson = t.getTopLeft(find.text('Marcus Tan'));
-      final students = t.getTopLeft(find.text('YOUR STUDENTS'));
+      final students = t.getTopLeft(find.text('Your students'));
       expect(students.dy, greaterThan(lesson.dy));
     });
 
@@ -571,7 +571,7 @@ void main() {
           ),
         }),
       ).pump(t);
-      expect(find.text('YOUR STUDENTS'), findsOneWidget);
+      expect(find.text('Your students'), findsOneWidget);
       expect(find.text("1 student hasn't booked in 30 days"), findsOneWidget);
       expect(find.text('Top by earnings in December'), findsNothing);
     });
@@ -592,13 +592,13 @@ void main() {
 
     testPhone('no card when the server sends none', (t) async {
       await appWith(home({'students': null})).pump(t);
-      expect(find.text('YOUR STUDENTS'), findsNothing);
+      expect(find.text('Your students'), findsNothing);
       expect(find.text('Month to date'), findsOneWidget);
     });
 
     testPhone('an answer without the card still loads', (t) async {
       await appWith(home()..remove('students')).pump(t);
-      expect(find.text('YOUR STUDENTS'), findsNothing);
+      expect(find.text('Your students'), findsNothing);
       expect(find.text('Month to date'), findsOneWidget);
     });
   });
@@ -616,7 +616,7 @@ void main() {
       // The 9 am lesson is still what is next.
       expect(
         find.ancestor(
-          of: find.text('NEXT'),
+          of: find.text('Next'),
           matching: find.byType(HcLessonCard),
         ),
         findsOneWidget,
@@ -632,7 +632,7 @@ void main() {
       ).pump(t);
       expect(
         find.ancestor(
-          of: find.text('NEXT'),
+          of: find.text('Next'),
           matching: find.byType(HcClassCard),
         ),
         findsOneWidget,
@@ -649,7 +649,7 @@ void main() {
       expect(find.text('1 class'), findsOneWidget);
       expect(find.text('Group class · 0 of 4 joined'), findsOneWidget);
       expect(find.byIcon(Symbols.hourglass_empty_rounded), findsOneWidget);
-      expect(find.text('NEXT'), findsNothing);
+      expect(find.text('Next'), findsNothing);
       expect(find.text('Free today'), findsNothing);
     });
 

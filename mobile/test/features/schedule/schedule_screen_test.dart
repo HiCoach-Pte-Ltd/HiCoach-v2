@@ -7,8 +7,8 @@ import 'schedule_support.dart';
 
 Finder semantic(String label) => find.bySemanticsLabel(label);
 
-/// Section titles are drawn in capitals.
-Finder title(String text) => find.text(text.toUpperCase());
+/// Section titles are drawn as written, in sentence case.
+Finder title(String text) => find.text(text);
 
 void main() {
   testPhone('week view groups lessons by week and marks the holiday', (

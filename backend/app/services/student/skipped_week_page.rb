@@ -1,0 +1,107 @@
+module Student
+  # The page where a student picks another time for a skipped week, hicoach.app/home/weeks/<id>
+  # (spec, "Picking another time for a skipped week", 9 Dec 2026): why the week has no lesson, the
+  # suggestions first (the nearest free times on the skipped day, then the same time on other days:
+  # Suggestions::OtherTimes), then every free time of the coach's as long as the weekly lesson, day
+  # by day for the next 4 weeks, not sooner than the coach's minimum notice. The student ticks one or
+  # more, up to the coach's limit (SkippedWeeks::Ask.limit), and the coach accepts one or declines.
+  # Every sentence is written here; the view shows it as given.
+  class SkippedWeekPage
+    Day = MovePage::Day
+    Slot = MovePage::Slot
+
+    def self.path(week) = "/home/weeks/#{week.id}"
+
+    # Why the week has no lesson, as the end of a sentence: "Daniel is away." / "Chloe is on holiday."
+    def self.reason(week, user)
+      coach = Copy.first_name(week.series.coach_profile.user.name)
+      learner = week.series.learner
+      case week.reason
+      when "holiday" then "#{coach} is away."
+      when "student_holiday" then learner.user_id == user.id ? "you're on holiday." : "#{Copy.first_name(learner.name)} is on holiday."
+      when "taken" then "#{coach}'s time was taken."
+      when "coach" then "#{coach} skipped this week."
+      else "the week was skipped."
+      end
+    end
+
+    # What the lesson's page says once the request is sent.
+    def self.sent_notice(lesson)
+      coach = Copy.first_name(lesson.coach_profile.user.name)
+      "#{coach} has your request. You'll be told when #{coach} answers."
+    end
+
+    attr_reader :week
+
+    def initialize(week, user, now:)
+      @week = week
+      @user = user
+      @now = now
+      @series = week.series
+      @coach = @series.coach_profile
+    end
+
+    def coach_first_name = Copy.first_name(@coach.user.name)
+    def path = self.class.path(@week)
+    def title = "Pick another time for #{Copy.day(@week.starts_at)}"
+
+    # "Chloe's weekly lesson with Daniel has no lesson on Sat 26 Dec at 11:00 am: Daniel is away."
+    def intro_lines
+      whose = @series.learner.user_id == @user.id ? "Your" : "#{Copy.first_name(@series.learner.name)}'s"
+      [ "#{whose} weekly lesson with #{coach_first_name} has no lesson on #{Copy.day(@week.starts_at)} at " \
+        "#{Copy.time(@week.starts_at)}: #{self.class.reason(@week, @user)}",
+        pick_line,
+        "The lesson costs #{Copy.money(price_cents)}, as the weekly lesson does. You can pick until #{Copy.day(@week.pick_by)}." ]
+    end
+
+    # One time only: the form shows round buttons instead of tick boxes.
+    def one_time? = limit == 1
+
+    # The suggested times, nearest first: at most 3 on the skipped day, then the same time on other days.
+    def suggestions
+      @suggestions ||= Suggestions::OtherTimes.new(@coach, starts_at: @week.starts_at, ends_at: @week.ends_at, dates: dates,
+                                                           now: @now, diary: diary).call
+                                              .select { _1.starts_at >= earliest }
+                                              .map { Slot.new(label: Copy.day_time(_1.starts_at), value: _1.starts_at.in_time_zone.iso8601, note: nil) }
+    end
+
+    def suggestions_label = "Suggested"
+
+    # Every day with a free time, earliest first.
+    def days
+      @days ||= dates.filter_map do |date|
+        slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: @series.duration_minutes, now: @now, diary: diary).call[:slots]
+        times = slots.select { _1[:state] == "free" }.map { Time.iso8601(_1[:starts_at]).in_time_zone }.select { _1 >= earliest }
+        next if times.empty?
+
+        Day.new(label: Copy.day(date), slots: times.map { Slot.new(label: Copy.time(_1), value: _1.iso8601, note: nil) })
+      end
+    end
+
+    def none_line
+      "#{coach_first_name} has no free times before #{Copy.day(dates.last + 1)}. Message #{coach_first_name} to find a time."
+    end
+
+    def chat_path = "/chat/#{@coach.slug}"
+    def note_label = "Note for #{coach_first_name} (optional)"
+    def note_max = SkippedWeeks::Ask::NOTE_MAX
+    def button = "Ask #{coach_first_name}"
+    def back_label = "Back to your lessons"
+
+    private
+
+    def limit = SkippedWeeks::Ask.limit(@coach)
+    def earliest = SkippedWeeks::Ask.earliest(@coach, @now)
+    def dates = @now.in_time_zone.to_date..SkippedWeeks::Ask.last_date(@now)
+    def diary = @diary ||= Coach::FreeSlots::Diary.new(@coach, from: dates.first, to: dates.last)
+
+    def price_cents = Lesson.price_cents_for(@series.rate_for(@week.starts_at), @series.duration_minutes)
+
+    def pick_line
+      if one_time? then "Pick a time that suits you. #{coach_first_name} accepts it, or declines."
+      elsif limit < SkippedWeeks::Ask::MAX_TIMES then "Pick up to #{limit} times that suit you. #{coach_first_name} accepts one of them, or declines."
+      else "Pick one or more times that suit you. #{coach_first_name} accepts one of them, or declines."
+      end
+    end
+  end
+end

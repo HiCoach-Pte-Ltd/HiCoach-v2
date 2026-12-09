@@ -9,7 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -268,7 +268,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
   List<Widget> _seriesPart(PricePreview p) {
     final c = context.colors;
     return [
-      const HcEyebrow('Your recurring classes'),
+      const HcSectionLabel('Your recurring classes'),
       const SizedBox(height: HiCoachShape.space8),
       HcRadioList(
         label: 'Which classes the new rate reaches',

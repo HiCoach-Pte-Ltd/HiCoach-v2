@@ -8,7 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -141,7 +141,7 @@ class PackagesScreen extends ConsumerWidget {
               ],
               if (value.links.isNotEmpty) ...[
                 const SizedBox(height: HiCoachShape.space24),
-                const HcEyebrow('Links sent'),
+                const HcSectionLabel('Links sent'),
                 const SizedBox(height: HiCoachShape.space8),
                 HcList(
                   children: [

@@ -28,6 +28,7 @@ module Copy
     # Answering a request that offers several times
     "pick_a_time" => "Pick one of the times offered.",
     "time_not_free" => "That time is no longer free. Pick another of the times offered.",
+    "week_not_open" => "Another time can't be picked for that week any more.",
     "invalid_scope" => "That isn't one of the ways to reschedule this lesson.",
     # invalid_date, for the reschedule picker's date
     "picker_date" => "Pick a date the picker shows.",
@@ -110,6 +111,10 @@ module Copy
     "bank_account_refused" => "Those bank details weren't accepted. Check the account number and the name on the account, then try again.",
     "payouts_off" => "Bank accounts can't be added here yet.",
     "bank_account_unavailable" => "Your bank account couldn't be saved just now. Try again in a minute.",
+    # Google Calendar (slice 9)
+    "calendar_off" => "Google Calendar can't be connected here yet.",
+    "calendar_not_connected" => "Connect your Google Calendar first.",
+    "calendar_pick" => "Pick calendars from your list.",
     "card_needed" => "Add a card before you confirm.",
     "book_own_page" => "This is your own booking page. Students book here.",
     "book_closed" => "This coach isn't taking bookings here yet.",

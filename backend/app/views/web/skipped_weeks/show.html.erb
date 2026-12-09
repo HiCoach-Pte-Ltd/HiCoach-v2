@@ -1,0 +1,50 @@
+<% content_for :title, "Pick another time · HiCoach" %>
+
+<p class="web-back"><a href="/home"><%= @page.back_label %></a></p>
+<section class="web-card">
+  <h1 class="web-title"><%= @page.title %></h1>
+  <% if flash[:error] %>
+    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+  <% end %>
+  <% @page.intro_lines.each do |line| %>
+    <p class="web-intro"><%= line %></p>
+  <% end %>
+  <% if @page.days.empty? %>
+    <p class="web-intro"><%= @page.none_line %></p>
+    <a class="web-button" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a>
+  <% else %>
+    <%= form_with url: @page.path, method: :post, class: "web-form" do %>
+      <% if @page.suggestions.any? %>
+        <fieldset class="web-day">
+          <legend><%= @page.suggestions_label %></legend>
+          <div class="web-slots">
+            <% @page.suggestions.each do |slot| %>
+              <label class="web-slot">
+                <input type="<%= @page.one_time? ? "radio" : "checkbox" %>" name="times[]" value="<%= slot.value %>">
+                <span><%= slot.label %></span>
+              </label>
+            <% end %>
+          </div>
+        </fieldset>
+      <% end %>
+      <% @page.days.each do |day| %>
+        <fieldset class="web-day">
+          <legend><%= day.label %></legend>
+          <div class="web-slots">
+            <% day.slots.each do |slot| %>
+              <label class="web-slot">
+                <input type="<%= @page.one_time? ? "radio" : "checkbox" %>" name="times[]" value="<%= slot.value %>">
+                <span><%= slot.label %></span>
+              </label>
+            <% end %>
+          </div>
+        </fieldset>
+      <% end %>
+      <label class="web-field">
+        <span class="web-label"><%= @page.note_label %></span>
+        <textarea name="note" rows="2" maxlength="<%= @page.note_max %>"></textarea>
+      </label>
+      <button type="submit" class="web-button"><%= @page.button %></button>
+    <% end %>
+  <% end %>
+</section>

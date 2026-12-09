@@ -4,8 +4,15 @@ import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart'
-    show AutofillHints, BackButton, FilledButton, TextField, TextInputType;
+    show
+        AutofillHints,
+        BackButton,
+        CustomPaint,
+        FilledButton,
+        TextField,
+        TextInputType;
 import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/features/auth/court_rally.dart';
 
 import '../../support/fake_api.dart';
 
@@ -55,6 +62,46 @@ void main() {
       expect(find.text(s), findsOneWidget, reason: s);
     }
   });
+
+  testOn(
+    TargetPlatform.iOS,
+    'the welcome ball plays its rally, rests, and leaves the screen as it was',
+    (t) async {
+      final app = TestApp(
+        reply: (_) => errorReply(401, 'unauthorized'),
+        welcomeMotion: true,
+      );
+      // Opening the app waits for the screen to settle. With a ball that
+      // looped for ever this never returned; now the rally ends by itself.
+      await app.pump(t);
+      CourtRallyPainter painter() => t
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((p) => p.painter)
+          .whereType<CourtRallyPainter>()
+          .single;
+
+      expect(painter().rally.isCompleted, isTrue);
+      expect(painter().rally.isAnimating, isFalse);
+      expect(rallyBallAt(painter().rally.value), rallyBallAt(1));
+      for (final s in [
+        'Your lessons.',
+        'Your business.',
+        'Full control.',
+        'Continue with Google',
+        'Continue with Apple',
+        'Sign in with email',
+      ]) {
+        expect(find.text(s), findsOneWidget, reason: s);
+      }
+
+      // Going to the email form and back leaves the ball at rest.
+      await _openEmail(t);
+      await t.tap(find.byType(BackButton));
+      await t.pumpAndSettle();
+      expect(painter().rally.isAnimating, isFalse);
+      expect(rallyBallAt(painter().rally.value), rallyBallAt(1));
+    },
+  );
 
   group('email', () {
     testOn(TargetPlatform.iOS, 'sign-in stores the token and opens Home', (

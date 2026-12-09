@@ -11,7 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
@@ -564,7 +564,7 @@ class _Proposal extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space8,
               children: [
-                HcEyebrow(switch ((byCoach, times == null)) {
+                HcSectionLabel(switch ((byCoach, times == null)) {
                   (true, true) => 'New time you asked for',
                   (false, true) => 'New time $student asked for',
                   (true, false) => 'Times you offered',
@@ -940,7 +940,7 @@ class _WhatChanged extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        const HcEyebrow('What changed'),
+        const HcSectionLabel('What changed'),
         HcList(
           children: [
             for (final line in lines)
@@ -996,7 +996,7 @@ class _Notes extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        const HcEyebrow('Notes'),
+        const HcSectionLabel('Notes'),
         HcList(children: rows),
       ],
     );

@@ -11,7 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../schedule/schedule_controller.dart';
@@ -396,7 +396,7 @@ class _ChangeReview extends StatelessWidget {
             style: HiCoachText.bodyStrong.copyWith(color: c.danger),
           ),
         if (change.backLine != null) ...[
-          const HcEyebrow('Back on'),
+          const HcSectionLabel('Back on'),
           Text(
             change.backLine!,
             style: HiCoachText.label.copyWith(color: c.ink),
@@ -413,14 +413,14 @@ class _ChangeReview extends StatelessWidget {
           ),
         ],
         if (change.stayingLine != null) ...[
-          const HcEyebrow('Stays cancelled'),
+          const HcSectionLabel('Stays cancelled'),
           Text(
             change.stayingLine!,
             style: HiCoachText.label.copyWith(color: c.ink),
           ),
         ],
         if (change.cancelled.isNotEmpty) ...[
-          const HcEyebrow('Cancelled by the new dates'),
+          const HcSectionLabel('Cancelled by the new dates'),
           HcList(
             children: [
               for (final l in change.cancelled)
@@ -433,7 +433,7 @@ class _ChangeReview extends StatelessWidget {
           ),
         ],
         if (change.classes.isNotEmpty) ...[
-          const HcEyebrow('Classes cancelled by the new dates'),
+          const HcSectionLabel('Classes cancelled by the new dates'),
           HcList(
             children: [
               for (final k in change.classes)
@@ -453,7 +453,7 @@ class _ChangeReview extends StatelessWidget {
             style: HiCoachText.label.copyWith(color: c.ink),
           ),
         if (change.students.isNotEmpty) ...[
-          const HcEyebrow('Told'),
+          const HcSectionLabel('Told'),
           HcList(
             children: [
               for (final s in change.students)
@@ -493,7 +493,7 @@ class _Lines extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: HiCoachShape.space8,
         children: [
-          const HcEyebrow('What happens'),
+          const HcSectionLabel('What happens'),
           for (final line in lines)
             Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
         ],

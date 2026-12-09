@@ -313,13 +313,13 @@ void main() {
       'Chloe (Lisa Moh)',
       "Sarah isn't charged. Nothing is taken from the card.",
       "1 h of credit goes back to Lisa's package.",
-      'Students who will be told'.toUpperCase(),
-      'Lessons to cancel · 2'.toUpperCase(),
+      'Students who will be told',
+      'Lessons to cancel · 2',
       'Lessons resume Thu 31 Dec.',
       'Lisa Moh, for Chloe',
       "Chloe's lessons resume Sat 2 Jan.",
       'They get your holiday dates and when their lessons resume.',
-      'What happens'.toUpperCase(),
+      'What happens',
       'No penalty: every lesson is more than 24 hours away.',
       "The lessons leave your Google Calendar and your students'.",
       'Your hours are blocked Thu 24 – Sun 27 Dec, so no one can book them.',
@@ -402,7 +402,7 @@ void main() {
     expect(cards, hasLength(3));
     expect(cards.last.onTap, isNull);
     // A skipped week is not a cancelled lesson: the count stays 2.
-    expect(find.text('Lessons to cancel · 2'.toUpperCase()), findsOneWidget);
+    expect(find.text('Lessons to cancel · 2'), findsOneWidget);
     expect(setButton(), findsOneWidget);
     await t.tap(find.text('Skipped. Nothing is charged.'));
     await t.pumpAndSettle();
@@ -419,8 +419,8 @@ void main() {
       ];
     await openReview(t, previewReply: (_) => jsonReply(200, body));
     expect(find.text('No lessons fall in these dates.'), findsOneWidget);
-    expect(find.text('Lessons to cancel · 0'.toUpperCase()), findsNothing);
-    expect(find.text('Students who will be told'.toUpperCase()), findsNothing);
+    expect(find.text('Lessons to cancel · 0'), findsNothing);
+    expect(find.text('Students who will be told'), findsNothing);
     expect(find.byType(HcLessonCard), findsNothing);
     expect(
       find.text(
@@ -450,7 +450,7 @@ void main() {
         },
       ];
     await openReview(t, previewReply: (_) => jsonReply(200, body));
-    expect(find.text('Classes to cancel · 1'.toUpperCase()), findsOneWidget);
+    expect(find.text('Classes to cancel · 1'), findsOneWidget);
     expect(find.byType(HcClassCard), findsOneWidget);
     expect(find.text("Beginners' clinic"), findsOneWidget);
     expect(find.text(outcome), findsOneWidget);

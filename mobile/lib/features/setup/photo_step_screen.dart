@@ -8,7 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/sharing/sharing.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import 'media_controller.dart';
 import 'photo_crop_screen.dart';
 import 'setup_scaffold.dart';
@@ -146,7 +146,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
               ),
             ]
           : [
-              const HcEyebrow('Photo'),
+              const HcSectionLabel('Photo'),
               const SizedBox(height: HiCoachShape.space8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,7 +189,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                 ],
               ),
               const SizedBox(height: HiCoachShape.space24),
-              const HcEyebrow('Showcase video'),
+              const HcSectionLabel('Showcase video'),
               const SizedBox(height: HiCoachShape.space8),
               Text(
                 'Show yourself coaching: up to 60 seconds and '

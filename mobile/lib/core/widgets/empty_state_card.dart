@@ -16,7 +16,7 @@ class HcEmptyStateCard extends StatelessWidget {
     required this.title,
     required this.text,
     this.icon,
-    this.eyebrow,
+    this.sectionLabel,
     this.actionLabel,
     this.onAction,
     this.row = false,
@@ -24,7 +24,9 @@ class HcEmptyStateCard extends StatelessWidget {
 
   final IconData? icon;
   final bool row;
-  final String? eyebrow;
+
+  /// The section's name ("Today"), when the card stands in for a section.
+  final String? sectionLabel;
   final String title;
   final String text;
   final String? actionLabel;
@@ -54,10 +56,10 @@ class HcEmptyStateCard extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (eyebrow != null) ...[
+        if (sectionLabel != null) ...[
           Text(
-            eyebrow!.toUpperCase(),
-            style: HiCoachText.eyebrow.copyWith(color: c.emerald800),
+            sectionLabel!,
+            style: HiCoachText.labelStrong.copyWith(color: c.emerald800),
           ),
           const SizedBox(height: HiCoachShape.space4),
         ],

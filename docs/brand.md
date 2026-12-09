@@ -50,16 +50,31 @@ screens that already exist are audited one area at a time, with only the finding
 Where this file asked for something the skill flags, Joshua decided (9 Dec 2026):
 
 - **Capital-letter labels are dropped.** The eyebrow style (12/16, weight 600, +0.08em,
-  uppercase: "NEXT LESSON", "BOOKED") is no longer used in the app or on the student pages, as it
-  already isn't on the website. A status or section label is written in sentence case ("Next
-  lesson", "Booked"). Recommended until the change is built: the `label` style at weight 600, in
-  Grey, or Emerald 700 when it says something is done. Until then the labels already built stay,
-  and no new one is added.
-- **Icons: another style is being looked at.** The guidelines ask for Lucide-style line icons;
-  the skill flags that set as a look many AI-made sites share. Joshua asked to see other styles
-  before anything changes (Open decision 30 in `docs/requirements.md`). Until he picks one, the
-  icons already built stay (the app uses Flutter's built-in Material icons today, not Lucide), and
-  a new icon is added only where it clearly means the thing beside it; otherwise no icon.
+  uppercase: "NEXT LESSON", "BOOKED") is gone from the app, the student pages, the admin panel and
+  the mock-ups, as it already was from the website; none is added again. A status or section
+  label is written in sentence case ("Next lesson", "Booked") in the `labelStrong` style: 14/20,
+  weight 600, no tracking. Joshua chose this on 9 Dec 2026, over keeping the 12px size and over
+  Ink for section names. Colour: Grey, or Emerald 700 when the label says something is done
+  ("Booked", "Bought"). A label on a coloured fill keeps that fill's text colour, as before: Ink
+  on Emerald 500 ("Next" on a lesson card), Emerald 800 on Emerald 50 (an empty-state card).
+  Admin table headings and the "Admin" tag follow the same rule.
+- **Icons are Material Symbols Rounded, not Lucide.** The guidelines asked for Lucide-style line
+  icons; the skill flags that set as a look many AI-made sites share. Joshua compared five styles
+  drawn on the coach Home and lesson screens (Material icons as built, Lucide, Phosphor, Fluent and
+  Material Symbols Rounded) and picked Material Symbols Rounded (9 Dec 2026; this closes Open
+  decision 30 in `docs/requirements.md`). Why: it is the only one that has all 77 icons the app
+  uses, tennis included, plus badminton, pickleball, swimming and golf for later sports; its
+  rounded ends suit the rounded cards and buttons; its names match the Material icons built today
+  one for one; and it is free to use (Apache 2.0). An icon still appears only where it clearly
+  means the thing beside it; otherwise no icon. The swap is built (9 Dec 2026): a new icon in the
+  coach app is a `Symbols.<name>_rounded` icon. Before it, Joshua picked (9 Dec 2026) which icons
+  go rather than being redrawn: the icon on the empty cards (No messages yet, All caught up,
+  Lessons you teach show here, No cancellations), the "i" before help lines, and the light bulb
+  before the package suggestion. Drawings that meant the same thing were merged into one: one
+  calendar for a date, one chat bubble, one "invite" person and one "confirmed" tick. The icons
+  that carry two meanings stay as they are (no-entry: declined, block, can't; clock: a time,
+  cancelled late; flag: report, last lesson of a package), because the words beside them say
+  which.
 - **The welcome ball rallies, then rests.** The tennis ball on the coach welcome screen plays its
   rally for about 5 seconds and then comes to rest, instead of looping for ever (this replaces the
   looping rally of 7 Dec 2026). It still holds still when motion is turned off.
@@ -159,8 +174,8 @@ App scale (proposed, logical px):
 | body | Plus Jakarta Sans | 16 / 24 | 400 | 0 | Paragraphs |
 | bodyStrong | Plus Jakarta Sans | 16 / 24 | 600 | 0 | Buttons, emphasis |
 | label | Plus Jakarta Sans | 14 / 20 | 500 | 0 | Form labels, list meta |
+| labelStrong | Plus Jakarta Sans | 14 / 20 | 600 | 0 | Section and status labels, in sentence case (replaced the uppercase eyebrow on 9 Dec 2026; see "Design rules") |
 | caption | Plus Jakarta Sans | 12 / 16 | 500 | +0.01em | Timestamps, helper text |
-| eyebrow | Plus Jakarta Sans | 12 / 16 | 600 | +0.08em, uppercase | Retired on 9 Dec 2026 (see "Design rules"); not for new screens |
 
 Support system text scaling; don't clamp text, let containers grow.
 
@@ -177,7 +192,7 @@ Support system text scaling; don't clamp text, let containers grow.
 | space (proposed) | 4, 8, 12, 16, 20, 24, 32, 40 | Padding and gaps; 20px screen margins |
 | tapTarget (proposed) | 44–48px minimum | Every tappable element |
 
-Icons: linear, 1.8px stroke, rounded caps and joins, 24px grid (Lucide at stroke 1.8). Never filled or cartoonish. The icon style is under review (see "Design rules", 9 Dec 2026).
+Icons: Material Symbols Rounded (Decided, Joshua, 9 Dec 2026; replaces "Lucide at stroke 1.8", see "Design rules"). Outlined, never filled (fill 0), grade 0, 24px optical size, rounded caps and joins. The line weight is set to look like a 1.8px line: Recommended weight 360, as on the comparison page, confirmed by the trial build before the swap. Never cartoonish. In Flutter: the `material_symbols_icons` package (`Symbols.*`, Apache 2.0); on the web: Google's Material Symbols Rounded font or its SVGs.
 Photography: real athletes mid-session, natural light, shallow depth, muted tones with emerald accents; no staged stock smiles.
 
 ## The app's look (Decided, 7 Dec 2026)
@@ -228,7 +243,9 @@ States for every interactive component: default, pressed (Emerald 600), disabled
 | Emerald 800 on Emerald 50 | 6.98:1 | Pass |
 | Grey on Paper | 5.31:1 | Pass |
 | White on Emerald 700 | 5.17:1 | Pass |
+| Grey on Paper 2 | 4.98:1 | Pass |
 | Emerald 700 on Paper | 4.92:1 | Pass |
+| Emerald 700 on Paper 2 | 4.61:1 | Pass |
 | White on Emerald 600 | 3.54:1 | Large text only |
 | Grey2 on white | 3.04:1 | Large text only |
 | White on Emerald 500 | 2.38:1 | Fail |

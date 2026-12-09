@@ -36,6 +36,18 @@ module Student
       @waiting_for_coach ||= request_items + reschedule_items(from_coach: false)
     end
 
+    # The skipped weeks of the weekly lessons that another time can be picked for (SkippedWeeks),
+    # earliest first: "No lesson: Daniel is away. Pick another time by Sat 23 Jan."
+    def skipped_weeks
+      @skipped_weeks ||= SkippedWeeks.for_user(@user, now: @now).map do |week|
+        series = week.series
+        Item.new(title: "Weekly lesson with #{coach_first_name(series.coach_profile)}#{for_line(series.learner)}",
+                 when_line: Copy.day_time(week.starts_at),
+                 detail: "No lesson: #{SkippedWeekPage.reason(week, @user).upcase_first} Pick another time by #{Copy.day(week.pick_by)}.",
+                 path: SkippedWeekPage.path(week))
+      end
+    end
+
     def coaches
       @coaches ||= coach_profiles.map do |coach|
         name = coach.user.name
@@ -46,7 +58,7 @@ module Student
 
     # Nothing booked, nothing waiting and no coach yet.
     def empty?
-      upcoming.empty? && waiting_for_you.empty? && waiting_for_coach.empty? && coaches.empty?
+      upcoming.empty? && waiting_for_you.empty? && waiting_for_coach.empty? && skipped_weeks.empty? && coaches.empty?
     end
 
     private
@@ -128,15 +140,28 @@ module Student
     # A weekly request is one line, not one for each of its weeks.
     def request_items
       waiting = lessons.where(status: "waiting_for_coach").where("starts_at > ?", @now).order(:starts_at)
-                       .includes(:recurring_series)
+                       .includes(:recurring_series, :booking_times)
       one_off, weekly = waiting.partition { _1.recurring_series&.status != "waiting_for_coach" }
       firsts = weekly.group_by(&:recurring_series_id).values.map(&:first)
       rows = (one_off + firsts).map do |lesson|
         series = lesson.recurring_series if weekly.include?(lesson)
-        [ lesson.starts_at, lesson_item(lesson, when_line: series_or_day(series, lesson.starts_at),
-                                                detail: "#{coach_first_name(lesson.coach_profile)} hasn't confirmed yet.") ]
+        [ lesson.starts_at, lesson_item(lesson, when_line: request_when(lesson, series), detail: request_detail(lesson)) ]
       end
       (rows + weekly_request_rows(except: weekly.map(&:recurring_series_id))).sort_by(&:first).map(&:last)
+    end
+
+    # "Mon 28 Dec, 9:00 am or 2 other times" for a request offering several.
+    def request_when(lesson, series)
+      others = lesson.times.size - 1
+      return series_or_day(series, lesson.starts_at) unless others.positive?
+
+      "#{Copy.day_time(lesson.starts_at)} or #{others} other #{'time'.pluralize(others)}"
+    end
+
+    # "Instead of Sat 26 Dec. Daniel hasn't confirmed yet." for another time for a skipped week.
+    def request_detail(lesson)
+      waiting = "#{coach_first_name(lesson.coach_profile)} hasn't confirmed yet."
+      lesson.make_up? ? "Instead of #{Copy.day(lesson.make_up_usual_starts_at)}. #{waiting}" : waiting
     end
 
     # A weekly request made on the coach's booking page has no lesson until the coach accepts, so

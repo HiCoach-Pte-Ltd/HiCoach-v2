@@ -351,13 +351,13 @@ void main() {
   testWidgets('the next lesson has a solid Emerald 500 time block', (t) async {
     await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}), next: true)));
     expect(blockOf(t), HiCoachColors.brand.emerald500);
-    expect(find.text('NEXT'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
   });
 
   testWidgets('a confirmed lesson has an Emerald 50 time block', (t) async {
     await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}))));
     expect(blockOf(t), HiCoachColors.brand.emerald50);
-    expect(find.text('NEXT'), findsNothing);
+    expect(find.text('Next'), findsNothing);
   });
 
   testWidgets('waiting or cancelled lessons have a Paper 2 time block', (

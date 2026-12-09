@@ -12,7 +12,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
-import '../../core/widgets/eyebrow.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -282,7 +282,7 @@ class _Review extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: HiCoachShape.space8,
               children: [
-                HcEyebrow(
+                HcSectionLabel(
                   n > 0
                       ? 'Lessons to cancel · $n'
                       : 'Weeks skipped · ${preview.lessons.length}',
@@ -295,7 +295,7 @@ class _Review extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: HiCoachShape.space8,
               children: [
-                HcEyebrow('Classes to cancel · ${preview.classes.length}'),
+                HcSectionLabel('Classes to cancel · ${preview.classes.length}'),
                 for (final row in preview.classes) ...[
                   HcClassCard(groupClass: row.card),
                   Padding(
@@ -313,7 +313,7 @@ class _Review extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: HiCoachShape.space8,
               children: [
-                const HcEyebrow('Students who will be told'),
+                const HcSectionLabel('Students who will be told'),
                 HcList(
                   children: [
                     for (final s in preview.students)
@@ -446,7 +446,7 @@ class _WhatHappens extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: HiCoachShape.space8,
         children: [
-          const HcEyebrow('What happens'),
+          const HcSectionLabel('What happens'),
           for (final line in lines)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
