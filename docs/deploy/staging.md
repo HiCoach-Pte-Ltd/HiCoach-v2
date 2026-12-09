@@ -263,6 +263,12 @@ backend starts with payments on.
 Add the variable only after the block has run. With the variable set and no keys stored, the test
 backend can't start.
 
+HiCoach only takes cards issued in Singapore, but every one of Airwallex's test cards is issued
+somewhere else. So the test site also takes test cards issued in the United States (the setting
+`AIRWALLEX_TEST_CARD_COUNTRIES` in `.github/workflows/staging.yml`). The live site never does. To
+see the refusal a student with an overseas card gets, add the test card `3569 5999 9909 7585`
+(issued in Thailand).
+
 To try it: open a lesson link as a student, choose **Add a card to confirm**, and use one of
 [Airwallex's test cards](https://www.airwallex.com/docs/payments/test-and-go-live/test-card-numbers):
 `4035 5010 0000 0008` is always accepted, and `4012 0003 0000 0088` asks for the bank's code first

@@ -30,19 +30,21 @@ module Payments
     def card_setup(customer_id)
       check!
       id = "int_test_#{@count += 1}"
-      @intents[id] = Intent.new(id: id, status: "REQUIRES_PAYMENT_METHOD", customer_id: customer_id, consent_id: nil, amount_cents: 0)
+      @intents[id] = Intent.new(id: id, status: "REQUIRES_PAYMENT_METHOD", customer_id: customer_id, consent_id: nil, amount_cents: 0,
+                                issuer_country: nil)
       CardSetup.new(intent_id: id, client_secret: "secret_#{id}")
     end
 
     # What Airwallex's card form does in the browser: the card passes its check and is saved.
+    # issuer_country: where the card was issued; Singapore unless the test says otherwise.
     def complete_setup(intent_id, brand: "visa", last4: "4242", expiry_month: 12, expiry_year: 2030,
-                       status: "VERIFIED", next_triggered_by: "merchant")
+                       status: "VERIFIED", next_triggered_by: "merchant", issuer_country: DOMESTIC)
       intent = @intents.fetch(intent_id)
       id = "cst_test_#{@count += 1}"
       @consents[id] = Consent.new(id: id, status: status, customer_id: intent.customer_id, next_triggered_by: next_triggered_by,
                                   payment_method_id: "mtd_test_#{@count}", brand: brand, last4: last4,
-                                  expiry_month: expiry_month, expiry_year: expiry_year)
-      @intents[intent_id] = intent.with(status: "SUCCEEDED", consent_id: id)
+                                  expiry_month: expiry_month, expiry_year: expiry_year, issuer_country: issuer_country)
+      @intents[intent_id] = intent.with(status: "SUCCEEDED", consent_id: id, issuer_country: issuer_country)
       id
     end
 
@@ -68,7 +70,8 @@ module Payments
 
     def consent_becomes(id, status, customer_id: "cus_test")
       @consents[id] = Consent.new(id: id, status: status, customer_id: customer_id, next_triggered_by: "merchant",
-                                  payment_method_id: nil, brand: "visa", last4: "4242", expiry_month: 12, expiry_year: 2030)
+                                  payment_method_id: nil, brand: "visa", last4: "4242", expiry_month: 12, expiry_year: 2030,
+                                  issuer_country: DOMESTIC)
     end
 
     # A dispute at Airwallex: opened by the student's bank, then moved on by it or by HiCoach.
@@ -86,7 +89,7 @@ module Payments
       check!
       id = "int_test_#{@count += 1}"
       @intents[id] = Intent.new(id: id, status: "REQUIRES_PAYMENT_METHOD", customer_id: customer_id, consent_id: nil,
-                                amount_cents: amount_cents)
+                                amount_cents: amount_cents, issuer_country: nil)
       id
     end
 
@@ -95,8 +98,11 @@ module Payments
       CardSetup.new(intent_id: id, client_secret: "secret_#{id}")
     end
 
-    # What Airwallex's form does in the browser once the student's bank approves: the amount is held.
-    def approve(intent_id) = intent_becomes(intent_id, "REQUIRES_CAPTURE")
+    # What Airwallex's form does in the browser once the student's bank approves: the amount is held,
+    # on a card issued in issuer_country (the form lets the student type any card).
+    def approve(intent_id, issuer_country: DOMESTIC)
+      @intents[intent_id] = @intents.fetch(intent_id).with(status: "REQUIRES_CAPTURE", issuer_country: issuer_country)
+    end
 
     def confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
       check!

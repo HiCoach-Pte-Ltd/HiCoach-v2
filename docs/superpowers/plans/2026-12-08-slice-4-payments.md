@@ -78,6 +78,10 @@ the plan review, 7 Dec 2026" (Money).
   bank account, kept with Airwallex. Built on 8 Dec 2026, ahead of B: the wallet's two amounts,
   withdrawing (`Coach::Wallet`, `Coach::Withdraw`) and the Wallet tab in the app. Still to come:
   the earning from each real charge (with B) and the bank account.
+- **Singapore cards only (9 Dec 2026, decided by Joshua):** a card is saved only if Airwallex says
+  it was issued in Singapore (`Payments.card_allowed?`, `Payments::SaveCard`), and a payment the
+  bank approves on any other card is let go at once (`Payments::Sync`). The test site also takes
+  American test cards (`AIRWALLEX_TEST_CARD_COUNTRIES`), since Airwallex has no Singapore test card.
 - **D, chargebacks:** Airwallex's dispute messages; the amount comes off the coach's wallet, which
   can go below zero and then pauses withdrawals; the evidence kept for each lesson. Built on 9 Dec
   2026 (`CardDispute`, `Payments::Chargeback`, `payment_dispute.*` in `Payments::Webhook`): the

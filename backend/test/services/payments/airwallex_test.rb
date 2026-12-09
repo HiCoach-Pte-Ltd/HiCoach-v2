@@ -68,22 +68,27 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     @replies.push(signed_in,
                   reply(200, id: "int_1", status: "SUCCEEDED", customer_id: "cus_1", payment_consent_id: "cst_1", amount: 0),
                   reply(200, id: "int_2", status: "SUCCEEDED", customer_id: "cus_1", amount: 80.5,
-                             latest_payment_attempt: { payment_consent_id: "cst_2" }),
+                             latest_payment_attempt: { payment_consent_id: "cst_2",
+                                                       payment_method: { card: { issuer_country_code: "us" } } }),
                   reply(200, id: "cst_1", status: "VERIFIED", customer_id: "cus_1", next_triggered_by: "merchant",
                              payment_method: { id: "mtd_1", type: "card",
-                                               card: { brand: "visa", last4: "4242", expiry_month: "12", expiry_year: "2030" } }))
+                                               card: { brand: "visa", last4: "4242", expiry_month: "12", expiry_year: "2030",
+                                                       issuer_country_code: "SG" } }))
     intent = @gateway.intent("int_1")
     assert_equal [ "SUCCEEDED", "cus_1", "cst_1", 0 ], [ intent.status, intent.customer_id, intent.consent_id, intent.amount_cents ]
     assert_equal "/api/v1/pa/payment_intents/int_1", @requests.last.path
 
     later = @gateway.intent("int_2")
     assert_equal [ "cst_2", 8050 ], [ later.consent_id, later.amount_cents ]
+    # Where the card was issued, when Airwallex says.
+    assert_equal [ nil, "US" ], [ intent.issuer_country, later.issuer_country ]
 
     consent = @gateway.consent("cst_1")
     assert_equal "/api/v1/pa/payment_consents/cst_1", @requests.last.path
     assert_equal [ "VERIFIED", "cus_1", "merchant", "mtd_1", "visa", "4242", 12, 2030 ],
                  [ consent.status, consent.customer_id, consent.next_triggered_by, consent.payment_method_id, consent.brand,
                    consent.last4, consent.expiry_month, consent.expiry_year ]
+    assert_equal "SG", consent.issuer_country
   end
 
   test "ending a card's permission" do

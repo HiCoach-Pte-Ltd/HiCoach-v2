@@ -478,6 +478,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
     t.datetime "replaced_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "issuer_country"
     t.index ["consent_id"], name: "index_payment_cards_on_consent_id", unique: true
     t.index ["user_id"], name: "index_payment_cards_on_active_user", unique: true, where: "((status)::text = 'active'::text)"
     t.index ["user_id"], name: "index_payment_cards_on_user_id"
