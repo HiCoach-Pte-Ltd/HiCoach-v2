@@ -17,6 +17,8 @@ module Credits
   #   gives the time not played, and a waiver gives what the coach chose: each is its own batch,
   #   lasting 52 weeks from the day it was added. Changing a waiver changes its batch, never below
   #   what lessons have already taken from it.
+  # - A lesson that was taught gives what the coach chose to give back (CreditRefund), as a batch
+  #   of its own that follows the amount in the same way.
   #
   # lessons.reserved_credit_minutes is kept equal to what the lesson's uses take. A lesson with a
   # number there and no uses had it written straight on (sample data and tests from before credit
@@ -54,6 +56,7 @@ module Credits
     # Read afresh: the lesson in hand may have been loaded before they were written.
     def cancellation = @cancellation ||= Cancellation.find_by(lesson_id: @lesson.id)
     def weather_report = @weather_report ||= WeatherReport.find_by(lesson_id: @lesson.id)
+    def credit_refund = @credit_refund ||= CreditRefund.find_by(lesson_id: @lesson.id)
     def uses = @uses ||= CreditUse.where(lesson_id: @lesson.id).includes(:credit_batch).to_a
 
     def use!(credit_use)
@@ -110,11 +113,13 @@ module Credits
     end
 
     # The credit the lesson's cancellation or weather report gives the payer: one batch for what the
-    # rules give, one for what the coach waived.
+    # rules give, one for what the coach waived. A lesson that was taught has one for what the coach
+    # gave back (CreditRefund).
     def give_back
       given = [ cancellation, weather_report ].compact
       grant("weather", given.sum(&:rules_credit_back_minutes), given.filter_map { _1.try(:cancelled_at) || _1.try(:reported_at) }.min)
       grant("waiver", given.sum { _1.waived_minutes.to_i }, given.filter_map(&:waived_at).min)
+      grant("refund", credit_refund&.waived_minutes.to_i, credit_refund&.waived_at)
     end
 
     def grant(source, minutes, added_at)

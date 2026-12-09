@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -274,6 +274,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
     t.index ["package_purchase_id"], name: "index_credit_batches_on_package_purchase_id"
     t.index ["payer_id"], name: "index_credit_batches_on_payer_id"
     t.index ["sport_id"], name: "index_credit_batches_on_sport_id"
+  end
+
+  create_table "credit_refunds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.integer "waived_minutes"
+    t.datetime "waived_at"
+    t.uuid "waived_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lesson_id"], name: "index_credit_refunds_on_lesson_id", unique: true
+    t.index ["waived_by_id"], name: "index_credit_refunds_on_waived_by_id"
   end
 
   create_table "credit_uses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -930,6 +941,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120200) do
   add_foreign_key "credit_batches", "package_purchases"
   add_foreign_key "credit_batches", "sports"
   add_foreign_key "credit_batches", "users", column: "payer_id"
+  add_foreign_key "credit_refunds", "lessons"
+  add_foreign_key "credit_refunds", "users", column: "waived_by_id"
   add_foreign_key "credit_uses", "credit_batches"
   add_foreign_key "credit_uses", "lessons"
   add_foreign_key "group_class_members", "group_class_series"

@@ -27,6 +27,7 @@ module Coach
         reschedule: reschedule,
         cancellation: cancellation,
         weather: weather,
+        refund: refund,
         cancel: cancel,
         link: link,
         edit: edit,
@@ -192,6 +193,24 @@ module Coach
         waiver: waiver(report) }
     end
 
+    # The credit the coach can give back, or gave back, for a lesson they taught (CreditRefund); nil
+    # for any other lesson, and once the 2 weeks are over with nothing given.
+    def refund
+      given = credit_refund
+      return unless given && (given.waived_minutes || given.waivable?(now: @now))
+
+      { waived_minutes: given.waived_minutes,
+        waived_at: (iso(given.waived_at) if given.waived_at),
+        waived_line: (LessonDetailLines.given_back(given.waived_at, given.waived_minutes, payer: @payment.payer_first_name) if given.waived_minutes),
+        waiver: waiver(given) }
+    end
+
+    def credit_refund
+      return @credit_refund if defined?(@credit_refund)
+
+      @credit_refund = CreditRefund.for(@lesson, now: @now)
+    end
+
     # What the cancel sheet offers while the lesson can be cancelled: the reasons for this lesson only
     # and, for a lesson of a running series, for this and all future lessons (in the sheet's order). A
     # lesson link the student has not accepted is withdrawn with no reason (withdraw: true).
@@ -219,8 +238,8 @@ module Coach
       LessonDetailLines.waived(waivable.waived_at, waivable.waived_minutes, payer: @payment.payer_first_name)
     end
 
-    # The amounts the coach can give back, in 5-minute steps, while the cancellation or the weather
-    # report (anything Waivable) is waivable.
+    # The amounts the coach can give back, in 5-minute steps, while the cancellation, the weather
+    # report or the taught lesson (anything Waivable) is waivable.
     def waiver(waivable)
       return unless waivable.waivable?(now: @now)
 
@@ -233,7 +252,7 @@ module Coach
         options: waivable.waiver_steps.map do |minutes|
           LessonDetailLines.waiver_option(minutes, payer: payer, current_minutes: waivable.waived_minutes,
                                           whole_late_cancellation: !weather && waivable.reason == "student" && minutes == @lesson.duration_minutes,
-                                          whole_weather: weather && minutes == max)
+                                          whole_weather: (weather || waivable.is_a?(CreditRefund)) && minutes == max)
         end }
     end
 
@@ -273,7 +292,8 @@ module Coach
         ("message" if status == "confirmed"),
         ("report_weather" if status == "confirmed" && @lesson.ends_at > @now && @lesson.weather_report.nil?),
         ("cancel" if cancellable?),
-        ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now)),
+        ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now) ||
+                    credit_refund&.waivable?(now: @now)),
         ("skip_week" if series&.dig(:skip_choices)&.any?)
       ].compact
     end

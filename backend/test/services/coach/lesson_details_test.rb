@@ -390,4 +390,46 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil d.dig(:weather, :waiver)
     assert_not_includes d[:actions], "waive"
   end
+
+  # ---- Credit given back for a lesson that was taught: Alex's on Sun 6 Dec ----
+
+  test "a lesson that was taught can be given back, from 5 min to the whole lesson" do
+    d = details(:alex_sun)
+    assert_equal [ "waive" ], d[:actions]
+    assert_equal [ nil, nil, nil ], d[:refund].values_at(:waived_minutes, :waived_at, :waived_line)
+    assert_equal [ 60, "of 1 h", nil ], d[:refund][:waiver].values_at(:max_minutes, :of_line, :current_minutes)
+    options = d.dig(:refund, :waiver, :options)
+    assert_equal (5..60).step(5).to_a, options.map { _1[:minutes] }
+    assert_equal({ minutes: 30, label: "30 min", button: "Give back 30 min",
+                   lines: [ "Alex gets 30 min of credit back with you.", "Your earnings for this lesson don't change." ] }, options[5])
+    assert_equal({ minutes: 60, label: "1 h", button: "Give back 1 h",
+                   lines: [ "Alex gets the whole lesson back as credit with you.", "Your earnings for this lesson don't change." ] }, options.last)
+  end
+
+  test "what was given back shows with its date, and can be changed until 2 weeks after the lesson" do
+    Waivers::Set.new(coach, lessons(:alex_sun), minutes: 30, now: now).call
+    d = details(lessons(:alex_sun).reload)
+    assert_equal [ 30, "2026-12-12T08:45:00+08:00", "Given back Sat 12 Dec: Alex gets 30 min of credit." ],
+                 d[:refund].values_at(:waived_minutes, :waived_at, :waived_line)
+    options = d.dig(:refund, :waiver, :options)
+    assert_equal [ 30, nil, "Change to 1 h" ], [ d.dig(:refund, :waiver, :current_minutes), options[5][:button], options.last[:button] ]
+    assert_equal [ "waive" ], d[:actions]
+
+    late = details(lessons(:alex_sun).reload, at: t("2026-12-20 09:01"))
+    assert_equal [ 30, nil ], late[:refund].values_at(:waived_minutes, :waiver)
+    assert_empty late[:actions]
+  end
+
+  test "no credit to give back on a lesson still to come, one long over, a free one or one weather stopped" do
+    assert_nil details(:marcus_today)[:refund]
+    old = details(:nov_7_ninety_minutes)
+    assert_nil old[:refund]
+    assert_empty old[:actions]
+    lessons(:priya_done).update!(rate_cents: 0)
+    assert_nil details(lessons(:priya_done).reload)[:refund]
+    report_weather
+    stopped = details(lessons(:marcus_today).reload, at: t("2026-12-12 10:30"))
+    assert_nil stopped[:refund]
+    assert stopped.dig(:weather, :waiver)
+  end
 end
