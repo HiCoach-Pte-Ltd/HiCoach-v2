@@ -89,5 +89,42 @@ module Waivers
       waive(:james_wong_cancelled, 40, now: now + 1.day)
       assert_equal now + 1.day, cancellations(:james_wong_late).reload.waived_at
     end
+
+    # ---- A lesson that was taught (CreditRefund): Alex's on Sun 6 Dec, Priya's on Tue 1 Dec ----
+
+    test "giving back 30 min of a lesson that was taught adds credit and tells the payer" do
+      given = waive(:alex_sun, 30)
+      assert_kind_of CreditRefund, given
+      assert_equal [ 30, now, users(:daniel) ], given.values_at(:waived_minutes, :waived_at, :waived_by)
+      batch = CreditBatch.find_by!(lesson: lessons(:alex_sun), source: "refund")
+      assert_equal [ users(:alex), 30, Credits.given_back_expires_on(now) ], batch.values_at(:payer, :minutes, :expires_on)
+      note = Notification.find_by!(kind: "lesson_credit_given")
+      assert_equal [ users(:alex), lessons(:alex_sun), 30, nil ], [ note.user, note.lesson, note.data["minutes"], note.data["previous_minutes"] ]
+    end
+
+    test "the amount given back for a taught lesson can be changed, and stays one batch of credit" do
+      [ 30, 60, 10 ].each { waive(:alex_sun, _1) }
+      assert_equal [ 10 ], CreditBatch.where(lesson: lessons(:alex_sun), source: "refund").pluck(:minutes)
+      assert_equal 1, CreditRefund.where(lesson: lessons(:alex_sun)).count
+      assert_equal [ nil, 30, 60 ], Notification.where(kind: "lesson_credit_given").order(:created_at).map { _1.data["previous_minutes"] }
+      [ 0, 7, 65 ].each { |m| assert_equal "invalid_amount", waive_error(:alex_sun, m) }
+    end
+
+    test "a taught lesson can be given back from its end until 2 weeks after it" do
+      assert_equal "not_waivable", waive_error(:marcus_today, 30, now: t("2026-12-12 09:59"))
+      # Past its end and not charged yet (or on a site with payments off): still "confirmed".
+      assert_equal 30, waive(:marcus_today, 30, now: t("2026-12-12 10:00")).waived_minutes
+      assert_equal 60, waive(:alex_sun, 60, now: t("2026-12-20 09:00")).waived_minutes
+      assert_equal "not_waivable", waive_error(:priya_done, 30, now: t("2026-12-15 19:01"))
+    end
+
+    test "a free lesson and one that was never paid for can't be given back" do
+      lessons(:alex_sun).update!(rate_cents: 0)
+      assert_equal "not_waivable", waive_error(:alex_sun, 30)
+      UnpaidCharge.create!(lesson: lessons(:priya_done), payer: users(:priya), amount_cents: 8_000, reason: "card_declined")
+      assert_equal "not_waivable", waive_error(:priya_done, 30)
+      UnpaidCharge.update_all(paid_at: now)
+      assert_equal 30, waive(:priya_done, 30).waived_minutes
+    end
   end
 end

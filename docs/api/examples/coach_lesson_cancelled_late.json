@@ -167,6 +167,7 @@
     }
   },
   "weather": null,
+  "refund": null,
   "cancel": null,
   "link": null,
   "edit": null,
