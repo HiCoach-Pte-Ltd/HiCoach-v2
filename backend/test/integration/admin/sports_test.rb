@@ -34,10 +34,13 @@ class AdminSportsTest < ActionDispatch::IntegrationTest
     CoachSport.create!(coach_profile: coach_profiles(:mei), sport: padel, hourly_rate_cents: 8000)
     lesson = lessons(:priya_next_sunday)
     lesson.update_columns(sport_id: paddle.id)
+    package = Package.create!(coach_profile: coach_profiles(:daniel), sport: paddle, hours: 10, price_cents: 75_000)
+    credit = give_credit(users(:priya), 120, sport: paddle)
 
     post "/admin/sports/#{paddle.id}/merge", params: { into_id: padel.id }
     assert_equal "Paddle is merged into Padel.", flash[:notice]
     assert_nil Sport.find_by(id: paddle.id)
+    assert_equal [ padel.id, padel.id ], [ package.reload.sport_id, credit.reload.sport_id ]
     assert_equal 9000, coach_profiles(:daniel).coach_sports.find_by!(sport: padel).hourly_rate_cents
     assert_equal padel.id, lesson.reload.sport_id
   end

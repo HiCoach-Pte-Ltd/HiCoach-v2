@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -13,10 +15,10 @@ import 'setup_controller.dart';
 import 'setup_models.dart';
 import 'setup_scaffold.dart';
 
-/// Step 4, the hourly rate for each sport (spec: until packages come, the
-/// step sets the rate only and says "Packages come soon"). A sport that
-/// already has a rate shows it; changing a rate later is Settings' price
-/// sheet, which asks whether it reaches the coach's recurring classes.
+/// Step 4, "Rate and packages": the hourly rate for each sport, and a row
+/// that opens the coach's packages. A sport that already has a rate shows
+/// it; changing a rate later is Settings' price sheet, which asks whether it
+/// reaches the coach's recurring classes.
 class RateStepScreen extends ConsumerStatefulWidget {
   const RateStepScreen({super.key});
 
@@ -96,7 +98,7 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
     return SetupStepScaffold(
       stepNumber: 4,
       title: 'Your rate',
-      line: 'What one hour of a private lesson costs. Packages come soon.',
+      line: 'What one hour of a private lesson costs.',
       action: sports == null || unrated.isEmpty
           ? null
           : FilledButton(
@@ -154,6 +156,20 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                 Text(
                   _error!,
                   style: HiCoachText.label.copyWith(color: c.danger),
+                ),
+              ],
+              if (sports.sports.isNotEmpty) ...[
+                const SizedBox(height: HiCoachShape.space24),
+                HcList(
+                  children: [
+                    HcListRow(
+                      key: const ValueKey('rate-packages'),
+                      icon: Icons.confirmation_number_outlined,
+                      title: 'Packages',
+                      sub: 'Sell hours in one go, if you like',
+                      onTap: () => context.push(Routes.settingsPackages),
+                    ),
+                  ],
                 ),
               ],
             ],

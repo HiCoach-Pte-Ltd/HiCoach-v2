@@ -40,6 +40,8 @@ module SampleWorld
   }.freeze
 
   HOURLY_RATE_CENTS = 8000
+  # The package Daniel offers: 10 hours of tennis for S$750, paid as each hour is used.
+  PACKAGE = { hours: 10, price_cents: 75_000 }.freeze
   WINDOW_HOURS = 24
   # Chloe's and Ravi Nair's series lessons are paid with credits (1 credit each); everyone else pays by card.
   CREDIT_SERIES = %i[chloe_saturdays ravi_mondays].freeze
@@ -154,6 +156,7 @@ module SampleWorld
                                     photo_url: "https://hicoach.app/images/coaches/daniel-reyes.jpg")
       @tennis = Sport.find_by("lower(name) = ?", "tennis") || Sport.create!(name: "Tennis")
       CoachSport.create!(coach_profile: @coach, sport: @tennis, hourly_rate_cents: HOURLY_RATE_CENTS)
+      Package.create!(coach_profile: @coach, sport: @tennis, **PACKAGE)
       WEEKLY_HOURS.each do |weekday, spans|
         spans.each do |from, to|
           WeeklyAvailability.create!(coach_profile: @coach, weekday: weekday, start_minute: from * 60, end_minute: to * 60)

@@ -1,0 +1,25 @@
+{
+  "packages": [
+    {
+      "id": "0b9d3c0e-6f0e-4d0b-9a55-6a1f4f1c2d10",
+      "sport_id": "5f2c8a4e-1b7d-4c3a-8e9f-2d6b7a1c0e45",
+      "sport": "Tennis",
+      "hours": 10,
+      "price_cents": 75000,
+      "expiry_weeks": 52,
+      "payout": "per_lesson",
+      "status": "active",
+      "title": "10 hours of tennis",
+      "price_line": "S$750 · S$75 an hour, S$5 less than your rate",
+      "terms_line": "Credit lasts 52 weeks · Paid per lesson",
+      "receive_line": "You receive S$723.50 after the S$26.50 fee: S$72.35 for each hour a student uses."
+    }
+  ],
+  "sports": [
+    { "sport_id": "5f2c8a4e-1b7d-4c3a-8e9f-2d6b7a1c0e45", "name": "Tennis", "hourly_rate_cents": 8000 }
+  ],
+  "hours_choices": [5, 10, 20],
+  "expiry_weeks": 52,
+  "upfront_allowed": false,
+  "upfront_line": "Paid upfront opens once HiCoach has verified you, or once a student has used every hour of a package."
+}

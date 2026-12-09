@@ -51,6 +51,9 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `media_missing` | Attaching a photo or video: the `key` isn't one this coach was given for that kind, or no file arrived at it |
 | 409 | `not_planned` | Calling off a price rise that has started or was already called off |
 | 409 | `sport_in_use` | Removing a sport with lessons still to come, or a series waiting or active: "You have Tennis lessons still to come. Cancel them, or let them finish, first." |
+| 409 | `sport_has_credit` | Removing a sport a student still has credit for that hasn't expired |
+| 409 | `package_upfront` | A package "Paid upfront" from a coach who isn't verified and has no package a student has used every hour of |
+| 409 | `package_limit` | Adding a package when the coach already has 20, on offer or paused |
 | 409 | `address_taken` | Changing the booking page address: another coach has it, or had it (old addresses keep forwarding and are never given to anyone else) |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks; the reschedule picker: `from` is not a `YYYY-MM-DD` date from today to 33 days ahead (the dates the picker offers; for a series change, also within 6 days of the lesson's usual date); a series change: `until_on` is missing or is not one of the series' next 26 dates (`series.until_choices`), a week in `weeks` is not one the change covers (a later week of the series up to `until_on`, not skipped or moved on its own) or its `choice` is not `skip` or `move`, or a week option's `date` is not a week the change covers; a holiday (and its preview): `starts_on` or `ends_on` is not a `YYYY-MM-DD` date, `ends_on` is before `starts_on`, or `starts_on` is before today |
@@ -84,6 +87,13 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `chat_blocked` | Sending a message or a card in a chat where either side has blocked the other |
 | 422 | `invalid_number` | Setting the WhatsApp number: not 8 digits, and not a `+` with a country code and 8 to 15 digits in all |
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
+| 422 | `package_sport` | A package: `sport_id` isn't one of the coach's sports (needed only when the coach teaches more than one) |
+| 422 | `package_hours` | A package: `hours` isn't a whole number from 2 to 100 |
+| 422 | `package_price` | A package: `price_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) for each of its hours |
+| 422 | `package_expiry` | A package: `expiry_weeks` isn't a whole number from 4 to 104 |
+| 422 | `package_payout` | A package: `payout` isn't `per_lesson` or `upfront` |
+| 422 | `package_status` | A package: `status` isn't `active` or `paused` |
+| 422 | `package_fixed` | Changing a saved package's sport or hours |
 | 422 | `link_rate` | A lesson link (and its check): `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000) |
 | 422 | `class_place` | A group class: `location_name` is empty |
 | 422 | `class_ends_on` | A weekly group class: `ends_on` is not a date, or is before the first class |
@@ -784,7 +794,19 @@ The weekly hours (design Setup-hours). `200`, example `docs/api/examples/coach_w
 
 ### GET /api/v1/coach/sports, POST /api/v1/coach/sports, PATCH /api/v1/coach/sports/:id, DELETE /api/v1/coach/sports/:id
 
-The sports the coach teaches (spec, "Multiple sports"). `200`, example `docs/api/examples/coach_sports.json`: `sports`, in the order added, each `{id (the coach's sport), sport_id, name, hourly_rate_cents, rate_label}` (`null` rate while it waits for the Rate step), and `choices`, HiCoach's other sports. POST `{"sport_id": "..."}` adds one from the list, or `{"name": "pickleball"}` one typed in: an existing sport of that name, whatever its case, or a new one that joins the list for every coach at once ("Pickleball"); `201`, already taught changes nothing (`422 sport_unknown`, `422 sport_name`). PATCH sets a new rate (below). DELETE stops teaching it (`409 sport_in_use`). Each answers the same shape; an id that isn't one of the coach's sports is `404 not_found`.
+The sports the coach teaches (spec, "Multiple sports"). `200`, example `docs/api/examples/coach_sports.json`: `sports`, in the order added, each `{id (the coach's sport), sport_id, name, hourly_rate_cents, rate_label}` (`null` rate while it waits for the Rate step), and `choices`, HiCoach's other sports. POST `{"sport_id": "..."}` adds one from the list, or `{"name": "pickleball"}` one typed in: an existing sport of that name, whatever its case, or a new one that joins the list for every coach at once ("Pickleball"); `201`, already taught changes nothing (`422 sport_unknown`, `422 sport_name`). PATCH sets a new rate (below). DELETE stops teaching it and deletes its packages (`409 sport_in_use`, `409 sport_has_credit`). Each answers the same shape; an id that isn't one of the coach's sports is `404 not_found`.
+
+### Packages: GET /api/v1/coach/packages, GET /api/v1/coach/packages/preview, POST /api/v1/coach/packages, PATCH /api/v1/coach/packages/:id, DELETE /api/v1/coach/packages/:id
+
+The packages the coach offers (spec, "Lesson packages" and "The packages a coach offers"): hours of one sport for one price. Nobody can buy one yet.
+
+- GET: `200`, example `docs/api/examples/coach_packages.json`. `packages`, by sport then hours, each `{id, sport_id, sport, hours, price_cents, expiry_weeks, payout ("per_lesson" or "upfront"), status ("active" or "paused"), title, price_line, terms_line, receive_line}`: the four lines are ready to show. `sports`: the coach's sports to pick from, each `{sport_id, name, hourly_rate_cents}`. `hours_choices`: the sizes to offer first; any whole number from 2 to 100 is allowed. `expiry_weeks`: the weeks to start the form with, 52. `upfront_allowed`, and `upfront_line` saying why not (`null` when allowed).
+- GET preview `?sport_id=...&hours=10&price_cents=75000&expiry_weeks=52&payout=per_lesson` (a new package; `sport_id` can be left out by a coach with one sport), or `?id=...&price_cents=70000` (one of the coach's packages with changes): `200`, example `docs/api/examples/coach_package_preview.json`, `{title, price_line, terms_line, receive_line}`. Nothing is saved. The same refusals as POST and PATCH.
+- POST `{"sport_id": "...", "hours": 10, "price_cents": 75000, "expiry_weeks": 52, "payout": "per_lesson"}` (only `hours` and `price_cents` are needed for a coach with one sport): `201`, the list as GET. `422 package_sport`, `422 package_hours`, `422 package_price`, `422 package_expiry`, `422 package_payout`, `409 package_upfront`, `409 package_limit`.
+- PATCH `{"price_cents": 70000, "expiry_weeks": 40, "payout": "upfront", "status": "paused"}`, each optional: `200`, the list as GET. `status` is `"active"` or `"paused"` (`422 package_status`). A different `sport_id` or `hours` is `422 package_fixed`. A change reaches later purchases only.
+- DELETE: `200`, the list as GET, without it. Credit already bought stays.
+
+An id that isn't one of the coach's packages, or is one they deleted, is `404 not_found`.
 
 ### New rates and price rises: GET /api/v1/coach/sports/:id/price_change, PATCH /api/v1/coach/sports/:id, GET /api/v1/coach/price_changes, DELETE /api/v1/coach/price_changes/:id
 

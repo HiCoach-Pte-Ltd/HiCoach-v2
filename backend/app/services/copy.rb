@@ -136,11 +136,35 @@ module Copy
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "price_applies_to" => "Pick who the new price is for.",
     "price_series" => "Pick the recurring classes the new price is for.",
-    "not_planned" => "That rise has already started or been called off."
+    "not_planned" => "That rise has already started or been called off.",
+    # Packages (slice 5)
+    "package_sport" => "Pick one of the sports you teach.",
+    "package_hours" => "A package is 2 to 100 hours.",
+    "package_expiry" => "Credit can last from 4 to 104 weeks.",
+    "package_payout" => "Pick Paid per lesson or Paid upfront.",
+    "package_status" => "A package is on offer or paused.",
+    "package_fixed" => "A package keeps its sport and its hours. Add another package instead.",
+    "package_upfront" => "Paid upfront opens once HiCoach has verified you, or once a student has used every hour of a package.",
+    "package_limit" => "You have 20 packages. Delete one before adding another."
   }.freeze
 
   def self.refusal(code)
     REFUSALS.fetch(code)
+  end
+
+  # A package's price is at least the minimum charge and at most S$1,000 for each of its hours (package_price).
+  def self.package_price(max_cents)
+    "Set a price from #{money(Fees::MINIMUM_CHARGE_CENTS)} to #{money(max_cents)}."
+  end
+
+  # "10 hours of tennis".
+  def self.package_title(hours, sport_name)
+    "#{hours} hours of #{sport_name.downcase}"
+  end
+
+  # A sport students still hold credit for can't be removed (sport_has_credit).
+  def self.sport_has_credit(sport_name)
+    "Students still have #{sport_name.downcase} credit with you. You can stop teaching it once that credit is used or has expired."
   end
 
   # A sport with lessons still to come can't be removed (sport_in_use).

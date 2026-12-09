@@ -8,7 +8,7 @@
     { "key": "account", "title": "Account", "line": "Signed in with Google", "done": true },
     { "key": "sport", "title": "Sport", "line": "Tennis", "done": true },
     { "key": "photo_video", "title": "Photo and showcase video", "line": "What students see first", "done": false },
-    { "key": "rate", "title": "Rate and packages", "line": "Packages come soon", "done": false },
+    { "key": "rate", "title": "Rate and packages", "line": "What a lesson costs, and packages if you sell them", "done": false },
     { "key": "hours", "title": "Weekly hours", "line": "When students can book you", "done": false },
     { "key": "invite", "title": "Invite your students", "line": "Share your booking page", "done": false }
   ]
