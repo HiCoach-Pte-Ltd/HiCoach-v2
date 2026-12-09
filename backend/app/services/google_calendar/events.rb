@@ -23,14 +23,15 @@ module GoogleCalendar
       def group_class? = key.first == "GroupClass"
     end
 
-    # After a lesson or class is saved: the coach's calendar is brought up to date, when they have
-    # one HiCoach can write to.
-    def self.changed(coach_profile_id)
-      return unless coach_profile_id && GoogleCalendar.on?
+    # After a lesson or class is saved: the coach's calendar, and those of the students who pay for
+    # it (student_ids: users), are brought up to date, for each who has one HiCoach can write to.
+    def self.changed(coach_profile_id, student_ids = [])
+      return unless GoogleCalendar.on?
 
-      user_id = CoachProfile.where(id: coach_profile_id).pick(:user_id)
-      connection_id = user_id && CalendarConnection.readable.where(user_id: user_id).pick(:id)
-      CalendarEventsJob.perform_later(connection_id) if connection_id
+      user_ids = [ coach_profile_id && CoachProfile.where(id: coach_profile_id).pick(:user_id), *student_ids ].compact.uniq
+      return if user_ids.empty?
+
+      CalendarConnection.readable.where(user_id: user_ids).pluck(:id).each { CalendarEventsJob.perform_later(_1) }
     end
 
     # One confirmed lesson as its event, for the calendar file a coach without a connected Google

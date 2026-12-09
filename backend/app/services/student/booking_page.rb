@@ -5,8 +5,12 @@ module Student
   # one. Every sentence is written here; the view shows it as given.
   class BookingPage
     Day = Data.define(:label, :slots)
-    # value: what the form sends (ISO 8601).
-    Slot = Data.define(:label, :value)
+    # value: what the form sends (ISO 8601). busy: the hour clashes with the signed-in student's own
+    # Google Calendar; it can still be picked (Joshua, 10 Dec 2026).
+    Slot = Data.define(:label, :value, :busy) do
+      def initialize(label:, value:, busy: false) = super
+    end
+    BUSY_WORDS = "Busy for you".freeze
 
     attr_reader :coach
 
@@ -74,10 +78,24 @@ module Student
         (today..last).filter_map do |date|
           slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: 60, now: @now, diary: diary).call[:slots]
           free = slots.select { _1[:state] == "free" }.map { Time.iso8601(_1[:starts_at]) }.select { _1 >= earliest }
-          Day.new(label: Copy.day(date), slots: free.map { Slot.new(label: Copy.time(_1), value: _1.in_time_zone.iso8601) }) if free.any?
+          next if free.empty?
+
+          Day.new(label: Copy.day(date), slots: free.map { Slot.new(label: Copy.time(_1), value: _1.in_time_zone.iso8601, busy: busy_for_me?(_1)) })
         end
       end
     end
+
+    # Whether the student has connected Google Calendar: the page then says what "Busy for you" means.
+    def my_calendar? = @user.present? && @user.calendar_connections.readable.exists?
+
+    def busy_line = "#{BUSY_WORDS}: your Google Calendar has something then. You can still book it."
+
+    # The student's own busy times (their Google Calendar), over the weeks the page shows.
+    def busy_for_me?(starts_at)
+      @my_busy ||= my_calendar? ? @user.calendar_busy_blocks.where("ends_at > ?", @now).to_a : []
+      @my_busy.any? { _1.starts_at < starts_at + 1.hour && _1.ends_at > starts_at }
+    end
+    private :busy_for_me?
 
     def none_line
       "#{coach_first_name} has no free times before #{Copy.day(Requests::Book.last_date(@now) + 1)}. Message #{coach_first_name} to find a time."

@@ -1,0 +1,89 @@
+require "test_helper"
+
+# A student's own Google Calendar in a browser (Joshua, 10 Dec 2026): connecting it at
+# hicoach.app/account/calendar or after a first booking, and "Busy for you" on the booking page.
+# Sat 12 Dec 2026, 8:45 am: Daniel teaches tennis at S$80 an hour; his Sun 13 Dec 9:00 am is free.
+class WebCalendarPagesTest < ActionDispatch::IntegrationTest
+  PATH = "/account/calendar".freeze
+  BOOKING = "/daniel-reyes".freeze
+
+  setup { CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000) }
+
+  def at_sample_time(&) = travel_to(t("2026-12-12 08:45"), &)
+  def lisa = users(:lisa)
+
+  def tom
+    @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse", whatsapp_number: "+6591239876")
+  end
+
+  def sign_in_as(user, return_to: PATH)
+    post "/auth/password", params: { email: user.email, password: "correct-horse", return_to: return_to }
+    assert_redirected_to return_to
+  end
+
+  test "signed out, the page asks to sign in, and nothing can be connected" do
+    get PATH
+    assert_includes response.body, "Sign in to add your lessons to your Google Calendar."
+    post "#{PATH}/connect"
+    assert_redirected_to PATH
+  end
+
+  test "the home links to it; connecting goes to Google and comes back to the page" do
+    with_google_calendar do
+      sign_in_as(tom)
+      get "/home"
+      assert_includes response.body, %(href="#{PATH}")
+
+      get PATH
+      assert_includes response.body, "Connect Google Calendar"
+      post "#{PATH}/connect"
+      assert_match %r{\Ahttps://accounts\.google\.example/auth\?}, response.location
+      state = Rack::Utils.parse_query(URI(response.location).query).fetch("state")
+
+      get "/calendar/google/return", params: { code: "the-code", state: state }
+      assert_redirected_to "#{PATH}?calendar=connected"
+      follow_redirect!
+      assert_includes response.body, "Google Calendar connected. Your lessons appear in it within a minute."
+      assert_includes response.body, "Connected to daniel.reyes@gmail.example."
+      assert tom.calendar_connections.readable.exists?
+
+      get "/calendar/google/return", params: { error: "access_denied", state: state }
+      assert_redirected_to "#{PATH}?calendar=cancelled"
+    end
+  end
+
+  test "disconnecting" do
+    sign_in_as(lisa)
+    get PATH
+    assert_includes response.body, "Connected to lisa.moh@gmail.example."
+    post "#{PATH}/disconnect"
+    assert_redirected_to PATH
+    assert_empty lisa.calendar_connections.reload
+  end
+
+  test "the booking page marks the times the student is busy, and they can still be booked" do
+    calendar_connections(:lisa).update!(access_token: "acc", refresh_token: "ref", token_expires_at: t("2027-12-31 00:00"))
+    CalendarBusyBlock.create!(user: lisa, starts_at: t("2026-12-13 09:15"), ends_at: t("2026-12-13 09:45"))
+    at_sample_time do
+      sign_in_as(lisa, return_to: BOOKING)
+      get BOOKING
+      assert_includes response.body, "Busy for you: your Google Calendar has something then. You can still book it."
+      assert_equal 1, response.body.scan("web-slot web-slot-busy").size
+    end
+  end
+
+  test "after a first booking, connecting is offered; not after a later one" do
+    with_google_calendar do
+      at_sample_time do
+        sign_in_as(tom, return_to: BOOKING)
+        post "#{BOOKING}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        follow_redirect!
+        assert_includes response.body, "Add your lessons to Google Calendar"
+
+        post "#{BOOKING}/book", params: { times: [ "2026-12-13T07:00:00+08:00" ] }
+        follow_redirect!
+        assert_not_includes response.body, "Add your lessons to Google Calendar"
+      end
+    end
+  end
+end

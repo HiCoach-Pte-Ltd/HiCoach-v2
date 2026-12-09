@@ -1,11 +1,17 @@
 module GoogleCalendar
   # Brings the coach's "HiCoach" calendar at Google in line with their lessons and classes (Events),
-  # making the calendar first when there is none (shown in Google Calendar straight away).
+  # making the calendar first when there is none (shown in Google Calendar straight away). A
+  # student's (or parent's) holds the lessons and classes they pay for (StudentEvents); one person who
+  # both coaches and pays for lessons has both in the one calendar.
   #
   # The lesson is what counts, never the event (decided 9 Dec 2026): an event the coach deleted or
   # changed in Google Calendar is put back as the lesson says, and the coach is told in the app
   # (calendar_event_restored). An event HiCoach wrote is told from one the coach changed by
   # CalendarEvent#written. Cancelled lessons and classes lose their event; past ones keep theirs.
+  #
+  # A student's own calendar is theirs (Joshua, 10 Dec 2026): an event they deleted stays deleted
+  # (its row is kept, marked DELETED, so it isn't written again), and one they changed is left as
+  # they made it until the lesson itself changes.
   class WriteLessons
     NAME = "HiCoach".freeze
     # How HiCoach knows its own calendar again when a coach connects the same account again.
@@ -17,9 +23,9 @@ module GoogleCalendar
       @client = GoogleCalendar.client
     end
 
-    def call
-      return unless @connection.user.coach_profile
+    DELETED = { "deleted" => true }.freeze
 
+    def call
       @token = Access.new(@connection, now: @now).token
       write
     rescue CalendarGone
@@ -34,10 +40,15 @@ module GoogleCalendar
 
     def write
       calendar_id = hicoach_calendar
-      drafts = Events.new(@connection.user.coach_profile, from: @now, to: @now + WEEKS_AHEAD.weeks).call
+      user = @connection.user
+      to = @now + WEEKS_AHEAD.weeks
+      coaching = user.coach_profile ? Events.new(user.coach_profile, from: @now, to: to).call : {}
+      drafts = StudentEvents.new(user, from: @now, to: to).call.merge(coaching)
       rows = @connection.calendar_events.to_a.index_by(&:key)
       found = rows.empty? ? {} : @client.events(@token, calendar_id, from: @now - 1.day, to: @now + (WEEKS_AHEAD + 1).weeks).index_by(&:id)
-      drafts.each_value { put(calendar_id, _1, rows[_1.key], found) }
+      drafts.each_value do |draft|
+        coaching.key?(draft.key) ? put(calendar_id, draft, rows[draft.key], found) : put_student(calendar_id, draft, rows[draft.key], found)
+      end
       (rows.keys - drafts.keys).each { take_away(calendar_id, rows[_1]) }
     end
 
@@ -68,12 +79,27 @@ module GoogleCalendar
       end
     end
 
+    # A lesson in a student's calendar: written, and rewritten when the lesson changes, but never put
+    # back once they deleted it.
+    def put_student(calendar_id, draft, row, found)
+      return put(calendar_id, draft, row, found) unless row
+      return if row.written == DELETED
+
+      event = found[row.google_event_id] || @client.event(@token, calendar_id, row.google_event_id)
+      if event.nil? || event.status == "cancelled"
+        row.update!(written: DELETED)
+      elsif row.written != draft.written
+        @client.update_event(@token, calendar_id, row.google_event_id, draft)
+        row.update!(written: draft.written)
+      end
+    end
+
     # A lesson or class no longer in the calendar's weeks: one that is over keeps its event; one that
     # was cancelled (or moved beyond them) loses it.
     def take_away(calendar_id, row)
       record = row.record_type.constantize.find_by(id: row.record_id)
       over = record && record.ends_at <= @now && !%w[cancelled declined taken].include?(record.status)
-      @client.delete_event(@token, calendar_id, row.google_event_id) unless over
+      @client.delete_event(@token, calendar_id, row.google_event_id) unless over || row.written == DELETED
       row.destroy!
     end
 

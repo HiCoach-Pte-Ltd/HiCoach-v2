@@ -1,0 +1,59 @@
+module Student
+  # "Google Calendar", hicoach.app/account/calendar (Joshua, 10 Dec 2026): a student or parent
+  # connects their Google Calendar. Their lessons then go into a calendar called HiCoach there
+  # (GoogleCalendar::StudentEvents), and the booking page marks the times they're busy. Connecting is
+  # optional; it is offered once more after their first booking (OFFER). Every sentence is here.
+  class CalendarPage
+    PATH = "/account/calendar".freeze
+    CONNECT_PATH = "#{PATH}/connect".freeze
+    DISCONNECT_PATH = "#{PATH}/disconnect".freeze
+    APPLE_SYNC = "https://calendar.google.com/calendar/syncselect".freeze
+
+    # What happened on Google's page, as Google sends the student back (?calendar=).
+    RESULTS = {
+      "connected" => "Google Calendar connected. Your lessons appear in it within a minute.",
+      "cancelled" => "Nothing was connected. You can connect any time.",
+      "not_allowed" => "HiCoach needs every box ticked on Google's page. Connect again and leave them all ticked.",
+      "expired" => "That took too long. Connect again.",
+      "unavailable" => "Google didn't answer just now. Try again in a minute."
+    }.freeze
+
+    # The card on the lesson page (or home) after a student's first booking.
+    OFFER_TITLE = "Add your lessons to Google Calendar".freeze
+    OFFER_LINE = "Your lessons go into a calendar called HiCoach, and the booking page shows when you're busy.".freeze
+
+    def self.on? = GoogleCalendar.on?
+
+    # Whether to offer connecting after this booking: the student's first, while they have none connected.
+    def self.offer?(user, made)
+      return false unless on? && user.calendar_connections.none?
+
+      ids = made.map(&:id)
+      Lesson.where(payer: user).where.not(id: ids).none? && RecurringSeries.where(payer: user).where.not(id: ids).none?
+    end
+
+    def self.result_line(result) = RESULTS[result.to_s]
+
+    def initialize(user)
+      @user = user
+      @connection = user.calendar_connections.order(:created_at).last
+    end
+
+    def on? = self.class.on?
+    def connected? = @connection.present? && !@connection.access_lost?
+    def access_lost? = @connection&.access_lost? || false
+    def account = @connection&.google_account
+
+    def intro
+      "Your lessons go into a calendar called HiCoach in your Google Calendar, and your coach's booking page " \
+        "shows the times you're busy. HiCoach sees only when you're busy, never what your events are."
+    end
+
+    def off_line = "Connecting Google Calendar isn't available yet."
+    def connected_line = "Connected to #{account}."
+    def lost_line = "Google stopped HiCoach's access to your calendar. Connect again to keep your lessons in it."
+    def keep_line = "Deleting a lesson in Google Calendar doesn't cancel it, and HiCoach won't put it back. Move or cancel lessons here in HiCoach."
+    def apple_line = "Using Apple's Calendar app on an iPhone? Switch the HiCoach calendar on once, on Google's page."
+    def disconnect_line = "Disconnecting takes your coming lessons out of Google Calendar."
+  end
+end

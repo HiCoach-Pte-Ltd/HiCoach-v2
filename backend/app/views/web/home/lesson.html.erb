@@ -104,3 +104,5 @@
     <p class="web-hint"><%= @page.no_moves_line %></p>
   <% end %>
 </section>
+
+<% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
