@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -12,16 +13,21 @@ import 'pressable.dart';
 /// semibold words when chosen (never colour alone), Emerald 50 while pressed,
 /// Grey words on Paper 2 when disabled ([onTap] null). At least 48 high. Put
 /// the rows in an [HcRadioList].
+///
+/// [multiple]: one of a list where several can be chosen. The ring becomes a
+/// rounded square, filled Emerald 700 with a white tick when chosen.
 class HcRadioRow extends StatelessWidget {
   const HcRadioRow({
     super.key,
     required this.label,
     required this.selected,
     required this.onTap,
+    this.multiple = false,
   });
 
   final String label;
   final bool selected;
+  final bool multiple;
 
   /// Null makes the row disabled.
   final VoidCallback? onTap;
@@ -35,7 +41,7 @@ class HcRadioRow extends StatelessWidget {
       builder: (context, pressed) => Semantics(
         container: true,
         button: true,
-        inMutuallyExclusiveGroup: true,
+        inMutuallyExclusiveGroup: !multiple,
         checked: selected,
         enabled: !disabled,
         excludeSemantics: true,
@@ -51,28 +57,46 @@ class HcRadioRow extends StatelessWidget {
           child: Row(
             spacing: HiCoachShape.space12,
             children: [
-              Container(
-                width: 22,
-                height: 22,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? c.emerald700 : c.grey2,
-                    width: 2,
+              if (multiple)
+                Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    color: selected ? c.emerald700 : null,
+                    border: Border.all(
+                      color: selected ? c.emerald700 : c.grey2,
+                      width: 2,
+                    ),
                   ),
+                  child: selected
+                      ? Icon(Symbols.check_rounded, size: 16, color: c.paper)
+                      : null,
+                )
+              else
+                Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected ? c.emerald700 : c.grey2,
+                      width: 2,
+                    ),
+                  ),
+                  child: selected
+                      ? Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: c.emerald700,
+                          ),
+                        )
+                      : null,
                 ),
-                child: selected
-                    ? Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: c.emerald700,
-                        ),
-                      )
-                    : null,
-              ),
               Expanded(
                 child: Text(
                   label,
