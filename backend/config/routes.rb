@@ -177,6 +177,9 @@ Rails.application.routes.draw do
         end
       end
       resources :students, only: %i[index show]
+      resources :credit_batches, only: [] do
+        resource :extension, only: :create, controller: "credit_extensions"
+      end
       resources :lessons, only: [] do
         resource :change, only: %i[new create], controller: "lesson_changes"
       end
