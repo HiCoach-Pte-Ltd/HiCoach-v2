@@ -14,6 +14,13 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal({ id: learners(:chloe).id, name: "Chloe" }, d[:learner])
   end
 
+  test "Add to calendar: a link to the lesson's calendar file while HiCoach doesn't keep the coach's Google Calendar" do
+    url = details(:marcus_today)[:calendar_file_url]
+    assert url.start_with?(WebAddress.url("calendar/lesson?t="))
+    assert_equal lessons(:marcus_today), LessonCalendarFile.lesson_for(Rack::Utils.parse_query(URI(url).query)["t"])
+    assert_nil details(:marcus_today, at: t("2026-12-12 10:30"))[:calendar_file_url]
+  end
+
   test "the payment says what the payer can still book with" do
     CreditBatch.create!(payer: users(:lisa), coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 150,
                         added_at: t("2026-12-01 10:00"), expires_on: Date.new(2027, 11, 30))

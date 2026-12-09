@@ -19,11 +19,20 @@ class CoachLessonApiTest < ActionDispatch::IntegrationTest
     assert_matches_example "coach_lesson_cancelled_late.json", response.parsed_body
   end
 
+  # The example leaves out the "Add to calendar" link (null): it is signed and dated, so it differs
+  # every time. The link itself is checked here instead.
+  def without_calendar_link(body)
+    link = body["calendar_file_url"]
+    assert link.nil? || link.start_with?("https://hicoach.app/calendar/lesson?t="), link
+    body.merge("calendar_file_url" => nil)
+  end
+
   test "both example files are exactly what the endpoint returns" do
     get_lesson(:chloe_today)
-    assert_equal JSON.parse(example("coach_lesson.json").read), response.parsed_body
+    assert response.parsed_body["calendar_file_url"].present?
+    assert_equal JSON.parse(example("coach_lesson.json").read), without_calendar_link(response.parsed_body)
     get_lesson(:james_wong_cancelled)
-    assert_equal JSON.parse(example("coach_lesson_cancelled_late.json").read), response.parsed_body
+    assert_equal JSON.parse(example("coach_lesson_cancelled_late.json").read), without_calendar_link(response.parsed_body)
   end
 
   test "another coach's lesson is not found" do

@@ -58,7 +58,9 @@ class SampleWorldTest < ActiveSupport::TestCase
     chloe = lessons.find_by!(starts_at: t("2026-12-12 11:00"))
     james = lessons.find_by!(starts_at: t("2026-12-12 16:00"), status: "cancelled")
     { chloe => "coach_lesson.json", james => "coach_lesson_cancelled_late.json" }.each do |lesson, name|
-      assert_equal without_ids(example(name)), without_ids(as_json_text(Coach::LessonDetails.new(daniel, lesson, now: now).call)), name
+      # The signed "Add to calendar" link differs every time; the example leaves it out (null).
+      details = Coach::LessonDetails.new(daniel, lesson, now: now).call.merge(calendar_file_url: nil)
+      assert_equal without_ids(example(name)), without_ids(as_json_text(details)), name
     end
   end
 

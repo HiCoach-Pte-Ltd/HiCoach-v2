@@ -33,6 +33,10 @@ module GoogleCalendar
       CalendarEventsJob.perform_later(connection_id) if connection_id
     end
 
+    # One confirmed lesson as its event, for the calendar file a coach without a connected Google
+    # Calendar can add (LessonCalendarFile).
+    def self.lesson(lesson) = new(lesson.coach_profile, from: nil, to: nil).lesson_draft(lesson)
+
     def initialize(coach_profile, from:, to:)
       @coach = coach_profile
       @from = from
@@ -43,16 +47,18 @@ module GoogleCalendar
       (lessons + classes).index_by(&:key)
     end
 
+    def lesson_draft(lesson)
+      what = lesson.title.presence || "#{lesson.sport.name} Lesson"
+      Draft.new(key: [ "Lesson", lesson.id ], summary: "#{PREFIX}#{what} with #{Copy.first_name(lesson.learner.name)}",
+                location: location(lesson), description: about("lesson", "lessons/#{lesson.id}"),
+                starts_at: lesson.starts_at, ends_at: lesson.ends_at)
+    end
+
     private
 
     def lessons
       Lesson.where(coach_profile: @coach, status: "confirmed").where("ends_at > ? AND starts_at < ?", @from, @to)
-            .includes(:sport, :learner, :place).map do |lesson|
-        what = lesson.title.presence || "#{lesson.sport.name} Lesson"
-        Draft.new(key: [ "Lesson", lesson.id ], summary: "#{PREFIX}#{what} with #{Copy.first_name(lesson.learner.name)}",
-                  location: location(lesson), description: about("lesson", "lessons/#{lesson.id}"),
-                  starts_at: lesson.starts_at, ends_at: lesson.ends_at)
-      end
+            .includes(:sport, :learner, :place).map { lesson_draft(_1) }
     end
 
     def classes

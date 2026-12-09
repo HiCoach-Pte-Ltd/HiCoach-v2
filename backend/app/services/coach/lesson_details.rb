@@ -32,6 +32,7 @@ module Coach
         link: link,
         edit: edit,
         learner: { id: @lesson.learner_id, name: @lesson.learner.name },
+        calendar_file_url: (LessonCalendarFile.url(@lesson) if LessonCalendarFile.offered?(@lesson, now: @now)),
         actions: actions
       }
     end
