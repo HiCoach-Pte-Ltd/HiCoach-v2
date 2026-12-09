@@ -11,7 +11,7 @@ class Notification < ApplicationRecord
     lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
     lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
     package_bought parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
-    student_holiday_removed student_holiday_changed calendar_event_restored
+    student_holiday_removed student_holiday_changed calendar_event_restored credit_extended
   ].freeze
   CHANNELS = %w[in_app push email].freeze
 

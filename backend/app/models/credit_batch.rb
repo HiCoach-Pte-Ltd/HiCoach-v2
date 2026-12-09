@@ -20,6 +20,8 @@ class CreditBatch < ApplicationRecord
   # were recorded.
   belongs_to :package_purchase, optional: true
   has_many :credit_uses, dependent: :destroy
+  # Each time staff extended its expiry (Admin::ExtendCredit).
+  has_many :credit_extensions, dependent: :destroy
 
   validates :source, inclusion: { in: SOURCES }
   validates :minutes, numericality: { only_integer: true, greater_than: 0 }
