@@ -137,4 +137,17 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
     student(learners(:priya), users(:priya))
     assert_equal [ "2 students", true ], overview.values_at(:count_line, :packages_on_offer)
   end
+
+  test "row_for gives one student's row, the same as the list's" do
+    student(ethan, users(:lisa))
+    student(learners(:priya), users(:priya))
+    lesson(ethan, "2026-11-07 10:00")
+    assert_equal row(ethan), Coach::StudentsOverview.new(coach, now: now).row_for(ethan.id)
+  end
+
+  test "row_for is nil for someone who is not the coach's student" do
+    CoachStudent.create!(coach_profile: coach_profiles(:mei), payer: users(:nina), learner: learners(:nina), joined_on: Date.new(2026, 9, 1))
+    assert_nil Coach::StudentsOverview.new(coach, now: now).row_for(learners(:nina).id)
+    assert_nil Coach::StudentsOverview.new(coach, now: now).row_for("not-an-id")
+  end
 end

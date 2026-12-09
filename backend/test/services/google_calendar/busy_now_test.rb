@@ -1,0 +1,45 @@
+require "test_helper"
+
+# The coach's Google Calendar is read again just before a booking is saved (spec, "The coach's Google
+# Calendar"). Sat 12 Dec 2026 8:45 am: Daniel's Sun 13 Dec 9:00 am is free in HiCoach, but he has
+# just put an appointment there in Google Calendar.
+class GoogleCalendarBusyNowTest < ActiveSupport::TestCase
+  def now = t("2026-12-12 08:45")
+  def coach = coach_profiles(:daniel)
+  def connection = calendar_connections(:daniel)
+
+  setup do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    connection.update!(access_token: "acc", refresh_token: "ref", token_expires_at: t("2027-12-31 00:00"),
+                       calendars: [ { "id" => "main", "name" => "Daniel" } ], blocking_ids: [ "main" ])
+  end
+
+  def book = Requests::Book.new(users(:marcus), coach, times: [ t("2026-12-13 09:00") ], now: now).call
+
+  def with_appointment
+    with_google_calendar do |google|
+      google.busy_times = { "main" => [ GoogleCalendar::Span.new(starts_at: t("2026-12-13 09:00"), ends_at: t("2026-12-13 10:00")) ] }
+      yield google
+    end
+  end
+
+  test "a time made busy in Google Calendar a minute ago is refused" do
+    with_appointment do
+      assert_equal "slot_not_offered", assert_raises(Requests::Refused) { book }.code
+    end
+    assert_equal now, connection.reload.busy_read_at
+    assert_equal [ t("2026-12-13 09:00") ], users(:daniel).calendar_busy_blocks.pluck(:starts_at)
+  end
+
+  test "read in the last minute: Google isn't asked again" do
+    connection.update!(busy_read_at: now - 30.seconds)
+    with_appointment { assert_equal 1, book.lessons.size }
+  end
+
+  test "Google not answering doesn't stop the booking: the times already held are used" do
+    with_appointment do |google|
+      google.down = true
+      assert_equal 1, book.lessons.size
+    end
+  end
+end

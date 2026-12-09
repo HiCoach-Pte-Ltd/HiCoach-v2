@@ -22,6 +22,7 @@ module Api
 
         # GET /api/v1/coach/group_classes/check?starts_at=...&duration_minutes=90&sport_id=...&repeats=true&ends_on=...
         def check
+          ::GoogleCalendar::BusyNow.read(current_user, now: Time.current)
           form = ::GroupClasses::Form.time(coach_profile, params, now: Time.current)
           until_date = ::GroupClasses::Form.ends_on(params, form)
           render json: ::LessonLinks::Check.new(form, until_date: until_date, noun: "class").call.slice(:refusal, :warnings, :ends_on)

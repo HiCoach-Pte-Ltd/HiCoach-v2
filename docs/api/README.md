@@ -196,7 +196,7 @@ Who the coach can start a chat with: the people who book and pay and have a less
 
 ### POST /api/v1/coach/conversations
 
-Opens the chat with a person. Body: `{"person_id": "<user id>"}` (one of `people`), or `{"lesson_id": "<lesson id>"}` for "Message" on a lesson, which opens the chat with whoever pays for it. `201` for a new chat, `200` for the one they already have; the answer is the chat screen (below). `404 not_found` for a person the coach can't write to or a lesson that isn't theirs; `400 bad_request` with neither.
+Opens the chat with a person. Body: `{"person_id": "<user id>"}` (one of `people`), or `{"lesson_id": "<lesson id>"}` for "Message" on a lesson, which opens the chat with whoever pays for it. `201` for a new chat, `200` for the one they already have; the answer is the chat screen (below). `422 chat_with_yourself` ("You can't start a chat with yourself.") for the coach's own login, or a lesson they booked with it; `404 not_found` for a person the coach can't write to or a lesson that isn't theirs; `400 bad_request` with neither.
 
 ### GET /api/v1/coach/conversations/:id
 
@@ -677,6 +677,23 @@ The Students tab (`docs/superpowers/specs/2026-12-09-students-tab-design.md`): e
 - `credit`: one entry for each payer and sport with credit left, `{"line": "Lisa has 3 h of tennis credit left, expires 30 Nov 2027", "package_used": 0.7}`. `package_used` is the share of the package behind the soonest-expiring credit that is booked or used, `null` when that credit didn't come from a package.
 
 Order: learners with nothing taught first, the latest joined first; then the latest lesson first; then by name.
+
+### GET /api/v1/coach/students/:id
+
+One student's page (`docs/superpowers/specs/2026-12-10-student-page-design.md`); `:id` is the learner's id. Example: `examples/coach_student.json`. `404 not_found` unless the learner is the coach's student. `200` `{"student", "packages_on_offer", "note", "coming_up", "history"}`:
+
+- `student`: the learner's row exactly as `GET /api/v1/coach/students/overview` gives it, so the page and the tab never disagree. `packages_on_offer` as there.
+- `note`: the coach's private note about this learner, `{"text", "saved_on": "Thu 10 Dec"}`, or `null`. Only the coach who wrote it ever gets it; it is per learner, so a parent's two children have a note each.
+- `coming_up`: the learner's lessons with the coach still to come and still on (waiting for the coach, waiting for the student, or confirmed), soonest first, as lesson cards (the shape of `GET /api/v1/coach/lessons`).
+- `history`: `{"lessons", "next_page"}`, the first 20 of the learner's finished lessons (taught, cancelled or declined), newest first; `next_page` is `null` on the last page. Each `{"id", "starts_at", "ends_at", "location_name", "outcome"}`, `location_name` being `null` when no place was set and `outcome` what happened in the app's words: "S$76.28 earned" (what the coach earned from it after HiCoach's fee, a chargeback taking its amount off), "Taught" (no money of its own above S$0), "S$76.28 late cancel" (a charged late cancellation, waived or not), "Rained off", "Cancelled by Lisa", "Cancelled by you", "Cancelled" or "Declined".
+
+### GET /api/v1/coach/students/:id/history
+
+Query: `page` (2 and on). `200` `{"lessons", "next_page"}`, as `history` above. `404 not_found` as above.
+
+### PUT /api/v1/coach/students/:id/note
+
+Body: `{"text": "Backhand is getting stronger."}`. Saves the coach's private note about the learner, at most 2,000 characters after trimming; blank text removes it. `200` `{"note": {"text", "saved_on"}}`, or `{"note": null}` when removed. Errors: `404 not_found` as above, `422 note_too_long`.
 
 ### GET /api/v1/coach/lesson_links/check
 

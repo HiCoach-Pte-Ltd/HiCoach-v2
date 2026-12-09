@@ -10,18 +10,33 @@ module Coach
     end
 
     def call
-      pairs = @coach.coach_students.includes(:learner, :payer).to_a.group_by(&:learner_id)
-      @earned = StudentEarnings.new(@coach).by_learner
-      @taught = taught_by_learner(pairs.keys)
-      @latest_payer = latest_payer_by_learner(pairs.keys)
-      @sports = Sport.where(id: CreditBatch.where(coach_profile_id: @coach.id).distinct.select(:sport_id)).pluck(:id, :name).to_h
+      pairs = read(@coach.coach_students)
       rows = pairs.map { |learner_id, learner_pairs| row(learner_id, learner_pairs) }
       { count_line: rows.one? ? "1 student" : "#{rows.size} students",
         packages_on_offer: @coach.packages.where(status: "active").exists?,
         students: rows.sort_by { order(_1) }.map { _1.except(:joined_on) } }
     end
 
+    # One student's row, as call lists it (the student's page shows the same card); nil when the
+    # learner is not the coach's student.
+    def row_for(learner_id)
+      pairs = read(@coach.coach_students.where(learner_id: learner_id))
+      return nil if pairs.empty?
+
+      row(pairs.keys.first, pairs.values.first).except(:joined_on)
+    end
+
     private
+
+    # The coach's students in scope, by learner, with everything their rows need read once.
+    def read(coach_students)
+      pairs = coach_students.includes(:learner, :payer).to_a.group_by(&:learner_id)
+      @earned = StudentEarnings.new(@coach).by_learner
+      @taught = taught_by_learner(pairs.keys)
+      @latest_payer = latest_payer_by_learner(pairs.keys)
+      @sports = Sport.where(id: CreditBatch.where(coach_profile_id: @coach.id).distinct.select(:sport_id)).pluck(:id, :name).to_h
+      pairs
+    end
 
     def row(learner_id, learner_pairs)
       learner = learner_pairs.first.learner
