@@ -344,7 +344,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 
 `rain` is filled on Home, Schedule, the lesson lists and lesson details, from 24 hours before the lesson starts until it ends, for a lesson that is confirmed or waiting for the student and whose place was picked from Google Maps. Everywhere else, and when there is nothing to say, it is null. The app shows nothing for a null `rain`, a null `line`, a null `card_line` or a null `check`.
 
-Building a card asks no outside service. A job (`refresh_rain` in `config/recurring.yml`) runs every 5 minutes and keeps what the sources say: OpenWeather's forecast for each place with a lesson in the next 24 hours (asked again every 3 hours), NEA's 2-hour and 24-hour forecasts (every 15 and 30 minutes; no longer shown since 9 Dec 2026), and NEA's rain readings while a lesson starts within the hour. While no such lesson exists it asks nothing. A server that has been asleep (the test site sleeps when idle) has old data: the first card built then starts the job, and the forecast is there on a reload a moment later.
+Building a card asks no outside service. A job (`refresh_rain` in `config/recurring.yml`) runs every 5 minutes and keeps what the sources say: OpenWeather's forecast for each place with a lesson in the next 24 hours (asked again every 3 hours) and NEA's rain readings while a lesson starts within the hour. NEA's 2-hour and 24-hour forecasts in words are not read (since 10 Dec 2026; the card stopped showing them on 9 Dec). While no such lesson exists it asks nothing. A server that has been asleep (the test site sleeps when idle) has old data: the first card built then starts the job, and the forecast is there on a reload a moment later.
 
 Both sources require a visible credit wherever their data shows (spec, "Weather on the lesson card", "Credits"). The app shows it; the API sends no credit text.
 
@@ -1054,7 +1054,7 @@ Sign in as `daniel@example.sg` with that password. The seed refuses to run witho
 | `MEDIA_SIGNER` | The service account that signs the upload and viewing links: the one the backend runs as, with `roles/iam.serviceAccountTokenCreator` on itself. Needed with `MEDIA_BUCKET` |
 | `GOOGLE_MAPS_API_KEY` | The Google Maps key for place search, allowed the Places API and the Routes API only (`docs/deploy/staging.md`, step 8). Unset: place search answers `503 places_unavailable` |
 | `OPENWEATHER_API_KEY` | OpenWeather's key, for the chance of rain on lesson cards (`docs/deploy/staging.md`, step 6). Unset: cards carry no percentage |
-| `DATA_GOV_SG_API_KEY` | Optional. NEA's feeds on data.gov.sg answer without a key (6 requests in 10 seconds); a key sent with each request allows more. NEA is read in production only |
+| `DATA_GOV_SG_API_KEY` | Optional. NEA's rain readings on data.gov.sg answer without a key (6 requests in 10 seconds); a key sent with each request allows more. NEA is read in production only |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | The Google OAuth web client for connecting coaches' Google Calendars (`docs/deploy/staging.md`, step 11); its redirect URI is `WEB_BASE_URL/calendar/google/return`. Unset: connecting answers `503 calendar_off` |
 | `COACH_APP_URL` | Where the coach app is, for sending a coach back after Google's page. Unset: `https://coach.hicoach.app` |
 | `CORS_ORIGINS` | Comma-separated addresses of pages allowed to call the API from a browser, for example `https://coach.hicoach.app` (the coach app in the browser). Unset: none. Covers paths under `/api/` only |

@@ -3,8 +3,6 @@ module Rain
   # While no lesson or group class with a picked place is within 24 hours, nothing is asked.
   # Otherwise (a group class counts as a lesson in what follows):
   #
-  # - NEA's forecasts in words are read again: the 2-hour one every 15 minutes, the 24-hour one
-  #   every 30 minutes.
   # - While a lesson starts within the next hour or so, NEA's newest rain reading is added to the
   #   ones kept. With less than most of the last hour kept (the first run for a while), the day's
   #   readings so far are read once to fill it in. Readings older than 2 hours are dropped.
@@ -13,8 +11,8 @@ module Rain
   #
   # A source that can't be reached is left for the next run; what was kept stays.
   class Refresh
-    TWO_HOUR_EVERY = 15.minutes
-    DAY_EVERY = 30.minutes
+    # How often RefreshRainJob runs (config/recurring.yml).
+    EVERY = 5.minutes
     FORECAST_EVERY = 3.hours
     # The rain check starts 1 hour before a lesson; readings are kept from one run before that.
     READINGS_AHEAD = CHECK_AHEAD + 5.minutes
@@ -24,6 +22,12 @@ module Rain
     # OpenWeather's free plan allows 60 requests a minute.
     MOST_PLACES = 50
     DROP_FORECASTS_AFTER = 2.days
+
+    # Whether a lesson starts within the next hour or so, so the rain readings are kept up to date
+    # (Rain::Cards checks the same to tell whether the job has fallen behind).
+    def self.readings_due?(lessons, now)
+      lessons.any? { _1.starts_at > now && _1.starts_at <= now + READINGS_AHEAD }
+    end
 
     def initialize(now: Time.current)
       @now = now
@@ -38,31 +42,14 @@ module Rain
       end.sort_by(&:starts_at)
       return if lessons.empty?
 
-      words
       readings(lessons)
       forecasts(lessons.map(&:place_id).uniq)
     end
 
     private
 
-    def words
-      return unless Rain.nea
-
-      keep(WeatherFeed::TWO_HOUR, TWO_HOUR_EVERY) { Rain.nea.two_hour }
-      keep(WeatherFeed::DAY, DAY_EVERY) { Rain.nea.twenty_four_hour }
-    end
-
-    def keep(name, every)
-      feed = WeatherFeed.find_or_initialize_by(name: name)
-      return if feed.persisted? && feed.fetched_at > @now - every
-
-      feed.update!(payload: yield, fetched_at: @now)
-    rescue Unavailable => e
-      Rails.logger.warn("Rain: #{name} not refreshed: #{e.message}")
-    end
-
     def readings(lessons)
-      return unless Rain.nea && lessons.any? { _1.starts_at > @now && _1.starts_at <= @now + READINGS_AHEAD }
+      return unless Rain.nea && self.class.readings_due?(lessons, @now)
 
       feed = WeatherFeed.find_or_initialize_by(name: WeatherFeed::RAIN)
       kept = merge(feed.payload, Rain.nea.rainfall)

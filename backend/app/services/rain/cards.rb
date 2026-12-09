@@ -111,9 +111,13 @@ module Rain
 
     def positioned?(place) = place&.latitude.present? && place.longitude.present?
 
+    # Behind when, with a lesson starting within the next hour or so, the rain readings weren't
+    # added to on the job's last runs, or when a lesson place's chance of rain is overdue.
     def behind?
-      words_at = feeds[WeatherFeed::TWO_HOUR]&.fetched_at
-      return true if Rain.nea && (words_at.nil? || words_at < @now - Refresh::TWO_HOUR_EVERY - LATE)
+      if Rain.nea && Refresh.readings_due?(@lessons, @now)
+        read_at = feeds[WeatherFeed::RAIN]&.fetched_at
+        return true if read_at.nil? || read_at < @now - Refresh::EVERY - LATE
+      end
 
       Rain.forecaster.present? && @lessons.any? do |lesson|
         asked_at = forecasts[lesson.place_id]&.fetched_at
