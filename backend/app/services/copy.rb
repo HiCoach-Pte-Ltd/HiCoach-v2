@@ -110,6 +110,10 @@ module Copy
     "bank_account_refused" => "Those bank details weren't accepted. Check the account number and the name on the account, then try again.",
     "payouts_off" => "Bank accounts can't be added here yet.",
     "bank_account_unavailable" => "Your bank account couldn't be saved just now. Try again in a minute.",
+    # Google Calendar (slice 9)
+    "calendar_off" => "Google Calendar can't be connected here yet.",
+    "calendar_not_connected" => "Connect your Google Calendar first.",
+    "calendar_pick" => "Pick calendars from your list.",
     "card_needed" => "Add a card before you confirm.",
     "book_own_page" => "This is your own booking page. Students book here.",
     "book_closed" => "This coach isn't taking bookings here yet.",

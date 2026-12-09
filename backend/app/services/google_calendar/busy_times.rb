@@ -1,0 +1,55 @@
+module GoogleCalendar
+  # Reads when the coach is busy, over the next WEEKS_AHEAD weeks, in the calendars they chose, and
+  # keeps it as CalendarBusyBlock rows (which block lesson times). Only the times are kept. Times
+  # already past are left as they were. Raises Unavailable or AccessLost (Access) when Google can't
+  # be read; the rows kept stay as they were, except that losing access clears them.
+  class BusyTimes
+    def initialize(connection, now:)
+      @connection = connection
+      @now = now
+    end
+
+    def call
+      from = @now.beginning_of_hour
+      to = from + WEEKS_AHEAD.weeks
+      spans = read(from, to)
+      user = @connection.user
+      CalendarBusyBlock.transaction do
+        user.calendar_busy_blocks.where("ends_at > ?", from).delete_all
+        rows = spans.map { { user_id: user.id, starts_at: _1.starts_at, ends_at: _1.ends_at, created_at: @now, updated_at: @now } }
+        CalendarBusyBlock.insert_all!(rows) if rows.any?
+        @connection.update!(busy_read_at: @now)
+      end
+      spans
+    end
+
+    private
+
+    def read(from, to)
+      ids = @connection.blocking_calendar_ids.first(MOST_CALENDARS)
+      return [] if ids.empty?
+
+      token = Access.new(@connection, now: @now).token
+      starts = []
+      start = from
+      while start < to
+        starts << start
+        start += SPAN_PER_QUESTION
+      end
+      spans = starts.flat_map { GoogleCalendar.client.busy(token, ids: ids, from: _1, to: [ _1 + SPAN_PER_QUESTION, to ].min) }
+      merge(spans.select { _1.ends_at > _1.starts_at })
+    end
+
+    # Overlapping or touching times become one (two calendars busy at once, or one time read twice).
+    def merge(spans)
+      spans.sort_by(&:starts_at).each_with_object([]) do |span, merged|
+        last = merged.last
+        if last && span.starts_at <= last.ends_at
+          merged[-1] = Span.new(starts_at: last.starts_at, ends_at: [ last.ends_at, span.ends_at ].max)
+        else
+          merged << span
+        end
+      end
+    end
+  end
+end
