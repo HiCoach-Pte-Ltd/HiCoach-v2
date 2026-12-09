@@ -11,7 +11,7 @@ from `main`, apart from the payments branches, and touches none of their files.
 | Piece | What | State |
 | --- | --- | --- |
 | A | Staff sign-in with Google (@hicoach.app only, staff list only), the staff list, the chats: every chat, "not answering", reported, reading one (each opening logged), the log of openings, a "HiCoach" message | Merged (pull requests #93 and #98) |
-| B | Sunday payouts: the list for Joshua to approve, then sent through Airwallex | Merged, 9 Dec 2026: the coach's bank account on the server (pull request #127) and the Payouts page with the sending (pull request #129). Only named staff approve payouts (pull request #134). Still to do: the bank account screen in the coach app, and a try in Airwallex's test environment. Real payouts wait for Airwallex's written answer (open decision 13) |
+| B | Sunday payouts: the list for Joshua to approve, then sent through Airwallex | Merged, 9 Dec 2026: the coach's bank account on the server (pull request #127) and the Payouts page with the sending (pull request #129). Only named staff approve payouts (pull request #134). The bank account screen in the coach app is built (its own pull request). Still to do: a try in Airwallex's test environment. Real payouts wait for Airwallex's written answer (open decision 13) |
 | C | Coaches: verifying (the badge), removing a photo or video, penalty points, renaming and merging sports, moving a listing to another sport; and a reported chat marked as dealt with | Merged (pull request #111) |
 | D | Disputes: the dispute log and contests | With slice 7's contests |
 | Unpaid | Settling an unpaid lesson: HiCoach pays the coach, or it is marked paid to HiCoach or to the coach (decided 9 Dec 2026); then a warning on every page when the hold check stops | Settling: built 9 Dec 2026 (its own pull request). The warning: next |
@@ -101,7 +101,9 @@ Built in this order, each its own pull request:
    `GET` and `PUT /api/v1/coach/bank_account`, and no withdrawal without a bank account.
 2. The Sunday list in the admin panel: holding back, approving, sending each transfer, what Airwallex
    says came of each, sending a failed one again, and the balance check.
-3. The bank account screen in the coach app.
+3. The bank account screen in the coach app (built 9 Dec 2026): `mobile/lib/features/payments/`
+   `bank_account_screen.dart`, opened from the Wallet tab and from Settings; Joshua's answers are
+   in `docs/requirements.md`, "In the coach app".
 
 How piece 2 is built:
 
