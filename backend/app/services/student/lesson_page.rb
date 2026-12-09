@@ -97,7 +97,8 @@ module Student
         [ "Place", @lesson.location_name || "To be agreed with #{coach_first_name}" ],
         ([ "Court", court_line ] if court_line),
         ([ "For", @lesson.learner.name ] if @lesson.learner.user_id != @user.id),
-        [ "Price", Copy.money(@lesson.price_cents) ]
+        [ "Price", Copy.money(@lesson.price_cents) ],
+        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?)
       ].compact
     end
 

@@ -97,7 +97,7 @@ module Student
     def pay_clause(lesson)
       payment = Lessons::Payment.new(lesson, now: @now)
       credit = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
-      card = Copy.money(payment.card_cents) if payment.card_cents.positive?
+      card = Copy.money(payment.no_trip_card_cents) if payment.no_trip_card_cents.positive?
       if credit && card then "your #{credit} for the lesson is used and you pay #{card}"
       elsif credit then "your #{credit} for the lesson is used and doesn't come back"
       else "you pay #{card} and get no credit"

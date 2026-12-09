@@ -43,6 +43,17 @@ module Coach
       end
     end
 
+    # The lesson's distance charge, for its own row on the lesson screen; nil when it has none.
+    # line: "S$30 · 5 km or more from where your trips start"; note: what happens to it when no
+    # trip is made. The payment line's card amount includes it.
+    def self.surcharge(lesson)
+      return unless lesson.surcharge_cents.positive?
+
+      { cents: lesson.surcharge_cents,
+        line: "#{Copy.money(lesson.surcharge_cents)} · #{Copy.surcharge_band(lesson.surcharge_km, 'your')}",
+        note: Copy.surcharge_no_trip_line(lesson, late: "the student cancels late") }
+    end
+
     def self.paid_line(credits, card, payer, credit_verb:, card_part:)
       if credits && card then "#{credits} #{credit_verb}, #{card_part}"
       elsif credits then "#{credits} #{credit_verb} from #{payer}'s package"

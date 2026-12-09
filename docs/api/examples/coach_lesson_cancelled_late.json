@@ -25,6 +25,7 @@
     "line": "S$80 charged to James's card",
     "note": null
   },
+  "surcharge": null,
   "notes": {
     "private": null,
     "for_student": null,

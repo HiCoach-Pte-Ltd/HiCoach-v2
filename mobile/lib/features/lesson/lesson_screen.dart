@@ -854,6 +854,13 @@ class _Facts extends StatelessWidget {
             title: payment,
             sub: details.payment?.note,
           ),
+        if (details.surcharge case final surcharge?)
+          HcListRow(
+            icon: Icons.directions_car_outlined,
+            caption: 'Distance charge',
+            title: surcharge.line,
+            sub: surcharge.note,
+          ),
         if (waived != null)
           HcListRow(
             icon: Icons.undo,

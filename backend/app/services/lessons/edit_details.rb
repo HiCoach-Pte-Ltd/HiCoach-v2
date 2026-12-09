@@ -6,6 +6,12 @@ module Lessons
   # student, can't be changed. For all later lessons the series keeps the new title, place and court
   # booker too, so the weeks made later have them. An emptied note is kept as "", not nil: nil means
   # the lesson has no note of its own yet and shows the previous lesson's (Coach::PreviousNotes).
+  #
+  # A new place is a new trip (spec, "Distance surcharges"): the distance charge is worked out again
+  # from the tiers the lesson was booked with, and whoever pays is told when it changes
+  # (distance_charge_changed, once for all the lessons changed). Google must measure the new trip:
+  # while it can't, the place isn't changed (distance_unmeasured). A place that is cleared, or only
+  # typed while place search is down, has no charge.
   class EditDetails
     FIELDS = { title: [ :title, LessonLinks::Form::TITLE_MAX ], note_for_student: [ :coach_note_for_student, LessonLinks::Form::TEXT_MAX ],
                private_note: [ :coach_private_note, LessonLinks::Form::TEXT_MAX ],
@@ -34,8 +40,12 @@ module Lessons
 
         changes = read_changes
         lessons = scope == "all_later" ? [ @lesson, *later(series) ] : [ @lesson ]
-        lessons.each { _1.update!(changes) }
-        series.update!(changes.slice(*SERIES_FIELDS)) if scope == "all_later"
+        charges = lessons.map { surcharge_changes(_1, changes) }
+        series_charge = surcharge_changes(series, changes) if scope == "all_later"
+        repriced = lessons.zip(charges).select { |lesson, charge| charge.key?(:surcharge_cents) && charge[:surcharge_cents] != lesson.surcharge_cents }
+        tell_payer(repriced) if repriced.any?
+        lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
+        series.update!(changes.slice(*SERIES_FIELDS).merge(series_charge)) if scope == "all_later"
         lessons
       end
     end
@@ -72,6 +82,28 @@ module Lessons
       out[:place_id] = choice[:place]&.id if moved
       out[:location_detail] = choice[:location_detail] if moved || @params.key?(:location_detail)
       out
+    end
+
+    # The distance charge for the place the lesson moves to, when the place changes.
+    def surcharge_changes(record, changes)
+      return {} unless changes.key?(:place_id)
+
+      @new_place ||= changes[:place_id] && Place.find(changes[:place_id])
+      (@quotes ||= {})[record.surcharge_tiers] ||= Surcharges.quote(@coach, @new_place, tiers: record.surcharge_tiers, strict: true)
+      @quotes[record.surcharge_tiers].columns
+    rescue Trips::Unavailable
+      refuse("distance_unmeasured")
+    end
+
+    # repriced: [[lesson, its new charge]], the first being the earliest. Called before they are saved.
+    def tell_payer(repriced)
+      lesson, charge = repriced.first
+      return unless lesson.payer
+
+      Notify.record(user: lesson.payer, kind: "distance_charge_changed", lesson: lesson,
+                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, lessons: repriced.size,
+                            old_cents: lesson.surcharge_cents, new_cents: charge[:surcharge_cents],
+                            coach_name: @coach.user.name })
     end
 
     def later(series)

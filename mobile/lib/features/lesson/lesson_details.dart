@@ -69,6 +69,26 @@ class LessonPayment {
   );
 }
 
+/// The lesson's distance charge, in the backend's words.
+class LessonSurcharge {
+  const LessonSurcharge({required this.cents, required this.line, this.note});
+
+  final int cents;
+
+  /// "S$30 · 5 km or more from where your trips start".
+  final String line;
+
+  /// What happens to it when no trip is made.
+  final String? note;
+
+  factory LessonSurcharge.fromJson(Map<String, dynamic> json) =>
+      LessonSurcharge(
+        cents: jsonInt(json, 'cents'),
+        line: jsonString(json, 'line'),
+        note: jsonOptString(json, 'note'),
+      );
+}
+
 class LessonNotes {
   const LessonNotes({
     required this.private,
@@ -487,6 +507,7 @@ class LessonDetails {
     required this.sportName,
     required this.courtBooker,
     required this.payment,
+    this.surcharge,
     required this.notes,
     required this.originalStartsAt,
     required this.series,
@@ -510,6 +531,9 @@ class LessonDetails {
   final String sportName;
   final CourtBooker? courtBooker;
   final LessonPayment? payment;
+
+  /// The lesson's distance charge; null when it has none.
+  final LessonSurcharge? surcharge;
   final LessonNotes notes;
 
   /// Where the lesson was first booked, when it has moved.
@@ -536,6 +560,10 @@ class LessonDetails {
   factory LessonDetails.fromJson(Map<String, dynamic> json) {
     final courtBooker = jsonOptString(json, 'court_booker');
     final payment = jsonOptMap(json, 'payment');
+    // Newer than the rest: a backend from before it sends none.
+    final surcharge = json.containsKey('surcharge')
+        ? jsonOptMap(json, 'surcharge')
+        : null;
     final series = jsonOptMap(json, 'series');
     final reschedule = jsonOptMap(json, 'reschedule');
     final cancellation = jsonOptMap(json, 'cancellation');
@@ -553,6 +581,7 @@ class LessonDetails {
           ? null
           : CourtBooker.fromWire(courtBooker),
       payment: payment == null ? null : LessonPayment.fromJson(payment),
+      surcharge: surcharge == null ? null : LessonSurcharge.fromJson(surcharge),
       notes: LessonNotes.fromJson(jsonMap(json, 'notes')),
       originalStartsAt: jsonOptInstant(json, 'original_starts_at'),
       series: series == null ? null : LessonSeriesInfo.fromJson(series),

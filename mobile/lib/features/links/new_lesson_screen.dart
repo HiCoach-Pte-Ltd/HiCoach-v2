@@ -87,6 +87,12 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   bool _repeats = false;
 
   bool _studentChoosesPlace = false;
+
+  /// The picked place the last check was asked about: the price includes
+  /// the distance charge for it.
+  String? _checkedPlace;
+
+  String? get _placeForCheck => _studentChoosesPlace ? null : _place.placeId;
   String _courtBooker = 'student';
 
   AsyncValue<LinkCheck>? _check;
@@ -118,7 +124,13 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         _loadFor(person);
       }, fireImmediately: true);
     }
+    _place.addListener(_placeChanged);
     _runCheck();
+  }
+
+  /// A place picked, or a picked place typed over, changes the price.
+  void _placeChanged() {
+    if (_placeForCheck != _checkedPlace) _runCheck();
   }
 
   @override
@@ -217,9 +229,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     }
   }
 
-  /// Reads what the API says about the time (refusal, warnings, price).
+  /// Reads what the API says about the time and the place (refusal,
+  /// warnings, and the price with any distance charge).
   Future<void> _runCheck() async {
     final seq = ++_checkSeq;
+    final place = _checkedPlace = _placeForCheck;
     setState(() => _check = const AsyncLoading());
     try {
       final json = await ref
@@ -231,6 +245,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               'duration_minutes': '$_length',
               'repeats': '$_repeats',
               if (_customRate != null) 'hourly_rate_cents': '$_customRate',
+              'place_chosen_by': _studentChoosesPlace ? 'student' : 'coach',
+              'place_id': ?place,
             },
           );
       if (mounted && seq == _checkSeq) {
@@ -657,7 +673,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           HcSegment('Leave it to the student'),
         ],
         selectedIndex: _studentChoosesPlace ? 1 : 0,
-        onChanged: (i) => setState(() => _studentChoosesPlace = i == 1),
+        onChanged: (i) => _setTime(() => _studentChoosesPlace = i == 1),
       ),
       if (!_studentChoosesPlace) HcPlaceField(controller: _place),
       Text(

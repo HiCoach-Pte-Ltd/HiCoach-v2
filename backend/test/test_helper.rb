@@ -35,6 +35,16 @@ module ActiveSupport
       Places.finder = nil
     end
 
+    # Lets distances be measured for the block, with Trips::Fake standing in for Google: every trip
+    # is 7.2 km unless the fake is told otherwise.
+    def with_trips
+      fake = Trips::Fake.new
+      Trips.meter = fake
+      yield fake
+    ensure
+      Trips.meter = nil
+    end
+
     # Turns the rain sources on for the block: Rain::Fake stands in for OpenWeather and for NEA.
     def with_rain
       forecaster = Rain::Fake::Forecaster.new

@@ -67,7 +67,7 @@ module Cancellations
     # the card is charged", or "Priya isn't charged" when it comes to S$0.
     def charge_clause(group)
       credit_minutes = payments(group).sum(&:credit_minutes)
-      card_cents = payments(group).sum(&:card_cents)
+      card_cents = payments(group).sum(&:no_trip_card_cents)
       credits = "#{@payer}'s #{Copy.credits(credit_minutes)} for #{noun(group)} is used" if credit_minutes.positive?
       card = Copy.money(card_cents) if card_cents.positive?
       if credits && card then "#{credits} and the card is charged #{card}"
@@ -79,7 +79,7 @@ module Cancellations
 
     def with_credit_back(group, gets)
       credit_minutes = payments(group).sum(&:credit_minutes)
-      card_cents = payments(group).sum(&:card_cents)
+      card_cents = payments(group).sum(&:no_trip_card_cents)
       if credit_minutes.zero? then "#{charge_clause(group)} and gets #{gets}."
       elsif card_cents.zero? then "#{charge_clause(group)}, and #{@payer} gets #{gets}."
       else "#{charge_clause(group)}. #{@payer} gets #{gets}."

@@ -18,10 +18,24 @@ module Lessons
       [ lesson.reserved_credit_minutes, lesson.duration_minutes ].min
     end
 
-    # What the card would be charged: the price of the minutes credits don't cover, raised to the
-    # minimum charge (Fees.charge_cents); 0 when credits cover the whole lesson.
+    # What the card would be charged: the price of the minutes credits don't cover and the distance
+    # charge, raised to the minimum charge (Fees.charge_cents); 0 when credits cover the whole
+    # lesson and it has no distance charge.
     def card_cents
-      Fees.charge_cents(Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes))
+      Fees.charge_cents(lesson_part_cents + surcharge_cents)
+    end
+
+    # The distance charge the card pays, whatever credit covers (spec, "Distance surcharges": always
+    # paid by card). A cancelled lesson had no trip, so it pays the charge only when the coach chose,
+    # at booking, to still charge it then.
+    def surcharge_cents
+      lesson.status == "cancelled" ? no_trip_surcharge_cents : lesson.surcharge_cents
+    end
+
+    # What a cancellation that is charged takes from the card (weather, or the student cancelling
+    # late), for a lesson that isn't cancelled yet: no trip happens.
+    def no_trip_card_cents
+      Fees.charge_cents(lesson_part_cents + no_trip_surcharge_cents)
     end
 
     # The card is held 6 days before a confirmed lesson (or at booking when closer than that); a lesson
@@ -36,5 +50,11 @@ module Lessons
     def payer_first_name
       lesson.payer ? Copy.first_name(lesson.payer.name) : "the student"
     end
+
+    private
+
+    def lesson_part_cents = Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes)
+
+    def no_trip_surcharge_cents = lesson.surcharge_when_no_trip ? lesson.surcharge_cents : 0
   end
 end

@@ -123,9 +123,22 @@ module LessonLinks
       end
     end
 
+    # What the student pays for a lesson, the distance charge included.
     def price_line
-      price = Copy.money(@lesson.price_cents)
+      price = Copy.money(@lesson.price_cents + @lesson.surcharge_cents)
       @link.recurring_series ? "#{price} a lesson" : price
+    end
+
+    # Under the rows, when the price includes a distance charge (spec, "Distance surcharges": the
+    # coach's choice for a lesson with no trip is shown clearly at booking): "The price is S$80 for
+    # the lesson and a S$30 distance charge, because the place is 5 km or more from where Daniel's
+    # trips start. It isn't charged if the lesson is cancelled."
+    def surcharge_line
+      return unless @lesson.surcharge_cents.positive?
+
+      "The price is #{Copy.money(@lesson.price_cents)} for the lesson and a #{Copy.money(@lesson.surcharge_cents)} distance charge, " \
+        "because the place is #{Copy.surcharge_band(@lesson.surcharge_km, "#{coach_first_name}'s")}. " +
+        Copy.surcharge_no_trip_line(@lesson, late: "you cancel late")
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence

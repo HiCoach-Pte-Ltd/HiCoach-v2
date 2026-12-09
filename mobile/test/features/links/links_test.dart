@@ -88,7 +88,7 @@ Map<String, dynamic> checkJson({Map<String, dynamic>? refusal}) => {
   'refusal': refusal,
   'warnings': ['Outside your weekly hours.'],
   'price': r'S$80',
-  'price_line': 'No travel fee for this place.',
+  'price_line': 'No distance charge.',
   'hourly_rate_cents': 8000,
   'usual_hourly_rate_cents': 8000,
 };
@@ -235,6 +235,7 @@ void main() {
         'starts_at': '2026-12-13T09:00:00+08:00',
         'duration_minutes': '60',
         'repeats': 'false',
+        'place_chosen_by': 'coach',
       });
 
       await tapText(t, 'Lisa Moh');
@@ -317,6 +318,15 @@ void main() {
       await tapText(t, 'For a child');
       await tapText(t, 'Leave it to the student');
       expect(field('Place'), findsNothing);
+      // The price is asked for again: a place the student chooses has no
+      // distance charge.
+      expect(
+        app
+            .requestsTo('GET', '/api/v1/coach/lesson_links/check')
+            .last
+            .queryParameters['place_chosen_by'],
+        'student',
+      );
       await tapText(t, 'Send lesson link');
       final body = sentBody(app, 'POST', '/api/v1/coach/lesson_links');
       expect(body['student'], {'new': true, 'for_child': true});
@@ -324,6 +334,51 @@ void main() {
       // The API's sentence shows, and the form stays.
       expect(find.text('test message for link_length'), findsOneWidget);
       expect(find.text('Send a lesson link'), findsOneWidget);
+    });
+
+    testPhone('the price is asked for again with the place picked', (t) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', '/api/v1/places') => jsonReply(200, readExample('places')),
+            ('POST', '/api/v1/places') => jsonReply(200, {
+              'place': {
+                'id': 'place-1',
+                'address': 'Kallang Tennis Centre, 52 Stadium Rd, Singapore',
+              },
+            }),
+            ('GET', '/api/v1/coach/lesson_links/check')
+                when o.queryParameters['place_id'] == 'place-1' =>
+              jsonReply(200, {
+                ...checkJson(),
+                'price': r'S$110',
+                'price_line':
+                    r'Includes your S$30 distance charge: the place is 5 km '
+                    'or more from where your trips start.',
+              }),
+            _ => null,
+          },
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('No distance charge.'), findsOneWidget);
+
+      await t.enterText(field('Place'), 'kall');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('place-suggestion-0')));
+      await t.pumpAndSettle();
+      final check = app
+          .requestsTo('GET', '/api/v1/coach/lesson_links/check')
+          .last;
+      expect(check.queryParameters['place_chosen_by'], 'coach');
+      expect(check.queryParameters['place_id'], 'place-1');
+      expect(find.text(r'S$110'), findsOneWidget);
+      expect(
+        find.textContaining(r'Includes your S$30 distance charge'),
+        findsOneWidget,
+      );
     });
 
     testPhone('a rate for this link only is checked and sent', (t) async {
