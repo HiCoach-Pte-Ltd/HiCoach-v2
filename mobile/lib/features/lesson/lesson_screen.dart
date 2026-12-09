@@ -246,12 +246,14 @@ class _Body extends ConsumerWidget {
       actions: [
         for (final a in details.actions)
           // A waiver (charged cancellation or weather) is on the screen
-          // itself, and "Change" sits on its waived line.
+          // itself, and "Change" sits on its waived line. A taught lesson's
+          // is a button here until something is given.
           if (a != LessonAction.cancel &&
-              !(a == LessonAction.waive && waiver != null))
-            _action(context, a),
+              !(a == LessonAction.waive &&
+                  (waiver != null || details.refund?.waivedMinutes != null)))
+            _action(context, a, student),
         if (details.actions.contains(LessonAction.cancel))
-          _action(context, LessonAction.cancel),
+          _action(context, LessonAction.cancel, student),
       ],
     );
 
@@ -334,7 +336,7 @@ class _Body extends ConsumerWidget {
     );
   }
 
-  HcLessonAction _action(BuildContext context, LessonAction a) {
+  HcLessonAction _action(BuildContext context, LessonAction a, String student) {
     final (icon, label) = switch (a) {
       LessonAction.reschedule => (Icons.edit_calendar_outlined, 'Reschedule'),
       LessonAction.message => (Icons.chat_bubble_outline, 'Message'),
@@ -359,15 +361,17 @@ class _Body extends ConsumerWidget {
         LessonAction.message => () => context.push(
           Routes.chatFromLesson(details.card.id),
         ),
-        _ => () => context.push(Routes.lessonLater(details.card.id, a.wire)),
+        LessonAction.waive => () => _changeWaiver(context, student),
       },
     );
   }
 
-  /// What can be given back on this lesson: a charged cancellation's, else a
-  /// weather report's.
+  /// What can be given back on this lesson: a charged cancellation's, a
+  /// weather report's, or a taught lesson's.
   WaiverInfo? get _waiver =>
-      details.cancellation?.waiver ?? details.weather?.waiver;
+      details.cancellation?.waiver ??
+      details.weather?.waiver ??
+      details.refund?.waiver;
 
   /// A lesson of a series asks which lessons first (this one or all later);
   /// a one-off goes straight to the reasons.
@@ -822,7 +826,9 @@ class _Facts extends StatelessWidget {
     // "Court 3 · You book the court".
     final placeLines = [?details.place.detail, ?booker];
     final payment = details.paymentLine;
-    final waived = cancellation?.waivedLine ?? weather?.waivedLine;
+    final refund = details.refund;
+    final waived =
+        cancellation?.waivedLine ?? weather?.waivedLine ?? refund?.waivedLine;
     return HcList(
       children: [
         HcListRow(
@@ -908,7 +914,8 @@ class _Facts extends StatelessWidget {
             // No label for it comes from the API: "Change" while it is allowed.
             trailing:
                 onChangeWaiver != null &&
-                    (cancellation?.waiver ?? weather?.waiver)?.currentMinutes !=
+                    (cancellation?.waiver ?? weather?.waiver ?? refund?.waiver)
+                            ?.currentMinutes !=
                         null
                 ? TextButton(
                     onPressed: onChangeWaiver,

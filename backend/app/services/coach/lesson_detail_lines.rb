@@ -156,6 +156,12 @@ module Coach
       "Waived #{Copy.day(waived_at)}: #{payer} gets #{Copy.credits(minutes)} back."
     end
 
+    # "Given back Sat 12 Dec: Marcus gets 30 min of credit." for a lesson that was taught (the date of
+    # the latest change).
+    def self.given_back(given_at, minutes, payer:)
+      "Given back #{Copy.day(given_at)}: #{payer} gets #{Copy.credits(minutes)}."
+    end
+
     # "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back." A free lesson
     # gives no credit back, so its line stops after what was played.
     def self.weather(report, payer:)

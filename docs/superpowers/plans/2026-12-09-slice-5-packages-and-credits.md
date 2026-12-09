@@ -55,7 +55,9 @@ Joshua still has to answer.
   the app's `HcPackageProgress`): the details are in the spec under "Package progress on the lesson
   card".
 - **F, a coach giving credit back** for a lesson, up to 2 weeks after it ("Coach-issued credit
-  refunds").
+  refunds"). **Built on 9 Dec 2026** (`CreditRefund`, set through `Waivers::Set` like a waiver;
+  `refund` in the lesson details; "Give credit back" on the lesson screen): the details are in the
+  spec under "A coach giving credit back for a lesson".
 - **With the student side:** buying a package from the coach's booking page, and the credit line on
   the student home.
 
