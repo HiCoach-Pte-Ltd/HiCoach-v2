@@ -24,7 +24,8 @@ class Coach::StudentEarningsTest < ActiveSupport::TestCase
     month = t("2026-10-01 00:00")...t("2026-11-01 00:00")
     earn(chloe_lesson("2026-10-03 10:00"), 7_628, t("2026-10-03 11:00"))
     earn(chloe_lesson("2026-11-07 10:00"), 5_000, t("2026-11-07 11:00"))
-    assert_equal({ learners(:chloe).id => 7_628 }, earnings(earned_at: month))
+    # The sample data has October earnings of its own (Alex's lessons), so only Chloe's figure is checked.
+    assert_equal 7_628, earnings(earned_at: month)[learners(:chloe).id]
   end
 
   test "upfront package money counts for the student the link was for" do
