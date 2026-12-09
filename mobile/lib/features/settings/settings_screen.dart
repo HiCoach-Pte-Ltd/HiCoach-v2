@@ -12,6 +12,7 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
+import '../calendar/calendar_controller.dart';
 import 'settings_controller.dart';
 import 'settings_models.dart';
 import 'settings_sheets.dart';
@@ -30,6 +31,7 @@ class SettingsScreen extends ConsumerWidget {
     final session = ref.watch(sessionControllerProvider);
     final name = session is SignedIn ? session.user.name : null;
     final number = session is SignedIn ? session.user.whatsappNumber : null;
+    final calendar = ref.watch(calendarProvider).value;
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -136,6 +138,18 @@ class SettingsScreen extends ConsumerWidget {
                           Routes.fromSettings(Routes.setupHours),
                         ),
                       ),
+                      if (calendar != null && calendar.shown)
+                        HcListRow(
+                          key: const ValueKey('settings-calendar'),
+                          icon: Icons.event_available_outlined,
+                          title: 'Google Calendar',
+                          sub: !calendar.connected
+                              ? 'Busy times block lesson times'
+                              : calendar.accessLost
+                              ? 'Connect again'
+                              : calendar.googleAccount,
+                          onTap: () => context.push(Routes.settingsCalendar),
+                        ),
                       HcListRow(
                         icon: Icons.link,
                         title: 'Booking page',

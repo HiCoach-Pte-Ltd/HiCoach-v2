@@ -424,6 +424,79 @@ backend can't start.
 
 Mail is sent from `HiCoach <no-reply@hicoach.app>`. This has not been tried against Amazon SES yet.
 
+### 11. Google Calendar (so a coach can connect theirs)
+
+Until this is done, the coach app doesn't show the Google Calendar row in Settings. Everything here is
+in the Google Cloud console (`https://console.cloud.google.com`), signed in as the owner of the
+`hicoach-app` project, with `hicoach-app` chosen at the top.
+
+1. **Switch the Calendar API on.** Search the top bar for **Google Calendar API**, open it and press
+   **Enable**.
+2. **Check HiCoach's details.** Open **Google Auth Platform → Branding**. Check the app name is
+   HiCoach, and that it has a logo, a support email, the home page `https://hicoach.app`, the privacy
+   policy `https://hicoach.app/privacy`, the terms `https://hicoach.app/terms`, and `hicoach.app` under
+   authorised domains. Save any change.
+3. **Add the three calendar permissions.** Open **Data access → Add or remove scopes**. Under
+   "Manually add scopes", paste these three lines, press **Add to table**, then **Update** and **Save**:
+
+   ```
+   https://www.googleapis.com/auth/calendar.calendarlist.readonly
+   https://www.googleapis.com/auth/calendar.freebusy
+   https://www.googleapis.com/auth/calendar.app.created
+   ```
+
+4. **Make the key.** Open **Clients → Create client**. Choose **Web application** and name it
+   `HiCoach calendar (test)`. Under **Authorised redirect URIs**, add the test backend's address
+   followed by `/calendar/google/return`:
+   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/calendar/google/return`.
+   Press **Create**. Google shows a **Client ID** and a **Client secret**: keep that window open for
+   the next step, and don't paste either into a chat, an email or the repository.
+
+Store them in Google Cloud. Open Cloud Shell as in step 1, paste this block and press Enter. It asks
+for the two values, which don't show while you paste them:
+
+```sh
+PROJECT=hicoach-app
+RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+unset GCAL_ID GCAL_SECRET
+read -r -s -p "Paste the Client ID and press Enter: " GCAL_ID; echo
+read -r -s -p "Paste the Client secret and press Enter: " GCAL_SECRET; echo
+
+# the key, kept in Secret Manager
+printf %s "$GCAL_ID" | gcloud secrets create staging-google-calendar-client-id --data-file=- --replication-policy=automatic
+printf %s "$GCAL_SECRET" | gcloud secrets create staging-google-calendar-client-secret --data-file=- --replication-policy=automatic
+unset GCAL_ID GCAL_SECRET
+
+# the test backend may read it
+for s in staging-google-calendar-client-id staging-google-calendar-client-secret; do
+  gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
+done
+
+echo "Done."
+```
+
+Then tell GitHub the key is there: in the HiCoach-v2 repository, **Settings → Secrets and variables →
+Actions → Variables → New repository variable**, name `STAGING_GOOGLE_CALENDAR`, value `1`. Run the
+"Staging" workflow again (or merge anything). Add the variable only after the block has run: with the
+variable set and nothing stored, the test backend can't start.
+
+To try it: in the coach app, open **Settings → Google Calendar → Connect Google Calendar**.
+
+**Before Google approves HiCoach**, Google shows a "Google hasn't verified this app" warning on its
+page (choose **Advanced**, then **Go to HiCoach**). How many people can connect depends on
+**Audience** in the Google Auth Platform:
+
+- **In production** (likely, because Google sign-in already uses it): anyone can connect, but at most
+  100 Google accounts in all, ever, before Google approves HiCoach. Keep testing to a few accounts.
+- **Testing**: only the accounts listed there as test users, and each connection stops working after 7
+  days (connect again).
+
+**Asking Google to approve HiCoach** (once connecting works on the test site): in **Google Auth
+Platform → Verification centre**, submit the app. Google asks for a reason for each permission and a
+short unlisted YouTube video of a coach connecting a calendar; both will be written for you. Google
+says the review can take up to 10 days.
+
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.

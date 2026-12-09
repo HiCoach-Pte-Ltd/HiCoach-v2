@@ -58,6 +58,10 @@ development:
     class: PayoutsJob
     queue: default
     schedule: every 5 minutes
+  calendar_busy_times:
+    class: CalendarBusyJob
+    queue: default
+    schedule: every 15 minutes
 
 production:
   card_charges:
@@ -108,6 +112,10 @@ production:
     class: PayoutsJob
     queue: default
     schedule: every 5 minutes
+  calendar_busy_times:
+    class: CalendarBusyJob
+    queue: default
+    schedule: every 15 minutes
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12

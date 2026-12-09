@@ -51,6 +51,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_160000) do
     t.text "access_token"
     t.text "refresh_token"
     t.datetime "token_expires_at"
+    t.jsonb "calendars", default: [], null: false
+    t.jsonb "blocking_ids", default: [], null: false
+    t.datetime "busy_read_at"
+    t.datetime "access_lost_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id", "google_account"], name: "index_calendar_connections_on_user_id_and_google_account", unique: true

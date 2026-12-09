@@ -33,6 +33,7 @@ import '../features/packages/packages_screen.dart';
 import '../features/packages/send_package_form.dart';
 import '../features/settings/price_change_screen.dart';
 import '../features/settings/rates_screen.dart';
+import '../features/calendar/calendar_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/hours_step_screen.dart';
 import '../features/setup/photo_step_screen.dart';
@@ -74,6 +75,10 @@ abstract final class Routes {
 
   /// Where payouts go, from Settings or the Wallet tab. Open it with `push`.
   static const settingsBankAccount = '/settings/bank-account';
+
+  /// Settings' Google Calendar. Google sends the coach back here after its
+  /// "allow HiCoach" page, with `?calendar=` saying what happened.
+  static const settingsCalendar = '/settings/calendar';
   static String priceChange(String sportId) => '/settings/rates/$sportId';
 
   /// The packages the coach offers, a new one, and one to change. Open
@@ -192,188 +197,220 @@ GoRouter buildRouter({
   required SessionState Function() session,
   required Listenable refresh,
   String initialLocation = Routes.home,
-}) => GoRouter(
-  initialLocation: initialLocation,
-  refreshListenable: refresh,
-  redirect: (context, state) => _redirect(session(), state.uri.path),
-  routes: [
-    GoRoute(path: Routes.starting, builder: (_, _) => const RestoreScreen()),
-    GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
-    GoRoute(
-      path: Routes.signInEmail,
-      builder: (_, _) => const EmailSignInScreen(),
-    ),
-    GoRoute(
-      path: Routes.signInGooglePassword,
-      // Without the pending Google sign-in (e.g. a restored route) there is
-      // nothing to link: show Sign in.
-      redirect: (_, state) =>
-          state.extra is GooglePasswordNeeded ? null : Routes.signIn,
-      builder: (_, state) =>
-          GooglePasswordScreen(pending: state.extra! as GooglePasswordNeeded),
-    ),
-    GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
-    GoRoute(
-      path: Routes.yourNumber,
-      builder: (_, _) => const WhatsappNumberScreen(),
-    ),
-    GoRoute(
-      path: Routes.settingsNumber,
-      builder: (_, _) => const WhatsappNumberScreen(edit: true),
-    ),
-    GoRoute(
-      path: Routes.settingsBankAccount,
-      builder: (_, _) => const BankAccountScreen(),
-    ),
-    GoRoute(path: Routes.setup, builder: (_, _) => const SetupPathScreen()),
-    GoRoute(
-      path: Routes.setupSport,
-      builder: (_, _) => const SportStepScreen(),
-    ),
-    GoRoute(
-      path: Routes.setupPhoto,
-      builder: (_, _) => const PhotoStepScreen(),
-    ),
-    GoRoute(path: Routes.setupRate, builder: (_, _) => const RateStepScreen()),
-    GoRoute(
-      path: Routes.setupHours,
-      builder: (_, _) => const HoursStepScreen(),
-    ),
-    GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
-    GoRoute(path: Routes.settingsRates, builder: (_, _) => const RatesScreen()),
-    GoRoute(
-      path: '/settings/rates/:id',
-      builder: (_, state) =>
-          PriceChangeScreen(sportId: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: Routes.settingsPackages,
-      builder: (_, _) => const PackagesScreen(),
-    ),
-    GoRoute(
-      path: Routes.packageNew,
-      builder: (_, _) => const PackageFormScreen(),
-    ),
-    GoRoute(
-      path: Routes.packageSend,
-      builder: (_, state) => SendPackageScreen(
-        learnerId: state.uri.queryParameters['learner'],
-        payerId: state.uri.queryParameters['payer'],
+}) {
+  // Google sends the coach back to the calendar screen in a fresh page load,
+  // while the app is still signing back in: it is remembered and opened once
+  // signed in, instead of Home.
+  String? afterSignIn;
+  return GoRouter(
+    initialLocation: initialLocation,
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final s = session();
+      final path = state.uri.path;
+      if ((s is Restoring || s is RestoreFailed) &&
+          path == Routes.settingsCalendar) {
+        afterSignIn = state.uri.toString();
+      }
+      final to = _redirect(s, path);
+      if (s is SignedIn && to == Routes.home && afterSignIn != null) {
+        final back = afterSignIn;
+        afterSignIn = null;
+        return back;
+      }
+      return to;
+    },
+    routes: [
+      GoRoute(path: Routes.starting, builder: (_, _) => const RestoreScreen()),
+      GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
+      GoRoute(
+        path: Routes.signInEmail,
+        builder: (_, _) => const EmailSignInScreen(),
       ),
-    ),
-    GoRoute(
-      path: '/settings/packages/:id',
-      builder: (_, state) =>
-          PackageFormScreen(packageId: state.pathParameters['id']!),
-    ),
-    GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
-    GoRoute(
-      path: Routes.schedule,
-      builder: (_, state) => ScheduleScreen(
-        showRequests: state.uri.queryParameters['show'] == 'requests',
+      GoRoute(
+        path: Routes.signInGooglePassword,
+        // Without the pending Google sign-in (e.g. a restored route) there is
+        // nothing to link: show Sign in.
+        redirect: (_, state) =>
+            state.extra is GooglePasswordNeeded ? null : Routes.signIn,
+        builder: (_, state) =>
+            GooglePasswordScreen(pending: state.extra! as GooglePasswordNeeded),
       ),
-    ),
-    GoRoute(
-      path: Routes.students,
-      builder: (_, _) => const ComingLaterScreen(tabIndex: 2, name: 'Students'),
-    ),
-    GoRoute(path: Routes.messages, builder: (_, _) => const MessagesScreen()),
-    GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
-    GoRoute(
-      path: '/messages/chat/:id',
-      builder: (_, state) =>
-          ChatScreen(id: state.pathParameters['id']!, draft: _draft(state)),
-    ),
-    GoRoute(
-      path: '/messages/lesson/:lessonId',
-      builder: (_, state) => ChatFromLessonScreen(
-        lessonId: state.pathParameters['lessonId']!,
-        draft: _draft(state),
+      GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
+      GoRoute(
+        path: Routes.yourNumber,
+        builder: (_, _) => const WhatsappNumberScreen(),
       ),
-    ),
-    GoRoute(
-      path: Routes.lessonLink,
-      builder: (_, state) => NewLessonScreen(tabIndex: _tabParam(state)),
-    ),
-    GoRoute(
-      path: '/messages/chat/:id/lesson',
-      builder: (_, state) => NewLessonScreen(
-        tabIndex: HcTabBar.messagesIndex,
-        chatId: state.pathParameters['id'],
+      GoRoute(
+        path: Routes.settingsNumber,
+        builder: (_, _) => const WhatsappNumberScreen(edit: true),
       ),
-    ),
-    GoRoute(
-      path: Routes.invite,
-      builder: (_, state) => InviteScreen(tabIndex: _tabParam(state)),
-    ),
-    GoRoute(
-      path: Routes.holiday,
-      builder: (_, _) => const HolidayDatesScreen(),
-    ),
-    GoRoute(
-      path: Routes.holidayReview,
-      builder: (_, _) => const HolidayReviewScreen(),
-    ),
-    GoRoute(
-      path: Routes.holidayDone,
-      builder: (_, _) => const HolidayDoneScreen(),
-    ),
-    GoRoute(
-      path: '/holidays/:id',
-      builder: (_, state) => HolidayScreen(id: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/holidays/:id/dates',
-      builder: (_, state) =>
-          HolidayChangeDatesScreen(id: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/holidays/:id/review',
-      builder: (_, state) =>
-          HolidayChangeReviewScreen(id: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/holidays/:id/done',
-      builder: (_, state) =>
-          HolidayChangeDoneScreen(id: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/classes/:id',
-      builder: (_, state) => GroupClassScreen(
-        id: state.pathParameters['id']!,
-        openShare: state.uri.queryParameters['share'] == '1',
+      GoRoute(
+        path: Routes.settingsBankAccount,
+        builder: (_, _) => const BankAccountScreen(),
       ),
-    ),
-    GoRoute(
-      path: '/lessons/:id',
-      builder: (_, state) => LessonScreen(
-        id: state.pathParameters['id']!,
-        openShare: state.uri.queryParameters['share'] == '1',
+      GoRoute(path: Routes.setup, builder: (_, _) => const SetupPathScreen()),
+      GoRoute(
+        path: Routes.setupSport,
+        builder: (_, _) => const SportStepScreen(),
       ),
-    ),
-    GoRoute(
-      path: '/lessons/:id/reschedule',
-      // A scope this app does not know, or a period without its end date, is
-      // not a picker it can open: show the lesson.
-      redirect: (_, state) => _rescheduleScope(state) == null
-          ? Routes.lesson(state.pathParameters['id']!)
-          : null,
-      builder: (_, state) => RescheduleScreen(
-        lessonId: state.pathParameters['id']!,
-        scope: _rescheduleScope(state)!,
-        untilOn: state.uri.queryParameters['until'],
+      GoRoute(
+        path: Routes.setupPhoto,
+        builder: (_, _) => const PhotoStepScreen(),
       ),
-    ),
-    GoRoute(
-      path: '/lessons/:id/:action',
-      builder: (_, state) => ComingLaterScreen(
-        tabIndex: 1,
-        message: lessonLaterMessage(state.pathParameters['action']!),
+      GoRoute(
+        path: Routes.setupRate,
+        builder: (_, _) => const RateStepScreen(),
       ),
-    ),
-    GoRoute(path: Routes.wallet, builder: (_, _) => const WalletScreen()),
-  ],
-);
+      GoRoute(
+        path: Routes.setupHours,
+        builder: (_, _) => const HoursStepScreen(),
+      ),
+      GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: Routes.settingsRates,
+        builder: (_, _) => const RatesScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsCalendar,
+        builder: (_, state) =>
+            CalendarScreen(result: state.uri.queryParameters['calendar']),
+      ),
+      GoRoute(
+        path: '/settings/rates/:id',
+        builder: (_, state) =>
+            PriceChangeScreen(sportId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.settingsPackages,
+        builder: (_, _) => const PackagesScreen(),
+      ),
+      GoRoute(
+        path: Routes.packageNew,
+        builder: (_, _) => const PackageFormScreen(),
+      ),
+      GoRoute(
+        path: Routes.packageSend,
+        builder: (_, state) => SendPackageScreen(
+          learnerId: state.uri.queryParameters['learner'],
+          payerId: state.uri.queryParameters['payer'],
+        ),
+      ),
+      GoRoute(
+        path: '/settings/packages/:id',
+        builder: (_, state) =>
+            PackageFormScreen(packageId: state.pathParameters['id']!),
+      ),
+      GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
+      GoRoute(
+        path: Routes.schedule,
+        builder: (_, state) => ScheduleScreen(
+          showRequests: state.uri.queryParameters['show'] == 'requests',
+        ),
+      ),
+      GoRoute(
+        path: Routes.students,
+        builder: (_, _) =>
+            const ComingLaterScreen(tabIndex: 2, name: 'Students'),
+      ),
+      GoRoute(path: Routes.messages, builder: (_, _) => const MessagesScreen()),
+      GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
+      GoRoute(
+        path: '/messages/chat/:id',
+        builder: (_, state) =>
+            ChatScreen(id: state.pathParameters['id']!, draft: _draft(state)),
+      ),
+      GoRoute(
+        path: '/messages/lesson/:lessonId',
+        builder: (_, state) => ChatFromLessonScreen(
+          lessonId: state.pathParameters['lessonId']!,
+          draft: _draft(state),
+        ),
+      ),
+      GoRoute(
+        path: Routes.lessonLink,
+        builder: (_, state) => NewLessonScreen(tabIndex: _tabParam(state)),
+      ),
+      GoRoute(
+        path: '/messages/chat/:id/lesson',
+        builder: (_, state) => NewLessonScreen(
+          tabIndex: HcTabBar.messagesIndex,
+          chatId: state.pathParameters['id'],
+        ),
+      ),
+      GoRoute(
+        path: Routes.invite,
+        builder: (_, state) => InviteScreen(tabIndex: _tabParam(state)),
+      ),
+      GoRoute(
+        path: Routes.holiday,
+        builder: (_, _) => const HolidayDatesScreen(),
+      ),
+      GoRoute(
+        path: Routes.holidayReview,
+        builder: (_, _) => const HolidayReviewScreen(),
+      ),
+      GoRoute(
+        path: Routes.holidayDone,
+        builder: (_, _) => const HolidayDoneScreen(),
+      ),
+      GoRoute(
+        path: '/holidays/:id',
+        builder: (_, state) => HolidayScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/holidays/:id/dates',
+        builder: (_, state) =>
+            HolidayChangeDatesScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/holidays/:id/review',
+        builder: (_, state) =>
+            HolidayChangeReviewScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/holidays/:id/done',
+        builder: (_, state) =>
+            HolidayChangeDoneScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/classes/:id',
+        builder: (_, state) => GroupClassScreen(
+          id: state.pathParameters['id']!,
+          openShare: state.uri.queryParameters['share'] == '1',
+        ),
+      ),
+      GoRoute(
+        path: '/lessons/:id',
+        builder: (_, state) => LessonScreen(
+          id: state.pathParameters['id']!,
+          openShare: state.uri.queryParameters['share'] == '1',
+        ),
+      ),
+      GoRoute(
+        path: '/lessons/:id/reschedule',
+        // A scope this app does not know, or a period without its end date, is
+        // not a picker it can open: show the lesson.
+        redirect: (_, state) => _rescheduleScope(state) == null
+            ? Routes.lesson(state.pathParameters['id']!)
+            : null,
+        builder: (_, state) => RescheduleScreen(
+          lessonId: state.pathParameters['id']!,
+          scope: _rescheduleScope(state)!,
+          untilOn: state.uri.queryParameters['until'],
+        ),
+      ),
+      GoRoute(
+        path: '/lessons/:id/:action',
+        builder: (_, state) => ComingLaterScreen(
+          tabIndex: 1,
+          message: lessonLaterMessage(state.pathParameters['action']!),
+        ),
+      ),
+      GoRoute(path: Routes.wallet, builder: (_, _) => const WalletScreen()),
+    ],
+  );
+}
 
 /// The scope named by `?scope=` (this lesson when it is missing), or null when
 /// it is unknown or a period has no `until` date.

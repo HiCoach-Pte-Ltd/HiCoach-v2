@@ -885,6 +885,24 @@ The bank account a coach's payouts go to (spec, "Payouts and earnings", 9 Dec 20
 
 `PUT` adds the bank account or replaces it (`Coach::SaveBankAccount`), with `bank` (a code from `banks`), `account_number` (spaces and dashes are dropped) and `account_name` (the name on the account, 2 to 200 characters). The number and the name are passed to Airwallex, which saves them as a payout recipient, and are kept out of HiCoach's database and logs; a bank account this one replaces is removed from Airwallex. Answers `200` with the screen as it now is. `422 bank_unknown`, `422 bank_account_number` (not digits, or not a length that bank uses: "DBS / POSB account numbers have 9 or 10 digits."), `422 bank_account_name`, `422 bank_account_refused` (Airwallex wouldn't take the details), `409 payouts_off` where payments are off, and `503 bank_account_unavailable` when Airwallex can't be reached.
 
+### Google Calendar: GET /api/v1/coach/calendar, POST /api/v1/coach/calendar/connect, PATCH /api/v1/coach/calendar, DELETE /api/v1/coach/calendar
+
+The coach's Google Calendar (spec, "Google Calendar sync", 9 Dec 2026). HiCoach reads the coach's list of calendars and when they are busy in the ones they choose, never what an event is; those busy times become the calendar busy blocks that already block lesson times (Schedule, free slots, lesson links). Example: `examples/coach_calendar.json`.
+
+| Field | Meaning |
+|---|---|
+| `available` | Whether Google Calendar can be connected on this server (`GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` are set) |
+| `connected`, `google_account` | Whether a Google account is connected, and which (its main calendar's id, an email address) |
+| `access_lost` | Google stopped HiCoach's access (the coach removed it at Google, or it ran out): busy times no longer block lesson times until the coach connects again |
+| `busy_read_at` | When busy times were last read, or `null` |
+| `calendars` | The account's calendars: `id`, `name`, `main` (the account's own calendar) and `blocks` (its busy times block lesson times) |
+
+`POST .../connect` answers `{url}`: Google's page, to open in place of the app (in the browser, the same tab). It answers `503 calendar_off` when Google Calendar isn't set up. HiCoach asks Google for three permissions: the list of calendars (`calendar.calendarlist.readonly`), busy times (`calendar.freebusy`) and calendars HiCoach makes (`calendar.app.created`, for lessons, written in a later piece). Google then sends the coach to `WEB_BASE_URL/calendar/google/return` on this backend, which sends them on to the coach app at `COACH_APP_URL/#/settings/calendar?calendar=RESULT`. RESULT is `connected`; `cancelled` (they said no on Google's page); `not_allowed` (they unticked a permission: HiCoach gives up what it got); `expired` (more than 15 minutes passed, or the link wasn't HiCoach's); or `unavailable`. One Google account per coach: connecting another replaces the first. The main calendar blocks lesson times at first; connecting the same account again keeps the coach's choice.
+
+`PATCH` with `blocking_ids` (calendar ids from `calendars`; `422 calendar_pick` for any other) chooses the calendars whose busy times block lesson times, and reads them again at once. `DELETE` disconnects: HiCoach gives up its access at Google and the busy times stop blocking. Both answer the screen as it now stands.
+
+Busy times are read for the next 12 weeks, every 15 minutes (`CalendarBusyJob`), on connecting and on a change of calendars.
+
 ## Student pages (not API)
 
 Pages a student opens in a browser, served by the same backend at `WEB_BASE_URL` (a session cookie, not a token; every page is kept out of search engines, sends no address to other sites, and slows down more than 30 requests a minute from one address):
@@ -991,6 +1009,8 @@ Sign in as `daniel@example.sg` with that password. The seed refuses to run witho
 | `GOOGLE_MAPS_API_KEY` | The Google Maps key for place search, allowed the Places API and the Routes API only (`docs/deploy/staging.md`, step 8). Unset: place search answers `503 places_unavailable` |
 | `OPENWEATHER_API_KEY` | OpenWeather's key, for the chance of rain on lesson cards (`docs/deploy/staging.md`, step 6). Unset: cards carry no percentage |
 | `DATA_GOV_SG_API_KEY` | Optional. NEA's feeds on data.gov.sg answer without a key (6 requests in 10 seconds); a key sent with each request allows more. NEA is read in production only |
+| `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | The Google OAuth web client for connecting coaches' Google Calendars (`docs/deploy/staging.md`, step 11); its redirect URI is `WEB_BASE_URL/calendar/google/return`. Unset: connecting answers `503 calendar_off` |
+| `COACH_APP_URL` | Where the coach app is, for sending a coach back after Google's page. Unset: `https://coach.hicoach.app` |
 | `CORS_ORIGINS` | Comma-separated addresses of pages allowed to call the API from a browser, for example `https://coach.hicoach.app` (the coach app in the browser). Unset: none. Covers paths under `/api/` only |
 
 If a client id list is empty, every token for that provider is refused.

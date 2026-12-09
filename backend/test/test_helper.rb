@@ -35,6 +35,15 @@ module ActiveSupport
       Places.finder = nil
     end
 
+    # Turns Google Calendar on for the block, with GoogleCalendar::Fake standing in for Google.
+    def with_google_calendar
+      fake = GoogleCalendar::Fake.new
+      GoogleCalendar.client = fake
+      yield fake
+    ensure
+      GoogleCalendar.client = nil
+    end
+
     # Lets distances be measured for the block, with Trips::Fake standing in for Google: every trip
     # is 7.2 km unless the fake is told otherwise.
     def with_trips
