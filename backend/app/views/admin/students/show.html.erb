@@ -1,0 +1,128 @@
+<% user = @page.user %>
+<% content_for :title, user.name %>
+<p class="admin-back"><%= link_to "← Students", admin_students_path %></p>
+<h1 class="admin-title"><%= user.name %></h1>
+<p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
+  Signs in with <%= @page.sign_in_ways.to_sentence.presence || "nothing yet" %> · Joined <%= sg_time(user.created_at) %> ·
+  <%= user.last_seen_at ? "Last seen #{sg_time(user.last_seen_at)}" : "Not seen since this was recorded" %></p>
+
+<section class="admin-card" id="year">
+  <h2 class="admin-subtitle">This year so far</h2>
+  <p>Cancelled by them: <strong><%= @page.cancellation_line %></strong>.
+    Spent: <strong><%= Copy.money(@page.spent_cents) %></strong>.</p>
+  <p class="admin-hint">Lessons for a day this year, for them and their children. Spent is what was charged to their cards for
+    lessons and packages, less money their bank took back in a dispute.</p>
+</section>
+
+<% if @page.owed.any? %>
+  <section class="admin-card" id="owed">
+    <h2 class="admin-subtitle">Owed</h2>
+    <ul>
+      <% @page.owed.each do |charge| %>
+        <li><%= Copy.money(charge.amount_cents) %> for the lesson on <%= sg_time(charge.lesson.starts_at) %> (<%= charge.reason.tr("_", " ") %>).</li>
+      <% end %>
+    </ul>
+    <p class="admin-hint">They can't book until it is paid. <%= link_to "Unpaid lessons", admin_unpaid_lessons_path %></p>
+  </section>
+<% end %>
+
+<section class="admin-card" id="people">
+  <h2 class="admin-subtitle">Children and coaches</h2>
+  <% if @page.children.any? %>
+    <ul>
+      <% @page.children.each do |child| %>
+        <% others = @page.other_parents.fetch(child.id, []) %>
+        <li><%= child.name %><% if child.birth_year %>, born <%= child.birth_year %><% end %><% if others.any? %>.
+          Also a parent: <%= to_sentence(others.map { link_to(_1.name, admin_student_path(_1)) }) %><% end %></li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="admin-muted">No children added.</p>
+  <% end %>
+  <% if @page.coaches.any? %>
+    <table class="admin-table">
+      <thead><tr><th>Coach</th><th>For</th><th>Since</th></tr></thead>
+      <tbody>
+        <% @page.coaches.each do |link| %>
+          <tr>
+            <td><%= link_to link.coach_profile.user.name, admin_coach_path(link.coach_profile) %></td>
+            <td><%= link.learner.name %></td>
+            <td><%= Copy.day(link.joined_on) %> <%= link.joined_on.year %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="admin-muted">No coaches yet.</p>
+  <% end %>
+</section>
+
+<section class="admin-card" id="money">
+  <h2 class="admin-subtitle">Credit and cards</h2>
+  <% credit = Admin::Students.credit_lines(@page.credit) %>
+  <% if credit.any? %>
+    <ul><% credit.each do |line| %><li><%= line %></li><% end %></ul>
+  <% else %>
+    <p class="admin-muted">No credit left to book with.</p>
+  <% end %>
+  <% if @page.cards.any? %>
+    <table class="admin-table">
+      <thead><tr><th>Card</th><th>Expires</th><th>State</th><th>Added</th></tr></thead>
+      <tbody>
+        <% @page.cards.each do |card| %>
+          <tr>
+            <td><%= card.brand.to_s.capitalize.presence || "Card" %> ending <%= card.last4 %></td>
+            <td><%= format("%02d/%d", card.expiry_month, card.expiry_year) %></td>
+            <td><%= { "active" => "In use", "replaced" => "Replaced", "disabled" => "Removed" }.fetch(card.status, card.status) %></td>
+            <td><%= sg_time(card.created_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="admin-muted">No card saved.</p>
+  <% end %>
+</section>
+
+<% [ [ "Upcoming lessons", @page.upcoming, "None booked." ], [ "Past lessons", @page.past, "None yet." ] ].each do |title, lessons, none| %>
+  <section class="admin-card">
+    <h2 class="admin-subtitle"><%= title %></h2>
+    <% if lessons.any? %>
+      <table class="admin-table">
+        <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th></tr></thead>
+        <tbody>
+          <% lessons.each do |lesson| %>
+            <tr>
+              <td><%= sg_time(lesson.starts_at) %></td>
+              <td><%= lesson.learner.name %>, <%= lesson.sport.name.downcase %></td>
+              <td><%= lesson.coach_profile.user.name %></td>
+              <td><%= lesson.location_name %></td>
+              <td><%= lesson.status.tr("_", " ").capitalize %><% if lesson.cancellation %>: <%= lesson.cancellation.reason.tr("_", " ") %><% end %></td>
+              <td><%= @page.paid_line(lesson) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      <% if title == "Past lessons" && lessons.size == Admin::Students::PAST_SHOWN %>
+        <p class="admin-hint">The last <%= Admin::Students::PAST_SHOWN %> are shown.</p>
+      <% end %>
+    <% else %>
+      <p class="admin-muted"><%= none %></p>
+    <% end %>
+  </section>
+<% end %>
+
+<section class="admin-card" id="chats">
+  <h2 class="admin-subtitle">Chats</h2>
+  <% if @page.chats.any? %>
+    <ul>
+      <% @page.chats.each do |chat| %>
+        <li><%= link_to "With #{chat.coach_profile.user.name}", admin_chat_path(chat) %>
+          <span class="admin-muted"><%= chat.last_message_at ? "last message #{sg_time(chat.last_message_at)}" : "no messages yet" %></span></li>
+      <% end %>
+    </ul>
+    <p class="admin-hint">Opening a chat is logged, as on the Chats page.</p>
+  <% else %>
+    <p class="admin-muted">No chats yet.</p>
+  <% end %>
+</section>

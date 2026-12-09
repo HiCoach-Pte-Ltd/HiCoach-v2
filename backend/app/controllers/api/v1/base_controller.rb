@@ -16,6 +16,8 @@ module Api
         # session cookie first (this app also serves the web app, and API controllers have no CSRF
         # protection), so decode the token directly: signature, expiry and allowlist are all checked.
         @current_user = user_from_bearer_token
+        @current_user&.seen!
+        @current_user
       end
 
       def user_from_bearer_token
