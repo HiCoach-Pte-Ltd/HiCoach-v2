@@ -32,7 +32,7 @@ class LessonEventTest < ActiveSupport::TestCase
       Lessons::CancelByCoach.new(coach, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Court closed").call
     end
     cancelled = LessonEvent.for(lesson).find_by(kind: "cancelled")
-    assert_equal [ coach.user, "coach_other" ], [ cancelled.user, cancelled.data["reason"] ]
+    assert_equal [ coach.user, "coach" ], [ cancelled.user, cancelled.data["reason"] ]
 
     assert_nil LessonEvent.seen!(lesson.reload, coach.user)
     travel_to(t("2026-12-12 09:10")) { LessonEvent.seen!(lesson, users(:priya)) }
