@@ -178,6 +178,9 @@ Rails.application.routes.draw do
   scope module: :web, format: false do
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
+    post "l/:code/place", to: "lesson_links#place"
+    # Place search for a place the student chooses (a POST: what was typed stays out of the address).
+    post "account/places", to: "places#index"
     # A package the coach sent: the page, buying with the saved card, and the bank's approval form.
     get "p/:code", to: "package_links#show", as: :package_link_page
     post "p/:code/buy", to: "package_links#buy"
@@ -197,6 +200,11 @@ Rails.application.routes.draw do
     post "account/children", to: "children#create"
     post "account/children/:id", to: "children#update"
     post "account/children/:id/remove", to: "children#remove"
+    # "Add another parent": the link a parent makes, and its own page.
+    post "account/children/:id/parent_link", to: "children#parent_link"
+    post "account/children/:id/parents/:parent_id/remove", to: "children#remove_parent"
+    get "parent/:code", to: "parent_links#show"
+    post "parent/:code/join", to: "parent_links#join"
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").
     get "home", to: "home#show", as: :student_home_page
     get "home/lessons/:id", to: "home#lesson", as: :student_lesson_page
@@ -235,4 +243,5 @@ Rails.application.routes.draw do
   # A coach's booking page, hicoach.app/daniel-reyes; last, so every other address wins.
   get ":slug", to: "web/booking_pages#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }, as: :booking_page
   post ":slug/book", to: "web/booking_pages#create", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  post ":slug/place", to: "web/booking_pages#place", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
 end

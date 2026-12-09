@@ -3,6 +3,8 @@
 # everything. A child is added with a name and a birth year, wherever a new child is named: on
 # "Your children", the booking page, a lesson link for a child and a group class.
 #
+# A child can have more than one parent (ParentLinks, "Add another parent").
+#
 # Refused (Requests::Refused): child_name (empty, or over 80 characters), child_birth_year (not one
 # of the years offered), child_twice (the parent already has a child of that name), child_in_use
 # (removing a child who has had a lesson or class booked).
@@ -73,12 +75,26 @@ module Children
     [ Lesson, RecurringSeries, GroupClassPlace, GroupClassMember, StudentHoliday, CoachStudent ].any? { _1.exists?(learner_id: child.id) }
   end
 
-  # Removes a child who has never had a lesson or class booked. With another parent linked, only
-  # this parent's link goes.
-  def self.remove(user, child)
-    refuse("child_in_use", Copy.child_in_use(child.name)) if used?(child)
+  # Whether the login pays for anything of the child's: a lesson, a weekly lesson, a class place, or
+  # a coach's lessons.
+  def self.pays_for?(user, child)
+    [ Lesson, RecurringSeries, GroupClassPlace, GroupClassMember, CoachStudent ].any? { _1.exists?(learner_id: child.id, payer_id: user.id) }
+  end
 
-    if child.guardian_links.where.not(parent_id: user.id).exists?
+  def self.other_parents?(user, child) = child.guardian_links.where.not(parent_id: user.id).exists?
+
+  # Whether the login can take the child off their list. An only parent: a child who has never had
+  # a lesson or class booked. With another parent (ParentLinks): a child they pay nothing for.
+  def self.removable?(user, child)
+    other_parents?(user, child) ? !pays_for?(user, child) : !used?(child)
+  end
+
+  # Takes the child off the login's list. An only parent's child is deleted; with another parent
+  # linked, only this parent's link goes, and the child stays the other parent's.
+  def self.remove(user, child)
+    refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
+
+    if other_parents?(user, child)
       child.guardian_links.where(parent_id: user.id).destroy_all
     else
       child.destroy!

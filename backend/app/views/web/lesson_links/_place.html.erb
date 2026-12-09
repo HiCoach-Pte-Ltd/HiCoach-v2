@@ -1,0 +1,79 @@
+<%# The place for a link that leaves it to the student (spec, "Lesson places from Google Maps"): the
+    place picked so far, and a search box whose suggestions come from Google through this site. Picking
+    one saves it with its distance charge (POST /l/CODE/place) and shows the page again with the price. %>
+<% picked = @page.picked_place %>
+<div class="web-place">
+  <p class="web-label" id="place-label">Where would you like the lesson?</p>
+  <% if flash[:place_error] %>
+    <p class="web-error" role="alert"><%= flash[:place_error] %></p>
+  <% end %>
+  <% if picked %>
+    <div class="web-place-picked">
+      <div>
+        <p class="web-place-name"><%= @page.lesson.location_name %></p>
+        <% if picked.address.present? %>
+          <p class="web-hint"><%= picked.address %></p>
+        <% end %>
+      </div>
+      <% if @page.place_search? %>
+        <button type="button" class="web-link-button" id="place-change">Change</button>
+      <% end %>
+    </div>
+  <% end %>
+  <% if @page.place_search? %>
+    <div class="web-field" id="place-search" <%= "hidden" if picked %>>
+      <input type="text" id="place-input" aria-labelledby="place-label" aria-describedby="place-status" maxlength="120"
+             autocomplete="off" placeholder="Search for a court, condo or address">
+      <ul class="web-place-list" id="place-list" aria-labelledby="place-label" hidden></ul>
+      <p class="web-hint" id="place-status" role="status"></p>
+      <p class="web-hint web-place-credit" id="place-credit" hidden><%= Places::CREDIT %></p>
+    </div>
+    <% if @page.place_hint && picked.nil? %>
+      <p class="web-hint"><%= @page.place_hint %></p>
+    <% end %>
+    <%= form_with url: "/l/#{@link.display_code}/place", method: :post, id: "place-form", hidden: true do %>
+      <%= hidden_field_tag :ticket, nil, id: nil %>
+      <%= hidden_field_tag :session, nil, id: nil %>
+      <%= hidden_field_tag :learner_name, nil, id: nil %>
+      <%= hidden_field_tag :birth_year, nil, id: nil %>
+      <%= hidden_field_tag :location_detail, nil, id: nil %>
+    <% end %>
+    <%= render "web/shared/place_search_script" %>
+    <script>
+      (function () {
+        var input = document.getElementById("place-input");
+        var box = document.getElementById("place-search");
+        var form = document.getElementById("place-form");
+        var change = document.getElementById("place-change");
+
+        hicoachPlaceSearch({
+          input: input, list: document.getElementById("place-list"),
+          status: document.getElementById("place-status"), credit: document.getElementById("place-credit"),
+          // Saves the place with its distance charge and shows the page again with the price.
+          onPick: function (suggestion, session) {
+            form.elements.ticket.value = suggestion.ticket;
+            form.elements.session.value = session;
+            ["learner_name", "birth_year", "location_detail"].forEach(function (name) {
+              var typed = document.querySelector('#link-confirm [name="' + name + '"]');
+              if (typed) form.elements[name].value = typed.value;
+            });
+            form.submit();
+          },
+          // The box becomes the place, typed, and is sent with the confirm form.
+          onOff: function () {
+            input.name = "location_name";
+            input.setAttribute("form", "link-confirm");
+            input.required = true;
+          }
+        });
+        if (change) {
+          change.addEventListener("click", function () {
+            box.hidden = false;
+            change.hidden = true;
+            input.focus();
+          });
+        }
+      })();
+    </script>
+  <% end %>
+</div>

@@ -281,7 +281,12 @@ class _Body extends ConsumerWidget {
                 ),
               ),
             if (!waiting) actions,
-            if (waiting) _Proposal(reschedule: reschedule!, student: student),
+            if (waiting)
+              _Proposal(
+                reschedule: reschedule!,
+                student: student,
+                booked: _range(card.startsAt, card.endsAt),
+              ),
             // A request the student sent is answered here too, as on the
             // Requests tab.
             if (waiting && !sent)
@@ -505,12 +510,24 @@ class _Title extends StatelessWidget {
 }
 
 /// The new time the coach asked for (or the student asked for), as a dashed
-/// Emerald 50 card, with the backend's lines under it.
+/// card with the backend's lines under it: the booked time struck through,
+/// then the time that would replace it. Amber when the student asked, because
+/// the coach has to answer; Emerald 50 when the coach asked and it waits for
+/// the student (docs/requirements.md, "A reschedule request the coach has to
+/// answer").
 class _Proposal extends StatelessWidget {
-  const _Proposal({required this.reschedule, required this.student});
+  const _Proposal({
+    required this.reschedule,
+    required this.student,
+    required this.booked,
+  });
 
   final RescheduleInfo reschedule;
   final String student;
+
+  /// The time the lesson is booked for now, "Sun 13 Dec, 10:00 am to
+  /// 11:00 am".
+  final String booked;
 
   @override
   Widget build(BuildContext context) {
@@ -529,10 +546,14 @@ class _Proposal extends StatelessWidget {
           ? 'New time ${shown.first}, waiting for $waitingFor'
           : 'Times offered: ${shown.join('; ')}, waiting for $waitingFor',
       child: DecoratedBox(
-        decoration: BoxDecoration(color: c.emerald50, borderRadius: radius),
+        key: const ValueKey('reschedule-proposal'),
+        decoration: BoxDecoration(
+          color: byCoach ? c.emerald50 : c.amberSoft,
+          borderRadius: radius,
+        ),
         child: CustomPaint(
           foregroundPainter: HcDashedBorderPainter(
-            color: c.emerald700,
+            color: byCoach ? c.emerald700 : c.amber,
             radius: radius,
           ),
           child: Container(
@@ -548,6 +569,23 @@ class _Proposal extends StatelessWidget {
                   (true, false) => 'Times you offered',
                   (false, false) => 'Times $student offered',
                 }),
+                // The booked time, struck through, in line with the new
+                // times' words (past their 20px icon and its gap).
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: 20 + HiCoachShape.space8,
+                  ),
+                  child: Text(
+                    booked,
+                    key: const ValueKey('reschedule-booked'),
+                    semanticsLabel: 'Instead of $booked',
+                    style: HiCoachText.label.copyWith(
+                      color: c.grey,
+                      decoration: TextDecoration.lineThrough,
+                      decorationColor: c.grey,
+                    ),
+                  ),
+                ),
                 for (final line in shown)
                   Row(
                     spacing: HiCoachShape.space8,
@@ -556,7 +594,7 @@ class _Proposal extends StatelessWidget {
                         child: Icon(
                           Icons.edit_calendar_outlined,
                           size: 20,
-                          color: c.emerald700,
+                          color: byCoach ? c.emerald700 : c.amberDeep,
                         ),
                       ),
                       Expanded(

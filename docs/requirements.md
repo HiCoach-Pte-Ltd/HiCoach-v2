@@ -223,8 +223,8 @@ Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead o
 - Which distance: the driving distance of the route Google Maps suggests, one way, from where the coach's trips start to the lesson's place, without live traffic, so the same two places always give the same charge.
 - A tier is reached at its exact distance: 5.0 km reaches a 5 km tier and 4.9 km doesn't. Nothing is rounded.
 - What is kept: Google's terms allow its content to be stored only where they say so, and they don't say so for a distance (Routes API policies, read 9 Dec 2026). So a lesson keeps the charge and the distance that charge starts at ("5 km or more"), not Google's distance. Google's answer is remembered for 10 minutes only, so the New lesson form and the save that follows ask once.
-- Where it applies now: a lesson or weekly lesson the coach makes on New lesson with a place picked from the suggestions, and a lesson whose place the coach changes in "Edit details". A weekly lesson has the charge on every week, as each week is a trip.
-- Where it doesn't yet: a place the student chooses, on a lesson link or when booking from the coach's booking page, is typed, so it has no map position and no charge until those pages search for places too. Group classes have none. Lessons booked before this was built have none.
+- Where it applies now: a lesson or weekly lesson the coach makes on New lesson with a place picked from the suggestions, and a lesson whose place the coach changes in "Edit details". A weekly lesson has the charge on every week, as each week is a trip. Since 9 Dec 2026 it also applies to a place the student picks on a lesson link or on the coach's booking page (see the two blocks below).
+- Where it doesn't: group classes have none. Lessons booked before this was built have none.
 - No charge when there is nothing to measure: the coach has set no tiers, where their trips start isn't picked from the suggestions, or the place was only typed. Settings and the New lesson form say which.
 - When Google can't measure the distance: a new lesson is made with no distance charge, and the form says so before the link is sent ("Try again in a minute to include it"), just as a place can be typed while place search is down. A change of place on a lesson already made is refused until the distance can be measured, so a charge is never dropped or missed by accident.
 - The coach's choice for a lesson with no trip is fixed at booking, with the tiers.
@@ -232,7 +232,26 @@ Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead o
 - What the coach sees: the price on New lesson includes it, with a line saying so or saying why there is none; the lesson's screen has a "Distance charge" row; the money line on lesson cards and Home's booked money include it.
 - When the place changes: the charge is worked out again from the tiers the lesson was booked with, measured from where the coach's trips start at that moment. Whoever pays is told (recorded now, sent when notifications are built). A hold that no longer covers the lesson is replaced by the holds check that already runs every 5 minutes; a hold that is larger stays, and less is charged.
 - A lesson that credit covers in full still needs a card for the distance charge.
-- Still to do: place search on the student's lesson link and booking pages, so that a place the student chooses carries the charge.
+- A place the student chooses on a lesson link (built 9 Dec 2026; details settled while building, Recommended):
+  - While place search works, the link page has a search box where the typed place used to be. From the third letter Google's suggestions show under it, for Singapore only, with "Google Maps" under them. The student picks one; a place that is only typed isn't accepted, as decided on 8 Dec 2026.
+  - Picking saves the place on the lesson at once, before the student confirms, and works out the coach's distance charge for it with the tiers the link was made with. The page then shows the place with its address, the price with the charge, and under it the same sentence as for a place the coach picked. "Change" searches again, and the newest pick replaces the place and its charge.
+  - Nothing is confirmed, and nothing is held on a card, until the student confirms. The hold is then for the price with the charge.
+  - Before a place is picked, the page says when the coach charges: "Daniel adds a distance charge for a place 5 km or more away. You'll see the price before you confirm."
+  - New lesson tells the coach, for "Leave it to the student": "Your distance charge is added if the place the student picks is far enough."
+  - The student can add the optional "Court or meeting point" line (up to 60 characters).
+  - When Google can't measure the distance to the place picked, the place isn't taken and the page asks the student to pick it again in a minute. This is stricter than New lesson, where the coach can choose to send the link without the charge: a student should never be able to leave the coach's charge out.
+  - While place search isn't working, the student types the place as before, and it has no charge.
+  - The coach sees the place and its charge on the waiting lesson as soon as it is picked.
+  - A suggestion's name and Google's id for it travel together and signed, so a far place can't be sent under a near place's id. What the student types to search goes in the body of the request and is left out of the server's logs, because it can be a home address.
+- A place the student gives on the coach's booking page (built 9 Dec 2026; details settled while building, Recommended):
+  - The place stays optional. Left empty, it is agreed with the coach as before, and the charge is set when the coach then puts the place in with "Edit details" (the student is told, as for any change of place).
+  - While place search works, "Where?" is a search box with Google's suggestions, as on a lesson link. Text that is typed but not picked isn't a place: the form says "Pick the place from the suggestions, or leave the box empty." and doesn't send.
+  - Picking a place shows its address and what the coach charges for it, before asking: "Daniel adds a S$30 distance charge to each lesson here, because the place is 5 km or more from where Daniel's trips start. It isn't charged if the lesson is cancelled.", or "No distance charge for this place." Nothing is said when the coach charges for no place. Nothing is saved by picking.
+  - Before a place is picked, the form says when the coach charges: "Daniel adds a distance charge for a place 5 km or more away. It shows here when you pick the place."
+  - Asking saves the place and the charge on every lesson asked for, or on a weekly request and each of its lessons once the coach accepts. A hold placed at asking is for the price with the charge.
+  - If the coach's charge for the place has gone up between the page showing it and the student asking, nothing is asked: "Daniel's distance charge for this place is now S$40 a lesson. Pick the place again to see it, then ask." A charge that has gone down is simply taken.
+  - When Google can't measure the distance the place isn't taken, as on a lesson link. While place search isn't working the place is typed as before and has no charge.
+  - The student can add the optional "Court or meeting point" line (up to 60 characters).
 
 ### Charging and credits (Decided)
 
@@ -359,6 +378,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - Requests waiting inside a new coach holiday are declined automatically when the holiday is set (no penalty point; the student is told). The holiday review screen names them. For a series request, only its lessons inside the holiday are skipped.
 - A one-off booking and a series request that want the same time compete like any two requests: accepting either declines the other whole, and both request cards say so beforehand.
 - A coach who cancels within 24 hours for weather or because the student asked gets no penalty point.
+- A reschedule request the coach has to answer (Decided, Joshua, 9 Dec 2026; the details are Recommended). Its "Reschedule requested" chip is amber, on Home, Schedule, Requests and the lesson, so it reads as something to act on; a request the coach sent keeps the quiet dashed Emerald chip, because it waits for the student. On the lesson, the box with the new time shows the booked time struck through above the time asked for, so it is clear which time replaces which, and the box is amber too when the coach must answer. The "Booked time" row under it stays as it is: the lesson is still booked for that time until the request is accepted.
 - Wording (Decided, Joshua, 9 Dec 2026): the choice for the rest of a series reads "This and all future lessons", not "later"; a weekly class says "This and all future classes" to match (Recommended).
 - A coach can cancel "This and all future lessons" of a series. It ends the series: every lesson from that one on is cancelled with the chosen reason, with a penalty point for each one less than 24 hours away (reason Other).
 - A weather cancellation gives back the lesson's length in credit (a 90-minute lesson gives 1 h 30 min of credit), not always 1 credit.
@@ -1214,11 +1234,16 @@ Parents and children (piece 4; Joshua's answers of 9 Dec 2026). The examples: Li
 - What a second parent sees and can do (Decided): once Tom is linked to Chloe with "Add another parent", he sees all of Chloe's lessons on his home, including the ones Lisa booked, and can cancel or move any of them. The parent who booked a lesson still pays for it: a late cancellation Tom makes on a lesson Lisa booked is charged to Lisa's card. Lessons Tom books are his: his card and credits pay.
 - How the coach sees a child's age (Decided): the app has a birth year, not a birthday, so it says the age the child reaches this year: "Chloe, 9 this year" for a child born in 2017, seen in 2026.
 - The birth year is asked wherever a new child is added (Decided): on a lesson link for a child, when joining a group class for a child, on the booking page and on "Your children". It is required for a new child.
+- Removing a parent (Decided, 9 Dec 2026): the parent who sent the link can remove the parent who joined through it, so Lisa can remove Tom, for example when the link went to the wrong person. Each parent can remove only themself otherwise: Tom can't remove Lisa.
+- How many parents (Decided, 9 Dec 2026): a child can have up to 4 parents, each added with their own link.
 - Fixing a child (Decided): a parent can change a child's name and birth year at any time. A child who has never had a lesson or class booked can be removed. A child with lessons can't be removed, so the coach's records stay whole.
 
 Details of parents and children (Recommended: Claude's choices, for Joshua to change):
 
-- Piece 4 is three small pieces: 4a, children and the birth year on the student's pages; 4b, the coach's app shows the age; 4c, "Add another parent" and what the second parent sees and can do.
+- Piece 4 is four small pieces: 4a, children and the birth year on the student's pages; 4b, the coach's app shows the age; 4c, the "Add another parent" link; 4d, what the second parent sees and can do with the child's lessons.
+- "Add another parent" (piece 4c) is a button under each child on "Your children". It makes a link, hicoach.app/parent/ and a code, that works once and for 7 days; the page shows it with "Send on WhatsApp", and gives the same link until it is used or ends. Its page says who asks and for which child ("Lisa Moh asks you to join as a parent of Chloe on HiCoach."); the person signs in and presses "Join as Chloe's parent". Chloe is then on their "Your children", and they can book for her. Lisa is told that Tom joined, and Tom is told if Lisa removes him.
+- A link that has been used, has ended, is opened by the parent who sent it, or is for a child who already has 4 parents says why it can't be used.
+- "Your children" says who else is a parent ("Parents: you and Tom Lee.") and offers "Remove Tom Lee as a parent" to the parent who added him. A parent takes a child off their own list with "Remove": with another parent linked, the child stays the other parent's. A parent who pays for a lesson or class of the child's can't take the child off their list. Lessons a removed parent booked stay theirs.
 - "Your children" is at hicoach.app/account/children, with a link from the home. Each child shows the name and "9 this year", with Edit, and Remove when the child has never had a lesson or class booked. "Add a child" asks for the name and the birth year.
 - The birth year is picked from a list: this year back to 17 years ago, since a child is under 18. A child's name can be up to 80 characters, as on a lesson link.
 - The same name can't be added twice by one parent: "You already have a child called Chloe."

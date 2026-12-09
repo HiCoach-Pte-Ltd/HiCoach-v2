@@ -89,7 +89,15 @@ Define once (Flutter `ThemeExtension`, CSS custom properties) and reference toke
 | gold | #C6A86A | Premium cues only |
 | goldSoft | #E7D9BB | Premium tint backgrounds |
 
-Semantic (proposed): success = emerald700, danger = #B5443F; warning and info not chosen yet.
+Semantic (proposed): success = emerald700, danger = #B5443F; info not chosen yet.
+
+Amber, for "this needs your answer" (Joshua asked for it on 9 Dec 2026, for a reschedule request the coach has to answer; the values are Recommended). It is used only where the coach must act, never as decoration, so it keeps its meaning. It is a clear orange-amber so it is never mistaken for Gold.
+
+| Token | Hex | Role | Measured |
+| --- | --- | --- | --- |
+| amberSoft | #FFF1CC | Fill of a chip or card that needs an answer | |
+| amber | #B86E00 | Its border and icon | 3.55:1 on amberSoft |
+| amberDeep | #6E3E00 | Its text | 7.95:1 on amberSoft |
 
 Added while building the website (not in the guidelines; need Joshua's sign-off):
 

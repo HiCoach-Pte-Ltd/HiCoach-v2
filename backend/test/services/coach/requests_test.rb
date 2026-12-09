@@ -160,7 +160,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal lessons(:alex_next_sunday).id, alex.dig(:lesson, :id)
     assert_equal "confirmed", alex.dig(:lesson, :status)
     assert_equal "2026-12-13T10:00:00+08:00", alex.dig(:lesson, :starts_at)
-    assert_equal({ new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00" }, alex.dig(:lesson, :reschedule))
+    assert_equal({ new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00", requested_by: "student" },
+                 alex.dig(:lesson, :reschedule))
     assert_equal "Family lunch came up, sorry.", alex[:student_note]
     assert_nil alex[:series]
   end

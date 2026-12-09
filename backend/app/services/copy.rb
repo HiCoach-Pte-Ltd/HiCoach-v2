@@ -99,6 +99,8 @@ module Copy
     "link_other_account" => "This link is for another HiCoach account.",
     "link_name" => "Type the name of the student the lesson is for.",
     "link_place_needed" => "Type where you'd like the lesson.",
+    "link_place_fixed" => "The place for this lesson is already set.",
+    "link_distance_unmeasured" => "The distance to that place couldn't be measured just now, so its price isn't known. Pick it again in a minute.",
     # Payments (slice 4)
     "nothing_to_withdraw" => "There is nothing to withdraw yet.",
     "bank_account_needed" => "Add your bank account before you withdraw.",
@@ -118,6 +120,7 @@ module Copy
     "book_asked_already" => "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.",
     "book_card_needed" => "Add a card before you book.",
     "child_name" => "Type your child's name, up to 80 characters.",
+    "parent_remove" => "You can only remove a parent you added.",
     "book_card_declined" => "Your card was declined, so nothing is booked. Change your card, then book again.",
     "book_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then book.",
     "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
@@ -142,6 +145,7 @@ module Copy
     "distance_unmeasured" => "The distance to the new place couldn't be measured just now, so its distance charge isn't known. Try again in a minute.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
+    "places_sign_in" => "Sign in again to search for a place.",
     "price_applies_to" => "Pick who the new price is for.",
     "price_series" => "Pick the recurring classes the new price is for.",
     "not_planned" => "That rise has already started or been called off.",
@@ -225,6 +229,9 @@ module Copy
     "#{now.in_time_zone('Asia/Singapore').year - birth_year} this year"
   end
 
+  # "Add another parent" (ParentLinks).
+  def self.parent_limit(name) = "#{name} already has #{ParentLinks::MAX_PARENTS} parents, the most a child can have."
+
   # A child's age for the coach: "9 this year" for a learner with a birth year, else nil (an adult,
   # or a child added before the birth year was asked).
   def self.learner_age(learner, now = Time.current)
@@ -285,10 +292,29 @@ module Copy
     when :no_tiers then "No distance charge."
     when :no_start then "No distance charge: pick where your trips start in Settings to add one."
     when :no_place
-      student_picks ? "No distance charge when the student chooses the place." : "Pick the place to see its distance charge."
+      student_picks ? "Your distance charge is added if the place the student picks is far enough." : "Pick the place to see its distance charge."
     when :no_route then "Google Maps finds no route to this place, so no distance charge is added."
     else "The distance couldn't be measured just now, so no distance charge is added. Try again in a minute to include it."
     end
+  end
+
+  # Under the place picked on the coach's booking page: "Daniel adds a S$30 distance charge to each
+  # lesson here, because the place is 5 km or more from where Daniel's trips start. It isn't charged
+  # if the lesson is cancelled." nil when the coach charges nothing for any place.
+  def self.surcharge_booking_line(coach_profile, quote)
+    first = first_name(coach_profile.user.name)
+    if quote.charged?
+      "#{first} adds a #{money(quote.cents)} distance charge to each lesson here, because the place is " \
+        "#{surcharge_band(quote.km, "#{first}'s")}. " + surcharge_no_trip_line(coach_profile, late: "you cancel late")
+    elsif %i[near no_route].include?(quote.why)
+      "No distance charge for this place."
+    end
+  end
+
+  # Asking was refused because the charge is now more than the page showed.
+  def self.book_charge_changed(coach_profile, quote)
+    "#{first_name(coach_profile.user.name)}'s distance charge for this place is now #{money(quote.cents)} a lesson. " \
+      "Pick the place again to see it, then ask."
   end
 
   # "5 km or more from where your trips start", "... where Daniel's trips start".

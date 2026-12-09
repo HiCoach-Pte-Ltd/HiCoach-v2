@@ -1,0 +1,88 @@
+<%# Place search on a student page (spec, "Lesson places from Google Maps"): as someone types in
+    `input`, Google's suggestions (through POST /account/places) are listed under it as buttons.
+    hicoachPlaceSearch({input, list, status, credit, onPick, onType, onOff}):
+      onPick(suggestion, session)  one was chosen: {name, address, ticket}
+      onType()                     the text changed
+      onOff()                      place search stopped working; the place is typed from here on
+    It answers {say(text), clear(), off()}. %>
+<script>
+  window.hicoachPlaceSearch = function (options) {
+    var input = options.input, list = options.list, status = options.status, credit = options.credit;
+    var token = document.querySelector('meta[name="csrf-token"]');
+    var failed = "Place search didn't answer. Try again.";
+    var shortest = <%= Places::MIN_LETTERS %>;
+    // One made-up id for this search, so Google bills the typing and the pick as one.
+    // (A new one after each pick.)
+    function newSession() {
+      return window.crypto && crypto.randomUUID
+        ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2, 12);
+    }
+    var session = newSession(), timer = null, asked = 0, off = false;
+
+    function clear() { list.innerHTML = ""; list.hidden = true; credit.hidden = true; }
+    function say(text) { status.textContent = text; }
+
+    function show(suggestions) {
+      clear();
+      if (!suggestions.length) { say("No places found. Try the name of the court, condo or street."); return; }
+      say("");
+      suggestions.forEach(function (suggestion) {
+        var item = document.createElement("li");
+        var button = document.createElement("button");
+        var name = document.createElement("span");
+        button.type = "button";
+        button.className = "web-place-option";
+        name.className = "web-place-name";
+        name.textContent = suggestion.name;
+        button.appendChild(name);
+        if (suggestion.address) {
+          var address = document.createElement("span");
+          address.className = "web-hint";
+          address.textContent = suggestion.address;
+          button.appendChild(address);
+        }
+        button.addEventListener("click", function () {
+          var used = session;
+          session = newSession();
+          asked++;
+          clear();
+          options.onPick(suggestion, used);
+        });
+        item.appendChild(button);
+        list.appendChild(item);
+      });
+      list.hidden = false;
+      credit.hidden = false;
+    }
+
+    function search() {
+      var typed = input.value.replace(/\s+/g, " ").trim();
+      var mine = ++asked;
+      if (typed.length < shortest) { clear(); say(""); return; }
+      fetch("/account/places", { method: "POST", credentials: "same-origin",
+                                 headers: { "Content-Type": "application/json", "Accept": "application/json",
+                                            "X-CSRF-Token": token ? token.content : "" },
+                                 body: JSON.stringify({ q: typed, session: session }) })
+        .then(function (response) {
+          return response.json().then(function (body) { return { status: response.status, body: body }; });
+        })
+        .then(function (answer) {
+          if (mine !== asked || off) return;
+          if (answer.status === 200) { show(answer.body.suggestions); return; }
+          clear();
+          say((answer.body.error && answer.body.error.message) || failed);
+          if (answer.status === 503) { off = true; if (options.onOff) options.onOff(); }
+        })
+        .catch(function () { if (mine === asked && !off) { clear(); say(failed); } });
+    }
+
+    input.addEventListener("input", function () {
+      if (off) return;
+      if (options.onType) options.onType();
+      clearTimeout(timer);
+      timer = setTimeout(search, 300);
+    });
+
+    return { say: say, clear: clear, off: function () { return off; } };
+  };
+</script>

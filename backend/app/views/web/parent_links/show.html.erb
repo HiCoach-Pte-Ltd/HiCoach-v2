@@ -1,0 +1,18 @@
+<% content_for :title, "#{@page.title} · HiCoach" %>
+
+<section class="web-card">
+  <h1 class="web-title"><%= @page.title %></h1>
+  <% @page.lines.each do |line| %>
+    <p class="web-intro"><%= line %></p>
+  <% end %>
+
+  <% if @page.state == :already %>
+    <a class="web-button" href="<%= @page.children_path %>">Your children</a>
+  <% elsif @page.open? && @page.signed_in? %>
+    <%= form_with url: @page.join_path, method: :post, class: "web-form" do %>
+      <button type="submit" class="web-button"><%= @page.join_label %></button>
+    <% end %>
+  <% elsif @page.open? %>
+    <%= render "web/shared/sign_in", heading: @page.sign_in_heading, return_to: @page.page_path %>
+  <% end %>
+</section>

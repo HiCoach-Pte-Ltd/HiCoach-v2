@@ -266,3 +266,28 @@ p.web-label { margin: 0; }
 .web-child { padding: var(--space-4) 0; border-top: 1px solid var(--line); }
 .web-child-name { margin: 0 0 var(--space-2); font-weight: 600; }
 .web-child-age { margin-left: var(--space-2); font-weight: 400; font-size: 14px; color: var(--grey); }
+.web-child-parents { margin: var(--space-3) 0 0; font-size: 14px; }
+.web-child-link { margin: var(--space-1) 0 var(--space-2); font-weight: 600; overflow-wrap: anywhere; }
+
+/* The place a student chooses on a lesson link: the place picked, the search box and Google's suggestions. */
+.web-place { margin-top: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
+.web-place [hidden], .web-place-field [hidden] { display: none; }
+.web-place-picked {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4); border: 1px solid var(--emerald-700); border-radius: var(--radius-md);
+  background: var(--emerald-50);
+}
+.web-place-picked p { margin: 0; }
+.web-place-picked p:empty { display: none; }
+.web-place-charge { font-size: 14px; line-height: 20px; }
+.web-place-name { font-weight: 600; }
+.web-place-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
+.web-place-list li + li { border-top: 1px solid var(--line); }
+.web-place-option {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; width: 100%;
+  min-height: 52px; padding: var(--space-2) var(--space-4); border: 0; background: var(--paper);
+  font: 400 16px var(--font-body); color: var(--ink); text-align: left; cursor: pointer;
+}
+.web-place-option:hover, .web-place-option:focus-visible { background: var(--emerald-50); }
+.web-place-option:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: -2px; }
+.web-place-credit { text-align: right; }
