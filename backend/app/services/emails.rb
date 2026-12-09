@@ -1,0 +1,20 @@
+# Email from HiCoach (spec, "Notifications", 9 Dec 2026). Email is used for password changes and for
+# the few reminders a student loses a lesson without (Emails::Urgent); nothing else is emailed.
+#
+# Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set
+# (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
+module Emails
+  FROM = "HiCoach <no-reply@hicoach.app>".freeze
+  STOP_PURPOSE = :reminder_emails
+
+  def self.on? = Rails.env.test? || ENV["SMTP_ADDRESS"].present?
+
+  def self.from = ENV["EMAIL_FROM"].presence || FROM
+
+  # The address at the foot of every reminder email: the page where the person stops them. The code
+  # in it is signed for that one person and never runs out, so the link in an old email still works.
+  def self.stop_url(user) = WebAddress.url("emails/stop/#{user.signed_id(purpose: STOP_PURPOSE)}")
+
+  # The person a stop link was made for, or nil for a code that isn't one of ours.
+  def self.user_for(token) = User.find_signed(token.to_s, purpose: STOP_PURPOSE)
+end

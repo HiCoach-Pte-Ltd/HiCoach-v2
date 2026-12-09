@@ -1,0 +1,89 @@
+module Emails
+  # The reminders that are also emailed: the ones where a student loses the lesson, or can't book
+  # again, if they don't act (decided 9 Dec 2026). Students use the website with no app installed,
+  # and the website sends no push, so without the email they would not hear at all.
+  #
+  #   lesson_needs_approval  the bank wants to approve the payment, by a time
+  #   lesson_hold_failed     the payment couldn't be held, so the lesson is cancelled
+  #   lesson_unpaid          the lesson went ahead and isn't paid for
+  #
+  # Only the person paying is emailed, never the coach, and not someone who stopped reminder emails
+  # with the link at the foot of one. Once the phone app sends push, a person with the app can be
+  # left out here.
+  class Urgent
+    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_unpaid].freeze
+
+    Message = Struct.new(:subject, :lines, :button, :url, keyword_init: true)
+
+    # Queues the email for a notification that has just been recorded, when it is one of these.
+    # A fault here never stops what recorded the notification.
+    def self.send_for(notification)
+      return unless wanted?(notification)
+
+      notification.update_columns(emailed_at: Time.current)
+      # After the notification is saved for good: the mail is written by another process.
+      ActiveRecord.after_all_transactions_commit { ReminderMailer.urgent(notification).deliver_later }
+    rescue StandardError => e
+      Rails.logger.error("Reminder email for notification #{notification.id} not queued: #{e.class}: #{e.message}")
+    end
+
+    def self.wanted?(notification)
+      lesson = notification.lesson
+      user = notification.user
+      KINDS.include?(notification.kind) && lesson.present? && user.id == lesson.payer_id &&
+        user.email.present? && user.reminder_emails_stopped_at.nil? && Emails.on?
+    end
+
+    def self.message(notification) = new(notification).message
+
+    def initialize(notification)
+      @notification = notification
+      @lesson = notification.lesson
+      @data = notification.data
+    end
+
+    def message
+      case @notification.kind
+      when "lesson_needs_approval" then needs_approval
+      when "lesson_hold_failed" then hold_failed
+      when "lesson_unpaid" then unpaid
+      end
+    end
+
+    private
+
+    def day = Copy.day(@lesson.starts_at)
+    def day_time = Copy.day_time(@lesson.starts_at)
+    def coach = Copy.first_name(@lesson.coach_profile.user.name)
+
+    # "your lesson", or "Chloe's lesson" for a parent.
+    def whose
+      learner = @lesson.learner
+      learner.name == @notification.user.name ? "your" : "#{Copy.first_name(learner.name)}'s"
+    end
+
+    def needs_approval
+      by = Time.zone.parse(@data.fetch("approve_by"))
+      Message.new(subject: "Approve the payment for #{whose} lesson on #{day}",
+                  lines: [ "Your bank wants to approve the payment for #{whose} lesson with #{coach} on #{day_time}.",
+                           "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." ],
+                  button: "Approve the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
+    end
+
+    def hold_failed
+      lines = [ "We couldn't hold the payment for #{whose} lesson with #{coach} on #{day_time}, so the lesson is cancelled. " \
+                "Nothing was charged." ]
+      lines << "It was the third time, so the weekly lessons have stopped too." if @data["series_ended"]
+      lines << "Check your card, then book again."
+      Message.new(subject: "#{whose.upcase_first} lesson on #{day} is cancelled", lines: lines,
+                  button: "Check your card", url: WebAddress.url("account/card"))
+    end
+
+    def unpaid
+      Message.new(subject: "#{whose.upcase_first} lesson on #{day} isn't paid for yet",
+                  lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
+                           "You can't book another lesson until it's paid." ],
+                  button: "Pay now", url: WebAddress.url("account/card"))
+    end
+  end
+end

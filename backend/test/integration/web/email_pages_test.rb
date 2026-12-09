@@ -1,0 +1,43 @@
+require "test_helper"
+
+# The page behind "I no longer want to receive reminders", hicoach.app/emails/stop/CODE.
+class WebEmailPagesTest < ActionDispatch::IntegrationTest
+  def marcus = users(:marcus)
+  def path = "/emails/stop/#{marcus.signed_id(purpose: Emails::STOP_PURPOSE)}"
+
+  test "opening the link changes nothing: it asks first, with no sign-in, and is kept private" do
+    get path
+    assert_response :ok
+    assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
+    assert_select "h1", "Stop reminder emails?"
+    assert_select "form[action='#{path}'] button", "I no longer want to receive reminders"
+    assert_nil marcus.reload.reminder_emails_stopped_at
+  end
+
+  test "the button stops the reminders, and the page offers to turn them back on" do
+    travel_to(t("2026-12-12 08:45")) { post path }
+    assert_redirected_to path
+    assert_equal t("2026-12-12 08:45"), marcus.reload.reminder_emails_stopped_at
+    follow_redirect!
+    assert_select "h1", "Reminder emails are off"
+    assert_select "form[action='#{path}/undo'] button", "Turn reminders back on"
+
+    # Pressed again (or by the mail app's own button as well), the first time stands.
+    travel_to(t("2026-12-13 08:45")) { post path }
+    assert_equal t("2026-12-12 08:45"), marcus.reload.reminder_emails_stopped_at
+
+    post "#{path}/undo"
+    assert_redirected_to path
+    assert_nil marcus.reload.reminder_emails_stopped_at
+  end
+
+  test "a code that isn't ours, or one made for something else, is not found and stops nobody" do
+    [ "/emails/stop/nonsense", "/emails/stop/#{marcus.signed_id(purpose: :something_else)}" ].each do |wrong|
+      get wrong
+      assert_response :not_found
+      post wrong
+      assert_response :not_found
+    end
+    assert_nil marcus.reload.reminder_emails_stopped_at
+  end
+end
