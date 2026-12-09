@@ -102,6 +102,9 @@ class _CreditSheet extends ConsumerWidget {
             const SizedBox(height: HiCoachShape.space16),
             Text('The chance of rain', style: caption),
             const SizedBox(height: HiCoachShape.space4),
+            const SizedBox(height: HiCoachShape.space4),
+            const OpenWeatherLogo(),
+            const SizedBox(height: HiCoachShape.space8),
             Text('Weather data provided by OpenWeather', style: body),
             _CreditLink(
               label: 'openweathermap.org',
@@ -127,6 +130,38 @@ class _CreditSheet extends ConsumerWidget {
               child: const Text('Close'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// OpenWeather's logo, which its credit must show. The logo's words are
+/// white, so it sits as it is on an Ink tile rather than being recoloured.
+class OpenWeatherLogo extends StatelessWidget {
+  const OpenWeatherLogo({super.key});
+
+  static const asset = 'assets/images/openweather_logo.png';
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HiCoachShape.space12,
+          vertical: HiCoachShape.space8,
+        ),
+        decoration: BoxDecoration(
+          color: context.colors.ink,
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
+        ),
+        child: Image.asset(
+          asset,
+          height: 40,
+          semanticLabel: 'OpenWeather logo',
+          // A logo that can't be read leaves the words and the link.
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
         ),
       ),
     );

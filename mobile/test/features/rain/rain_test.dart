@@ -5,7 +5,8 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/rain/rain.dart';
-import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
+import 'package:material_ui/material_ui.dart'
+    show AssetImage, Image, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/pump.dart';
@@ -282,6 +283,16 @@ void main() {
     await t.tap(find.text(RainCredit.label));
     await t.pumpAndSettle();
     expect(find.text('Weather data provided by OpenWeather'), findsOneWidget);
+    // OpenWeather's credit needs its logo too.
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Image &&
+            w.image is AssetImage &&
+            (w.image as AssetImage).assetName == OpenWeatherLogo.asset,
+      ),
+      findsOneWidget,
+    );
     expect(
       find.textContaining('Singapore Open Data Licence version 1.0'),
       findsOneWidget,
