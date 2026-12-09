@@ -146,6 +146,28 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     end
   end
 
+  test "it is recovered from a withdrawal whose payout failed" do
+    with_payments do |fake|
+      payment = charged_payment
+      asked = Coach::Withdraw.new(daniel, now: now).call
+      asked.update!(status: "failed")
+      dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal [ 140_600, 8000, 0 ], [ asked.reload.amount_cents, asked.reduced_cents, available ]
+      assert_equal "Couldn't be paid: check your bank account, and HiCoach will send it again, less S$80 for a disputed payment",
+                   wallet[:withdrawals].first[:line]
+    end
+  end
+
+  test "one Airwallex is sending is left alone, and the wallet goes below zero" do
+    with_payments do |fake|
+      payment = charged_payment
+      asked = Coach::Withdraw.new(daniel, now: now).call
+      asked.update!(status: "sending")
+      dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal [ 148_600, 0, -8000 ], [ asked.reload.amount_cents, asked.reduced_cents, available ]
+    end
+  end
+
   test "with nothing left to recover it from the wallet goes below zero and withdrawals stop" do
     with_payments do |fake|
       payment = charged_payment

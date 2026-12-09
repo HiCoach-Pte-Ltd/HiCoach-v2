@@ -11,7 +11,7 @@ from `main`, apart from the payments branches, and touches none of their files.
 | Piece | What | State |
 | --- | --- | --- |
 | A | Staff sign-in with Google (@hicoach.app only, staff list only), the staff list, the chats: every chat, "not answering", reported, reading one (each opening logged), the log of openings, a "HiCoach" message | Merged (pull requests #93 and #98) |
-| B | Sunday payouts: the list for Joshua to approve, then sent through Airwallex | Not started. Decided 9 Dec 2026 (below). Needs the coach's bank account first (slice 4, piece C); real payouts wait for Airwallex's written answer (open decision 13) |
+| B | Sunday payouts: the list for Joshua to approve, then sent through Airwallex | Built on the server, 9 Dec 2026: the coach's bank account (pull request #127) and the Payouts page with the sending (its own pull request, on top of #127). Still to do: the bank account screen in the coach app, and a try in Airwallex's test environment. Real payouts wait for Airwallex's written answer (open decision 13) |
 | C | Coaches: verifying (the badge), removing a photo or video, penalty points, renaming and merging sports, moving a listing to another sport; and a reported chat marked as dealt with | Merged (pull request #111) |
 | D | Disputes: the dispute log and contests | With slice 7's contests |
 | E | Promo codes and banners; settings | With slice 11 |
@@ -84,9 +84,54 @@ the same page. When nobody teaches both, the page offers the merge.
   wait for Airwallex's written answer on its payout service and on what it needs from each coach
   (open decision 13).
 
-Still to ask before building: what happens to a failed transfer (wrong account number, closed
-account), whether the list can be approved in part, and the buffer kept back for refunds and
-chargebacks (slice 4 plan, "With the admin panel").
+Answered by Joshua, 9 Dec 2026:
+
+- A failed payout (wrong account number, closed account) is held and sent again; the money never goes
+  back into the wallet. One still held on the next Sunday goes with that Sunday's list.
+- Staff can hold one coach's payout back with a typed reason and release it later; the rest is sent.
+- The panel shows Airwallex's balance beside the list's total, blocks approval when the balance can't
+  cover the list, and warns when paying would leave less than S$500 (changeable later).
+- A coach gives a Singapore bank account only: bank from a list, account number, name on the account.
+
+Built in this order, each its own pull request:
+
+1. The coach's bank account on the server: `Payments` gateway methods `create_recipient` and
+   `delete_recipient`, the `coach_bank_accounts` table (recipient ID, bank, last 4 digits),
+   `GET` and `PUT /api/v1/coach/bank_account`, and no withdrawal without a bank account.
+2. The Sunday list in the admin panel: holding back, approving, sending each transfer, what Airwallex
+   says came of each, sending a failed one again, and the balance check.
+3. The bank account screen in the coach app.
+
+How piece 2 is built:
+
+- Tables: `payouts` (one row for each transfer asked of Airwallex: the withdrawal, who approved it,
+  the amount, the recipient and bank it went to, its own `request_id`, Airwallex's transfer ID and
+  status, the failure reason) and three columns on `withdrawals` for a hold (`held_at`,
+  `held_reason`, `held_by_id`). A withdrawal is `requested`, `sending`, `paid` or `failed`.
+- Services in `backend/app/services/payouts/`: `List` (the page), `Hold`, `Approve` (makes the
+  payouts, checks the balance and that the list hasn't changed), `Send` (asks Airwallex for a
+  transfer with this `request_id` first, then makes it), `Sync` (asks where a transfer stands) and
+  `Outcome` (records it on the payout and the withdrawal, tells the coach).
+- Jobs: `SendPayoutJob` for each approved payout; `PayoutsJob` every 5 minutes for payouts that
+  haven't reached Airwallex, those on their way, and those paid in the last 3 days.
+- Airwallex's `payout.transfer.*` messages go to `Payouts::Sync`.
+- `Payments` gateway methods `send_payout`, `payout`, `find_payout` and `balance_cents`, in
+  `Payments::Airwallex` and `Payments::Fake`.
+
+To check in Airwallex's test environment before the first real payout (this PC and the tests use
+`Payments::Fake`):
+
+- That a person's Singapore account is accepted with the fields sent (the name on the account is
+  also sent split into a first and a last name, which Airwallex asks for from a person).
+- That a transfer is accepted with the reason sent (`professional_business_services`) and the
+  reference "HiCoach payout", and that asking for a transfer by its `request_id` finds it.
+- That the balance read is the Singapore dollar amount the Airwallex web app shows as available.
+- That the `payout.transfer.*` messages arrive: the message subscription needs the transfer events
+  ticked (`docs/deploy/staging.md`, step 9).
+- Whether the Airwallex account asks a second person to approve each transfer; the page then says
+  "Waiting for approval in Airwallex".
+The payout calls name the version of Airwallex's API they are written for (2025-06-30), because the
+addresses changed between versions.
 
 ## Questions for Joshua (Recommended until he answers)
 
@@ -94,6 +139,8 @@ chargebacks (slice 4 plan, "With the admin panel").
 2. Answered 9 Dec 2026: no set time; a staff sign-in lasts as long as the browser keeps its cookie.
 3. Whether staff may remove themselves. Built: nobody can remove themselves, so the list can't end up
    empty.
+4. Who may approve the Sunday payouts. Built: anyone on the staff list, with each payout recording
+   who approved it. The 7 Dec decision says "Joshua (an admin) approves".
 
 ## Checks
 

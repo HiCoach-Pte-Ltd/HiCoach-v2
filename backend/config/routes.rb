@@ -44,6 +44,7 @@ Rails.application.routes.draw do
         resource :home, only: :show, format: false
         resource :wallet, only: :show, format: false
         resources :withdrawals, only: :create, format: false
+        resource :bank_account, only: %i[show update], format: false
         resource :schedule, only: :show, format: false
         resources :requests, only: :index, format: false
         resources :students, only: :index, format: false
@@ -136,6 +137,18 @@ Rails.application.routes.draw do
         resources :penalty_points, only: %i[create destroy]
         delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }
         resources :sports, only: :update, controller: "coach_sports"
+      end
+      # A payout's :id is its withdrawal's.
+      resources :payouts, only: :index do
+        collection do
+          post :approve
+          post :check
+        end
+        member do
+          post :hold
+          delete :hold, action: :release
+          post :send_again
+        end
       end
       resources :sports, only: %i[index update] do
         member do

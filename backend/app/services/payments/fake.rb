@@ -1,10 +1,14 @@
 module Payments
   # Stands in for Airwallex in tests: customers, card set-ups and consents kept in memory.
   class Fake
-    attr_reader :disabled, :released, :captured
+    attr_reader :disabled, :released, :captured, :recipients, :deleted_recipients, :payouts
     # down: nothing answers. decline_with: an Airwallex error code every hold is declined with.
     # needs_action: the bank wants every hold approved by the student.
-    attr_accessor :down, :decline_with, :needs_action
+    # refuse_recipient: no bank account is accepted. keep_recipients: none can be removed just now.
+    # balance: what HiCoach's Airwallex account has, in cents. refuse_payout: no transfer is made.
+    # lose_answer: a transfer is made but its answer never arrives.
+    attr_accessor :down, :decline_with, :needs_action, :refuse_recipient, :keep_recipients, :balance, :refuse_payout,
+                  :lose_answer
 
     def initialize
       @count = 0
@@ -14,6 +18,10 @@ module Payments
       @disabled = []
       @released = []
       @captured = []
+      @recipients = {}
+      @deleted_recipients = []
+      @payouts = {}
+      @balance = 10_000_000
       @down = false
     end
 
@@ -132,6 +140,62 @@ module Payments
       @intents[intent_id] = @intents.fetch(intent_id).with(status: "CANCELLED")
       @released << intent_id
       nil
+    end
+
+    # recipients: what was sent for each saved bank account, by its id.
+    def create_recipient(swift_code:, account_number:, account_name:)
+      check!
+      raise BankAccountRefused, "refused" if refuse_recipient
+
+      id = "ben_test_#{@count += 1}"
+      @recipients[id] = { swift_code: swift_code, account_number: account_number, account_name: account_name }
+      id
+    end
+
+    def delete_recipient(id)
+      check!
+      raise Unavailable, "not just now" if keep_recipients
+
+      @recipients.delete(id)
+      @deleted_recipients << id
+      nil
+    end
+
+    # payouts: what was asked for each transfer, by its id, with Airwallex's word for where it stands.
+    def send_payout(recipient_id:, amount_cents:, request_id:, reference:)
+      check!
+      raise PayoutRefused, "refused" if refuse_payout
+      raise Unavailable.new("that request_id was used", code: "duplicate_request") if @payouts.values.any? { _1[:request_id] == request_id }
+
+      id = "tfr_test_#{@count += 1}"
+      @payouts[id] = { recipient_id: recipient_id, amount_cents: amount_cents, request_id: request_id, reference: reference,
+                       state: "SCHEDULED", failure_reason: nil }
+      @balance -= amount_cents
+      raise Unavailable, "the answer was lost" if lose_answer
+
+      payout(id)
+    end
+
+    def payout(id)
+      check!
+      made = @payouts.fetch(id) { raise Unavailable, "no such transfer" }
+      Transfer.of(id: id, state: made[:state], failure_reason: made[:failure_reason])
+    end
+
+    def find_payout(request_id)
+      check!
+      id = @payouts.key(@payouts.values.find { _1[:request_id] == request_id })
+      id && payout(id)
+    end
+
+    # What happens at Airwallex without HiCoach asking: the transfer is paid, or fails with a reason.
+    def payout_becomes(id, state, failure_reason: nil)
+      @payouts.fetch(id).merge!(state: state, failure_reason: failure_reason)
+    end
+
+    def balance_cents
+      check!
+      @balance
     end
 
     private

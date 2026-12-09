@@ -337,8 +337,9 @@ Tell Airwallex where to send its messages (Airwallex calls them webhooks):
    `/webhooks/airwallex`, for example `https://hicoach-staging-abc123.a.run.app/webhooks/airwallex`.
 3. Pick the newest API version offered.
 4. Tick these events: under PaymentIntent, **requires_capture**, **requires_customer_action**,
-   **succeeded** and **cancelled**; under PaymentConsent, **disabled**; and under PaymentDispute (a
-   student disputing a charge with their bank), every event.
+   **succeeded** and **cancelled**; under PaymentConsent, **disabled**; under PaymentDispute (a
+   student disputing a charge with their bank), every event; and under Transfer (a payout to a
+   coach), every event.
 5. Save. Airwallex then shows the subscription's **secret key**. Don't paste it into a chat, an
    email or the repository.
 

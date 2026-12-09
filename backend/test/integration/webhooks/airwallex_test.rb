@@ -59,6 +59,35 @@ class AirwallexWebhookTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a payout's message has Airwallex asked where the transfer stands, whatever the message says" do
+    with_payments do |fake|
+      Coach::Withdraw.new(coach_profiles(:daniel), now: now).call
+      payout = Payouts::Approve.new(staff: users(:lisa), now: t("2026-12-13 10:00")).call.sole
+      transfer = ->(name, **data) { { id: "evt_#{SecureRandom.hex(4)}", name: name, data: data } }
+
+      # The transfer was made, but its answer never reached HiCoach: the message's request finds it.
+      fake.lose_answer = true
+      assert_raises(Payments::Unavailable) { Payouts::Send.new(payout, now: now).call }
+      made = fake.payouts.keys.sole
+      assert_equal 200, deliver(transfer.call("payout.transfer.scheduled", id: made, request_id: payout.request_id, status: "SCHEDULED"))
+      assert_equal [ "sent", made ], payout.reload.values_at(:status, :airwallex_id)
+
+      # A message saying it failed, when Airwallex says it is paid.
+      fake.payout_becomes(made, "PAID")
+      assert_equal 200, deliver(transfer.call("payout.transfer.failed", id: made, status: "FAILED"))
+      assert_equal 200, deliver(transfer.call("payout.transfer.failed", id: made, status: "FAILED"))
+      assert_equal %w[paid paid], [ payout.reload.status, payout.withdrawal.status ]
+      assert_equal 1, Notification.where(kind: "payout_paid").count
+
+      # A transfer HiCoach didn't make is left alone; one Airwallex can't be asked about is sent again.
+      assert_equal 200, deliver(transfer.call("payout.transfer.paid", id: "tfr_someone_elses", request_id: "not-ours"))
+      assert_equal 200, deliver(transfer.call("payout.transfer.paid"))
+      fake.down = true
+      assert_equal 503, deliver(transfer.call("payout.transfer.failed", id: made))
+      assert_equal "paid", payout.reload.status
+    end
+  end
+
   test "a message that isn't Airwallex's is refused and changes nothing" do
     give_card(sarah)
     with_payments do |fake|

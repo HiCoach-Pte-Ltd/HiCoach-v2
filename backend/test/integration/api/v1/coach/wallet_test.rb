@@ -106,6 +106,46 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_response :conflict
   end
 
+  test "where payments are off no bank account is asked for" do
+    body = wallet_at("2026-12-12 08:45", as: :other_coach)
+    assert_nil body["bank_account"]
+    assert_equal Coach::Wallet::NOTICE, body["notice"]
+  end
+
+  test "where payouts can be sent, the wallet shows the bank account they go to" do
+    with_payments do
+      body = wallet_at("2026-12-12 08:45")
+      assert_equal({ "needed" => false, "line" => "Paid to your DBS / POSB account ending 4321." }, body["bank_account"])
+      assert_nil body["notice"]
+
+      travel_to(t("2026-12-12 08:45")) { post "/api/v1/coach/withdrawals", headers: auth(:daniel) }
+      assert_response :created
+      assert_equal 140_972, response.parsed_body.dig("on_the_way", "amount_cents")
+    end
+  end
+
+  test "a coach with no bank account is asked for one and can't withdraw until it is added" do
+    mei = coach_profiles(:mei)
+    CoachEarning.create!(coach_profile: mei, amount_cents: 5000, source: "package_upfront", earned_at: t("2026-12-12 08:00"))
+    with_payments do
+      body = wallet_at("2026-12-12 08:45", as: :other_coach)
+      assert_equal({ "needed" => true, "line" => "Add your bank account to withdraw." }, body["bank_account"])
+      assert_equal 5000, body["available_cents"]
+
+      post "/api/v1/coach/withdrawals", headers: auth(:other_coach)
+      assert_response :conflict
+      assert_equal [ "bank_account_needed", "Add your bank account before you withdraw." ],
+                   response.parsed_body["error"].values_at("code", "message")
+      assert_equal 0, mei.withdrawals.count
+
+      put "/api/v1/coach/bank_account", params: { bank: "dbs", account_number: "123456789", account_name: "Tan Mei Ling" },
+                                        headers: auth(:other_coach), as: :json
+      post "/api/v1/coach/withdrawals", headers: auth(:other_coach)
+      assert_response :created
+      assert_equal 5000, mei.withdrawals.sole.amount_cents
+    end
+  end
+
   test "the wallet is for coaches only" do
     get "/api/v1/coach/wallet"
     assert_response :unauthorized

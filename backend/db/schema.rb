@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_114700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -125,6 +125,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_114700) do
     t.index ["conversation_id"], name: "index_chat_reports_on_conversation_id"
     t.index ["dealt_with_by_id"], name: "index_chat_reports_on_dealt_with_by_id"
     t.index ["reporter_id"], name: "index_chat_reports_on_reporter_id"
+  end
+
+  create_table "coach_bank_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.string "recipient_id", null: false
+    t.string "bank", null: false
+    t.string "last4", null: false
+    t.datetime "replaced_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_coach_bank_accounts_on_coach_profile_id"
+    t.index ["coach_profile_id"], name: "index_coach_bank_accounts_on_current", unique: true, where: "(replaced_at IS NULL)"
   end
 
   create_table "coach_earnings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -503,6 +515,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_114700) do
     t.index ["user_id"], name: "index_payment_cards_on_user_id"
   end
 
+  create_table "payouts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "withdrawal_id", null: false
+    t.uuid "staff_id", null: false
+    t.integer "amount_cents", null: false
+    t.string "recipient_id", null: false
+    t.string "bank", null: false
+    t.string "last4", null: false
+    t.string "request_id", null: false
+    t.string "airwallex_id"
+    t.string "status", default: "starting", null: false
+    t.string "airwallex_status"
+    t.string "failure_reason"
+    t.datetime "paid_at"
+    t.datetime "failed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["airwallex_id"], name: "index_payouts_on_airwallex_id", unique: true
+    t.index ["request_id"], name: "index_payouts_on_request_id", unique: true
+    t.index ["staff_id"], name: "index_payouts_on_staff_id"
+    t.index ["withdrawal_id"], name: "index_payouts_on_withdrawal_id"
+  end
+
   create_table "penalty_points", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "lesson_id"
@@ -772,7 +806,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_114700) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "reduced_cents", default: 0, null: false
+    t.datetime "held_at"
+    t.string "held_reason"
+    t.uuid "held_by_id"
     t.index ["coach_profile_id"], name: "index_withdrawals_on_coach_profile_id"
+    t.index ["held_by_id"], name: "index_withdrawals_on_held_by_id"
   end
 
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
@@ -792,6 +830,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_114700) do
   add_foreign_key "chat_reports", "conversations"
   add_foreign_key "chat_reports", "users", column: "dealt_with_by_id"
   add_foreign_key "chat_reports", "users", column: "reporter_id"
+  add_foreign_key "coach_bank_accounts", "coach_profiles"
   add_foreign_key "coach_earnings", "card_disputes"
   add_foreign_key "coach_earnings", "coach_profiles"
   add_foreign_key "coach_earnings", "lessons"
@@ -850,6 +889,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_114700) do
   add_foreign_key "notifications", "recurring_series"
   add_foreign_key "notifications", "users"
   add_foreign_key "payment_cards", "users"
+  add_foreign_key "payouts", "users", column: "staff_id"
+  add_foreign_key "payouts", "withdrawals"
   add_foreign_key "penalty_points", "coach_profiles"
   add_foreign_key "penalty_points", "group_classes"
   add_foreign_key "penalty_points", "lessons"
@@ -887,4 +928,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_114700) do
   add_foreign_key "weather_reports", "users", column: "waived_by_id"
   add_foreign_key "weekly_availabilities", "coach_profiles"
   add_foreign_key "withdrawals", "coach_profiles"
+  add_foreign_key "withdrawals", "users", column: "held_by_id"
 end

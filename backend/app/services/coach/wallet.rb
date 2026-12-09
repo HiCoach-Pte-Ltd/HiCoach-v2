@@ -11,13 +11,22 @@ module Coach
   #   next earnings make it up.
   #
   # A withdrawal asked for by Saturday 11:59 pm Singapore time is paid that Sunday.
+  #
+  # A coach needs a bank account to withdraw (spec, 9 Dec 2026). Where HiCoach has no Airwallex keys
+  # nothing can be paid out, so no bank account is asked for and the tab says no money is sent.
   class Wallet
     CONTEST_HOURS = 48
     SATURDAY = 6 # Date#cwday, Monday = 1
     EARNINGS_SHOWN = 30
     WITHDRAWALS_SHOWN = 20
-    # Until coaches can add a bank account and payouts are sent (slice 4's later pieces).
+    # Shown where payments are off (no Airwallex keys): a withdrawal is recorded and nothing is paid.
     NOTICE = "Bank accounts come in a later update: on this test site no money is sent.".freeze
+    BANK_NEEDED = "Add your bank account to withdraw.".freeze
+
+    # True when the coach must add a bank account before withdrawing.
+    def self.bank_account_needed?(coach)
+      Payments.on? && !coach.bank_accounts.current.exists?
+    end
 
     def self.available_earnings(coach, now)
       coach.coach_earnings.left_joins(:lesson)
@@ -54,7 +63,8 @@ module Coach
         withdraw: withdraw(available),
         on_the_way: on_the_way,
         owed_line: owed_line(available),
-        notice: NOTICE,
+        notice: (NOTICE unless Payments.on?),
+        bank_account: bank_account,
         withdrawals: withdrawals,
         earnings: earnings
       }
@@ -82,6 +92,17 @@ module Coach
         line: "Withdraw by #{Copy.day_time(by)} to be paid on #{Copy.day(on + 1)}." }
     end
 
+    # Where payouts go: nil where payments are off; else the coach's bank account ("Paid to your
+    # DBS / POSB account ending 4321.") or, with needed true, a line asking for one.
+    def bank_account
+      return nil unless Payments.on?
+
+      account = @coach.bank_accounts.current.first
+      return { needed: true, line: BANK_NEEDED } unless account
+
+      { needed: false, line: "Paid to your #{account.line}." }
+    end
+
     # What a chargeback left the coach owing, when the wallet is below zero; else nil.
     def owed_line(available)
       return nil unless available.negative?
@@ -91,21 +112,34 @@ module Coach
 
     # Withdrawals asked for and not paid yet, as one amount; nil when there are none.
     def on_the_way
-      waiting = @coach.withdrawals.where(status: "requested").to_a
+      waiting = @coach.withdrawals.unpaid.to_a
       return nil if waiting.empty?
 
       cents = waiting.sum(&:amount_cents)
       paid_on = waiting.map(&:paid_on).max
-      line = paid_on >= @now.to_date ? "#{Copy.money(cents)} is to be paid on #{Copy.day(paid_on)}." : "#{Copy.money(cents)} is waiting to be paid."
+      line = if waiting.all? { _1.status == "sending" } then "#{Copy.money(cents)} is on its way to your bank."
+      elsif waiting.all? { _1.status == "requested" } && paid_on >= @now.to_date
+        "#{Copy.money(cents)} is to be paid on #{Copy.day(paid_on)}."
+      else "#{Copy.money(cents)} is waiting to be paid."
+      end
       { amount_cents: cents, paid_on: paid_on.iso8601, line: line }
     end
 
     def withdrawals
       @coach.withdrawals.order(requested_at: :desc, id: :desc).limit(WITHDRAWALS_SHOWN).map do |withdrawal|
-        paid = withdrawal.status == "paid"
         { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
           requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
-          line: "#{paid ? 'Paid on' : 'To be paid on'} #{Copy.day(withdrawal.paid_on)}#{reduced(withdrawal)}" }
+          line: "#{standing(withdrawal)}#{reduced(withdrawal)}" }
+      end
+    end
+
+    # Where a withdrawal stands, for the coach.
+    def standing(withdrawal)
+      case withdrawal.status
+      when "paid" then "Paid on #{Copy.day(withdrawal.paid_on)}"
+      when "sending" then "On its way to your bank"
+      when "failed" then "Couldn't be paid: check your bank account, and HiCoach will send it again"
+      else withdrawal.held? ? "On hold while HiCoach checks it" : "To be paid on #{Copy.day(withdrawal.paid_on)}"
       end
     end
 

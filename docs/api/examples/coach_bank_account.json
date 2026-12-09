@@ -1,0 +1,13 @@
+{
+  "bank_account": {
+    "bank": "dbs",
+    "bank_name": "DBS / POSB",
+    "last4": "4321",
+    "line": "DBS / POSB account ending 4321"
+  },
+  "can_save": true,
+  "kept_line": "Your account number is saved with Airwallex, the payments company that sends your payouts. HiCoach keeps only the last 4 digits.",
+  "banks": [
+    { "code": "dbs", "name": "DBS / POSB", "digits": [9, 10], "digits_line": "9 or 10 digits" }
+  ]
+}

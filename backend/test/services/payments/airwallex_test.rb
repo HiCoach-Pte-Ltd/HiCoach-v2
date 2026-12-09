@@ -220,6 +220,94 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_raises(Payments::Unavailable) { @gateway.dispute("../accounts") }
   end
 
+  test "a coach's bank account is saved as a person's Singapore account, paid by instant transfer" do
+    @replies.push(signed_in, reply(201, id: "ben-1"))
+    assert_equal "ben-1", @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "123456789", account_name: "Tan Wei Ming")
+    assert_equal "/api/v1/beneficiaries/create", @requests.last.path
+    assert_equal "2025-06-30", @requests.last["x-api-version"]
+    assert_equal [ "LOCAL" ], sent(1)["transfer_methods"]
+    beneficiary = sent(1)["beneficiary"]
+    assert_equal [ "BANK_ACCOUNT", "PERSONAL", "Tan Wei", "Ming" ], beneficiary.values_at("type", "entity_type", "first_name", "last_name")
+    assert_equal({ "account_currency" => "SGD", "account_name" => "Tan Wei Ming", "account_number" => "123456789",
+                   "swift_code" => "DBSSSGSG", "bank_country_code" => "SG", "local_clearing_system" => "FAST" },
+                 beneficiary["bank_details"])
+
+    # A name of one word is sent as both names.
+    @replies.push(reply(201, id: "ben-2"))
+    @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "123456789", account_name: "Sukarno")
+    assert_equal [ "Sukarno", "Sukarno" ], sent(2)["beneficiary"].values_at("first_name", "last_name")
+  end
+
+  test "details Airwallex won't take are a refusal; any other fault is not" do
+    @replies.push(signed_in, reply(400, code: "invalid_argument", message: "account_number is not valid"))
+    error = assert_raises(Payments::BankAccountRefused) do
+      @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "123456789", account_name: "Tan Wei Ming")
+    end
+    assert_equal "Airwallex answered 400 invalid_argument", error.message
+
+    @replies.push(reply(500, code: "service_unavailable"))
+    error = assert_raises(Payments::Unavailable) do
+      @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "123456789", account_name: "Tan Wei Ming")
+    end
+    assert_equal [ "service_unavailable", 500 ], [ error.code, error.status ]
+  end
+
+  test "a replaced bank account is removed from Airwallex" do
+    @replies.push(signed_in, reply(200, "true"))
+    assert_nil @gateway.delete_recipient("370d83d6-52e8-4bdd-97b6-56d18c5ba4d0")
+    assert_equal "/api/v1/beneficiaries/370d83d6-52e8-4bdd-97b6-56d18c5ba4d0/delete", @requests.last.path
+    assert_equal "2025-06-30", @requests.last["x-api-version"]
+    assert_raises(Payments::Unavailable) { @gateway.delete_recipient("../transfers") }
+  end
+
+  test "a payout is a local transfer in Singapore dollars to a saved bank account, made once for its request" do
+    @replies.push(signed_in, reply(201, id: "tfr-1", status: "SCHEDULED", request_id: "req-1"))
+    transfer = @gateway.send_payout(recipient_id: "ben-1", amount_cents: 140_972, request_id: "req-1", reference: "HiCoach payout")
+    assert_equal [ "tfr-1", "sending", "SCHEDULED", nil ], [ transfer.id, transfer.status, transfer.state, transfer.failure_reason ]
+    assert_equal "/api/v1/transfers/create", @requests.last.path
+    assert_equal "2025-06-30", @requests.last["x-api-version"]
+    assert_equal({ "beneficiary_id" => "ben-1", "request_id" => "req-1", "reference" => "HiCoach payout",
+                   "transfer_amount" => "1409.72", "transfer_currency" => "SGD", "source_currency" => "SGD",
+                   "transfer_method" => "LOCAL", "reason" => "professional_business_services" }, sent(1))
+
+    @replies.push(reply(400, code: "invalid_argument"))
+    assert_raises(Payments::PayoutRefused) do
+      @gateway.send_payout(recipient_id: "ben-1", amount_cents: 100, request_id: "req-2", reference: "HiCoach payout")
+    end
+    @replies.push(reply(409, code: "conflict"))
+    assert_raises(Payments::Unavailable) do
+      @gateway.send_payout(recipient_id: "ben-1", amount_cents: 100, request_id: "req-2", reference: "HiCoach payout")
+    end
+  end
+
+  test "a payout is read as sending, paid or failed, with Airwallex's reason" do
+    @replies.push(signed_in, reply(200, id: "tfr-1", status: "PAID"),
+                  reply(200, id: "tfr-1", status: "FAILED", failure_reason: "90101: Invalid account name/number"),
+                  reply(200, id: "tfr-1", status: "CANCELLED"), reply(200, id: "tfr-1", status: "SENT"))
+    assert_equal %w[paid PAID], @gateway.payout("tfr-1").then { [ _1.status, _1.state ] }
+    assert_equal "/api/v1/transfers/tfr-1", @requests.last.path
+    assert_equal [ "failed", "90101: Invalid account name/number" ], @gateway.payout("tfr-1").then { [ _1.status, _1.failure_reason ] }
+    assert_equal "failed", @gateway.payout("tfr-1").status
+    assert_equal "sending", @gateway.payout("tfr-1").status
+    assert_raises(Payments::Unavailable) { @gateway.payout("../balances") }
+  end
+
+  test "a payout whose answer was lost is found by its request" do
+    @replies.push(signed_in, reply(200, items: [ { id: "tfr-9", status: "PROCESSING", request_id: "req-9" } ]), reply(200, items: []))
+    assert_equal [ "tfr-9", "sending" ], @gateway.find_payout("req-9").then { [ _1.id, _1.status ] }
+    assert_equal "/api/v1/transfers?request_id=req-9", @requests.last.path
+    assert_nil @gateway.find_payout("req-10")
+  end
+
+  test "the balance is what is available in Singapore dollars" do
+    @replies.push(signed_in, reply(200, [ { currency: "USD", available_amount: 50, account_type: "cash" },
+                                          { currency: "SGD", available_amount: 1234.56, pending_amount: 10, account_type: "cash" } ]),
+                  reply(200, []))
+    assert_equal 123_456, @gateway.balance_cents
+    assert_equal "/api/v1/balances/current", @requests.last.path
+    assert_equal 0, @gateway.balance_cents
+  end
+
   test "payments are off without keys" do
     assert_nil Payments.build
   end

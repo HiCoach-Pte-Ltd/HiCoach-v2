@@ -10,7 +10,8 @@ module Requests
                              class_capacity class_minimum class_rates class_place class_text class_who class_name
                              class_ends_on class_scope invalid_message invalid_report place_pick
                              book_sport book_court book_who book_times book_too_long
-                             child_name child_birth_year child_twice].freeze
+                             child_name child_birth_year child_twice
+                             bank_unknown bank_account_number bank_account_name bank_account_refused].freeze
 
     attr_reader :code
 
