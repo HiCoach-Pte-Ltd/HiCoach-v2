@@ -291,6 +291,11 @@ void main() {
       find.textContaining('Singapore Open Data Licence version 1.0'),
       findsOneWidget,
     );
+    // Only the rainfall dataset is read since 10 Dec 2026 (Joshua).
+    expect(
+      find.textContaining("National Environment Agency's rainfall dataset,"),
+      findsOneWidget,
+    );
 
     await t.tap(find.text('openweathermap.org'));
     await t.tap(find.text('Singapore Open Data Licence'));
