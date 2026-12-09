@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/session_controller.dart';
+import '../features/students/students_screen.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
@@ -178,6 +179,12 @@ abstract final class Routes {
       '${until == null ? '' : '&until=$until'}';
 
   static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
+
+  /// New lesson with one of the coach's students already chosen, from the
+  /// Students tab.
+  static String lessonLinkFor(String learnerId, String payerId) =>
+      '$lessonLink?tab=${HcTabBar.studentsIndex}'
+      '&learner=$learnerId&payer=$payerId';
   static String inviteFrom(int tab) => '$invite?tab=$tab';
 
   /// The screen behind each coach tab: Home, Schedule, Students, Messages,
@@ -323,11 +330,7 @@ GoRouter buildRouter({
           showRequests: state.uri.queryParameters['show'] == 'requests',
         ),
       ),
-      GoRoute(
-        path: Routes.students,
-        builder: (_, _) =>
-            const ComingLaterScreen(tabIndex: 2, name: 'Students'),
-      ),
+      GoRoute(path: Routes.students, builder: (_, _) => const StudentsScreen()),
       GoRoute(path: Routes.messages, builder: (_, _) => const MessagesScreen()),
       GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
       GoRoute(
@@ -344,7 +347,11 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.lessonLink,
-        builder: (_, state) => NewLessonScreen(tabIndex: _tabParam(state)),
+        builder: (_, state) => NewLessonScreen(
+          tabIndex: _tabParam(state),
+          learnerId: state.uri.queryParameters['learner'],
+          payerId: state.uri.queryParameters['payer'],
+        ),
       ),
       GoRoute(
         path: '/messages/chat/:id/lesson',
