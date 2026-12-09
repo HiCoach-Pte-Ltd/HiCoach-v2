@@ -36,7 +36,9 @@
 module Payments
   CURRENCY = "SGD".freeze
   DOMESTIC = "SG".freeze
-  # What a student sees on their card statement (spec, "Chargebacks").
+  # What a student sees on their card statement (spec, "Chargebacks"). Airwallex uses it only on an
+  # account where it has turned on a name per payment ("dynamic descriptor", by request to their
+  # support); otherwise it shows the account's registered business name, as the sandbox does.
   DESCRIPTOR = "HICOACH".freeze
 
   # Airwallex couldn't be reached, or refused the request. code is Airwallex's word for why, when

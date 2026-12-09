@@ -210,4 +210,5 @@ check (spec, Cutover plan).
 | The one-time setup in `docs/deploy/staging.md` (Cloud Shell script, the coach site in Firebase, the DNS record for coach.hicoach.app, one GitHub variable) | Staging and coach.hicoach.app |
 | Start Google's verification for the Calendar permission | Slice 9, but it takes weeks |
 | Airwallex's written confirmation of the wallet setup, and the lawyer's review (open decision 14) | Before any real payment is taken |
+| Ask Airwallex to turn on a name per payment ("dynamic descriptor") on the live account, or check that the account's registered business name already reads as HiCoach. Without it card statements show the registered name, not the "HICOACH" the backend sends (seen on the sandbox, 9 Dec 2026) | Before any real payment is taken |
 | Confirm the data retention draft with the accountant or lawyer | Slice 15 |
