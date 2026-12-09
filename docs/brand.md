@@ -80,10 +80,12 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   looping rally of 7 Dec 2026). It still holds still when motion is turned off.
 - **Crowns on the students leaderboard** (Joshua, 9 Dec 2026: "crowns but different crowns for
   first second and third place (ranking by grandiose)", approved from a drawn preview). On the
-  coach's Home, 1st wears a gold crown with five points, pearls and emerald jewels, 2nd a smaller
-  silver crown, 3rd a small bronze one; students who share a place wear the same crown. 4th and
-  5th carry their number in Ink on a Paper circle with a Grey edge. Silver and bronze are new
-  colours for these crowns only (see the palette); each metal's edge measures at least 3:1 on Paper.
+  coach's Home, the 1st row wears a gold crown with five points, pearls and emerald jewels, the 2nd
+  a lower silver crown with three points, the 3rd a lower bronze one, and the 4th and 5th an iron
+  circlet ("for 4 and 5 i want there to be like iron circlets"). The crowns go by row even when
+  students tie ("it should just be a gold silver bronze iron iron even if there are ties"); the tie
+  is still said in words. Silver, bronze and iron are colours for these crowns only (see the
+  palette); each metal's edge measures at least 3:1 on Paper.
   The place is also said in words to screen readers, so it never rests on the crowns alone.
 - **Boxes to type or pick in have a Grey edge** (audit 001 of the student pages, finding 1). A text
   box, dropdown or time chip on a Paper card with a Line border measures 1.21:1, and 3:1 is the
@@ -148,8 +150,11 @@ Define once (Flutter `ThemeExtension`, CSS custom properties) and reference toke
 | goldDeep | #9C7E42 | Edge of the gold crown only (3.64:1 on Paper) |
 | silver | #C9CFD3 | Fill of the silver crown only |
 | silverDeep | #808A90 | Edge of the silver crown only (3.35:1 on Paper) |
-| bronze | #D9A77A | Fill of the bronze crown only |
-| bronzeDeep | #A97650 | Edge of the bronze crown only (3.70:1 on Paper) |
+| bronze | #C88A55 | Fill of the bronze crown only |
+| bronzeDeep | #8E5A32 | Edge of the bronze crown only (5.45:1 on Paper) |
+| bronzeSoft | #E9C9A6 | The bronze crown's pearl only |
+| iron | #7A858B | Fill of the iron circlet only (3.59:1 on Paper) |
+| ironDeep | #4E585D | Edge of the iron circlet only (6.93:1 on Paper) |
 
 Semantic (proposed): success = emerald700, danger = #B5443F; info not chosen yet.
 
