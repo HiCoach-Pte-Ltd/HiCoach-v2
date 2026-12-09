@@ -115,6 +115,13 @@ class SettingsScreen extends ConsumerWidget {
                         onTap: () => context.push(Routes.settingsRates),
                       ),
                       HcListRow(
+                        key: const ValueKey('settings-packages'),
+                        icon: Icons.confirmation_number_outlined,
+                        title: 'Packages',
+                        sub: 'Hours a student buys in one go',
+                        onTap: () => context.push(Routes.settingsPackages),
+                      ),
+                      HcListRow(
                         icon: Icons.schedule,
                         title: 'Weekly hours',
                         sub: 'When students can book you',

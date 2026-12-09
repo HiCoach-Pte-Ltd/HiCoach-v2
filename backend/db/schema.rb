@@ -501,6 +501,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120100) do
     t.index ["user_id"], name: "index_notifications_on_user_id"
   end
 
+  create_table "packages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "sport_id", null: false
+    t.integer "hours", null: false
+    t.integer "price_cents", null: false
+    t.integer "expiry_weeks", default: 52, null: false
+    t.string "payout", default: "per_lesson", null: false
+    t.string "status", default: "active", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id"], name: "index_packages_on_coach_profile_id"
+    t.index ["sport_id"], name: "index_packages_on_sport_id"
+  end
+
   create_table "payment_cards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.string "consent_id", null: false
@@ -896,6 +910,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120100) do
   add_foreign_key "notifications", "lessons"
   add_foreign_key "notifications", "recurring_series"
   add_foreign_key "notifications", "users"
+  add_foreign_key "packages", "coach_profiles"
+  add_foreign_key "packages", "sports"
   add_foreign_key "payment_cards", "users"
   add_foreign_key "payouts", "users", column: "staff_id"
   add_foreign_key "payouts", "withdrawals"

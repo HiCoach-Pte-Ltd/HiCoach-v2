@@ -41,6 +41,9 @@ Rails.application.routes.draw do
           get :price_change, on: :member
         end
         resources :price_changes, only: %i[index destroy], format: false
+        resources :packages, only: %i[index create update destroy], format: false do
+          get :preview, on: :collection
+        end
         resource :home, only: :show, format: false
         resource :wallet, only: :show, format: false
         resources :withdrawals, only: :create, format: false

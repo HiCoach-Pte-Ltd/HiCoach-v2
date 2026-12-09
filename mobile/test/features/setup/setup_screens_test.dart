@@ -88,7 +88,7 @@ void main() {
         'Signed in with Google',
         'Photo and showcase video',
         'Rate and packages',
-        'Packages come soon',
+        'What a lesson costs, and packages if you sell them',
         'Weekly hours',
         'Invite your students',
         'Next',
