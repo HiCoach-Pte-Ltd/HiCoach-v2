@@ -32,6 +32,9 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     required this.silverDeep,
     required this.bronze,
     required this.bronzeDeep,
+    required this.bronzeSoft,
+    required this.iron,
+    required this.ironDeep,
     required this.danger,
     required this.amberSoft,
     required this.amber,
@@ -65,8 +68,11 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     goldDeep: Color(0xFF9C7E42),
     silver: Color(0xFFC9CFD3),
     silverDeep: Color(0xFF808A90),
-    bronze: Color(0xFFD9A77A),
-    bronzeDeep: Color(0xFFA97650),
+    bronze: Color(0xFFC88A55),
+    bronzeDeep: Color(0xFF8E5A32),
+    bronzeSoft: Color(0xFFE9C9A6),
+    iron: Color(0xFF7A858B),
+    ironDeep: Color(0xFF4E585D),
     danger: Color(0xFFB5443F),
     amberSoft: Color(0xFFFFF1CC),
     amber: Color(0xFFB86E00),
@@ -101,7 +107,8 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
 
   /// The leaderboard's crowns only (docs/brand.md, "Design rules", 9 Dec
   /// 2026): each metal's fill, and its deeper edge. Never text, never state.
-  final Color goldDeep, silver, silverDeep, bronze, bronzeDeep;
+  final Color goldDeep, silver, silverDeep, bronze, bronzeDeep, bronzeSoft;
+  final Color iron, ironDeep;
   final Color danger;
 
   /// "This needs your answer", and nothing else: the fill ([amberSoft]), the

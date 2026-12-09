@@ -534,29 +534,27 @@ void main() {
         )
         .widthFactor!;
 
-    /// The place row [rank] wears.
-    int place(WidgetTester t, int rank) => t
-        .widget<RankedAvatar>(find.byKey(ValueKey('student-place-$rank')))
-        .place;
-
-    /// The crown row [rank] wears: 1 gold, 2 silver, 3 bronze; null for none.
-    int? crown(WidgetTester t, int rank) {
+    /// The metal of the crown row [rank] wears.
+    CrownMetal crown(WidgetTester t, int rank) {
       final paints = find.descendant(
-        of: find.byKey(ValueKey('student-place-$rank')),
+        of: find.byKey(ValueKey('student-crown-$rank')),
         matching: find.byType(CustomPaint),
       );
-      final crowns = t
+      return t
           .widgetList<CustomPaint>(paints)
           .map((p) => p.painter)
-          .whereType<Crown>();
-      return crowns.isEmpty ? null : crowns.single.place;
+          .whereType<Crown>()
+          .single
+          .metal;
     }
 
-    /// The number on the circle's edge of row [rank], for 4th and 5th.
-    Finder number(int rank, String text) => find.descendant(
-      of: find.byKey(ValueKey('student-place-$rank')),
-      matching: find.text(text),
-    );
+    const byRow = [
+      CrownMetal.gold,
+      CrownMetal.silver,
+      CrownMetal.bronze,
+      CrownMetal.iron,
+      CrownMetal.iron,
+    ];
 
     testPhone('the top five are a leaderboard; a tie shares its place', (
       t,
@@ -569,10 +567,10 @@ void main() {
       expect(fill(t, 2), 1.0);
       expect(fill(t, 3), closeTo(22884 / 30512, 1e-9));
       expect(fill(t, 5), closeTo(22884 / 30512, 1e-9));
-      // Alex and Priya earned the same: both 1st and both wear gold. Chloe,
-      // James and Marcus share 3rd and wear bronze; nobody is 2nd.
-      expect([for (var r = 1; r <= 5; r++) place(t, r)], [1, 1, 3, 3, 3]);
-      expect([for (var r = 1; r <= 5; r++) crown(t, r)], [1, 1, 3, 3, 3]);
+      // Alex and Priya earned the same and share 1st in words, but the
+      // crowns go by row whatever the ties (Joshua, 9 Dec 2026): gold,
+      // silver, bronze, then iron circlets.
+      expect([for (var r = 1; r <= 5; r++) crown(t, r)], byRow);
       expect(find.text('Tied for the top spot'), findsOneWidget);
       expect(
         find.bySemanticsLabel(
@@ -613,12 +611,8 @@ void main() {
           ),
         }),
       ).pump(t);
-      // Every place its own: gold, silver, bronze, then a number for 4th and
-      // 5th.
-      expect([for (var r = 1; r <= 5; r++) place(t, r)], [1, 2, 3, 4, 5]);
-      expect([for (var r = 1; r <= 5; r++) crown(t, r)], [1, 2, 3, null, null]);
-      expect(number(4, '4'), findsOneWidget);
-      expect(number(5, '5'), findsOneWidget);
+      // Every place its own; the crowns are the same as with ties.
+      expect([for (var r = 1; r <= 5; r++) crown(t, r)], byRow);
       expect(find.text('S\$76.28 ahead of Priya'), findsOneWidget);
     });
 

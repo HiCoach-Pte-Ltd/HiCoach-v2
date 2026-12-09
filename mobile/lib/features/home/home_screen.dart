@@ -836,8 +836,8 @@ String _ordinal(int place) => switch (place) {
   _ => '${place}th',
 };
 
-/// One row of the leaderboard: the student's initial wearing their place
-/// (a crown for the top three, a number for 4th and 5th), the name and
+/// One row of the leaderboard: the student's initial wearing the crown of
+/// the row (gold, silver, bronze, then iron circlets), the name and
 /// amount, and a bar as long as the student's share of the first student's
 /// amount. The top place sits on an Emerald 50 row with a line saying how far
 /// ahead it is; the bar grows in once, unless motion is turned off.
@@ -851,7 +851,7 @@ class _StudentBar extends StatelessWidget {
     required this.note,
   });
 
-  /// 1 to 5: the row's position, which keys its bar and its place.
+  /// 1 to 5: the row's position, which keys its bar and picks its crown.
   final int rank;
 
   /// The place shown: tied students share one.
@@ -892,9 +892,9 @@ class _StudentBar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             RankedAvatar(
-              key: ValueKey('student-place-$rank'),
+              key: ValueKey('student-crown-$rank'),
               name: student.name,
-              place: place,
+              rank: rank,
             ),
             const SizedBox(width: HiCoachShape.space12),
             Expanded(
