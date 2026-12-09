@@ -1,0 +1,38 @@
+<% content_for :title, "Set a holiday · HiCoach" %>
+
+<p class="web-back"><a href="<%= Student::HolidaysPage::PATH %>">Holidays</a></p>
+<section class="web-card">
+  <h1 class="web-title"><%= @review.title %></h1>
+  <p class="web-intro"><%= @review.away_line %></p>
+  <% if @review.warning %>
+    <p class="web-error" role="alert"><%= @review.warning %></p>
+  <% end %>
+  <% if @review.nothing_line %>
+    <p class="web-intro"><%= @review.nothing_line %></p>
+  <% end %>
+  <% if @review.lines.any? %>
+    <ul class="web-cancel-lines">
+      <% @review.lines.each do |line| %>
+        <li>
+          <p class="web-cancel-when"><%= line.title %></p>
+          <p class="web-cancel-cost <%= "web-cancel-cost-charged" if line.charged %>"><%= line.detail %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <% @review.resume_lines.each do |line| %>
+    <p class="web-intro"><%= line %></p>
+  <% end %>
+  <% if @review.told_line %>
+    <p class="web-hint"><%= @review.told_line %></p>
+  <% end %>
+  <%= form_with url: Student::HolidaysPage::PATH, method: :post, class: "web-form" do %>
+    <%= hidden_field_tag :starts_on, @review.starts_on, id: nil %>
+    <%= hidden_field_tag :ends_on, @review.ends_on, id: nil %>
+    <% @review.learner_ids.each do |id| %>
+      <%= hidden_field_tag "learner_ids[]", id, id: nil %>
+    <% end %>
+    <button type="submit" class="web-button"><%= @review.button %></button>
+  <% end %>
+  <a class="web-keep" href="<%= Student::HolidaysPage::PATH %>"><%= @review.back_label %></a>
+</section>

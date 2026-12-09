@@ -1,0 +1,55 @@
+<% content_for :title, "Holidays · HiCoach" %>
+
+<p class="web-back"><a href="/home">Your lessons</a></p>
+<section class="web-card">
+  <h1 class="web-title">Holidays</h1>
+  <% if @page.nil? %>
+    <p class="web-intro">Sign in to tell your coaches when you're away.</p>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: Student::HolidaysPage::PATH %>
+  <% else %>
+    <p class="web-intro"><%= @page.intro %></p>
+    <% if flash[:notice] %>
+      <p class="web-notice" role="status"><%= flash[:notice] %></p>
+    <% end %>
+
+    <% if @page.rows.empty? %>
+      <p class="web-hint"><%= @page.none_line %></p>
+    <% end %>
+    <% @page.rows.each do |row| %>
+      <div class="web-child">
+        <p class="web-child-name"><%= row.dates %> <span class="web-child-age"><%= row.who %></span></p>
+        <% if row.set_by_line %>
+          <p class="web-hint"><%= row.set_by_line %></p>
+        <% end %>
+      </div>
+    <% end %>
+
+    <h2 class="web-subtitle">Add a holiday</h2>
+    <% if @page.people.empty? %>
+      <p class="web-hint"><%= @page.nobody_line %></p>
+    <% else %>
+      <% if flash[:error] %>
+        <p class="web-error" role="alert"><%= flash[:error] %></p>
+      <% end %>
+      <%= form_with url: Student::HolidaysPage::REVIEW_PATH, method: :get, class: "web-form" do %>
+        <label class="web-field">
+          <span class="web-label">First day away</span>
+          <input type="date" name="starts_on" min="<%= @page.today %>" required value="<%= flash[:starts_on] %>">
+        </label>
+        <label class="web-field">
+          <span class="web-label">Last day away</span>
+          <input type="date" name="ends_on" min="<%= @page.today %>" required value="<%= flash[:ends_on] %>">
+        </label>
+        <% if @page.ask_who? %>
+          <fieldset class="web-day">
+            <legend>Who is away?</legend>
+            <% @page.people.each do |person| %>
+              <label class="web-check"><input type="checkbox" name="learner_ids[]" value="<%= person.id %>" <%= "checked" if person.ticked %>> <span><%= person.name %></span></label>
+            <% end %>
+          </fieldset>
+        <% end %>
+        <button type="submit" class="web-button">See what it changes</button>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>

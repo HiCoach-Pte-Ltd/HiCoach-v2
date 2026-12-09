@@ -144,10 +144,20 @@ module Student
         charge = cancellation.charged? ? "It was a late cancellation, so the lesson is charged." : "Nothing is charged."
         "#{who} cancelled this lesson on #{on}. #{charge}"
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
+      when "student_holiday" then holiday_line(cancellation)
       when "coach"
         [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",
           ("#{coach_first_name}'s reason: #{cancellation.note}" if cancellation.note.present?) ].compact.join(" ")
       end
+    end
+
+    # "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 2 Jan. Nothing is charged."
+    def holiday_line(cancellation)
+      whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
+      holiday = cancellation.student_holiday
+      dates = ", #{HolidaysPage.dates(holiday.starts_on, holiday.ends_on)}" if holiday
+      charge = cancellation.charged? ? "It was a late cancellation, so the lesson is charged." : "Nothing is charged."
+      "This lesson was cancelled for #{whose} holiday#{dates}. #{charge}"
     end
 
     # "S$80 is held on your card, not taken." while a booking's hold waits with it; else nil.

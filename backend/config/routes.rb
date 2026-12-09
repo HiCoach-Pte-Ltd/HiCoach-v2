@@ -205,6 +205,10 @@ Rails.application.routes.draw do
     # "Add another parent": the link a parent makes, and its own page.
     post "account/children/:id/parent_link", to: "children#parent_link"
     post "account/children/:id/parents/:parent_id/remove", to: "children#remove_parent"
+    # "Holidays": the student sets the dates they are away (spec, "Student holidays", 9 Dec 2026).
+    get "account/holidays", to: "holidays#index", as: :holidays_page
+    get "account/holidays/review", to: "holidays#review"
+    post "account/holidays", to: "holidays#create"
     get "parent/:code", to: "parent_links#show"
     post "parent/:code/join", to: "parent_links#join"
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").

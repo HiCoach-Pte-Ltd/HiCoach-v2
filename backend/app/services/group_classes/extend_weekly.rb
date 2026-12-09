@@ -3,7 +3,8 @@ module GroupClasses
   # date it runs on, up to today + 27 days, has its GroupClass row or was skipped. The first week is
   # always made, however far ahead it is. A week whose time is not free when it is made (a confirmed
   # lesson, another class, a series' hold or a coach holiday) is skipped: it has no row and holds
-  # nothing (spec, "Weekly classes", Recommended). Every member has a place in each week made.
+  # nothing (spec, "Weekly classes", Recommended). Every member has a place in each week made,
+  # except a member who is on holiday that day.
   # Weeks already started are left alone. Idempotent; never a second class for a week.
   class ExtendWeekly
     AHEAD_DAYS = Series::Extend::AHEAD_DAYS
@@ -46,7 +47,10 @@ module GroupClasses
         cancellation_window_hours: @series.cancellation_window_hours,
         cancellation_night_before_minute: @series.cancellation_night_before_minute
       )
-      members.each { week.places.create!(learner_id: _1.learner_id, payer_id: _1.payer_id, status: "confirmed") }
+      # A member who is away that day (StudentHolidays) has no place in that week, and keeps the later ones.
+      away = StudentHolidays.away_ids(members.map(&:learner_id), @coach, date)
+      members.reject { away.include?(_1.learner_id) }
+             .each { week.places.create!(learner_id: _1.learner_id, payer_id: _1.payer_id, status: "confirmed") }
       week
     end
 

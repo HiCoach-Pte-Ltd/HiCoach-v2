@@ -3,13 +3,14 @@ module Series
   # no credit used, and the student is told and can pick another time for that week.
   module SkipWeek
     # Records the skipped week. When that week's lesson exists and is still open, it is cancelled:
-    # week_skipped (free, reserved credits back), or coach_holiday when a coach holiday skips it. The
+    # week_skipped (free, reserved credits back), or coach_holiday when a coach holiday skips it, or
+    # student_holiday when the student's own holiday does (charged inside the window; by: who set it). The
     # payer is told the week's time, the skip's reason and the week's usual date (week_skipped), for a
     # coach holiday's week too. The one exception is tell: false, which Holidays::Set passes because it
     # tells each payer once itself. A cancelled lesson's waiting reschedule
     # request lapses. A cancellation that gives the coach a penalty point (a coach holiday less than 24
     # hours before the lesson) records it. Skipping a week already skipped changes nothing.
-    def self.call(series, usual_starts_at:, reason:, holiday: nil, tell: true, now:)
+    def self.call(series, usual_starts_at:, reason:, holiday: nil, student_holiday: nil, by: nil, tell: true, now:)
       CoachLock.with(series.coach_profile) do
         occurrences = Occurrences.new(series)
         occurrence = occurrences.for_usual(usual_starts_at)
@@ -20,7 +21,7 @@ module Series
 
         lesson = occurrences.lesson_for(occurrence)
         lesson = nil unless lesson && Lesson::OPEN_STATUSES.include?(lesson.status)
-        cancel(lesson, holiday: holiday, now: now) if lesson
+        cancel(lesson, holiday: holiday, student_holiday: student_holiday, by: by, now: now) if lesson
 
         week.update!(status: "skipped", reason: reason, starts_at: nil, ends_at: nil,
                      lesson: lesson || week.lesson, coach_holiday: holiday)
@@ -35,14 +36,19 @@ module Series
     end
 
     # Cancels one lesson as a skipped week, or, for a coach holiday, as a lesson in it (the holiday sets
-    # the 24-hour point's clock): the cancellation, the lesson's status, its waiting reschedules and the
+    # the 24-hour point's clock), or, for a student's holiday, as the student's own cancellation (no
+    # point): the cancellation, the lesson's status, its waiting reschedules and the
     # penalty point. Holidays::Set uses it for a lesson that belongs to no series too. Run it inside the
     # coach's lock.
-    def self.cancel(lesson, holiday:, now:)
-      kind = holiday ? "coach_holiday" : "week_skipped"
+    def self.cancel(lesson, holiday:, now:, student_holiday: nil, by: nil)
+      kind = if holiday then "coach_holiday"
+      elsif student_holiday then "student_holiday"
+      else "week_skipped"
+      end
       decision = Cancellations::Rules.decide(lesson: lesson, kind: kind, now: now, set_at: holiday&.set_at || now)
       Cancellation.create!(lesson: lesson, reason: decision.reason, inside_window: decision.inside_window, cancelled_at: now,
-                           coach_holiday: holiday, cancelled_by: holiday && lesson.coach_profile.user)
+                           coach_holiday: holiday, student_holiday: student_holiday,
+                           cancelled_by: holiday ? lesson.coach_profile.user : by)
       lesson.update!(status: "cancelled")
       Reschedules::LapseWaiting.for_lesson(lesson, now: now)
       return unless decision.penalty_reason

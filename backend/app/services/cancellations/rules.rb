@@ -15,6 +15,9 @@ module Cancellations
       "coach_student_asked" => "student",
       # The student (or the parent who pays) cancels on their own pages (Lessons::CancelByStudent).
       "student" => "student",
+      # A lesson inside a holiday the student set (StudentHolidays::Set): the student's cancellation,
+      # so free before the window closes and charged inside it.
+      "student_holiday" => "student_holiday",
       # A lesson link the student has not accepted, taken back: nothing was agreed, so nothing follows.
       "link_withdrawn" => "coach",
       "coach_holiday" => "coach_holiday",

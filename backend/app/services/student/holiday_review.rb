@@ -1,0 +1,96 @@
+module Student
+  # The page that asks before a holiday is set, hicoach.app/account/holidays/review (spec, "Student
+  # holidays", 9 Dec 2026): everything the holiday would change (StudentHolidays::Plan), with what
+  # each cancelled lesson costs, in the wording of the cancel page. Every sentence is written here;
+  # the view shows it as given.
+  class HolidayReview
+    # charged: a late cancellation, shown in the warning colour.
+    Line = Data.define(:title, :detail, :charged)
+
+    def initialize(plan, user, now:)
+      @plan = plan
+      @user = user
+      @now = now
+    end
+
+    # "Holiday, Sat 19 Dec – Sat 2 Jan"
+    def title = "Holiday, #{HolidaysPage.dates(@plan.starts_on, @plan.ends_on)}"
+
+    # "Away: you and Chloe."
+    def away_line
+      names = @plan.learners.map { own?(_1) ? "you" : _1.name }
+      "Away: #{names.to_sentence}."
+    end
+
+    # For a holiday longer than a month, in case the dates were a slip.
+    def warning = Coach::HolidayLines.long_warning(@plan.starts_on, @plan.ends_on)
+
+    # Everything the holiday changes, earliest first.
+    def lines
+      @lines ||= (lesson_lines + booking_lines + place_lines).sort_by(&:first).map(&:last)
+    end
+
+    def nothing_line
+      "Nothing is booked in those dates. No weekly lessons will be made in them." if @plan.empty?
+    end
+
+    # "Chloe's weekly lesson with Daniel starts again on Sat 9 Jan."
+    def resume_lines
+      @plan.resumes.map do |resume|
+        whose = own?(resume.learner) ? "Your" : "#{Copy.first_name(resume.learner.name)}'s"
+        "#{whose} weekly lesson with #{coach_first_name(resume.coach)} starts again on #{Copy.day(resume.date)}."
+      end
+    end
+
+    # "Daniel is told." Nil when the holiday changes nothing.
+    def told_line
+      coaches = @plan.coaches.map { coach_first_name(_1) }.uniq
+      "#{coaches.to_sentence} #{coaches.one? ? 'is' : 'are'} told." if coaches.any?
+    end
+
+    def button = "Set holiday"
+    def back_label = "Go back"
+
+    # What the button sends: the dates and who is away.
+    def starts_on = @plan.starts_on.iso8601
+    def ends_on = @plan.ends_on.iso8601
+    def learner_ids = @plan.learners.map(&:id)
+
+    private
+
+    def own?(learner) = learner.user_id == @user.id
+    def coach_first_name(coach) = Copy.first_name(coach.user.name)
+
+    # "Sat 19 Dec, 11:00 am with Daniel, for Chloe"
+    def title_for(starts_at, coach, learner)
+      "#{Copy.day_time(starts_at)} with #{coach_first_name(coach)}#{", for #{learner.name}" unless own?(learner)}"
+    end
+
+    # [time, line] pairs, so everything sorts together.
+    def lesson_lines
+      @plan.items.map do |item|
+        title = title_for(item.starts_at, item.coach, item.learner)
+        next [ item.starts_at, Line.new(title: title, detail: "No lesson that week.", charged: false) ] unless item.lesson
+
+        cost = CancelPage.new(item.lesson, scope: "this_lesson", now: @now, user: @user).intro_lines.first
+        [ item.starts_at, Line.new(title: title, detail: "Cancelled. #{cost}", charged: item.decision.charged) ]
+      end
+    end
+
+    def booking_lines
+      @plan.bookings.map do |lesson|
+        [ lesson.starts_at, Line.new(title: title_for(lesson.starts_at, lesson.coach_profile, lesson.learner),
+                                     detail: "The request is taken back. Nothing is charged.", charged: false) ]
+      end
+    end
+
+    def place_lines
+      @plan.places.map do |place|
+        group_class = place.group_class
+        whose = own?(place.learner) ? "Your" : "#{Copy.first_name(place.learner.name)}'s"
+        [ group_class.starts_at, Line.new(title: "#{group_class.shown_title}, #{Copy.day_time(group_class.starts_at)}",
+                                          detail: "#{whose} place is given up.", charged: false) ]
+      end
+    end
+  end
+end
