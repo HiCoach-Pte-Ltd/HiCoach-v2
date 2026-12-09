@@ -116,7 +116,8 @@ class LessonRain {
 
   /// The kind of sky [words] describes, for the icon: `thunder`, `rain`,
   /// `haze`, `wind`, `cloudy`, `partly_cloudy_day`, `partly_cloudy_night`,
-  /// `sunny` or `clear_night`; null when there are no words.
+  /// `sunny` or `clear_night`; null when there are no words, and from a
+  /// server older than the field.
   final String? sky;
 
   /// What the card shows: "60% chance of rain · Thundery showers".
@@ -128,7 +129,7 @@ class LessonRain {
     return LessonRain(
       chance: _optInt(json, 'chance'),
       words: _optString(json, 'words'),
-      sky: _optString(json, 'sky'),
+      sky: _optString(json, 'sky', required: false),
       line: _optString(json, 'line'),
       check: check == null ? null : RainCheck.fromJson(check),
     );
