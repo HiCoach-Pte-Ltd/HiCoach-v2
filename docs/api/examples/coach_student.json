@@ -1,0 +1,80 @@
+{
+  "student": {
+    "learner_id": "5b0c9d0e-6f1a-4b2c-8d3e-4f5a6b7c8d02",
+    "payer_id": "0f1e2d3c-4b5a-4968-8776-655443322102",
+    "name": "Chloe",
+    "learner_age": "9 this year",
+    "payer_line": "Lisa Moh pays",
+    "payer_first_name": "Lisa",
+    "lessons_taught": 14,
+    "earned_cents": 112000,
+    "earned": "S$1,120",
+    "last_lesson_on": "2026-12-08",
+    "last_lesson": "Tue 8 Dec",
+    "next_lesson": null,
+    "credit": [
+      {
+        "line": "Lisa has 3 h of tennis credit left, expires 30 Nov 2027",
+        "package_used": 0.7
+      }
+    ]
+  },
+  "packages_on_offer": true,
+  "note": {
+    "text": "Backhand is getting stronger. Wants to try the junior league.",
+    "saved_on": "Sat 5 Dec"
+  },
+  "coming_up": [
+    {
+      "id": "b2f6a8c4-3d1e-4f7a-9c2b-6e8d0a4f1c35",
+      "starts_at": "2026-12-12T11:00:00+08:00",
+      "ends_at": "2026-12-12T12:00:00+08:00",
+      "learner_name": "Chloe",
+      "learner_age": "9 this year",
+      "payer_name": "Lisa Moh",
+      "location_name": "Bishan court 2",
+      "private_note": null,
+      "private_note_from": null,
+      "status": "confirmed",
+      "late_cancellation": false,
+      "rain": null,
+      "money": null,
+      "credit": null,
+      "series": null,
+      "reschedule": null
+    }
+  ],
+  "history": {
+    "lessons": [
+      {
+        "id": "9a1c3e5f-7b2d-4e6f-8a0c-1d3e5f7a9b01",
+        "starts_at": "2026-12-08T16:00:00+08:00",
+        "ends_at": "2026-12-08T17:00:00+08:00",
+        "location_name": "Bishan court 2",
+        "outcome": "S$76.28 earned"
+      },
+      {
+        "id": "9a1c3e5f-7b2d-4e6f-8a0c-1d3e5f7a9b02",
+        "starts_at": "2026-12-05T09:00:00+08:00",
+        "ends_at": "2026-12-05T10:00:00+08:00",
+        "location_name": "Bishan court 2",
+        "outcome": "Cancelled by Lisa"
+      },
+      {
+        "id": "9a1c3e5f-7b2d-4e6f-8a0c-1d3e5f7a9b03",
+        "starts_at": "2026-11-28T09:00:00+08:00",
+        "ends_at": "2026-11-28T10:00:00+08:00",
+        "location_name": "Bishan court 2",
+        "outcome": "S$76.28 late cancel"
+      },
+      {
+        "id": "9a1c3e5f-7b2d-4e6f-8a0c-1d3e5f7a9b04",
+        "starts_at": "2026-11-21T09:00:00+08:00",
+        "ends_at": "2026-11-21T10:00:00+08:00",
+        "location_name": "Bishan court 2",
+        "outcome": "Rained off"
+      }
+    ],
+    "next_page": null
+  }
+}

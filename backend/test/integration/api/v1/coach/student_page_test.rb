@@ -1,0 +1,102 @@
+require "test_helper"
+
+class CoachStudentPageApiTest < ActionDispatch::IntegrationTest
+  def coach = coach_profiles(:daniel)
+  def chloe = learners(:chloe)
+  def now = t("2026-12-12 08:45")
+
+  setup do
+    CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: chloe, joined_on: Date.new(2026, 9, 1))
+  end
+
+  def call(method, path, user: :daniel, params: nil)
+    travel_to(now) { send(method, path, headers: auth(user), params: params, as: (:json if params)) }
+    response.parsed_body
+  end
+
+  def page(learner = chloe, user: :daniel) = call(:get, "/api/v1/coach/students/#{learner.id}", user: user)
+
+  def taught(learner, starts_at)
+    Lesson.create!(coach_profile: coach, sport: sports(:tennis), learner: learner, payer: users(:lisa), starts_at: t(starts_at),
+                   ends_at: t(starts_at) + 1.hour, status: "completed", created_via: "student_booking", rate_cents: 8000,
+                   cancellation_window_hours: 24, reserved_credit_minutes: 0, location_name: "Bishan court 2")
+  end
+
+  test "GET /api/v1/coach/students/:id matches docs/api/examples/coach_student.json" do
+    taught(chloe, "2026-12-08 16:00")
+    StudentNote.create!(coach_profile: coach, learner: chloe, body: "Backhand is getting stronger.")
+    body = page
+    assert_response :ok
+    assert_matches_example "coach_student.json", body
+    overview = call(:get, "/api/v1/coach/students/overview")
+    assert_equal overview["students"].find { _1["learner_id"] == chloe.id }, body["student"]
+    assert_equal "Backhand is getting stronger.", body["note"]["text"]
+    assert_equal [ lessons(:chloe_today).id ], body["coming_up"].map { _1["id"] }.first(1)
+    assert body["coming_up"].all? { _1["learner_name"] == "Chloe" }
+    assert_equal [ "Taught" ], body["history"]["lessons"].map { _1["outcome"] }
+    assert_nil body["history"]["next_page"]
+  end
+
+  test "a page of history" do
+    21.times { |i| taught(chloe, format("2026-11-%02d 09:00", i + 1)) }
+    assert_equal 2, page["history"]["next_page"]
+    more = call(:get, "/api/v1/coach/students/#{chloe.id}/history?page=2")
+    assert_response :ok
+    assert_equal [ 1, nil ], [ more["lessons"].size, more["next_page"] ]
+  end
+
+  test "each child's page has only their own lessons and note" do
+    ethan = Learner.create!(name: "Ethan", birth_year: 2019)
+    CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: ethan, joined_on: Date.new(2026, 9, 1))
+    taught(ethan, "2026-12-08 16:00")
+    call(:put, "/api/v1/coach/students/#{ethan.id}/note", params: { text: "Ethan's note" })
+    body = page(ethan)
+    assert_equal [ [], 1, "Ethan's note" ], [ body["coming_up"], body["history"]["lessons"].size, body["note"]["text"] ]
+    assert_nil page["note"]
+    assert_empty page["history"]["lessons"]
+  end
+
+  test "the note is saved, shown and removed" do
+    saved = call(:put, "/api/v1/coach/students/#{chloe.id}/note", params: { text: "  Wants the junior league.  " })
+    assert_response :ok
+    assert_equal({ "text" => "Wants the junior league.", "saved_on" => "Sat 12 Dec" }, saved["note"])
+    assert_equal saved["note"], page["note"]
+    call(:put, "/api/v1/coach/students/#{chloe.id}/note", params: { text: "Changed" })
+    assert_equal "Changed", page["note"]["text"]
+    assert_equal 1, StudentNote.where(learner: chloe).count
+    assert_equal({ "note" => nil }, call(:put, "/api/v1/coach/students/#{chloe.id}/note", params: { text: " " }))
+    assert_nil page["note"]
+  end
+
+  test "a note over 2,000 characters is refused" do
+    body = call(:put, "/api/v1/coach/students/#{chloe.id}/note", params: { text: "a" * 2001 })
+    assert_response :unprocessable_entity
+    assert_equal "note_too_long", body.dig("error", "code")
+    assert_not StudentNote.exists?
+  end
+
+  test "another coach can't see or change the page, and never sees the note" do
+    StudentNote.create!(coach_profile: coach, learner: chloe, body: "Daniel's own")
+    page(user: :other_coach)
+    assert_response :not_found
+    call(:get, "/api/v1/coach/students/#{chloe.id}/history", user: :other_coach)
+    assert_response :not_found
+    call(:put, "/api/v1/coach/students/#{chloe.id}/note", user: :other_coach, params: { text: "Mine now" })
+    assert_response :not_found
+    assert_equal [ "Daniel's own" ], StudentNote.pluck(:body)
+  end
+
+  test "someone who is not the coach's student, or no learner at all, is not found" do
+    page(learners(:nina))
+    assert_response :not_found
+    call(:get, "/api/v1/coach/students/no-such-learner")
+    assert_response :not_found
+  end
+
+  test "the page is for coaches only" do
+    get "/api/v1/coach/students/#{chloe.id}"
+    assert_response :unauthorized
+    page(user: :lisa)
+    assert_response :forbidden
+  end
+end
