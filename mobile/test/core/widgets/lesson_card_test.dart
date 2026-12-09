@@ -62,7 +62,7 @@ void main() {
   });
 
   testWidgets('a card-paid lesson shows what it earns', (t) async {
-    const line = "S\$80 on Marcus's card · you receive S\$76.28";
+    const line = 'You earn S\$76.28';
     final paid = lesson({
       'money': {'line': line, 'card_cents': 8000, 'coach_receives_cents': 7628},
     });
@@ -70,7 +70,7 @@ void main() {
     expect(paid.money!.coachReceivesCents, 7628);
     await t.pumpWidget(wrap(HcLessonCard(lesson: paid)));
     expect(find.text(line), findsOneWidget);
-    expect(find.byIcon(Symbols.account_balance_wallet_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.credit_card_rounded), findsOneWidget);
   });
 
   testWidgets('no money line when the API sends none', (t) async {

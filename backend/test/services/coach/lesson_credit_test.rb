@@ -125,7 +125,7 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal [ 13_822 ] * 6 + [ 9_221 ], said.map { _1[:wallet_cents] }
     assert_equal 92_153, said.sum { _1[:wallet_cents] }
     # The seventh lesson has an hour of credit; its last half hour is on Sarah's card.
-    assert_equal "S$40 on Sarah's card · you receive S$37.64", Coach::LessonMoney.for(lessons.last.reload)[:line]
+    assert_equal "You earn S$37.64", Coach::LessonMoney.for(lessons.last.reload)[:line]
   end
 
   test "a Paid upfront package says so: nothing more comes for its lessons" do

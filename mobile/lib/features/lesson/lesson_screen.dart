@@ -17,7 +17,6 @@ import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/radio_row.dart';
-import '../../core/widgets/rain_icon.dart';
 import '../../core/widgets/status_chip.dart';
 import '../home/home_controller.dart';
 import '../places/open_in_maps.dart';
@@ -877,8 +876,8 @@ class _Facts extends StatelessWidget {
           ),
         if (rain?.line case final line?)
           HcListRow(
-            icon: rainIcon(rain!),
-            caption: 'Rain forecast',
+            icon: Symbols.rainy_rounded,
+            caption: 'Chance of rain',
             title: line,
           ),
         if (rainCheck != null)

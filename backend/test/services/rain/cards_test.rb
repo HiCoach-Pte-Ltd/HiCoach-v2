@@ -46,7 +46,7 @@ class RainCardsTest < ActiveSupport::TestCase
 
   test "the chance of rain is the highest among the blocks on either side of the lesson" do
     forecast("05:00" => 10, "08:00" => 60, "11:00" => 40, "14:00" => 90)
-    assert_equal({ chance: 60, words: nil, sky: nil, line: "60% chance of rain", check: nil }, card("2026-12-12 08:00"))
+    assert_equal({ chance: 60, line: "60% chance of rain", card_line: "60%", check: nil }, card("2026-12-12 08:00"))
   end
 
   test "a block exactly 3 hours from the lesson isn't counted" do
@@ -76,39 +76,21 @@ class RainCardsTest < ActiveSupport::TestCase
     assert_nil card("2026-12-12 08:00")
   end
 
-  test "within 2 hours of the start, NEA's words come from the nearest area" do
-    two_hour("2026-12-12 08:30", "2026-12-12 10:30",
-             "Kallang" => [ 1.312, 103.862, "Thundery Showers" ], "Jurong West" => [ 1.34, 103.7, "Fair (Day)" ])
-    day([ [ "2026-12-12 06:00", "2026-12-12 12:00", { "south" => "Cloudy" } ] ])
-    assert_equal({ chance: nil, words: "Thundery showers", sky: "thunder", line: "Thundery showers", check: nil }, card("2026-12-12 08:40"))
-  end
-
-  test "earlier than that, or when the 2-hour forecast has run out, they come from the region's part of the day" do
-    two_hour("2026-12-12 06:00", "2026-12-12 08:00", "Kallang" => [ 1.312, 103.862, "Thundery Showers" ])
-    day([ [ "2026-12-12 00:00", "2026-12-12 06:00", { "south" => "Fair (Night)", "central" => "Fair (Night)" } ],
-          [ "2026-12-12 06:00", "2026-12-12 12:00", { "south" => "Partly Cloudy (Day)", "central" => "Showers" } ] ])
-    # Farrer Park is nearest the point NEA labels "south".
-    assert_equal "Partly cloudy", card("2026-12-12 05:00")[:words], "4 hours before: the 24-hour forecast"
-    assert_equal "Partly cloudy", card("2026-12-12 08:30")[:words], "the 2-hour forecast kept ended at 8:00 am"
-  end
-
-  test "the two halves make one line" do
-    forecast("08:00" => 60)
+  test "NEA's forecast in words is no longer shown (Joshua, 9 Dec 2026: only whether it will rain)" do
     two_hour("2026-12-12 08:30", "2026-12-12 10:30", "Kallang" => [ 1.312, 103.862, "Thundery Showers" ])
-    assert_equal "60% chance of rain · Thundery showers", card("2026-12-12 08:40")[:line]
+    day([ [ "2026-12-12 06:00", "2026-12-12 12:00", { "south" => "Cloudy" } ] ])
+    assert_nil card("2026-12-12 08:40"), "words alone say nothing"
+    forecast("08:00" => 60)
+    assert_equal({ chance: 60, line: "60% chance of rain", card_line: "60%", check: nil }, card("2026-12-12 08:40"))
   end
 
-  test "the icon follows NEA's words, with night icons for a lesson from 7 pm to before 7 am" do
-    day = t("2026-12-12 09:00")
-    night = t("2026-12-12 23:30")
-    { "Cloudy" => %w[cloudy cloudy], "Partly cloudy" => %w[partly_cloudy_day partly_cloudy_night], "Fair" => %w[sunny clear_night],
-      "Fair and warm" => %w[sunny clear_night], "Thundery showers" => %w[thunder thunder], "Heavy rain" => %w[rain rain],
-      "Passing showers" => %w[rain rain], "Hazy" => %w[haze haze], "Mist" => %w[haze haze], "Windy" => %w[wind wind],
-      "Something new" => [ nil, nil ], nil => [ nil, nil ] }.each do |words, (by_day, by_night)|
-      assert_equal [ by_day, by_night ], [ Copy.rain_sky(words, day), Copy.rain_sky(words, night) ], words.inspect
-    end
-    assert_equal "sunny", Copy.rain_sky("Fair", t("2026-12-12 07:00"))
-    assert_equal "clear_night", Copy.rain_sky("Fair", t("2026-12-12 19:00"))
+  test "the card's one line puts the chance and the rain check together, without the place" do
+    assert_equal "60% · no rain in the last hour", Copy.rain_card_line(60, false)
+    assert_equal "60% · rain in the last hour", Copy.rain_card_line(60, true)
+    assert_equal "0%", Copy.rain_card_line(0, nil)
+    assert_equal "Rain in the last hour", Copy.rain_card_line(nil, true)
+    assert_equal "No rain in the last hour", Copy.rain_card_line(nil, false)
+    assert_nil Copy.rain_card_line(nil, nil)
   end
 
   test "in the hour before the start, rain at a station within 2 km shows with the message to send" do
@@ -153,7 +135,7 @@ class RainCardsTest < ActiveSupport::TestCase
                                      capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
     forecast("08:00" => 60)
     rain({ "S1" => NEAR }, "08:10" => { "S1" => 0.2 }, "08:45" => {})
-    assert_equal({ chance: 60, words: nil, sky: nil, line: "60% chance of rain",
+    assert_equal({ chance: 60, line: "60% chance of rain", card_line: "60% · rain in the last hour",
                    check: { rained: true, line: "Rain near Farrer Park Tennis Centre in the last hour", ask: nil } },
                  card("2026-12-12 08:45", group_class))
     assert_nil card("2026-12-12 10:30", group_class), "the class has ended"
@@ -167,12 +149,12 @@ class RainCardsTest < ActiveSupport::TestCase
     assert_equal [ true, nil ], card("2026-12-12 08:45")[:check].values_at(:rained, :ask)
   end
 
-  test "a place whose position was cleared keeps its chance of rain but has no words or rain check" do
+  test "a place whose position was cleared keeps its chance of rain but has no rain check" do
     forecast("08:00" => 60)
     two_hour("2026-12-12 08:30", "2026-12-12 10:30", "Kallang" => [ 1.312, 103.862, "Thundery Showers" ])
     rain({ "S1" => NEAR }, "08:40" => { "S1" => 1.0 })
     @place.update_columns(latitude: nil, longitude: nil, position_fetched_at: nil)
-    assert_equal({ chance: 60, words: nil, sky: nil, line: "60% chance of rain", check: nil }, card("2026-12-12 08:45"))
+    assert_equal({ chance: 60, line: "60% chance of rain", card_line: "60%", check: nil }, card("2026-12-12 08:45"))
   end
 
   test "a card whose forecast has fallen behind asks for a run now" do

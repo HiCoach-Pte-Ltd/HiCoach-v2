@@ -4,11 +4,10 @@ import 'package:hi_coach/core/models/lesson_card.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
-import 'package:hi_coach/core/widgets/rain_icon.dart';
 import 'package:hi_coach/features/rain/rain.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart'
-    show AssetImage, IconData, Image, TextField, ValueKey;
+    show AssetImage, Image, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/pump.dart';
@@ -21,8 +20,11 @@ const _marcus = 'ce730386-0718-54ed-9b83-1bb9c7193159';
 const _lisa = '5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a01';
 const _chats = '/api/v1/coach/conversations';
 
-const _forecast = '60% chance of rain · Thundery showers';
+/// The lesson's page says it in full; the card on one line.
+const _forecast = '60% chance of rain';
 const _rained = 'Rain near Farrer Park Tennis Centre in the last hour';
+const _cardRained = '60% · rain in the last hour';
+const _cardDry = '60% · no rain in the last hour';
 const _ask = 'Ask Marcus about the court';
 const _message =
     'Hi Marcus, it has rained near Farrer Park Tennis Centre in the last '
@@ -33,6 +35,7 @@ Map<String, dynamic> _rain() => example('lesson_rain');
 
 /// The same lesson after a dry hour.
 Map<String, dynamic> _dry() => _rain()
+  ..['card_line'] = _cardDry
   ..['check'] = {
     'rained': false,
     'line': 'No rain near Farrer Park Tennis Centre in the last hour',
@@ -85,9 +88,8 @@ void main() {
   test('the rain example parses', () {
     final rain = LessonRain.fromJson(_rain());
     expect(rain.chance, 60);
-    expect(rain.words, 'Thundery showers');
-    expect(rain.sky, 'thunder');
     expect(rain.line, _forecast);
+    expect(rain.cardLine, _cardRained);
     expect(rain.check!.rained, isTrue);
     expect(rain.check!.line, _rained);
     expect(rain.check!.ask!.label, _ask);
@@ -100,16 +102,10 @@ void main() {
     expect(check.ask, isNull);
   });
 
-  test('only one half of the forecast may be there', () {
-    final rain = LessonRain.fromJson({
-      'chance': null,
-      'words': 'Cloudy',
-      'line': 'Cloudy',
-      'check': null,
-    });
-    expect(rain.chance, isNull);
-    expect(rain.line, 'Cloudy');
-    expect(rain.check, isNull);
+  test('a server from before the card line still parses', () {
+    final rain = LessonRain.fromJson(_rain()..remove('card_line'));
+    expect(rain.cardLine, isNull);
+    expect(rain.line, _forecast);
   });
 
   test('a card with no rain, or from before rain existed, has none', () {
@@ -132,7 +128,7 @@ void main() {
     );
   });
 
-  testWidgets('the card shows the forecast, the rain check and the button', (
+  testWidgets('the card shows the chance and the rain check on one line', (
     t,
   ) async {
     var asked = 0;
@@ -146,8 +142,12 @@ void main() {
         ),
       ),
     );
-    expect(find.text(_forecast), findsOneWidget);
-    expect(find.text(_rained), findsOneWidget);
+    expect(find.text(_cardRained), findsOneWidget);
+    expect(find.byIcon(Symbols.rainy_rounded), findsOneWidget);
+    // The full sentences are on the lesson's page, and for a screen reader.
+    expect(find.text(_forecast), findsNothing);
+    expect(find.text(_rained), findsNothing);
+    expect(find.bySemanticsLabel('$_forecast. $_rained'), findsOneWidget);
     expect(find.text(_ask), findsOneWidget);
 
     // The button asks; it does not open the lesson. The rest of the card does.
@@ -159,34 +159,11 @@ void main() {
     expect((asked, opened), (1, 1));
   });
 
-  test('the icon follows the forecast; a chance alone keeps the raindrop', () {
-    IconData icon(String? sky) =>
-        rainIcon(LessonRain.fromJson({..._rain(), 'sky': sky}));
-    expect(icon('cloudy'), Symbols.cloud_rounded);
-    expect(icon('thunder'), Symbols.thunderstorm_rounded);
-    expect(icon('partly_cloudy_night'), Symbols.partly_cloudy_night_rounded);
-    expect(icon('clear_night'), Symbols.clear_night_rounded);
-    expect(icon(null), Symbols.water_drop_rounded);
-    expect(icon('something new'), Symbols.water_drop_rounded);
-  });
-
-  testWidgets("the card shows the forecast's icon", (t) async {
-    await t.pumpWidget(
-      wrap(HcLessonCard(lesson: _lesson({..._dry(), 'sky': 'cloudy'}))),
-    );
-    expect(find.byIcon(Symbols.cloud_rounded), findsOneWidget);
-    expect(find.byIcon(Symbols.water_drop_rounded), findsNothing);
-  });
-
   testWidgets('a dry hour says so, with no button', (t) async {
     await t.pumpWidget(
       wrap(HcLessonCard(lesson: _lesson(_dry()), onAskAboutRain: () {})),
     );
-    expect(find.text(_forecast), findsOneWidget);
-    expect(
-      find.text('No rain near Farrer Park Tennis Centre in the last hour'),
-      findsOneWidget,
-    );
+    expect(find.text(_cardDry), findsOneWidget);
     expect(find.byKey(const ValueKey('ask-about-rain')), findsNothing);
   });
 
@@ -198,29 +175,26 @@ void main() {
     expect(find.byKey(const ValueKey('ask-about-rain')), findsNothing);
 
     await t.pumpWidget(wrap(HcLessonCard(lesson: _lesson(_rain()))));
-    expect(find.text(_rained), findsOneWidget);
+    expect(find.text(_cardRained), findsOneWidget);
     expect(find.byKey(const ValueKey('ask-about-rain')), findsNothing);
   });
 
   test('a class card reads its rain, and has none when none is sent', () {
     final rain = ClassCard.fromJson(_classJson(_classRain())).rain!;
-    expect(rain.line, _forecast);
+    expect(rain.cardLine, _cardRained);
     expect(rain.check!.rained, isTrue);
     expect(rain.check!.ask, isNull);
     expect(ClassCard.fromJson(_classJson(null)).rain, isNull);
     expect(ClassCard.fromJson(_classJson(null, sent: false)).rain, isNull);
   });
 
-  testWidgets('a class card shows the forecast and the rain check, no button', (
-    t,
-  ) async {
+  testWidgets('a class card shows the rain line, no button', (t) async {
     await t.pumpWidget(
       wrap(
         HcClassCard(groupClass: ClassCard.fromJson(_classJson(_classRain()))),
       ),
     );
-    expect(find.text(_forecast), findsOneWidget);
-    expect(find.text(_rained), findsOneWidget);
+    expect(find.text(_cardRained), findsOneWidget);
     expect(find.byKey(const ValueKey('ask-about-rain')), findsNothing);
 
     await t.pumpWidget(
@@ -240,8 +214,7 @@ void main() {
       replies: {('GET', '/api/v1/coach/home'): (_) => jsonReply(200, home)},
     );
     await app.pump(t);
-    expect(find.text(_forecast), findsOneWidget);
-    expect(find.text(_rained), findsOneWidget);
+    expect(find.text(_cardRained), findsOneWidget);
     expect(find.text(_ask), findsNothing);
     expect(find.text(RainCredit.label), findsOneWidget);
   });
@@ -253,8 +226,7 @@ void main() {
       },
     );
     await app.pump(t);
-    expect(find.text(_forecast), findsOneWidget);
-    expect(find.text(_rained), findsOneWidget);
+    expect(find.text(_cardRained), findsOneWidget);
     expect(find.text(_ask), findsOneWidget);
     expect(find.text(RainCredit.label), findsOneWidget);
   });
@@ -340,7 +312,8 @@ void main() {
       t,
       change: (j) => (j['lesson'] as Map)['rain'] = _rain(),
     );
-    expect(find.text('Rain forecast'), findsOneWidget);
+    expect(find.text('Chance of rain'), findsOneWidget);
+    expect(find.byIcon(Symbols.rainy_rounded), findsOneWidget);
     expect(find.text(_forecast), findsOneWidget);
     expect(find.text('Rain check'), findsOneWidget);
     expect(find.text(_rained), findsOneWidget);
@@ -355,7 +328,7 @@ void main() {
 
   testPhone('lesson details with no rain show none of it', (t) async {
     await pumpLesson(t);
-    expect(find.text('Rain forecast'), findsNothing);
+    expect(find.text('Chance of rain'), findsNothing);
     expect(find.text('Rain check'), findsNothing);
     expect(find.text(RainCredit.label), findsNothing);
   });
