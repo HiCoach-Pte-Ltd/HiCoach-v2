@@ -92,6 +92,28 @@ class RequestsSnooze extends Notifier<DateTime?> {
   void set(DateTime? until) => state = until;
 }
 
+/// The requests the pop-up listed when the coach closed it without
+/// answering; null while it isn't closed. Kept on this device only: the
+/// pop-up comes back when a request not in the list arrives, or when the
+/// coach opens the app again.
+final requestsAlarmClosedProvider =
+    NotifierProvider<RequestsAlarmClosed, Set<String>?>(
+      RequestsAlarmClosed.new,
+    );
+
+class RequestsAlarmClosed extends Notifier<Set<String>?> {
+  @override
+  Set<String>? build() {
+    // A new sign-in starts from nothing.
+    ref.watch(sessionControllerProvider);
+    return null;
+  }
+
+  void close(Iterable<String> requestIds) => state = requestIds.toSet();
+
+  void open() => state = null;
+}
+
 /// How many chat messages the coach hasn't read, as the API last said (Home
 /// and the Messages tab carry it; reading a chat answers with the new number).
 /// Lives for the whole session so the Messages tab's badge is the same on

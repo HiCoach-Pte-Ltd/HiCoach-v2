@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -171,5 +172,52 @@ void main() {
       inAlarm(find.text('2 requests are waiting for your answer')),
       findsOneWidget,
     );
+  });
+
+  testPhone('the cross closes the alarm without answering, and a new '
+      'request brings it back', (t) async {
+    var count = 2;
+    final app = alarmApp(requests: () => waiting(count));
+    await app.pump(t);
+    await t.tap(inAlarm(find.byTooltip('Close for now')));
+    await t.pumpAndSettle();
+    expect(alarm, findsNothing);
+    expect(app.requestsTo('POST', snoozePath), isEmpty);
+    // A minute later the same two still wait: it stays closed.
+    await t.pump(const Duration(minutes: 1));
+    await t.pumpAndSettle();
+    expect(alarm, findsNothing);
+    // A third arrives.
+    count = 3;
+    await t.pump(const Duration(minutes: 1));
+    await t.pumpAndSettle();
+    expect(
+      inAlarm(find.text('3 requests are waiting for your answer')),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a tap beside the alarm, or Escape, closes it', (t) async {
+    await alarmApp(requests: () => waiting(4)).pump(t);
+    await t.tapAt(const Offset(4, 4));
+    await t.pumpAndSettle();
+    expect(alarm, findsNothing);
+
+    await alarmApp(requests: () => waiting(4)).pump(t);
+    expect(alarm, findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(alarm, findsNothing);
+  });
+
+  testPhone('a closed alarm is back when the app is opened again', (t) async {
+    await alarmApp(requests: () => waiting(4)).pump(t);
+    await t.tap(find.byKey(const ValueKey('alarm-close')));
+    await t.pumpAndSettle();
+    expect(alarm, findsNothing);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(alarm, findsOneWidget);
   });
 }
