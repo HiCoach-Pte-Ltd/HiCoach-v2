@@ -35,11 +35,12 @@ module GroupClasses
     end
 
     # Result status :joined (learners: those who took a place now) or :taken. Raises Requests::Refused
-    # (class_closed, class_who, class_name, class_full, child_birth_year).
+    # (class_closed, account_stopped, class_who, class_name, class_full, child_birth_year).
     def call
       CoachLock.with(@coach) do
         @class.reload
         refuse("class_closed") unless Page.open?(@class, @now)
+        refuse("account_stopped") if BookingStop.stopped?(@user)
         refuse("class_who") unless @myself || @child_names.any?
         refuse("class_name") if @child_names.any? { _1.length > NAME_MAX }
         in_class = @class.places.confirmed.pluck(:learner_id)

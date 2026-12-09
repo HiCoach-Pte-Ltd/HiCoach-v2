@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_190500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -24,6 +24,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_190500) do
     t.datetime "updated_at", null: false
     t.index ["jti"], name: "index_allowlisted_jwts_on_jti", unique: true
     t.index ["user_id"], name: "index_allowlisted_jwts_on_user_id"
+  end
+
+  create_table "booking_stops", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.uuid "stopped_by_id", null: false
+    t.text "reason", null: false
+    t.datetime "stopped_at", null: false
+    t.uuid "lifted_by_id"
+    t.datetime "lifted_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lifted_by_id"], name: "index_booking_stops_on_lifted_by_id"
+    t.index ["stopped_by_id"], name: "index_booking_stops_on_stopped_by_id"
+    t.index ["user_id"], name: "index_booking_stops_on_user_id"
+    t.index ["user_id"], name: "index_booking_stops_one_standing", unique: true, where: "(lifted_at IS NULL)"
   end
 
   create_table "booking_times", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -965,6 +980,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_190500) do
   end
 
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
+  add_foreign_key "booking_stops", "users"
+  add_foreign_key "booking_stops", "users", column: "lifted_by_id"
+  add_foreign_key "booking_stops", "users", column: "stopped_by_id"
   add_foreign_key "booking_times", "lessons"
   add_foreign_key "calendar_busy_blocks", "users"
   add_foreign_key "calendar_connections", "users"

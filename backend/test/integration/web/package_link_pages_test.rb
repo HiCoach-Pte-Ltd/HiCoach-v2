@@ -342,4 +342,18 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_empty purchases
     end
   end
+
+  test "a login HiCoach stopped from booking can't buy a package" do
+    BookingStop.create!(user: lisa, stopped_by: lisa, reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
+    at_sample_time do
+      sign_in
+      get path
+      assert_includes response.body, "Your account can&#39;t book right now. Message HiCoach on WhatsApp."
+      assert_not_includes response.body, "Get this package"
+
+      post "#{path}/buy"
+    end
+    assert_equal Copy.refusal("account_stopped"), flash[:buy_error]
+    assert_empty purchases
+  end
 end

@@ -24,7 +24,8 @@
     <tbody>
       <% @rows.each do |row| %>
         <tr>
-          <td><%= link_to admin_student_path(row.user), class: "admin-row-link" do %><strong><%= row.user.name %></strong> <span class="admin-muted"><%= row.user.email %></span><% end %></td>
+          <td><%= link_to admin_student_path(row.user), class: "admin-row-link" do %><strong><%= row.user.name %></strong> <span class="admin-muted"><%= row.user.email %></span><% end %>
+            <% if row.stopped %><span class="admin-pill admin-pill-danger">Booking stopped</span><% end %></td>
           <td><%= row.user.whatsapp_number %></td>
           <td><%= row.children.join(", ") %></td>
           <td><%= row.coaches.join(", ") %></td>

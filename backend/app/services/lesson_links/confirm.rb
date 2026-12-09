@@ -92,6 +92,7 @@ module LessonLinks
     def check(lesson)
       refuse("link_closed") unless Page.open?(@link, lesson, @now)
       refuse("link_other_account") unless Page.for_user?(@link, lesson, @user)
+      refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed") if Page.card_needed?(lesson, @now, @user) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
       read_inputs(lesson)

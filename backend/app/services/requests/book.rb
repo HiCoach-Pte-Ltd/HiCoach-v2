@@ -104,6 +104,7 @@ module Requests
       refuse("book_sport") unless coach_sport
       refuse("text_too_long") if (@location_name && @location_name.length > PLACE_MAX) || (@note && @note.length > NOTE_MAX)
       refuse("book_court") unless @court_booker.nil? || COURT_BOOKERS.include?(@court_booker)
+      refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "book_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
       # Before the coach's lock: reading the place can mean asking Google.

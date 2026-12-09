@@ -48,6 +48,8 @@
         </div>
       <% end %>
       <%= render "web/shared/sign_in", heading: "Sign in to book", return_to: @page.path %>
+    <% elsif state == :stopped %>
+      <p class="web-error" role="alert"><%= @page.stopped_line %></p>
     <% elsif state == :owes %>
       <p class="web-error" role="alert"><%= @page.owes_line %></p>
       <a class="web-button" href="<%= @page.card_page %>">Your card</a>

@@ -43,10 +43,14 @@
   <% end %>
 
   <% if state == :waiting %>
-    <% if current_user && !@page.owes? && (@page.place_search? || @page.picked_place) %>
+    <% if current_user && !@page.stopped? && !@page.owes? && (@page.place_search? || @page.picked_place) %>
       <%= render "web/lesson_links/place" %>
     <% end %>
-    <% if current_user && @page.owes? %>
+    <% if current_user && @page.stopped? %>
+      <div class="web-form">
+        <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
+      </div>
+    <% elsif current_user && @page.owes? %>
       <div class="web-form">
         <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you book another.</p>
         <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>

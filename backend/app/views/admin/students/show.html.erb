@@ -1,10 +1,41 @@
 <% user = @page.user %>
 <% content_for :title, user.name %>
 <p class="admin-back"><%= link_to "← Students", admin_students_path %></p>
-<h1 class="admin-title"><%= user.name %></h1>
+<h1 class="admin-title"><%= user.name %>
+  <% if @page.stop %><span class="admin-pill admin-pill-danger">Booking stopped</span><% end %>
+</h1>
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
   Signs in with <%= @page.sign_in_ways.to_sentence.presence || "nothing yet" %> · Joined <%= sg_time(user.created_at) %> ·
   <%= user.last_seen_at ? "Last seen #{sg_time(user.last_seen_at)}" : "Not seen since this was recorded" %></p>
+
+<section class="admin-card" id="booking">
+  <h2 class="admin-subtitle">Booking</h2>
+  <% if (stop = @page.stop) %>
+    <p><%= user.name %> can't book, confirm a lesson link, buy a package or join a class. Stopped by <%= stop.stopped_by.name %>,
+      <%= sg_time(stop.stopped_at) %>: <span class="admin-text"><%= stop.reason %></span></p>
+    <%= button_to "Let them book again", admin_student_booking_stop_path(user), method: :delete, class: "admin-button admin-button-secondary",
+                  form: { onsubmit: "return confirm('#{j "Let #{user.name} book again? Nobody is told: tell them in WhatsApp."}')" } %>
+  <% else %>
+    <p class="admin-hint">Stopping <%= user.name %> booking keeps lessons already booked, weekly ones included, and charges them as usual.
+      They can still move or cancel them. Coaches aren't told, and nor is <%= user.name %>: tell them in WhatsApp.</p>
+    <%= form_with url: admin_student_booking_stop_path(user), method: :post, class: "admin-inline-form" do %>
+      <label class="admin-field">
+        <span class="admin-label">Why can't they book?</span>
+        <input type="text" name="reason" required maxlength="<%= BookingStop::REASON_MAX %>" placeholder="Card disputes on two lessons; waiting to hear back">
+      </label>
+      <button type="submit" class="admin-button admin-button-secondary">Stop booking</button>
+    <% end %>
+  <% end %>
+  <% lifted = @page.stops.reject { _1.lifted_at.nil? } %>
+  <% if lifted.any? %>
+    <ul class="admin-list">
+      <% lifted.each do |old| %>
+        <li>Stopped by <%= old.stopped_by.name %>, <%= sg_time(old.stopped_at) %>; lifted by <%= old.lifted_by&.name %>, <%= sg_time(old.lifted_at) %>:
+          <span class="admin-text"><%= old.reason %></span></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
 
 <section class="admin-card" id="year">
   <h2 class="admin-subtitle">This year so far</h2>

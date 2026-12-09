@@ -176,7 +176,9 @@ Rails.application.routes.draw do
           post :keep
         end
       end
-      resources :students, only: %i[index show]
+      resources :students, only: %i[index show] do
+        resource :booking_stop, only: %i[create destroy]
+      end
       resources :unpaid_lessons, only: :index do
         member do
           post :cover

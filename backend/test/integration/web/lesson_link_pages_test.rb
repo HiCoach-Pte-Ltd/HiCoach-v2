@@ -363,4 +363,18 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     get "/nobody-here"
     assert_response :not_found
   end
+
+  test "a login HiCoach stopped from booking can't confirm a lesson link" do
+    BookingStop.create!(user: users(:lisa), stopped_by: users(:lisa), reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
+    at_sample_time do
+      sign_in_lisa
+      get path
+      assert_includes response.body, "Your account can&#39;t book right now. Message HiCoach on WhatsApp."
+
+      post "#{path}/confirm"
+      assert_redirected_to path
+    end
+    assert_equal Copy.refusal("account_stopped"), flash[:confirm_error]
+    assert_equal "waiting_for_student", @link.lesson.reload.status
+  end
 end

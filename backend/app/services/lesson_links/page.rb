@@ -168,6 +168,9 @@ module LessonLinks
 
     def card_missing? = card_needed? && !@user.nil? && card.nil?
 
+    # A login HiCoach's staff stopped from booking (BookingStop).
+    def stopped? = BookingStop.stopped?(@user)
+
     # Someone with a lesson that is still unpaid can't book until it is paid.
     def owes? = Payments.on? && UnpaidCharge.owing_by?(@user)
     def card_page = "/account/card?return_to=/l/#{@link.display_code}"

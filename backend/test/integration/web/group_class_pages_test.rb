@@ -272,4 +272,15 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to path
     assert_equal 0, @class.places.count
   end
+
+  test "a login HiCoach stopped from booking can't join a class" do
+    BookingStop.create!(user: users(:lisa), stopped_by: users(:lisa), reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { myself: "1", child_names: [ "chloe", "" ] }
+      assert_redirected_to path
+    end
+    assert_equal Copy.refusal("account_stopped"), flash[:join_error]
+    assert_empty @class.places.confirmed
+  end
 end
