@@ -31,7 +31,8 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Chloe&#39;s weekly lesson with Daniel has no lesson on Sat 26 Dec at 11:00 am: Daniel is away."
     assert_includes response.body, "Pick one or more times that suit you. Daniel accepts one of them, or declines."
     assert_includes response.body, "The lesson costs S$80, as the weekly lesson does. You can pick until Sat 23 Jan."
-    assert_includes response.body, "Suggested"
+    # Daniel is away that day, and isn't free at 11:00 on any other day: nothing to suggest.
+    assert_not_includes response.body, "Suggested"
     assert_includes response.body, %(type="checkbox" name="times[]")
     assert_includes response.body, "Ask Daniel"
   end
@@ -68,7 +69,7 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       post page_path, params: { times: [ "2026-12-15T03:00:00+08:00" ] }
       assert_redirected_to page_path
       follow_redirect!
-      assert_includes response.body, Copy.refusal("slot_not_offered")
+      assert_includes response.body, ERB::Util.html_escape(Copy.refusal("slot_not_offered"))
     end
     assert_equal 0, Lesson.where(created_via: "skipped_week").count
   end

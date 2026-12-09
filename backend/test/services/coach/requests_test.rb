@@ -189,7 +189,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     count = 0
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
-    assert_operator count, :<=, 18
+    # 19: one more since a booking can offer several times (BookingTime, read once for all).
+    assert_operator count, :<=, 19
   end
 
   test "another series request adds no query" do

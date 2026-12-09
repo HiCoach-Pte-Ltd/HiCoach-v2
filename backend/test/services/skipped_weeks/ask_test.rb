@@ -89,6 +89,10 @@ module SkippedWeeks
       weeks = SkippedWeeks.for_user(lisa, now: now).select { _1.series == series }
       assert_equal [ [ t("2026-12-19 11:00"), "student_holiday" ], [ t("2026-12-26 11:00"), "holiday" ] ],
                    weeks.map { [ _1.starts_at, _1.reason ] }
+      # Daniel is free on Sat 19 Dec, so other times that day are suggested first, never 11:00 itself.
+      suggestions = Student::SkippedWeekPage.new(weeks.first, lisa, now: now).suggestions.map(&:label)
+      assert suggestions.first.start_with?("Sat 19 Dec"), suggestions.inspect
+      assert_not_includes suggestions, "Sat 19 Dec, 11:00 am"
     end
 
     test "the other parent asks: Lisa, who pays, is told" do
