@@ -1,0 +1,9 @@
+<%# A coach's photo in a circle, or their initial on Emerald when they have none. The initial also
+    takes the photo's place when it fails to load (a signed link that ran out, a photo this browser
+    can't show), so a page never shows a broken picture. large: the booking page's bigger circle. %>
+<% size = local_assigns[:large] ? " web-avatar-large" : "" %>
+<span class="web-avatar<%= size %> web-avatar-initial" aria-hidden="true"<%= " hidden" if photo.present? %>><%= name.first %></span>
+<% if photo.present? %>
+  <img class="web-avatar<%= size %>" src="<%= photo %>" alt="" referrerpolicy="no-referrer"
+       onerror="this.hidden = true; this.previousElementSibling.hidden = false">
+<% end %>

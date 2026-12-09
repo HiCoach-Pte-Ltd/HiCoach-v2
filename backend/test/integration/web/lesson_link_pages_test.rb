@@ -28,6 +28,17 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_equal "strict-origin", response.headers["Referrer-Policy"]
   end
 
+  test "the coach's photo comes with their initial to show if it can't load; with no photo the initial shows" do
+    at_sample_time { get path }
+    assert_select "img.web-avatar[src=?][onerror]", coach.photo_url
+    assert_select "span.web-avatar-initial[hidden]", text: "D"
+
+    coach.update!(photo_url: nil)
+    at_sample_time { get path }
+    assert_select "img.web-avatar", count: 0
+    assert_select "span.web-avatar-initial:not([hidden])", text: "D"
+  end
+
   test "the code reads the same in lower case and without the hyphen" do
     at_sample_time { get "/l/#{@link.code.downcase}" }
     assert_response :ok

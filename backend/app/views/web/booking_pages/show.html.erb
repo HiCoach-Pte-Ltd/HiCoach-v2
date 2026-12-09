@@ -3,11 +3,7 @@
 
 <section class="web-card">
   <div class="web-center">
-    <% if @page.coach_photo_url.present? %>
-      <img class="web-avatar web-avatar-large" src="<%= @page.coach_photo_url %>" alt="" referrerpolicy="no-referrer">
-    <% else %>
-      <span class="web-avatar web-avatar-large web-avatar-initial" aria-hidden="true"><%= @page.coach_name.first %></span>
-    <% end %>
+    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name, large: true %>
     <h1 class="web-title"><%= @page.coach_name %></h1>
     <% @page.price_lines.each do |line| %>
       <p class="web-intro"><%= line %></p>
