@@ -388,7 +388,7 @@ Query: `from` and `to`, Singapore dates `YYYY-MM-DD`, both included (`to` is the
 
 Everything waiting for the coach's answer, oldest first (by when it was asked). Same errors as above. Example: [`examples/coach_requests.json`](examples/coach_requests.json).
 
-`200` `{"requests": [...]}`; each request is:
+`200` `{"requests": [...], "snoozed_until": null}`. `snoozed_until` is until when the coach has snoozed the alarm-style pop-up that shows these requests (`"2026-12-12T09:15:00+08:00"`), `null` when it isn't snoozed or the time has passed. `POST /api/v1/coach/requests/snooze` (no body) snoozes it for 30 minutes from now, on every device, and answers `200` `{"snoozed_until": "..."}`; snoozing again starts the 30 minutes afresh. Each request is:
 
 | Field | Meaning |
 |---|---|

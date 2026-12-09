@@ -70,6 +70,28 @@ class RequestsWaiting extends Notifier<int> {
   void set(int count) => state = count;
 }
 
+/// Whether the alarm-style pop-up for requests waiting on the coach is on
+/// (features/schedule/requests_alarm.dart). Tests that are not about it turn
+/// it off.
+final requestsAlarmProvider = Provider<bool>((_) => true);
+
+/// Until when the coach has snoozed that pop-up, as the API last said; null
+/// when it isn't snoozed.
+final requestsSnoozeProvider = NotifierProvider<RequestsSnooze, DateTime?>(
+  RequestsSnooze.new,
+);
+
+class RequestsSnooze extends Notifier<DateTime?> {
+  @override
+  DateTime? build() {
+    // A new sign-in starts from nothing.
+    ref.watch(sessionControllerProvider);
+    return null;
+  }
+
+  void set(DateTime? until) => state = until;
+}
+
 /// How many chat messages the coach hasn't read, as the API last said (Home
 /// and the Messages tab carry it; reading a chat answers with the new number).
 /// Lives for the whole session so the Messages tab's badge is the same on

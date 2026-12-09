@@ -40,6 +40,9 @@ module Coach
     Entry = Struct.new(:kind, :id, :made_at, :learner, :starts_at, :ends_at, :card, :note, :series, :occurrences, :change,
                        :times, :request, keyword_init: true)
 
+    # How long snoozing hides the alarm-style pop-up (spec, "Notifications").
+    SNOOZE = 30.minutes
+
     # Under a time that can't be picked any more (decided 7 Dec 2026).
     NO_LONGER_FREE = "No longer free".freeze
 

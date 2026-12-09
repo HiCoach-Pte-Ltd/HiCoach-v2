@@ -1,0 +1,175 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/providers.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+import 'schedule_support.dart';
+
+const snoozePath = '/api/v1/coach/requests/snooze';
+const until = '2026-12-12T09:15:00+08:00';
+
+final alarm = find.byKey(const ValueKey('requests-alarm'));
+
+Finder inAlarm(Finder what) => find.descendant(of: alarm, matching: what);
+
+/// The example's requests, cut down to the first [count].
+Map<String, dynamic> waiting(int count, {String? snoozedUntil}) {
+  final body = example('coach_requests');
+  body['requests'] = (body['requests'] as List).take(count).toList();
+  body['snoozed_until'] = snoozedUntil;
+  return body;
+}
+
+/// A signed-in coach with the alarm on. [requests] is asked for the body of
+/// each read of the requests; [post] answers a snooze or an answer. [clock]
+/// is the app's "now".
+TestApp alarmApp({
+  required Map<String, dynamic> Function() requests,
+  ResponseBody Function(RequestOptions)? post,
+  DateTime Function()? clock,
+}) => TestApp(
+  token: 'tok',
+  alarm: true,
+  overrides: [clockProvider.overrideWithValue(clock ?? () => saturdayMorning)],
+  reply: (o) => switch (o.path) {
+    '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+    '/api/v1/coach/home' => jsonReply(200, example('coach_home')),
+    '/api/v1/coach/schedule' => jsonReply(200, example('coach_schedule')),
+    '/api/v1/coach/requests' => jsonReply(200, requests()),
+    _ when o.method == 'POST' && post != null => post(o),
+    _ => errorReply(404, 'not_found'),
+  },
+);
+
+void main() {
+  testPhone('requests waiting cover the app when it opens, with Accept, '
+      'Decline and Snooze', (t) async {
+    final app = alarmApp(requests: () => waiting(4));
+    await app.pump(t);
+    expect(alarm, findsOneWidget);
+    expect(
+      inAlarm(find.text('4 requests are waiting for your answer')),
+      findsOneWidget,
+    );
+    expect(
+      inAlarm(find.text('Accept or decline, or snooze for 30 minutes.')),
+      findsOneWidget,
+    );
+    expect(inAlarm(find.text('James Wu')), findsOneWidget);
+    expect(
+      inAlarm(find.widgetWithText(OutlinedButton, 'Accept')),
+      findsWidgets,
+    );
+    expect(inAlarm(find.text('Snooze for 30 minutes')), findsOneWidget);
+    // A card in the alarm doesn't open its lesson: the alarm would cover it.
+    await t.tap(inAlarm(find.text('James Wu')));
+    await t.pumpAndSettle();
+    expect(
+      app.adapter.requests.where(
+        (r) => r.path.startsWith('/api/v1/coach/lessons/'),
+      ),
+      isEmpty,
+    );
+    expect(alarm, findsOneWidget);
+  });
+
+  testPhone('one request reads "1 request is waiting for your answer"', (
+    t,
+  ) async {
+    await alarmApp(requests: () => waiting(1)).pump(t);
+    expect(
+      inAlarm(find.text('1 request is waiting for your answer')),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('nothing waiting, or a snooze still running: no alarm', (t) async {
+    await alarmApp(requests: () => waiting(0)).pump(t);
+    expect(alarm, findsNothing);
+    await alarmApp(requests: () => waiting(4, snoozedUntil: until)).pump(t);
+    expect(alarm, findsNothing);
+  });
+
+  testPhone('Snooze hides the alarm, and it is back once the 30 minutes are '
+      'over', (t) async {
+    var now = saturdayMorning;
+    String? snoozed;
+    final app = alarmApp(
+      requests: () => waiting(4, snoozedUntil: snoozed),
+      clock: () => now,
+      post: (o) {
+        snoozed = until;
+        return jsonReply(200, {'snoozed_until': until});
+      },
+    );
+    await app.pump(t);
+    await t.tap(find.byKey(const ValueKey('alarm-snooze')));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', snoozePath).length, 1);
+    expect(alarm, findsNothing);
+    // A minute later the app asks again: still snoozed.
+    now = saturdayMorning.add(const Duration(minutes: 1));
+    await t.pump(const Duration(minutes: 1));
+    await t.pumpAndSettle();
+    expect(alarm, findsNothing);
+    // 9:15 am has passed.
+    now = saturdayMorning.add(const Duration(minutes: 31));
+    await t.pump(const Duration(minutes: 1));
+    await t.pumpAndSettle();
+    expect(alarm, findsOneWidget);
+  });
+
+  testPhone('a snooze that fails says so and the alarm stays', (t) async {
+    final app = alarmApp(
+      requests: () => waiting(4),
+      post: (o) => errorReply(503, 'unavailable'),
+    );
+    await app.pump(t);
+    await t.tap(find.byKey(const ValueKey('alarm-snooze')));
+    await t.pumpAndSettle();
+    expect(find.text('test message for unavailable'), findsWidgets);
+    expect(alarm, findsOneWidget);
+  });
+
+  testPhone('answering the last request closes the alarm and says what '
+      'happened', (t) async {
+    var left = 1;
+    final app = alarmApp(
+      requests: () => waiting(left),
+      post: (o) {
+        left = 0;
+        return jsonReply(200, {
+          'requests': <Object>[],
+          'requests_waiting': 0,
+          'declined_names': <String>[],
+        });
+      },
+    );
+    await app.pump(t);
+    await t.tap(inAlarm(find.widgetWithText(OutlinedButton, 'Accept')).first);
+    await t.pumpAndSettle();
+    expect(alarm, findsNothing);
+    expect(find.textContaining('Lesson confirmed.'), findsWidgets);
+    expect(
+      app.adapter.requests.where(
+        (r) => r.method == 'POST' && r.path.endsWith('/accept'),
+      ),
+      hasLength(1),
+    );
+  });
+
+  testPhone('a request that arrives while the app is open brings the alarm '
+      'up within a minute', (t) async {
+    var count = 0;
+    await alarmApp(requests: () => waiting(count)).pump(t);
+    expect(alarm, findsNothing);
+    count = 2;
+    await t.pump(const Duration(minutes: 1));
+    await t.pumpAndSettle();
+    expect(
+      inAlarm(find.text('2 requests are waiting for your answer')),
+      findsOneWidget,
+    );
+  });
+}

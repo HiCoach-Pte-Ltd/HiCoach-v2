@@ -54,10 +54,19 @@ class RequestsView extends StatelessWidget {
 /// Accept and Decline answer the request; the sentence in the snackbar is the
 /// app's own wording of what the API said. [limit]: only the first so many.
 class RequestCardList extends ConsumerStatefulWidget {
-  const RequestCardList({super.key, required this.requests, this.limit});
+  const RequestCardList({
+    super.key,
+    required this.requests,
+    this.limit,
+    this.openLessons = true,
+  });
 
   final List<CoachRequest> requests;
   final int? limit;
+
+  /// Whether tapping a card opens its lesson. Off in the alarm, which covers
+  /// the screen the lesson would open on.
+  final bool openLessons;
 
   @override
   ConsumerState<RequestCardList> createState() => _RequestCardListState();
@@ -104,6 +113,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
             key: ValueKey(requests[i].id),
             request: requests[i],
             sending: _sending,
+            opens: widget.openLessons,
             picked: _picked[requests[i].id],
             onPick: (t) => setState(() => _picked[requests[i].id] = t),
             onAnswer: (accept) => _answer(requests[i], accept: accept),
@@ -121,6 +131,7 @@ class _RequestCard extends StatelessWidget {
     super.key,
     required this.request,
     required this.sending,
+    required this.opens,
     required this.picked,
     required this.onPick,
     required this.onAnswer,
@@ -128,6 +139,9 @@ class _RequestCard extends StatelessWidget {
 
   final CoachRequest request;
   final bool sending;
+
+  /// Whether a tap opens the lesson.
+  final bool opens;
 
   /// The time picked, when the request offers several; null until one is.
   final OfferedTime? picked;
@@ -163,7 +177,7 @@ class _RequestCard extends StatelessWidget {
     // A series request has no lesson yet (its card carries the series id), so
     // only a booking or a reschedule request opens a lesson.
     return HcPressable(
-      onTap: request.kind == CoachRequestKind.series
+      onTap: !opens || request.kind == CoachRequestKind.series
           ? null
           : () => context.push(Routes.lesson(lesson.id)),
       builder: (context, pressed) => Semantics(

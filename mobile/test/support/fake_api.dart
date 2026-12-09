@@ -124,6 +124,7 @@ class TestApp {
     TokenStore? store,
     this.now,
     this.web = false,
+    this.alarm = false,
     this.overrides = const [],
   }) : tokens = store ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
@@ -144,6 +145,10 @@ class TestApp {
   /// Runs the app as the browser build.
   final bool web;
 
+  /// Whether the alarm-style pop-up for waiting requests shows. Off unless a
+  /// test is about it: it would cover the screen under test.
+  final bool alarm;
+
   /// More provider overrides (fake sharing, a contacts picker).
   final List<Override> overrides;
 
@@ -157,6 +162,7 @@ class TestApp {
       // The welcome ball would never let pumpAndSettle settle.
       welcomeMotionProvider.overrideWithValue(false),
       chatLiveProvider.overrideWithValue(live),
+      requestsAlarmProvider.overrideWithValue(alarm),
       ...overrides,
     ],
   );

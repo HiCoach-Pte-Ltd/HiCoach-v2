@@ -187,13 +187,19 @@ Unanswered and short-notice bookings:
 Notifications (Decided): only at critical times.
 
 - Things waiting on someone's answer (booking requests, coach-created lessons waiting for the student, reschedule requests, students' weather reports) follow this schedule:
-  - At once: a push notification. For the coach, the alarm-style pop-up also shows every time they open the app until they answer. Snooze hides it for 30 minutes.
-  - Then a reminder every 4 hours between 8am and 10pm Singapore time, plus reminders 24 hours and 3 hours before the lesson. The 24-hour reminder also goes by email.
+  - At once: a push notification. For the coach, the alarm-style pop-up also shows every time they open the app until they answer. Snooze hides it for 30 minutes. In the phone app the alarm must also appear when the app isn't open, the way the phone's own alarm does (Decided, Joshua, 9 Dec 2026). The web app can't do that: there it shows only while the coach has it open.
+  - Then a reminder every 4 hours between 8am and 10pm Singapore time, plus reminders 24 hours and 3 hours before the lesson. No reminder goes by email (Decided, Joshua, 9 Dec 2026; this replaces "the 24-hour reminder also goes by email").
   - In the last 3 hours before the lesson: a reminder every 30 minutes, ignoring quiet hours.
   - Weather reports, which are made close to the lesson: a reminder every 10 minutes until the coach answers or the lesson ends.
 - Lesson reminder for students: a normal notification a day before the coach's cancellation window closes, saying the lesson is coming up and to cancel in the app if they can't make it. With a 1-day window, it arrives 2 days before the lesson.
-- Daily briefing for coaches: an alarm-style screen listing tomorrow's classes, dismissed with a swipe. Sent at 8pm the evening before (Decided).
-- Channels: push, in-app and email. No WhatsApp at launch, since its business messages cost money for each message.
+- Daily briefing for coaches: an alarm-style screen listing tomorrow's classes, dismissed with a swipe. Sent at 8pm the evening before (Decided). Phone app only: the web app has no daily briefing, because it can't show an alarm (Decided, Joshua, 9 Dec 2026).
+- Channels (Decided, Joshua, 9 Dec 2026; this replaces "push, in-app and email"): push from the phone app, and in-app. Email is used only for password changes: no reminder or notice is emailed, so inboxes aren't filled. The web app sends no push of its own (no browser notifications); coaches are encouraged to download the phone app instead. No WhatsApp at launch, since its business messages cost money for each message.
+- Open, to ask Joshua: students use the website first, with no app installed. With no email and no browser push, a student who hasn't installed the app gets no reminder at all (the lesson reminder, "approve the hold by", "add your card"). The line "The student gets a push notification and email at once, then daily" under the move from v1 still says email.
+- The alarm-style pop-up inside the app (Recommended details, 9 Dec 2026). Built for the coach app in the browser and on the phone while it is open:
+  - It covers the whole app when the coach opens it and anything waits on their answer (a booking request, a weekly request, a student's reschedule request). It lists each one with Accept and Decline, under "3 requests are waiting for your answer".
+  - It goes away only when every request is answered or the coach taps "Snooze for 30 minutes". The snooze is kept on the server, so it holds on every device and after the page is loaded again. Snoozing hides new requests too until the 30 minutes are over.
+  - While the app is open it checks again every minute and whenever the coach comes back to it, so a request that arrives meanwhile brings the pop-up up without any push.
+  - Not built yet: the alarm when the app is closed, the reminder schedule, push, the daily briefing and the settings screen. They need the phone app's builds.
 
 ### Smart scheduling with travel time (Stated policy)
 
@@ -664,7 +670,7 @@ Hosting (Decided, 7 Dec 2026):
 The app:
 
 - No signal (Decided, 7 Dec 2026): the app keeps the last loaded Home and Schedule on the phone. With no connection it shows them read-only, marked "Last updated 8:45 am"; every action still needs a connection. The copy lives on the phone only, so it adds no running cost.
-- Notifications (Decided, 7 Dec 2026): before the notification work is planned, check what iPhone and Android allow (breaking through Focus and silent mode, how often an app may notify). Users get a small notification settings screen; what it lets them change is Open until that check is done.
+- Notifications (Decided, 7 Dec 2026): before the notification work is planned, check what iPhone and Android allow (breaking through Focus and silent mode, how often an app may notify). Users get a small notification settings screen. Decided (Joshua, 9 Dec 2026): it lets a coach turn the daily briefing off; nobody can turn off notices about things waiting on their answer. The check, done 9 Dec 2026: on iPhone an alarm that sounds through silent mode and Focus needs either Apple's approval for "critical alerts" (kept for things like health and security) or, from iOS 26, the phone's alarm feature (AlarmKit), which the coach allows once and which rings at a time the app set beforehand; an ordinary "time-sensitive" notice gets through Focus only if the coach allows it. On Android 14 and later a full-screen alarm is on by default only for calling and alarm apps; any other app must ask the coach to switch it on in the phone's settings. Still to find out on a real iPhone: whether a booking request that arrives out of the blue can ring as an alarm, since the phone's alarm feature rings at a time set beforehand.
 
 ### Coach set-up, 7 Dec 2026
 
@@ -1351,7 +1357,7 @@ Updated 8 Dec 2026. Each item is Joshua's to decide; the slice that builds it ca
 | 4 | What counts as an obligation that stops a coach leaving, besides students' unused credits. Recommended: upcoming confirmed lessons and a wallet balance below zero | Decisions from the plan review |
 | 5 | Who covers students when HiCoach removes a coach whose wallet holds less than the unused credits on "Paid upfront" packages | Decisions from the plan review |
 | 6 | Answered 8 Dec 2026: a student's message with no reply from the coach after 24 hours puts the chat on the list | Chat, 8 Dec 2026 |
-| 7 | What the notification settings screen lets users change | Decisions from the plan review |
+| 7 | Answered 9 Dec 2026: the notification settings screen lets a coach turn the daily briefing off, and nothing waiting on an answer can be turned off. Still open: how a student with no app installed is reminded, now that no reminder is emailed and the website sends no push; and whether an unexpected booking request can ring as an alarm on iPhone | Decisions from the plan review |
 | 8 | Group classes: the first design answers are in (8 Dec 2026, under Group classes); still open are the points marked Recommended there and its "Still open, for later pieces" list | Group classes |
 | 9 | Slice 2's wording list, and the wording added with the 7 Dec answers, best judged on a phone once staging is up (question 6 is answered: "credits") | Slice 2 handover, sections 6.2 and 11.3 |
 | 10 | The look of the Declined status chip | Slice 2 handover, section 6.2 |

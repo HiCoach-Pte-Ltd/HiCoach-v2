@@ -1,0 +1,271 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
+import '../../core/models/json_fields.dart';
+import 'requests_view.dart';
+import 'schedule_controller.dart';
+import 'schedule_models.dart';
+
+/// The alarm-style pop-up for everything waiting on the coach's answer
+/// (docs/requirements.md, "Notifications"): it covers the app whenever the
+/// coach has it open and something waits, and only goes away when they
+/// accept, decline or snooze. Snooze hides it for 30 minutes, on every
+/// device (the server keeps the time).
+///
+/// While the app is open it asks again every minute and whenever the app
+/// comes back to the front, so a request that arrives meanwhile brings the
+/// pop-up up, and a snooze that runs out brings it back.
+class RequestsAlarm extends ConsumerStatefulWidget {
+  const RequestsAlarm({super.key, required this.active, required this.child});
+
+  /// Whether a signed-in screen is showing (not sign-in or start-up).
+  final bool active;
+  final Widget child;
+
+  @override
+  ConsumerState<RequestsAlarm> createState() => _RequestsAlarmState();
+}
+
+class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
+    with WidgetsBindingObserver {
+  Timer? _tick;
+
+  bool get _on {
+    if (!widget.active || !ref.read(requestsAlarmProvider)) return false;
+    final session = ref.read(sessionControllerProvider);
+    return session is SignedIn && session.user.isCoach;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (!ref.read(requestsAlarmProvider)) return;
+    WidgetsBinding.instance.addObserver(this);
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) => _again());
+  }
+
+  /// Reads the requests again, and looks at the clock again for a snooze
+  /// that has run out.
+  void _again() {
+    if (!mounted || !_on) return;
+    ref.invalidate(requestsProvider);
+    setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _again();
+  }
+
+  @override
+  void dispose() {
+    if (_tick != null) WidgetsBinding.instance.removeObserver(this);
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionControllerProvider);
+    final on =
+        ref.watch(requestsAlarmProvider) &&
+        widget.active &&
+        session is SignedIn &&
+        session.user.isCoach;
+    var show = false;
+    if (on) {
+      final requests = ref.watch(requestsProvider).value ?? const [];
+      final snoozed = ref.watch(requestsSnoozeProvider);
+      final now = ref.watch(clockProvider)();
+      show = requests.isNotEmpty && (snoozed == null || !now.isBefore(snoozed));
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Under the alarm the app can't be tapped, tabbed to or read out.
+        ExcludeFocus(
+          excluding: show,
+          child: ExcludeSemantics(excluding: show, child: widget.child),
+        ),
+        if (show) const _AlarmOverlay(),
+      ],
+    );
+  }
+}
+
+/// The alarm in an overlay of its own: the app's own is below this widget,
+/// inside the navigator.
+class _AlarmOverlay extends StatefulWidget {
+  const _AlarmOverlay();
+
+  @override
+  State<_AlarmOverlay> createState() => _AlarmOverlayState();
+}
+
+class _AlarmOverlayState extends State<_AlarmOverlay> {
+  final _entry = OverlayEntry(builder: (_) => const _AlarmPanel());
+
+  @override
+  void dispose() {
+    _entry
+      ..remove()
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Overlay(initialEntries: [_entry]);
+}
+
+class _AlarmPanel extends ConsumerStatefulWidget {
+  const _AlarmPanel();
+
+  @override
+  ConsumerState<_AlarmPanel> createState() => _AlarmPanelState();
+}
+
+class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
+  /// The snooze is on its way: the button is off until it lands.
+  bool _snoozing = false;
+
+  Future<void> _snooze(BuildContext context) async {
+    if (_snoozing) return;
+    setState(() => _snoozing = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .post('/api/v1/coach/requests/snooze');
+      if (!mounted) return;
+      ref
+          .read(requestsSnoozeProvider.notifier)
+          .set(jsonOptInstant(json, 'snoozed_until'));
+    } on ApiError catch (e) {
+      if (e.status != 401) _failed(messenger, e.message);
+    } on FormatException {
+      _failed(
+        messenger,
+        'The server sent something the app does not understand.',
+      );
+    }
+    if (mounted) setState(() => _snoozing = false);
+  }
+
+  void _failed(ScaffoldMessengerState messenger, String message) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final List<CoachRequest> requests =
+        ref.watch(requestsProvider).value ?? const [];
+    final title = requests.length == 1
+        ? '1 request is waiting for your answer'
+        : '${requests.length} requests are waiting for your answer';
+    // A scaffold of its own under the app's messenger: "Lesson confirmed."
+    // shows on top of the alarm, and stays on the screen under it when the
+    // last answer closes the alarm.
+    return Scaffold(
+      backgroundColor: c.ink.withValues(alpha: 0.6),
+      body: Builder(
+        builder: (context) => SafeArea(
+          minimum: const EdgeInsets.all(HiCoachShape.space16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Semantics(
+                scopesRoute: true,
+                namesRoute: true,
+                explicitChildNodes: true,
+                label: 'Requests waiting for your answer',
+                child: Material(
+                  key: const ValueKey('requests-alarm'),
+                  color: c.paper,
+                  borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.all(HiCoachShape.space20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: c.amberSoft,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.notifications_active_outlined,
+                                color: c.amberDeep,
+                              ),
+                            ),
+                            const SizedBox(width: HiCoachShape.space12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Semantics(
+                                    header: true,
+                                    child: Text(
+                                      title,
+                                      style: HiCoachText.title2.copyWith(
+                                        color: c.ink,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: HiCoachShape.space4),
+                                  Text(
+                                    'Accept or decline, or snooze for 30 '
+                                    'minutes.',
+                                    style: HiCoachText.label.copyWith(
+                                      color: c.grey,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: HiCoachShape.space16),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            child: RequestCardList(
+                              requests: requests,
+                              openLessons: false,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: HiCoachShape.space16),
+                        OutlinedButton.icon(
+                          key: const ValueKey('alarm-snooze'),
+                          onPressed: _snoozing ? null : () => _snooze(context),
+                          icon: const Icon(Icons.snooze, size: 18),
+                          label: const Text('Snooze for 30 minutes'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
