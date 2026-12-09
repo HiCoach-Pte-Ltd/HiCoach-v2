@@ -51,7 +51,7 @@ module Web
 
     private
 
-    # A holiday the login set for itself or a child; anyone else's, and one a coach set, is "not found".
+    # A holiday of the login's or a child's, also one a coach set; anyone else's is "not found".
     def find_holiday
       @holiday = ::StudentHolidays.find(current_user, params[:id])
       not_found unless @holiday

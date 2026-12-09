@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -35,7 +36,7 @@ class OpenInMapsLink extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: HiCoachShape.space8,
             children: [
-              Icon(Icons.map_outlined, size: 18, color: c.emerald700),
+              Icon(Symbols.map_rounded, size: 18, color: c.emerald700),
               Text(
                 'Open in Google Maps',
                 style: HiCoachText.bodyStrong.copyWith(

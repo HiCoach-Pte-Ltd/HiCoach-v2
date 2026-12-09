@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -40,7 +41,7 @@ class NewLessonButton extends StatelessWidget {
       extendedPadding: const EdgeInsets.symmetric(
         horizontal: HiCoachShape.space20,
       ),
-      icon: const Icon(Icons.add, size: 20),
+      icon: const Icon(Symbols.add_rounded, size: 20),
       label: const Text('New lesson', style: HiCoachText.bodyStrong),
     );
   }

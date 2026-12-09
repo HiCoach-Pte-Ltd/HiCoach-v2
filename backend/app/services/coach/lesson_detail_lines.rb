@@ -22,6 +22,9 @@ module Coach
     # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
     # - charging:    the same after the lesson: "1 h of credit used, S$40 held on Ravi's card"
     # - unpaid:      "S$80 not paid yet", "1 h of credit used, S$40 not paid yet"
+    # and two for an unpaid lesson staff marked as paid outside the app:
+    # - paid_to_hicoach: "S$80 paid to HiCoach"
+    # - paid_to_you:     "S$80 paid to you directly"
     def self.payment(payment, state:, card_cents: nil)
       payer = payment.payer_first_name
       credits = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
@@ -33,6 +36,8 @@ module Coach
       when :held then paid_line(credits, card, payer, credit_verb: "reserved", card_part: "#{card} held on #{payer}'s card")
       when :charging then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} held on #{payer}'s card")
       when :unpaid then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} not paid yet")
+      when :paid_to_hicoach then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} paid to HiCoach")
+      when :paid_to_you then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} paid to you directly")
       when :charged then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} charged to #{payer}'s card")
       when :not_charged
         if credits && card then "#{credits} back in #{payer}'s package, nothing charged to the card"
@@ -78,6 +83,7 @@ module Coach
         "#{payer}'s card was declined when the lesson ended. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_approval
         "#{payer}'s bank wanted #{payer} to approve the payment. #{payer} can't book again until it's paid, and you're paid once the money arrives."
+      when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
       when :hold_failed then "The lesson was cancelled because #{payer}'s card couldn't be held."
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
       when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."

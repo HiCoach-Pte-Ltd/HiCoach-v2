@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -186,7 +187,7 @@ class _DayRow extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, size: 20, color: c.grey),
+              Icon(Symbols.chevron_right_rounded, size: 20, color: c.grey),
             ],
           ),
         ),
@@ -313,7 +314,7 @@ class _DaySheetState extends State<_DaySheet> {
                     IconButton(
                       tooltip: 'Remove these hours',
                       onPressed: () => setState(() => _blocks.remove(b)),
-                      icon: Icon(Icons.close, color: c.grey),
+                      icon: Icon(Symbols.close_rounded, color: c.grey),
                     ),
                   ],
                 ),
@@ -325,7 +326,7 @@ class _DaySheetState extends State<_DaySheet> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _blocks.length >= 6 ? null : _add,
-                    icon: const Icon(Icons.add, size: 18),
+                    icon: const Icon(Symbols.add_rounded, size: 18),
                     label: const Text('Add hours'),
                   ),
                 ),
@@ -437,7 +438,8 @@ class _DayPick extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (picked) Icon(Icons.check, size: 16, color: c.emerald800),
+              if (picked)
+                Icon(Symbols.check_rounded, size: 16, color: c.emerald800),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(

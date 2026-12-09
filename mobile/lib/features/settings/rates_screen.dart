@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -64,7 +65,7 @@ class _RatesScreenState extends ConsumerState<RatesScreen> {
               for (final s in value.sports)
                 HcListRow(
                   key: ValueKey('rate-${s.id}'),
-                  icon: Icons.sell_outlined,
+                  icon: Symbols.sell_rounded,
                   title: s.name,
                   sub: s.rateLabel ?? 'Rate not set yet',
                   onTap: s.hourlyRateCents == null
@@ -300,7 +301,7 @@ class SettingsPage extends StatelessWidget {
                   onPressed: () => context.canPop()
                       ? context.pop()
                       : context.go(Routes.settings),
-                  icon: Icon(Icons.chevron_left, color: c.ink),
+                  icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
                 ),
               ),
             ),

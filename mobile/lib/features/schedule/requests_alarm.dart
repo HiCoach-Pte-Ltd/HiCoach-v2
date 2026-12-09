@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -257,7 +258,7 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
-                            Icons.notifications_active_outlined,
+                            Symbols.notifications_active_rounded,
                             color: c.amberDeep,
                           ),
                         ),
@@ -290,7 +291,7 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
                           key: const ValueKey('alarm-close'),
                           onPressed: _close,
                           tooltip: 'Close for now',
-                          icon: Icon(Icons.close, color: c.grey),
+                          icon: Icon(Symbols.close_rounded, color: c.grey),
                         ),
                       ],
                     ),
@@ -307,7 +308,7 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
                     OutlinedButton.icon(
                       key: const ValueKey('alarm-snooze'),
                       onPressed: _snoozing ? null : () => _snooze(context),
-                      icon: const Icon(Icons.snooze, size: 18),
+                      icon: const Icon(Symbols.snooze_rounded, size: 18),
                       label: const Text('Snooze for 30 minutes'),
                     ),
                   ],

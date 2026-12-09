@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -19,11 +20,11 @@ const settingsNotUnderstood =
 
 /// The lesson rules picked from a list of choices.
 enum RuleKind {
-  cancellation('Cancellation window', Icons.event_busy_outlined),
-  minimumNotice('Minimum booking notice', Icons.hourglass_empty),
-  travel('Travel time between lessons', Icons.directions_walk),
-  weatherStep('Weather step', Icons.cloud_outlined),
-  rescheduleTimes('Reschedule requests', Icons.swap_horiz);
+  cancellation('Cancellation window', Symbols.event_busy_rounded),
+  minimumNotice('Minimum booking notice', Symbols.hourglass_empty_rounded),
+  travel('Travel time between lessons', Symbols.directions_walk_rounded),
+  weatherStep('Weather step', Symbols.cloud_rounded),
+  rescheduleTimes('Reschedule requests', Symbols.swap_horiz_rounded);
 
   const RuleKind(this.title, this.icon);
 
@@ -377,7 +378,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
                   IconButton(
                     tooltip: 'Remove this distance',
                     onPressed: _sending ? null : () => _remove(i),
-                    icon: Icon(Icons.close, color: c.grey),
+                    icon: Icon(Symbols.close_rounded, color: c.grey),
                   ),
                 ],
               ),
@@ -388,7 +389,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
                   onPressed: _sending
                       ? null
                       : () => setState(() => _tiers.add(_TierBoxes())),
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const Icon(Symbols.add_rounded, size: 18),
                   label: const Text('Add a distance'),
                 ),
               ),

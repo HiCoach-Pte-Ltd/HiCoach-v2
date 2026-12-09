@@ -11,16 +11,24 @@ module StudentHolidays
   # and no penalty point for the coach. Bookings in the dates that wait for the coach are taken
   # back, and places in group classes in the dates are given up. Each coach is told once
   # (student_holiday_set), and so is a parent who pays for a lesson another parent's holiday cancels.
+  #
+  # A coach sets a holiday for one student (coach:, spec "A coach's holiday for one student", Joshua,
+  # 9 Dec 2026) by the same rules, for what is with that coach only. With waive: true each lesson
+  # cancelled inside the coach's window is waived as the Waive button does (charged, and the whole
+  # lesson back as credit). The student's login, or every parent of a child, is told
+  # (student_holiday_set, with waived), and so is a parent who pays and is neither.
   class Set
     # The plan that was applied, for what the page says afterwards.
     attr_reader :plan
 
-    def initialize(user, learners:, starts_on:, ends_on:, now:)
+    def initialize(user, learners:, starts_on:, ends_on:, now:, coach: nil, waive: false)
       @user = user
       @learners = learners
       @starts_on = starts_on
       @ends_on = ends_on
       @now = now
+      @coach = coach
+      @waive = coach.present? && waive
     end
 
     # The holidays set, one for each learner.
@@ -35,17 +43,21 @@ module StudentHolidays
         coaches = @plan.coaches
         @plan.resumes
         holidays = @learners.to_h { [ _1.id, new_holiday(_1) ] }
-        Set.apply(@plan, holidays, by: @user, now: @now)
-        coaches.each { |coach| tell(coach.user, coach: coach) }
-        Set.other_payers(@plan, @user).each { |payer| tell(payer, payer: payer) }
+        Set.apply(@plan, holidays, by: @user, now: @now, waive: @waive)
+        if @coach
+          Set.told_by_coach(@plan).each { tell(_1, coach: @coach) }
+        else
+          coaches.each { |coach| tell(coach.user, coach: coach) }
+          Set.other_payers(@plan, @user).each { |payer| tell(payer, payer: payer) }
+        end
         holidays.values
       end
     end
 
     # Does what a plan (read before anything changes) plans. holidays: the StudentHoliday of each
     # learner, by learner id. Tells no one: the caller does. Change uses it for the days a change of
-    # dates adds. Run it with the plan's coaches locked.
-    def self.apply(plan, holidays, by:, now:)
+    # dates adds. Run it with the plan's coaches locked. waive: waive each charged cancellation.
+    def self.apply(plan, holidays, by:, now:, waive: false)
       plan.items.each do |item|
         holiday = holidays.fetch(item.learner.id)
         # A week of a weekly lesson goes through SkipWeek, which cancels its lesson; a lesson with
@@ -59,6 +71,24 @@ module StudentHolidays
       end
       plan.bookings.each { ::Requests::TakeBack.new(by, _1, now: now).call }
       plan.places.each { _1.update!(status: "cancelled", cancelled_at: now) }
+      waive_all(plan, by: by, now: now) if waive
+    end
+
+    # Gives the whole lesson back as credit on each charged cancellation, as Waivers::Set does with
+    # its largest step; the holiday's own notification says so, so nothing else is sent.
+    def self.waive_all(plan, by:, now:)
+      plan.items.select { _1.lesson && _1.decision.charged }.each do |item|
+        cancellation = Cancellation.find_by(lesson_id: item.lesson.id)
+        next unless cancellation&.waivable?(now: now)
+
+        cancellation.update!(waived_minutes: cancellation.waiver_steps.max, waived_at: now, waived_by: by)
+      end
+    end
+
+    # Who hears about a coach's holiday for a student: the student's login or every parent of a
+    # child, and a parent who pays for something it cancels and is neither.
+    def self.told_by_coach(plan)
+      (plan.learners.flat_map { StudentHolidays.told(_1) } + plan.items.map(&:payer) + plan.places.map(&:payer)).compact.uniq
     end
 
     # The parents who pay for something the plan cancels, when another parent set it.
@@ -87,20 +117,21 @@ module StudentHolidays
 
     private
 
-    def build_plan = Plan.new(@user, learners: @learners, starts_on: @starts_on, ends_on: @ends_on, now: @now)
+    def build_plan = Plan.new(@user, learners: @learners, starts_on: @starts_on, ends_on: @ends_on, now: @now, coach: @coach)
 
     # Set at the moment its changes are made: a class place it gives up is never earlier than the
     # holiday (Change knows the places a holiday gave up by that).
     def new_holiday(learner)
-      StudentHoliday.create!(learner: learner, starts_on: @starts_on, ends_on: @ends_on, set_by: @user, created_at: @now)
+      StudentHoliday.create!(learner: learner, starts_on: @starts_on, ends_on: @ends_on, set_by: @user, coach_profile: @coach, created_at: @now)
     end
 
     # One notification for each coach, with what the holiday changes with them; and one for a
-    # parent who pays, with what it changes of theirs.
+    # parent who pays, with what it changes of theirs. For a coach's holiday, everything it changes,
+    # and whether the late charges were waived.
     def tell(user, coach: nil, payer: nil)
-      Notify.record(user: user, kind: "student_holiday_set",
-                    data: { starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601, set_by_name: @user.name }
-                            .merge(Set.changes(@plan, coach: coach, payer: payer)))
+      data = { starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601, set_by_name: @user.name }
+      data[:waived] = @waive if @coach
+      Notify.record(user: user, kind: "student_holiday_set", data: data.merge(Set.changes(@plan, coach: coach, payer: payer)))
     end
   end
 end

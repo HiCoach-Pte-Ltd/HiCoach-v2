@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -45,8 +46,6 @@ class RainCredit extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.info_outline, size: 14, color: c.grey),
-                const SizedBox(width: 6),
                 Flexible(
                   child: Text(
                     label,
@@ -190,7 +189,11 @@ class _CreditLink extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.open_in_new, size: 16, color: c.emerald700),
+                Icon(
+                  Symbols.open_in_new_rounded,
+                  size: 16,
+                  color: c.emerald700,
+                ),
                 const SizedBox(width: HiCoachShape.space8),
                 Flexible(
                   child: Text(

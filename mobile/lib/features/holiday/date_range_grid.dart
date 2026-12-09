@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -80,7 +81,7 @@ class DateRangeGrid extends StatelessWidget {
                 tooltip: 'Previous month',
                 onPressed: _canGoBack ? () => onMonth(-1) : null,
                 icon: Icon(
-                  Icons.chevron_left,
+                  Symbols.chevron_left_rounded,
                   color: _canGoBack ? c.ink : c.grey2,
                 ),
               ),
@@ -94,7 +95,7 @@ class DateRangeGrid extends StatelessWidget {
               IconButton(
                 tooltip: 'Next month',
                 onPressed: () => onMonth(1),
-                icon: Icon(Icons.chevron_right, color: c.ink),
+                icon: Icon(Symbols.chevron_right_rounded, color: c.ink),
               ),
             ],
           ),
