@@ -109,6 +109,8 @@ module Requests
       refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
       # Before the coach's lock: reading the place can mean asking Google.
       @pick = pick!
+      # So is reading the coach's Google Calendar again: a time they made busy a minute ago is refused.
+      GoogleCalendar::BusyNow.read(@coach.user, now: @now)
 
       made = CoachLock.with(@coach) do
         runs = runs!
