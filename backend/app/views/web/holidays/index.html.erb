@@ -12,6 +12,9 @@
       <p class="web-notice" role="status"><%= flash[:notice] %></p>
     <% end %>
 
+    <% if flash[:holiday_error] %>
+      <p class="web-error" role="alert"><%= flash[:holiday_error] %></p>
+    <% end %>
     <% if @page.rows.empty? %>
       <p class="web-hint"><%= @page.none_line %></p>
     <% end %>
@@ -20,6 +23,23 @@
         <p class="web-child-name"><%= row.dates %> <span class="web-child-age"><%= row.who %></span></p>
         <% if row.set_by_line %>
           <p class="web-hint"><%= row.set_by_line %></p>
+        <% end %>
+        <% if row.change_path %>
+          <details class="web-holiday-change">
+            <summary><%= @page.change_label %></summary>
+            <%= form_with url: row.change_path, method: :get, class: "web-form" do %>
+              <label class="web-field">
+                <span class="web-label">First day away</span>
+                <input type="date" name="starts_on" required value="<%= row.starts_on %>" <%= "readonly" if row.first_day_stays %>>
+              </label>
+              <label class="web-field">
+                <span class="web-label">Last day away</span>
+                <input type="date" name="ends_on" min="<%= @page.today %>" required value="<%= row.ends_on %>">
+              </label>
+              <button type="submit" class="web-button web-button-secondary">See what it changes</button>
+            <% end %>
+          </details>
+          <a class="web-danger-link" href="<%= row.remove_path %>"><%= @page.remove_label %></a>
         <% end %>
       </div>
     <% end %>

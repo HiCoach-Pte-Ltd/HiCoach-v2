@@ -197,6 +197,10 @@ Rails.application.routes.draw do
     get "auth/apple", to: "sessions#apple_return"
     delete "auth", to: "sessions#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
+    # The link at the foot of a reminder email: stop the reminders, or turn them back on.
+    get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
+    post "emails/stop/:token", to: "emails#stop"
+    post "emails/stop/:token/undo", to: "emails#start"
     # "Your children" (spec, "Parents and children", 9 Dec 2026).
     get "account/children", to: "children#index", as: :children_page
     post "account/children", to: "children#create"
@@ -209,6 +213,10 @@ Rails.application.routes.draw do
     get "account/holidays", to: "holidays#index", as: :holidays_page
     get "account/holidays/review", to: "holidays#review"
     post "account/holidays", to: "holidays#create"
+    get "account/holidays/:id/remove", to: "holidays#remove_review"
+    post "account/holidays/:id/remove", to: "holidays#remove"
+    get "account/holidays/:id/change", to: "holidays#change_review"
+    post "account/holidays/:id/change", to: "holidays#change"
     get "parent/:code", to: "parent_links#show"
     post "parent/:code/join", to: "parent_links#join"
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").

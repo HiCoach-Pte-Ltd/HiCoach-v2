@@ -73,9 +73,16 @@ publishes, and fails if the Cloud Run API is off or the service doesn't exist, s
 ```json
 "rewrites": [
   { "source": "/explore", "run": { "serviceId": "hicoach-backend", "region": "asia-southeast1" } },
-  { "source": "/explore/**", "run": { "serviceId": "hicoach-backend", "region": "asia-southeast1" } }
+  { "source": "/explore/**", "run": { "serviceId": "hicoach-backend", "region": "asia-southeast1" } },
+  { "source": "/home", "run": { "serviceId": "hicoach-backend", "region": "asia-southeast1" } },
+  { "source": "/home/**", "run": { "serviceId": "hicoach-backend", "region": "asia-southeast1" } }
 ]
 ```
+
+The header's "Sign in" menu sends students and parents to `/home` (signed out, it shows the sign-in buttons) and
+coaches to coach.hicoach.app. Until `/home` is routed, the student link shows the site's 404 page. The sign-in
+buttons on `/home` post to `/auth/...`, and the student pages use other addresses too (`/l/`, `/p/`, `/g/`,
+`/chat/`, `/account/`): each needs its rewrite as well; `backend/config/routes.rb` lists them under `module: :web`.
 
 Firebase Hosting then passes only one cookie, named `__session`, through to Cloud Run, and gives up on a
 request after 60 seconds.

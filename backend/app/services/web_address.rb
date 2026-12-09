@@ -12,6 +12,11 @@ module WebAddress
     "#{base}/#{path}"
   end
 
+  # A page of the website itself (terms, privacy, support): always hicoach.app, also from the test backend.
+  def self.site(page)
+    "#{DEFAULT}/#{page}"
+  end
+
   # "hicoach.app/l/K7QM4-XP2RD": an address as shown in messages, without https://.
   def self.shown(url)
     url.delete_prefix("https://").delete_prefix("http://")

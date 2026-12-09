@@ -24,6 +24,10 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 .web-main { flex: 1; width: 100%; max-width: 520px; margin: 0 auto; padding: var(--space-6) var(--gutter) var(--space-10); }
 .web-foot { padding: var(--space-6) var(--gutter); text-align: center; font-size: 12px; color: var(--grey); }
 .web-foot p { margin: 0; }
+.web-foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-2); margin-bottom: var(--space-1); }
+.web-foot-links a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-size: 14px; font-weight: 600;
+}
 
 .web-card {
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
@@ -67,10 +71,13 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 .web-field { display: flex; flex-direction: column; gap: var(--space-1); }
 .web-label { font-size: 14px; font-weight: 500; }
 .web-field input {
-  min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md);
+  min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: var(--radius-md);
   background: var(--paper); font: 400 16px var(--font-body); color: var(--ink);
 }
 .web-field input:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
+/* Boxes to type or pick in have a Grey edge (5.31:1 on Paper; Line is 1.21:1), and example text is Grey
+   (docs/brand.md, "Design rules", 9 Dec 2026). */
+.web-field input::placeholder, .web-field textarea::placeholder { color: var(--grey); opacity: 1; }
 .web-check { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; cursor: pointer; }
 .web-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--emerald-700); flex: none; }
 p.web-label { margin: 0; }
@@ -87,6 +94,8 @@ p.web-label { margin: 0; }
 }
 .web-form .web-button { margin-top: 0; }
 .web-button:active { background: var(--emerald-600); }
+/* Switched off while it works (the card and payment forms): it says what it is opening. */
+.web-button:disabled { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); cursor: not-allowed; }
 .web-button-secondary { background: var(--paper-2); border: 1px solid var(--line); }
 .web-button-secondary:active { background: var(--line); }
 
@@ -137,7 +146,7 @@ p.web-label { margin: 0; }
 .web-chat-box { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .web-chat-write { display: flex; flex-direction: column; gap: var(--space-1); }
 .web-chat textarea {
-  width: 100%; min-height: 72px; padding: var(--space-3) var(--space-4); border: 1px solid var(--line);
+  width: 100%; min-height: 72px; padding: var(--space-3) var(--space-4); border: 1px solid var(--grey);
   border-radius: var(--radius-md); background: var(--paper); font: 400 16px/24px var(--font-body); color: var(--ink); resize: vertical;
 }
 .web-chat textarea:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
@@ -182,10 +191,20 @@ p.web-label { margin: 0; }
 
 /* The student's home (hicoach.app/home): the next lesson, lists of lessons, the coach cards. */
 .web-card + .web-card { margin-top: var(--space-4); }
-.web-home-link { font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: none; margin-right: var(--space-3); }
+.web-home-link {
+  display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--ink);
+  text-decoration: none; margin-right: var(--space-3);
+}
 .web-back { margin: 0 0 var(--space-3); font-size: 14px; }
 .web-back a { color: var(--grey); text-decoration: none; }
 .web-back a::before { content: "\2039\00a0"; }
+/* Small text links ("Your lessons", "Not now", "Change") are tapped on a 44px area around the words,
+   so the words stay where they are (docs/brand.md, tapTarget). */
+.web-back a, .web-card-back a, .web-pay-card a { position: relative; }
+.web-back a::after, .web-card-back a::after, .web-pay-card a::after {
+  content: ""; position: absolute; top: 50%; left: calc(-1 * var(--space-2)); right: calc(-1 * var(--space-2));
+  height: 44px; transform: translateY(-50%);
+}
 .web-next, .web-item { display: flex; flex-direction: column; gap: var(--space-1); color: var(--ink); text-decoration: none; }
 .web-next-when { font: 700 26px/32px var(--font-display); letter-spacing: -0.01em; }
 .web-next-title { font-weight: 600; }
@@ -211,7 +230,7 @@ p.web-label { margin: 0; }
 .web-cancel-cost { font-size: 14px; color: var(--grey); }
 .web-cancel-cost-charged { color: var(--danger); }
 .web-field textarea {
-  width: 100%; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md);
+  width: 100%; padding: var(--space-3); border: 1px solid var(--grey); border-radius: var(--radius-md);
   font: inherit; background: var(--paper); resize: vertical;
 }
 .web-field textarea:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
@@ -236,7 +255,7 @@ p.web-label { margin: 0; }
 .web-slots { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .web-slot {
   display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3);
-  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper); font-size: 14px; cursor: pointer;
+  border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper); font-size: 14px; cursor: pointer;
 }
 .web-slot:has(input:checked) { border-color: var(--emerald-700); background: var(--emerald-50); }
 .web-slot input { accent-color: var(--emerald-700); }
@@ -245,7 +264,7 @@ p.web-label { margin: 0; }
 .web-choice .web-hint { margin: var(--space-1) 0 0; }
 .web-choice .web-button { display: flex; }
 .web-field select {
-  min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md);
+  min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--grey); border-radius: var(--radius-md);
   font: inherit; background: var(--paper);
 }
 .web-slots-noted { flex-direction: column; }
@@ -258,13 +277,17 @@ p.web-label { margin: 0; }
   font-weight: 600;
 }
 
-.web-slot-shown { cursor: default; }
+/* Before sign-in the times are words, not boxes: they can't be picked yet, so they don't look as if they can. */
+.web-slot-shown { min-height: 0; padding: 0; border: 0; background: none; font-weight: 500; cursor: default; }
+.web-slots:has(.web-slot-shown) { gap: var(--space-1) var(--space-4); }
 
 .web-field .web-hint { margin: 0; }
 
 /* "Your children": each child with their own small form. */
 .web-child { padding: var(--space-4) 0; border-top: 1px solid var(--line); }
 .web-child-name { margin: 0 0 var(--space-2); font-weight: 600; }
+.web-holiday-change summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
+.web-holiday-change .web-form { margin: var(--space-2) 0 var(--space-3); }
 .web-child-age { margin-left: var(--space-2); font-weight: 400; font-size: 14px; color: var(--grey); }
 .web-child-parents { margin: var(--space-3) 0 0; font-size: 14px; }
 .web-child-link { margin: var(--space-1) 0 var(--space-2); font-weight: 600; overflow-wrap: anywhere; }

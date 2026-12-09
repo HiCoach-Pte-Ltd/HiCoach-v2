@@ -79,6 +79,9 @@ env:
   # "Airwallex's messages"). "1" once it is stored in Secret Manager; until then the address
   # Airwallex would send to isn't there.
   AIRWALLEX_WEBHOOK: ${{ vars.STAGING_AIRWALLEX_WEBHOOK }}
+  # Amazon SES's mail server and login (docs/deploy/staging.md, "Email"). "1" once the three values
+  # are stored in Secret Manager; until then the test backend sends no email.
+  EMAIL: ${{ vars.STAGING_EMAIL }}
 
 jobs:
   backend:
@@ -128,6 +131,9 @@ jobs:
           fi
           if [ "$AIRWALLEX_WEBHOOK" = "1" ]; then
             MORE_SECRETS="$MORE_SECRETS,AIRWALLEX_WEBHOOK_SECRET=staging-airwallex-webhook-secret:latest"
+          fi
+          if [ "$EMAIL" = "1" ]; then
+            MORE_SECRETS="$MORE_SECRETS,SMTP_ADDRESS=staging-smtp-address:latest,SMTP_USERNAME=staging-smtp-username:latest,SMTP_PASSWORD=staging-smtp-password:latest"
           fi
           gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
             --image "$IMAGE:$GITHUB_SHA" --args=./bin/rails,server \

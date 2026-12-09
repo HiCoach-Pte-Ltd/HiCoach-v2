@@ -82,7 +82,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_response :ok
         [ "Approve your payment", "Daniel Reyes", "Tue 15 Dec, 10:00 am", "S$80", "held on your card, not taken",
           "Approve it by", "Approve with your bank", "Only cards issued in Singapore are taken.",
-          "This test site only takes test" ].each do |text|
+          "This test site only takes test", %(data-busy="Opening the payment form") ].each do |text|
           assert_includes response.body, text
         end
 
