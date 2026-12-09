@@ -14,7 +14,7 @@ module Weather
   #
   # Said no: nothing changes; the lesson is charged in full at its end, and the student can disagree.
   #
-  # The student, or both parents of a child (Family.told), are told: weather_report_accepted or
+  # The student, or both parents of a child (StudentHolidays.told), are told: weather_report_accepted or
   # weather_report_declined.
   #
   # Refused (Requests::Refused): not_waiting (no report waits on the lesson: none was made, or it was
@@ -78,7 +78,7 @@ module Weather
       report.update!(status: status, answered_at: @now, answered_by: @by)
       kind = status == "accepted" ? "weather_report_accepted" : "weather_report_declined"
       data = { stopped_at: report.stopped_at&.in_time_zone&.iso8601, answered: !@by.nil? }
-      Family.told(@lesson.learner).each { Notify.record(user: _1, kind: kind, lesson: @lesson, data: data) }
+      StudentHolidays.told(@lesson.learner).each { Notify.record(user: _1, kind: kind, lesson: @lesson, data: data) }
     end
   end
 end
