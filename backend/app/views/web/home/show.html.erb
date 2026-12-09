@@ -54,11 +54,7 @@
       <% @home.coaches.each do |coach| %>
         <div class="web-coach-card">
           <div class="web-coach">
-            <% if coach.photo_url.present? %>
-              <img class="web-avatar" src="<%= coach.photo_url %>" alt="" referrerpolicy="no-referrer">
-            <% else %>
-              <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= coach.name.first %></span>
-            <% end %>
+            <%= render "web/shared/avatar", photo: coach.photo_url, name: coach.name %>
             <div>
               <span class="web-coach-name"><%= coach.name %></span>
               <% coach.credit_lines.each do |line| %>
