@@ -197,6 +197,10 @@ Rails.application.routes.draw do
     get "auth/apple", to: "sessions#apple_return"
     delete "auth", to: "sessions#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
+    # The link at the foot of a reminder email: stop the reminders, or turn them back on.
+    get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
+    post "emails/stop/:token", to: "emails#stop"
+    post "emails/stop/:token/undo", to: "emails#start"
     # "Your children" (spec, "Parents and children", 9 Dec 2026).
     get "account/children", to: "children#index", as: :children_page
     post "account/children", to: "children#create"

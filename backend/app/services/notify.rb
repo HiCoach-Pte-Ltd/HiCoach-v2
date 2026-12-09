@@ -1,7 +1,10 @@
-# Records a notification for a person. Delivery (push, email) is a later slice; until then every
-# notification is in-app and unsent.
+# Records a notification for a person. Push is a later slice; until then every notification is
+# in-app, and the few a student loses a lesson without are also emailed (Emails::Urgent).
 module Notify
   def self.record(user:, kind:, lesson: nil, series: nil, holiday: nil, data: {})
-    Notification.create!(user: user, kind: kind, lesson: lesson, recurring_series: series, coach_holiday: holiday, data: data)
+    notification = Notification.create!(user: user, kind: kind, lesson: lesson, recurring_series: series, coach_holiday: holiday,
+                                        data: data)
+    Emails::Urgent.send_for(notification)
+    notification
   end
 end

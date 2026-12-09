@@ -369,6 +369,61 @@ To try it: in the sandbox's webhook page, send a test event to the subscription.
 test event with a different key, so the test backend answers it with 400; that still shows the
 address is reached. A real hold on a lesson, made through a lesson link, is the full test.
 
+### 10. Email (for the reminder emails students get)
+
+Until this is done, the test site sends no email at all. HiCoach emails a student only when a lesson
+needs them (their bank wants to approve a payment, a payment couldn't be held, a lesson isn't paid
+for), and each email ends with "I no longer want to receive reminders".
+
+The mail is sent by Amazon SES, Amazon's service for sending email. Set it up once:
+
+1. Sign in to the AWS console and open **Amazon SES**. Choose the region **Asia Pacific
+   (Singapore)** at the top right.
+2. **Verified identities → Create identity → Domain**, and type `hicoach.app`. SES shows three
+   records (it calls them CNAME records). Add them where the domain's records are kept, the same
+   place as the record for coach.hicoach.app. SES marks the domain "Verified" when it sees them,
+   usually within an hour.
+3. **Account dashboard → Request production access.** Until Amazon agrees (about a day), SES only
+   sends to addresses you have verified yourself, which is enough to try it with your own address.
+   Say the mail is "transactional": reminders about a customer's own booking, each with a link to
+   stop them.
+4. **SMTP settings → Create SMTP credentials.** It shows a user name and a password once. Don't
+   paste either into a chat, an email or the repository.
+
+Store them in Google Cloud. Open Cloud Shell as in step 1, paste this block and press Enter. It asks
+for the two values, which don't show while you paste them:
+
+```sh
+PROJECT=hicoach-app
+RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+unset SMTP_USER SMTP_PASS
+read -r -s -p "Paste the SMTP user name and press Enter: " SMTP_USER; echo
+read -r -s -p "Paste the SMTP password and press Enter: " SMTP_PASS; echo
+
+# the mail server's address and login, kept in Secret Manager
+printf %s "email-smtp.ap-southeast-1.amazonaws.com" | gcloud secrets create staging-smtp-address --data-file=- --replication-policy=automatic
+printf %s "$SMTP_USER" | gcloud secrets create staging-smtp-username --data-file=- --replication-policy=automatic
+printf %s "$SMTP_PASS" | gcloud secrets create staging-smtp-password --data-file=- --replication-policy=automatic
+unset SMTP_USER SMTP_PASS
+
+# the test backend may read them
+for s in staging-smtp-address staging-smtp-username staging-smtp-password; do
+  gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
+done
+
+echo "Done."
+```
+
+Then tell GitHub the values are there: in the HiCoach-v2 repository, **Settings → Secrets and variables →
+Actions → Variables → New repository variable**, name `STAGING_EMAIL`, value `1`. Run the "Staging"
+workflow again (or merge anything) and the test backend starts sending.
+
+Add the variable only after the block has run. With the variable set and nothing stored, the test
+backend can't start.
+
+Mail is sent from `HiCoach <no-reply@hicoach.app>`. This has not been tried against Amazon SES yet.
+
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.

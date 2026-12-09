@@ -1,0 +1,21 @@
+<% content_for :title, "Reminder emails · HiCoach" %>
+
+<section class="web-card">
+  <% if @user.reminder_emails_stopped_at %>
+    <h1 class="web-title">Reminder emails are off</h1>
+    <p class="web-intro" role="status">You won't get reminder emails from HiCoach any more.</p>
+    <p class="web-hint">A lesson can be cancelled if a payment needs you and you don't see it, so check your
+      lessons on HiCoach now and then. We still email you if you change your password.</p>
+    <%= form_with url: "/emails/stop/#{params[:token]}/undo", method: :post, class: "web-form" do %>
+      <button type="submit" class="web-button web-button-secondary">Turn reminders back on</button>
+    <% end %>
+  <% else %>
+    <h1 class="web-title">Stop reminder emails?</h1>
+    <p class="web-intro">HiCoach only emails you when a lesson needs you: your bank wants to approve a payment,
+      a payment couldn't be held, or a lesson isn't paid for.</p>
+    <p class="web-hint">If you stop them, a lesson can be cancelled without you hearing about it.</p>
+    <%= form_with url: "/emails/stop/#{params[:token]}", method: :post, class: "web-form" do %>
+      <button type="submit" class="web-button">I no longer want to receive reminders</button>
+    <% end %>
+  <% end %>
+</section>
