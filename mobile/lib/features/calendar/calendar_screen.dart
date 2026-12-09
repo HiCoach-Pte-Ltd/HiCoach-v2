@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -201,7 +202,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 checked: calendar.blocks,
                 child: HcListRow(
                   key: ValueKey('calendar-${calendar.id}'),
-                  icon: Icons.event_outlined,
+                  icon: Symbols.calendar_today_rounded,
                   title: calendar.name,
                   sub: calendar.main ? 'Your main calendar' : null,
                   onTap: _busy ? null : () => _toggle(page, calendar),

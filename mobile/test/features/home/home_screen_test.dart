@@ -8,13 +8,13 @@ import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/home/home_screen.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart'
     show
         Size,
         CircularProgressIndicator,
         FilledButton,
         FractionallySizedBox,
-        Icons,
         OutlinedButton,
         Text,
         TextButton,
@@ -648,7 +648,7 @@ void main() {
       ).pump(t);
       expect(find.text('1 class'), findsOneWidget);
       expect(find.text('Group class · 0 of 4 joined'), findsOneWidget);
-      expect(find.byIcon(Icons.hourglass_empty), findsOneWidget);
+      expect(find.byIcon(Symbols.hourglass_empty_rounded), findsOneWidget);
       expect(find.text('Next'), findsNothing);
       expect(find.text('Free today'), findsNothing);
     });

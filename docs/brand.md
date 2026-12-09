@@ -66,8 +66,15 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   uses, tennis included, plus badminton, pickleball, swimming and golf for later sports; its
   rounded ends suit the rounded cards and buttons; its names match the Material icons built today
   one for one; and it is free to use (Apache 2.0). An icon still appears only where it clearly
-  means the thing beside it; otherwise no icon. Until the swap is built, the icons already built
-  stay, and a new icon uses the Material icon of the same name so it swaps cleanly.
+  means the thing beside it; otherwise no icon. The swap is built (9 Dec 2026): a new icon in the
+  coach app is a `Symbols.<name>_rounded` icon. Before it, Joshua picked (9 Dec 2026) which icons
+  go rather than being redrawn: the icon on the empty cards (No messages yet, All caught up,
+  Lessons you teach show here, No cancellations), the "i" before help lines, and the light bulb
+  before the package suggestion. Drawings that meant the same thing were merged into one: one
+  calendar for a date, one chat bubble, one "invite" person and one "confirmed" tick. The icons
+  that carry two meanings stay as they are (no-entry: declined, block, can't; clock: a time,
+  cancelled late; flag: report, last lesson of a package), because the words beside them say
+  which.
 - **The welcome ball rallies, then rests.** The tennis ball on the coach welcome screen plays its
   rally for about 5 seconds and then comes to rest, instead of looping for ever (this replaces the
   looping rally of 7 Dec 2026). It still holds still when motion is turned off.

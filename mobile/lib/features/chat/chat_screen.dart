@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -280,7 +281,7 @@ class _Header extends StatelessWidget {
           IconButton(
             tooltip: 'Back',
             onPressed: onBack,
-            icon: Icon(Icons.chevron_left, color: c.ink),
+            icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
           ),
           if (name != null) ...[
             HcAvatar(name: name, photoUrl: null),
@@ -313,7 +314,7 @@ class _Header extends StatelessWidget {
                 key: const ValueKey('chat-menu'),
                 tooltip: 'Report or block',
                 onPressed: onMenu,
-                icon: Icon(Icons.more_horiz, color: c.ink),
+                icon: Icon(Symbols.more_horiz_rounded, color: c.ink),
               ),
           ],
         ],
@@ -544,7 +545,7 @@ class _Composer extends StatelessWidget {
                 key: const ValueKey('chat-add'),
                 tooltip: 'Send a lesson, your booking page, a photo or a video',
                 onPressed: onAdd,
-                icon: Icon(Icons.add_circle_outline, color: c.ink),
+                icon: Icon(Symbols.add_circle_rounded, color: c.ink),
               ),
               Expanded(
                 child: TextField(
@@ -576,7 +577,7 @@ class _Composer extends StatelessWidget {
                   disabledBackgroundColor: c.line,
                   disabledForegroundColor: c.grey,
                 ),
-                icon: const Icon(Icons.arrow_upward),
+                icon: const Icon(Symbols.arrow_upward_rounded),
               ),
             ],
           ),
@@ -614,7 +615,7 @@ class _Card extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            card.lesson ? Icons.event_outlined : Icons.link,
+            card.lesson ? Symbols.calendar_today_rounded : Symbols.link_rounded,
             size: 20,
             color: c.emerald700,
           ),
@@ -645,7 +646,7 @@ class _Card extends StatelessWidget {
           ),
           if (lessonId != null) ...[
             const SizedBox(width: HiCoachShape.space8),
-            Icon(Icons.chevron_right, size: 20, color: c.grey),
+            Icon(Symbols.chevron_right_rounded, size: 20, color: c.grey),
           ],
         ],
       ),
@@ -779,21 +780,21 @@ class _AddSheet extends StatelessWidget {
           children: [
             HcListRow(
               key: const ValueKey('add-lesson'),
-              icon: Icons.event_outlined,
+              icon: Symbols.calendar_today_rounded,
               title: 'A lesson',
               sub: '$first confirms it from the chat',
               onTap: () => Navigator.of(context).pop(_Add.lesson),
             ),
             HcListRow(
               key: const ValueKey('add-booking-page'),
-              icon: Icons.link,
+              icon: Symbols.link_rounded,
               title: 'My booking page',
               sub: 'A card that opens it',
               onTap: () => Navigator.of(context).pop(_Add.bookingPage),
             ),
             HcListRow(
               key: const ValueKey('add-whatsapp'),
-              icon: Icons.photo_library_outlined,
+              icon: Symbols.photo_library_rounded,
               title: 'A photo or video on WhatsApp',
               sub: whatsapp
                   ? "Opens $first's WhatsApp chat: chat here is for messages"
@@ -826,7 +827,7 @@ class _MenuSheet extends StatelessWidget {
           children: [
             HcListRow(
               key: const ValueKey('menu-report'),
-              icon: Icons.flag_outlined,
+              icon: Symbols.flag_rounded,
               title: 'Report this chat',
               sub: 'Send it to HiCoach to look at',
               onTap: () => Navigator.of(context).pop(_Menu.report),
@@ -834,7 +835,7 @@ class _MenuSheet extends StatelessWidget {
             if (blockedByMe)
               HcListRow(
                 key: const ValueKey('menu-unblock'),
-                icon: Icons.block,
+                icon: Symbols.block_rounded,
                 title: 'Unblock $first',
                 sub: 'You can both send messages again',
                 onTap: () => Navigator.of(context).pop(_Menu.unblock),
@@ -842,7 +843,7 @@ class _MenuSheet extends StatelessWidget {
             else
               HcListRow(
                 key: const ValueKey('menu-block'),
-                icon: Icons.block,
+                icon: Symbols.block_rounded,
                 title: 'Block $first',
                 sub: 'Stop messages in this chat',
                 onTap: () => Navigator.of(context).pop(_Menu.block),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -85,10 +86,12 @@ void main() {
 
   testPhone('the stepper stops at 5 min and at 1 h', (t) async {
     await pumpLesson(t, example: 'coach_lesson_cancelled_late');
-    IconButton less() =>
-        t.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.remove));
-    IconButton more() =>
-        t.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add));
+    IconButton less() => t.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Symbols.remove_rounded),
+    );
+    IconButton more() => t.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Symbols.add_rounded),
+    );
     expect(more().onPressed, isNull);
     for (var i = 0; i < 11; i++) {
       await t.tap(find.byTooltip('Give back less'));

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -66,7 +67,7 @@ class HolidayDoneScreen extends ConsumerWidget {
                             ),
                             child: ExcludeSemantics(
                               child: Icon(
-                                Icons.check,
+                                Symbols.check_rounded,
                                 size: 28,
                                 color: c.emerald700,
                               ),
@@ -101,7 +102,7 @@ class HolidayDoneScreen extends ConsumerWidget {
                         HcList(
                           children: [
                             HcListRow(
-                              icon: Icons.event_busy_outlined,
+                              icon: Symbols.event_busy_rounded,
                               title: done.title,
                               sub: done.lines.isEmpty
                                   ? null
@@ -109,7 +110,7 @@ class HolidayDoneScreen extends ConsumerWidget {
                             ),
                             if (done.told != null)
                               HcListRow(
-                                icon: Icons.notifications_none,
+                                icon: Symbols.notifications_rounded,
                                 title: done.told!,
                                 sub:
                                     'With your dates and when their lessons '
@@ -117,12 +118,12 @@ class HolidayDoneScreen extends ConsumerWidget {
                               ),
                             if (done.resume != null)
                               HcListRow(
-                                icon: Icons.repeat,
+                                icon: Symbols.repeat_rounded,
                                 title: 'Series resume after your holiday',
                                 sub: done.resume,
                               ),
                             HcListRow(
-                              icon: Icons.block,
+                              icon: Symbols.block_rounded,
                               title: 'Your hours are blocked',
                               sub: 'No one can book $range.',
                             ),

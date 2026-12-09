@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -322,7 +323,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
                 for (final (i, s) in _suggestions.indexed)
                   _ChoiceRow(
                     key: Key('place-suggestion-$i'),
-                    icon: Icons.place_outlined,
+                    icon: Symbols.location_on_rounded,
                     name: s.name,
                     address: s.address,
                     onTap: _picking ? null : () => _pick(s),
@@ -338,7 +339,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
                 for (final (i, r) in _recent.indexed)
                   _ChoiceRow(
                     key: Key('place-recent-$i'),
-                    icon: Icons.history,
+                    icon: Symbols.history_rounded,
                     name: r.name,
                     address: r.address,
                     onTap: () => _pickRecent(r),
@@ -386,7 +387,7 @@ class _Picked extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
       children: [
-        Icon(Icons.check_circle, size: 16, color: c.emerald700),
+        Icon(Symbols.check_circle_rounded, size: 16, color: c.emerald700),
         Expanded(
           child: Text(
             address ?? 'Picked from Google Maps',
