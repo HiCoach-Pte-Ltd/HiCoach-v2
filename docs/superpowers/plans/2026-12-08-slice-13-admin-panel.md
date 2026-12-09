@@ -14,7 +14,7 @@ from `main`, apart from the payments branches, and touches none of their files.
 | B | Sunday payouts: the list for Joshua to approve, then sent through Airwallex | Merged, 9 Dec 2026: the coach's bank account on the server (pull request #127) and the Payouts page with the sending (pull request #129). Only named staff approve payouts (pull request #134). The bank account screen in the coach app is built (its own pull request). Still to do: a try in Airwallex's test environment. Real payouts wait for Airwallex's written answer (open decision 13) |
 | C | Coaches: verifying (the badge), removing a photo or video, penalty points, renaming and merging sports, moving a listing to another sport; and a reported chat marked as dealt with | Merged (pull request #111) |
 | D | Disputes: the dispute log and contests | With slice 7's contests |
-| Unpaid | Settling an unpaid lesson: HiCoach pays the coach, or it is marked paid to HiCoach or to the coach (decided 9 Dec 2026); then a warning on every page when the hold check stops | Settling: built 9 Dec 2026 (its own pull request). The warning: next |
+| Unpaid | Settling an unpaid lesson: HiCoach pays the coach, or it is marked paid to HiCoach or to the coach (decided 9 Dec 2026); then a warning on every page when the hold check stops | Settling: built 9 Dec 2026 (pull request #160). The warning: merged (pull request #163) |
 | E | Promo codes and banners; settings | With slice 11 |
 
 ## Piece A: how it works
