@@ -63,8 +63,17 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     assert_equal({ name: "Sarah Koh", earned_cents: 92_153 }, students[:top].first)
   end
 
+  # A package of `hours` the login bought from the coach, with payments off: credit and no money.
+  def buy_free(payer, hours)
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: hours, price_cents: hours * 8_000)
+    purchase = PackagePurchase.create!(package: package, coach_profile: coach, sport: sports(:tennis), payer: payer, hours: hours,
+                                       price_cents: hours * 8_000, expiry_weeks: 52, payout: "per_lesson")
+    Packages::Buy.grant(purchase, charged_cents: 0, now: t("2026-12-01 10:00"))
+  end
+
   test "a package with 2 hours or less left to book is about to finish, until its last hour is used" do
-    give_credit(users(:sarah_koh), 180)
+    travel_to now
+    buy_free(users(:sarah_koh), 3)
     assert_equal [], students[:lines]
 
     booked = [ create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00")) ]
@@ -73,16 +82,19 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     booked += [ 21, 22 ].map { create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-#{_1} 10:00"), ends_at: t("2026-12-#{_1} 11:00")) }
     assert_equal [ "1 package about to finish" ], students[:lines], "every hour is booked, none of them taught yet"
 
-    give_credit(users(:lisa), 60)
+    buy_free(users(:lisa), 2)
     assert_equal [ "2 packages about to finish" ], students[:lines]
 
     booked.each { _1.update!(status: "completed") }
     assert_equal [ "1 package about to finish" ], students[:lines], "Sarah's is finished"
   end
 
-  test "credit that has expired, or that came from no package, is not a package about to finish" do
-    give_credit(users(:sarah_koh), 60, expires_on: Date.new(2026, 12, 11))
+  test "a package that has expired, and credit that was never bought, are not packages about to finish" do
+    travel_to now
+    buy_free(users(:sarah_koh), 2)
+    CreditBatch.where(payer: users(:sarah_koh)).update_all(expires_on: Date.new(2026, 12, 11))
     give_credit(users(:lisa), 60, source: "weather")
+    give_credit(users(:lisa), 60)
     assert_equal [], students[:lines]
   end
 

@@ -8,8 +8,9 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
   def schedule = Coach::Schedule.new(coach, now: now).call
   def home = Coach::HomeSummary.new(coach, now: now).call
 
-  # What Daniel has booked for the rest of December without any class: ten S$80 lessons after the fee.
-  BOOKED_LESSONS = 10 * 7_628
+  # What Daniel has booked for the rest of December without any class: five S$80 lessons on a card,
+  # after the fee. Five more are paid with credit that puts nothing more in the wallet.
+  BOOKED_LESSONS = 5 * 7_628
 
   # A 90-minute class for up to 4, needing 2, with the learners named in it.
   def make_class(starts_at, joined: [], **attributes)

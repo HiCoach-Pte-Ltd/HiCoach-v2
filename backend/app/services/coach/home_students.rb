@@ -63,10 +63,11 @@ module Coach
       count == 1 ? "1 package about to finish" : "#{count} packages about to finish"
     end
 
-    # Packages a student can still book with, with 2 hours or less not yet booked and something
-    # still to be used: the next lessons finish them.
+    # Packages a student bought and can still book with, with 2 hours or less not yet booked and
+    # something still to be used: the next lessons finish them.
     def finishing_packages
-      CreditBatch.where(coach_profile_id: @coach.id, source: "package").bookable(Credits.today(@now)).includes(:credit_uses).to_a
+      CreditBatch.where(coach_profile_id: @coach.id).where.not(package_purchase_id: nil).bookable(Credits.today(@now))
+                 .includes(:credit_uses).to_a
                  .count { |batch| batch.left_minutes <= FINISHING_MINUTES && used_minutes(batch) < batch.minutes }
     end
 

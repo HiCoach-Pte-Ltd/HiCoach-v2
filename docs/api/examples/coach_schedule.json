@@ -34,7 +34,16 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
-      "credit": null,
+      "credit": {
+        "line": "Paid with 1 h of credit",
+        "done_minutes": null,
+        "total_minutes": null,
+        "wallet_cents": 0,
+        "wallet_line": null,
+        "offer_line": null,
+        "unlock_line": null,
+        "offer": null
+      },
       "series": {
         "weekday": 6
       },
@@ -93,7 +102,16 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
-      "credit": null,
+      "credit": {
+        "line": "Paid with 1 h of credit",
+        "done_minutes": null,
+        "total_minutes": null,
+        "wallet_cents": 0,
+        "wallet_line": null,
+        "offer_line": null,
+        "unlock_line": null,
+        "offer": null
+      },
       "series": {
         "weekday": 1
       },
@@ -133,7 +151,16 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
-      "credit": null,
+      "credit": {
+        "line": "Paid with 1 h of credit",
+        "done_minutes": null,
+        "total_minutes": null,
+        "wallet_cents": 0,
+        "wallet_line": null,
+        "offer_line": null,
+        "unlock_line": null,
+        "offer": null
+      },
       "series": {
         "weekday": 6
       },
@@ -153,7 +180,16 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
-      "credit": null,
+      "credit": {
+        "line": "Paid with 1 h of credit",
+        "done_minutes": null,
+        "total_minutes": null,
+        "wallet_cents": 0,
+        "wallet_line": null,
+        "offer_line": null,
+        "unlock_line": null,
+        "offer": null
+      },
       "series": {
         "weekday": 1
       },
@@ -173,7 +209,16 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
-      "credit": null,
+      "credit": {
+        "line": "Paid with 1 h of credit",
+        "done_minutes": null,
+        "total_minutes": null,
+        "wallet_cents": 0,
+        "wallet_line": null,
+        "offer_line": null,
+        "unlock_line": null,
+        "offer": null
+      },
       "series": {
         "weekday": 1
       },
@@ -213,7 +258,16 @@
       "late_cancellation": false,
       "rain": null,
       "money": null,
-      "credit": null,
+      "credit": {
+        "line": "Paid with 1 h of credit",
+        "done_minutes": null,
+        "total_minutes": null,
+        "wallet_cents": 0,
+        "wallet_line": null,
+        "offer_line": null,
+        "unlock_line": null,
+        "offer": null
+      },
       "series": {
         "weekday": 6
       },

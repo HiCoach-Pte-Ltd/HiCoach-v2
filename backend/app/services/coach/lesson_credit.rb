@@ -20,9 +20,9 @@ module Coach
   # Shown for the same lessons as the card's money line (LessonMoney): still to be taught or
   # answered. The package is named after whoever paid for it: "Lisa's" for Chloe's lesson.
   #
-  # A package is a batch of credit that was bought (source "package"). What it pays the coach is
-  # known only when HiCoach has the purchase: credit bought on a site with payments off, and the
-  # sample data's, shows its progress with no wallet line.
+  # A package is credit HiCoach has the purchase of (credit_batches.package_purchase_id). The sample
+  # data's credit, written with no purchase, reads as credit from no package. A package bought on a
+  # site with payments off shows its progress with no wallet line: nothing was paid.
   #
   # "Done" is the credit of the package that lessons have used, plus what the lessons before this
   # one hold, plus what this lesson holds. Credit is taken from the batch that expires soonest, so
@@ -95,7 +95,7 @@ module Coach
 
     # The lesson's uses of package credit, the batch that expires soonest first.
     def package_uses(lesson)
-      (uses[lesson.id] || []).select { _1.credit_batch.source == "package" }
+      (uses[lesson.id] || []).select { _1.credit_batch.package_purchase_id }
                              .sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at, _1.credit_batch_id ] }
     end
 
@@ -119,7 +119,7 @@ module Coach
     def wallet_cents(lesson)
       package_uses(lesson).sum do |use|
         purchase = use.credit_batch.package_purchase
-        next 0 if purchase.nil? || purchase.upfront? || purchase.settled? || !purchase.paid?
+        next 0 if purchase.upfront? || purchase.settled? || !purchase.paid?
 
         batch_rows = (rows[use.credit_batch_id] || []).reject { _1.lesson_id == lesson.id }
         ahead = batch_rows.select { _1.status == "used" || before?(_1, lesson) }
@@ -134,7 +134,7 @@ module Coach
     def wallet_line(lesson, cents)
       return "#{Copy.money(cents)} to your wallet" if cents.positive?
 
-      "Paid upfront" if package_uses(lesson).any? { _1.credit_batch.package_purchase&.upfront? }
+      "Paid upfront" if package_uses(lesson).any? { _1.credit_batch.package_purchase.upfront? }
     end
 
     # Whether the payer has other package credit to book with once this batch is finished: then
@@ -162,7 +162,7 @@ module Coach
     end
 
     def package_batch_ids
-      @package_batch_ids ||= uses.values.flatten.map(&:credit_batch).select { _1.source == "package" }.map(&:id).uniq
+      @package_batch_ids ||= uses.values.flatten.map(&:credit_batch).select(&:package_purchase_id).map(&:id).uniq
     end
 
     # Everything lessons take from those packages, by batch.
@@ -175,7 +175,7 @@ module Coach
     # The package credit the lessons' payers can still book with.
     def open_batches
       @open_batches ||= CreditBatch.where(payer_id: @lessons.map(&:payer_id).uniq, coach_profile_id: @lessons.map(&:coach_profile_id).uniq)
-                                   .where(source: "package").bookable(Credits.today(@now)).includes(:credit_uses).to_a
+                                   .where.not(package_purchase_id: nil).bookable(Credits.today(@now)).includes(:credit_uses).to_a
     end
   end
 end

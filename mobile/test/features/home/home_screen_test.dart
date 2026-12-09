@@ -101,7 +101,7 @@ void main() {
       'Chloe (Lisa Moh)',
       'Month to date',
       'S\$1,601.88',
-      'S\$762.80 expected from booked lessons',
+      'S\$381.40 expected from booked lessons',
       'S\$1,486',
       'Withdraw by 11:59 pm tonight to be paid Sun 13 Dec',
       'December to date',

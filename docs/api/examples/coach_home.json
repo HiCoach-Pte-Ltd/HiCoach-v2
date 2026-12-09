@@ -38,7 +38,16 @@
         "late_cancellation": false,
         "rain": null,
         "money": null,
-        "credit": null,
+        "credit": {
+          "line": "Paid with 1 h of credit",
+          "done_minutes": null,
+          "total_minutes": null,
+          "wallet_cents": 0,
+          "wallet_line": null,
+          "offer_line": null,
+          "unlock_line": null,
+          "offer": null
+        },
         "series": {
           "weekday": 6
         },
@@ -74,7 +83,7 @@
   "month": {
     "name": "December",
     "earned_cents": 160188,
-    "booked_cents": 76280,
+    "booked_cents": 38140,
     "best_month_cents": 468984
   },
   "students": {

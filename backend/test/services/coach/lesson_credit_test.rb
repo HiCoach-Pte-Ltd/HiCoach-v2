@@ -8,13 +8,14 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
   def sarah = users(:sarah_koh)
   def tennis = sports(:tennis)
 
-  def buy(hours: 10, price_cents: 95_500, payout: "per_lesson", expiry_weeks: 52)
+  # charged_cents: 0 is a purchase on a site with payments off: the credit is given, nothing is paid.
+  def buy(hours: 10, price_cents: 95_500, payout: "per_lesson", expiry_weeks: 52, payer: sarah, charged_cents: price_cents)
     package = Package.create!(coach_profile: daniel, sport: tennis, hours: hours, price_cents: price_cents, payout: payout,
                               expiry_weeks: expiry_weeks)
-    purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: tennis, payer: sarah, hours: hours,
+    purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: tennis, payer: payer, hours: hours,
                                        price_cents: price_cents, expiry_weeks: expiry_weeks, payout: payout)
     travel_to t("2026-12-01 10:00")
-    Packages::Buy.grant(purchase, charged_cents: price_cents, now: Time.current)
+    Packages::Buy.grant(purchase, charged_cents: charged_cents, now: Time.current)
   end
 
   # A lesson of Sarah's, booked on Wed 2 Dec.
@@ -146,16 +147,22 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal "First lesson of Sarah's 2-hour package", card(first)[:line]
   end
 
-  test "the package is named after whoever paid for it" do
+  test "the package is named after whoever paid for it; one bought with payments off has no amount" do
+    buy(payer: users(:lisa), charged_cents: 0)
     travel_to t("2026-12-02 10:00")
-    give_credit(users(:lisa), 600)
     chloe = lessons(:chloe_today)
     chloe.update_columns(reserved_credit_minutes: 0)
     Credits::Settle.new(chloe, now: Time.current).call
 
     said = card(chloe.reload)
     assert_equal "First lesson of Lisa's 10-hour package", said[:line]
-    assert_nil said[:wallet_line], "HiCoach has no purchase for this credit, so no amount"
+    assert_equal [ 0, nil ], said.values_at(:wallet_cents, :wallet_line), "nothing was paid, so nothing comes"
+  end
+
+  test "credit with no purchase behind it, like the sample data's, reads as credit from no package" do
+    travel_to t("2026-12-02 10:00")
+    give_credit(sarah, 600)
+    assert_equal "Paid with 1 h of credit", card(book("2026-12-14 10:00"))[:line]
   end
 
   test "credit that came from no package has no bar" do
