@@ -45,8 +45,7 @@ module Packages
       purchase = open_purchase
       purchase.update!(intent_id: gateway.create_payment(customer_id: @user.airwallex_customer_id, amount_cents: purchase.price_cents,
                                                          order_id: "package-#{purchase.id}"))
-      hold = gateway.confirm_hold(purchase.intent_id, customer_id: @user.airwallex_customer_id, consent_id: card.consent_id,
-                                                      payment_method_id: card.payment_method_id)
+      hold = gateway.confirm_hold(purchase.intent_id, customer_id: @user.airwallex_customer_id, consent_id: card.consent_id)
       finish_hold(purchase, hold)
     rescue Payments::Unavailable => e
       Rails.logger.warn("Package link #{@link.id}: #{e.message}")

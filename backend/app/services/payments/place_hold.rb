@@ -85,8 +85,7 @@ module Payments
         return Hold.new(status: "held", failure_code: nil)
       end
       card = payment.payment_card
-      gateway.confirm_hold(payment.intent_id, customer_id: customer, consent_id: card.consent_id,
-                                              payment_method_id: card.payment_method_id)
+      gateway.confirm_hold(payment.intent_id, customer_id: customer, consent_id: card.consent_id)
     end
 
     def finish(payment, hold)

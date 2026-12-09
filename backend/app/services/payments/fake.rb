@@ -109,7 +109,7 @@ module Payments
       @intents[intent_id] = @intents.fetch(intent_id).with(status: "REQUIRES_CAPTURE", issuer_country: issuer_country)
     end
 
-    def confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
+    def confirm_hold(intent_id, customer_id:, consent_id:)
       check!
       intent = @intents.fetch(intent_id)
       raise Unavailable, "not this customer's payment" unless intent.customer_id == customer_id

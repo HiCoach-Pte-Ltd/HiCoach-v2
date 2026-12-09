@@ -98,7 +98,7 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
     booked = lesson
     with_payments do |fake|
       id = fake.create_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 8000, order_id: "lesson-x")
-      fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id, payment_method_id: nil)
+      fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id)
       CardPayment.create!(lesson: booked, payer: sarah, payment_card: card, amount_cents: 8000, status: "starting", intent_id: id)
 
       payment = place(booked)

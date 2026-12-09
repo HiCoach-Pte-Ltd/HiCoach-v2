@@ -82,9 +82,7 @@ module Payments
     # student absent. The card's saved permission (its PaymentConsent) says both which card and that
     # HiCoach may charge it alone, so nothing else is sent: with the permission's id, Airwallex
     # refuses a request that also has triggered_by ("triggered_by should not be set", 9 Dec 2026).
-    # shortcut: payment_method_id is taken and not sent, remove it from every caller once a hold has
-    # worked on the real Airwallex.
-    def confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id: nil)
+    def confirm_hold(intent_id, customer_id:, consent_id:)
       body = { request_id: SecureRandom.uuid, customer_id: customer_id, payment_consent_id: consent_id,
                payment_method_options: { card: { auto_capture: false } } }
       status = post("/api/v1/pa/payment_intents/#{path_part(intent_id)}/confirm", body)["status"]

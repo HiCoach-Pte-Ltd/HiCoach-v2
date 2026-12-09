@@ -152,7 +152,7 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
 
   test "a hold asks the saved card to set the money aside, with the student absent" do
     @replies.push(signed_in, reply(200, id: "int_9", status: "REQUIRES_CAPTURE"))
-    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     assert_equal [ "held", nil ], [ hold.status, hold.failure_code ]
     assert_equal "/api/v1/pa/payment_intents/int_9/confirm", @requests.last.path
     assert_equal %w[customer_id payment_consent_id payment_method_options request_id], sent(1).keys.sort
@@ -162,31 +162,31 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
 
   test "a bank that wants the student's approval is needs_action" do
     @replies.push(signed_in, reply(200, id: "int_9", status: "REQUIRES_CUSTOMER_ACTION"))
-    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: nil)
+    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     assert_equal "needs_action", hold.status
   end
 
   test "the bank saying no is a declined hold with its reason" do
     @replies.push(signed_in, reply(400, code: "issuer_declined", message: "private detail"))
-    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     assert_equal [ "declined", "issuer_declined" ], [ hold.status, hold.failure_code ]
   end
 
   test "any other refusal of a hold, or a status nobody expected, is not a decline" do
     @replies.push(signed_in, reply(400, code: "validation_error"))
     error = assert_raises(Payments::Unavailable) do
-      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     end
     assert_equal "validation_error", error.code
 
     @replies.push(reply(200, id: "int_9", status: "REQUIRES_PAYMENT_METHOD"))
     assert_raises(Payments::Unavailable) do
-      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     end
 
     @replies.push(reply(503, "down"))
     assert_raises(Payments::Unavailable) do
-      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     end
   end
 
