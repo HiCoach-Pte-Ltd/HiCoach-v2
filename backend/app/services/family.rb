@@ -5,7 +5,7 @@
 # lesson still pays for it, and is told when the other parent changes it (lesson_changed_by_parent).
 module Family
   # What tell_payer says happened.
-  CHANGES = %w[cancelled asked_to_move accepted_move declined_move took_back].freeze
+  CHANGES = %w[cancelled asked_to_move accepted_move declined_move took_back asked_for_another_time].freeze
 
   # The children the login is a parent of: learners with no login of their own.
   def self.child_ids(user)

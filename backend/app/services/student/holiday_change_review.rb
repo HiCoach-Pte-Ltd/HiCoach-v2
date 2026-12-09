@@ -13,7 +13,8 @@ module Student
       "soon" => "it's less than 24 hours away.",
       "charged" => "it was a late cancellation.",
       "ended" => "the weekly lesson has ended.",
-      "full" => "the class is full."
+      "full" => "the class is full.",
+      "made_up" => "another time was picked for it."
     }.freeze
 
     def initialize(change, user, now:)
@@ -105,7 +106,7 @@ module Student
     # has gone, or another holiday covers it.
     def staying_lines
       @change.staying.filter_map do |item|
-        next if item.lesson.nil? && !%w[taken coach_away away].include?(item.why)
+        next if item.lesson.nil? && !%w[taken coach_away away made_up].include?(item.why)
 
         start = item.lesson ? "Stays cancelled" : "No lesson that week"
         [ item.starts_at, Line.new(title: title_for(item.starts_at, item.coach, item.learner),

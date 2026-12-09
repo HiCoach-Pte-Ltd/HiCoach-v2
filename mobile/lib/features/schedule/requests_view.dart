@@ -239,13 +239,15 @@ class _RequestCard extends StatelessWidget {
                     ),
                   ],
                 )
-              else if (reschedule == null)
+              else if (reschedule == null && request.times == null)
                 _Line(
                   icon: Icons.event_outlined,
                   text:
                       '${SgFormat.day(start)}, ${SgFormat.time(start)} · '
                       '$length',
                 ),
+              if (request.makeUpLine case final line?)
+                _Line(icon: Icons.event_repeat_outlined, text: line),
               if (place != null) _Line(icon: Icons.place_outlined, text: place),
               if (lesson.money case final money?)
                 _Line(
@@ -275,6 +277,20 @@ class _RequestCard extends StatelessWidget {
                   'The ${SgFormat.time(start)} lesson stands unless you accept.',
                   style: HiCoachText.caption.copyWith(color: c.grey),
                 ),
+              ] else if (reschedule == null && request.times != null) ...[
+                // A booking offering several times: the coach books one.
+                Text(
+                  'Pick one of the times ${_firstName(lesson.learnerName)} '
+                  'offered · $length',
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
+                for (final t in request.times!)
+                  _TimeOption(
+                    time: t,
+                    selected: picked?.startsAt == t.startsAt,
+                    enabled: !sending,
+                    onPick: () => onPick(t),
+                  ),
               ] else if (reschedule != null) ...[
                 _Times(
                   booked: '${SgFormat.day(start)}, ${SgFormat.time(start)}',

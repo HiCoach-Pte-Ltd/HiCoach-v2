@@ -1299,6 +1299,22 @@ Details of removing or changing a student holiday (Recommended: Claude's choices
 - A holiday that has started keeps its first day, and removing it ends it yesterday: the days already past stay as holiday. A holiday that has ended can't be changed.
 - Each coach something changes with is told once, with the dates back on and anything newly cancelled. When one parent changes a holiday, the parent who pays is told the same way.
 
+Picking another time for a skipped week (Joshua's answers of 9 Dec 2026, before piece 5c was built):
+
+- Which weeks (Decided): every skipped week of a weekly lesson that is still running, whatever skipped it: the coach's holiday, the coach skipping the week, the time being taken, or the student's own holiday.
+- Until when (Decided): until 4 weeks after the skipped week. For example, Daniel's holiday skips Chloe's Sat 26 Dec lesson: Lisa can pick another time until Sat 23 Jan. After that she books a lesson as usual.
+- A coach who takes no requests to move a lesson (Decided): still gets these requests, and accepts or declines them.
+
+Details of picking another time for a skipped week (Recommended: Claude's choices, for Joshua to change; built in piece 5c):
+
+- The home lists each such week under "Skipped weeks": "Sat 26 Dec, 11:00 am", "Weekly lesson with Daniel, for Chloe", "No lesson: Daniel is away. Pick another time by Sat 23 Jan." It opens the week's page, hicoach.app/home/weeks/<number>.
+- The page says why the week has no lesson and what the lesson costs (the weekly lesson's price), then shows suggestions first (the nearest free times on the skipped day, then the same time on other days), then all the coach's free times as long as the weekly lesson, day by day for the next 4 weeks, not sooner than the coach's minimum notice. The student ticks one or more, up to the coach's limit for a request to move a lesson (with no limit, or "no reschedules", up to 12), can add a note of up to 300 characters, and presses "Ask Daniel".
+- It is a booking that waits for the coach, at the weekly lesson's price, place and settings, and is paid as a booking from the coach's page is (held on the card when it is within 6 days). Until the coach answers it is under "Waiting for your coach" ("Instead of Sat 26 Dec. Daniel hasn't confirmed yet.") and can be taken back.
+- The coach finds it on the Requests tab as a booking, with "Instead of Chloe's Sat 26 Dec lesson, which was skipped." When several times were offered the coach picks one, as for a request to move a lesson; a time taken since shows "No longer free". The request goes when none of its times can be picked any more, or when the last one's answer deadline passes.
+- Once accepted it is a lesson of its own, not a week of the weekly lesson: moving or cancelling the weekly lesson doesn't change it, and it is moved or cancelled as any lesson is.
+- One request at a time for a week. While one waits, or once one is booked, the week leaves "Skipped weeks".
+- A week with another time picked (waiting or booked) stays skipped if the holiday that skipped it is removed, the coach's or the student's.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
