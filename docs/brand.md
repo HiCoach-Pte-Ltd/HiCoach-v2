@@ -50,11 +50,14 @@ screens that already exist are audited one area at a time, with only the finding
 Where this file asked for something the skill flags, Joshua decided (9 Dec 2026):
 
 - **Capital-letter labels are dropped.** The eyebrow style (12/16, weight 600, +0.08em,
-  uppercase: "NEXT LESSON", "BOOKED") is no longer used in the app or on the student pages, as it
-  already isn't on the website. A status or section label is written in sentence case ("Next
-  lesson", "Booked"). Recommended until the change is built: the `label` style at weight 600, in
-  Grey, or Emerald 700 when it says something is done. Until then the labels already built stay,
-  and no new one is added.
+  uppercase: "NEXT LESSON", "BOOKED") is gone from the app, the student pages, the admin panel and
+  the mock-ups, as it already was from the website; none is added again. A status or section
+  label is written in sentence case ("Next lesson", "Booked") in the `labelStrong` style: 14/20,
+  weight 600, no tracking. Joshua chose this on 9 Dec 2026, over keeping the 12px size and over
+  Ink for section names. Colour: Grey, or Emerald 700 when the label says something is done
+  ("Booked", "Bought"). A label on a coloured fill keeps that fill's text colour, as before: Ink
+  on Emerald 500 ("Next" on a lesson card), Emerald 800 on Emerald 50 (an empty-state card).
+  Admin table headings and the "Admin" tag follow the same rule.
 - **Icons: another style is being looked at.** The guidelines ask for Lucide-style line icons;
   the skill flags that set as a look many AI-made sites share. Joshua asked to see other styles
   before anything changes (Open decision 30 in `docs/requirements.md`). Until he picks one, the
@@ -154,8 +157,8 @@ App scale (proposed, logical px):
 | body | Plus Jakarta Sans | 16 / 24 | 400 | 0 | Paragraphs |
 | bodyStrong | Plus Jakarta Sans | 16 / 24 | 600 | 0 | Buttons, emphasis |
 | label | Plus Jakarta Sans | 14 / 20 | 500 | 0 | Form labels, list meta |
+| labelStrong | Plus Jakarta Sans | 14 / 20 | 600 | 0 | Section and status labels, in sentence case (replaced the uppercase eyebrow on 9 Dec 2026; see "Design rules") |
 | caption | Plus Jakarta Sans | 12 / 16 | 500 | +0.01em | Timestamps, helper text |
-| eyebrow | Plus Jakarta Sans | 12 / 16 | 600 | +0.08em, uppercase | Retired on 9 Dec 2026 (see "Design rules"); not for new screens |
 
 Support system text scaling; don't clamp text, let containers grow.
 
@@ -223,7 +226,9 @@ States for every interactive component: default, pressed (Emerald 600), disabled
 | Emerald 800 on Emerald 50 | 6.98:1 | Pass |
 | Grey on Paper | 5.31:1 | Pass |
 | White on Emerald 700 | 5.17:1 | Pass |
+| Grey on Paper 2 | 4.98:1 | Pass |
 | Emerald 700 on Paper | 4.92:1 | Pass |
+| Emerald 700 on Paper 2 | 4.61:1 | Pass |
 | White on Emerald 600 | 3.54:1 | Large text only |
 | Grey2 on white | 3.04:1 | Large text only |
 | White on Emerald 500 | 2.38:1 | Fail |
