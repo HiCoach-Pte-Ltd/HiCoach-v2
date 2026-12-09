@@ -11,7 +11,6 @@ chloe_saturdays:
   location_name: Condo court, East Coast
   status: active
   rate_cents: 8000
-  reserved_credit_minutes: 60
   lessons_created_until: 2027-01-02
 
 # Asked for, not answered yet: counts as a request waiting.
@@ -43,7 +42,6 @@ ravi_mondays:
   location_name: Condo court, Novena
   status: active
   rate_cents: 8000
-  reserved_credit_minutes: 60
   lessons_created_until: 2026-12-28
 
 # Sarah Chen, every Thursday 6:00 pm.

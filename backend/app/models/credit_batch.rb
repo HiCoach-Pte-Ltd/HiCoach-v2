@@ -1,0 +1,40 @@
+# Credit a student has, added in one go (spec, "Charging and credits" and "Lesson packages"). It
+# belongs to the login that pays, with one coach, for one sport; 60 minutes is one credit.
+#
+# - source: where it came from. package (bought), weather (a weather cancellation, or the part of a
+#   lesson weather stopped), waiver (the coach gave it back), refund (a coach's refund of a lesson).
+# - lesson: the lesson it was given back for; nil for credit that was bought.
+# - expires_on: the last day, in Singapore, it can be booked with. A lesson booked by then keeps
+#   its credit even when the lesson is later.
+#
+# What lessons take from it are its uses (CreditUse). Credits::Settle is the one place that
+# reserves, returns and adds credit.
+class CreditBatch < ApplicationRecord
+  SOURCES = %w[package weather waiver refund].freeze
+
+  belongs_to :payer, class_name: "User"
+  belongs_to :coach_profile
+  belongs_to :sport
+  belongs_to :lesson, optional: true
+  has_many :credit_uses, dependent: :destroy
+
+  validates :source, inclusion: { in: SOURCES }
+  validates :minutes, numericality: { only_integer: true, greater_than: 0 }
+  validates :added_at, :expires_on, presence: true
+
+  # One payer's credit with one coach for one sport.
+  scope :of, ->(payer_id:, coach_profile_id:, sport_id:) { where(payer_id: payer_id, coach_profile_id: coach_profile_id, sport_id: sport_id) }
+  # Credit that can still be booked with on that day, the batch that expires soonest first (spec,
+  # "Charging and credits", 10).
+  scope :bookable, ->(today) { where(expires_on: today..).order(:expires_on, :added_at, :id) }
+
+  # The minutes lessons have reserved or used.
+  def taken_minutes
+    credit_uses.reject(&:returned?).sum(&:minutes)
+  end
+
+  # The minutes still free to book with.
+  def left_minutes
+    [ minutes - taken_minutes, 0 ].max
+  end
+end

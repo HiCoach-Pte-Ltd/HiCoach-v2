@@ -31,7 +31,7 @@ module Payments
       @reason = find_reason
     end
 
-    def amount_cents = @amount_cents ||= Lessons::Payment.new(@lesson, now: @now).card_cents
+    def amount_cents = @amount_cents ||= Lessons::Payment.new(@lesson, now: @now, confirming: @user).card_cents
 
     # A confirmed lesson whose hold is waiting for the student's bank: approve by this time or the
     # lesson is cancelled (PlaceHold.deadline). Nil otherwise.
@@ -62,13 +62,14 @@ module Payments
     end
 
     # The form says the bank approved: Airwallex is asked, and the hold recorded. An unpaid lesson is
-    # paid from it at once. Returns the CardPayment. Raises Requests::Refused (payment_not_approved)
-    # or Unavailable.
+    # paid from it at once. Returns the CardPayment. Raises Requests::Refused (payment_not_approved,
+    # or card_not_singapore when the card used wasn't issued in Singapore) or Unavailable.
     def finish(intent_id)
       payment = @lesson.card_payments.find_by(intent_id: intent_id.to_s, payer: @user) if intent_id.present?
       refuse("payment_not_approved") unless payment
 
       Sync.new(payment, now: @now).call
+      refuse(Sync::NOT_SINGAPORE) if payment.failure_code == Sync::NOT_SINGAPORE
       refuse("payment_not_approved") unless %w[held charged].include?(payment.status)
       owed = @lesson.unpaid_charge
       Unpaid.settle(owed, now: @now) if owed && !owed.paid?
@@ -96,7 +97,7 @@ module Payments
       case @lesson.status
       when "confirmed" then :hold if mine? && PlaceHold.due?(@lesson, @now)
       when "completed" then :unpaid if mine? && @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
-      when "waiting_for_student" then :link if link && PlaceHold.due?(@lesson, @now)
+      when "waiting_for_student" then :link if link && PlaceHold.due?(@lesson, @now, confirming: @user)
       when "waiting_for_coach" then :booking if mine? && PlaceHold.due?(@lesson, @now)
       end
     end

@@ -48,7 +48,7 @@
     <button type="button" class="web-button<%= " web-button-secondary" if @card && !@expired %>" id="card-start"
             data-return="<%= @return_to %>"><%= @card ? "Use a different card" : "Add a card" %></button>
     <p class="web-hint web-center"><% if @owed.empty? %>Nothing is taken when you add a card. <% end %>Your card details go straight to Airwallex, the
-      payment company HiCoach uses. HiCoach never sees your card number.</p>
+      payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken.</p>
 
     <% if @return_to %>
       <p class="web-center web-card-back"><a href="<%= @return_to %>">Back to your booking</a></p>

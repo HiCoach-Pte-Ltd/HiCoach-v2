@@ -44,6 +44,7 @@ module SampleWorld
   # Chloe's and Ravi Nair's series lessons are paid with credits (1 credit each); everyone else pays by card.
   CREDIT_SERIES = %i[chloe_saturdays ravi_mondays].freeze
   CREDIT_MINUTES = 60
+  CREDIT_BOUGHT_AT = "2026-11-28 10:00"
 
   def self.load!(anchor_saturday:, coach_password: nil)
     raise "The sample world is development data and must never be loaded in production." unless allowed_here?
@@ -92,6 +93,9 @@ module SampleWorld
                 .or(Cancellation.where(student_holiday: student_holidays)).or(Cancellation.where(coach_holiday: coach_holidays)).delete_all
     requests.delete_all
     student_holidays.delete_all
+    credit = CreditBatch.where(coach_profile: coach).or(CreditBatch.where(payer: users)).or(CreditBatch.where(lesson: lessons))
+    CreditUse.where(credit_batch: credit).or(CreditUse.where(lesson: lessons)).delete_all
+    credit.delete_all
     CoachEarning.where(coach_profile: coach).or(CoachEarning.where(lesson: lessons)).delete_all
     Withdrawal.where(coach_profile: coach).delete_all
     lessons.delete_all
@@ -113,6 +117,7 @@ module SampleWorld
       create_series
       create_lessons
       create_requests_and_cancellations
+      create_credit
       create_money
       create_chats
     end
@@ -178,9 +183,6 @@ module SampleWorld
         sarah_koh_wednesdays: series(:sarah_koh, weekday: 3, minute: 19 * 60, starts_on: "2026-12-16", place: "Condo court, Tiong Bahru",
                                                  status: "waiting_for_coach", note: "Looking for a regular evening slot.", made: "2026-12-10 20:00")
       }
-      @series.each do |key, series|
-        series.update!(reserved_credit_minutes: CREDIT_MINUTES) if CREDIT_SERIES.include?(key)
-      end
       # Daniel's holiday skips Sarah Chen's Thursday and Chloe's Saturday inside it.
       { sarah_chen_thursdays: "2026-12-24 18:00", chloe_saturdays: "2026-12-26 11:00" }.each do |key, usual|
         SeriesWeek.create!(recurring_series: @series[key], usual_starts_at: at(usual), status: "skipped", reason: "holiday",
@@ -253,6 +255,22 @@ module SampleWorld
 
       # October: a smaller month, so "best month" has to pick the highest.
       [ 17, 18, 19 ].each { @charged << lesson(:alex, format("2026-10-05 %02d:00", _1), status: "completed") }
+    end
+
+    # The credit behind the lessons paid with credit: each payer bought exactly the hours their
+    # booked lessons take. Nothing is left, so the weeks a series adds later go on the card, and a
+    # lesson cancelled free puts its hour back.
+    def create_credit
+      bought = at(CREDIT_BOUGHT_AT)
+      Lesson.where(coach_profile: @coach).where("reserved_credit_minutes > 0").group_by(&:payer).each do |payer, lessons|
+        batch = CreditBatch.create!(payer: payer, coach_profile: @coach, sport: @tennis, source: "package",
+                                    minutes: lessons.sum(&:reserved_credit_minutes), added_at: bought,
+                                    expires_on: Credits.today(bought) + 52.weeks)
+        lessons.each do |lesson|
+          status = { "completed" => "used", "cancelled" => "returned", "declined" => "returned" }.fetch(lesson.status, "reserved")
+          CreditUse.create!(credit_batch: batch, lesson: lesson, minutes: lesson.reserved_credit_minutes, status: status)
+        end
+      end
     end
 
     def create_requests_and_cancellations

@@ -18,8 +18,13 @@
 #   release(intent_id)         -> lets a hold go; nothing is taken
 #   capture(intent_id, amount_cents) -> takes the money from a hold: all of it or less
 #   dispute(id)                -> Dispute: a student's dispute of a charge with their bank
+#
+# Only cards issued in Singapore are taken (decided 9 Dec 2026; card_allowed?). Airwallex's test
+# cards are all issued elsewhere, so the test site names the countries its test cards may also come
+# from in AIRWALLEX_TEST_CARD_COUNTRIES ("US"); with the live keys that setting is ignored.
 module Payments
   CURRENCY = "SGD".freeze
+  DOMESTIC = "SG".freeze
   # What a student sees on their card statement (spec, "Chargebacks").
   DESCRIPTOR = "HICOACH".freeze
 
@@ -38,9 +43,10 @@ module Payments
   # status: "held", "needs_action" (the bank wants the student to approve it) or "declined", with
   # Airwallex's failure_code.
   Hold = Data.define(:status, :failure_code)
-  Intent = Data.define(:id, :status, :customer_id, :consent_id, :amount_cents)
+  # issuer_country: where the card the payment was last tried on was issued ("SG"), when Airwallex says.
+  Intent = Data.define(:id, :status, :customer_id, :consent_id, :amount_cents, :issuer_country)
   Consent = Data.define(:id, :status, :customer_id, :next_triggered_by, :payment_method_id, :brand, :last4,
-                        :expiry_month, :expiry_year)
+                        :expiry_month, :expiry_year, :issuer_country)
   # stage and status are Airwallex's words (CardDispute); reason is its type of reason, such as
   # "FRAUDULENT"; respond_by is when it needs HiCoach's answer.
   Dispute = Data.define(:id, :intent_id, :stage, :status, :amount_cents, :currency, :reason, :respond_by)
@@ -54,6 +60,18 @@ module Payments
   class << self
     attr_writer :gateway
   end
+
+  # The countries a card may be issued in: Singapore, and on the test site its test cards' too.
+  def self.card_countries = countries_from(ENV["AIRWALLEX_LIVE"], ENV["AIRWALLEX_TEST_CARD_COUNTRIES"])
+
+  def self.countries_from(live, also_on_test)
+    return [ DOMESTIC ] if live == "1"
+
+    [ DOMESTIC ] + also_on_test.to_s.split(",").map { _1.strip.upcase }.grep(/\A[A-Z]{2}\z/)
+  end
+
+  # A card whose country Airwallex doesn't give is not taken.
+  def self.card_allowed?(country) = card_countries.include?(country.to_s.upcase)
 
   def self.on? = !gateway.nil?
 

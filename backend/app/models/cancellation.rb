@@ -21,6 +21,9 @@ class Cancellation < ApplicationRecord
 
   include Waivable
 
+  # A weather cancellation and a waiver add credit to what the payer has (Credits::Settle).
+  after_save { Credits::Settle.new(lesson, now: Time.current).call }
+
   # Charged: a weather cancellation, and a student's cancellation inside the window (their own, the
   # coach cancelling because the student asked, or a coach-set student holiday). Before the window, and
   # for a free lesson, the lesson is cancelled free. A coach waiver does not undo the charge: the coach
