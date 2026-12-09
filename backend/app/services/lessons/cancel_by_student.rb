@@ -48,7 +48,9 @@ module Lessons
       CancelByCoach.lessons_for(lesson, scope: scope, now: now)
     end
 
-    # user: the login that pays for the lesson (the caller has checked that it does).
+    # user: the login that pays for the lesson, or another parent of the child it is for (Family).
+    # A late cancellation is charged to the one who pays, whoever cancels; they are told
+    # (lesson_changed_by_parent).
     def initialize(user, lesson, scope:, now:, note: nil)
       @user = user
       @lesson = lesson
@@ -59,7 +61,7 @@ module Lessons
 
     # The lessons cancelled.
     def call
-      raise ArgumentError, "only the payer cancels a lesson as the student" unless @lesson.payer_id == @user.id
+      raise ArgumentError, "only the lesson's family cancels it as the student" unless Family.member?(@user, @lesson)
 
       CoachLock.with(@lesson.coach_profile) do
         @lesson.reload
@@ -95,6 +97,7 @@ module Lessons
       data[:note] = @note if @note
       series = @lesson.recurring_series
       Notify.record(user: @lesson.coach_profile.user, kind: "lesson_cancelled_by_student", lesson: @lesson, series: series, data: data)
+      Family.tell_payer(@lesson, by: @user, change: "cancelled", data: data.except(:note))
       return unless @scope == "all_later"
 
       Notify.record(user: @user, kind: "series_cancelled_by_student", lesson: @lesson, series: series, data: data.except(:note))

@@ -1,0 +1,154 @@
+require "test_helper"
+
+# The second parent in a browser (spec, "Parents and children", 9 Dec 2026). Sat 12 Dec 2026,
+# 8:45 am: Lisa pays for her daughter Chloe's Saturday 11:00 am lessons with Daniel (today, Sat 19
+# Dec and Sat 2 Jan, each with 1 h of credit). Her husband Tom joined as Chloe's parent through
+# Lisa's link.
+class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
+  setup { ParentLinks.accept(ParentLinks.create(lisa, chloe, now: t("2026-12-12 08:00")), tom, now: t("2026-12-12 08:00")) }
+
+  def at_sample_time(&) = travel_to(t("2026-12-12 08:45"), &)
+  def coach = coach_profiles(:daniel)
+  def lisa = users(:lisa)
+  def chloe = learners(:chloe)
+  def today = lessons(:chloe_today)
+  def dec_19 = lessons(:chloe_dec_19)
+  def page = "/home/lessons/#{dec_19.id}"
+
+  def tom
+    @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse",
+                          whatsapp_number: "+6591239999")
+  end
+
+  def sign_in(user)
+    post "/auth/password", params: { email: user.email, password: "correct-horse", return_to: "/home" }
+    assert_redirected_to "/home"
+  end
+
+  def sign_out = delete("/auth", params: { return_to: "/home" })
+
+  def told = Notification.where(user: lisa, kind: "lesson_changed_by_parent")
+
+  test "Tom's home lists the lessons Lisa booked for Chloe" do
+    at_sample_time do
+      sign_in(tom)
+      get "/home"
+    end
+    assert_response :ok
+    assert_includes response.body, "Chloe&#39;s backhand with Daniel, for Chloe"
+    assert_includes response.body, %(href="/home/lessons/#{today.id}")
+    assert_includes response.body, %(href="#{page}")
+    assert_includes response.body, "Daniel Reyes"
+  end
+
+  test "the lesson's page says who pays, and offers Tom to move or cancel it" do
+    at_sample_time do
+      sign_in(tom)
+      get "/home/lessons/#{today.id}"
+      assert_response :ok
+      assert_includes response.body, "<dt>Paid by</dt><dd>Lisa Moh</dd>"
+      assert_includes response.body, "Lisa&#39;s note for Daniel"
+      assert_includes response.body, "Cancel lesson"
+      get page
+      assert_includes response.body, %(href="#{page}/move">Move lesson)
+
+      sign_out
+      sign_in(lisa)
+      get "/home/lessons/#{today.id}"
+      assert_not_includes response.body, "Paid by"
+      assert_includes response.body, "Your note for Daniel"
+    end
+  end
+
+  test "cancelling late, the page tells Tom that Lisa's credit is used" do
+    at_sample_time do
+      sign_in(tom)
+      get "/home/lessons/#{today.id}/cancel", params: { scope: "this_lesson" }
+    end
+    assert_response :ok
+    assert_includes response.body, "so Lisa&#39;s 1 h of credit for the lesson is used and doesn&#39;t come back."
+  end
+
+  test "Tom cancels a lesson: each parent's page says who cancelled, and Lisa is told" do
+    at_sample_time do
+      sign_in(tom)
+      post "#{page}/cancel", params: { scope: "this_lesson" }
+      assert_redirected_to page
+      follow_redirect!
+      assert_equal [ "cancelled", tom ], [ dec_19.reload.status, dec_19.cancellation.cancelled_by ]
+      assert_includes response.body, "You cancelled this lesson on Sat 12 Dec. Nothing is charged."
+      assert_equal "cancelled", told.sole.data["change"]
+
+      sign_out
+      sign_in(lisa)
+      get page
+      assert_includes response.body, "Tom cancelled this lesson on Sat 12 Dec. Nothing is charged."
+    end
+  end
+
+  test "Tom asks to move a lesson: Lisa sees who asked, and can take the request back" do
+    at_sample_time do
+      sign_in(tom)
+      post "#{page}/move", params: { times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T07:00:00+08:00" ] }
+      assert_redirected_to page
+      follow_redirect!
+      request = RescheduleRequest.find_by!(lesson: dec_19, requested_by: tom)
+      assert_includes response.body, "You asked to move this lesson"
+      assert_includes response.body, "The times you offered: Sun 13 Dec, 9:00 am; Wed 16 Dec, 7:00 am."
+      assert_equal "asked_to_move", told.sole.data["change"]
+
+      sign_out
+      sign_in(lisa)
+      get "/home"
+      assert_includes response.body, "Tom asked to move this lesson to"
+      get page
+      assert_includes response.body, "Tom asked to move this lesson"
+      assert_includes response.body, "The times Tom offered: Sun 13 Dec, 9:00 am; Wed 16 Dec, 7:00 am."
+      assert_not_includes response.body, "Move lesson"
+
+      post "#{page}/requests/#{request.id}/take_back"
+      assert_redirected_to page
+      follow_redirect!
+      assert_equal "withdrawn", request.reload.status
+      assert_includes response.body, "The request is taken back. The lesson stays at Sat 19 Dec, 11:00 am."
+      assert_includes response.body, "Move lesson"
+    end
+  end
+
+  test "Tom accepts Daniel's request to move a lesson, and Lisa is told" do
+    at_sample_time do
+      todays = "/home/lessons/#{today.id}"
+      request = Reschedules::Propose.new(coach, today, times: [ t("2026-12-13 09:00") ], now: Time.current).call
+      sign_in(tom)
+      get "/home"
+      assert_includes response.body, "Daniel asked to move this lesson to"
+      get todays
+      assert_includes response.body, "Daniel asks to move this lesson"
+      assert_includes response.body, %(action="#{todays}/requests/#{request.id}/accept")
+
+      post "#{todays}/requests/#{request.id}/accept", params: { starts_at: "2026-12-13T09:00:00+08:00" }
+      assert_redirected_to todays
+      assert_equal [ t("2026-12-13 09:00"), "accepted", tom ], [ today.reload.starts_at, request.reload.status, request.answered_by ]
+      assert Notification.exists?(user: users(:daniel), kind: "reschedule_accepted", lesson: today)
+      assert_equal "accepted_move", told.sole.data["change"]
+    end
+  end
+
+  test "a parent who has been removed finds nothing" do
+    ParentLinks.remove(lisa, chloe, tom.id)
+    at_sample_time do
+      sign_in(tom)
+      get "/home"
+      assert_not_includes response.body, "for Chloe"
+      get page
+      assert_response :not_found
+      get "#{page}/cancel"
+      assert_response :not_found
+      post "#{page}/cancel", params: { scope: "this_lesson" }
+      assert_response :not_found
+      post "#{page}/move", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+      assert_response :not_found
+      assert_equal "confirmed", dec_19.reload.status
+    end
+  end
+end

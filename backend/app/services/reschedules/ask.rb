@@ -47,7 +47,8 @@ module Reschedules
     # Whether the lesson's weekly series can be changed from it: it belongs to a running series.
     def self.series?(lesson) = lesson.recurring_series&.status == "active"
 
-    # user: the login that pays for the lesson. times: the new starts offered (Times; nil for any
+    # user: the login that pays for the lesson, or another parent of the child it is for (Family: the
+    # one who pays is then told). times: the new starts offered (Times; nil for any
     # that couldn't be read). scope: this_lesson, until or all_later. until_on: a Date, for until.
     def initialize(user, lesson, times:, now:, note: nil, scope: "this_lesson", until_on: nil)
       @user = user
@@ -62,7 +63,7 @@ module Reschedules
 
     # The waiting RescheduleRequest.
     def call
-      raise ArgumentError, "only the payer asks to move a lesson as the student" unless @lesson.payer_id == @user.id
+      raise ArgumentError, "only the lesson's family asks to move it as the student" unless Family.member?(@user, @lesson)
 
       refuse("invalid_scope", Copy.refusal("invalid_scope")) unless RescheduleRequest::SCOPES.include?(@scope)
       refuse("no_reschedules", Copy.no_reschedules(@coach)) unless self.class.taken_by?(@coach)
@@ -120,6 +121,7 @@ module Reschedules
       data[:note] = @note if @note
       data.merge!(scope: @scope, until_on: @until_on&.iso8601) if series_change?
       Notify.record(user: @coach.user, kind: "reschedule_requested", lesson: @lesson, series: @lesson.recurring_series, data: data)
+      Family.tell_payer(@lesson, by: @user, change: "asked_to_move", data: data.slice(:scope, :until_on).merge(new_starts_at: iso(times.first)))
       request
     end
 

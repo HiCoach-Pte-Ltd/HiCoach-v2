@@ -80,7 +80,7 @@
   <% end %>
   <% if @page.note_for_coach %>
     <div class="web-note">
-      <p class="web-note-label">Your note for <%= @page.coach_first_name %></p>
+      <p class="web-note-label"><%= @page.note_for_coach_label %></p>
       <p><%= @page.note_for_coach %></p>
     </div>
   <% end %>

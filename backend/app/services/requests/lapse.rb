@@ -94,10 +94,13 @@ module Requests
 
         request.update!(status: "lapsed")
         lesson = request.lesson
-        Notify.record(user: request.requested_by, kind: "reschedule_lapsed", lesson: lesson, series: lesson.recurring_series,
-                      data: { starts_at: request.new_starts_at.in_time_zone.iso8601, ends_at: request.new_ends_at.in_time_zone.iso8601,
-                              lesson_starts_at: lesson.starts_at.in_time_zone.iso8601, scope: request.scope,
-                              times: (request.times.map { { starts_at: _1.starts_at.in_time_zone.iso8601, ends_at: _1.ends_at.in_time_zone.iso8601 } } if request.several_times?) }.compact)
+        data = { starts_at: request.new_starts_at.in_time_zone.iso8601, ends_at: request.new_ends_at.in_time_zone.iso8601,
+                 lesson_starts_at: lesson.starts_at.in_time_zone.iso8601, scope: request.scope,
+                 times: (request.times.map { { starts_at: _1.starts_at.in_time_zone.iso8601, ends_at: _1.ends_at.in_time_zone.iso8601 } } if request.several_times?) }.compact
+        # Whoever asked; and the parent who pays, when the other parent asked (Family).
+        ::Reschedules::Answer.told(request).each do |user|
+          Notify.record(user: user, kind: "reschedule_lapsed", lesson: lesson, series: lesson.recurring_series, data: data)
+        end
         request
       end
     end

@@ -35,8 +35,18 @@ module Reschedules
     # coach's lock.
     def self.decline!(request, by:, now:)
       request.update!(status: "declined", answered_at: now, answered_by: by)
-      Notify.record(user: request.requested_by, kind: "reschedule_declined", lesson: request.lesson, series: request.lesson.recurring_series,
-                    data: { starts_at: request.new_starts_at.in_time_zone.iso8601, ends_at: request.new_ends_at.in_time_zone.iso8601 })
+      told(request).each do |user|
+        Notify.record(user: user, kind: "reschedule_declined", lesson: request.lesson, series: request.lesson.recurring_series,
+                      data: { starts_at: request.new_starts_at.in_time_zone.iso8601, ends_at: request.new_ends_at.in_time_zone.iso8601 })
+      end
+    end
+
+    # Who is told the answer: the side that asked. When a parent asked for a lesson another parent
+    # pays for (Family), the one who pays is told as well.
+    def self.told(request)
+      lesson = request.lesson
+      asker = request.requested_by
+      asker.id == lesson.coach_profile.user_id ? [ asker ] : [ asker, lesson.payer ].compact.uniq
     end
 
     # The lesson.
@@ -46,7 +56,7 @@ module Reschedules
       answered = CoachLock.with(lesson.coach_profile) do
         @request.reload
         lesson.reload
-        raise ArgumentError, "only the other side answers a reschedule request" unless @by == answering_side(lesson)
+        raise ArgumentError, "only the other side answers a reschedule request" unless answers?(lesson)
 
         refuse("not_waiting") unless @request.status == "waiting" && lesson.status == "confirmed"
         if @request.scope != "this_lesson" && lesson.recurring_series&.status != "active"
@@ -65,8 +75,13 @@ module Reschedules
         else data[:skipped_dates] = accept_series_change(lesson).map(&:iso8601)
         end
         if @accept
-          Notify.record(user: @request.requested_by, kind: "reschedule_accepted", lesson: lesson, series: lesson.recurring_series, data: data)
+          self.class.told(@request).each do |user|
+            Notify.record(user: user, kind: "reschedule_accepted", lesson: lesson, series: lesson.recurring_series, data: data)
+          end
         end
+        # A parent answered the coach's request on a lesson the other parent pays for.
+        Family.tell_payer(lesson, by: @by, change: @accept ? "accepted_move" : "declined_move",
+                                  data: { new_starts_at: data[:starts_at] })
         lesson
       end
       refuse("not_waiting") if ended
@@ -98,10 +113,11 @@ module Reschedules
       false
     end
 
-    # The coach answers the payer's request; the payer answers the coach's.
-    def answering_side(lesson)
+    # The coach answers the family's request; the one who pays, or another parent of the child
+    # (Family), answers the coach's.
+    def answers?(lesson)
       coach_user = lesson.coach_profile.user
-      @request.requested_by_id == coach_user.id ? lesson.payer : coach_user
+      @request.requested_by_id == coach_user.id ? Family.member?(@by, lesson) : @by == coach_user
     end
 
     def accept(lesson)

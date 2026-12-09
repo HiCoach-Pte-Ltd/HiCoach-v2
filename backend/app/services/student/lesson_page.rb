@@ -1,13 +1,14 @@
 module Student
-  # One lesson's page for the person who pays for it, hicoach.app/home/lessons/<id> (spec, "Student
-  # side, 8 Dec 2026"): the booking details the lesson link page shows once confirmed. Every
-  # sentence is written here; the view shows it as given.
+  # One lesson's page for the person who pays for it, or another parent of the child it is for
+  # (Family), hicoach.app/home/lessons/<id> (spec, "Student side, 8 Dec 2026"): the booking details
+  # the lesson link page shows once confirmed. Every sentence is written here; the view shows it as
+  # given.
   class LessonPage
     attr_reader :lesson
 
-    # The lesson, if this login pays for it; else nil.
+    # The lesson, if this login pays for it or is a parent of the child it is for; else nil.
     def self.find(user, id)
-      Lesson.where(payer_id: user.id).includes(:sport, :learner, :recurring_series, :cancellation, coach_profile: :user).find_by(id: id)
+      Family.lessons(user).includes(:sport, :learner, :recurring_series, :cancellation, coach_profile: :user).find_by(id: id)
     end
 
     def initialize(lesson, user, now:)
@@ -90,6 +91,7 @@ module Student
     # A booking whose hold the bank wants to approve with the person: the line above "Approve the
     # payment", or nil.
     def approve_booking_line
+      return if other_payer
       return unless @lesson.status == "waiting_for_coach" && @lesson.card_payments.any? { _1.status == "needs_action" }
 
       "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when " \
@@ -111,6 +113,7 @@ module Student
         [ "Place", @lesson.location_name || "To be agreed with #{coach_first_name}" ],
         ([ "Court", court_line ] if court_line),
         ([ "For", @lesson.learner.name ] if @lesson.learner.user_id != @user.id),
+        ([ "Paid by", other_payer.name ] if other_payer),
         [ "Price", Copy.money(@lesson.price_cents) ],
         ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?)
       ].compact
@@ -118,6 +121,11 @@ module Student
 
     def note_for_student = @lesson.coach_note_for_student.presence
     def note_for_coach = @lesson.student_note_for_coach.presence
+
+    # "Your note for Daniel"; the other parent's when they booked the lesson: "Lisa's note for Daniel".
+    def note_for_coach_label
+      "#{other_payer ? "#{Copy.first_name(other_payer.name)}'s" : 'Your'} note for #{coach_first_name}"
+    end
 
     private
 
@@ -130,10 +138,12 @@ module Student
       on = Copy.day(cancellation.cancelled_at)
       case cancellation.reason
       when "student"
-        who = cancellation.cancelled_by_id == @user.id ? "You" : "#{coach_first_name}, because you asked,"
+        who = if cancellation.cancelled_by_id == coach.user_id then "#{coach_first_name}, because you asked,"
+        else who_did(cancellation.cancelled_by)
+        end
         charge = cancellation.charged? ? "It was a late cancellation, so the lesson is charged." : "Nothing is charged."
         "#{who} cancelled this lesson on #{on}. #{charge}"
-      when "request_withdrawn" then "You took this request back on #{on}. Nothing is charged."
+      when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "coach"
         [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",
           ("#{coach_first_name}'s reason: #{cancellation.note}" if cancellation.note.present?) ].compact.join(" ")
@@ -143,7 +153,18 @@ module Student
     # "S$80 is held on your card, not taken." while a booking's hold waits with it; else nil.
     def held_line
       payment = @lesson.card_payments.find(&:held?)
-      "#{Copy.money(payment.amount_cents)} is held on your card, not taken. It is let go if the lesson isn't booked." if payment
+      return unless payment
+
+      whose = other_payer ? "#{Copy.first_name(other_payer.name)}'s" : "your"
+      "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the lesson isn't booked."
+    end
+
+    # The other parent, who pays for this lesson, when the login doesn't; else nil.
+    def other_payer = Family.payer_for(@user, @lesson)
+
+    # "You", or the other parent's first name.
+    def who_did(person)
+      person.nil? || person.id == @user.id ? "You" : Copy.first_name(person.name)
     end
 
     def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)

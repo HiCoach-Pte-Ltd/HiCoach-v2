@@ -1,0 +1,43 @@
+# Whose lessons a login sees and can change on the student's pages (spec, "Parents and children",
+# 9 Dec 2026): everything it pays for, and every lesson, weekly lesson and class place of a child
+# it is a parent of. Lisa and Tom are both parents of Chloe: each sees all of Chloe's lessons,
+# including the ones the other booked, and can cancel or move any of them. The parent who booked a
+# lesson still pays for it, and is told when the other parent changes it (lesson_changed_by_parent).
+module Family
+  # What tell_payer says happened.
+  CHANGES = %w[cancelled asked_to_move accepted_move declined_move took_back].freeze
+
+  # The children the login is a parent of: learners with no login of their own.
+  def self.child_ids(user)
+    GuardianLink.where(parent_id: user.id).joins(:learner).where(learners: { user_id: nil }).pluck(:learner_id)
+  end
+
+  def self.lessons(user) = Lesson.where(payer_id: user.id).or(Lesson.where(learner_id: child_ids(user)))
+  def self.series(user) = RecurringSeries.where(payer_id: user.id).or(RecurringSeries.where(learner_id: child_ids(user)))
+  def self.places(user) = GroupClassPlace.where(payer_id: user.id).or(GroupClassPlace.where(learner_id: child_ids(user)))
+  def self.members(user) = GroupClassMember.where(payer_id: user.id).or(GroupClassMember.where(learner_id: child_ids(user)))
+
+  # Whether the login may see and change this lesson, weekly lesson or class place.
+  def self.member?(user, record)
+    record.payer_id == user.id || child_ids(user).include?(record.learner_id)
+  end
+
+  # The other parent, who pays for it, when the login doesn't; nil when the login pays.
+  def self.payer_for(user, record)
+    record.payer if record.payer_id && record.payer_id != user.id
+  end
+
+  # Tells the parent who pays that another parent changed their lesson or weekly request. Nothing
+  # when the one who pays did it themself, or the coach did. change: one of CHANGES.
+  def self.tell_payer(record, by:, change:, data: {})
+    payer = record.payer
+    return if payer.nil? || payer.id == by.id || by.id == record.coach_profile.user_id
+
+    lesson = record if record.is_a?(Lesson)
+    starts_at = lesson ? lesson.starts_at : record.first_starts_at
+    Notify.record(user: payer, kind: "lesson_changed_by_parent", lesson: lesson, series: lesson ? lesson.recurring_series : record,
+                  data: { starts_at: starts_at.in_time_zone.iso8601 }.merge(data)
+                                                                     .merge(change: change, parent_name: by.name,
+                                                                            learner_name: record.learner.name))
+  end
+end

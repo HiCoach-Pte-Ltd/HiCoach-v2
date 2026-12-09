@@ -9,8 +9,11 @@ module Student
     attr_reader :lesson, :scope
 
     # scope: this_lesson or all_later; nil while a lesson of a weekly series hasn't picked one.
-    def initialize(lesson, scope:, now:)
+    # user: who is asking. When the other parent pays for the lesson (Family), the cost is theirs:
+    # "Lisa pays S$80".
+    def initialize(lesson, scope:, now:, user: nil)
       @lesson = lesson
+      @payer_name = Copy.first_name(Family.payer_for(user, lesson)&.name) if user
       @scope = scope.presence
       @scope = "this_lesson" if @scope.nil? && !series?
       @now = now
@@ -98,9 +101,19 @@ module Student
       payment = Lessons::Payment.new(lesson, now: @now)
       credit = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
       card = Copy.money(payment.no_trip_card_cents) if payment.no_trip_card_cents.positive?
+      return other_pays_clause(credit, card) if @payer_name
+
       if credit && card then "your #{credit} for the lesson is used and you pay #{card}"
       elsif credit then "your #{credit} for the lesson is used and doesn't come back"
       else "you pay #{card} and get no credit"
+      end
+    end
+
+    # The same, when the other parent pays for the lesson.
+    def other_pays_clause(credit, card)
+      if credit && card then "#{@payer_name}'s #{credit} for the lesson is used and #{@payer_name} pays #{card}"
+      elsif credit then "#{@payer_name}'s #{credit} for the lesson is used and doesn't come back"
+      else "#{@payer_name} pays #{card} and gets no credit"
       end
     end
 

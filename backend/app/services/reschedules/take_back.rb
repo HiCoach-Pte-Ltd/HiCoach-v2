@@ -2,6 +2,7 @@ module Reschedules
   # The student takes back a request to move a lesson that the coach hasn't answered (spec, "Student
   # side": decided 9 Dec 2026). The lesson stays at its booked time, the request leaves the coach's
   # Requests list (it is no longer waiting), and the student can ask for another time or cancel.
+  # The other parent of the child can take it back as well (Family); the one who pays is then told.
   # Refused: not_waiting (answered, lapsed or taken back already; a second call changes nothing).
   class TakeBack
     def initialize(request, by:, now:)
@@ -12,13 +13,16 @@ module Reschedules
 
     # The request, withdrawn.
     def call
-      raise ArgumentError, "only the person who asked takes a request back" unless @request.requested_by_id == @by.id
+      lesson = @request.lesson
+      family = @request.requested_by_id != lesson.coach_profile.user_id && Family.member?(@by, lesson)
+      raise ArgumentError, "only the side that asked takes a request back" unless @request.requested_by_id == @by.id || family
 
-      CoachLock.with(@request.lesson.coach_profile) do
+      CoachLock.with(lesson.coach_profile) do
         @request.reload
         raise ::Requests::Refused.new("not_waiting", Copy.refusal("not_waiting")) unless @request.status == "waiting"
 
         @request.update!(status: "withdrawn", updated_at: @now)
+        Family.tell_payer(lesson, by: @by, change: "took_back")
         @request
       end
     end

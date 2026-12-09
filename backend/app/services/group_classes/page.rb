@@ -248,11 +248,12 @@ module GroupClasses
       spaces_left.positive? ? :open : :full
     end
 
-    # The account's own place first, then its children by name.
+    # The account's own place first, then its children by name: the places it pays for, and those
+    # of a child it is a parent of, whoever joined them (Family).
     def my_places
       return [] unless @user
 
-      @my_places ||= @group_class.places.confirmed.where(payer: @user).includes(:learner)
+      @my_places ||= @group_class.places.confirmed.where(id: Family.places(@user).select(:id)).includes(:learner)
                                  .sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
     end
 
@@ -261,7 +262,7 @@ module GroupClasses
     def my_members
       return [] unless @user && @series
 
-      @my_members ||= @series.members.confirmed.where(payer: @user).includes(:learner)
+      @my_members ||= @series.members.confirmed.where(id: Family.members(@user).select(:id)).includes(:learner)
                              .sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
     end
 
