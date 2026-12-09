@@ -177,6 +177,32 @@ module Coach
       back.positive? ? "#{line} #{payer} gets #{Copy.credits(back)} back." : line
     end
 
+    # A student's weather report waiting for the coach (spec, 10 Dec 2026): what agreeing does, and
+    # until when the coach can answer. "Lisa reported that weather stopped play at 10:20 am: 30 min
+    # played. If you agree, Lisa gets 30 min of credit back." Before the start: "Lisa asks you to
+    # cancel for the weather. If you agree, the lesson is cancelled and Lisa gets 1 h of credit
+    # back, as when you cancel for weather."
+    def self.student_weather(report, payer:)
+      lesson = report.lesson
+      who = Copy.first_name(report.reported_by.name)
+      free = Cancellations::Rules.free?(lesson)
+      if report.before_start?
+        back = free ? "" : " and #{payer} gets #{Copy.credits(lesson.duration_minutes)} back, as when you cancel for weather"
+        "#{who} asks you to cancel for the weather. If you agree, the lesson is cancelled#{back}."
+      else
+        played = Weather.played_minutes(lesson, stopped_at: report.stopped_at, step_minutes: Weather.step_minutes_for(lesson))
+        back = free ? 0 : lesson.duration_minutes - played
+        line = "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)}: " \
+               "#{played.zero? ? 'nothing played' : "#{Copy.duration(played)} played"}."
+        back.positive? ? "#{line} If you agree, #{payer} gets #{Copy.credits(back)} back." : line
+      end
+    end
+
+    # "Answer by 12:00 pm. If you don't, it is accepted."
+    def self.student_weather_answer_by(report)
+      "Answer by #{Copy.time(report.answer_by)}. If you don't, it is accepted."
+    end
+
     # One amount of the waiver stepper: its label, the primary button and what it means. The whole
     # lesson of a cancellation the student asked for is worded as the Late-cancel-waive board; the
     # amount that gives back the whole lesson with the weather credit says so.

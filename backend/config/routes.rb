@@ -100,7 +100,11 @@ Rails.application.routes.draw do
           get :cancellation_preview, to: "cancellations#preview", format: false
           resource :cancellation, only: :create, format: false
           resource :weather_options, only: :show, format: false
-          resource :weather_report, only: :create, format: false
+          resource :weather_report, only: :create, format: false do
+            # A student's weather report: the coach agrees or says no (spec, 10 Dec 2026).
+            post :agree
+            post :decline
+          end
           resource :waiver, only: :create, format: false
         end
         resources :bookings, only: [], format: false do
@@ -272,6 +276,8 @@ Rails.application.routes.draw do
     post "home/lessons/:id/move", to: "lesson_moves#create"
     post "home/lessons/:id/requests/:request_id/take_back", to: "lesson_moves#take_back"
     post "home/lessons/:id/take_back", to: "home#take_back"
+    get "home/lessons/:id/weather", to: "weather_reports#show", as: :student_weather_page
+    post "home/lessons/:id/weather", to: "weather_reports#create"
     # Another time for a skipped week (spec, "Picking another time for a skipped week", 9 Dec 2026).
     get "home/weeks/:id", to: "skipped_weeks#show", as: :skipped_week_page
     post "home/weeks/:id", to: "skipped_weeks#create"

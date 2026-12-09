@@ -1,0 +1,94 @@
+require "test_helper"
+
+# Daniel agrees to Lisa's weather report on Chloe's lesson, today 11:00 am to 12:00 pm, or says no;
+# unanswered an hour after the lesson, it is accepted (spec, "Weather reports, coach no-show and
+# contests", Joshua, 10 Dec 2026).
+module Weather
+  class AnswerStudentReportTest < ActiveSupport::TestCase
+    def lesson = lessons(:chloe_today)
+
+    def report(stopped_at = nil, now:)
+      StudentReport.new(users(:lisa), lesson, stopped_at: stopped_at, now: now).call
+    end
+
+    def answer(agree, now:, by: users(:daniel))
+      AnswerStudentReport.new(lesson, agree: agree, now: now, by: by).call
+    end
+
+    def told(kind) = Notification.where(kind: kind).map { [ _1.user, _1.data ] }
+
+    test "agreed before the start, the lesson is cancelled for weather and Lisa is told" do
+      report(now: t("2026-12-12 10:00"))
+      r = answer(true, now: t("2026-12-12 10:10"))
+      assert_equal [ "accepted", t("2026-12-12 10:10"), users(:daniel) ], [ r.status, r.answered_at, r.answered_by ]
+      lesson.reload
+      assert_equal "cancelled", lesson.status
+      c = lesson.cancellation
+      assert_equal [ "weather", users(:daniel), true, 60 ], [ c.reason, c.cancelled_by, c.charged?, c.rules_credit_back_minutes ]
+      assert_equal 0, coach_profiles(:daniel).penalty_points.count
+      assert_nil lesson.weather_report
+      assert_equal [ [ users(:lisa), { "stopped_at" => nil, "answered" => true } ] ], told("weather_report_accepted")
+    end
+
+    test "agreed during the lesson, it records weather stopping play at the time Lisa picked" do
+      report(t("2026-12-12 11:20"), now: t("2026-12-12 11:25"))
+      answer(true, now: t("2026-12-12 11:40"))
+      w = lesson.reload.weather_report
+      assert_equal [ t("2026-12-12 11:20"), 30, 30, 15 ], [ w.stopped_at, w.played_minutes, w.unplayed_minutes, w.step_minutes ]
+      assert_equal [ users(:lisa), t("2026-12-12 11:25") ], [ w.reported_by, w.reported_at ]
+      assert_equal "confirmed", lesson.status
+      assert_nil lesson.cancellation
+    end
+
+    test "a report made before the start and agreed after it gives the whole lesson back" do
+      report(now: t("2026-12-12 10:30"))
+      answer(true, now: t("2026-12-12 11:05"))
+      w = lesson.reload.weather_report
+      assert_equal [ t("2026-12-12 11:00"), 0, 60 ], [ w.stopped_at, w.played_minutes, w.unplayed_minutes ]
+      assert_equal "confirmed", lesson.status
+    end
+
+    test "said no, nothing changes and Lisa is told" do
+      report(t("2026-12-12 11:20"), now: t("2026-12-12 11:25"))
+      r = answer(false, now: t("2026-12-12 11:30"))
+      assert_equal [ "declined", users(:daniel) ], [ r.status, r.answered_by ]
+      assert_nil lesson.reload.weather_report
+      assert_equal "confirmed", lesson.status
+      assert_equal [ [ users(:lisa), { "stopped_at" => "2026-12-12T11:20:00+08:00", "answered" => true } ] ],
+                   told("weather_report_declined")
+    end
+
+    test "a second answer is refused and changes nothing" do
+      report(t("2026-12-12 11:20"), now: t("2026-12-12 11:25"))
+      answer(false, now: t("2026-12-12 11:30"))
+      code = assert_raises(Requests::Refused) { answer(true, now: t("2026-12-12 11:35")) }.code
+      assert_equal "not_waiting", code
+      assert_nil lesson.reload.weather_report
+    end
+
+    test "with no report there is nothing to answer" do
+      assert_equal "not_waiting", assert_raises(Requests::Refused) { answer(true, now: t("2026-12-12 11:35")) }.code
+    end
+
+    test "a lesson cancelled another way while the report waited is left as it is" do
+      report(now: t("2026-12-12 10:00"))
+      Lessons::CancelByCoach.new(coach_profiles(:daniel), lesson, reason: "other", scope: "this_lesson", now: t("2026-12-12 10:05")).call
+      r = answer(true, now: t("2026-12-12 10:10"))
+      assert_equal "closed", r.status
+      assert_equal "coach", lesson.reload.cancellation.reason
+      assert_empty told("weather_report_accepted")
+    end
+
+    test "unanswered an hour after the lesson's end, the report is accepted with no one answering" do
+      report(t("2026-12-12 11:20"), now: t("2026-12-12 11:25"))
+      assert_empty AcceptUnanswered.new(now: t("2026-12-12 12:59")).call
+      accepted = AcceptUnanswered.new(now: t("2026-12-12 13:00")).call
+      assert_equal 1, accepted.size
+      assert_equal [ "accepted", nil ], [ accepted.first.status, accepted.first.answered_by ]
+      assert_equal 30, lesson.reload.weather_report.unplayed_minutes
+      assert_equal [ [ users(:lisa), { "stopped_at" => "2026-12-12T11:20:00+08:00", "answered" => false } ] ],
+                   told("weather_report_accepted")
+      assert_empty AcceptUnanswered.new(now: t("2026-12-12 13:05")).call
+    end
+  end
+end

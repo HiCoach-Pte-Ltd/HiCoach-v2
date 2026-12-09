@@ -31,6 +31,7 @@ class Lesson < ApplicationRecord
   has_one :unpaid_charge, dependent: :destroy
   has_one :penalty_point, dependent: :destroy
   has_one :weather_report, dependent: :destroy
+  has_one :student_weather_report, dependent: :destroy
   has_one :credit_refund, dependent: :destroy
   # The credit the lesson takes, and the credit given back for it (Credits::Settle).
   has_many :credit_uses, dependent: :destroy
