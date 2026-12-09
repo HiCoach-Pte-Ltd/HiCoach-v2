@@ -31,6 +31,8 @@ module Rain
   NEAR_KM = 2.0
   # The lessons a card can show rain for.
   STATUSES = %w[confirmed waiting_for_student].freeze
+  # A group class's card shows rain while the class is open.
+  CLASS_STATUS = "open".freeze
 
   # The five regions of NEA's 24-hour forecast, at the points NEA's own feeds label them with
   # (regionMetadata of api-open.data.gov.sg/v2/real-time/api/psi, read 9 Dec 2026). A place belongs

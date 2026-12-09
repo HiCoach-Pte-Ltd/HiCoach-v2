@@ -950,8 +950,9 @@ class _Today extends StatelessWidget {
     final later = nextClass?.startsAt ?? nextLesson?.startsAt;
     // A card below shows a forecast or a rain check: its sources are named.
     final showsRain = items.isEmpty
-        ? nextClass == null && nextLesson?.rain != null
-        : lessons.any((l) => l.rain != null);
+        ? (nextClass != null ? nextClass.rain : nextLesson?.rain) != null
+        : lessons.any((l) => l.rain != null) ||
+              groupClasses.any((g) => g.rain != null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

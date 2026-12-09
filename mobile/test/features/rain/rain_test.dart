@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/models/class_card.dart';
 import 'package:hi_coach/core/models/lesson_card.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/rain/rain.dart';
 import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
@@ -56,6 +58,25 @@ LessonCard _lesson(Object? rain, {bool sent = true}) => LessonCard.fromJson({
   'reschedule': null,
   if (sent) 'rain': rain,
 });
+
+/// A group class this afternoon as Schedule and Home send it, with [rain].
+Map<String, dynamic> _classJson(Object? rain, {bool sent = true}) => {
+  'id': 'a3c1f0de-0000-4000-8000-000000000001',
+  'title': "Beginners' clinic",
+  'starts_at': '2026-12-12T16:00:00+08:00',
+  'ends_at': '2026-12-12T17:30:00+08:00',
+  'location_name': 'Farrer Park Tennis Centre',
+  'capacity': 4,
+  'joined': 2,
+  'joined_line': '2 of 4 joined',
+  'weekly': false,
+  if (sent) 'rain': rain,
+};
+
+/// What a class's card carries after rain: its rain check never has a message
+/// to send, because a class has several students.
+Map<String, dynamic> _classRain() =>
+    _rain()..['check'] = {'rained': true, 'line': _rained, 'ask': null};
 
 void main() {
   test('the rain example parses', () {
@@ -156,6 +177,50 @@ void main() {
     await t.pumpWidget(wrap(HcLessonCard(lesson: _lesson(_rain()))));
     expect(find.text(_rained), findsOneWidget);
     expect(find.byKey(const ValueKey('ask-about-rain')), findsNothing);
+  });
+
+  test('a class card reads its rain, and has none when none is sent', () {
+    final rain = ClassCard.fromJson(_classJson(_classRain())).rain!;
+    expect(rain.line, _forecast);
+    expect(rain.check!.rained, isTrue);
+    expect(rain.check!.ask, isNull);
+    expect(ClassCard.fromJson(_classJson(null)).rain, isNull);
+    expect(ClassCard.fromJson(_classJson(null, sent: false)).rain, isNull);
+  });
+
+  testWidgets('a class card shows the forecast and the rain check, no button', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      wrap(
+        HcClassCard(groupClass: ClassCard.fromJson(_classJson(_classRain()))),
+      ),
+    );
+    expect(find.text(_forecast), findsOneWidget);
+    expect(find.text(_rained), findsOneWidget);
+    expect(find.byKey(const ValueKey('ask-about-rain')), findsNothing);
+
+    await t.pumpWidget(
+      wrap(HcClassCard(groupClass: ClassCard.fromJson(_classJson(null)))),
+    );
+    expect(find.textContaining('rain'), findsNothing);
+  });
+
+  testPhone('Home names the weather sources when only a class shows rain', (
+    t,
+  ) async {
+    final home = example('coach_home');
+    ((home['today'] as Map)['group_classes'] as List).add(
+      _classJson(_classRain()),
+    );
+    final app = chatApp(
+      replies: {('GET', '/api/v1/coach/home'): (_) => jsonReply(200, home)},
+    );
+    await app.pump(t);
+    expect(find.text(_forecast), findsOneWidget);
+    expect(find.text(_rained), findsOneWidget);
+    expect(find.text(_ask), findsNothing);
+    expect(find.text(RainCredit.label), findsOneWidget);
   });
 
   testPhone('Home shows rain on the card and names its sources', (t) async {

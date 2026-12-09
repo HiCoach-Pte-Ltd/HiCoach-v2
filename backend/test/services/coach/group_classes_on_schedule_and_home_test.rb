@@ -26,11 +26,26 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
     group_class = make_class("2026-12-16 08:00")
     assert_equal [ { id: group_class.id, title: "Beginners' clinic", starts_at: "2026-12-16T08:00:00+08:00",
                      ends_at: "2026-12-16T09:30:00+08:00", location_name: "Kallang Tennis Centre", capacity: 4, joined: 0,
-                     joined_line: "0 of 4 joined", weekly: false } ], schedule[:group_classes]
+                     joined_line: "0 of 4 joined", weekly: false, rain: nil } ], schedule[:group_classes]
 
     GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))
     GroupClassPlace.create!(group_class: group_class, learner: learners(:marcus), payer: users(:lisa))
     assert_equal [ 2, "2 of 4 joined" ], schedule[:group_classes].first.values_at(:joined, :joined_line)
+  end
+
+  test "a class within 24 hours at a picked place shows the chance of rain, on Schedule and on Home" do
+    place = Place.create!(google_place_id: "ChIJkallang01", latitude: 1.306412, longitude: 103.874508, position_fetched_at: now - 1.day)
+    RainForecast.create!(place: place, fetched_at: now - 30.minutes,
+                         blocks: [ { "at" => t("2026-12-12 17:00").iso8601, "chance" => 70 },
+                                   { "at" => t("2026-12-13 08:00").iso8601, "chance" => 70 } ])
+    today = make_class("2026-12-12 16:00", joined: %i[chloe], place: place)
+    make_class("2026-12-12 18:00")                                  # its place was only typed
+    tomorrow = make_class("2026-12-13 07:30", joined: %i[chloe], place: place) # the next thing on a later day
+
+    rain = { chance: 70, words: nil, line: "70% chance of rain", check: nil }
+    assert_equal [ rain, nil ], schedule[:group_classes].first(2).map { _1[:rain] }
+    assert_equal [ [ today.id, rain ] ], home.dig(:today, :group_classes).first(1).map { _1.values_at(:id, :rain) }
+    assert_equal [ tomorrow.id, "70% chance of rain" ], home.dig(:today, :next_class).then { [ _1[:id], _1.dig(:rain, :line) ] }
   end
 
   test "a class without a title is named after its sport, and classes come in start order" do

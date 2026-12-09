@@ -1,4 +1,5 @@
 import 'json_fields.dart';
+import 'lesson_card.dart' show LessonRain;
 
 /// A group class at a glance, as Schedule and Home list it
 /// (docs/api/README.md, "Group class card").
@@ -13,6 +14,7 @@ class ClassCard {
     required this.joined,
     required this.joinedLine,
     this.weekly = false,
+    this.rain,
   });
 
   final String id;
@@ -35,6 +37,11 @@ class ClassCard {
   /// One week of a class that repeats every week.
   final bool weekly;
 
+  /// The chance of rain and the rain check, as on a lesson card but with no
+  /// message to send (a class has several students). Null when there is
+  /// nothing to say.
+  final LessonRain? rain;
+
   /// A weekly class holds the coach's time from the day it is made. A one-off
   /// class holds it once a student has joined; until then other students can
   /// still book the time.
@@ -53,6 +60,11 @@ class ClassCard {
     joinedLine: jsonString(j, 'joined_line'),
     // Not sent by a server from before weekly classes.
     weekly: j['weekly'] == true,
+    // Not sent by a server from before classes showed rain.
+    rain: switch (j['rain']) {
+      final Map<String, dynamic> rain => LessonRain.fromJson(rain),
+      _ => null,
+    },
   );
 
   /// The cards under [key]; none from a server that does not send them yet.

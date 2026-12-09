@@ -53,6 +53,24 @@ class RainRefreshTest < ActiveSupport::TestCase
     end
   end
 
+  test "a group class with a picked place gets its forecast too, while it is open" do
+    with_rain do |forecaster, _nea|
+      place = Place.create!(google_place_id: "ChIJfarrer02", latitude: FARRER.first, longitude: FARRER.last,
+                            position_fetched_at: t("2026-12-10 09:00"))
+      group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-12 16:00"),
+                                       ends_at: t("2026-12-12 17:30"), location_name: "Farrer Park Tennis Centre", place: place,
+                                       capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+      refresh("2026-12-11 15:00") # 25 hours before
+      assert_empty forecaster.asked
+      refresh("2026-12-11 20:00")
+      assert_equal [ FARRER ], forecaster.asked
+
+      group_class.update_columns(status: "cancelled")
+      refresh("2026-12-12 08:00")
+      assert_equal 1, forecaster.asked.size, "a cancelled class asks nothing"
+    end
+  end
+
   test "each source is asked again at its own pace" do
     with_rain do |forecaster, nea|
       place_marcus

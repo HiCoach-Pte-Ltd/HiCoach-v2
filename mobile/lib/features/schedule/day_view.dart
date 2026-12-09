@@ -125,7 +125,9 @@ class DayView extends StatelessWidget {
           if (i > 0) const SizedBox(height: HiCoachShape.space8),
           card.$2,
         ],
-        if (lessons.any((l) => l.rain != null)) const RainCredit(),
+        if (lessons.any((l) => l.rain != null) ||
+            classes.any((g) => g.rain != null))
+          const RainCredit(),
         if (cards.isEmpty)
           Column(
             children: [
