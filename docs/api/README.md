@@ -195,7 +195,7 @@ Who the coach can start a chat with: the people who book and pay and have a less
 
 ### POST /api/v1/coach/conversations
 
-Opens the chat with a person. Body: `{"person_id": "<user id>"}` (one of `people`), or `{"lesson_id": "<lesson id>"}` for "Message" on a lesson, which opens the chat with whoever pays for it. `201` for a new chat, `200` for the one they already have; the answer is the chat screen (below). `404 not_found` for a person the coach can't write to or a lesson that isn't theirs; `400 bad_request` with neither.
+Opens the chat with a person. Body: `{"person_id": "<user id>"}` (one of `people`), or `{"lesson_id": "<lesson id>"}` for "Message" on a lesson, which opens the chat with whoever pays for it. `201` for a new chat, `200` for the one they already have; the answer is the chat screen (below). `422 chat_with_yourself` ("You can't start a chat with yourself.") for the coach's own login, or a lesson they booked with it; `404 not_found` for a person the coach can't write to or a lesson that isn't theirs; `400 bad_request` with neither.
 
 ### GET /api/v1/coach/conversations/:id
 

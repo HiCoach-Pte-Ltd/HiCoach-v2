@@ -21,6 +21,10 @@ module Api
         # POST /api/v1/coach/conversations {person_id} or {lesson_id}: opens the chat with that person,
         # or with the one who pays for that lesson. 201 for a new chat, 200 for the one they already have.
         def create
+          if own_chat?
+            return render_error(:unprocessable_entity, "chat_with_yourself", Copy.refusal("chat_with_yourself"))
+          end
+
           person = person_to_chat_with
           return chat_not_found unless person
 
@@ -90,6 +94,16 @@ module Api
         end
 
         def unread_total = { unread: ::Chat::Unread.total_for_coach(coach_profile) }
+
+        # Asked to chat with the coach themself: they booked a lesson with their own login, so they are
+        # one of their own students.
+        def own_chat?
+          if params[:lesson_id].present?
+            Lesson.where(id: params[:lesson_id], coach_profile: coach_profile, payer_id: current_user.id).exists?
+          else
+            params[:person_id].to_s == current_user.id
+          end
+        end
 
         def person_to_chat_with
           if params[:lesson_id].present?
