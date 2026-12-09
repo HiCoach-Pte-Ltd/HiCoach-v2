@@ -11,6 +11,8 @@ class Package < ApplicationRecord
 
   belongs_to :coach_profile
   belongs_to :sport
+  has_many :package_links, dependent: :destroy
+  has_many :package_purchases, dependent: :destroy
 
   validates :hours, numericality: { only_integer: true, in: HOURS }
   validates :price_cents, numericality: { only_integer: true, greater_than_or_equal_to: Fees::MINIMUM_CHARGE_CENTS }

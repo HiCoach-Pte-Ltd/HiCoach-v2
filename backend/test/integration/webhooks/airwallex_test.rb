@@ -134,6 +134,26 @@ class AirwallexWebhookTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a message about a package payment the bank approved takes the money and gives the credit" do
+    with_payments do |fake|
+      package = Package.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hours: 10, price_cents: 95_500)
+      link = PackageLink.create!(coach_profile: coach_profiles(:daniel), package: package)
+      intent_id = Packages::Buy.new(link, sarah, now: now).start.fetch(:intent_id)
+
+      # Not approved yet: nothing changes.
+      assert_equal 200, deliver(event("payment_intent.requires_capture", intent_id))
+      assert_equal "starting", PackagePurchase.sole.status
+
+      # Sarah's bank approves, and she closes the page before it finishes.
+      fake.approve(intent_id)
+      message = event("payment_intent.requires_capture", intent_id)
+      assert_equal [ 200, 200 ], [ deliver(message), deliver(message) ]
+      assert_equal [ "paid", now, 95_500 ], PackagePurchase.sole.attributes.values_at("status", "paid_at", "charged_cents")
+      assert_equal [ [ intent_id, 95_500 ] ], fake.captured
+      assert_equal [ 600 ], CreditBatch.where(payer: sarah, package_purchase: PackagePurchase.sole).pluck(:minutes)
+    end
+  end
+
   test "only what Airwallex itself says is believed, whatever the message is called" do
     give_card(sarah)
     with_payments do |fake|

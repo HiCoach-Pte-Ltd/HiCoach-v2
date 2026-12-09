@@ -1,0 +1,165 @@
+<% content_for :title, "#{@page.title} · HiCoach" %>
+<% state = @page.state %>
+
+<section class="web-card">
+  <div class="web-coach">
+    <% if @page.coach_photo_url.present? %>
+      <img class="web-avatar" src="<%= @page.coach_photo_url %>" alt="" referrerpolicy="no-referrer">
+    <% else %>
+      <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= @page.coach_name.first %></span>
+    <% end %>
+    <span class="web-coach-name"><%= @page.coach_name %></span>
+  </div>
+
+  <% if state == :bought %>
+    <p class="web-eyebrow web-eyebrow-done">Bought</p>
+  <% end %>
+  <h1 class="web-title"><%= @page.title %></h1>
+  <% if @page.intro %>
+    <p class="web-intro"><%= @page.intro %></p>
+  <% end %>
+
+  <% if @page.rows? %>
+    <dl class="web-rows">
+      <% @page.rows.each do |label, value| %>
+        <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
+      <% end %>
+    </dl>
+  <% end %>
+  <% if %i[open yours].include?(state) %>
+    <p class="web-hint"><%= @page.terms %></p>
+  <% end %>
+
+  <% if state == :open %>
+    <% if current_user.nil? %>
+      <%= render "web/shared/sign_in", heading: "Sign in to buy", return_to: request.path %>
+    <% elsif @page.owes? %>
+      <div class="web-form">
+        <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you buy a package.</p>
+        <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>
+      </div>
+    <% elsif @approve %>
+      <div class="web-form">
+        <p class="web-intro"><%= @page.approve_line %></p>
+        <p class="web-error" id="pay-error" role="alert" hidden></p>
+        <div id="pay-form" class="web-card-form" hidden></div>
+        <button type="button" class="web-button" id="pay-start" data-path="<%= @page.path %>">Approve with your bank</button>
+        <p class="web-hint web-center">Your card details go straight to Airwallex, the payment company HiCoach uses.
+          HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
+          cards.<% end %></p>
+        <p class="web-center web-card-back"><a href="<%= @page.path %>">Not now</a></p>
+      </div>
+
+      <script>
+        (function () {
+          var button = document.getElementById("pay-start");
+          var box = document.getElementById("pay-form");
+          var error = document.getElementById("pay-error");
+          if (!button || !window.fetch || !window.Promise) return;
+          var token = document.querySelector('meta[name="csrf-token"]');
+          var path = button.getAttribute("data-path");
+          var sorry = "<%= j Copy.refusal("card_hold_unavailable") %>";
+          var setup = null, finished = false;
+
+          function say(text) { error.textContent = text || ""; error.hidden = !text; }
+
+          function send(to, body) {
+            return fetch(to, { method: "POST", credentials: "same-origin",
+                               headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
+                                          "Content-Type": "application/json" },
+                               body: JSON.stringify(body || {}) })
+              .then(function (r) {
+                return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || sorry); return j; },
+                                     function () { throw new Error(sorry); });
+              });
+          }
+
+          // Airwallex's own script draws the form and runs the bank's step.
+          function loadForm() {
+            return new Promise(function (resolve, reject) {
+              if (window.AirwallexComponentsSDK) { resolve(); return; }
+              var script = document.createElement("script");
+              script.src = "https://static.airwallex.com/components/sdk/v1/index.js";
+              script.onload = resolve;
+              script.onerror = function () { reject(new Error(sorry)); };
+              document.head.appendChild(script);
+            });
+          }
+
+          // The form says the bank approved; HiCoach checks with Airwallex before believing it.
+          function done() {
+            if (finished) return;
+            finished = true;
+            send(path + "/pay", { intent_id: setup.intent_id })
+              .then(function () { window.location.assign(path); })
+              .catch(function (e) { finished = false; say(e.message); });
+          }
+
+          function failed(event) {
+            var detail = event && event.detail;
+            say((detail && detail.error && detail.error.message) || "<%= j Copy.refusal("payment_not_approved") %>");
+          }
+
+          button.addEventListener("click", function () {
+            button.disabled = true;
+            say("");
+            send(path + "/setup")
+              .then(function (j) { setup = j; return loadForm(); })
+              .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
+              .then(function () {
+                // autoCapture false: the price is held, and HiCoach takes it once it has checked the card.
+                return window.AirwallexComponentsSDK.createElement("dropIn", {
+                  intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
+                  customer_id: setup.customer_id, methods: ["card"], autoCapture: false, autoSaveCardForFuturePayments: false
+                });
+              })
+              .then(function (form) {
+                box.hidden = false;
+                button.hidden = true;
+                form.mount("pay-form");
+                form.on("success", done);
+                form.on("error", failed);
+              })
+              .catch(function (e) { button.disabled = false; say((e && e.message) || sorry); });
+          });
+        })();
+      </script>
+    <% elsif @page.card_missing? %>
+      <div class="web-form">
+        <a class="web-button" href="<%= @page.card_page %>">Add a card to buy</a>
+        <p class="web-hint web-center">Packages are paid by card. Nothing is taken when you add it.</p>
+      </div>
+    <% else %>
+      <%= form_with url: "#{@page.path}/buy", method: :post, class: "web-form" do %>
+        <% if flash[:buy_error] %>
+          <p class="web-error" role="alert"><%= flash[:buy_error] %></p>
+        <% end %>
+        <% if @page.pays? %>
+          <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
+        <% end %>
+        <button type="submit" class="web-button"><%= @page.buy_button %></button>
+        <p class="web-hint web-center"><%= @page.payment_line %></p>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% if state == :other_account %>
+    <%= form_with url: "/auth", method: :delete, class: "web-form" do %>
+      <%= hidden_field_tag :return_to, request.path %>
+      <button type="submit" class="web-button web-button-secondary">Sign out</button>
+    <% end %>
+  <% end %>
+
+  <% if state == :bought %>
+    <a class="web-button" href="<%= @page.booking_path %>">Book a lesson with <%= @page.coach_first_name %></a>
+    <p class="web-center web-card-back"><a href="/home">Your lessons</a></p>
+  <% end %>
+
+  <% if state == :bought_other && current_user.nil? %>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
+  <% end %>
+
+  <% unless current_user && current_user.id == @link.coach_profile.user_id %>
+    <p class="web-center web-message-coach"><a class="web-chat-page" href="/chat/<%= @link.coach_profile.slug %>">Message <%= @page.coach_first_name %></a></p>
+  <% end %>
+</section>

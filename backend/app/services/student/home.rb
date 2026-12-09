@@ -194,6 +194,7 @@ module Student
             RecurringSeries.where(payer_id: @user.id, status: "waiting_for_coach").pluck(:coach_profile_id) +
             Lesson.where(payer_id: @user.id, status: Lesson::OPEN_STATUSES + [ "completed" ]).distinct.pluck(:coach_profile_id) +
             GroupClassPlace.confirmed.where(payer_id: @user.id).joins(:group_class).distinct.pluck("group_classes.coach_profile_id") +
+            CreditBatch.where(payer_id: @user.id).distinct.pluck(:coach_profile_id) +
             open_links.map(&:coach_profile_id)
       CoachProfile.where(id: ids.uniq).includes(:user).sort_by { _1.user.name }
     end

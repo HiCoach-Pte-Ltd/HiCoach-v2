@@ -17,6 +17,7 @@ module Coach
 
     def call
       { packages: kept.map { shown(_1) },
+        links: PackageLinks.new(@coach, now: @now).call,
         sports: coach_sports.map { { sport_id: _1.sport_id, name: _1.sport.name, hourly_rate_cents: _1.hourly_rate_cents } },
         hours_choices: Package::HOURS_CHOICES,
         expiry_weeks: Package::DEFAULT_EXPIRY_WEEKS,

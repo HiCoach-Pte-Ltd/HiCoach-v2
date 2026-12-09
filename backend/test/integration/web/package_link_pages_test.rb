@@ -1,0 +1,344 @@
+require "test_helper"
+
+# The student's package link page, hicoach.app/p/CODE (slice 5, piece C; spec, "Payment links",
+# "Lesson packages" and "Package money"). Daniel sends Lisa, who pays for Chloe, his package of
+# 10 hours of tennis for S$955.
+class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
+  def coach = coach_profiles(:daniel)
+  def lisa = users(:lisa)
+  def sarah = users(:sarah_koh)
+  def at_sample_time(&) = travel_to(t("2026-12-12 08:45"), &)
+
+  setup do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CoachStudent.create!(coach_profile: coach, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    @package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    @link = PackageLink.create!(coach_profile: coach, package: @package, payer: lisa, learner: learners(:chloe))
+  end
+
+  def path = "/p/#{@link.display_code}"
+
+  def sign_in(user = lisa)
+    user.update!(password: "correct-horse")
+    post "/auth/password", params: { email: user.email, password: "correct-horse", return_to: path }
+  end
+
+  def credit(user = lisa) = CreditBatch.where(payer: user, coach_profile: coach)
+  def purchases = PackagePurchase.where(package_link: @link)
+
+  test "the page shows the package, its price and its last day, asks to sign in, and is kept private" do
+    at_sample_time { get path }
+    assert_response :ok
+    assert_includes response.body, "10 hours of tennis with Daniel Reyes"
+    assert_includes response.body, "S$955 · S$95.50 an hour"
+    assert_includes response.body, "11 Dec 2027"
+    assert_includes response.body, "It pays for your tennis lessons with Daniel, of any length, until it is used up."
+    assert_includes response.body, "Sign in to buy"
+    assert_not_includes response.body, "Lisa"
+    assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
+
+    at_sample_time { get "/p/#{@link.code.downcase}" }
+    assert_response :ok
+    at_sample_time { get "/p/AAAAA-BBBBB" }
+    assert_response :not_found
+  end
+
+  test "on a site with payments off Lisa gets the credit without paying, once" do
+    at_sample_time do
+      sign_in
+      get path
+      assert_includes response.body, "Get this package"
+      assert_includes response.body, "on this test site you get the credit without paying"
+
+      post "#{path}/buy"
+      assert_redirected_to path
+      get path
+      assert_includes response.body, "Your package is bought"
+      assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+      assert_includes response.body, %(href="/#{coach.slug}")
+
+      post "#{path}/buy"
+      assert_equal Copy.refusal("package_link_closed"), flash[:buy_error]
+    end
+
+    purchase = purchases.sole
+    assert_equal [ "paid", 0, 0, 10, 95_500, 52, "per_lesson" ],
+                 purchase.attributes.values_at("status", "charged_cents", "paid_out_cents", "hours", "price_cents", "expiry_weeks", "payout")
+    assert purchase.settled?
+    batch = credit.sole
+    assert_equal [ 600, Date.new(2027, 12, 11), "package", purchase ], [ batch.minutes, batch.expires_on, batch.source, batch.package_purchase ]
+    assert_equal [ lisa, t("2026-12-12 08:45") ], [ @link.reload.claimed_by, @link.claimed_at ]
+    assert_empty CoachEarning.where(package_purchase: purchase)
+    told = Notification.where(user: coach.user, kind: "package_bought").sole
+    assert_equal [ "Lisa Moh", 10, "Tennis", 95_500 ], told.data.values_at("payer_name", "hours", "sport_name", "price_cents")
+  end
+
+  test "with payments on, Lisa needs a card before she can buy" do
+    with_payments do
+      at_sample_time do
+        sign_in
+        get path
+        assert_includes response.body, "Add a card to buy"
+        assert_includes response.body, %(href="/account/card?return_to=#{path}")
+        assert_not_includes response.body, "Pay S$955"
+
+        post "#{path}/buy"
+        assert_redirected_to path
+      end
+      assert_equal "Add a card before you buy.", flash[:buy_error]
+      assert_empty purchases
+      assert_empty credit
+    end
+  end
+
+  test "one click takes the price from Lisa's saved card and gives the credit at once" do
+    give_card(lisa)
+    with_payments do |fake|
+      at_sample_time do
+        sign_in
+        get path
+        assert_includes response.body, "Paying with Visa ending 4242"
+        assert_includes response.body, "Pay S$955"
+        assert_includes response.body, "S$955 is taken from your card now."
+
+        post "#{path}/buy"
+        assert_redirected_to path
+        get path
+        assert_includes response.body, "Your package is bought"
+      end
+
+      purchase = purchases.sole
+      assert_equal [ "paid", 95_500, 0 ], [ purchase.status, purchase.charged_cents, purchase.paid_out_cents ]
+      assert_not purchase.settled?
+      assert_equal [ [ purchase.intent_id, 95_500 ] ], fake.captured
+      assert_equal 600, credit.sole.minutes
+      # Paid per lesson: nothing reaches the wallet until the credit is used.
+      assert_empty CoachEarning.where(package_purchase: purchase)
+    end
+  end
+
+  test "a Paid upfront package puts the price less the fee in the coach's wallet when it is bought" do
+    @package.update!(payout: "upfront")
+    give_card(lisa)
+    with_payments do
+      at_sample_time do
+        sign_in
+        post "#{path}/buy"
+      end
+
+      purchase = purchases.sole
+      earning = CoachEarning.where(package_purchase: purchase).sole
+      assert_equal [ "package_upfront", 92_153, nil, t("2026-12-12 08:45") ],
+                   [ earning.source, earning.amount_cents, earning.lesson_id, earning.earned_at ]
+      assert_equal [ "upfront", 92_153 ], [ purchase.payout, purchase.paid_out_cents ]
+      assert purchase.settled?
+    end
+  end
+
+  test "a declined card buys nothing" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.decline_with = "card_declined"
+      at_sample_time do
+        sign_in
+        post "#{path}/buy"
+        assert_redirected_to path
+        assert_equal Copy.refusal("package_card_declined"), flash[:buy_error]
+        get path
+        assert_includes response.body, "Your card was declined, so nothing was bought."
+        assert_includes response.body, "Pay S$955"
+      end
+
+      purchase = purchases.sole
+      assert_equal [ "failed", "card_declined" ], [ purchase.status, purchase.failure_code ]
+      assert_equal [ purchase.intent_id ], fake.released
+      assert_empty fake.captured
+      assert_empty credit
+    end
+  end
+
+  test "when the bank wants to approve it, Lisa approves in Airwallex's form and gets the credit" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in
+        post "#{path}/buy"
+        assert_redirected_to path
+        get path
+        assert_includes response.body, "Your bank wants to approve this payment with you. S$955 is taken from your card once it has."
+        assert_includes response.body, "Approve with your bank"
+        assert_empty credit
+
+        post "#{path}/pay", params: { intent_id: "int_someone_elses" }, as: :json
+        assert_response :unprocessable_entity
+        assert_equal Copy.refusal("payment_not_approved"), response.parsed_body["error"]
+
+        post "#{path}/setup", as: :json
+        assert_response :ok
+        setup = response.parsed_body
+        assert_equal %w[client_secret currency customer_id env intent_id], setup.keys.sort
+        # The form finishing without the bank's approval gives nothing.
+        post "#{path}/pay", params: { intent_id: setup["intent_id"] }, as: :json
+        assert_response :unprocessable_entity
+        assert_empty credit
+
+        fake.approve(setup["intent_id"])
+        post "#{path}/pay", params: { intent_id: setup["intent_id"] }, as: :json
+        assert_response :ok
+        assert_equal({ "done" => true }, response.parsed_body)
+        assert_equal [ [ setup["intent_id"], 95_500 ] ], fake.captured
+        get path
+        assert_includes response.body, "Your package is bought"
+      end
+
+      assert_equal %w[failed paid], purchases.pluck(:status).sort
+      assert_equal 600, credit.sole.minutes
+    end
+  end
+
+  test "a card from outside Singapore typed into the form is let go and buys nothing" do
+    give_card(lisa)
+    with_payments do |fake|
+      at_sample_time do
+        sign_in
+        post "#{path}/setup", as: :json
+        intent_id = response.parsed_body.fetch("intent_id")
+        fake.approve(intent_id, issuer_country: "US")
+        post "#{path}/pay", params: { intent_id: intent_id }, as: :json
+        assert_response :unprocessable_entity
+        assert_equal Copy.refusal("card_not_singapore"), response.parsed_body["error"]
+        assert_equal [ intent_id ], fake.released
+      end
+      assert_empty fake.captured
+      assert_empty credit
+      assert_equal [ "failed", "card_not_singapore" ], purchases.sole.attributes.values_at("status", "failure_code")
+    end
+  end
+
+  test "the form's addresses need a sign-in, and aren't there for a wrong code" do
+    with_payments do
+      at_sample_time do
+        post "#{path}/setup", as: :json
+        assert_response :forbidden
+        post "#{path}/pay", params: { intent_id: "int_1" }, as: :json
+        assert_response :forbidden
+        post "/p/AAAAA-BBBBB/setup", as: :json
+        assert_response :not_found
+        post "#{path}/buy"
+        assert_redirected_to path
+      end
+      assert_empty purchases
+    end
+  end
+
+  test "a link sent to Lisa is for her account alone" do
+    at_sample_time do
+      sign_in(sarah)
+      get path
+      assert_includes response.body, "This link is for another account"
+      assert_includes response.body, "Sign out"
+      assert_not_includes response.body, "Get this package"
+
+      post "#{path}/buy"
+      assert_equal Copy.refusal("link_other_account"), flash[:buy_error]
+    end
+    assert_empty purchases
+    assert_empty credit(sarah)
+  end
+
+  test "a link for a new student is bought by whoever signs in first, and then says so to anyone else" do
+    @link.update!(payer: nil, learner: nil)
+    sarah.update!(roles: [])
+    at_sample_time do
+      sign_in(sarah)
+      get path
+      assert_includes response.body, "Get this package"
+      post "#{path}/buy"
+      get path
+      assert_includes response.body, "Your package is bought"
+    end
+    assert_equal 600, credit(sarah).sole.minutes
+    assert_equal [ "student" ], sarah.reload.roles
+    assert_equal sarah, @link.reload.claimed_by
+
+    delete "/auth"
+    at_sample_time do
+      sign_in
+      get path
+      assert_includes response.body, "This package has been bought"
+      assert_not_includes response.body, "Sarah"
+      post "#{path}/buy"
+      assert_equal Copy.refusal("package_link_closed"), flash[:buy_error]
+    end
+    assert_empty credit
+  end
+
+  test "the coach sees what their student sees, and can't buy their own package" do
+    @link.update!(payer: nil, learner: nil)
+    at_sample_time do
+      sign_in(coach.user)
+      get path
+      assert_includes response.body, "Your package link"
+      assert_includes response.body, "This is what your student sees."
+      assert_includes response.body, "S$955 · S$95.50 an hour"
+      assert_not_includes response.body, "Get this package"
+
+      post "#{path}/buy"
+      assert_equal Copy.refusal("link_other_account"), flash[:buy_error]
+    end
+    assert_empty purchases
+  end
+
+  test "the link shows the package's price as it is now, and closes while the package is paused or once the link is cancelled" do
+    at_sample_time do
+      sign_in
+      @package.update!(price_cents: 90_000)
+      get path
+      assert_includes response.body, "S$900 · S$90 an hour"
+
+      @package.update!(status: "paused")
+      get path
+      assert_includes response.body, "This link has closed"
+      assert_includes response.body, "Ask Daniel for a new link"
+      assert_not_includes response.body, "S$900"
+      post "#{path}/buy"
+      assert_equal Copy.refusal("package_link_closed"), flash[:buy_error]
+
+      @package.update!(status: "active")
+      get path
+      assert_includes response.body, "Get this package"
+
+      @link.update!(cancelled_at: Time.current)
+      get path
+      assert_includes response.body, "This link has closed"
+
+      @link.update!(cancelled_at: nil)
+      @package.update!(status: "deleted")
+      get path
+      assert_includes response.body, "This link has closed"
+    end
+    assert_empty purchases
+  end
+
+  test "someone with a lesson that isn't paid for pays for it before buying" do
+    give_card(lisa)
+    old = create_confirmed(learner: :chloe, payer: lisa, status: "completed",
+                           starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: old, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+    with_payments do |fake|
+      at_sample_time do
+        sign_in
+        get path
+        assert_includes response.body, "A lesson you've had isn't paid for yet. Pay for it before you buy a package."
+        assert_includes response.body, "/account/card?return_to=#{path}"
+        assert_not_includes response.body, "Pay S$955"
+
+        post "#{path}/buy"
+        assert_equal Copy.refusal("package_owed"), flash[:buy_error]
+      end
+      assert_empty fake.captured
+      assert_empty purchases
+    end
+  end
+end

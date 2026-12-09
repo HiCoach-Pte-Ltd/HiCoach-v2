@@ -29,6 +29,7 @@ import '../features/payments/wallet_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/packages/package_form_screen.dart';
 import '../features/packages/packages_screen.dart';
+import '../features/packages/send_package_form.dart';
 import '../features/settings/price_change_screen.dart';
 import '../features/settings/rates_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -75,6 +76,7 @@ abstract final class Routes {
   /// them with `push`.
   static const settingsPackages = '/settings/packages';
   static const packageNew = '/settings/packages/new';
+  static const packageSend = '/settings/packages/send';
   static String packageEdit(String id) => '/settings/packages/$id';
 
   /// A set-up step opened from Settings: no step count or Skip, and its
@@ -239,6 +241,10 @@ GoRouter buildRouter({
     GoRoute(
       path: Routes.packageNew,
       builder: (_, _) => const PackageFormScreen(),
+    ),
+    GoRoute(
+      path: Routes.packageSend,
+      builder: (_, _) => const SendPackageScreen(),
     ),
     GoRoute(
       path: '/settings/packages/:id',
