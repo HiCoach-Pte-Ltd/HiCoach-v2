@@ -77,6 +77,20 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal 4, Coach::Requests.waiting_count(coach)
   end
 
+  test "a student's disagreement waits for Daniel's side, and is counted until he sends it" do
+    lesson = lessons(:chloe_today)
+    write = ->(side, user, text) { Disagreements::Write.new(lesson, user: user, side: side, text: text, now: t("2026-12-12 12:30")).call }
+    disagreement = write.("student", users(:lisa), "Daniel left at 11:30.")
+    entry = Coach::Requests.new(coach).call(now: t("2026-12-12 12:40"))[:disagreements].sole
+    assert_equal [ disagreement.id, lesson.id ], [ entry[:id], entry[:lesson][:id] ]
+    assert_equal [ "Lisa disagrees about this lesson. Send your side, then HiCoach decides.", "Daniel left at 11:30." ],
+                 entry.values_at(:line, :text)
+    assert_equal 5, Coach::Requests.waiting_count(coach)
+    write.("coach", users(:daniel), "We finished at 12.")
+    assert_empty Coach::Requests.new(coach).call(now: t("2026-12-12 12:40"))[:disagreements]
+    assert_equal 4, Coach::Requests.waiting_count(coach)
+  end
+
   test "it isn't listed once the lesson was cancelled another way" do
     lisa_reports_weather(stopped_at: nil, at: t("2026-12-12 10:00"))
     Lessons::CancelByCoach.new(coach, lessons(:chloe_today), reason: "other", scope: "this_lesson", now: t("2026-12-12 10:05")).call

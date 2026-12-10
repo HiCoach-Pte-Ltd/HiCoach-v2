@@ -246,6 +246,9 @@ p.web-label { margin: 0; }
 .web-request p.web-request-title { font-size: 16px; font-weight: 600; }
 .web-request p.web-request-gone { color: var(--grey); }
 .web-request .web-form { margin-top: var(--space-1); }
+/* What each side wrote about a lesson they disagree about (Disagreements::Page), as typed. */
+p.web-said-by { margin: var(--space-2) 0 0; font-size: 14px; font-weight: 600; }
+p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Asking to move a lesson (web/lesson_moves): the links on the lesson's page, then the coach's free times to tick. */
 .web-lesson-changes { display: flex; gap: var(--space-5); flex-wrap: wrap; }

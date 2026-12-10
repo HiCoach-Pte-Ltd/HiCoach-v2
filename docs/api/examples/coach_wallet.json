@@ -4,6 +4,7 @@
   "pending": [
     { "amount_cents": 7612, "available_on": "2026-12-14", "line": "S$76.12 available from Mon 14 Dec" }
   ],
+  "disagreed_line": null,
   "withdraw": {
     "amount_cents": 139956,
     "withdraw_by": "2026-12-12T23:59:00+08:00",
@@ -30,14 +31,16 @@
       "amount_cents": 7612,
       "title": "Cancelled lesson, James Wong",
       "earned_at": "2026-12-12T08:30:00+08:00",
-      "available_on": "2026-12-14"
+      "available_on": "2026-12-14",
+      "waiting_line": null
     },
     {
       "id": "c2a7d7b4-6c1e-4f0a-9d35-7b1e5a9f4c02",
       "amount_cents": 7612,
       "title": "Lesson with Alex Tan",
       "earned_at": "2026-12-06T09:00:00+08:00",
-      "available_on": null
+      "available_on": null,
+      "waiting_line": null
     }
   ]
 }

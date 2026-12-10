@@ -1,0 +1,65 @@
+<% content_for :title, "Disagreements" %>
+<h1 class="admin-title">Disagreements</h1>
+<p class="admin-hint">Lessons a student or a coach disagrees about. Each side writes once, and both read what you decide.
+  The coach's pay for the lesson stays pending until then. For now you can only leave a lesson as it is: giving the
+  money back, or charging the lesson after all, comes next.
+  <% unless @approver %>Only staff named to approve payouts can decide.<% end %></p>
+
+<% if @open.empty? %>
+  <p class="admin-empty">No open disagreements.</p>
+<% end %>
+<% @open.each do |disagreement| %>
+  <% lesson = disagreement.lesson %>
+  <% coach = lesson.coach_profile.user.name %>
+  <% charged = lesson.card_payments.select { _1.status == "charged" }.sum(&:charged_cents) %>
+  <section class="admin-card" id="disagreement-<%= disagreement.id %>">
+    <h2 class="admin-subtitle"><%= lesson.learner.name %> with <%= coach %>, <%= sg_time(lesson.starts_at) %></h2>
+    <p class="admin-muted">
+      <%= lesson.cancellation ? "Cancelled (#{lesson.cancellation.reason.tr('_', ' ')})" : lesson.status.capitalize %> ·
+      <%= charged.positive? ? "#{Copy.money(charged)} charged to #{lesson.payer.name}'s card" : "nothing charged to a card" %> ·
+      <%= "#{Copy.credits(lesson.reserved_credit_minutes)} used · " if lesson.reserved_credit_minutes.positive? %>
+      <%= (pay = @earned[lesson.id].to_i).positive? ? "#{Copy.money(pay)} waits for #{coach}" : "no pay waits for #{coach}" %>
+    </p>
+    <p><%= link_to "The lesson's history", admin_lesson_path(lesson) %>
+      <% if (chat = @chats[[ lesson.coach_profile_id, lesson.payer_id ]]) %> · <%= link_to "Their chat", admin_chat_path(chat) %><% end %></p>
+
+    <p><strong><%= disagreement.opened_by.name %></strong> <span class="admin-muted">(<%= disagreement.side %>) disagrees, <%= sg_time(disagreement.opened_at) %></span></p>
+    <p class="admin-text"><%= disagreement.reason %></p>
+    <% if disagreement.replied_at %>
+      <p><strong><%= disagreement.replied_by.name %></strong> <span class="admin-muted">(<%= disagreement.side == "coach" ? "student" : "coach" %>) answered, <%= sg_time(disagreement.replied_at) %></span></p>
+      <p class="admin-text"><%= disagreement.reply %></p>
+    <% else %>
+      <p class="admin-muted">The <%= disagreement.side == "coach" ? "student" : "coach" %> hasn't answered yet.</p>
+    <% end %>
+
+    <% if @approver %>
+      <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form" do %>
+        <label class="admin-field">
+          <span class="admin-label">Why does it stay as it is? Both sides read this.</span>
+          <textarea name="decision" rows="3" required maxlength="<%= Disagreement::MAX_LENGTH %>"></textarea>
+        </label>
+        <button type="submit" class="admin-button">Leave it as it is</button>
+      <% end %>
+    <% end %>
+  </section>
+<% end %>
+
+<% if @decided.any? %>
+  <h2 class="admin-subtitle">Decided</h2>
+  <table class="admin-table admin-table-quiet">
+    <thead><tr><th>Lesson</th><th>Student</th><th>Coach</th><th>Who disagreed</th><th>Decision</th><th>Decided</th></tr></thead>
+    <tbody>
+      <% @decided.each do |disagreement| %>
+        <% lesson = disagreement.lesson %>
+        <tr>
+          <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
+          <td><%= lesson.learner.name %></td>
+          <td><%= lesson.coach_profile.user.name %></td>
+          <td><%= disagreement.opened_by.name %>: <span class="admin-text"><%= disagreement.reason %></span></td>
+          <td>Stays as it is: <span class="admin-text"><%= disagreement.decision %></span></td>
+          <td><%= sg_time(disagreement.decided_at) %>, <%= disagreement.decided_by.name %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

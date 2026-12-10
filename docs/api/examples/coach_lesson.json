@@ -232,6 +232,8 @@
   "weather": null,
   "student_weather": null,
   "no_show": null,
+  "disagreement": null,
+  "disagree": null,
   "refund": null,
   "cancel": {
     "withdraw": false,

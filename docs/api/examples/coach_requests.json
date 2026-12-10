@@ -133,5 +133,6 @@
   ],
   "weather_reports": [],
   "no_show_reports": [],
+  "disagreements": [],
   "snoozed_until": null
 }

@@ -44,6 +44,9 @@ module Copy
     # not_reportable and not_waiting, for a report that the coach didn't show up (NoShows)
     "no_show_not_reportable" => "You can report that your coach didn't show up once, from 10 minutes into the lesson until it ends.",
     "no_show_answered" => "That report has already been answered, or it was taken back.",
+    # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
+    "cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the lesson are over.",
+    "disagree_text" => "Say what happened, in up to 1,000 characters.",
     "not_waivable" => "There's nothing to waive on that lesson: it wasn't charged, nothing is left to give back, or it ended more than 2 weeks ago.",
     "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",
     # invalid_date, for a holiday's dates

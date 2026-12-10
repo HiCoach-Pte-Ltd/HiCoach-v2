@@ -3,17 +3,19 @@ module Coach
   #   booking    a lesson waiting for the coach (not one that belongs to a series request)
   #   series     a repeating lesson waiting for the coach; it has no lesson yet, so its card is the first one
   #   reschedule a student asking to move a lesson that is booked
-  # Students' weather reports (weather_reports) and reports that the coach didn't show up
-  # (no_show_reports) are lists of their own, because an installed app from before them refuses a
-  # request kind it doesn't know.
+  # Students' weather reports (weather_reports), reports that the coach didn't show up
+  # (no_show_reports) and disagreements about a lesson that wait for the coach's side (disagreements)
+  # are lists of their own, because an installed app from before them refuses a request kind it
+  # doesn't know.
   class Requests
-    # How many requests wait, the two kinds of report included; the Home and Schedule screens show this number.
+    # How many requests wait, the reports and disagreements included; the Home and Schedule screens show
+    # this number.
     def self.waiting_count(coach)
       waiting_bookings(coach).count + waiting_series(coach).count + waiting_reschedules(coach).count +
-        waiting_weather(coach).count + waiting_no_shows(coach).count
+        waiting_weather(coach).count + waiting_no_shows(coach).count + waiting_disagreements(coach).count
     end
 
-    # The five selections below are the only definition of "waiting": the list and the count both use them.
+    # The six selections below are the only definition of "waiting": the list and the count both use them.
     # A waiting lesson that belongs to a waiting series is the series request, not a booking of its own.
     def self.waiting_bookings(coach)
       Lesson.where(coach_profile: coach).waiting_for_coach.where(
@@ -39,6 +41,12 @@ module Coach
     # Students' reports that the coach didn't show up, not answered yet (the same part of the spec).
     def self.waiting_no_shows(coach)
       NoShowReport.answerable.where(lessons: { coach_profile_id: coach.id })
+    end
+
+    # Students' disagreements the coach hasn't answered and HiCoach hasn't decided (the same part of
+    # the spec, 11 Dec 2026).
+    def self.waiting_disagreements(coach)
+      Disagreement.for_coach_to_answer.joins(:lesson).where(lessons: { coach_profile_id: coach.id })
     end
 
     # Every waiting reschedule request on the coach's lessons, including the coach's own proposals
@@ -69,7 +77,8 @@ module Coach
     def call(now: Time.current)
       @now = now
       entries = (bookings + series_requests + reschedules).sort_by { [ _1.made_at, _1.card[:id] ] }
-      { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports, no_show_reports: no_show_reports }
+      { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports, no_show_reports: no_show_reports,
+        disagreements: disagreements }
     end
 
     private
@@ -83,6 +92,18 @@ module Coach
     def no_show_reports
       reports(self.class.waiting_no_shows(@coach)) do |report, payer|
         [ LessonDetailLines.no_show(report, payer: payer), LessonDetailLines.no_show_answer_by(report) ]
+      end
+    end
+
+    # Oldest first. line says whose; text is what they wrote.
+    def disagreements
+      found = self.class.waiting_disagreements(@coach)
+                  .includes(:opened_by, lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
+      found.sort_by { [ _1.opened_at, _1.id ] }.map do |disagreement|
+        lesson = disagreement.lesson
+        { id: disagreement.id, lesson: LessonCard.call(lesson, now: @now), learner_photo_url: lesson.learner.photo_url,
+          line: "#{Copy.first_name(disagreement.opened_by.name)} disagrees about this lesson. Send your side, then HiCoach decides.",
+          text: disagreement.reason }
       end
     end
 

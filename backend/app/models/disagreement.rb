@@ -1,0 +1,32 @@
+# One entry of the dispute log (spec, "Weather reports, coach no-show and contests", Joshua, 10 and
+# 11 Dec 2026): a student's family or the coach disagrees about a lesson (side, opened_by, reason),
+# the other side can answer once (replied_by, reply), and HiCoach's staff decide (decided_by,
+# outcome, and decision: what they tell both sides). A lesson has one at most, and the decision ends
+# it. While it is open the coach's pay for the lesson stays pending (Coach::Wallet).
+class Disagreement < ApplicationRecord
+  SIDES = %w[student coach].freeze
+  # unchanged: the lesson and its charge stay as they are.
+  OUTCOMES = %w[unchanged].freeze
+  MAX_LENGTH = 1000
+
+  belongs_to :lesson
+  belongs_to :opened_by, class_name: "User"
+  belongs_to :replied_by, class_name: "User", optional: true
+  belongs_to :decided_by, class_name: "User", optional: true
+
+  validates :side, inclusion: { in: SIDES }
+  validates :opened_at, presence: true
+  validates :reason, presence: true, length: { maximum: MAX_LENGTH }
+  validates :reply, :decision, length: { maximum: MAX_LENGTH }
+  validates :outcome, inclusion: { in: OUTCOMES }, allow_nil: true
+  validates :lesson_id, uniqueness: true
+
+  scope :undecided, -> { where(decided_at: nil) }
+  # Those the coach is asked for their side of.
+  scope :for_coach_to_answer, -> { undecided.where(side: "student", replied_at: nil) }
+
+  def decided? = decided_at.present?
+
+  # Whether this side ("student" or "coach") can still send theirs.
+  def waits_for?(asked) = !decided? && replied_at.nil? && side != asked
+end

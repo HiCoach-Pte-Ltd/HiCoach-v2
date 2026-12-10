@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -352,6 +352,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_190000) do
     t.index ["credit_batch_id", "lesson_id"], name: "index_credit_uses_on_batch_and_lesson", unique: true
     t.index ["credit_batch_id"], name: "index_credit_uses_on_credit_batch_id"
     t.index ["lesson_id"], name: "index_credit_uses_on_lesson_id"
+  end
+
+  create_table "disagreements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.string "side", null: false
+    t.uuid "opened_by_id", null: false
+    t.datetime "opened_at", null: false
+    t.text "reason", null: false
+    t.uuid "replied_by_id"
+    t.datetime "replied_at"
+    t.text "reply"
+    t.string "outcome"
+    t.uuid "decided_by_id"
+    t.datetime "decided_at"
+    t.text "decision"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["decided_at"], name: "index_disagreements_on_decided_at"
+    t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
+    t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
+    t.index ["opened_by_id"], name: "index_disagreements_on_opened_by_id"
+    t.index ["replied_by_id"], name: "index_disagreements_on_replied_by_id"
   end
 
   create_table "group_class_members", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1114,6 +1136,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_190000) do
   add_foreign_key "credit_refunds", "users", column: "waived_by_id"
   add_foreign_key "credit_uses", "credit_batches"
   add_foreign_key "credit_uses", "lessons"
+  add_foreign_key "disagreements", "lessons"
+  add_foreign_key "disagreements", "users", column: "decided_by_id"
+  add_foreign_key "disagreements", "users", column: "opened_by_id"
+  add_foreign_key "disagreements", "users", column: "replied_by_id"
   add_foreign_key "group_class_members", "group_class_series"
   add_foreign_key "group_class_members", "learners"
   add_foreign_key "group_class_members", "users", column: "payer_id"
