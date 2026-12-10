@@ -16,6 +16,7 @@ module GroupClasses
   #                   the classes: no reason is asked for
   #   cancel_line     under the choices: who is told and that nobody is charged
   #   cancelled_line  why a cancelled class isn't happening, else null
+  #   calendar_file_url  "Add to calendar" (LessonCalendarFile): this one class's calendar file, else null
   module Details
     # When a class too small to run is first checked: this time on the day before it (MinimumCheck).
     MINIMUM_CHECK = "8 pm".freeze
@@ -50,6 +51,7 @@ module GroupClasses
         end,
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
         cancel_line: cancel_line(joined), cancelled_line: cancelled_line(group_class),
+        calendar_file_url: (LessonCalendarFile.url(group_class) if LessonCalendarFile.offered?(group_class, now: now)),
         link: Share.call(group_class) }
     end
 

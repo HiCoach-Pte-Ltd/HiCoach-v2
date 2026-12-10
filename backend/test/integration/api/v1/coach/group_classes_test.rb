@@ -51,6 +51,24 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal group_class, GroupClass.find_by_code(link["code"].downcase)
   end
 
+  test "Add to calendar: the class's calendar file opens without signing in, until the class is cancelled" do
+    create_class
+    body = response.parsed_body["group_class"]
+    file = URI(body["calendar_file_url"])
+    assert_equal "/calendar/class", file.path
+    at_sample_time { get "#{file.path}?#{file.query}" }
+    assert_response :ok
+    assert_equal "text/calendar", response.media_type
+    assert_includes response.body, "SUMMARY:[HiCoach] Beginners' clinic"
+    assert_includes response.headers["Content-Disposition"], "hicoach-class.ics"
+
+    GroupClass.find(body["id"]).update!(status: "cancelled")
+    at_sample_time { get "#{file.path}?#{file.query}" }
+    assert_response :not_found
+    at_sample_time { get "/api/v1/coach/group_classes/#{body['id']}", headers: auth(:daniel) }
+    assert_nil response.parsed_body.dig("group_class", "calendar_file_url")
+  end
+
   test "a weekly class answers its first week, says it repeats, and shares one link for every week" do
     create_class(repeats: true)
     assert_response :created

@@ -9,6 +9,8 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/sharing/sharing.dart';
+import '../../core/widgets/link_line.dart';
 import '../places/open_in_maps.dart';
 import 'cancel_class_sheet.dart';
 import 'group_class_controller.dart';
@@ -88,6 +90,11 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
                       onCancel: details.canCancel && !_cancelling
                           ? () => _cancel(details)
                           : null,
+                      onAddToCalendar: switch (details.calendarFileUrl) {
+                        final url? =>
+                          () => ref.read(sharingProvider).open(Uri.parse(url)),
+                        null => null,
+                      },
                     )
                   : state.hasError && !_isSignOut(state.error)
                   ? _Failed(
@@ -181,13 +188,20 @@ String _range(DateTime start, DateTime end) {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.details, required this.onCancel});
+  const _Body({
+    required this.details,
+    required this.onCancel,
+    required this.onAddToCalendar,
+  });
 
   final GroupClassDetails details;
 
   /// Null while a cancel is being sent, and for a class that can't be
   /// cancelled any more.
   final VoidCallback? onCancel;
+
+  /// Opens the class's calendar file; null when the API offers none.
+  final VoidCallback? onAddToCalendar;
 
   @override
   Widget build(BuildContext context) {
@@ -235,6 +249,15 @@ class _Body extends StatelessWidget {
                 ),
                 if (details.place.mapsUrl != null)
                   OpenInMapsLink(mapsUrl: details.place.mapsUrl!),
+                // The file holds one class: a weekly class says so.
+                if (onAddToCalendar != null)
+                  HcLinkLine(
+                    icon: Symbols.calendar_add_on_rounded,
+                    label: details.repeatsLine == null
+                        ? 'Add to calendar'
+                        : 'Add just this class to calendar',
+                    onTap: onAddToCalendar!,
+                  ),
               ],
             ),
             if (details.open)

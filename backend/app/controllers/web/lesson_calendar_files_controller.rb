@@ -1,13 +1,13 @@
 module Web
-  # The calendar file behind "Add to calendar" on a lesson (LessonCalendarFile). A link that is
-  # wrong or more than a day old, or a lesson that is no longer confirmed, is not found.
+  # The calendar file behind "Add to calendar" on a lesson or a group class (LessonCalendarFile). A
+  # link that is wrong or more than a day old, or a lesson or class that is no longer on, is not found.
   class LessonCalendarFilesController < BaseController
     def show
-      lesson = LessonCalendarFile.lesson_for(params[:t])
-      return head :not_found unless lesson&.status == "confirmed"
+      record = LessonCalendarFile.find(params[:kind], params[:t])
+      return head :not_found unless record
 
-      send_data LessonCalendarFile.text(lesson, now: Time.current), type: "text/calendar; charset=utf-8",
-                                                                    disposition: "inline", filename: "hicoach-lesson.ics"
+      send_data LessonCalendarFile.text(record, now: Time.current), type: "text/calendar; charset=utf-8",
+                                                                    disposition: "inline", filename: "hicoach-#{params[:kind]}.ics"
     end
   end
 end
