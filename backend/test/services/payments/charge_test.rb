@@ -26,8 +26,8 @@ class PaymentsChargeTest < ActiveSupport::TestCase
       end
       assert_equal [ [ held.intent_id, 8000 ] ], fake.captured
       earning = daniel.coach_earnings.find_by!(lesson: ended)
-      # S$80 less 3.4% (S$2.72) and S$1.
-      assert_equal [ 7628, "lesson_charge", ended_at ], [ earning.amount_cents, earning.source, earning.earned_at ]
+      # S$80 less 3.6% (S$2.88) and S$1.
+      assert_equal [ 7612, "lesson_charge", ended_at ], [ earning.amount_cents, earning.source, earning.earned_at ]
     end
   end
 
@@ -54,8 +54,8 @@ class PaymentsChargeTest < ActiveSupport::TestCase
     end
     before = Coach::Wallet.new(daniel, now: t("2026-12-17 10:59")).call
     after = Coach::Wallet.new(daniel, now: t("2026-12-17 11:00")).call
-    assert_equal 7628, after[:available_cents] - before[:available_cents]
-    assert_equal 7628, before[:pending_cents] - after[:pending_cents]
+    assert_equal 7612, after[:available_cents] - before[:available_cents]
+    assert_equal 7612, before[:pending_cents] - after[:pending_cents]
   end
 
   test "credits reserved for part of the lesson leave the rest to charge" do
@@ -65,8 +65,8 @@ class PaymentsChargeTest < ActiveSupport::TestCase
       hold(ended)
       assert_equal 4000, charge(ended).charged_cents
       assert_equal [ 4000 ], fake.captured.map(&:last)
-      # S$40 less 3.4% (S$1.36) and S$1.
-      assert_equal 3764, daniel.coach_earnings.find_by!(lesson: ended).amount_cents
+      # S$40 less 3.6% (S$1.44) and S$1.
+      assert_equal 3756, daniel.coach_earnings.find_by!(lesson: ended).amount_cents
     end
   end
 
@@ -77,7 +77,7 @@ class PaymentsChargeTest < ActiveSupport::TestCase
       payment = charge(ended)
       assert_equal [ "charged", 8000 ], [ payment.status, payment.charged_cents ]
       assert_equal 1, fake.captured.size
-      assert_equal 7628, daniel.coach_earnings.find_by!(lesson: ended).amount_cents
+      assert_equal 7612, daniel.coach_earnings.find_by!(lesson: ended).amount_cents
     end
   end
 
@@ -114,7 +114,7 @@ class PaymentsChargeTest < ActiveSupport::TestCase
       cancelled.update!(status: "cancelled")
       assert_equal "charged", charge(cancelled, at: at).status
       earning = daniel.coach_earnings.find_by!(lesson: cancelled)
-      assert_equal [ 7628, "cancellation_charge", at ], [ earning.amount_cents, earning.source, earning.earned_at ]
+      assert_equal [ 7612, "cancellation_charge", at ], [ earning.amount_cents, earning.source, earning.earned_at ]
     end
   end
 

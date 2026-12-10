@@ -6,8 +6,9 @@
 #   off nothing is taken (charged_cents 0) and the coach receives nothing for it.
 # - failed: the payment didn't go through, or a newer try replaced it.
 #
-# The coach's money: the price less HiCoach's fee, taken once. "Paid upfront" puts all of it in the
-# wallet when the student pays. "Paid per lesson" puts it in as the credit is used (Packages::Earn):
+# The coach's money: the price less HiCoach's package fee (Fees.package_fee_cents), taken once.
+# "Paid upfront" puts all of it in the wallet when the student pays. "Paid per lesson" puts it in as
+# the credit is used (Packages::Earn):
 # paid_out_cents is what has reached the wallet, for earned_minutes of the credit, expired_minutes
 # of them expired unused; settled_at is when the last of it did.
 class PackagePurchase < ApplicationRecord
@@ -32,7 +33,7 @@ class PackagePurchase < ApplicationRecord
   def minutes = hours * 60
 
   # What the coach receives for it in all.
-  def coach_cents = Fees.coach_receives_cents(charged_cents)
+  def coach_cents = Fees.package_coach_receives_cents(charged_cents, hours)
 
   # One hour of its credit, to the coach: rounded down to the cent (spec, "Rounding a credit's value").
   def hour_cents = coach_cents / hours

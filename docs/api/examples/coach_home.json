@@ -19,7 +19,7 @@
         "status": "confirmed",
         "late_cancellation": false,
         "rain": null,
-        "money": { "line": "You earn S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+        "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
         "credit": null,
         "series": null,
         "reschedule": null
@@ -68,7 +68,7 @@
       "status": "confirmed",
       "late_cancellation": false,
       "rain": null,
-      "money": { "line": "You earn S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": null,
       "reschedule": null
@@ -76,24 +76,24 @@
     "next_class": null
   },
   "money": {
-    "wallet_cents": 148600,
+    "wallet_cents": 147568,
     "withdraw_by": "2026-12-12T23:59:00+08:00",
     "paid_on": "2026-12-13"
   },
   "month": {
     "name": "December",
-    "earned_cents": 160188,
-    "booked_cents": 38140,
-    "best_month_cents": 468984
+    "earned_cents": 159852,
+    "booked_cents": 38060,
+    "best_month_cents": 468336
   },
   "students": {
     "heading": "Top by earnings in December",
     "top": [
-      { "name": "Alex Tan", "earned_cents": 30512 },
-      { "name": "Priya Lim", "earned_cents": 30512 },
-      { "name": "Chloe", "earned_cents": 22884 },
-      { "name": "James Wong", "earned_cents": 22884 },
-      { "name": "Marcus Tan", "earned_cents": 22884 }
+      { "name": "Alex Tan", "earned_cents": 30448 },
+      { "name": "Priya Lim", "earned_cents": 30448 },
+      { "name": "Chloe", "earned_cents": 22836 },
+      { "name": "James Wong", "earned_cents": 22836 },
+      { "name": "Marcus Tan", "earned_cents": 22836 }
     ],
     "lines": []
   },

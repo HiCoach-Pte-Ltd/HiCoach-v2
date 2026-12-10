@@ -10,7 +10,7 @@ module Coach
       @months = period.months
     end
 
-    # {note: "Jan 2026 to Dec 2026", rows: [{label, note, line: "-S$76.28", lessons: "1 lesson", percent}]}, or
+    # {note: "Jan 2026 to Dec 2026", rows: [{label, note, line: "-S$76.12", lessons: "1 lesson", percent}]}, or
     # nil when weather took nothing. percent is beside the largest amount, for the bar.
     def call
       range = @months.first.in_time_zone...(@months.last >> 1).in_time_zone

@@ -19,8 +19,8 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   chat viewing).
 - `app/services/` – all business rules: booking and acceptance, reschedules,
   cancellations and penalty points, credits (1 credit = 1 hour, reserved at booking,
-  deducted at lesson end), fees (3.4% + S$1 per money transaction, taken from the coach
-  payout), card checks, holds, charges, 3-D Secure handling, refunds as credits,
+  deducted at lesson end), fees (3.6% + S$1 per money transaction, and 3.6% + S$0.50 + S$0.50 an hour on a
+  package, taken from the coach payout), card checks, holds, charges, 3-D Secure handling, refunds as credits,
   weather reports, contests, payouts. Controllers and jobs call services; they do not
   hold business logic themselves.
 - `app/jobs/` – timed work run by Solid Queue: holds 6 days before a lesson, charges at

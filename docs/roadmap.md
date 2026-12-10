@@ -106,7 +106,8 @@ happens piece by piece on the test site once the Airwallex test keys are stored.
 
 Saving a card with 3-D Secure; Apple Pay and Google Pay; the zero-amount card check at booking; the
 hold 6 days ahead; the charge at the lesson's end; failed holds, and a series ending after 3; the
-charge at cancellation; the minimum charge and the nothing-to-pay rule; HiCoach's fee; distance
+charge at cancellation; the minimum charge and the nothing-to-pay rule; HiCoach's fee (3.6% + S$1
+from 11 Dec 2026, and 3.6% + S$0.50 + S$0.50 an hour on a package); distance
 surcharges charged to the card; earnings from real charges; the wallet with available and pending
 money; withdrawals and Sunday payouts; coaches' payout accounts; chargebacks; "HICOACH" on card
 statements. It carries out the money decisions slices 2 and 3 only record.
@@ -122,7 +123,8 @@ cancellations made real; expired credits; a coach who leaves.
 
 Availability; smart scheduling with travel time; minimum booking notice; sports and rates, and adding
 a new sport; distance surcharge tiers; the cancellation window and weather step settings; price
-rises; the profile picture and showcase video; the six coach tags.
+rises; the profile picture and showcase video; the six coach tags; the fee and a suggested price
+shown wherever a coach types a price (Decided 11 Dec 2026).
 
 ### Slice 7: student and parent core (web first, then the app; being built)
 
@@ -170,8 +172,10 @@ dashboard (monthly averages, earnings lost by reason, top students, time periods
 more figures such as real hourly earnings and a yearly income statement), and on the lesson card the
 previous notes, the chance of rain and rain check, and the package progress (spec, Coach Home, lesson
 cards and earnings data). The weather lines need a weather source (open decision 16) and the chat.
-Earnings, Stats, Students away and, on 11 Dec 2026, its last part (travel, real hourly earnings,
-booking page views, the yearly income statement) are built. Left open: whether to add a "Student
+Earnings, Stats, Students away and, on 11 Dec 2026, booking page views, new and returning students,
+weather by time of day and the yearly income statement are built. Left open: where travel distances
+come from without paying each time (travel and real hourly earnings wait for it; the code is kept on
+the branch `feature/travel-insights`), and whether to add a "Student
 didn't show up" button, without which no-shows can't be counted.
 
 ### Slice 13: admin panel

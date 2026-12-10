@@ -14,13 +14,13 @@ void main() {
     expect(s.photoUrl, 'https://hicoach.app/images/coaches/daniel-reyes.jpg');
     expect(s.date, DateTime.utc(2026, 12, 12));
     expect(s.lessons.map((l) => l.learnerName), ['Marcus Tan', 'Chloe']);
-    expect(s.earnedCents, 160188);
-    expect(s.bookedCents, 38140);
-    expect(s.walletCents, 148600);
+    expect(s.earnedCents, 159852);
+    expect(s.bookedCents, 38060);
+    expect(s.walletCents, 147568);
     expect(s.withdrawBy, DateTime.utc(2026, 12, 12, 15, 59));
     expect(s.paidOn, DateTime.utc(2026, 12, 13));
     expect(s.monthName, 'December');
-    expect(s.bestMonthCents, 468984);
+    expect(s.bestMonthCents, 468336);
     expect(s.requestsWaiting, 4);
     expect(s.calendarConnected, isTrue);
     expect(s.setup.complete, isTrue);
@@ -47,11 +47,11 @@ void main() {
       'Marcus Tan',
     ]);
     expect(s.top.map((x) => x.earnedCents), [
-      30512,
-      30512,
-      22884,
-      22884,
-      22884,
+      30448,
+      30448,
+      22836,
+      22836,
+      22836,
     ]);
     expect(s.lines, isEmpty);
     final none = example()..['students'] = null;
@@ -74,7 +74,7 @@ void main() {
     expect(() => HomeSummary.fromJson(a), throwsFormatException);
     final b = example();
     (b['students'] as Map)['top'] = [
-      {'name': 'Chloe', 'earned_cents': 76.28},
+      {'name': 'Chloe', 'earned_cents': 76.12},
     ];
     expect(() => HomeSummary.fromJson(b), throwsFormatException);
     final c = example();

@@ -343,7 +343,7 @@ module SampleWorld
 
     # Money in Daniel's wallet, after HiCoach's fee: every lesson charged before Sat 12 Dec 8:45 am
     # (each lesson's end time) and James Wong's late cancellation (when he cancelled), plus the
-    # 28 Nov package. 652056 earned, 503456 withdrawn = 148600.
+    # 28 Nov package. 651024 earned, 503456 withdrawn = 147568.
     def create_money
       CoachEarning.create!(coach_profile: @coach, amount_cents: 160_000, source: "package_upfront", earned_at: at("2026-11-28 10:00"))
       @charged.each do |lesson|

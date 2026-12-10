@@ -21,9 +21,9 @@ class TripsGoogleTest < ActiveSupport::TestCase
     response
   end
 
-  test "the driving route between two place ids is asked for, its distance and time only, with no live traffic" do
-    @replies << reply(200, routes: [ { distanceMeters: 7234, duration: "754s" } ])
-    assert_equal Trips::Route.new(metres: 7234, seconds: 754), @google.route("ChIJhome", "ChIJcourt")
+  test "the driving route between two place ids is asked for, its distance only, with no live traffic" do
+    @replies << reply(200, routes: [ { distanceMeters: 7234 } ])
+    assert_equal 7234, @google.metres("ChIJhome", "ChIJcourt")
 
     request = @requests.sole
     assert_equal "POST", request.method
@@ -31,25 +31,25 @@ class TripsGoogleTest < ActiveSupport::TestCase
     assert_equal "/directions/v2:computeRoutes", request.uri.path
     assert_nil request.uri.query, "the key never goes into the address"
     assert_equal "the-key", request["X-Goog-Api-Key"]
-    assert_equal "routes.distanceMeters,routes.duration", request["X-Goog-FieldMask"]
+    assert_equal "routes.distanceMeters", request["X-Goog-FieldMask"]
     assert_equal({ "origin" => { "placeId" => "ChIJhome" }, "destination" => { "placeId" => "ChIJcourt" },
                    "travelMode" => "DRIVE", "routingPreference" => "TRAFFIC_UNAWARE" }, JSON.parse(request.body))
   end
 
   test "no route is nil, and a route with no distance is 0 metres" do
     @replies << reply(200, {}) << reply(200, routes: []) << reply(200, routes: [ {} ])
-    assert_nil @google.route("a", "b")
-    assert_nil @google.route("a", "b")
-    assert_equal Trips::Route.new(metres: 0, seconds: 0), @google.route("a", "b")
+    assert_nil @google.metres("a", "b")
+    assert_nil @google.metres("a", "b")
+    assert_equal 0, @google.metres("a", "b")
   end
 
   test "a refusal, an unreadable answer and a distance that isn't a number are all Unavailable, without Google's body" do
     @replies << reply(403, error: { status: "PERMISSION_DENIED", message: "secret words" })
-    error = assert_raises(Trips::Unavailable) { @google.route("a", "b") }
+    error = assert_raises(Trips::Unavailable) { @google.metres("a", "b") }
     assert_equal "Google answered 403 PERMISSION_DENIED", error.message
 
     @replies << reply(200, "<html>") << reply(200, routes: [ { distanceMeters: "far" } ])
-    assert_raises(Trips::Unavailable) { @google.route("a", "b") }
-    assert_raises(Trips::Unavailable) { @google.route("a", "b") }
+    assert_raises(Trips::Unavailable) { @google.metres("a", "b") }
+    assert_raises(Trips::Unavailable) { @google.metres("a", "b") }
   end
 end

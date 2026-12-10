@@ -155,6 +155,7 @@ TestApp linksApp({
           200,
           inviteJson(),
         ),
+        ('GET', priceAdvicePath) => jsonReply(200, priceAdviceJson),
         _ => base(o),
       };
     },
@@ -434,6 +435,40 @@ void main() {
           '/api/v1/coach/lesson_links',
         )['hourly_rate_cents'],
         6000,
+      );
+    });
+
+    testPhone('the rate box says what the coach receives; Use takes the '
+        'suggested rate for this link', (t) async {
+      final app = await open(t, linksApp(), Routes.lessonLink);
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      // The coach's usual rate is in the box, so it is asked about.
+      expect(app.requestsTo('GET', priceAdvicePath).single.queryParameters, {
+        'rate_cents': '8000',
+      });
+      expect(
+        find.text(priceAdviceJson['receive_line']! as String),
+        findsOneWidget,
+      );
+
+      await tapText(t, r'Use S$85');
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<TextField>(field(r'Hourly rate (S$)')).controller!.text,
+        '85',
+      );
+      expect(
+        app
+            .requestsTo('GET', '/api/v1/coach/lesson_links/check')
+            .last
+            .queryParameters['hourly_rate_cents'],
+        '8500',
+      );
+      expect(
+        find.text(r'For this link only. Your usual rate is S$80 an hour.'),
+        findsOneWidget,
       );
     });
 

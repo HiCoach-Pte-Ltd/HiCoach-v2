@@ -313,21 +313,21 @@
       {
         "label": "Morning",
         "note": "before 12 pm",
-        "line": "-S$76.28",
+        "line": "-S$76.12",
         "lessons": "1 lesson",
         "percent": 20
       },
       {
         "label": "Afternoon",
         "note": "12 pm to 5 pm",
-        "line": "-S$381.40",
+        "line": "-S$380.60",
         "lessons": "5 lessons",
         "percent": 100
       },
       {
         "label": "Evening",
         "note": "after 5 pm",
-        "line": "-S$152.56",
+        "line": "-S$152.24",
         "lessons": "2 lessons",
         "percent": 40
       }

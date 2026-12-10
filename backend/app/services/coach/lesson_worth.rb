@@ -1,7 +1,7 @@
 module Coach
   # What a whole lesson pays the coach, after HiCoach's fee, in cents: the credit it holds at what an
   # hour of it is worth to the coach, and the card for the rest with its distance charge (spec, "What a
-  # lost lesson is worth"). Shared by what was lost (LostLessons) and what an hour earns (Travel).
+  # lost lesson is worth").
   class LessonWorth
     def initialize(lessons)
       @ids = lessons.map(&:id)

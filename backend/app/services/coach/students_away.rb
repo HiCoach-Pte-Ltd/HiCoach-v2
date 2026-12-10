@@ -107,13 +107,13 @@ module Coach
       cents(list).zero? ? { line: lessons, lessons: nil } : { line: Copy.money(cents(list)), lessons: lessons }
     end
 
-    # The dates "Take this week off" opens the holiday screen with; nil when they are over or share a
+    # The dates "Take time off this week" opens the holiday screen with; nil when they are over or share a
     # day with a holiday the coach already has.
     def take_off(from, to)
       first = [ from, @today ].max
       return if first > to || coach_holidays.any? { _1.starts_on <= to && _1.ends_on >= first }
 
-      { label: from == to ? "Take this day off" : "Take #{'the rest of ' if first > from}this week off", from: first.iso8601, to: to.iso8601 }
+      { label: from == to ? "Take this day off" : "Take time off this week", from: first.iso8601, to: to.iso8601 }
     end
 
     def holiday_note(from, to)

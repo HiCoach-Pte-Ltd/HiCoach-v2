@@ -145,7 +145,6 @@ TestApp earningsApp({
   Map<String, dynamic>? stats,
   Map<String, dynamic>? away,
   bool Function()? fail,
-  ResponseBody Function(RequestOptions)? travel,
   ResponseBody Function(RequestOptions)? income,
   List<Override> overrides = const [],
 }) => TestApp(
@@ -163,8 +162,6 @@ TestApp earningsApp({
       200,
       stats ?? readExample('coach_stats'),
     ),
-    (_, '/api/v1/coach/travel') =>
-      travel?.call(o) ?? jsonReply(200, readExample('coach_travel')),
     (
       _,
       '/api/v1/coach/income_statement' || '/api/v1/coach/income_statement/file',
@@ -206,7 +203,7 @@ void main() {
     expect(p.head.title, 'December 2026');
     expect(p.head.earlier!.key, '2026-11');
     expect(p.figures.first.value, '64%');
-    expect(p.lost.months.last.byReason, {'coach': 7628});
+    expect(p.lost.months.last.byReason, {'coach': 7612});
     expect(p.everyoneElse!.name, 'Everyone else');
     expect(p.packages.single.size, 38);
   });
@@ -222,8 +219,8 @@ void main() {
     expect(app.requestsTo('GET', _path).single.queryParameters, isEmpty);
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('Month to date'), findsOneWidget);
-    expect(find.text(r'S$1,601.88'), findsOneWidget);
-    expect(find.text(r'S$381.40 more expected'), findsOneWidget);
+    expect(find.text(r'S$1,598.52'), findsOneWidget);
+    expect(find.text(r'S$380.60 more expected'), findsOneWidget);
     expect(find.text('of open hours taken'), findsOneWidget);
     expect(find.text('Average month'), findsOneWidget);
     expect(find.text('23.5'), findsOneWidget);

@@ -36,6 +36,7 @@ class CoachProfile < ApplicationRecord
   has_many :coach_holidays, dependent: :destroy
   has_many :coach_earnings, dependent: :destroy
   has_many :booking_page_views, dependent: :delete_all
+  has_many :trip_starts, dependent: :delete_all
   has_many :withdrawals, dependent: :destroy
   has_many :bank_accounts, class_name: "CoachBankAccount", dependent: :destroy
   has_many :penalty_points, dependent: :destroy
@@ -48,6 +49,7 @@ class CoachProfile < ApplicationRecord
   has_many :conversations, dependent: :destroy
 
   before_validation :generate_slug, on: :create, if: -> { slug.blank? }
+  after_save :keep_trips_start, if: :saved_change_to_trips_start_place_id?
 
   validates :slug, presence: true, uniqueness: true, format: { with: SLUG_FORMAT }
   validate :slug_not_kept_by_another_coach
@@ -106,6 +108,8 @@ class CoachProfile < ApplicationRecord
   def video_link = video_key && Coach::Media.link(video_key)
 
   private
+
+  def keep_trips_start = trip_starts.create!(place: trips_start_place, started_at: Time.current)
 
   def tags_are_known
     unknown = Array(tags) - TAGS.keys

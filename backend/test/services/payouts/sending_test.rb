@@ -1,7 +1,7 @@
 require "test_helper"
 
 # Sending approved payouts through Airwallex when something goes wrong on the way (spec, "Payouts
-# and earnings", 9 Dec 2026). Daniel asks for his S$1,409.72 on Sat 12 Dec; staff approve the list
+# and earnings", 9 Dec 2026). Daniel asks for his S$1,399.56 on Sat 12 Dec; staff approve the list
 # on Sun 13 Dec, 10 am.
 class PayoutsSendingTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
@@ -41,7 +41,7 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       assert_equal "starting", payout.reload.status
       every_five_minutes(sunday + 5.minutes)
       assert_equal [ "sent", fake.payouts.keys.sole, "SCHEDULED" ], payout.reload.values_at(:status, :airwallex_id, :airwallex_status)
-      assert_equal [ 1, 10_000_000 - 140_972 ], [ fake.payouts.size, fake.balance ]
+      assert_equal [ 1, 10_000_000 - 139_956 ], [ fake.payouts.size, fake.balance ]
 
       # Sending one that is already with Airwallex does nothing.
       send_job(payout, at: sunday + 6.minutes)
@@ -148,13 +148,13 @@ class PayoutsSendingTest < ActiveSupport::TestCase
 
       fake.payout_becomes(payout.reload.airwallex_id, "FAILED", failure_reason: "90101: Invalid account name/number")
       Payouts::Sync.new(payout, now: sunday + 2.hours).call
-      assert_equal [ "failed", 132_972, 8000 ], withdrawal.reload.values_at(:status, :amount_cents, :reduced_cents)
+      assert_equal [ "failed", 131_956, 8000 ], withdrawal.reload.values_at(:status, :amount_cents, :reduced_cents)
       assert_equal 0, Coach::Wallet.available_cents(daniel, sunday + 2.hours)
 
       # Sent again, it is the smaller amount.
       again = travel_to(sunday + 3.hours) { Payouts::Approve.new(staff: approver, now: Time.current, only: withdrawal).call.sole }
-      assert_equal [ 132_972, "starting" ], again.values_at(:amount_cents, :status)
-      assert_equal 140_972, payout.reload.amount_cents
+      assert_equal [ 131_956, "starting" ], again.values_at(:amount_cents, :status)
+      assert_equal 139_956, payout.reload.amount_cents
     end
   end
 
@@ -167,7 +167,7 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       Payouts::Sync.new(payout, now: sunday + 2.hours).call
 
       assert_equal [ 0, 0 ], [ daniel.withdrawals.unpaid.count, Payout.count ]
-      assert_equal 140_972 - 150_000, Coach::Wallet.available_cents(daniel, sunday + 2.hours)
+      assert_equal 139_956 - 150_000, Coach::Wallet.available_cents(daniel, sunday + 2.hours)
       assert_equal 1, told("payout_failed")
     end
   end

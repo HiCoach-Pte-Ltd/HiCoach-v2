@@ -10,7 +10,7 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
 
   # What Daniel has booked for the rest of December without any class: five S$80 lessons on a card,
   # after the fee. Five more are paid with credit that puts nothing more in the wallet.
-  BOOKED_LESSONS = 5 * 7_628
+  BOOKED_LESSONS = 5 * 7_612
 
   # A 90-minute class for up to 4, needing 2, with the learners named in it.
   def make_class(starts_at, joined: [], **attributes)
@@ -95,8 +95,8 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
 
   test "booked this month adds what the students in a class would pay, each after the fee" do
     make_class("2026-12-16 08:00", joined: %i[chloe marcus])
-    # Two students at S$60 an hour for 90 minutes: S$90 each, S$85.94 each after the fee.
-    assert_equal BOOKED_LESSONS + 2 * 8_594, home.dig(:month, :booked_cents)
+    # Two students at S$60 an hour for 90 minutes: S$90 each, S$85.76 each after the fee.
+    assert_equal BOOKED_LESSONS + 2 * 8_576, home.dig(:month, :booked_cents)
   end
 
   test "booked uses the rate for the number who have joined" do

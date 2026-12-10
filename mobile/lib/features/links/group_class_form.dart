@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/price_advice.dart';
 import '../places/place_field.dart';
 import '../schedule/week_view.dart' show sgDay;
 import 'group_class_models.dart';
@@ -46,6 +47,10 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   /// The sizes whose rate is missing or not a rate, after "Create class link".
   Set<int> _badRates = const {};
+
+  /// The class size whose rate box the coach is in, or was in last: the one
+  /// row that says what they receive.
+  int? _adviceFor;
 
   late DateTime _date;
   int _start = 9 * 60;
@@ -479,18 +484,44 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
       for (final n in _sizes)
-        HcTextField(
-          label: studentsLabel(n),
-          controller: _rate(n),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          errorText: _badRates.contains(n) ? _rateHint : null,
-          onChanged: (_) {
-            if (_badRates.contains(n)) {
-              setState(() => _badRates = {..._badRates}..remove(n));
-            }
+        // Hears the box inside it take the keyboard: that row shows what the
+        // coach receives.
+        Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (has) {
+            if (has && _adviceFor != n) setState(() => _adviceFor = n);
           },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HcTextField(
+                label: studentsLabel(n),
+                controller: _rate(n),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                errorText: _badRates.contains(n) ? _rateHint : null,
+                onChanged: (_) => _rateTyped(n),
+              ),
+              if (_adviceFor == n)
+                RateAdvice(
+                  controller: _rate(n),
+                  perStudent: true,
+                  enabled: !_sending,
+                  onUse: (_) => _rateTyped(n),
+                ),
+            ],
+          ),
         ),
     ];
+  }
+
+  /// The rate for [n] students changed: its "type a rate" error goes.
+  void _rateTyped(int n) {
+    if (_badRates.contains(n)) {
+      setState(() => _badRates = {..._badRates}..remove(n));
+    }
   }
 
   List<Widget> _about(BuildContext context) {

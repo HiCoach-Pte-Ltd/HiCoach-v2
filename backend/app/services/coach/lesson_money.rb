@@ -1,6 +1,6 @@
 module Coach
   # What a lesson card says about money (spec, "Money on the lesson card", 8 Dec 2026): for a lesson
-  # that a card pays for, what the coach receives after HiCoach's fee, "You earn S$76.28", so the
+  # that a card pays for, what the coach receives after HiCoach's fee, "You earn S$76.12", so the
   # coach sees at a glance what the lesson earns. The card's amount stays in card_cents; the line
   # leaves it out (Joshua, 9 Dec 2026) and the lesson's own page shows it.
   #

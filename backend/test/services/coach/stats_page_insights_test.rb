@@ -75,7 +75,7 @@ module Coach
       CoachEarning.create!(coach_profile: coach, amount_cents: 100, source: "lesson_charge", earned_at: t("2026-11-01 10:00"))
       weather = stats[:weather]
       assert_equal "Nov 2026 to Dec 2026", weather[:note]
-      assert_equal [ [ "Morning", "before 12 pm", "-S$76.28", "1 lesson", 50 ], [ "Afternoon", "12 pm to 5 pm", "-S$152.56", "2 lessons", 100 ],
+      assert_equal [ [ "Morning", "before 12 pm", "-S$76.12", "1 lesson", 50 ], [ "Afternoon", "12 pm to 5 pm", "-S$152.24", "2 lessons", 100 ],
                      [ "Evening", "after 5 pm", "None", "0 lessons", 0 ] ], weather[:rows].map(&:values)
     end
   end

@@ -15,9 +15,23 @@ const _package = '0b9d3c0e-6f0e-4d0b-9a55-6a1f4f1c2d10';
 const _tennis = '5f2c8a4e-1b7d-4c3a-8e9f-2d6b7a1c0e45';
 const _padel = '2d4f6a8c-0e1b-4c3d-9a5f-7b8c9d0e1f22';
 
-const _receives =
-    'You receive S\$723.50 after the S\$26.50 fee: S\$72.35 for each hour a '
-    'student uses.';
+/// The preview example: 10 hours for S\$750, and the price to charge to
+/// receive S\$750.
+Map<String, dynamic> _preview([Map<String, dynamic> changes = const {}]) => {
+  ...readExample('coach_package_preview')! as Map<String, dynamic>,
+  ...changes,
+};
+
+/// What the example says the coach receives, in the API's words.
+String get _receives => _preview()['receive_line'] as String;
+
+/// What the preview sends when the suggested price would pass the most the
+/// package can cost.
+const _nothingSuggested = {
+  'advice_line': null,
+  'suggested_cents': null,
+  'use_label': null,
+};
 
 const _waitingLink = '7c1e5f0a-2b3d-4e6f-8a9b-0c1d2e3f4a5b';
 const _boughtLink = '9d2f6a1b-3c4e-4f70-9b0c-1d2e3f4a5b6c';
@@ -122,10 +136,7 @@ TestApp packagesApp({
           'links': [_links.last],
         }),
       ),
-      ('GET', '/api/v1/coach/packages/preview') => jsonReply(
-        200,
-        readExample('coach_package_preview'),
-      ),
+      ('GET', '/api/v1/coach/packages/preview') => jsonReply(200, _preview()),
       ('POST', '/api/v1/coach/packages') => jsonReply(201, packagesWith()),
       ('PATCH', '/api/v1/coach/packages/$_package') => jsonReply(
         200,
@@ -216,10 +227,14 @@ void main() {
     );
     expect([sent.student, sent.status], ['Chloe', 'waiting']);
 
-    final preview = PackagePreview.fromJson(
-      readExample('coach_package_preview')! as Map<String, dynamic>,
+    expect(PackagePreview.fromJson(_preview()).receiveLine, _receives);
+    final suggestion = PackagePreview.fromJson(_preview()).suggestion!;
+    expect(suggestion.cents, 78400);
+    expect(suggestion.useLabel, 'Use S\$784');
+    expect(
+      PackagePreview.fromJson(_preview(_nothingSuggested)).suggestion,
+      isNull,
     );
-    expect(preview.receiveLine, _receives);
 
     expect(
       () => CoachPackages.fromJson(
@@ -245,9 +260,10 @@ void main() {
     expect(parsePackagePriceCents('750', 10), 75000);
     expect(parsePackagePriceCents('S\$1,000', 10), 100000);
     expect(parsePackagePriceCents('955.5', 10), 95550);
-    expect(parsePackagePriceCents('1.04', 10), 104);
     expect(parsePackagePriceCents('10000', 10), 1000000);
-    for (final bad in ['1.03', '10000.01', '75o', '', '7.505']) {
+    // The least a package can cost is its own fee: the API refuses less.
+    expect(parsePackagePriceCents('0.50', 10), 50);
+    for (final bad in ['10000.01', '75o', '', '7.505']) {
       expect(parsePackagePriceCents(bad, 10), isNull, reason: bad);
     }
     expect(parsePackagePriceCents('2000.01', 2), isNull);
@@ -358,6 +374,36 @@ void main() {
     expect(find.text('New package'), findsNothing);
   });
 
+  testPhone('Continue suggests the price to charge; Use takes it and asks '
+      'again', (t) async {
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages/preview'): (o) => jsonReply(
+          200,
+          _preview(
+            o.queryParameters['price_cents'] == '75000'
+                ? const {}
+                : _nothingSuggested,
+          ),
+        ),
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-price'), '750');
+    await tapText(t, 'Continue');
+    expect(find.text('To receive S\$750, charge S\$784.'), findsOneWidget);
+
+    await tapText(t, 'Use S\$784');
+    expect(t.widget<TextField>(box('package-price')).controller!.text, '784');
+    expect(previews(app).last.queryParameters['price_cents'], '78400');
+    // The package as it now stands, ready to add.
+    expect(find.byKey(const ValueKey('package-preview')), findsOneWidget);
+    expect(find.text('Add package'), findsOneWidget);
+    // Nothing is suggested for S$784 here, so there is no button.
+    expect(find.textContaining('Use S'), findsNothing);
+  });
+
   testPhone('changing anything after Continue asks again', (t) async {
     final app = packagesApp();
     await openNew(t, app);
@@ -391,13 +437,10 @@ void main() {
     );
 
     await t.enterText(box('package-hours-box'), '12');
-    await t.enterText(box('package-price'), '0.50');
+    await t.enterText(box('package-price'), '12000.01');
     await t.enterText(box('package-weeks'), '2');
     await tapText(t, 'Continue');
-    expect(
-      find.text('Type a price from S\$1.04 to S\$12,000.'),
-      findsOneWidget,
-    );
+    expect(find.text('Type a price up to S\$12,000.'), findsOneWidget);
     expect(
       find.text('Type a whole number of weeks, 4 to 104.'),
       findsOneWidget,

@@ -107,7 +107,7 @@ void main() {
       find.text('Afternoon 12 pm to 5 pm', findRichText: true),
       findsOneWidget,
     );
-    expect(find.text(r'-S$381.40'), findsOneWidget);
+    expect(find.text(r'-S$380.60'), findsOneWidget);
     expect(find.text('5 lessons'), findsOneWidget);
   });
 

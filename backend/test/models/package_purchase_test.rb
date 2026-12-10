@@ -18,7 +18,7 @@ class PackagePurchaseTest < ActiveSupport::TestCase
 
     made.update!(status: "paid", charged_cents: 95_500)
     assert made.paid?
-    assert_equal [ 92_153, 9_215 ], [ made.coach_cents, made.hour_cents ]
+    assert_equal [ 91_512, 9_151 ], [ made.coach_cents, made.hour_cents ]
     assert_not made.settled?
     assert_not made.upfront?
   end

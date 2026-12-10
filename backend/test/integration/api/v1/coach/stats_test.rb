@@ -13,15 +13,15 @@ class CoachStatsApiTest < ActionDispatch::IntegrationTest
     coach = coach_profiles(:daniel)
     wet = create_confirmed(learner: :marcus, starts_at: t("2026-12-02 05:00"), ends_at: t("2026-12-02 06:00"), status: "cancelled")
     Cancellation.create!(lesson: wet, reason: "weather", inside_window: false, cancelled_at: t("2026-12-02 05:00"))
-    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 2, price_cents: 16_000)
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 3, price_cents: 24_000)
     travel_to t("2026-12-12 08:45") do
       buy = lambda do |at|
-        purchase = PackagePurchase.create!(package: package, coach_profile: coach, sport: sports(:tennis), payer: users(:ravi_nair), hours: 2,
-                                           price_cents: 16_000, expiry_weeks: 52, payout: "per_lesson")
+        purchase = PackagePurchase.create!(package: package, coach_profile: coach, sport: sports(:tennis), payer: users(:ravi_nair), hours: 3,
+                                           price_cents: 24_000, expiry_weeks: 52, payout: "per_lesson")
         Packages::Buy.grant(purchase, charged_cents: 0, now: t(at))
       end
       buy["2026-12-01 09:00"]
-      made = create_confirmed(learner: :ravi_nair, starts_at: t("2026-12-03 04:00"), ends_at: t("2026-12-03 06:00"))
+      made = create_confirmed(learner: :ravi_nair, starts_at: t("2026-12-03 04:00"), ends_at: t("2026-12-03 07:00"))
       made.update!(status: "completed")
       buy["2026-12-04 09:00"]
     end

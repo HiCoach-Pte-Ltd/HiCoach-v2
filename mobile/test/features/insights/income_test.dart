@@ -4,7 +4,6 @@ import 'package:dio/dio.dart' show Headers, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/insights/income_card.dart';
-import 'package:hi_coach/features/insights/travel_models.dart';
 import 'package:material_ui/material_ui.dart' show Size, ValueKey;
 
 import '../../support/fake_api.dart';
@@ -13,117 +12,23 @@ import '../home/earnings_trend_test.dart' show testPhone;
 import '../links/links_test.dart' show FakeSharing;
 import 'earnings_screen_test.dart' show earningsApp, nothingYet, open, tap;
 
-const _travel = '/api/v1/coach/travel';
 const _income = '/api/v1/coach/income_statement';
 
 Map<String, dynamic> _example(String name) =>
     readExample(name)! as Map<String, dynamic>;
 
 void main() {
-  test('the examples parse, and a missing key is a FormatException', () {
-    final travel = Travel.fromJson(_example('coach_travel'));
-    expect(travel.hourly!.withTravel, r'S$58');
-    expect(travel.hourly!.students.first.note, '5 h taught, 30 min travel');
-    expect(travel.distance!.rows.first.size, 34000);
+  test('the example parses, and a missing key is a FormatException', () {
     final statement = IncomeStatement.fromJson(
       _example('coach_income_statement'),
     );
     expect(statement.years, ['2026', '2025']);
-    for (final key in ['hourly', 'distance', 'credit']) {
-      expect(
-        () => Travel.fromJson(_example('coach_travel')..remove(key)),
-        throwsFormatException,
-      );
-    }
     expect(
       () => IncomeStatement.fromJson(
         _example('coach_income_statement')..remove('paid'),
       ),
       throwsFormatException,
     );
-  });
-
-  testPhone('what an hour really earns, by student and by place', (t) async {
-    final app = earningsApp();
-    await open(t, app);
-    expect(app.requestsTo('GET', _travel).single.queryParameters, {
-      'period': '2026-12',
-    });
-    expect(find.text(r'S$58'), findsOneWidget);
-    expect(find.text('an hour with travel'), findsOneWidget);
-    expect(find.text(r'S$76'), findsOneWidget);
-    expect(find.text('5 h taught, 30 min travel'), findsOneWidget);
-    expect(find.text('Kallang Tennis Centre'), findsNothing);
-    expect(find.textContaining('from Google Maps'), findsOneWidget);
-
-    await tap(t, find.text('By place'));
-    expect(find.text('Kallang Tennis Centre'), findsOneWidget);
-    expect(find.text('5 h taught, 30 min travel'), findsNothing);
-  });
-
-  testPhone('more than five places open with a button', (t) async {
-    final json = _example('coach_travel');
-    (json['hourly'] as Map)['places'] = [
-      for (var i = 1; i <= 7; i++)
-        {
-          'name': 'Court $i',
-          'cents': 8000 - i * 100,
-          'line': 'S\$${80 - i} an hour',
-          'note': '1 h taught, 10 min travel',
-        },
-    ];
-    await open(t, earningsApp(travel: (_) => jsonReply(200, json)));
-    await tap(t, find.text('By place'));
-    expect(find.text('Court 6'), findsNothing);
-    await tap(t, find.text('See all 7'));
-    expect(find.text('Court 7'), findsOneWidget);
-  });
-
-  testPhone('the students the coach travels farthest for', (t) async {
-    final app = earningsApp();
-    await open(t, app);
-    expect(find.text('34 km'), findsNothing);
-    await tap(t, find.text('Travel'));
-    expect(find.text('115 km to 18 lessons this month'), findsOneWidget);
-    expect(find.text('34 km'), findsOneWidget);
-    expect(find.text('2 lessons, about 17 km each'), findsOneWidget);
-    expect(find.text('Pie'), findsNothing);
-    expect(
-      app.requestsTo('GET', _travel),
-      hasLength(1),
-      reason: 'both cards read one answer',
-    );
-  });
-
-  testPhone('nothing to measure says why', (t) async {
-    const why = 'To see this, pick where your trips start in Settings.';
-    final json = _example('coach_travel')
-      ..['hourly'] = null
-      ..['distance'] = null
-      ..['note'] = why;
-    await open(t, earningsApp(travel: (_) => jsonReply(200, json)));
-    expect(find.text(why), findsOneWidget);
-    expect(find.textContaining('from Google Maps'), findsNothing);
-    await tap(t, find.text('Travel'));
-    expect(find.text(why), findsNWidgets(2));
-  });
-
-  testPhone('the rest shows when Google is down, and it can be tried again', (
-    t,
-  ) async {
-    var down = true;
-    final app = earningsApp(
-      travel: (_) => down
-          ? errorReply(503, 'travel_unavailable')
-          : jsonReply(200, _example('coach_travel')),
-    );
-    await open(t, app);
-    expect(find.text('Month to date'), findsOneWidget);
-    expect(find.text('test message for travel_unavailable'), findsOneWidget);
-    down = false;
-    await tap(t, find.text('Try again'));
-    expect(find.text(r'S$58'), findsOneWidget);
-    expect(app.requestsTo('GET', _travel), hasLength(2));
   });
 
   testPhone('the income statement of another year', (t) async {
@@ -141,8 +46,8 @@ void main() {
     );
     await open(t, app);
     expect(app.requestsTo('GET', _income).single.queryParameters, isEmpty);
-    expect(find.text(r'S$13,730.40'), findsOneWidget);
-    expect(find.text(r'-S$669.60'), findsOneWidget);
+    expect(find.text(r'S$13,701.60'), findsOneWidget);
+    expect(find.text(r'-S$698.40'), findsOneWidget);
     await tap(t, find.byKey(const ValueKey('income-year')));
     await tap(t, find.text('2025'));
     expect(app.requestsTo('GET', _income).last.queryParameters, {
@@ -198,12 +103,10 @@ void main() {
     expect(find.text('PDF'), findsOneWidget);
   });
 
-  testPhone('a coach who has earned nothing yet sees neither', (t) async {
+  testPhone('a coach who has earned nothing yet sees no statement', (t) async {
     final app = earningsApp(page: nothingYet());
     await open(t, app);
-    expect(find.text('What an hour really earns'), findsNothing);
     expect(find.text('Income statement'), findsNothing);
-    expect(app.requestsTo('GET', _travel), isEmpty);
     expect(app.requestsTo('GET', _income), isEmpty);
   });
 
@@ -213,7 +116,6 @@ void main() {
     addTearDown(t.view.reset);
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     await open(t, earningsApp());
-    await tap(t, find.text('Travel'));
     t.view.physicalSize = const Size(320, 6000);
     t.platformDispatcher.textScaleFactorTestValue = 1.5;
     await t.pumpAndSettle();
