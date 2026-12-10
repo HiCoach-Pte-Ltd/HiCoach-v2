@@ -37,6 +37,13 @@ module GoogleCalendar
   # Where the coach is then sent: the coach app's calendar screen (the app's addresses follow a #).
   APP_PATH = "#/settings/calendar".freeze
   COACH_APP = "https://coach.hicoach.app".freeze
+  # A coach who started in the phone app goes to this page, which opens the app again. The app answers
+  # addresses starting PHONE_APP (AndroidManifest.xml and Info.plist) and opens only its calendar
+  # screen from them; they carry the result and nothing else.
+  PHONE_PATH = "calendar/google/phone".freeze
+  PHONE_APP = "com.app.hicoach://app/settings/calendar".freeze
+  PHONE_STATE = "phone.".freeze
+  RESULTS = %w[connected cancelled not_allowed expired unavailable].freeze
 
   # Google couldn't be reached, or refused the request.
   class Unavailable < StandardError; end
@@ -88,6 +95,9 @@ module GoogleCalendar
   # COACH_APP_URL is the coach app's address; coach.hicoach.app without it.
   def self.app_url(result) = "#{app_link(APP_PATH.delete_prefix('#/'))}?calendar=#{result}"
 
+  # The same screen in the phone app.
+  def self.phone_url(result) = "#{PHONE_APP}?calendar=#{result}"
+
   # A screen of the coach app, such as "lessons/ID": https://coach.hicoach.app/#/lessons/ID.
   def self.app_link(path)
     base = ENV.fetch("COACH_APP_URL", "").strip.delete_suffix("/").presence || COACH_APP
@@ -95,9 +105,18 @@ module GoogleCalendar
   end
 
   # The signed note that goes to Google and comes back: who is connecting. It lasts 15 minutes.
-  def self.state_for(user) = verifier.generate(user.id, purpose: :connect, expires_in: 15.minutes)
+  # "phone." in front says they started in the phone app; it stays outside the signature, so a note
+  # that has run out still leads back there.
+  def self.state_for(user, phone: false)
+    "#{PHONE_STATE if phone}#{verifier.generate(user.id, purpose: :connect, expires_in: 15.minutes)}"
+  end
 
-  def self.user_for(state) = (id = verifier.verified(state.to_s, purpose: :connect)) && User.find_by(id: id)
+  def self.user_for(state)
+    id = verifier.verified(state.to_s.delete_prefix(PHONE_STATE), purpose: :connect)
+    id && User.find_by(id: id)
+  end
+
+  def self.from_phone?(state) = state.to_s.start_with?(PHONE_STATE)
 
   def self.verifier = Rails.application.message_verifier("google_calendar")
 end

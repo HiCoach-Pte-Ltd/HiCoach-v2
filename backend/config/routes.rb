@@ -223,6 +223,8 @@ Rails.application.routes.draw do
     # Where Google sends someone back after connecting their calendar: a coach goes on to the coach
     # app, a student to their Google Calendar page.
     get "calendar/google/return", to: "google_calendars#finish"
+    # The page that opens the phone app again, for a coach who started there.
+    get "calendar/google/phone", to: "google_calendars#phone"
     # "Add to calendar" on a lesson: its calendar file (LessonCalendarFile).
     get "calendar/lesson", to: "lesson_calendar_files#show"
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page

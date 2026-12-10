@@ -219,19 +219,37 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
+/// Addresses that open the phone app from outside it (AndroidManifest.xml and
+/// Info.plist): `com.app.hicoach://app/settings/calendar?calendar=connected`.
+const appLinkScheme = 'com.app.hicoach';
+
+/// Where an address from outside the phone app leads. Any app or web page can
+/// make one, so only the calendar screen is opened, with its result; anything
+/// else opens Home.
+String _fromAppLink(Uri uri) {
+  if (uri.path != Routes.settingsCalendar) return Routes.home;
+  final result = uri.queryParameters['calendar'];
+  return Uri(
+    path: Routes.settingsCalendar,
+    queryParameters: result == null ? null : {'calendar': result},
+  ).toString();
+}
+
 GoRouter buildRouter({
   required SessionState Function() session,
   required Listenable refresh,
   String initialLocation = Routes.home,
 }) {
-  // Google sends the coach back to the calendar screen in a fresh page load,
-  // while the app is still signing back in: it is remembered and opened once
-  // signed in, instead of Home.
+  // Google sends the coach back to the calendar screen in a fresh page load
+  // (or the phone had closed the app, and it starts again), while the app is
+  // still signing back in: it is remembered and opened once signed in,
+  // instead of Home.
   String? afterSignIn;
   return GoRouter(
     initialLocation: initialLocation,
     refreshListenable: refresh,
     redirect: (context, state) {
+      if (state.uri.scheme == appLinkScheme) return _fromAppLink(state.uri);
       final s = session();
       final path = state.uri.path;
       if ((s is Restoring || s is RestoreFailed) &&

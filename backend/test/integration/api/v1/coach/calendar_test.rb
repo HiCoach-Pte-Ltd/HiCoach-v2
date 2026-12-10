@@ -103,6 +103,35 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a coach who started in the phone app is brought back to it, also when the link has run out" do
+    with_google_calendar do
+      travel_to(now) do
+        post "/api/v1/coach/calendar/connect", params: { from: "phone" }, headers: auth(:daniel), as: :json
+        state = URI.decode_www_form(URI(page["url"]).query).to_h.fetch("state")
+
+        get "/calendar/google/return", params: { code: "the-code", state: state }
+        assert_redirected_to "/calendar/google/phone?calendar=connected"
+        assert daniel.calendar_connections.readable.exists?
+        follow_redirect!
+        assert_response :ok
+        assert_select "h1", "Google Calendar connected"
+        assert_select "a[href=?]", "com.app.hicoach://app/settings/calendar?calendar=connected", text: "Open HiCoach"
+        assert_select "meta[http-equiv=refresh][content=?]", "0;url=com.app.hicoach://app/settings/calendar?calendar=connected"
+
+        travel 16.minutes
+        get "/calendar/google/return", params: { code: "the-code", state: state }
+        assert_redirected_to "/calendar/google/phone?calendar=expired"
+      end
+    end
+  end
+
+  test "the page that opens the phone app passes on only results it knows" do
+    get "/calendar/google/phone", params: { calendar: "https://elsewhere.example" }
+    assert_response :ok
+    assert_select "h1", "Google Calendar isn't connected"
+    assert_select "a[href=?]", "com.app.hicoach://app/settings/calendar?calendar=unavailable"
+  end
+
   test "saying no, unticking a box, an old or wrong link, or Google not answering: nothing is connected" do
     with_google_calendar do |google|
       travel_to(now) do

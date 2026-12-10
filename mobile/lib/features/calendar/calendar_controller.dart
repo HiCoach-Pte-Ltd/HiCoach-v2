@@ -11,13 +11,16 @@ final calendarProvider =
       CalendarController.new,
     );
 
-/// Opens Google's "allow HiCoach" page in place of the app (in the browser,
-/// the same tab), so Google sends the coach back to the calendar screen.
-/// Tests replace it.
-final openGoogleProvider = Provider<Future<bool> Function(Uri)>(
-  (_) =>
-      (uri) => launchUrl(uri, webOnlyWindowName: '_self'),
-);
+/// Opens Google's "allow HiCoach" page in place of the app: in the browser,
+/// the same tab; from the phone app, the phone's own browser, which then opens
+/// the app again. Google sends the coach back to the calendar screen. Tests
+/// replace it.
+final openGoogleProvider = Provider<Future<bool> Function(Uri)>((ref) {
+  final mode = ref.watch(isWebProvider)
+      ? LaunchMode.platformDefault
+      : LaunchMode.externalApplication;
+  return (uri) => launchUrl(uri, mode: mode, webOnlyWindowName: '_self');
+});
 
 class CalendarController extends AsyncNotifier<CalendarPage> {
   @override
@@ -28,12 +31,16 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
     return CalendarPage.fromJson(json);
   }
 
-  /// Google's page where the coach allows HiCoach. Throws ApiError
-  /// (`503 calendar_off`) when Google Calendar isn't set up on the server.
+  /// Google's page where the coach allows HiCoach. The phone app says so, to
+  /// be opened again afterwards. Throws ApiError (`503 calendar_off`) when
+  /// Google Calendar isn't set up on the server.
   Future<Uri> connectUrl() async {
     final json = await ref
         .read(apiClientProvider)
-        .post('/api/v1/coach/calendar/connect');
+        .post(
+          '/api/v1/coach/calendar/connect',
+          body: {'from': ref.read(isWebProvider) ? 'web' : 'phone'},
+        );
     return Uri.parse(json['url'] as String);
   }
 
