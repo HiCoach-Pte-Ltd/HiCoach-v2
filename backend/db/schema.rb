@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_050000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -134,7 +134,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
   end
 
   create_table "card_payments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "lesson_id", null: false
+    t.uuid "lesson_id"
     t.uuid "payer_id", null: false
     t.uuid "payment_card_id", null: false
     t.string "intent_id"
@@ -146,6 +146,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.datetime "settled_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "group_class_place_id"
+    t.index ["group_class_place_id"], name: "index_card_payments_on_group_class_place_id"
+    t.index ["group_class_place_id"], name: "index_card_payments_on_open_class_place", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'held'::character varying, 'needs_action'::character varying])::text[]))"
     t.index ["intent_id"], name: "index_card_payments_on_intent_id", unique: true
     t.index ["lesson_id"], name: "index_card_payments_on_lesson_id"
     t.index ["lesson_id"], name: "index_card_payments_on_open_lesson", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'held'::character varying, 'needs_action'::character varying])::text[]))"
@@ -199,9 +202,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.datetime "updated_at", null: false
     t.uuid "card_dispute_id"
     t.uuid "package_purchase_id"
+    t.uuid "group_class_place_id"
     t.index ["card_dispute_id"], name: "index_coach_earnings_on_card_dispute_id"
     t.index ["coach_profile_id", "earned_at"], name: "index_coach_earnings_on_coach_profile_id_and_earned_at"
     t.index ["coach_profile_id"], name: "index_coach_earnings_on_coach_profile_id"
+    t.index ["group_class_place_id"], name: "index_coach_earnings_on_group_class_place_id"
     t.index ["lesson_id"], name: "index_coach_earnings_on_lesson_id"
     t.index ["package_purchase_id"], name: "index_coach_earnings_on_package_purchase_id"
     t.index ["withdrawal_id"], name: "index_coach_earnings_on_withdrawal_id"
@@ -383,6 +388,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "cancelled_at"
+    t.string "cancelled_reason"
     t.index ["group_class_id", "learner_id"], name: "index_group_class_places_on_group_class_id_and_learner_id", unique: true
     t.index ["group_class_id"], name: "index_group_class_places_on_group_class_id"
     t.index ["learner_id"], name: "index_group_class_places_on_learner_id"
@@ -446,6 +452,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.string "location_detail"
     t.datetime "night_checked_at"
     t.string "cancelled_detail"
+    t.datetime "settled_at"
     t.index ["coach_profile_id", "starts_at"], name: "index_group_classes_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_group_classes_on_coach_profile_id"
     t.index ["code"], name: "index_group_classes_on_code", unique: true
@@ -989,7 +996,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
   end
 
   create_table "unpaid_charges", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "lesson_id", null: false
+    t.uuid "lesson_id"
     t.uuid "payer_id", null: false
     t.integer "amount_cents", null: false
     t.string "reason", null: false
@@ -1000,7 +1007,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.uuid "covered_by_id"
     t.string "paid_to"
     t.uuid "marked_paid_by_id"
+    t.uuid "group_class_place_id"
     t.index ["covered_by_id"], name: "index_unpaid_charges_on_covered_by_id"
+    t.index ["group_class_place_id"], name: "index_unpaid_charges_on_group_class_place_id", unique: true
     t.index ["lesson_id"], name: "index_unpaid_charges_on_lesson_id", unique: true
     t.index ["marked_paid_by_id"], name: "index_unpaid_charges_on_marked_paid_by_id"
     t.index ["payer_id"], name: "index_unpaid_charges_on_payer_id"
@@ -1093,6 +1102,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
   add_foreign_key "cancellations", "users", column: "cancelled_by_id"
   add_foreign_key "cancellations", "users", column: "waived_by_id"
   add_foreign_key "card_disputes", "card_payments"
+  add_foreign_key "card_payments", "group_class_places"
   add_foreign_key "card_payments", "lessons"
   add_foreign_key "card_payments", "payment_cards"
   add_foreign_key "card_payments", "users", column: "payer_id"
@@ -1104,6 +1114,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
   add_foreign_key "coach_bank_accounts", "coach_profiles"
   add_foreign_key "coach_earnings", "card_disputes"
   add_foreign_key "coach_earnings", "coach_profiles"
+  add_foreign_key "coach_earnings", "group_class_places"
   add_foreign_key "coach_earnings", "lessons"
   add_foreign_key "coach_earnings", "package_purchases"
   add_foreign_key "coach_earnings", "withdrawals"
@@ -1230,6 +1241,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
   add_foreign_key "student_weather_reports", "users", column: "reported_by_id"
   add_foreign_key "trip_starts", "coach_profiles"
   add_foreign_key "trip_starts", "places"
+  add_foreign_key "unpaid_charges", "group_class_places"
   add_foreign_key "unpaid_charges", "lessons"
   add_foreign_key "unpaid_charges", "users", column: "covered_by_id"
   add_foreign_key "unpaid_charges", "users", column: "marked_paid_by_id"

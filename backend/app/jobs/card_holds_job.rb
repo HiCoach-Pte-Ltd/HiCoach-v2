@@ -18,6 +18,8 @@
 #   keeps the hold placed when it was asked for (Requests::Book), until it is answered, lapses or
 #   is taken back.
 #
+# Places in group classes have their own job (ClassPaymentsJob).
+#
 # When Airwallex can't be reached, a release is left for the next run. A run that finishes is
 # recorded (JobRun), so the admin panel can warn staff when the check has stopped.
 class CardHoldsJob < ApplicationJob
@@ -62,7 +64,7 @@ class CardHoldsJob < ApplicationJob
   def place(now)
     due = Lesson.where(status: "confirmed").where.not(payer_id: nil)
                 .where(starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days))
-                .where.not(id: CardPayment.where(status: "held").select(:lesson_id))
+                .where.not(id: CardPayment.where(status: "held").for_lessons.select(:lesson_id))
     due.includes(:payer).find_each do |lesson|
       next unless Payments::PlaceHold.due?(lesson, now) && lesson.payer.airwallex_customer_id
 
@@ -97,7 +99,7 @@ class CardHoldsJob < ApplicationJob
   end
 
   def release(now)
-    CardPayment.open.includes(lesson: :cancellation).find_each do |payment|
+    CardPayment.open.for_lessons.includes(lesson: :cancellation).find_each do |payment|
       next unless left_over?(payment, now)
 
       Payments::ReleaseHold.new(payment, now: now).call

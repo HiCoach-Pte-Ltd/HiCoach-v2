@@ -3,7 +3,8 @@ module Web
   # bank", 9 Dec 2026): the student pays for a lesson while they are there, so their bank can approve
   # it with them. Airwallex's own form on the page does the paying and the bank's step; HiCoach's
   # server never receives a card number. Only whoever pays for the lesson, or may confirm its lesson
-  # link, sees the page; for anyone else it isn't there.
+  # link, sees the page; for anyone else it isn't there. account/pay/class/PLACE is the same for a
+  # student's place in a group class (Payments::ClassApproval).
   class PaymentsController < BaseController
     # Each start opens a payment with Airwallex, so they are limited more tightly than pages.
     STARTS_A_MINUTE = 10
@@ -36,7 +37,7 @@ module Web
     # POST /account/pay/:lesson_id {intent_id}: the form finished; check with Airwallex and record it.
     def create
       @approval.finish(params[:intent_id])
-      render json: { done: true }
+      render json: { done: true, next: next_page }.compact
     rescue Requests::Refused => e
       render json: { error: e.message }, status: :unprocessable_entity
     rescue Payments::Unavailable => e
@@ -46,17 +47,32 @@ module Web
     private
 
     def find_approval
-      lesson = Lesson.includes(:sport, :learner, coach_profile: :user).find_by(id: params[:lesson_id])
-      @approval = Payments::Approval.new(lesson, current_user, now: Time.current) if lesson
+      if params[:place_id]
+        place = GroupClassPlace.includes(:learner, group_class: [ :sport, { coach_profile: :user } ]).find_by(id: params[:place_id])
+        @approval = Payments::ClassApproval.new(place, current_user, now: Time.current) if place
+      else
+        lesson = Lesson.includes(:sport, :learner, coach_profile: :user).find_by(id: params[:lesson_id])
+        @approval = Payments::Approval.new(lesson, current_user, now: Time.current) if lesson
+      end
       return if @approval&.allowed?
 
       action_name == "show" ? not_found : head(:not_found)
     end
 
     # Where the student goes afterwards when the page wasn't told: their card for an unpaid lesson,
-    # otherwise the lesson's own page.
+    # otherwise the lesson's or the class's own page.
     def default_return
-      @approval.reason == :unpaid ? "/account/card" : "/home/lessons/#{@approval.lesson.id}"
+      return "/account/card" if @approval.reason == :unpaid
+
+      params[:place_id] ? class_page : "/home/lessons/#{@approval.lesson.id}"
+    end
+
+    def class_page = "/g/#{@approval.occasion.shared_code}"
+
+    # A parent joining a class with two children approves a payment for each: the next one's page.
+    def next_page
+      place = @approval.next_place if params[:place_id]
+      class_payment_page_path(place.id, return_to: class_page) if place
     end
 
     def unavailable(error)

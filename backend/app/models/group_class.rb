@@ -5,6 +5,7 @@
 # series' link. rates is the coach's hourly rate per student by class size (GroupClasses::Rates),
 # with a rate for every size from min_students to capacity.
 # It keeps the cancellation window the coach had when it was made, as a lesson does.
+# settled_at: when its students were charged, after it ended (GroupClasses::Settle).
 class GroupClass < ApplicationRecord
   include LinkCode
   include CancellationWindow

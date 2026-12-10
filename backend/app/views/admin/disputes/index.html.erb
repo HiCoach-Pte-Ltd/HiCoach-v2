@@ -13,10 +13,10 @@
       <% @open.each do |dispute| %>
         <% payment = dispute.card_payment %>
         <tr>
-          <td><%= sg_time(payment.lesson.starts_at) %></td>
+          <td><%= sg_time(payment.occasion.starts_at) %><%= " (class)" if payment.noun == "class" %></td>
           <td><%= payment.payer.name %><br><%= payment.payer.email %></td>
-          <td><%= payment.lesson.learner.name %></td>
-          <td><%= payment.lesson.coach_profile.user.name %></td>
+          <td><%= payment.learner.name %></td>
+          <td><%= payment.occasion.coach_profile.user.name %></td>
           <td><%= Copy.money(dispute.amount_cents) %><%= " (off the coach's wallet)" if dispute.money_taken? %></td>
           <td><%= dispute.reason.to_s.tr("_", " ").downcase.presence || "not given" %></td>
           <td><%= dispute.standing %></td>
@@ -36,9 +36,9 @@
       <% @over.each do |dispute| %>
         <% payment = dispute.card_payment %>
         <tr>
-          <td><%= sg_time(payment.lesson.starts_at) %></td>
+          <td><%= sg_time(payment.occasion.starts_at) %><%= " (class)" if payment.noun == "class" %></td>
           <td><%= payment.payer.name %></td>
-          <td><%= payment.lesson.coach_profile.user.name %></td>
+          <td><%= payment.occasion.coach_profile.user.name %></td>
           <td><%= Copy.money(dispute.amount_cents) %><%= " (off the coach's wallet)" if dispute.money_taken? %></td>
           <td><%= dispute.standing %></td>
           <td><%= dispute.airwallex_id %></td>

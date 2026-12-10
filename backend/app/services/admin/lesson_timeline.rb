@@ -36,7 +36,8 @@ module Admin
       when "taken" then "Another booking took the time"
       when "withdrawn" then "Student took the request back"
       when "joined" then "#{Learner.find_by(id: data['learner'])&.name || 'A student'} joined"
-      when "left" then "#{Learner.find_by(id: data['learner'])&.name || 'A student'} left"
+      when "left"
+        "#{Learner.find_by(id: data['learner'])&.name || 'A student'} left#{' (the payment couldn\'t be held)' if data['reason'] == 'card'}"
       when "seen" then "Seen"
       end
     end

@@ -6,6 +6,8 @@ module Emails
   #   lesson_needs_approval  the bank wants to approve the payment, by a time
   #   lesson_hold_failed     the payment couldn't be held, so the lesson is cancelled
   #   lesson_unpaid          the lesson went ahead and isn't paid for
+  #   class_needs_approval, class_place_lost, class_unpaid   the same for a place in a group class
+  #                          (UrgentClass)
   #
   # Only the person paying is emailed, never the coach, and not someone who stopped reminder emails
   # with the link at the foot of one. Once the phone app sends push, a person with the app can be
@@ -28,13 +30,15 @@ module Emails
     end
 
     def self.wanted?(notification)
-      lesson = notification.lesson
+      about = UrgentClass::KINDS.include?(notification.kind) ? UrgentClass.place(notification) : notification.lesson
       user = notification.user
-      KINDS.include?(notification.kind) && lesson.present? && user.id == lesson.payer_id &&
+      (KINDS + UrgentClass::KINDS).include?(notification.kind) && about.present? && user.id == about.payer_id &&
         user.email.present? && user.reminder_emails_stopped_at.nil? && Emails.on?
     end
 
-    def self.message(notification) = new(notification).message
+    def self.message(notification)
+      (UrgentClass::KINDS.include?(notification.kind) ? UrgentClass : self).new(notification).message
+    end
 
     def initialize(notification)
       @notification = notification

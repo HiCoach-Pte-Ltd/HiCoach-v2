@@ -68,6 +68,12 @@ module Web
     # The return address registered with Apple for the web (Apple answers the popup through it).
     def apple_return_url = WebAddress.url("auth/apple")
 
+    # "Approve your payment" for a lesson, or for a place in a group class.
+    def approval_path(subject, **query)
+      subject.is_a?(GroupClassPlace) ? class_payment_page_path(subject.id, **query) : payment_page_path(subject.id, **query)
+    end
+    helper_method :approval_path
+
     # Only an address on this site: "/l/K7QM4-XP2RD", never "//elsewhere" or "https://...".
     def safe_return_path(path)
       path = path.to_s
