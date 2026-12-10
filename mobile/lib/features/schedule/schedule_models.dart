@@ -1,7 +1,8 @@
 import '../../core/models/class_card.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
-import '../lesson/lesson_details.dart' show StudentWeatherInfo;
+import '../lesson/lesson_details.dart'
+    show StudentReportInfo, StudentReportKind;
 import '../lesson/reschedule_options.dart' show sgWire;
 
 /// A holiday, whole: both dates are midnight UTC of the Singapore date (read
@@ -88,9 +89,9 @@ enum CoachRequestKind {
   series('series'),
   reschedule('reschedule'),
 
-  /// A student's weather report. The API lists these on their own, as
-  /// `weather_reports`.
-  weather('weather');
+  /// A student's report to answer: weather, or the coach not showing up. The
+  /// API lists these on their own, as `weather_reports` and `no_show_reports`.
+  report('report');
 
   const CoachRequestKind(this.wire);
   final String wire;
@@ -116,11 +117,11 @@ class CoachRequest {
     required this.alsoRequestedBy,
     this.times,
     this.makeUpLine,
-    this.weather,
+    this.report,
   });
 
   /// What the request is answered by: the lesson id (booking), the series id
-  /// (series) or the reschedule request id (reschedule). A weather report's
+  /// (series) or the reschedule request id (reschedule). A student's report's
   /// own id; its lesson's id answers it.
   final String id;
   final CoachRequestKind kind;
@@ -140,21 +141,23 @@ class CoachRequest {
   /// lesson, which was skipped."; null otherwise.
   final String? makeUpLine;
 
-  /// For a weather report: what was reported and what agreeing does.
-  final StudentWeatherInfo? weather;
+  /// For a student's report: what was reported and what agreeing does.
+  final StudentReportInfo? report;
 
-  /// One entry of `weather_reports`.
-  factory CoachRequest.weatherFromJson(Map<String, dynamic> json) =>
-      CoachRequest(
-        id: _string(json, 'id'),
-        kind: CoachRequestKind.weather,
-        lesson: LessonCard.fromJson(jsonMap(json, 'lesson')),
-        learnerPhotoUrl: _optString(json, 'learner_photo_url'),
-        studentNote: null,
-        series: null,
-        alsoRequestedBy: const [],
-        weather: StudentWeatherInfo.fromJson(json),
-      );
+  /// One entry of `weather_reports` or `no_show_reports`.
+  factory CoachRequest.reportFromJson(
+    StudentReportKind kind,
+    Map<String, dynamic> json,
+  ) => CoachRequest(
+    id: _string(json, 'id'),
+    kind: CoachRequestKind.report,
+    lesson: LessonCard.fromJson(jsonMap(json, 'lesson')),
+    learnerPhotoUrl: _optString(json, 'learner_photo_url'),
+    studentNote: null,
+    series: null,
+    alsoRequestedBy: const [],
+    report: StudentReportInfo.fromJson(kind, json),
+  );
 
   factory CoachRequest.fromJson(Map<String, dynamic> json) {
     final lesson = json['lesson'];
@@ -196,11 +199,15 @@ class CoachRequest {
     );
   }
 
-  /// Weather reports first: they are about a lesson on now or about to start.
+  /// Students' reports first: they are about a lesson on now or about to start.
   static List<CoachRequest> listFromJson(Map<String, dynamic> json) => [
     // Newer than the rest: a backend from before them sends none.
-    if (json.containsKey('weather_reports'))
-      ..._list(json, 'weather_reports', CoachRequest.weatherFromJson),
+    for (final (key, kind) in const [
+      ('no_show_reports', StudentReportKind.noShow),
+      ('weather_reports', StudentReportKind.weather),
+    ])
+      if (json.containsKey(key))
+        ..._list(json, key, (j) => CoachRequest.reportFromJson(kind, j)),
     ..._list(json, 'requests', CoachRequest.fromJson),
   ];
 }

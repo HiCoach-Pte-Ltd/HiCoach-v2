@@ -8,8 +8,9 @@ module Weather
   # user: whoever can change the lesson (Family): the parent who pays, another parent of the child,
   # or a student with their own login. The controller finds the lesson through Family.
   #
-  # Refused (Requests::Refused): not_reportable (not booked, too early, ended, or weather already
-  # reported, by the coach or by anyone in the family; a second call gets this and changes nothing),
+  # Refused (Requests::Refused): not_reportable (not booked, too early, ended, weather already
+  # reported, by the coach or by anyone in the family, or a no-show waiting for the coach's answer; a
+  # second call gets this and changes nothing),
   # invalid_time (during the lesson, stopped_at is not one of the times offered).
   class StudentReport
     # Students can report weather from this long before the lesson starts (spec, "Reports and contests").
@@ -19,7 +20,7 @@ module Weather
     # pick: one that leaves credit to give back (with the whole-lesson step, any time).
     def self.open?(lesson, now:)
       lesson.status == "confirmed" && now >= lesson.starts_at - MINUTES_BEFORE.minutes && now < lesson.ends_at &&
-        lesson.weather_report.nil? && !StudentWeatherReport.exists?(lesson_id: lesson.id) &&
+        lesson.weather_report.nil? && !StudentWeatherReport.exists?(lesson_id: lesson.id) && !NoShows.waiting?(lesson) &&
         (now < lesson.starts_at || stop_times(lesson, now: now).any?)
     end
 

@@ -451,6 +451,10 @@ class CancellationInfo {
   final String? waivedLine;
   final WaiverInfo? waiver;
 
+  /// The student reported that the coach didn't show up, and the coach agreed
+  /// or didn't answer.
+  bool get noShow => reason == 'coach_no_show';
+
   factory CancellationInfo.fromJson(Map<String, dynamic> json) {
     final waiver = jsonOptMap(json, 'waiver');
     return CancellationInfo(
@@ -507,10 +511,29 @@ class WeatherInfo {
   }
 }
 
-/// A student's weather report waiting for the coach's answer. Both sentences
-/// are written by the API.
-class StudentWeatherInfo {
-  const StudentWeatherInfo({required this.line, required this.answerByLine});
+/// What a student can report about a lesson for the coach to answer, and where
+/// the answer is sent (`POST /api/v1/coach/lessons/:id/[path]/agree` or
+/// `/decline`).
+enum StudentReportKind {
+  weather('weather_report'),
+
+  /// The coach didn't show up.
+  noShow('no_show_report');
+
+  const StudentReportKind(this.path);
+  final String path;
+}
+
+/// A student's report waiting for the coach's answer. Both sentences are
+/// written by the API.
+class StudentReportInfo {
+  const StudentReportInfo({
+    required this.kind,
+    required this.line,
+    required this.answerByLine,
+  });
+
+  final StudentReportKind kind;
 
   /// What was reported, and what agreeing does.
   final String line;
@@ -518,11 +541,14 @@ class StudentWeatherInfo {
   /// "Answer by 1:00 pm. If you don't, it is accepted."
   final String answerByLine;
 
-  factory StudentWeatherInfo.fromJson(Map<String, dynamic> json) =>
-      StudentWeatherInfo(
-        line: jsonString(json, 'line'),
-        answerByLine: jsonString(json, 'answer_by_line'),
-      );
+  factory StudentReportInfo.fromJson(
+    StudentReportKind kind,
+    Map<String, dynamic> json,
+  ) => StudentReportInfo(
+    kind: kind,
+    line: jsonString(json, 'line'),
+    answerByLine: jsonString(json, 'answer_by_line'),
+  );
 }
 
 /// The credit the coach can give back, or gave back, for a lesson they taught.
@@ -580,7 +606,7 @@ class LessonDetails {
     required this.reschedule,
     required this.cancellation,
     required this.weather,
-    this.studentWeather,
+    this.studentReport,
     this.refund,
     required this.cancel,
     required this.link,
@@ -613,8 +639,9 @@ class LessonDetails {
   final CancellationInfo? cancellation;
   final WeatherInfo? weather;
 
-  /// A student's weather report the coach hasn't answered; null otherwise.
-  final StudentWeatherInfo? studentWeather;
+  /// A student's report the coach hasn't answered (only one waits at a time);
+  /// null otherwise.
+  final StudentReportInfo? studentReport;
 
   /// A lesson that was taught: what the coach can give back, or gave back.
   final RefundInfo? refund;
@@ -656,6 +683,9 @@ class LessonDetails {
     final studentWeather = json.containsKey('student_weather')
         ? jsonOptMap(json, 'student_weather')
         : null;
+    final noShow = json.containsKey('no_show')
+        ? jsonOptMap(json, 'no_show')
+        : null;
     // Newer than the rest: a backend from before it sends none.
     final refund = json.containsKey('refund')
         ? jsonOptMap(json, 'refund')
@@ -695,9 +725,14 @@ class LessonDetails {
           ? null
           : CancellationInfo.fromJson(cancellation),
       weather: weather == null ? null : WeatherInfo.fromJson(weather),
-      studentWeather: studentWeather == null
-          ? null
-          : StudentWeatherInfo.fromJson(studentWeather),
+      studentReport: noShow != null
+          ? StudentReportInfo.fromJson(StudentReportKind.noShow, noShow)
+          : studentWeather != null
+          ? StudentReportInfo.fromJson(
+              StudentReportKind.weather,
+              studentWeather,
+            )
+          : null,
       refund: refund == null ? null : RefundInfo.fromJson(refund),
       cancel: cancel == null ? null : CancelInfo.fromJson(cancel),
       link: link == null ? null : LessonLinkInfo.fromJson(link),

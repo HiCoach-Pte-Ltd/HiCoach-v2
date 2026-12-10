@@ -9,6 +9,7 @@
 #   a lesson that got here with no hold (the holds check wasn't running) and is declined now is
 #   completed and recorded as unpaid (Payments::Unpaid, decided 9 Dec 2026): staff see it in the
 #   admin panel, the payer can't book until it is paid, and the coach's earning waits for the money.
+#   A lesson whose student says the coach didn't show up waits until that is settled (NoShowReport).
 # - A cancelled lesson whose cancellation is charged (weather, or the student cancelling inside the
 #   coach's window) is charged from its hold.
 # - An unpaid lesson whose late payment got as far as the hold (Airwallex stopped answering before
@@ -30,7 +31,8 @@ class CardChargesJob < ApplicationJob
   private
 
   def finish_lessons(now)
-    Lesson.where(status: "confirmed", ends_at: ..now).find_each do |lesson|
+    ended = Lesson.where(status: "confirmed", ends_at: ..now)
+    ended.where.not(id: NoShowReport.waiting.select(:lesson_id)).find_each do |lesson|
       Credits::Settle.new(lesson, now: now).call
       payment = Payments::Charge.new(lesson, now: now).call
       Lesson.transaction do

@@ -40,6 +40,33 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "a lesson whose student says the coach didn't show up waits for the answer before it is charged" do
+    give_card(sarah)
+    taught = lesson
+    missed = lesson(starts_at: t("2026-12-15 14:00"))
+    with_payments do |fake|
+      [ taught, missed ].each { Payments::PlaceHold.new(_1, now: booked_at).call }
+      NoShows::Report.new(sarah, taught, now: t("2026-12-15 10:12")).call
+      NoShows::Report.new(sarah, missed, now: t("2026-12-15 14:12")).call
+      run_at("2026-12-15 15:05")
+      assert_equal %w[confirmed confirmed], [ taught, missed ].map { _1.reload.status }
+      assert_empty fake.captured
+
+      # Daniel says the first went ahead, so it is charged; nobody answers the second.
+      NoShows::Answer.new(taught, agree: false, now: t("2026-12-15 16:00"), by: users(:daniel)).call
+      run_at("2026-12-15 16:05")
+      assert_equal "completed", taught.reload.status
+      assert_equal 1, fake.captured.size
+      travel_to(t("2026-12-16 00:00")) { LapseRequestsJob.perform_now }
+      run_at("2026-12-16 00:05")
+      assert_equal "cancelled", missed.reload.status
+      assert_equal 1, fake.captured.size
+      travel_to(t("2026-12-16 00:10")) { CardHoldsJob.perform_now }
+      assert_equal "released", missed.card_payments.sole.reload.status
+      assert_equal 1, CoachEarning.where(lesson: [ taught, missed ]).count
+    end
+  end
+
   test "credit the payer got since booking is used before the card, and the hold is let go when it pays for it all" do
     give_card(sarah)
     part = lesson

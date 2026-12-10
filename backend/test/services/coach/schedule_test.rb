@@ -113,9 +113,10 @@ class Coach::ScheduleTest < ActiveSupport::TestCase
     # 16 with the coach's group classes: one more query (two more when there are classes).
     # 17 with the credit that pays for the lessons: one more query (a fixed few more when a package
     # pays for one).
-    # 18 with students' weather reports in the number of requests waiting: one more query.
+    # 19 with students' weather reports and no-show reports in the number of requests waiting: one
+    # more query each.
     queries = count_queries { schedule }
-    assert_operator queries, :<=, 18
+    assert_operator queries, :<=, 19
   end
 
   private

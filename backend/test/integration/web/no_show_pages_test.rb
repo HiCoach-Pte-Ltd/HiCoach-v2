@@ -1,0 +1,87 @@
+require "test_helper"
+
+# Lisa reports in a browser that Daniel didn't show up for Chloe's lesson, today 11:00 am to 12:00 pm,
+# hicoach.app/home/lessons/<id>/no-show (spec, "Weather reports, coach no-show and contests", Joshua,
+# 10 Dec 2026).
+class WebNoShowPagesTest < ActionDispatch::IntegrationTest
+  def lesson = lessons(:chloe_today)
+  def lesson_path = "/home/lessons/#{lesson.id}"
+  LINK = "My coach didn't show up".freeze
+
+  def as_lisa(at, &)
+    travel_to(t(at)) do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+      yield
+    end
+  end
+
+  test "before 10 minutes in there is no button, and the page goes back to the lesson" do
+    as_lisa("2026-12-12 11:09") do
+      get lesson_path
+      assert_not_includes response.body, LINK
+      get "#{lesson_path}/no-show"
+      assert_redirected_to lesson_path
+    end
+  end
+
+  test "Lisa reads what happens, reports it, and takes it back when Daniel comes" do
+    as_lisa("2026-12-12 11:12") do
+      get lesson_path
+      assert_includes response.body, %(href="#{lesson_path}/no-show">#{LINK})
+      get "#{lesson_path}/no-show"
+      assert_response :ok
+      assert_includes response.body, "Daniel didn&#39;t show up?"
+      assert_includes response.body, "Daniel is asked whether this is right, and can answer until midnight. If Daniel agrees or " \
+                                     "doesn&#39;t answer, the lesson is cancelled and nothing is charged."
+      assert_includes response.body, "If Daniel says the lesson went ahead, it is charged in full."
+
+      post "#{lesson_path}/no-show"
+      assert_redirected_to lesson_path
+      follow_redirect!
+      assert_includes response.body, "Daniel has your report. You&#39;ll be told when Daniel answers."
+      assert_includes response.body, "You reported that Daniel didn&#39;t show up. Daniel can answer until midnight. " \
+                                     "If Daniel doesn&#39;t, the lesson is cancelled and nothing is charged."
+      assert_includes response.body, "Daniel is here now"
+      assert_not_includes response.body, LINK
+      assert_not_includes response.body, "Report weather"
+
+      post "#{lesson_path}/no-show/take_back"
+      assert_redirected_to lesson_path
+      follow_redirect!
+      assert_includes response.body, "Your report is taken back. The lesson goes on as booked."
+      assert_not_includes response.body, "Daniel is here now"
+      assert_includes response.body, LINK
+    end
+    assert_equal "withdrawn", lesson.no_show_report.status
+  end
+
+  test "after the lesson's end the button says Daniel did come" do
+    NoShows::Report.new(users(:lisa), lesson, now: t("2026-12-12 11:12")).call
+    as_lisa("2026-12-12 12:30") { get lesson_path }
+    assert_includes response.body, "Daniel did come"
+  end
+
+  test "Daniel's answers show on the lesson's page" do
+    NoShows::Report.new(users(:lisa), lesson, now: t("2026-12-12 11:12")).call
+    NoShows::Answer.new(lesson, agree: false, now: t("2026-12-12 11:20"), by: users(:daniel)).call
+    as_lisa("2026-12-12 11:30") { get lesson_path }
+    assert_includes response.body, "Daniel says the lesson went ahead, so it is charged in full."
+
+    other = lessons(:chloe_dec_19)
+    NoShows::Report.new(users(:lisa), other, now: other.starts_at + 12.minutes).call
+    NoShows::Answer.new(other, agree: true, now: other.starts_at + 15.minutes, by: users(:daniel)).call
+    as_lisa("2026-12-19 13:00") { get "/home/lessons/#{other.id}" }
+    assert_includes response.body, "This lesson was cancelled because Daniel didn&#39;t show up. Nothing is charged."
+  end
+
+  test "someone else's lesson is not found" do
+    marcus = lessons(:marcus_today)
+    as_lisa("2026-12-12 09:15") do
+      get "/home/lessons/#{marcus.id}/no-show"
+      assert_response :not_found
+      post "/home/lessons/#{marcus.id}/no-show"
+      assert_response :not_found
+    end
+    assert_nil marcus.no_show_report
+  end
+end

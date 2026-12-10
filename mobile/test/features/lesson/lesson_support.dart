@@ -25,6 +25,7 @@ TestApp lessonApp(
   ResponseBody Function(RequestOptions)? weatherOptionsReply,
   ResponseBody Function(RequestOptions)? weatherReportReply,
   ResponseBody Function(RequestOptions)? answerReply,
+  ResponseBody Function(RequestOptions)? noShowReply,
   List<Override> overrides = const [],
 }) => TestApp(
   token: 'tok',
@@ -55,6 +56,9 @@ TestApp lessonApp(
       return weatherReportReply != null
           ? weatherReportReply(o)
           : errorReply(404, 'not_found');
+    }
+    if (o.path.contains('/no_show_report/') && noShowReply != null) {
+      return noShowReply(o);
     }
     if (o.path.endsWith('/waiver') && o.method == 'POST') {
       return waiverReply != null

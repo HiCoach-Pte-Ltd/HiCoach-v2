@@ -134,6 +134,35 @@ module Student
       stopped_line(@lesson.weather_report) if @lesson.weather_report
     end
 
+    # The address of the page that says the coach didn't show up; nil when that can't be reported now
+    # (from 10 minutes into the lesson until it ends).
+    def no_show_path
+      "/home/lessons/#{@lesson.id}/no-show" if NoShows::Report.open?(@lesson, now: @now)
+    end
+
+    # A report that the coach didn't show up: waiting for the coach, or the coach's no; else nil. One
+    # that was accepted is said by intro.
+    def no_show_line
+      report = @lesson.no_show_report
+      if report&.answerable?
+        who = report.reported_by_id == @user.id ? "You" : Copy.first_name(report.reported_by.name)
+        "#{who} reported that #{coach_first_name} didn't show up. #{coach_first_name} can answer until #{report.answer_by_words}. " \
+          "If #{coach_first_name} doesn't, the lesson is cancelled and nothing is charged."
+      elsif report&.status == "declined"
+        charge = Cancellations::Rules.free?(@lesson) ? "" : ", so it is charged in full"
+        "#{coach_first_name} says the lesson went ahead#{charge}."
+      end
+    end
+
+    # Where the button that takes the report back posts, while the coach hasn't answered; else nil.
+    def no_show_take_back_path
+      "/home/lessons/#{@lesson.id}/no-show/take_back" if @lesson.no_show_report&.answerable?
+    end
+
+    def no_show_take_back_label
+      @lesson.ends_at > @now ? "#{coach_first_name} is here now" : "#{coach_first_name} did come"
+    end
+
     # Label and value pairs.
     def rows
       [
@@ -184,6 +213,7 @@ module Student
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
+      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. Nothing is charged."
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
         [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",

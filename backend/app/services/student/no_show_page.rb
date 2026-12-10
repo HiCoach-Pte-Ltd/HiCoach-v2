@@ -1,0 +1,37 @@
+module Student
+  # The page that reports that the coach didn't show up, hicoach.app/home/lessons/<id>/no-show (spec,
+  # "Weather reports, coach no-show and contests", Joshua, 10 Dec 2026). Every sentence is written
+  # here; the view shows it as given.
+  class NoShowPage
+    TAKEN_BACK_NOTICE = "Your report is taken back. The lesson goes on as booked.".freeze
+
+    # After the report is made.
+    def self.done_notice(lesson)
+      coach = Copy.first_name(lesson.coach_profile.user.name)
+      "#{coach} has your report. You'll be told when #{coach} answers."
+    end
+
+    def initialize(lesson)
+      @lesson = lesson
+    end
+
+    def lesson_path = "/home/lessons/#{@lesson.id}"
+    def path = "#{lesson_path}/no-show"
+    def title = "#{coach_first_name} didn't show up?"
+
+    def intro_lines
+      [ "#{coach_first_name} is asked whether this is right, and can answer until #{answer_by_words}. If #{coach_first_name} " \
+        "agrees or doesn't answer, the lesson is cancelled and nothing is charged.",
+        ("If #{coach_first_name} says the lesson went ahead, it is charged in full." unless Cancellations::Rules.free?(@lesson)),
+        "If #{coach_first_name} turns out to be late, you can take this back." ].compact
+    end
+
+    def button = "Yes, report it"
+    def keep_label = "Back to the lesson"
+
+    private
+
+    def coach_first_name = Copy.first_name(@lesson.coach_profile.user.name)
+    def answer_by_words = NoShowReport.new(lesson: @lesson).answer_by_words
+  end
+end

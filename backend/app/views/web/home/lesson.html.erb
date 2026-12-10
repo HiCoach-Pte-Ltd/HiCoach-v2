@@ -21,6 +21,14 @@
   <% if @page.weather_line %>
     <p class="web-intro"><%= @page.weather_line %></p>
   <% end %>
+  <% if @page.no_show_line %>
+    <p class="web-intro"><%= @page.no_show_line %></p>
+  <% end %>
+  <% if @page.no_show_take_back_path %>
+    <%= form_with url: @page.no_show_take_back_path, method: :post, class: "web-form" do %>
+      <button type="submit" class="web-button web-button-secondary"><%= @page.no_show_take_back_label %></button>
+    <% end %>
+  <% end %>
   <% if @page.make_up_line %>
     <p class="web-hint"><%= @page.make_up_line %></p>
   <% end %>
@@ -88,10 +96,13 @@
   <% end %>
 
   <p class="web-center web-message-coach"><a class="web-chat-page" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a></p>
-  <% if @page.move_path || @page.cancel_path || @page.weather_path %>
+  <% if @page.move_path || @page.cancel_path || @page.weather_path || @page.no_show_path %>
     <p class="web-lesson-changes">
       <% if @page.weather_path %>
         <a class="web-change-link" href="<%= @page.weather_path %>">Report weather</a>
+      <% end %>
+      <% if @page.no_show_path %>
+        <a class="web-change-link" href="<%= @page.no_show_path %>">My coach didn't show up</a>
       <% end %>
       <% if @page.move_path %>
         <a class="web-change-link" href="<%= @page.move_path %>">Move lesson</a>

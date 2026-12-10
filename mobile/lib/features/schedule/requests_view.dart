@@ -15,6 +15,7 @@ import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/package_progress.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
+import '../lesson/student_report.dart';
 import 'schedule_controller.dart';
 import 'schedule_models.dart';
 
@@ -152,7 +153,7 @@ class _RequestCard extends StatelessWidget {
     CoachRequestKind.booking => 'Booking request',
     CoachRequestKind.series => 'Series request',
     CoachRequestKind.reschedule => 'Reschedule request',
-    CoachRequestKind.weather => 'Weather report',
+    CoachRequestKind.report => request.report!.kind.title,
   };
 
   /// "Priya Lim also asked for this time. If you accept James, we'll inform
@@ -174,9 +175,9 @@ class _RequestCard extends StatelessWidget {
     final place = lesson.locationName;
     final note = request.studentNote;
     final series = request.series;
-    final weather = request.weather;
-    // A weather report is about the booked time, whatever else waits on it.
-    final reschedule = weather == null ? lesson.reschedule : null;
+    final report = request.report;
+    // A student's report is about the booked time, whatever else waits on it.
+    final reschedule = report == null ? lesson.reschedule : null;
     // A series request has no lesson yet (its card carries the series id), so
     // only a booking or a reschedule request opens a lesson.
     return HcPressable(
@@ -254,11 +255,11 @@ class _RequestCard extends StatelessWidget {
                 _Line(icon: Symbols.event_repeat_rounded, text: line),
               if (place != null)
                 _Line(icon: Symbols.location_on_rounded, text: place),
-              if (weather != null) ...[
-                _Line(icon: Symbols.cloud_rounded, text: weather.line),
+              if (report != null) ...[
+                _Line(icon: report.kind.icon, text: report.line),
                 _Line(
                   icon: Symbols.schedule_rounded,
-                  text: weather.answerByLine,
+                  text: report.answerByLine,
                 ),
               ],
               if (lesson.money case final money?)
@@ -358,7 +359,7 @@ class _RequestCard extends StatelessWidget {
                   Expanded(
                     flex: 10,
                     child: _AnswerButton(
-                      label: weather == null ? 'Decline' : 'Say no',
+                      label: report?.kind.declineLabel ?? 'Decline',
                       accept: false,
                       sending: sending,
                       onPressed: () => onAnswer(false),
@@ -372,7 +373,7 @@ class _RequestCard extends StatelessWidget {
                       onPressed: request.times != null && picked == null
                           ? null
                           : () => onAnswer(true),
-                      label: weather != null
+                      label: report != null
                           ? 'Agree'
                           : series == null
                           ? 'Accept'

@@ -14,45 +14,73 @@ import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
 
-/// Agrees to the student's weather report on a lesson, or says no to it.
-/// Returns what to tell the coach, from the lesson as it now stands.
-Future<String> answerStudentWeather(
+/// How a student's report looks and what its two answers are called, wherever
+/// the coach answers it: the lesson, the Requests tab, Home and the alarm.
+extension StudentReportWords on StudentReportKind {
+  IconData get icon => switch (this) {
+    StudentReportKind.weather => Symbols.cloud_rounded,
+    StudentReportKind.noShow => Symbols.person_off_rounded,
+  };
+
+  String get title => switch (this) {
+    StudentReportKind.weather => 'Weather report',
+    StudentReportKind.noShow => 'No-show report',
+  };
+
+  String get declineLabel => switch (this) {
+    StudentReportKind.weather => 'Say no',
+    StudentReportKind.noShow => 'I was there',
+  };
+}
+
+/// Agrees to the student's report on a lesson, or says no to it. Returns what
+/// to tell the coach, from the lesson as it now stands.
+Future<String> answerStudentReport(
   ApiClient api,
+  StudentReportKind kind,
   String lessonId, {
   required bool agree,
 }) async {
   final json = await api.post(
-    '/api/v1/coach/lessons/$lessonId/weather_report/'
+    '/api/v1/coach/lessons/$lessonId/${kind.path}/'
     '${agree ? 'agree' : 'decline'}',
   );
   final lesson = LessonDetails.fromJson(json);
   final name = lesson.card.payerName ?? lesson.card.learnerName;
-  if (!agree) return '$name is told you said no. The lesson stays as it is.';
-  return lesson.cancellation != null
-      ? 'Lesson cancelled for the weather. $name is told.'
-      : 'Weather recorded. $name is told.';
+  return switch ((kind, agree)) {
+    (StudentReportKind.weather, false) =>
+      '$name is told you said no. The lesson stays as it is.',
+    (StudentReportKind.weather, true) =>
+      lesson.cancellation != null
+          ? 'Lesson cancelled for the weather. $name is told.'
+          : 'Weather recorded. $name is told.',
+    (StudentReportKind.noShow, false) =>
+      '$name is told you were there. The lesson stays as it is.',
+    (StudentReportKind.noShow, true) =>
+      "Lesson cancelled. $name is told, and isn't charged.",
+  };
 }
 
-/// A student's weather report waiting for the coach, on the lesson itself:
-/// what agreeing does, until when the coach can answer, and the two answers
-/// (the Requests tab and the alarm have the same). The lesson, Schedule, Home
-/// and Requests then reload.
-class StudentWeatherSection extends ConsumerStatefulWidget {
-  const StudentWeatherSection({
+/// A student's report waiting for the coach, on the lesson itself: what
+/// agreeing does, until when the coach can answer, and the two answers (the
+/// Requests tab and the alarm have the same). The lesson, Schedule, Home and
+/// Requests then reload.
+class StudentReportSection extends ConsumerStatefulWidget {
+  const StudentReportSection({
     super.key,
     required this.lessonId,
-    required this.weather,
+    required this.report,
   });
 
   final String lessonId;
-  final StudentWeatherInfo weather;
+  final StudentReportInfo report;
 
   @override
-  ConsumerState<StudentWeatherSection> createState() =>
-      _StudentWeatherSectionState();
+  ConsumerState<StudentReportSection> createState() =>
+      _StudentReportSectionState();
 }
 
-class _StudentWeatherSectionState extends ConsumerState<StudentWeatherSection> {
+class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
   /// An answer is on its way: both buttons are off until it lands.
   bool _sending = false;
 
@@ -62,8 +90,9 @@ class _StudentWeatherSectionState extends ConsumerState<StudentWeatherSection> {
     final messenger = ScaffoldMessenger.of(context);
     String message;
     try {
-      message = await answerStudentWeather(
+      message = await answerStudentReport(
         ref.read(apiClientProvider),
+        widget.report.kind,
         widget.lessonId,
         agree: agree,
       );
@@ -89,8 +118,13 @@ class _StudentWeatherSectionState extends ConsumerState<StudentWeatherSection> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final agreeText = Text(_sending ? 'Sending…' : 'Agree');
+    final onAgree = _sending ? null : () => _answer(agree: true);
+    // Agreeing to a no-show costs the coach the lesson's pay, so neither
+    // answer stands out.
+    final even = widget.report.kind == StudentReportKind.noShow;
     return Column(
-      key: const ValueKey('student-weather'),
+      key: const ValueKey('student-report'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
       children: [
@@ -105,28 +139,28 @@ class _StudentWeatherSectionState extends ConsumerState<StudentWeatherSection> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: HiCoachShape.space8,
             children: [
-              const HcSectionLabel('Weather report'),
+              HcSectionLabel(widget.report.kind.title),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: HiCoachShape.space8,
                 children: [
                   ExcludeSemantics(
                     child: Icon(
-                      Symbols.cloud_rounded,
+                      widget.report.kind.icon,
                       size: 20,
                       color: c.amberDeep,
                     ),
                   ),
                   Expanded(
                     child: Text(
-                      widget.weather.line,
+                      widget.report.line,
                       style: HiCoachText.label.copyWith(color: c.ink),
                     ),
                   ),
                 ],
               ),
               Text(
-                widget.weather.answerByLine,
+                widget.report.answerByLine,
                 style: HiCoachText.label.copyWith(
                   color: c.ink,
                   fontWeight: FontWeight.w600,
@@ -139,18 +173,17 @@ class _StudentWeatherSectionState extends ConsumerState<StudentWeatherSection> {
           spacing: HiCoachShape.space8,
           children: [
             Expanded(
-              flex: 10,
+              flex: even ? 1 : 10,
               child: OutlinedButton(
                 onPressed: _sending ? null : () => _answer(agree: false),
-                child: const Text('Say no'),
+                child: Text(widget.report.kind.declineLabel),
               ),
             ),
             Expanded(
-              flex: 16,
-              child: FilledButton(
-                onPressed: _sending ? null : () => _answer(agree: true),
-                child: Text(_sending ? 'Sending…' : 'Agree'),
-              ),
+              flex: even ? 1 : 16,
+              child: even
+                  ? OutlinedButton(onPressed: onAgree, child: agreeText)
+                  : FilledButton(onPressed: onAgree, child: agreeText),
             ),
           ],
         ),
