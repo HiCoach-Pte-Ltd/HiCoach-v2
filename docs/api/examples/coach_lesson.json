@@ -231,6 +231,7 @@
   "cancellation": null,
   "weather": null,
   "student_weather": null,
+  "no_show": null,
   "refund": null,
   "cancel": {
     "withdraw": false,

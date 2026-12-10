@@ -24,9 +24,10 @@ module Weather
 
   # Refuses (not_reportable) unless the lesson is confirmed, has not ended and has no report. A
   # student's report the coach hasn't answered counts: the coach answers it instead (spec, "Weather
-  # reports, coach no-show and contests").
+  # reports, coach no-show and contests"), and so does their report that the coach didn't show up.
   def self.check_open!(lesson, now:)
-    return if lesson.status == "confirmed" && now < lesson.ends_at && lesson.weather_report.nil? && !student_report_waiting?(lesson)
+    return if lesson.status == "confirmed" && now < lesson.ends_at && lesson.weather_report.nil? &&
+              !student_report_waiting?(lesson) && !NoShows.waiting?(lesson)
 
     raise Requests::Refused.new("not_reportable", Copy.refusal("not_reportable"))
   end

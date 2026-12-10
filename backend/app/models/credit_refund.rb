@@ -20,11 +20,12 @@ class CreditRefund < ApplicationRecord
   # The lesson's, or one not saved yet for a lesson that can have one; nil for any other lesson: one
   # that isn't over, was free, has no one paying, was never paid for, or gives credit back another
   # way. A lesson past its end is still "confirmed" until it is charged, and stays so on a site with
-  # payments off: it counts as taught.
+  # payments off: it counts as taught, unless the student says the coach didn't show up and the coach
+  # hasn't answered.
   def self.for(lesson, now:)
     taught = lesson.status == "completed" || (lesson.status == "confirmed" && lesson.ends_at <= now)
     return unless taught && lesson.payer_id && !Cancellations::Rules.free?(lesson)
-    return if lesson.cancellation || lesson.weather_report
+    return if lesson.cancellation || lesson.weather_report || lesson.no_show_report&.waiting?
     return if lesson.unpaid_charge && !lesson.unpaid_charge.paid?
 
     lesson.credit_refund || new(lesson: lesson)

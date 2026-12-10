@@ -105,6 +105,11 @@ Rails.application.routes.draw do
             post :agree
             post :decline
           end
+          # A student's report that the coach didn't show up (spec, 10 Dec 2026).
+          resource :no_show_report, only: [], format: false do
+            post :agree
+            post :decline
+          end
           resource :waiver, only: :create, format: false
         end
         resources :bookings, only: [], format: false do
@@ -278,6 +283,9 @@ Rails.application.routes.draw do
     post "home/lessons/:id/take_back", to: "home#take_back"
     get "home/lessons/:id/weather", to: "weather_reports#show", as: :student_weather_page
     post "home/lessons/:id/weather", to: "weather_reports#create"
+    get "home/lessons/:id/no-show", to: "no_shows#show", as: :student_no_show_page
+    post "home/lessons/:id/no-show", to: "no_shows#create"
+    post "home/lessons/:id/no-show/take_back", to: "no_shows#take_back"
     # Another time for a skipped week (spec, "Picking another time for a skipped week", 9 Dec 2026).
     get "home/weeks/:id", to: "skipped_weeks#show", as: :skipped_week_page
     post "home/weeks/:id", to: "skipped_weeks#create"

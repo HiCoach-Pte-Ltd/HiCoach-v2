@@ -203,6 +203,20 @@ module Coach
       "Answer by #{Copy.time(report.answer_by)}. If you don't, it is accepted."
     end
 
+    # "Lisa reported at 11:12 am that you didn't show up. If you agree, the lesson is cancelled and
+    # Lisa isn't charged. You get no penalty point."
+    def self.no_show(report, payer:)
+      charge = Cancellations::Rules.free?(report.lesson) ? "" : " and #{payer} isn't charged"
+      "#{Copy.first_name(report.reported_by.name)} reported at #{Copy.time(report.reported_at)} that you didn't show up. " \
+        "If you agree, the lesson is cancelled#{charge}. You get no penalty point."
+    end
+
+    # "Answer by midnight. If you don't, the lesson is cancelled and you aren't paid."
+    def self.no_show_answer_by(report)
+      paid = Cancellations::Rules.free?(report.lesson) ? "" : " and you aren't paid"
+      "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{paid}."
+    end
+
     # One amount of the waiver stepper: its label, the primary button and what it means. The whole
     # lesson of a cancellation the student asked for is worded as the Late-cancel-waive board; the
     # amount that gives back the whole lesson with the weather credit says so.

@@ -63,6 +63,20 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal 4, Coach::Requests.waiting_count(coach)
   end
 
+  test "a report that the coach didn't show up is listed on its own, and counted" do
+    report = NoShows::Report.new(users(:lisa), lessons(:chloe_today), now: t("2026-12-12 11:12")).call
+    entry = Coach::Requests.new(coach).call(now: t("2026-12-12 11:30"))[:no_show_reports].sole
+    assert_equal [ report.id, lessons(:chloe_today).id, "Chloe" ], [ entry[:id], *entry[:lesson].values_at(:id, :learner_name) ]
+    assert_equal "Lisa reported at 11:12 am that you didn't show up. If you agree, the lesson is cancelled and Lisa isn't charged. " \
+                 "You get no penalty point.", entry[:line]
+    assert_equal [ "2026-12-13T00:00:00+08:00", "Answer by midnight. If you don't, the lesson is cancelled and you aren't paid." ],
+                 entry.values_at(:answer_by, :answer_by_line)
+    assert_equal [], weather_reports
+    assert_equal 5, Coach::Requests.waiting_count(coach)
+    NoShows::TakeBack.new(lessons(:chloe_today), now: t("2026-12-12 11:14")).call
+    assert_equal 4, Coach::Requests.waiting_count(coach)
+  end
+
   test "it isn't listed once the lesson was cancelled another way" do
     lisa_reports_weather(stopped_at: nil, at: t("2026-12-12 10:00"))
     Lessons::CancelByCoach.new(coach, lessons(:chloe_today), reason: "other", scope: "this_lesson", now: t("2026-12-12 10:05")).call
@@ -228,8 +242,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
     # 19: one more since a booking can offer several times (BookingTime, read once for all).
-    # 20 with students' weather reports: one more query for the whole list.
-    assert_operator count, :<=, 20
+    # 21 with students' weather reports and no-show reports: one more query each for the whole list.
+    assert_operator count, :<=, 21
   end
 
   test "another series request adds no query" do
