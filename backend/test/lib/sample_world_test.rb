@@ -301,6 +301,29 @@ class SampleWorldTest < ActiveSupport::TestCase
     refute Message.exists?(body: "Is Saturday still on?")
   end
 
+  # On the test site on 11 Dec 2026 a reload stopped at a lesson that still had its link: the list of tables
+  # to clear had fallen behind the tables added since it was written.
+  test "a reload clears lesson links, card payments, group classes and what hangs on them" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    lesson = Lesson.where(coach_profile: daniel, recurring_series_id: nil).order(:starts_at).first
+    payer = lesson.payer
+    LessonLink.create!(coach_profile: daniel, lesson: lesson, claimed_by: payer)
+    LessonLink.create!(coach_profile: daniel, recurring_series: RecurringSeries.where(coach_profile: daniel).first)
+    payment = CardPayment.create!(lesson: lesson, payer: payer, payment_card: give_card(payer), status: "charged",
+                                  amount_cents: 8000, charged_cents: 8000, intent_id: "int_1")
+    CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                        amount_cents: 8000, reason: "PRODUCT_NOT_RECEIVED", opened_at: t("2026-12-12 08:45"))
+    UnpaidCharge.create!(lesson: lesson, payer: payer, amount_cents: 8000, reason: "issuer_declined")
+    group_class = GroupClass.create!(coach_profile: daniel, sport: lesson.sport, starts_at: t("2026-12-19 09:00"),
+                                     ends_at: t("2026-12-19 10:30"), location_name: "Farrer Park Tennis Centre",
+                                     capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+    GroupClassPlace.create!(group_class: group_class, learner: lesson.learner, payer: payer)
+
+    assert_nothing_raised { SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY) }
+    assert_equal [ 0, 0, 0, 0, 0, 0, 0 ],
+                 [ LessonLink, CardPayment, CardDispute, PaymentCard, UnpaidCharge, GroupClass, GroupClassPlace ].map(&:count)
+  end
+
   test "the sample world has three chats Daniel has read, and nobody has a WhatsApp number" do
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     list = Coach::ConversationList.new(daniel, page: nil, now: now_for(DESIGN_SATURDAY)).call
