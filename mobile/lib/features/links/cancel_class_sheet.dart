@@ -5,35 +5,33 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/section_label.dart';
-import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/why_picker.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'group_class_models.dart';
 
 /// What the coach chose in the cancel sheet: which classes, why (null when
-/// nobody is in them, so no reason is asked for), and the typed reason for
-/// Other.
+/// nobody is in them, so no reason is asked for), and the why picked for that
+/// reason, if any.
 class ClassCancelAnswer {
-  const ClassCancelAnswer({required this.scope, this.reason, this.note});
+  const ClassCancelAnswer({required this.scope, this.reason, this.detail});
 
   final String scope;
   final String? reason;
-  final String? note;
+  final String? detail;
 }
-
-/// The longest reason the API takes for Other.
-const _noteMaxLength = 300;
 
 /// Cancelling a class, in up to two steps. First "Cancel which classes?" for a
 /// week of a weekly class (just this one, or this and all later ones); a
 /// one-off class skips it. Then "Why are you cancelling?", as for a lesson:
 /// the reasons the API offers for those classes (Weather only for one class,
-/// from 2 hours before it starts; Other needs a typed reason the students and
-/// HiCoach see) with what happens, penalty point included. Classes nobody is
-/// in have no reasons: a one-off class asks "Cancel this class?" and a weekly
-/// choice answers straight away. The choices, reasons and lines come from the
-/// API. Answers what was chosen, or null when the coach keeps the class (or
-/// taps outside, or drags the sheet down).
+/// from 2 hours before it starts; "I'm not able to make it" takes an optional
+/// why, which the students and HiCoach see) with what happens, penalty point
+/// included. Classes nobody is in have no reasons: a one-off class asks
+/// "Cancel this class?" and a weekly choice answers straight away. The
+/// choices, reasons and lines come from the API. Answers what was chosen, or
+/// null when the coach keeps the class (or taps outside, or drags the sheet
+/// down).
 Future<ClassCancelAnswer?> showCancelClassSheet(
   BuildContext context,
   GroupClassDetails details,
@@ -62,13 +60,8 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
 
   late CancelReason? _reason = _startingReason(_choice);
 
-  final _note = TextEditingController();
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
+  /// The why picked for [_reason], or null.
+  String? _detail;
 
   CancelChoice? _startingChoice() {
     if (_weekly || _choices.isEmpty) return null;
@@ -76,11 +69,11 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
     return only.reasons.isEmpty ? null : only;
   }
 
-  /// Other when it is offered, as the lesson sheet starts.
+  /// The coach's own reason when it is offered, as the lesson sheet starts.
   CancelReason? _startingReason(CancelChoice? choice) {
     if (choice == null || choice.reasons.isEmpty) return null;
     return choice.reasons.firstWhere(
-      (r) => r.needsNote,
+      (r) => r.reason == 'other',
       orElse: () => choice.reasons.last,
     );
   }
@@ -99,11 +92,10 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
   }
 
   void _confirm() {
-    final reason = _reason!;
     final answer = ClassCancelAnswer(
       scope: _choice!.scope,
-      reason: reason.reason,
-      note: reason.needsNote ? _note.text.trim() : null,
+      reason: _reason!.reason,
+      detail: _detail,
     );
     Navigator.of(context).pop(answer);
   }
@@ -119,12 +111,11 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
     }
     return SafeArea(
       child: Padding(
-        // The typed reason stays above the keyboard.
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
           HiCoachShape.space20,
-          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+          HiCoachShape.space24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -203,9 +194,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
   List<Widget> _why(BuildContext context, CancelChoice choice) {
     final c = context.colors;
     final reason = _reason;
-    final noteNeeded = reason?.needsNote ?? false;
-    final typed = _note.text.trim().isNotEmpty;
-    final ready = reason != null && (typed || !noteNeeded);
+    final whys = reason?.details ?? const <String, String>{};
     final happens = [?widget.details.cancelLine, ?reason?.penaltyLine];
     return [
       Flexible(
@@ -232,28 +221,19 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
                     HcRadioRow(
                       label: offered.label,
                       selected: reason?.reason == offered.reason,
-                      onTap: () => setState(() => _reason = offered),
+                      onTap: () => setState(() {
+                        if (reason?.reason != offered.reason) _detail = null;
+                        _reason = offered;
+                      }),
                     ),
                 ],
               ),
-              if (noteNeeded)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: HiCoachShape.space4,
-                  children: [
-                    HcTextField(
-                      label: 'What is the reason?',
-                      controller: _note,
-                      maxLength: _noteMaxLength,
-                      textCapitalization: TextCapitalization.sentences,
-                      textInputAction: TextInputAction.done,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    Text(
-                      'Your students and HiCoach see this.',
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                  ],
+              if (whys.isNotEmpty)
+                HcWhyPicker(
+                  whys: whys,
+                  chosen: _detail,
+                  caption: 'Your students and HiCoach see this.',
+                  onChanged: (why) => setState(() => _detail = why),
                 ),
               if (happens.isNotEmpty) _WhatHappens(lines: happens),
             ],
@@ -266,13 +246,16 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
         children: [
           // The outcome is shown above the button before it is tapped.
           OutlinedButton(
-            onPressed: ready ? _confirm : null,
+            onPressed: reason == null ? null : _confirm,
             style: OutlinedButton.styleFrom(
               backgroundColor: c.paper,
               foregroundColor: c.danger,
               disabledForegroundColor: c.grey,
               disabledBackgroundColor: c.paper2,
-              side: BorderSide(color: ready ? c.danger : c.line, width: 1.5),
+              side: BorderSide(
+                color: reason == null ? c.line : c.danger,
+                width: 1.5,
+              ),
             ),
             child: Text(_confirmLabel(choice)),
           ),

@@ -28,8 +28,8 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     GroupClasses::Leave.new(group_class, users(user), learner_id: learner.id, scope: scope, now: at).call
   end
 
-  def cancel(group_class, scope: "this_class", at: now, reason: "other", note: "The court is closed")
-    GroupClasses::Cancel.new(coach, group_class, scope: scope, reason: reason, note: note, now: at).call
+  def cancel(group_class, scope: "this_class", at: now, reason: "other", detail: "unwell", note: nil)
+    GroupClasses::Cancel.new(coach, group_class, scope: scope, reason: reason, detail: detail, note: note, now: at).call
   end
 
   def details(group_class, at: now) = GroupClasses::Details.call(group_class.reload, now: at)
@@ -130,22 +130,24 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal [ :cancelled, "Daniel cancelled this class" ], page(group_class, :marcus).then { [ _1.state, _1.title ] }
   end
 
-  test "a class follows the lesson rules: Other less than 24 hours before gets one point for the class" do
+  test "a class follows the lesson rules: the coach not able to make it less than 24 hours before gets one point for the class" do
     group_class = make_class                                                    # Wed 16 Dec, 8:00 am
     join(group_class, :marcus)
     join(group_class, :priya)
     assert_equal [ "invalid_reason", 422 ], refusal { cancel(group_class, reason: "weather") }, "weather, more than 2 hours before"
     assert_equal [ "invalid_reason", 422 ], refusal { cancel(group_class, reason: "student_asked") }
     assert_equal [ "invalid_reason", 422 ], refusal { cancel(group_class, reason: nil) }
-    assert_equal [ "reason_needed", 422 ], refusal { cancel(group_class, note: " ") }
+    assert_equal [ "invalid_reason", 422 ], refusal { cancel(group_class, detail: "bored") }, "not one of the whys"
     assert_equal [ "reason_needed", 422 ], refusal { cancel(group_class, note: "x" * 301) }
     assert_equal "open", group_class.reload.status
 
-    other = { reason: "other", label: "Other", penalty_line: nil }
+    whys = [ { detail: "unwell", label: "Sick" }, { detail: "family_emergency", label: "Family emergency" },
+             { detail: "cant_make_it", label: "No longer able to make it" } ]
+    other = { reason: "other", label: "I'm not able to make it", penalty_line: nil, details: whys }
     assert_equal [ { scope: "this_class", label: "Cancel this class", reasons: [ other ] } ],
                  details(group_class, at: t("2026-12-15 08:00"))[:cancel_choices], "exactly 24 hours before: no point"
     late = "You get 1 penalty point, because the class is less than 24 hours away."
-    assert_equal [ { reason: "weather", label: "Weather", penalty_line: "No penalty point: weather cancellations don't count." },
+    assert_equal [ { reason: "weather", label: "Weather", penalty_line: "No penalty point: weather cancellations don't count.", details: [] },
                    other.merge(penalty_line: late) ],
                  details(group_class, at: t("2026-12-16 06:00"))[:cancel_choices].sole[:reasons]
 
@@ -154,19 +156,36 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal [ 1, "Class cancelled. Marcus Tan and Priya Lim have been told. You got 1 penalty point." ], [ result.points, result.said ]
     point = coach.penalty_points.sole
     assert_equal [ group_class, nil, "cancelled_within_24_hours", at ], [ point.group_class, point.lesson, point.reason, point.given_at ]
-    assert_equal [ "coach", "The court is closed" ], group_class.reload.then { [ _1.cancelled_reason, _1.cancelled_note ] }
-    assert_equal "The court is closed", Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data["note"]
+    assert_equal [ "coach", "unwell", nil ], group_class.reload.then { [ _1.cancelled_reason, _1.cancelled_detail, _1.cancelled_note ] }
+    told = Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data
+    assert_equal [ "unwell", nil ], told.values_at("detail", "note")
+    assert_equal({ "reason" => "coach", "detail" => "unwell" }, group_class.events.find_by!(kind: "cancelled").data)
     assert_equal "You cancelled this class. The students were told, and nobody was charged. You got 1 penalty point. " \
-                 "Your reason: \"The court is closed\".", details(group_class)[:cancelled_line]
-    assert_includes page(group_class, :marcus).intro, "Daniel's reason: \"The court is closed\". Nobody is charged."
+                 "Your reason: Sick.", details(group_class)[:cancelled_line]
+    assert_includes page(group_class, :marcus).intro, "Daniel's reason: Sick. Nobody is charged."
+  end
+
+  test "the why is optional, and words typed in an older app are still kept and shown" do
+    no_why = make_class
+    join(no_why, :marcus)
+    cancel(no_why, detail: nil)
+    assert_equal "You cancelled this class. The students were told, and nobody was charged.", details(no_why)[:cancelled_line]
+    assert page(no_why, :marcus).intro.start_with?("Nobody is charged.")
+
+    typed = make_class(starts_at: "2026-12-17T08:00:00+08:00")
+    join(typed, :marcus)
+    cancel(typed, detail: nil, note: " The court is closed ")
+    assert_equal [ nil, "The court is closed" ], typed.reload.then { [ _1.cancelled_detail, _1.cancelled_note ] }
+    assert details(typed)[:cancelled_line].end_with?("Your reason: \"The court is closed\".")
+    assert_includes page(typed, :marcus).intro, "Daniel's reason: \"The court is closed\". Nobody is charged."
   end
 
   test "weather, and a class nobody is in, get no point; weather cancels one class from 2 hours before" do
     rained = make_class
     join(rained, :marcus)
-    result = cancel(rained, reason: "weather", note: nil, at: t("2026-12-16 06:00"))
+    result = cancel(rained, reason: "weather", at: t("2026-12-16 06:00"))
     assert_equal [ 0, "Class cancelled. Marcus Tan has been told." ], [ result.points, result.said ]
-    assert_equal [ "weather", nil ], rained.reload.then { [ _1.cancelled_reason, _1.cancelled_note ] }
+    assert_equal [ "weather", nil ], rained.reload.then { [ _1.cancelled_reason, _1.cancelled_detail ] }, "weather keeps no why"
     assert_equal "weather", Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data["reason"]
     assert_equal "You cancelled this class for the weather. The students were told, and nobody was charged.", details(rained)[:cancelled_line]
     assert_equal [ "Daniel cancelled this class", true ],
@@ -174,7 +193,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
 
     empty = make_class(starts_at: "2026-12-16T10:00:00+08:00", title: "Open clinic")
     assert_equal [ [] ], details(empty, at: t("2026-12-16 09:00"))[:cancel_choices].pluck(:reasons), "nobody to give a reason to"
-    assert_equal 0, cancel(empty, reason: nil, note: nil, at: t("2026-12-16 09:00")).points
+    assert_equal 0, cancel(empty, reason: nil, detail: nil, at: t("2026-12-16 09:00")).points
 
     weekly = make_class(repeats: true, starts_at: "2026-12-17T08:00:00+08:00", title: "Thursday clinic")
     join(weekly, :priya)
