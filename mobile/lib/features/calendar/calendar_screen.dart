@@ -31,6 +31,24 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   bool _busy = false;
   String? _problem;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.result != null && ref.exists(calendarProvider)) _readAgain();
+  }
+
+  @override
+  void didUpdateWidget(CalendarScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.result != null && widget.result != old.result) _readAgain();
+  }
+
+  /// Back from Google in the phone app, what was read before the coach left
+  /// is out of date. (In the browser the page loads afresh.)
+  void _readAgain() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) ref.invalidate(calendarProvider);
+  });
+
   Future<void> _run(Future<void> Function() action) async {
     setState(() {
       _busy = true;
