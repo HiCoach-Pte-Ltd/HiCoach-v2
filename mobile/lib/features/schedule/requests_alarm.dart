@@ -89,7 +89,7 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
         session.user.isCoach;
     var show = false;
     if (on) {
-      final requests = ref.watch(requestsProvider).value ?? const [];
+      final requests = _ringing(ref.watch(requestsProvider).value);
       final snoozed = ref.watch(requestsSnoozeProvider);
       final closed = ref.watch(requestsAlarmClosedProvider);
       final now = ref.watch(clockProvider)();
@@ -111,6 +111,12 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     );
   }
 }
+
+/// The requests the alarm is for.
+List<CoachRequest> _ringing(List<CoachRequest>? requests) => [
+  for (final r in requests ?? const <CoachRequest>[])
+    if (r.alarms) r,
+];
 
 /// The alarm in an overlay of its own: the app's own is below this widget,
 /// inside the navigator.
@@ -173,7 +179,7 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
   /// Hides the pop-up without answering, until a request not listed now
   /// arrives or the app is opened again.
   void _close() {
-    final requests = ref.read(requestsProvider).value ?? const [];
+    final requests = _ringing(ref.read(requestsProvider).value);
     ref
         .read(requestsAlarmClosedProvider.notifier)
         .close(requests.map((r) => r.id));
@@ -188,8 +194,7 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final List<CoachRequest> requests =
-        ref.watch(requestsProvider).value ?? const [];
+    final requests = _ringing(ref.watch(requestsProvider).value);
     final title = requests.length == 1
         ? '1 request is waiting for your answer'
         : '${requests.length} requests are waiting for your answer';

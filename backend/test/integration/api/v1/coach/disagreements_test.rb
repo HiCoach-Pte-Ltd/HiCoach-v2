@@ -45,7 +45,7 @@ class CoachDisagreementsApiTest < ActionDispatch::IntegrationTest
 
   test "nothing typed is refused, and another coach can't write" do
     send_text(" ")
-    assert_response :unprocessable_content
+    assert_response :unprocessable_entity
     assert_equal "disagree_text", response.parsed_body.dig("error", "code")
     send_text("Hello.", as: :other_coach)
     assert_response :not_found

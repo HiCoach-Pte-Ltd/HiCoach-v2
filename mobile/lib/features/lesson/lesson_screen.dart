@@ -28,6 +28,7 @@ import 'lesson_controller.dart';
 import 'lesson_details.dart';
 import '../links/link_models.dart';
 import 'cancel_sheet.dart';
+import 'disagreement.dart';
 import 'edit_details_sheet.dart';
 import '../links/share_link_sheet.dart';
 import 'reschedule_options.dart' show isoDate, sgWire;
@@ -259,6 +260,13 @@ class _Body extends ConsumerWidget {
               !(a == LessonAction.waive &&
                   (waiver != null || details.refund?.waivedMinutes != null)))
             _action(context, a, student),
+        // Answering the student has its own button, under what they wrote.
+        if (details.disagree case final form? when details.disagreement == null)
+          HcLessonAction(
+            icon: disagreementIcon,
+            label: form.label,
+            onTap: () => showDisagreeSheet(context, card.id, form),
+          ),
         if (details.actions.contains(LessonAction.cancel))
           _action(context, LessonAction.cancel, student),
       ],
@@ -289,6 +297,12 @@ class _Body extends ConsumerWidget {
               ),
             if (details.studentReport case final report?)
               StudentReportSection(lessonId: card.id, report: report),
+            if (details.disagreement case final disagreement?)
+              DisagreementSection(
+                lessonId: card.id,
+                disagreement: disagreement,
+                form: details.disagree,
+              ),
             if (!waiting) actions,
             if (waiting)
               _Proposal(
