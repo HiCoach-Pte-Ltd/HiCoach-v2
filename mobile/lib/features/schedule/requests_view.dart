@@ -344,9 +344,12 @@ class _RequestCard extends StatelessWidget {
               const SizedBox(height: HiCoachShape.space4),
               if (disagreement != null)
                 // The words are written on the lesson, with its details.
-                FilledButton(
-                  onPressed: () => context.push(Routes.lesson(lesson.id)),
-                  child: const Text('Open the lesson'),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => context.push(Routes.lesson(lesson.id)),
+                    child: const Text('Open the lesson'),
+                  ),
                 )
               else
                 Row(
