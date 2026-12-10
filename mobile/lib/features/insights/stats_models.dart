@@ -1,0 +1,211 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
+import 'earnings_models.dart';
+
+/// The answer of `GET /api/v1/coach/stats` (docs/api/README.md), parsed
+/// strictly: a missing key or a wrong type is a [FormatException]. The server
+/// works out every figure and writes every line shown.
+class StatsPage {
+  const StatsPage({
+    required this.head,
+    required this.hours,
+    required this.rest,
+    required this.busyHours,
+    required this.lessons,
+    required this.lessonsNote,
+    required this.contacts,
+  });
+
+  final PeriodHead head;
+  final HoursUsed hours;
+
+  /// The rest of this month; null when the period is over.
+  final HoursUsed? rest;
+
+  /// Null before any open hour has passed.
+  final BusyHours? busyHours;
+  final List<({String label, String line})> lessons;
+  final String? lessonsNote;
+  final List<StudentContact> contacts;
+
+  factory StatsPage.fromJson(Map<String, dynamic> json) {
+    try {
+      final lessons = json['lessons']! as Map<String, dynamic>;
+      return StatsPage(
+        head: PeriodHead.fromJson(json),
+        hours: HoursUsed.fromJson(json['hours']! as Map<String, dynamic>),
+        rest: switch (json['rest'] as Map<String, dynamic>?) {
+          null => null,
+          final r => HoursUsed.fromJson(r),
+        },
+        busyHours: switch (json['busy_hours'] as Map<String, dynamic>?) {
+          null => null,
+          final b => BusyHours.fromJson(b),
+        },
+        lessons: [
+          for (final r in _list(lessons['rows']))
+            (label: r['label']! as String, line: r['line']! as String),
+        ],
+        lessonsNote: lessons['note'] as String?,
+        contacts: [
+          for (final s in _list(json['contacts'])) StudentContact.fromJson(s),
+        ],
+      );
+    } on TypeError catch (e) {
+      throw FormatException('coach_stats: $e');
+    }
+  }
+}
+
+Iterable<Map<String, dynamic>> _list(Object? json) =>
+    (json! as List).cast<Map<String, dynamic>>();
+
+/// Open hours split into lessons, travel and free.
+class HoursUsed {
+  const HoursUsed({
+    required this.title,
+    required this.line,
+    required this.parts,
+    required this.note,
+  });
+
+  final String title;
+
+  /// "64% taken"; null for the rest of a month, and when no hour was open.
+  final String? line;
+  final List<HoursPart> parts;
+
+  /// "Your average month is 58%", or why there are no figures.
+  final String? note;
+
+  factory HoursUsed.fromJson(Map<String, dynamic> json) => HoursUsed(
+    title: json['title']! as String,
+    line: json['line'] as String?,
+    parts: [
+      for (final p in _list(json['parts']))
+        HoursPart(
+          key: p['key']! as String,
+          label: p['label']! as String,
+          line: p['line']! as String,
+          percent: p['percent']! as int,
+        ),
+    ],
+    note: json['note'] as String?,
+  );
+}
+
+class HoursPart {
+  const HoursPart({
+    required this.key,
+    required this.label,
+    required this.line,
+    required this.percent,
+  });
+
+  /// `lessons`, `travel` or `free`.
+  final String key;
+  final String label;
+
+  /// "18 h".
+  final String line;
+  final int percent;
+}
+
+/// How often each open hour of the week was booked.
+class BusyHours {
+  const BusyHours({
+    required this.note,
+    required this.summary,
+    required this.rows,
+  });
+
+  final String note;
+
+  /// "Fullest on Saturday mornings, …"; null when nothing stands out.
+  final String? summary;
+
+  /// By time of day, each with Monday to Sunday; null where the coach is
+  /// closed.
+  final List<({String label, List<BusyHour?> cells})> rows;
+
+  factory BusyHours.fromJson(Map<String, dynamic> json) => BusyHours(
+    note: json['note']! as String,
+    summary: json['summary'] as String?,
+    rows: [
+      for (final r in _list(json['rows']))
+        (
+          label: r['label']! as String,
+          cells: [
+            for (final cell in r['cells']! as List)
+              switch (cell as Map<String, dynamic>?) {
+                null => null,
+                final c => BusyHour(c['level']! as int, c['line']! as String),
+              },
+          ],
+        ),
+    ],
+  );
+}
+
+class BusyHour {
+  const BusyHour(this.level, this.line);
+
+  /// 0 (never booked) to 4 (always, or nearly).
+  final int level;
+
+  /// "Monday, 8 am to 10 am: booked 50% of the time".
+  final String line;
+}
+
+/// A student to get in touch with, and what about.
+class StudentContact {
+  const StudentContact({
+    required this.name,
+    required this.line,
+    required this.sendPackage,
+    required this.learnerId,
+    required this.payerId,
+  });
+
+  final String name;
+
+  /// "Last lesson 2 Nov", "2 h left in the package".
+  final String line;
+
+  /// Send them a package rather than a message.
+  final bool sendPackage;
+  final String? learnerId;
+
+  /// Who the chat is with.
+  final String payerId;
+
+  factory StudentContact.fromJson(Map<String, dynamic> json) => StudentContact(
+    name: json['name']! as String,
+    line: json['line']! as String,
+    sendPackage: json['action'] == 'send_package',
+    learnerId: json['learner_id'] as String?,
+    payerId: json['payer_id']! as String,
+  );
+}
+
+/// One period of "Stats" (null is this month); dropped when the screen is
+/// left.
+final statsPageProvider = FutureProvider.autoDispose.family<StatsPage, String?>(
+  retry: (_, _) => null,
+  (ref, period) async {
+    final json = await ref
+        .watch(apiClientProvider)
+        .get('/api/v1/coach/stats', query: {'period': ?period});
+    try {
+      return StatsPage.fromJson(json);
+    } on FormatException {
+      throw const ApiError(
+        'unexpected_response',
+        'The server sent something the app does not understand.',
+        200,
+      );
+    }
+  },
+);

@@ -1,39 +1,34 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../home/earnings_trend.dart';
 import '../payments/wallet_frame.dart';
 import 'earnings_models.dart';
+import 'insights_frame.dart';
 import 'lost_card.dart';
 import 'top_students_card.dart';
 
 /// "Earnings" in the Wallet tab (docs/requirements.md, "Earnings dashboard"),
 /// also opened from Home's money: one month, the last 3 or 12, a year or all
 /// time.
-class EarningsScreen extends ConsumerStatefulWidget {
-  const EarningsScreen({super.key, this.showStudents = false});
+class EarningsScreen extends StatefulWidget {
+  const EarningsScreen({super.key, this.period, this.showStudents = false});
+
+  /// The period to open on; null is this month.
+  final String? period;
 
   /// Opens at "Your top students", as from Home's students.
   final bool showStudents;
 
   @override
-  ConsumerState<EarningsScreen> createState() => _EarningsScreenState();
+  State<EarningsScreen> createState() => _EarningsScreenState();
 }
 
-class _EarningsScreenState extends ConsumerState<EarningsScreen> {
-  /// Null is this month.
-  String? _period;
-
-  /// The last page shown, kept on screen while another period loads.
-  EarningsPage? _shown;
-
+class _EarningsScreenState extends State<EarningsScreen> {
   /// On the top students until they have been shown.
   late GlobalKey? _students = widget.showStudents ? GlobalKey() : null;
 
@@ -45,169 +40,23 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final provider = earningsPageProvider(_period);
-    final state = ref.watch(provider);
-    if (state.value != null) _shown = state.value;
-    final page = state.value ?? _shown;
-    final signedOut =
-        state.error is ApiError && (state.error! as ApiError).status == 401;
-    final failed = state.hasError && state.value == null && !signedOut;
-    final wide = HcLayout.wideOf(context);
-
-    final period = page == null
-        ? null
-        : _PeriodPicker(
-            page: page,
-            onDark: !wide,
-            onPick: (key) => setState(() => _period = key),
-          );
-
-    if (_students != null) {
-      WidgetsBinding.instance.addPostFrameCallback(_showStudents);
-    }
-    final Widget body;
-    if (failed) {
-      body = _Failed(onRetry: () => ref.invalidate(provider));
-    } else if (page == null) {
-      body = Center(child: CircularProgressIndicator(color: c.emerald500));
-    } else {
-      body = AnimatedOpacity(
-        opacity: state.value == null ? 0.5 : 1,
-        duration: const Duration(milliseconds: 150),
-        child: _Money(
-          key: ValueKey('earnings-${page.period}'),
-          page: page,
-          wide: wide,
-          students: _students,
-        ),
-      );
-    }
-    final list = RefreshIndicator(
-      color: c.emerald700,
-      backgroundColor: c.paper,
-      onRefresh: () => ref.refresh(provider.future),
-      child: body,
-    );
-
-    return WalletFrame(
-      part: WalletPart.earnings,
-      joined: !failed && page != null,
-      period: period,
-      child: list,
-    );
-  }
-}
-
-/// "‹ December 2026 ›": the arrows step a month or a year, and the name opens
-/// the other periods.
-class _PeriodPicker extends StatelessWidget {
-  const _PeriodPicker({
-    required this.page,
-    required this.onPick,
-    required this.onDark,
-  });
-
-  final EarningsPage page;
-  final ValueChanged<String> onPick;
-  final bool onDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final ink = onDark ? c.paper : c.ink;
-    Widget arrow(TrendPeriod? to, IconData icon) => IconButton(
-      tooltip: to == null ? null : 'Show ${to.label}',
-      onPressed: to == null ? null : () => onPick(to.key),
-      icon: Icon(icon),
-      color: ink,
-      disabledColor: onDark ? c.grey : c.grey2,
-    );
-    return Container(
-      decoration: BoxDecoration(
-        color: onDark ? c.ink2 : c.paper,
-        border: Border.all(color: onDark ? c.lineDark : c.line),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-      ),
-      child: Row(
-        children: [
-          arrow(page.earlier, Symbols.chevron_left_rounded),
-          Expanded(
-            child: PopupMenuButton<String>(
-              key: const ValueKey('earnings-period'),
-              tooltip: 'Choose a period',
-              position: PopupMenuPosition.under,
-              color: c.paper,
-              surfaceTintColor: c.paper,
-              shape: RoundedRectangleBorder(
-                side: BorderSide(color: c.line),
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-              ),
-              onSelected: onPick,
-              itemBuilder: (_) => [
-                for (final choice in page.choices)
-                  PopupMenuItem(
-                    value: choice.key,
-                    child: Semantics(
-                      selected: choice.key == page.period,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              choice.label,
-                              style: HiCoachText.label.copyWith(color: c.ink),
-                            ),
-                          ),
-                          if (choice.key == page.period)
-                            Icon(
-                              Symbols.check_rounded,
-                              size: 18,
-                              color: c.emerald700,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        page.title,
-                        style: HiCoachText.labelStrong.copyWith(color: ink),
-                      ),
-                    ),
-                    const SizedBox(width: HiCoachShape.space4),
-                    ExcludeSemantics(
-                      child: Icon(
-                        Symbols.keyboard_arrow_down_rounded,
-                        size: 18,
-                        color: ink,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          arrow(page.later, Symbols.chevron_right_rounded),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => InsightsFrame<EarningsPage>(
+    part: WalletPart.earnings,
+    period: widget.period,
+    page: earningsPageProvider.call,
+    head: (page) => page.head,
+    failed: "Couldn't load your earnings.",
+    builder: (page, {required wide}) {
+      if (_students != null) {
+        WidgetsBinding.instance.addPostFrameCallback(_showStudents);
+      }
+      return _Money(page: page, wide: wide, students: _students);
+    },
+  );
 }
 
 class _Money extends StatelessWidget {
-  const _Money({
-    super.key,
-    required this.page,
-    required this.wide,
-    this.students,
-  });
+  const _Money({required this.page, required this.wide, this.students});
 
   final EarningsPage page;
   final bool wide;
@@ -250,11 +99,11 @@ class _Money extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: _Stack([_Band(page: p, card: true), months, ?next]),
+                child: CardStack([_Band(page: p, card: true), months, ?next]),
               ),
               const SizedBox(width: HiCoachShape.space24),
               Expanded(
-                child: _Stack([
+                child: CardStack([
                   if (!nothingYet) students,
                   LostCard(lost: p.lost),
                 ]),
@@ -278,7 +127,7 @@ class _Money extends StatelessWidget {
             wide ? 0 : HiCoachShape.space16,
             HiCoachShape.space32,
           ),
-          child: _Stack([
+          child: CardStack([
             months,
             LostCard(lost: p.lost),
             if (!nothingYet) students,
@@ -291,8 +140,9 @@ class _Money extends StatelessWidget {
   }
 }
 
-class _Stack extends StatelessWidget {
-  const _Stack(this.children);
+/// Cards one under the other.
+class CardStack extends StatelessWidget {
+  const CardStack(this.children, {super.key});
 
   final List<Widget> children;
 
@@ -555,30 +405,4 @@ class _NextMonthCard extends StatelessWidget {
       ],
     );
   }
-}
-
-class _Failed extends StatelessWidget {
-  const _Failed({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(HiCoachShape.space40),
-    children: [
-      Text(
-        "Couldn't load your earnings.",
-        textAlign: TextAlign.center,
-        style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
-      ),
-      const SizedBox(height: HiCoachShape.space16),
-      Center(
-        child: OutlinedButton(
-          onPressed: onRetry,
-          child: const Text('Try again'),
-        ),
-      ),
-    ],
-  );
 }

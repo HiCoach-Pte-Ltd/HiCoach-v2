@@ -9,11 +9,7 @@ import '../home/earnings_trend.dart';
 /// works out every figure and writes every amount shown as text.
 class EarningsPage {
   const EarningsPage({
-    required this.period,
-    required this.title,
-    required this.earlier,
-    required this.later,
-    required this.choices,
+    required this.head,
     required this.headline,
     required this.figures,
     required this.trend,
@@ -28,12 +24,7 @@ class EarningsPage {
     required this.nextMonth,
   });
 
-  /// `2026-12`, `3m`, `12m`, `2026` or `all`.
-  final String period;
-  final String title;
-  final TrendPeriod? earlier;
-  final TrendPeriod? later;
-  final List<TrendPeriod> choices;
+  final PeriodHead head;
   final EarningsHeadline headline;
   final List<EarningsFigure> figures;
   final EarningsTrend trend;
@@ -60,11 +51,7 @@ class EarningsPage {
       final rest = earnings['everyone_else'] as Map<String, dynamic>?;
       final headline = json['headline']! as Map<String, dynamic>;
       return EarningsPage(
-        period: json['period']! as String,
-        title: json['title']! as String,
-        earlier: _link(json['earlier']),
-        later: _link(json['later']),
-        choices: [for (final c in _list(json['choices'])) _link(c)!],
+        head: PeriodHead.fromJson(json),
         headline: EarningsHeadline(
           label: headline['label']! as String,
           line: headline['line']! as String,
@@ -128,6 +115,33 @@ TrendPeriod? _link(Object? json) => switch (json as Map<String, dynamic>?) {
   null => null,
   final l => TrendPeriod(l['key']! as String, l['label']! as String),
 };
+
+/// The period an answer is for and the ones to go to from it: what Earnings
+/// and Stats both start with.
+class PeriodHead {
+  const PeriodHead({
+    required this.period,
+    required this.title,
+    required this.earlier,
+    required this.later,
+    required this.choices,
+  });
+
+  /// `2026-12`, `3m`, `12m`, `2026` or `all`.
+  final String period;
+  final String title;
+  final TrendPeriod? earlier;
+  final TrendPeriod? later;
+  final List<TrendPeriod> choices;
+
+  factory PeriodHead.fromJson(Map<String, dynamic> json) => PeriodHead(
+    period: json['period']! as String,
+    title: json['title']! as String,
+    earlier: _link(json['earlier']),
+    later: _link(json['later']),
+    choices: [for (final c in _list(json['choices'])) _link(c)!],
+  );
+}
 
 class EarningsHeadline {
   const EarningsHeadline({

@@ -19,10 +19,20 @@ module Admin
     end
     MEASURES = %i[bookings links moves cancellations].freeze
 
-    def initialize(now:)
-      @now = now
-      @from = now - DAYS.days
+    # How one coach answered the bookings asked for in the range, up to now: the coach's own Stats
+    # (Coach::StatsPage) count as this page does.
+    def self.bookings_of(coach_profile, range:, now:)
+      new(now: [ range.end, now ].min, from: range.begin, coach: coach_profile).bookings_figure
     end
+
+    # from, coach: another start than DAYS days ago, and one coach's bookings only (bookings_of).
+    def initialize(now:, from: now - DAYS.days, coach: nil)
+      @now = now
+      @from = from
+      @coach = coach
+    end
+
+    def bookings_figure = figure(bookings)
 
     # { measure => Figure } for everyone.
     def overall = MEASURES.index_with { figure(samples(_1)) }
@@ -52,6 +62,7 @@ module Admin
     def waiting_lessons(status, answers:)
       made = LessonEvent.where(kind: "made", at: @from..@now).where("data->>'status' = ?", status)
                         .joins(:lesson).select("lesson_events.*, lessons.coach_profile_id, lessons.recurring_series_id")
+      made = made.where(lessons: { coach_profile_id: @coach.id }) if @coach
       made = made.to_a.uniq { _1.recurring_series_id || _1.lesson_id }
       later = LessonEvent.where(lesson_id: made.map(&:lesson_id), kind: answers + %w[expired]).in_order.group_by(&:lesson_id)
       made.map do |event|

@@ -7,23 +7,20 @@ module Coach
       @coach = coach_profile
       @now = now.in_time_zone
       @taught = TaughtTime.new(coach_profile, now: @now)
-      first_earned_on = coach_profile.coach_earnings.minimum(:earned_at)&.in_time_zone&.to_date
-      @period = InsightsPeriod.new(period, first_on: [ first_earned_on, @taught.first_on ].compact.min, today: @now.to_date)
+      @period = InsightsPeriod.for(coach_profile, period, taught: @taught, now: @now)
     end
 
     def call
-      { period: @period.key, title: @period.title,
-        earlier: link(@period.earlier), later: link(@period.later), choices: @period.choices.map { link(_1) },
+      @period.header.merge(
         headline: headline, figures: figures,
         trend: EarningsTrend.new(@coach, months: @period.months, now: @now).call,
         average: average, lost: lost,
         top_students: TopStudents.new(@coach, range: @period.range, now: @now).call,
-        next_month: (NextMonth.new(@coach, now: @now).call if @period.now?) }
+        next_month: (NextMonth.new(@coach, now: @now).call if @period.now?)
+      )
     end
 
     private
-
-    def link(key_and_title) = key_and_title && { key: key_and_title.first, label: key_and_title.last }
 
     # {label, line, more_line}: "Month to date", "S$1,084.60", "S$1,312.40 more expected". more_line is
     # nil for a period that is over and when nothing is booked.
@@ -37,7 +34,7 @@ module Coach
     # The figures under it, [{value "64%", label "of open hours taken"}]. The first is left out for a
     # coach with no open hours in the period.
     def figures
-      percent = OpenHours.new(@coach, taught: @taught, now: @now).percent(@period.from, @period.to)
+      percent = OpenHours.new(@coach, taught: @taught, now: @now).past(@period.from, @period.to).lessons_percent
       minutes = @taught.minutes(@period.range)
       count = @taught.count(@period.range)
       [ ({ value: "#{percent}%", label: "of open hours taken" } if percent),
