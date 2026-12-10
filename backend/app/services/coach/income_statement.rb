@@ -1,0 +1,101 @@
+module Coach
+  # A calendar year's money for the coach's tax filing (spec, "Yearly income statement"): for each
+  # month what students paid, HiCoach's fee and what the coach received, by when it was earned. What
+  # was received is the wallet's own entries (CoachEarning), so it always agrees with "Earnings". A
+  # chargeback takes the student's money off again, with no fee.
+  class IncomeStatement
+    Month = Data.define(:label, :paid, :received) do
+      def fee = paid - received
+    end
+    NOTE = "Only money that came through HiCoach is included.".freeze
+
+    attr_reader :year
+
+    def initialize(coach_profile, year: nil, now: Time.current)
+      @coach = coach_profile
+      @today = now.in_time_zone.to_date
+      @year = years.include?(year.to_s) ? year.to_i : @today.year
+    end
+
+    # The years that can be picked, the newest first.
+    def years
+      @years ||= begin
+        first = @coach.coach_earnings.minimum(:earned_at)&.in_time_zone&.year || @today.year
+        @today.year.downto(first).map(&:to_s)
+      end
+    end
+
+    def call
+      { year: @year.to_s, years: years, title: "Income statement #{@year}", paid: Copy.signed_money(paid), fee: Copy.signed_money(-fee),
+        received: Copy.signed_money(received), note: so_far? ? "Every month of #{@year} so far, for your tax filing." : "Every month of #{@year}, for your tax filing." }
+    end
+
+    def coach_name = @coach.user.name
+    def from = Date.new(@year, 1, 1)
+    def to = so_far? ? @today : Date.new(@year, 12, 31)
+    def paid = months.sum(&:paid)
+    def fee = months.sum(&:fee)
+    def received = months.sum(&:received)
+
+    # January to December, or to this month in a year that isn't over.
+    def months
+      @months ||= (1..to.month).map do |number|
+        list = by_month.fetch(number, [])
+        label = Date.new(@year, number, 1).strftime("%B")
+        Month.new(label: so_far? && number == to.month ? "#{label}, so far" : label, paid: list.sum { paid_for(_1) }, received: list.sum(&:amount_cents))
+      end
+    end
+
+    # ponytail: month names and amounts need no quoting, so the rows are joined by hand.
+    # The file opened in Excel, Numbers or Google Sheets. It starts with a mark that tells Excel the text is UTF-8.
+    def to_csv
+      rows = [ [ "Month", "Students paid (S$)", "HiCoach's fee (S$)", "You received (S$)" ] ]
+      rows += months.map { [ _1.label.sub(/\A\w+/) { |month| "#{month} #{@year}" }.delete(","), *amounts(_1.paid, _1.fee, _1.received) ] }
+      rows << [ "Total", *amounts(paid, fee, received) ]
+      "\uFEFF#{rows.map { _1.join(',') }.join("\r\n")}\r\n"
+    end
+
+    private
+
+    def so_far? = @year == @today.year
+    def amounts(*cents) = cents.map { format("%.2f", _1 / 100.0) }
+
+    def by_month
+      times = from.in_time_zone...Date.new(@year + 1, 1, 1).in_time_zone
+      @by_month ||= @coach.coach_earnings.where(earned_at: times).includes(:package_purchase, lesson: [ :card_payments, :unpaid_charge ])
+                          .group_by { _1.earned_at.in_time_zone.month }
+    end
+
+    # What the student paid for one entry of the wallet.
+    def paid_for(earning)
+      case earning.source
+      when "lesson_charge", "cancellation_charge"
+        lesson = earning.lesson
+        lesson&.card_payments&.find { _1.status == "charged" }&.charged_cents || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
+      when "package_upfront", "package_credit_used", "package_credit_expired" then package_shares.fetch(earning.id, earning.amount_cents)
+      else earning.amount_cents
+      end
+    end
+
+    # { earning id => cents }: each payment out of a package's price, in step with what the coach has
+    # received of it, so the parts add up to exactly what the student paid.
+    def package_shares
+      @package_shares ||= begin
+        purchases = by_month.values.flatten.filter_map(&:package_purchase).uniq
+        entries = CoachEarning.where(package_purchase: purchases).order(:earned_at, :created_at, :id).group_by(&:package_purchase_id)
+        purchases.each_with_object({}) { |purchase, shares| share_out(purchase, entries.fetch(purchase.id), shares) }
+      end
+    end
+
+    def share_out(purchase, entries, shares)
+      return unless purchase.coach_cents.positive?
+
+      so_far = 0
+      price = ->(received) { (Rational(received * purchase.charged_cents, purchase.coach_cents)).round }
+      entries.each do |entry|
+        shares[entry.id] = price[so_far + entry.amount_cents] - price[so_far]
+        so_far += entry.amount_cents
+      end
+    end
+  end
+end

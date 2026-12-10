@@ -14,6 +14,7 @@ import 'busy_hours_card.dart';
 import 'earnings_screen.dart';
 import 'insights_frame.dart';
 import 'stats_models.dart';
+import 'stats_people_cards.dart';
 
 /// "Stats" in the Wallet tab (docs/requirements.md, "Earnings dashboard"): how
 /// the coach's open hours were used, when they are busy, how lessons went and
@@ -48,6 +49,13 @@ class _Stats extends StatelessWidget {
         : BusyHoursCard(busy: page.busyHours!);
     final lessons = _LessonsCard(page: page);
     final contacts = _ContactsCard(contacts: page.contacts);
+    final visits = BookingPageCard(visits: page.bookingPage);
+    final students = page.students == null
+        ? null
+        : StudentMixCard(students: page.students!);
+    final weather = page.weather == null
+        ? null
+        : WeatherHoursCard(weather: page.weather!);
     if (wide && MediaQuery.sizeOf(context).width >= 860) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -57,10 +65,15 @@ class _Stats extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: CardStack([_Band(page: page, card: true), lessons]),
+                child: CardStack([
+                  _Band(page: page, card: true),
+                  lessons,
+                  visits,
+                  ?weather,
+                ]),
               ),
               const SizedBox(width: HiCoachShape.space24),
-              Expanded(child: CardStack([?busy, contacts])),
+              Expanded(child: CardStack([?busy, contacts, ?students])),
             ],
           ),
         ],
@@ -78,7 +91,14 @@ class _Stats extends StatelessWidget {
             wide ? 0 : HiCoachShape.space16,
             HiCoachShape.space32,
           ),
-          child: CardStack([?busy, lessons, contacts]),
+          child: CardStack([
+            ?busy,
+            lessons,
+            contacts,
+            visits,
+            ?students,
+            ?weather,
+          ]),
         ),
       ],
     );

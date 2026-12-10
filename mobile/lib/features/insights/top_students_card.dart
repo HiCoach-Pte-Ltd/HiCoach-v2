@@ -10,6 +10,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/segmented_control.dart';
 import 'earnings_models.dart';
 import 'earnings_screen.dart';
+import 'figure_bar.dart';
 
 /// "Your top students": by what they brought the coach (as bars or a pie), by
 /// how many lessons they cancelled, and by how fast they finish a package.
@@ -142,27 +143,7 @@ class _Bar extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      HiCoachShape.radiusPill,
-                    ),
-                    child: Container(
-                      height: 6,
-                      color: c.paper2,
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: share.clamp(0.0, 1.0),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: c.emerald600,
-                            borderRadius: BorderRadius.circular(
-                              HiCoachShape.radiusPill,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  ShareBar(share: share),
                 ],
               ),
             ),
