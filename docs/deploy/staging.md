@@ -8,13 +8,21 @@ Hosting, connected to a test backend with made-up data, for Joshua and testers o
 | Part | Where | Notes |
 | --- | --- | --- |
 | Coach app in the browser | Firebase Hosting, site `hicoach-coach` in the `hicoach-app` project, at coach.hicoach.app | Published by `.github/workflows/staging.yml` on every push to `main`; each pull request that changes the app gets a preview address |
-| Test backend | Cloud Run service `hicoach-backend-staging`, Singapore (`asia-southeast1`) | Switches off when idle, so the first tap after a quiet spell takes a few seconds |
+| Test backend | Cloud Run service `hicoach-backend-staging`, Singapore (`asia-southeast1`) | Switches off when idle, so the first tap after a quiet spell takes a few seconds. One copy at most, with the processor on the whole time it is awake, so timed jobs run on time (11 Dec 2026) |
 | Test database | Cloud SQL for PostgreSQL, instance `hicoach-staging`, the smallest machine | Holds made-up data only: the sample week for daniel@example.sg |
 | Keys and passwords | Secret Manager, names starting `staging-` | Made inside Google Cloud by the script below; nobody copies them anywhere |
 
 Cost, roughly: the smallest Cloud SQL machine is the only part that runs all the time, about US$10 a
-month in Singapore (check Billing in the console after the first week). Cloud Run, Artifact Registry and
+month in Singapore (check Billing in the console after the first week). Artifact Registry and
 Firebase Hosting stay within or close to their free allowances for a test server.
+
+The test backend is billed for the time it is awake, not only while it answers the app (Decided,
+Joshua, 11 Dec 2026), because timed jobs barely ran between requests. In Singapore that is
+US$0.0000216 per vCPU-second and US$0.0000024 per GiB-second, about 9 US cents an hour for its
+1 vCPU and 1 GiB; Google's free allowance each month (240,000 vCPU-seconds and 450,000 GiB-seconds)
+covers roughly the first 60 hours ([Cloud Run pricing](https://cloud.google.com/run/pricing), read
+11 Dec 2026). It still switches off after 15 idle minutes. Billed by request, as before, the same
+hour cost about 13 US cents while the app was open, since an open app keeps asking.
 
 ## One-time setup (Joshua, about 20 minutes)
 

@@ -225,7 +225,8 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
 
   test "busy times are read every 15 minutes" do
     config = YAML.load_file(Rails.root.join("config/recurring.yml"))
-    assert_equal({ "class" => "CalendarBusyJob", "queue" => "default", "schedule" => "every 15 minutes" },
+    # Minutes 7, 22, 37 and 52: apart from the other timed jobs (test/jobs/recurring_schedule_test.rb).
+    assert_equal({ "class" => "CalendarBusyJob", "queue" => "default", "schedule" => "7-59/15 * * * *" },
                  config.dig("production", "calendar_busy_times"))
   end
 

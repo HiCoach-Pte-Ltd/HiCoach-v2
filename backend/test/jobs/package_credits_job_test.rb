@@ -23,8 +23,8 @@ class PackageCreditsJobTest < ActiveJob::TestCase
     %w[development production].each do |env|
       task = config.fetch(env).fetch("package_credits")
       assert_equal "PackageCreditsJob", task["class"]
-      next_run = Fugit.parse(task["schedule"]).next_time(t("2026-12-15 16:57:30")).to_t
-      assert_equal t("2026-12-15 17:00"), next_run.in_time_zone
+      runs = Fugit.parse(task["schedule"]).then { |cron| [ cron.next_time(t("2026-12-15 16:57:30")), cron.next_time(t("2026-12-15 17:09")) ] }
+      assert_equal [ t("2026-12-15 17:09"), t("2026-12-15 18:09") ], runs.map { _1.to_t.in_time_zone }
     end
   end
 end

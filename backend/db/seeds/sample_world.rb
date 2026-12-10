@@ -107,51 +107,42 @@ module SampleWorld
   end
 
   # Removes the sample coach's world and the sample people, so loading twice never doubles anything.
+  # Whatever points at them goes too, in any table (purge!): a lesson link, a card payment or a group
+  # class made while trying the test site does not stop a reload.
   def self.clear!
     users = User.where(email: EMAILS)
     coach = CoachProfile.where(user: users.where(email: COACH_EMAIL))
     series = RecurringSeries.where(coach_profile: coach).or(RecurringSeries.where(payer: users))
     lessons = Lesson.where(coach_profile: coach).or(Lesson.where(payer: users)).or(Lesson.where(recurring_series: series))
-    learner_ids = (Learner.where(user: users).ids + lessons.pluck(:learner_id) + series.pluck(:learner_id)).uniq
-
-    student_holidays = StudentHoliday.where(learner_id: learner_ids).or(StudentHoliday.where(coach_profile: coach)).or(StudentHoliday.where(set_by: users))
-    coach_holidays = CoachHoliday.where(coach_profile: coach)
-    # Chats with the sample coach or the sample people, and anything they wrote.
-    conversations = Conversation.where(coach_profile: coach).or(Conversation.where(person: users))
-    ChatReport.where(conversation: conversations).or(ChatReport.where(reporter: users)).delete_all
-    Message.where(conversation: conversations).or(Message.where(sender: users)).delete_all
-    conversations.delete_all
-    # What the coach journeys record about sample lessons, series, holidays and people.
-    PenaltyPoint.where(coach_profile: coach).or(PenaltyPoint.where(lesson: lessons)).delete_all
-    coach.update_all(requests_snoozed_until: nil)
-    WeatherReport.where(lesson: lessons).or(WeatherReport.where(reported_by: users)).or(WeatherReport.where(waived_by: users)).delete_all
-    CreditRefund.where(lesson: lessons).or(CreditRefund.where(waived_by: users)).delete_all
-    Notification.where(user: users).or(Notification.where(lesson: lessons)).or(Notification.where(recurring_series: series))
-                .or(Notification.where(coach_holiday: coach_holidays)).delete_all
-    SeriesWeek.where(recurring_series: series).or(SeriesWeek.where(lesson: lessons)).or(SeriesWeek.where(coach_holiday: coach_holidays)).delete_all
-    requests = RescheduleRequest.where(lesson: lessons).or(RescheduleRequest.where(requested_by: users)).or(RescheduleRequest.where(answered_by: users))
-    SeriesPeriod.where(recurring_series: series).or(SeriesPeriod.where(reschedule_request: requests)).delete_all
-    RescheduleRequestWeek.where(reschedule_request: requests).delete_all
-    # Cancellations and reschedule requests on sample lessons, made by sample people, or pointing at sample holidays.
-    Cancellation.where(lesson: lessons).or(Cancellation.where(cancelled_by: users)).or(Cancellation.where(waived_by: users))
-                .or(Cancellation.where(student_holiday: student_holidays)).or(Cancellation.where(coach_holiday: coach_holidays)).delete_all
-    requests.delete_all
-    student_holidays.delete_all
-    credit = CreditBatch.where(coach_profile: coach).or(CreditBatch.where(payer: users)).or(CreditBatch.where(lesson: lessons))
-    CreditUse.where(credit_batch: credit).or(CreditUse.where(lesson: lessons)).delete_all
-    credit.delete_all
-    purchases = PackagePurchase.where(coach_profile: coach).or(PackagePurchase.where(payer: users))
-    CoachEarning.where(coach_profile: coach).or(CoachEarning.where(lesson: lessons)).or(CoachEarning.where(package_purchase: purchases)).delete_all
-    purchases.delete_all
-    PackageLink.where(coach_profile: coach).or(PackageLink.where(payer: users)).or(PackageLink.where(claimed_by: users))
-               .or(PackageLink.where(learner_id: learner_ids)).delete_all
-    Withdrawal.where(coach_profile: coach).delete_all
-    LessonEvent.where(lesson: lessons).or(LessonEvent.where(user: users)).delete_all
-    lessons.delete_all
-    series.delete_all
-    Learner.where(id: learner_ids).destroy_all
-    users.destroy_all
+    learner_ids = Learner.where(user: users).ids + lessons.pluck(:learner_id) + series.pluck(:learner_id)
+    pointing_at = links_into
+    purge!("learners", learner_ids, pointing_at)
+    purge!("users", users.ids, pointing_at)
   end
+
+  # Deletes these rows, and before them every row that points at them, and what points at those, read
+  # from the database's own foreign keys. A table added later is covered without a line here: the list
+  # this replaces fell behind the tables added after it, and a reload on the test site then failed
+  # (11 Dec 2026, on a lesson that still had its link).
+  def self.purge!(table, ids, pointing_at)
+    ids = ids.compact.uniq
+    return if ids.empty?
+
+    pointing_at.fetch(table, []).each do |from_table, column|
+      purge!(from_table, rows_of(from_table).where(column => ids).ids, pointing_at)
+    end
+    rows_of(table).where(id: ids).delete_all
+  end
+
+  # Which columns point at each table: { "lessons" => [ [ "lesson_links", "lesson_id" ], ... ] }. A link
+  # the database empties by itself when the row goes (on_delete: :nullify) is left to the database.
+  def self.links_into
+    connection = ActiveRecord::Base.connection
+    connection.tables.flat_map { connection.foreign_keys(_1) }.reject { _1.on_delete == :nullify }
+              .group_by(&:to_table).transform_values { |keys| keys.map { [ _1.from_table, _1.column ] } }
+  end
+
+  def self.rows_of(table) = Class.new(ActiveRecord::Base) { self.table_name = table }
 
   # Writes one copy of the world with every date moved forward by `weeks` whole weeks.
   class Loader
