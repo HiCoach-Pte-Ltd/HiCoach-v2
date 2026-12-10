@@ -36,7 +36,7 @@ module Weather
         raise Requests::Refused.new("not_waiting", Copy.refusal("weather_answered")) unless report
 
         if !@agree then answer(report, "declined")
-        elsif %w[confirmed completed].include?(@lesson.status) then accept(report)
+        elsif StudentWeatherReport::ANSWERABLE_LESSON_STATUSES.include?(@lesson.status) then accept(report)
         else report.update!(status: "closed", answered_at: @now)
         end
         report

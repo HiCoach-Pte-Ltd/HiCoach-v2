@@ -215,7 +215,7 @@ module Coach
       return @waiting_student_weather if defined?(@waiting_student_weather)
 
       report = @lesson.student_weather_report
-      @waiting_student_weather = report if report&.waiting?
+      @waiting_student_weather = report if report&.answerable?
     end
 
     # The credit the coach can give back, or gave back, for a lesson they taught (CreditRefund); nil

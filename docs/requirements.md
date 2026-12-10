@@ -1413,6 +1413,7 @@ Details of weather reports, no-shows and contests (Recommended: Claude's choices
 - A report before the start that is accepted after the lesson has started counts as weather stopping play at the start: the whole lesson comes back as credit, as a weather cancellation would give.
 - Saying no: nothing changes. The lesson is charged in full at its end, the student is told, and can use Disagree.
 - Who is told: the coach when the report is made (with the alarm-style pop-up); the student, or both parents of a child, when the coach agrees, says no, or the hour passes.
+- In the coach's app (piece 6b), a waiting report is a card in the alarm-style pop-up, on the Requests tab and on Home, above the other requests, and counts in their number. It says what was reported, what agreeing gives the student, and until when the coach can answer, with "Say no" and "Agree". The lesson's own screen has the same two buttons. Snoozing the pop-up hides it for 30 minutes, as for a booking. A report on a lesson cancelled another way leaves the list.
 
 ## Data migration
 

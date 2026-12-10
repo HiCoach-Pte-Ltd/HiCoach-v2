@@ -11,6 +11,8 @@ class StudentWeatherReport < ApplicationRecord
   STATUSES = %w[waiting accepted declined closed].freeze
   # The coach can answer until this long after the lesson's end (Joshua, 10 Dec 2026).
   ANSWER_HOURS = 1
+  # A report on a lesson cancelled another way has nothing left to answer; it closes by itself.
+  ANSWERABLE_LESSON_STATUSES = %w[confirmed completed].freeze
 
   belongs_to :lesson
   belongs_to :reported_by, class_name: "User"
@@ -21,8 +23,11 @@ class StudentWeatherReport < ApplicationRecord
   validates :lesson_id, uniqueness: true
 
   scope :waiting, -> { where(status: "waiting") }
+  # Those the coach is asked to answer.
+  scope :answerable, -> { waiting.joins(:lesson).where(lessons: { status: ANSWERABLE_LESSON_STATUSES }) }
 
   def waiting? = status == "waiting"
+  def answerable? = waiting? && ANSWERABLE_LESSON_STATUSES.include?(lesson.status)
 
   # Made before the lesson started: it asks for a weather cancellation.
   def before_start? = stopped_at.nil?

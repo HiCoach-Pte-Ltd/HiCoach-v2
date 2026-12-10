@@ -34,6 +34,7 @@ import 'reschedule_options.dart' show isoDate, sgWire;
 import '../student_holiday/student_holiday_controller.dart';
 import 'series_scope_sheet.dart';
 import 'skip_week_sheet.dart';
+import 'student_weather.dart';
 import 'until_picker_sheet.dart';
 import 'weather_sheet.dart';
 import 'waive_section.dart';
@@ -286,6 +287,8 @@ class _Body extends ConsumerWidget {
                   recipient: _recipient(details),
                 ),
               ),
+            if (details.studentWeather case final report?)
+              StudentWeatherSection(lessonId: card.id, weather: report),
             if (!waiting) actions,
             if (waiting)
               _Proposal(

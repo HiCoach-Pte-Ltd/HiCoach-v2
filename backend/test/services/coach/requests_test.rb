@@ -34,6 +34,44 @@ class Coach::RequestsTest < ActiveSupport::TestCase
 
   def now = t("2026-12-12 08:45")
 
+  # Lisa reports weather on Chloe's lesson today, 11:00 am to 12:00 pm.
+  def lisa_reports_weather(stopped_at: t("2026-12-12 11:20"), at: t("2026-12-12 11:25"))
+    Weather::StudentReport.new(users(:lisa), lessons(:chloe_today), stopped_at: stopped_at, now: at).call
+  end
+
+  def weather_reports(for_coach: coach) = Coach::Requests.new(for_coach).call(now: t("2026-12-12 11:30"))[:weather_reports]
+
+  test "a student's weather report is listed on its own, and counted" do
+    assert_equal [], weather_reports
+    report = lisa_reports_weather
+    entry = weather_reports.sole
+    assert_equal [ report.id, lessons(:chloe_today).id, "Chloe", "Lisa Moh" ],
+                 [ entry[:id], *entry[:lesson].values_at(:id, :learner_name, :payer_name) ]
+    assert_equal "Lisa reported that weather stopped play at 11:20 am: 30 min played. If you agree, Lisa gets 30 min of credit back.", entry[:line]
+    assert_equal [ "2026-12-12T13:00:00+08:00", "Answer by 1:00 pm. If you don't, it is accepted." ], entry.values_at(:answer_by, :answer_by_line)
+    assert_equal 5, Coach::Requests.waiting_count(coach)
+    assert_equal 4, requests.size, "the other requests stay as they were"
+    assert_equal [], weather_reports(for_coach: coach_profiles(:mei))
+  end
+
+  test "it is still listed once the lesson has ended, and gone when answered" do
+    lisa_reports_weather
+    lessons(:chloe_today).reload.update!(status: "completed")
+    assert_equal 1, weather_reports.size
+    Weather::AnswerStudentReport.new(lessons(:chloe_today), agree: false, now: t("2026-12-12 12:10"), by: users(:daniel)).call
+    assert_equal [], weather_reports
+    assert_equal 4, Coach::Requests.waiting_count(coach)
+  end
+
+  test "it isn't listed once the lesson was cancelled another way" do
+    lisa_reports_weather(stopped_at: nil, at: t("2026-12-12 10:00"))
+    Lessons::CancelByCoach.new(coach, lessons(:chloe_today), reason: "other", scope: "this_lesson", now: t("2026-12-12 10:05")).call
+    assert_equal [], weather_reports
+    details = Coach::LessonDetails.new(coach, lessons(:chloe_today).reload, now: t("2026-12-12 10:06")).call
+    assert_nil details[:student_weather]
+    assert_not_includes details[:actions], "agree_weather"
+  end
+
   # Lisa asks to move Chloe's lessons from Sat 19 Dec to Sundays 9:00 am.
   def lisa_change(scope: "all_later", until_on: nil)
     RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:lisa), scope: scope, until_on: until_on,
@@ -190,7 +228,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
     # 19: one more since a booking can offer several times (BookingTime, read once for all).
-    assert_operator count, :<=, 19
+    # 20 with students' weather reports: one more query for the whole list.
+    assert_operator count, :<=, 20
   end
 
   test "another series request adds no query" do

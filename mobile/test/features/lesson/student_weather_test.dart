@@ -1,0 +1,209 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:material_ui/material_ui.dart' show ValueKey;
+
+import '../../support/fake_api.dart';
+import '../schedule/schedule_support.dart' show scheduleApp;
+import 'lesson_support.dart';
+
+// Lisa reports weather on Chloe's lesson, and Daniel agrees or says no: in the
+// alarm, on the Requests tab, and on the lesson itself.
+
+const line =
+    'Lisa reported that weather stopped play at 11:20 am: 30 min played. If '
+    'you agree, Lisa gets 30 min of credit back.';
+const answerBy = "Answer by 1:00 pm. If you don't, it is accepted.";
+
+final alarm = find.byKey(const ValueKey('requests-alarm'));
+final section = find.byKey(const ValueKey('student-weather'));
+
+Map<String, dynamic> lesson({bool waiting = true}) {
+  final body = example('coach_lesson');
+  if (waiting) {
+    body['student_weather'] = {
+      'stopped_at': '2026-12-12T11:20:00+08:00',
+      'reported_by': 'Lisa Moh',
+      'answer_by': '2026-12-12T13:00:00+08:00',
+      'line': line,
+      'answer_by_line': answerBy,
+    };
+  }
+  return body;
+}
+
+String get lessonId => (example('coach_lesson')['lesson'] as Map)['id'];
+String get lessonPath => '/api/v1/coach/lessons/$lessonId';
+
+/// A coach with Lisa's report waiting, next to [others] other requests.
+/// [answer] answers Agree or Say no.
+TestApp weatherApp({
+  bool alarm = false,
+  int others = 0,
+  ResponseBody Function(String verb)? answer,
+}) {
+  var waiting = true;
+  return TestApp(
+    token: 'tok',
+    alarm: alarm,
+    now: saturdayMorning,
+    reply: (o) {
+      if (o.method == 'POST' && o.path.startsWith('$lessonPath/weather_')) {
+        final custom = answer?.call(o.path.split('/').last);
+        if (custom != null) return custom;
+        waiting = false;
+        return jsonReply(200, lesson(waiting: false));
+      }
+      return switch (o.path) {
+        '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+        '/api/v1/coach/home' => jsonReply(200, example('coach_home')),
+        '/api/v1/coach/schedule' => jsonReply(200, example('coach_schedule')),
+        '/api/v1/coach/requests' => () {
+          final body = example('coach_requests');
+          body['requests'] = (body['requests'] as List).take(others).toList();
+          body['weather_reports'] = [
+            if (waiting)
+              {
+                'id': 'report-1',
+                'lesson': example('coach_lesson')['lesson'],
+                'learner_photo_url': null,
+                'line': line,
+                'answer_by': '2026-12-12T13:00:00+08:00',
+                'answer_by_line': answerBy,
+              },
+          ];
+          return jsonReply(200, body);
+        }(),
+        final p when p == lessonPath => jsonReply(
+          200,
+          lesson(waiting: waiting),
+        ),
+        _ => errorReply(404, 'not_found'),
+      };
+    },
+  );
+}
+
+void main() {
+  testPhone('a weather report brings the alarm up, first, with Agree and '
+      'Say no', (t) async {
+    await weatherApp(alarm: true, others: 2).pump(t);
+    Finder inAlarm(Finder f) => find.descendant(of: alarm, matching: f);
+    expect(
+      inAlarm(find.text('3 requests are waiting for your answer')),
+      findsOneWidget,
+    );
+    expect(inAlarm(find.text(line)), findsOneWidget);
+    expect(inAlarm(find.text(answerBy)), findsOneWidget);
+    expect(inAlarm(find.text('Say no')), findsOneWidget);
+    expect(
+      t.getTopLeft(inAlarm(find.text(line))).dy,
+      lessThan(t.getTopLeft(inAlarm(find.text('James Wu'))).dy),
+    );
+  });
+
+  testPhone('agreeing in the alarm sends it once and closes the alarm', (
+    t,
+  ) async {
+    final app = weatherApp(alarm: true);
+    await app.pump(t);
+    await t.tap(find.text('Agree'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('POST', '$lessonPath/weather_report/agree'),
+      hasLength(1),
+    );
+    expect(alarm, findsNothing);
+    expect(
+      find.text('Weather recorded. Lisa Moh is told.'),
+      findsAtLeastNWidgets(1),
+    );
+  });
+
+  testPhone('saying no on the Requests tab leaves the other requests', (
+    t,
+  ) async {
+    final app = weatherApp(others: 1);
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.scheduleRequests);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Say no'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('POST', '$lessonPath/weather_report/decline'),
+      hasLength(1),
+    );
+    expect(find.text(line), findsNothing);
+    expect(find.text('James Wu'), findsOneWidget);
+    expect(
+      find.text('Lisa Moh is told you said no. The lesson stays as it is.'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('agreeing before the start says the lesson is cancelled', (
+    t,
+  ) async {
+    final app = weatherApp(
+      alarm: true,
+      answer: (_) => jsonReply(200, example('coach_lesson_cancelled_late')),
+    );
+    await app.pump(t);
+    await t.tap(find.text('Agree'));
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('Lesson cancelled for the weather.'),
+      findsAtLeastNWidgets(1),
+    );
+  });
+
+  testPhone('a report answered already shows what the API says', (t) async {
+    final app = weatherApp(
+      alarm: true,
+      answer: (_) => errorReply(409, 'not_waiting'),
+    );
+    await app.pump(t);
+    await t.tap(find.text('Agree'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for not_waiting'), findsAtLeastNWidgets(1));
+  });
+
+  testPhone("the lesson shows Lisa's report and takes the answer", (t) async {
+    final app = weatherApp();
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.lesson(lessonId));
+    await t.pumpAndSettle();
+    expect(section, findsOneWidget);
+    expect(find.text(line), findsOneWidget);
+    expect(find.text(answerBy), findsOneWidget);
+    await t.tap(find.text('Agree'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('POST', '$lessonPath/weather_report/agree'),
+      hasLength(1),
+    );
+    expect(section, findsNothing);
+    expect(find.text('Weather recorded. Lisa Moh is told.'), findsOneWidget);
+  });
+
+  testPhone('a lesson with no report waiting has no section', (t) async {
+    final app = lessonApp(example('coach_lesson'));
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.lesson(lessonId));
+    await t.pumpAndSettle();
+    expect(find.text('Report weather'), findsOneWidget);
+    expect(section, findsNothing);
+  });
+
+  testPhone('a backend from before weather reports still lists requests', (
+    t,
+  ) async {
+    final app = scheduleApp(
+      requests: example('coach_requests')..remove('weather_reports'),
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.scheduleRequests);
+    await t.pumpAndSettle();
+    expect(find.text('James Wu'), findsOneWidget);
+  });
+}

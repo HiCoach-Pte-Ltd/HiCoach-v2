@@ -5,6 +5,8 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
+import '../lesson/lesson_controller.dart';
+import '../lesson/student_weather.dart';
 import 'schedule_models.dart';
 
 /// The coach's four weeks (the API's default range). Dropped when the screen
@@ -64,7 +66,9 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       CoachRequestKind.booking => 'bookings',
       CoachRequestKind.series => 'series',
       CoachRequestKind.reschedule => 'reschedule_requests',
+      CoachRequestKind.weather => null,
     };
+    if (folder == null) return _answerWeather(request, agree: accept);
     final verb = accept ? 'accept' : 'decline';
     try {
       final json = await ref
@@ -95,6 +99,44 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     }
   }
 
+  /// Agrees to a weather report or says no. The answer is the lesson, not the
+  /// list, so the report is taken off the list here.
+  Future<AnswerResult> _answerWeather(
+    CoachRequest request, {
+    required bool agree,
+  }) async {
+    final lessonId = request.lesson.id;
+    try {
+      final said = await answerStudentWeather(
+        ref.read(apiClientProvider),
+        lessonId,
+        agree: agree,
+      );
+      if (ref.mounted) {
+        final left = [
+          for (final r in state.value ?? const <CoachRequest>[])
+            if (r.id != request.id) r,
+        ];
+        state = AsyncData(left);
+        ref.read(requestsWaitingProvider.notifier).set(left.length);
+        ref
+          ..invalidate(scheduleProvider)
+          ..invalidate(homeControllerProvider)
+          // The alarm can be over the lesson itself.
+          ..invalidate(lessonDetailsProvider(lessonId));
+      }
+      return AnswerResult.done(said);
+    } on ApiError catch (e) {
+      if (ref.mounted) ref.invalidateSelf();
+      return AnswerResult.failed(e.message);
+    } on FormatException {
+      if (ref.mounted) ref.invalidateSelf();
+      return const AnswerResult.failed(
+        'The server sent something the app does not understand.',
+      );
+    }
+  }
+
   /// The sentence for the snackbar, put together from the answer's data only.
   String _said(CoachRequest request, bool accept, RequestAnswer a) {
     final series = request.series;
@@ -111,6 +153,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       switch (request.kind) {
         CoachRequestKind.booking => 'Lesson confirmed.',
         CoachRequestKind.reschedule => 'Lesson moved.',
+        CoachRequestKind.weather => 'Weather recorded.',
         CoachRequestKind.series =>
           '${SgFormat.everyWeekday(series?.weekday ?? SgFormat.toSingapore(request.lesson.startsAt).weekday)} confirmed.',
       },
