@@ -132,7 +132,8 @@ const _tabPaths = [
   Routes.wallet,
 ];
 
-/// Which menu item a screen belongs to: lessons and holidays to Schedule,
+/// Which menu item a screen belongs to: lessons and holidays to Schedule, a
+/// student's page to Students,
 /// coming-later pages to the tab they were opened from.
 int? menuIndexFor(Uri uri) {
   final path = uri.path;
@@ -141,6 +142,7 @@ int? menuIndexFor(Uri uri) {
   if (path.startsWith('/lessons') || path.startsWith('/holiday')) {
     return 1;
   }
+  if (path.startsWith('${Routes.students}/')) return 2;
   if (path.startsWith('${Routes.messages}/')) return 3;
   final from = int.tryParse(uri.queryParameters['tab'] ?? '');
   if (from != null && from >= 0 && from < _tabPaths.length) return from;

@@ -49,6 +49,7 @@ class HcLessonCard extends StatelessWidget {
     this.onAskAboutRain,
     this.onOfferPackage,
     this.next = false,
+    this.quietWhenConfirmed = false,
   });
 
   final LessonCard lesson;
@@ -66,6 +67,11 @@ class HcLessonCard extends StatelessWidget {
   /// The coach's next lesson: its time block is solid Emerald 500 with
   /// "Next" above the time.
   final bool next;
+
+  /// Leaves out the "Confirmed" chip, so a list of mostly confirmed lessons
+  /// shows a chip only where the status needs a look (as Week view does).
+  /// The Emerald 50 time block still marks the lesson as confirmed.
+  final bool quietWhenConfirmed;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +97,7 @@ class HcLessonCard extends StatelessWidget {
 
     return HcPressable(
       onTap: onTap,
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
       builder: (context, pressed) => Semantics(
         container: true,
         button: onTap != null,
@@ -157,7 +164,8 @@ class HcLessonCard extends StatelessWidget {
                                   color: c.ink,
                                 ),
                               ),
-                              HcStatusChip.forLesson(lesson),
+                              if (!(quietWhenConfirmed && confirmed))
+                                HcStatusChip.forLesson(lesson),
                             ],
                           ),
                         ),
@@ -232,6 +240,7 @@ class _AskButton extends StatelessWidget {
       excludeSemantics: true,
       child: HcPressable(
         onTap: onTap,
+        radius: BorderRadius.circular(HiCoachShape.radiusMd),
         builder: (context, pressed) => Container(
           key: const ValueKey('ask-about-rain'),
           constraints: const BoxConstraints(minHeight: 44),

@@ -205,6 +205,8 @@ class _Item extends StatelessWidget {
       onTap: onTap,
       child: HcPressable(
         onTap: onTap,
+        radius: radius,
+        onDark: true,
         builder: (context, pressed) => Container(
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: HiCoachShape.space12),

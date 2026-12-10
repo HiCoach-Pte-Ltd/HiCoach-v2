@@ -31,7 +31,7 @@ class RequestsView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
-        0,
+        HiCoachShape.space16,
         HiCoachShape.space20,
         HiCoachShape.space16 + NewLessonButton.clearance,
       ),
@@ -180,6 +180,7 @@ class _RequestCard extends StatelessWidget {
     // A series request has no lesson yet (its card carries the series id), so
     // only a booking or a reschedule request opens a lesson.
     return HcPressable(
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
       onTap: !opens || request.kind == CoachRequestKind.series
           ? null
           : () => context.push(Routes.lesson(lesson.id)),

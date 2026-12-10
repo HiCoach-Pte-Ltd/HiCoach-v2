@@ -65,7 +65,7 @@ class LessonListView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
-        0,
+        HiCoachShape.space16,
         HiCoachShape.space20,
         HiCoachShape.space20 + NewLessonButton.clearance,
       ),

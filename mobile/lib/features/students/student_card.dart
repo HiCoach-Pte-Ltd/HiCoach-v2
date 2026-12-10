@@ -72,6 +72,14 @@ class StudentCardState extends ConsumerState<StudentCard> {
       ..invalidate(studentPageProvider(s.learnerId));
   }
 
+  /// Opens New lesson for the student; their page is read again on the way
+  /// back, in case a lesson was sent.
+  Future<void> _newLesson() async {
+    final s = widget.student;
+    await context.push(Routes.lessonLinkFor(s.learnerId, s.payerId));
+    if (mounted) ref.invalidate(studentPageProvider(s.learnerId));
+  }
+
   void _say(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -185,9 +193,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
                     icon: Symbols.add_rounded,
                     label: 'New lesson',
                     semanticsLabel: 'New lesson for ${s.name}',
-                    onTap: () => context.push(
-                      Routes.lessonLinkFor(s.learnerId, s.payerId),
-                    ),
+                    onTap: _newLesson,
                   ),
                   _Action(
                     icon: Symbols.send_rounded,

@@ -83,6 +83,7 @@ class HcClassCard extends StatelessWidget {
 
     return HcPressable(
       onTap: onTap,
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
       builder: (context, pressed) => Semantics(
         container: true,
         button: onTap != null,

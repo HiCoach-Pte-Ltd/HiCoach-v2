@@ -45,7 +45,7 @@ Sat 21 Nov · 9:00 to 10:00 am · Bishan court 2    Rained off
   Chloe. Only you see it." Save is off until the text changes; after saving, the line under it
   says "Saved Thu 10 Dec · only you see this". Saving an empty box removes the note.
 - **Coming up:** the student's lessons that haven't happened yet and are still on (waiting for the
-  coach, waiting for the parent, or confirmed), soonest first, as the usual lesson cards. Nothing
+  coach, waiting for the parent, or confirmed), and a confirmed lesson under way until it ends, soonest first, as the usual lesson cards. Nothing
   coming up: the part says "Nothing booked".
 - **History:** the student's finished lessons, newest first, 20 at a time, then Show more for the
   next 20 (Decided: "20, then Show more"). Each row has the day, the time, the place and what

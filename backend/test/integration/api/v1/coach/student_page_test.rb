@@ -109,4 +109,23 @@ class CoachStudentPageApiTest < ActionDispatch::IntegrationTest
     StudentNote.create!(coach_profile: coach, learner: chloe, body: "Old note", updated_at: t("2025-12-10 10:00"))
     assert_equal "Wed 10 Dec 2025", page["note"]["saved_on"]
   end
+
+  test "a note request with no text is refused and keeps the note" do
+    StudentNote.create!(coach_profile: coach, learner: chloe, body: "Keep me")
+    call(:put, "/api/v1/coach/students/#{chloe.id}/note", params: { note: "wrong name" })
+    assert_response :bad_request
+    assert_equal [ "Keep me" ], StudentNote.pluck(:body)
+  end
+
+  test "a confirmed lesson under way is still coming up until it ends" do
+    ethan = Learner.create!(name: "Ethan", birth_year: 2019)
+    CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: ethan, joined_on: Date.new(2026, 9, 1))
+    lesson = taught(ethan, "2026-12-12 08:15")
+    lesson.update_columns(status: "confirmed")
+    assert_equal [ lesson.id ], page(ethan)["coming_up"].map { _1["id"] }
+    lesson.update_columns(ends_at: now)
+    assert_empty page(ethan)["coming_up"]
+    lesson.update_columns(status: "waiting_for_student", ends_at: now + 30.minutes)
+    assert_empty page(ethan)["coming_up"]
+  end
 end
