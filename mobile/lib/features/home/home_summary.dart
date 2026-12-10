@@ -26,6 +26,7 @@ class HomeSummary {
     required this.unreadMessages,
     required this.calendarConnected,
     required this.setup,
+    this.rainLoading = false,
   });
 
   final String firstName;
@@ -79,6 +80,10 @@ class HomeSummary {
   /// The set-up path; Home shows "Get set up" while it isn't complete.
   final SetupProgress setup;
 
+  /// The server is reading the weather for these lessons right now, so loading
+  /// Home again in a moment shows it.
+  final bool rainLoading;
+
   factory HomeSummary.fromJson(Map<String, dynamic> json) {
     final coach = _map(json, 'coach');
     final today = _map(json, 'today');
@@ -119,6 +124,8 @@ class HomeSummary {
           : _count(json, 'unread_messages'),
       calendarConnected: _bool(json, 'calendar_connected'),
       setup: SetupProgress.fromJson(_map(json, 'setup')),
+      // Not sent by a server older than it.
+      rainLoading: json['rain_loading'] != null && _bool(json, 'rain_loading'),
     );
   }
 }

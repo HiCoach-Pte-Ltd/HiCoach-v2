@@ -97,6 +97,35 @@ void testPhone(String name, Future<void> Function(WidgetTester t) body) {
 }
 
 void main() {
+  testPhone('Home fills in the weather by itself once the server has read it', (
+    t,
+  ) async {
+    var loads = 0;
+    final app = appWith(
+      null,
+      homeReply: (_) {
+        loads++;
+        final body = home({'rain_loading': loads == 1});
+        final lessons = (body['today'] as Map)['lessons'] as List;
+        (lessons.first as Map)['rain'] = loads == 1
+            ? null
+            : readExample('lesson_rain');
+        return jsonReply(200, body);
+      },
+    );
+    await app.pump(t);
+    expect(find.text('60% · rain in the last hour'), findsNothing);
+
+    await t.pump(const Duration(seconds: 4));
+    // The lessons stay on screen while Home loads again.
+    expect(find.byType(HcLessonCard), findsNWidgets(2));
+    await t.pumpAndSettle();
+    expect(find.text('60% · rain in the last hour'), findsOneWidget);
+
+    await t.pump(const Duration(minutes: 1));
+    expect(loads, 2);
+  });
+
   testPhone('Home draws the example', (t) async {
     final app = appWith(home());
     await app.pump(t);

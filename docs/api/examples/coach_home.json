@@ -114,5 +114,6 @@
       { "key": "hours", "title": "Weekly hours", "line": "6 days a week", "done": true },
       { "key": "invite", "title": "Invite your students", "line": "Students are booking you", "done": true }
     ]
-  }
+  },
+  "rain_loading": false
 }

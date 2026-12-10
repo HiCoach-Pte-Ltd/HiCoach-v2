@@ -22,7 +22,9 @@ module Coach
         requests_waiting: requests_waiting,
         unread_messages: Chat::Unread.total_for_coach(@coach),
         calendar_connected: @coach.user.calendar_connections.exists?,
-        setup: SetupProgress.new(@coach).call
+        setup: SetupProgress.new(@coach).call,
+        # Last, so it sees the run the cards above may have asked for.
+        rain_loading: Rain.loading?
       }
     end
 

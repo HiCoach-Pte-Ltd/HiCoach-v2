@@ -444,14 +444,15 @@ module Copy
 
   # The card's one line, beside a rain-cloud icon (Joshua, 9 Dec 2026: only the chance of rain, no
   # forecast words): "60% · no rain in the last hour", "60%", or "Rain in the last hour" alone. The
-  # place is left out: it is on the line above.
-  def self.rain_card_line(chance, rained)
-    check = rained.nil? ? nil : (rained ? "rain in the last hour" : "no rain in the last hour")
+  # place is left out: it is on the line above. Once the lesson has started: "60% · no rain in the
+  # hour before".
+  def self.rain_card_line(chance, rained, started: false)
+    check = "#{"no " unless rained}rain in the #{started ? "hour before" : "last hour"}" unless rained.nil?
     [ ("#{chance}%" if chance), check ].compact.join(" · ").upcase_first.presence
   end
 
-  def self.rain_check_line(place, rained)
-    rained ? "Rain near #{place} in the last hour" : "No rain near #{place} in the last hour"
+  def self.rain_check_line(place, rained, started: false)
+    "#{rained ? "Rain" : "No rain"} near #{place} in the #{started ? "hour before the start" : "last hour"}"
   end
 
   def self.rain_ask_label(first_name)
