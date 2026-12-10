@@ -15,8 +15,20 @@ come up.
 | G5 | A student leaves a class, the coach cancels one, and a coach's holiday over a class. "Needs at least N students": the check the night before that cancels a class too small to run; a settings screen for the coach's usual rates by class size | The job runs and both are tested |
 | G6 | A student starts a class: when booking a time they choose a class size up to the coach's largest, then share the booking as a link for friends to join. Needs the booking page where students pick a time (slice 7) and G5's usual rates | A student can book a class of 4 and a friend can join it |
 
-Later, with their own slices: paying to join (slice 4), monthly subscriptions, late-cancel, no-show and
-weather charges for classes, a waiting list.
+Added 11 Dec 2026, after Joshua's answers (spec, "Paying for a class, the waiting list, finding a class
+and subscriptions"). Each piece is its own pull request, in this order:
+
+| Piece | What it is | Done when |
+|---|---|---|
+| G7 | The coach's new reasons for cancelling a class: "Weather" and "I'm not able to make it", with its optional why | A class asks what a lesson asks, and the students see the why |
+| G8 | Paying per class, server and link page: joining needs a saved card; each place holds the most it could cost 6 days before; the real price is charged when the class ends; the coach's earning; a declined card gives up the place; leaving early, the coach cancelling and weather before the start let the hold go | On the test site, three students join, and each is charged the price for three |
+| G9 | Cancelling late and weather partway: the late canceller pays; the coach is asked whether they still count; weather stopping a class charges the time played by the coach's weather step | Both are tested to the cent, with no answer from the coach as well |
+| G10 | The waiting list: joining it, leaving it, the first in line getting a place that opens, and the late canceller not paying when their place is taken | A place given up in a full class goes to the next in line, who has been told beforehand how it works |
+| G11 | "Only people with the link" or "Anyone", what students need first, the group class section on the coach's booking page, and hiding a class from a student | An "Anyone" class shows on the booking page, except to a student it is hidden from |
+| G12 | Monthly subscriptions. Needs Joshua's answer on HiCoach's fee | A student pays monthly for a weekly class, and a class the coach cancels comes off the next month |
+
+G8 comes before G9 to G12, because each of them needs a place to be paid for. The classes in "Find a
+coach" come with slice 11.
 
 ## Calls made in G1
 
