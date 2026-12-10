@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -16,6 +17,16 @@ abstract class Sharing {
 
   /// The phone's or browser's share sheet.
   Future<void> share(String text, {String? subject});
+
+  /// Gives the person a file: a browser downloads it, and a phone opens its
+  /// share sheet, where it can be saved or sent. [origin] is the button's
+  /// place on the screen, which an iPad points the sheet at.
+  Future<void> saveFile(
+    Uint8List bytes, {
+    required String name,
+    required String type,
+    required Rect origin,
+  });
 }
 
 class PluginSharing implements Sharing {
@@ -30,6 +41,24 @@ class PluginSharing implements Sharing {
   @override
   Future<void> share(String text, {String? subject}) async {
     await SharePlus.instance.share(ShareParams(text: text, subject: subject));
+  }
+
+  @override
+  Future<void> saveFile(
+    Uint8List bytes, {
+    required String name,
+    required String type,
+    required Rect origin,
+  }) async {
+    final file = XFile.fromData(bytes, name: name, mimeType: type);
+    if (kIsWeb) return file.saveTo(name);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [file],
+        fileNameOverrides: [name],
+        sharePositionOrigin: origin,
+      ),
+    );
   }
 }
 

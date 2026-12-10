@@ -17,6 +17,9 @@ const _family = 'family@group.calendar.example';
 
 /// Records the links opened outside the app.
 class _OpenedLinks implements Sharing {
+  @override
+  dynamic noSuchMethod(Invocation _) => throw UnimplementedError();
+
   final opened = <Uri>[];
 
   @override

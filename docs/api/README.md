@@ -410,7 +410,20 @@ Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph 
 - `rest`: the same `title` and `parts` from now to the end of this month; `null` for any other period and when no open hour is left.
 - `busy_hours`: the week in steps of 2 hours (`Coach::BusyHours`). `note`; `summary` ("Fullest on Saturday mornings, emptiest on Tuesday afternoons.", `null` when nothing stands out); `rows`, each with a `label` ("8 am") and 7 `cells`, Monday first: `{"level": 0 to 4, "line"}`, or `null` where the coach is closed. `null` before any open hour has passed.
 - `lessons`: `rows` of `{"label", "line"}` (answer time, requests not answered in time, cancelled by students, cancelled by the coach, stopped by weather; the first two only when there is something to say) and `note` or `null`.
+- `booking_page`: `rows` for views, bookings asked for and bookings made (`Coach::PageVisits`), each `{"label", "note": "from 52 people" or null, "line": "84", "percent"}`, where `percent` is the share of the views; empty when nobody opened the page. `note` says what isn't counted, or why there is nothing.
+- `students` (`Coach::StudentMix`): `new`, `returning` (both 0 for `all`: the split isn't shown) and `packages`, `{"label", "line": "3 of 4", "note"}` or `null`. `null` when there is nothing to show.
+- `weather`: what weather took by time of day, over the months the graphs draw (`Coach::WeatherHours`): `note` ("Jan 2026 to Dec 2026") and `rows` of `{"label", "note": "before 12 pm", "line": "-S$76.12" or "None", "lessons": "1 lesson", "percent"}`, beside the largest. `null` when it took nothing.
 - `contacts`: the students to get in touch with now, whatever the period (`Coach::StudentsToContact`), the most urgent first: `name`, `line`, `action` (`message`: open the chat with `payer_id`; `send_package`: send `learner_id` and `payer_id` a package), `learner_id` (can be `null` for `message`) and `payer_id`.
+
+### GET /api/v1/coach/income_statement
+
+A calendar year's income (`docs/requirements.md`, "Yearly income statement"), worked out by `Coach::IncomeStatement`. Query: `year` (`2026`); anything else gives this year. The shape, with made-up figures: [`examples/coach_income_statement.json`](examples/coach_income_statement.json).
+
+`200`: `year`, `years` (those that can be picked, the newest first), `title`, `paid`, `fee` ("-S$698.40"), `received` and `note`.
+
+### GET /api/v1/coach/income_statement/file
+
+The same year month by month, as a file. Query: `year`, and `kind`: `pdf` (A4, one page) or `csv`. `200` with the file, named "HiCoach income statement 2026.pdf".
 
 ### GET /api/v1/coach/students_away
 

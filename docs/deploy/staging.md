@@ -9,7 +9,7 @@ Hosting, connected to a test backend with made-up data, for Joshua and testers o
 | --- | --- | --- |
 | Coach app in the browser | Firebase Hosting, site `hicoach-coach` in the `hicoach-app` project, at coach.hicoach.app | Published by `.github/workflows/staging.yml` on every push to `main`; each pull request that changes the app gets a preview address |
 | Test backend | Cloud Run service `hicoach-backend-staging`, Singapore (`asia-southeast1`) | Switches off when idle, so the first tap after a quiet spell takes a few seconds. One copy at most, with the processor on the whole time it is awake, so timed jobs run on time (11 Dec 2026) |
-| Test database | Cloud SQL for PostgreSQL, instance `hicoach-staging`, the smallest machine | Holds made-up data only: the sample week for daniel@example.sg |
+| Test database | Cloud SQL for PostgreSQL, instance `hicoach-staging`, the smallest machine | Holds made-up data only: the sample week for daniel@example.sg. Takes up to 100 connections (set 11 Dec 2026; see below) |
 | Keys and passwords | Secret Manager, names starting `staging-` | Made inside Google Cloud by the script below; nobody copies them anywhere |
 
 Cost, roughly: the smallest Cloud SQL machine is the only part that runs all the time, about US$10 a
@@ -23,6 +23,14 @@ US$0.0000216 per vCPU-second and US$0.0000024 per GiB-second, about 9 US cents a
 covers roughly the first 60 hours ([Cloud Run pricing](https://cloud.google.com/run/pricing), read
 11 Dec 2026). It still switches off after 15 idle minutes. Billed by request, as before, the same
 hour cost about 13 US cents while the app was open, since an open app keeps asking.
+
+The test database takes up to 100 connections, not the 25 the smallest machine starts with (Decided,
+Joshua, 11 Dec 2026). After each release the old and new copies of the server run side by side for
+a while, and after several merges close together three or four copies were alive at once. They
+asked for more than 25 connections between them, and the database refused: on 10 Dec a new release
+could not start for that reason. The limit was raised on the running database with
+`gcloud sql instances patch hicoach-staging --database-flags=max_connections=100`, which restarts
+it (about 35 seconds); the setup script below sets it from the start.
 
 ## One-time setup (Joshua, about 20 minutes)
 
@@ -55,7 +63,8 @@ gcloud artifacts repositories create hicoach --repository-format=docker --locati
 
 # the test database: the smallest machine, 10 GB, growing if needed
 gcloud sql instances create hicoach-staging --database-version=POSTGRES_17 --edition=ENTERPRISE \
-  --tier=db-f1-micro --region=$REGION --storage-size=10 --storage-auto-increase
+  --tier=db-f1-micro --region=$REGION --storage-size=10 --storage-auto-increase \
+  --database-flags=max_connections=100
 DB_PASSWORD=$(openssl rand -hex 24)
 gcloud sql users create hicoach --instance=hicoach-staging --password="$DB_PASSWORD"
 

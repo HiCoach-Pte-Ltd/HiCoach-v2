@@ -55,14 +55,9 @@ module Coach
 
     private
 
-    # What the coach would have received for the whole lesson: the credit it held at what an hour of
-    # it was worth to the coach, and the card for the rest, after the fee.
-    def value(lesson)
-      uses = credit_uses.fetch(lesson.id, [])
-      credit = uses.sum { hour_cents(_1.credit_batch, lesson) * _1.minutes / 60 }
-      card_minutes = [ lesson.duration_minutes - uses.sum(&:minutes), 0 ].max
-      credit + after_fee(Lesson.price_cents_for(lesson.rate_cents, card_minutes) + lesson.surcharge_cents)
-    end
+    # What the coach would have received for the whole lesson.
+    def value(lesson) = worth.cents(lesson)
+    def worth = @worth ||= LessonWorth.new(cancelled_lessons + stopped_lessons)
 
     def cancelled
       never_booked = self.class.never_booked_ids(cancelled_lessons)
@@ -127,15 +122,6 @@ module Coach
       Lost.new(lesson_id: lesson.id, starts_at: lesson.starts_at.in_time_zone, learner: lesson.learner, reason: reason, cents: cents)
     end
 
-    # What an hour of the credit is worth to the coach: a package's price after the fee over its
-    # hours; for credit given back for an earlier lesson, what an hour of that lesson paid.
-    def hour_cents(batch, lesson)
-      return batch.package_purchase.hour_cents if batch.package_purchase
-
-      from = batch.lesson || lesson
-      after_fee(from.price_cents) * 60 / from.duration_minutes
-    end
-
     def after_fee(cents) = Fees.coach_receives_cents(cents)
 
     def cancelled_lessons
@@ -148,10 +134,5 @@ module Coach
     end
 
     def lessons = Lesson.where(coach_profile: @coach, starts_at: @range)
-
-    def credit_uses
-      @credit_uses ||= CreditUse.where(lesson_id: (cancelled_lessons + stopped_lessons).map(&:id))
-                                .includes(credit_batch: [ :package_purchase, :lesson ]).group_by(&:lesson_id)
-    end
   end
 end
