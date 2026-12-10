@@ -187,6 +187,7 @@ class GroupClassDetails {
     this.cancelChoices = const [],
     this.cancelLine,
     this.cancelledLine,
+    this.calendarFileUrl,
   });
 
   final String id;
@@ -238,6 +239,10 @@ class GroupClassDetails {
   /// Why a cancelled class isn't happening (the API's sentence), or null.
   final String? cancelledLine;
 
+  /// "Add to calendar": this one class's calendar file, for a coach whose
+  /// classes don't go into Google Calendar by themselves. Null otherwise.
+  final String? calendarFileUrl;
+
   bool get open => status == 'open';
 
   /// The coach can still cancel it: open and not started.
@@ -274,6 +279,10 @@ class GroupClassDetails {
       cancelLine: j.containsKey('cancel_line') ? _text(j, 'cancel_line') : null,
       cancelledLine: j.containsKey('cancelled_line')
           ? _text(j, 'cancelled_line')
+          : null,
+      // Not sent by a server from before classes had a calendar file.
+      calendarFileUrl: j.containsKey('calendar_file_url')
+          ? _text(j, 'calendar_file_url')
           : null,
     );
   }

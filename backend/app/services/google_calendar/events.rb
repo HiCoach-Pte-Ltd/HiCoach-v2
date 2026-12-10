@@ -34,9 +34,12 @@ module GoogleCalendar
       CalendarConnection.readable.where(user_id: user_ids).pluck(:id).each { CalendarEventsJob.perform_later(_1) }
     end
 
-    # One confirmed lesson as its event, for the calendar file a coach without a connected Google
-    # Calendar can add (LessonCalendarFile).
-    def self.lesson(lesson) = new(lesson.coach_profile, from: nil, to: nil).lesson_draft(lesson)
+    # One lesson or group class as its event, for the calendar file a coach without a connected
+    # Google Calendar can add (LessonCalendarFile).
+    def self.draft(record)
+      events = new(record.coach_profile, from: nil, to: nil)
+      record.is_a?(GroupClass) ? events.class_draft(record) : events.lesson_draft(record)
+    end
 
     def initialize(coach_profile, from:, to:)
       @coach = coach_profile
@@ -55,6 +58,16 @@ module GoogleCalendar
                 starts_at: lesson.starts_at, ends_at: lesson.ends_at)
     end
 
+    def class_draft(group_class)
+      names = group_class.places.confirmed.includes(:learner).order(:created_at).map { _1.learner.name }
+      what = group_class.title.presence || "#{group_class.sport.name} Group Class"
+      with = names.empty? ? "" : " with #{name_list(names.map { Copy.first_name(_1) })}"
+      about = about("class", "classes/#{group_class.id}")
+      about += "\n\nStudents: #{names.join(', ')}" if names.any?
+      Draft.new(key: [ "GroupClass", group_class.id ], summary: "#{PREFIX}#{what}#{with}", location: location(group_class),
+                description: about, starts_at: group_class.starts_at, ends_at: group_class.ends_at)
+    end
+
     private
 
     def lessons
@@ -64,15 +77,7 @@ module GoogleCalendar
 
     def classes
       GroupClass.where(coach_profile: @coach, status: "open").where("ends_at > ? AND starts_at < ?", @from, @to)
-                .includes(:sport, :place).map do |group_class|
-        names = group_class.places.confirmed.includes(:learner).order(:created_at).map { _1.learner.name }
-        what = group_class.title.presence || "#{group_class.sport.name} Group Class"
-        with = names.empty? ? "" : " with #{name_list(names.map { Copy.first_name(_1) })}"
-        about = about("class", "classes/#{group_class.id}")
-        about += "\n\nStudents: #{names.join(', ')}" if names.any?
-        Draft.new(key: [ "GroupClass", group_class.id ], summary: "#{PREFIX}#{what}#{with}", location: location(group_class),
-                  description: about, starts_at: group_class.starts_at, ends_at: group_class.ends_at)
-      end
+                .includes(:sport, :place).map { class_draft(_1) }
     end
 
     # "Bradley", "Bradley and Mei", "Bradley, Mei and Aisha", "Bradley, Mei, Aisha and 2 more".
