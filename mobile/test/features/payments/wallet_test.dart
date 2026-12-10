@@ -321,7 +321,10 @@ void main() {
     (json['earnings'] as List).first
       ..['available_on'] = null
       ..['waiting_line'] = "waits for HiCoach's decision";
-    await _open(t, json);
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
+    );
     expect(find.text(line), findsOneWidget);
     expect(
       find.text("Sat 12 Dec · waits for HiCoach's decision"),

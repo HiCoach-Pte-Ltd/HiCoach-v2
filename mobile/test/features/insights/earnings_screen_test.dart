@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/features/insights/earnings_models.dart';
 import 'package:material_ui/material_ui.dart' show IconButton, Size, ValueKey;
@@ -143,7 +145,10 @@ TestApp earningsApp({
   Map<String, dynamic>? stats,
   Map<String, dynamic>? away,
   bool Function()? fail,
+  ResponseBody Function(RequestOptions)? income,
+  List<Override> overrides = const [],
 }) => TestApp(
+  overrides: overrides,
   token: 'tok',
   now: saturdayMorning,
   reply: (o) => switch ((o.method, o.path)) {
@@ -157,6 +162,11 @@ TestApp earningsApp({
       200,
       stats ?? readExample('coach_stats'),
     ),
+    (
+      _,
+      '/api/v1/coach/income_statement' || '/api/v1/coach/income_statement/file',
+    ) =>
+      income?.call(o) ?? jsonReply(200, readExample('coach_income_statement')),
     (_, '/api/v1/coach/home') => jsonReply(200, home()),
     ('GET', '/api/v1/coach/requests') => jsonReply(200, {
       'requests': <Object?>[],

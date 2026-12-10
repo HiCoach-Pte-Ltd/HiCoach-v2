@@ -31,6 +31,9 @@ void main() {
     expect(p.busyHours!.rows.first.cells[1], isNull);
     expect(p.busyHours!.rows.first.cells[5]!.level, 4);
     expect(p.contacts.map((x) => x.sendPackage), [false, true, false]);
+    expect(p.bookingPage.rows.map((x) => x.percent), [100, 11, 7]);
+    expect(p.students!.fresh, 3);
+    expect(p.weather!.rows[1].percent, 100);
   });
 
   test('a missing key is a FormatException', () {
@@ -87,6 +90,48 @@ void main() {
     await tap(t, find.byKey(ValueKey('contact-${alex['learner_id']}')));
     expect(find.text('64% taken'), findsNothing);
     expect(find.text('Send a package'), findsWidgets);
+  });
+
+  testPhone('the booking page, the students and the weather', (t) async {
+    await openStats(t, earningsApp());
+    expect(
+      find.text('Views from 52 people', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('84'), findsOneWidget);
+    expect(find.text("Your own visits don't count."), findsOneWidget);
+    expect(find.text('New and returning students'), findsOneWidget);
+    expect(find.text('14'), findsOneWidget);
+    expect(find.text('3 of 4'), findsOneWidget);
+    expect(
+      find.text('Afternoon 12 pm to 5 pm', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text(r'-S$380.60'), findsOneWidget);
+    expect(find.text('5 lessons'), findsOneWidget);
+  });
+
+  testPhone('parts with nothing to show are left out', (t) async {
+    const none = 'This fills in when someone opens your booking page.';
+    final json = _stats()
+      ..['booking_page'] = {'rows': <Object?>[], 'note': none}
+      ..['students'] = null
+      ..['weather'] = null;
+    await openStats(t, earningsApp(stats: json));
+    expect(find.text(none), findsOneWidget);
+    expect(find.textContaining('eturning students'), findsNothing);
+    expect(find.textContaining('Lost to weather'), findsNothing);
+  });
+
+  testPhone('over all time only the packages bought again are left', (t) async {
+    final json = _stats();
+    (json['students'] as Map)
+      ..['new'] = 0
+      ..['returning'] = 0;
+    await openStats(t, earningsApp(stats: json));
+    expect(find.text('Returning students'), findsOneWidget);
+    expect(find.text('3 of 4'), findsOneWidget);
+    expect(find.text('New'), findsNothing);
   });
 
   testPhone('the period stays when changing between Earnings and Stats', (
