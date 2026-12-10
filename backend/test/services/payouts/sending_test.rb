@@ -148,12 +148,12 @@ class PayoutsSendingTest < ActiveSupport::TestCase
 
       fake.payout_becomes(payout.reload.airwallex_id, "FAILED", failure_reason: "90101: Invalid account name/number")
       Payouts::Sync.new(payout, now: sunday + 2.hours).call
-      assert_equal [ "failed", 132_972, 8000 ], withdrawal.reload.values_at(:status, :amount_cents, :reduced_cents)
+      assert_equal [ "failed", 131_956, 8000 ], withdrawal.reload.values_at(:status, :amount_cents, :reduced_cents)
       assert_equal 0, Coach::Wallet.available_cents(daniel, sunday + 2.hours)
 
       # Sent again, it is the smaller amount.
       again = travel_to(sunday + 3.hours) { Payouts::Approve.new(staff: approver, now: Time.current, only: withdrawal).call.sole }
-      assert_equal [ 132_972, "starting" ], again.values_at(:amount_cents, :status)
+      assert_equal [ 131_956, "starting" ], again.values_at(:amount_cents, :status)
       assert_equal 139_956, payout.reload.amount_cents
     end
   end
