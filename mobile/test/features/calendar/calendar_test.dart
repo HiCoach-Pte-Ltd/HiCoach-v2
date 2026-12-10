@@ -4,7 +4,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/calendar/calendar_controller.dart';
 import 'package:hi_coach/features/calendar/calendar_screen.dart';
 import 'package:material_ui/material_ui.dart'
-    show RouteInformation, Size, ValueKey;
+    show AppLifecycleState, RouteInformation, Size, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -93,14 +93,17 @@ Future<void> _open(WidgetTester t, TestApp app, [String query = '']) async {
   await t.pumpAndSettle();
 }
 
-/// The phone opens the app from an address, as after Google's page.
+/// The phone opens the app from an address and brings it back to the front,
+/// as after Google's page.
 Future<void> _openAppLink(WidgetTester t, TestApp app, String path) async {
+  t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
   await app.container
       .read(routerProvider)
       .routeInformationProvider
       .didPushRouteInformation(
         RouteInformation(uri: Uri.parse('$appLinkScheme://app/$path')),
       );
+  t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   await t.pumpAndSettle();
 }
 
@@ -194,6 +197,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('calendar-disconnect-sure')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('calendar-connect')), findsOneWidget);
+    expect(find.text('Google Calendar connected.'), findsNothing);
 
     await _openAppLink(t, app, 'settings/calendar?calendar=connected');
     expect(find.text('Connected as $_main'), findsOneWidget);
