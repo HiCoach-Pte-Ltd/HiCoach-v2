@@ -6,8 +6,8 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
   def coach = coach_profiles(:daniel)
   def students(at: now, for_coach: coach) = Coach::HomeStudents.new(for_coach, now: at).call
 
-  # What each S$80 lesson in the sample data put in the wallet (its earnings are stored, not worked out here).
-  LESSON = 7_628
+  # An S$80 lesson pays the coach S$76.12 after HiCoach's fee.
+  LESSON = 7_612
 
   def earn(lesson, cents: LESSON, at: now - 1.hour, for_coach: coach)
     CoachEarning.create!(coach_profile: for_coach, lesson: lesson, amount_cents: cents, source: "lesson_charge", earned_at: at)

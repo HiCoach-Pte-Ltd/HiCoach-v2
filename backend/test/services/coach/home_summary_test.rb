@@ -6,11 +6,9 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   def coach = coach_profiles(:daniel)
   def summary(at: now, for_coach: coach) = Coach::HomeSummary.new(for_coach, now: at).call
 
-  # Daniel's December at Sat 12 Dec 8:45 am: 20 taught lessons and James Wong's late cancellation
-  # = 21 x 7628, the sample data's stored earnings.
-  LESSON = 7_628
-  # A booked S$80 lesson, after HiCoach's fee: S$80 less 3.6% (S$2.88) and S$1.
-  BOOKED = 7_612
+  # Daniel's December at Sat 12 Dec 8:45 am, after HiCoach's fee (S$80 lesson -> S$76.12):
+  # 20 taught lessons and James Wong's late cancellation = 21 x 7612.
+  LESSON = 7_612
 
   test "earned so far is December's earnings after the fee, James Wong's late cancellation included" do
     assert_equal 21 * LESSON, summary.dig(:month, :earned_cents)
@@ -30,7 +28,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   test "booked counts confirmed lessons later this month at price minus the fee" do
     # Marcus today, Priya and Alex on Sunday, Sarah Chen x2. Chloe's two and Ravi's three are paid
     # with credit that puts nothing more in the wallet.
-    assert_equal 5 * BOOKED, summary.dig(:month, :booked_cents)
+    assert_equal 5 * LESSON, summary.dig(:month, :booked_cents)
   end
 
   test "booked leaves out requests, lessons waiting for the student and lessons next month" do
@@ -38,27 +36,27 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     lessons(:james_wu_request).update!(starts_at: t("2026-12-16 18:00"), ends_at: t("2026-12-16 19:00"))
     lessons(:priya_request).update!(starts_at: t("2026-12-16 19:00"), ends_at: t("2026-12-16 20:00"), status: "waiting_for_student")
     assert_equal "confirmed", lessons(:chloe_jan_2).status
-    assert_equal 5 * BOOKED, summary.dig(:month, :booked_cents)
+    assert_equal 5 * LESSON, summary.dig(:month, :booked_cents)
   end
 
   test "a lesson that has ended but is still confirmed is not booked any more" do
-    assert_equal 4 * BOOKED, summary(at: t("2026-12-12 10:30")).dig(:month, :booked_cents)
+    assert_equal 4 * LESSON, summary(at: t("2026-12-12 10:30")).dig(:month, :booked_cents)
   end
 
   test "a 90-minute booked lesson counts at its price minus the fee" do
     lessons(:marcus_today).update!(ends_at: t("2026-12-12 10:30"))
-    assert_equal 4 * BOOKED + 11_468, summary.dig(:month, :booked_cents)
+    assert_equal 4 * LESSON + 11_468, summary.dig(:month, :booked_cents)
   end
 
   test "a booked lesson with a distance charge counts with it, minus the fee" do
     lessons(:marcus_today).update!(surcharge_cents: 3000, surcharge_km: 5)
     # S$110, less 3.6% (S$3.96) and S$1.
-    assert_equal 4 * BOOKED + 10_504, summary.dig(:month, :booked_cents)
+    assert_equal 4 * LESSON + 10_504, summary.dig(:month, :booked_cents)
   end
 
   test "a confirmed S$0 lesson later this month adds nothing to booked" do
     lessons(:marcus_today).update!(rate_cents: 0)
-    assert_equal 4 * BOOKED, summary.dig(:month, :booked_cents)
+    assert_equal 4 * LESSON, summary.dig(:month, :booked_cents)
   end
 
   test "next lesson is the first confirmed lesson on a later Singapore day, as a lesson card" do
@@ -111,7 +109,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     s = summary(at: t("2027-01-01 00:30"))
     assert_equal "January", s.dig(:month, :name)
     assert_equal 4_000, s.dig(:month, :earned_cents)
-    assert_equal 468_984, s.dig(:month, :best_month_cents), "November is still the best"
+    assert_equal 468_336, s.dig(:month, :best_month_cents), "November is still the best"
     CoachEarning.create!(coach_profile: coach, amount_cents: 400_000, source: "package_upfront", earned_at: t("2026-12-20 10:00"))
     assert_equal 21 * LESSON + 900 + 400_000, summary(at: t("2027-01-01 00:30")).dig(:month, :best_month_cents), "December counts as an earlier month"
   end
@@ -121,8 +119,8 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "best month is the highest earlier month, by when the money was earned" do
-    # November: S$1,600 package + 39 x 7628 + one 90-minute 11492
-    assert_equal 160_000 + 39 * LESSON + 11_492, summary.dig(:month, :best_month_cents)
+    # November: S$1,600 package + 39 x 7612 + one 90-minute 11468
+    assert_equal 160_000 + 39 * LESSON + 11_468, summary.dig(:month, :best_month_cents)
     assert_equal 3 * LESSON, summary(at: t("2026-11-01 00:30")).dig(:month, :best_month_cents), "only October is earlier"
   end
 
@@ -168,11 +166,11 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "the wallet is what was earned minus what was withdrawn" do
-    assert_equal 148_600, summary.dig(:money, :wallet_cents)
+    assert_equal 147_568, summary.dig(:money, :wallet_cents)
   end
 
   test "the month block for the sample Saturday" do
-    assert_equal({ name: "December", earned_cents: 160_188, booked_cents: 38_060, best_month_cents: 468_984 }, summary[:month])
+    assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336 }, summary[:month])
   end
 
   test "students is the \"Your students\" card, and null for a coach with nothing to show" do

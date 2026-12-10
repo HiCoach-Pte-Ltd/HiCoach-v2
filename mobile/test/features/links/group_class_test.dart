@@ -344,6 +344,42 @@ void main() {
       expect(find.text('Create a group class'), findsOneWidget);
     });
 
+    testPhone('the rate box the coach is in says what they receive from each '
+        'student', (t) async {
+      final app = await openClassForm(t, classApp());
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      // What was asked about a class's rates (the Lesson side asks about its
+      // own rate box).
+      Iterable<Map<String, dynamic>> asked() => app
+          .requestsTo('GET', priceAdvicePath)
+          .map((r) => r.queryParameters)
+          .where((q) => q['per'] == 'student');
+      // The rates of the last class are in the boxes; none is being changed.
+      expect(asked(), isEmpty);
+
+      await t.ensureVisible(field('3 students'));
+      await t.pumpAndSettle();
+      await t.tap(field('3 students'));
+      await t.pumpAndSettle();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(asked().single, {'rate_cents': '5000', 'per': 'student'});
+      expect(find.text(r'To receive S$80, charge S$85.'), findsOneWidget);
+
+      await tapText(t, r'Use S$85');
+      expect(t.widget<TextField>(field('3 students')).controller!.text, '85');
+      // Only that row: moving to another box moves the lines.
+      await t.ensureVisible(field('2 students'));
+      await t.pumpAndSettle();
+      await t.tap(field('2 students'));
+      await t.pumpAndSettle();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(find.text(r'To receive S$80, charge S$85.'), findsOneWidget);
+      expect(asked().last, {'rate_cents': '6000', 'per': 'student'});
+    });
+
     testPhone('a smaller class asks for fewer rates', (t) async {
       final app = await openClassForm(t, classApp(defaults: noClassYet));
       expect(field('4 students'), findsOneWidget);

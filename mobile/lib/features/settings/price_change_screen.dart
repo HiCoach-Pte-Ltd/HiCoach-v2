@@ -13,6 +13,7 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../links/link_models.dart';
 import '../setup/setup_controller.dart';
@@ -225,6 +226,11 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
           errorText: _rateError,
           onChanged: (_) => _edited(),
           onSubmitted: (_) => _check(sport),
+        ),
+        RateAdvice(
+          controller: _rate,
+          enabled: !_sending,
+          onUse: (_) => _edited(),
         ),
         if (p != null) ...[
           const SizedBox(height: HiCoachShape.space24),

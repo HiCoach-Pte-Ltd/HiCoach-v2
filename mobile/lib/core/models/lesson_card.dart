@@ -140,7 +140,7 @@ class LessonMoney {
     required this.coachReceivesCents,
   });
 
-  /// What the card shows: "You earn S$76.28".
+  /// What the card shows: "You earn S$76.12".
   final String line;
 
   /// What the student's card pays for the lesson.

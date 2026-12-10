@@ -54,6 +54,7 @@ TestApp ratesApp({
       ('DELETE', '/api/v1/coach/price_changes/$_rise') => jsonReply(200, {
         'price_changes': <Object?>[],
       }),
+      ('GET', priceAdvicePath) => jsonReply(200, priceAdviceJson),
       _ => errorReply(404, 'not_found'),
     };
   },
@@ -140,6 +141,29 @@ void main() {
       app.requestsTo('GET', '/api/v1/coach/sports/$_tennis/price_change'),
       isEmpty,
     );
+  });
+
+  testPhone('the price sheet says what the coach receives; Use takes the '
+      'suggested rate and starts over', (t) async {
+    final app = ratesApp();
+    await askNinety(t, app);
+    expect(find.text('Save new rate'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', priceAdvicePath).last.queryParameters, {
+      'rate_cents': '9000',
+    });
+    expect(
+      find.text(priceAdviceJson['receive_line']! as String),
+      findsOneWidget,
+    );
+
+    await t.tap(find.text('Use S\$85'));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(rateBox()).controller!.text, '85');
+    // What Continue showed was about S$90: the coach continues again.
+    expect(find.text('Save new rate'), findsNothing);
+    expect(find.text('Continue'), findsOneWidget);
   });
 
   testPhone('a rise for some classes sends them and the start day', (t) async {

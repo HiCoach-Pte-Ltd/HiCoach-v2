@@ -46,6 +46,7 @@ TestApp setupApp({
         200,
         readExample('coach_weekly_hours'),
       ),
+      ('GET', priceAdvicePath) => jsonReply(200, priceAdviceJson),
       _ => errorReply(404, 'not_found'),
     };
   },
@@ -327,6 +328,34 @@ void main() {
         findsOneWidget,
       );
       expect(app.adapter.requests.where((r) => r.method == 'PATCH'), isEmpty);
+      // No rate, so nothing about what the coach receives.
+      await t.pump(const Duration(milliseconds: 500));
+      expect(app.requestsTo('GET', priceAdvicePath), isEmpty);
+    });
+
+    testPhone('a rate typed shows what the coach receives; Use takes the '
+        'suggested rate', (t) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupRate);
+      expect(find.textContaining('you receive'), findsNothing);
+      await t.enterText(find.byType(TextField), '80');
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', priceAdvicePath).single.queryParameters, {
+        'rate_cents': '8000',
+      });
+      expect(
+        find.text(priceAdviceJson['receive_line']! as String),
+        findsOneWidget,
+      );
+      expect(find.text('To receive S\$80, charge S\$85.'), findsOneWidget);
+
+      await t.tap(find.text('Use S\$85'));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller!.text,
+        '85',
+      );
     });
   });
 

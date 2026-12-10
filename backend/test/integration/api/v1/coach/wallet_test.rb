@@ -1,6 +1,6 @@
 require "test_helper"
 
-# The Wallet tab: available and pending money, and withdrawing. Daniel's sample money: S$6,520.56
+# The Wallet tab: available and pending money, and withdrawing. Daniel's sample money: S$6,510.24
 # earned, S$5,034.56 withdrawn, and James Wong's late cancellation this morning still pending.
 class CoachWalletApiTest < ActionDispatch::IntegrationTest
   def daniel = coach_profiles(:daniel)
@@ -14,10 +14,10 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
   test "GET /api/v1/coach/wallet matches docs/api/examples/coach_wallet.json" do
     body = wallet_at("2026-12-12 08:45")
     assert_matches_example "coach_wallet.json", body
-    assert_equal [ 140_972, 7628 ], [ body["available_cents"], body["pending_cents"] ]
-    assert_equal [ { "amount_cents" => 7628, "available_on" => "2026-12-14", "line" => "S$76.28 available from Mon 14 Dec" } ],
+    assert_equal [ 139_956, 7612 ], [ body["available_cents"], body["pending_cents"] ]
+    assert_equal [ { "amount_cents" => 7612, "available_on" => "2026-12-14", "line" => "S$76.12 available from Mon 14 Dec" } ],
                  body["pending"]
-    assert_equal({ "amount_cents" => 140_972, "withdraw_by" => "2026-12-12T23:59:00+08:00", "paid_on" => "2026-12-13",
+    assert_equal({ "amount_cents" => 139_956, "withdraw_by" => "2026-12-12T23:59:00+08:00", "paid_on" => "2026-12-13",
                    "line" => "Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec." }, body["withdraw"])
     assert_nil body["on_the_way"]
     assert_equal [ 503_456, "paid", "2026-12-06", "Paid on Sun 6 Dec" ],
@@ -28,7 +28,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     body = wallet_at("2026-12-12 08:45")
     assert_equal Coach::Wallet::EARNINGS_SHOWN, body["earnings"].size
     first = body["earnings"].first
-    assert_equal [ "Cancelled lesson, James Wong", 7628, "2026-12-12T08:30:00+08:00", "2026-12-14" ],
+    assert_equal [ "Cancelled lesson, James Wong", 7612, "2026-12-12T08:30:00+08:00", "2026-12-14" ],
                  first.values_at("title", "amount_cents", "earned_at", "available_on")
     assert(body["earnings"].drop(1).all? { _1["available_on"].nil? })
     assert_equal "Lesson with Alex Tan", body["earnings"].second["title"]
@@ -37,10 +37,10 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
 
   test "money is pending until 48 hours after its lesson's end, then available" do
     before = wallet_at("2026-12-14 16:59")
-    assert_equal [ 140_972, 7628 ], [ before["available_cents"], before["pending_cents"] ]
+    assert_equal [ 139_956, 7612 ], [ before["available_cents"], before["pending_cents"] ]
 
     after = wallet_at("2026-12-14 17:00")
-    assert_equal [ 148_600, 0 ], [ after["available_cents"], after["pending_cents"] ]
+    assert_equal [ 147_568, 0 ], [ after["available_cents"], after["pending_cents"] ]
     assert_empty after["pending"]
     assert_nil after["earnings"].first["available_on"]
   end
@@ -48,7 +48,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
   test "upfront package money is available at once" do
     CoachEarning.create!(coach_profile: daniel, amount_cents: 96_500, source: "package_upfront", earned_at: t("2026-12-12 08:40"))
     body = wallet_at("2026-12-12 08:45")
-    assert_equal [ 237_472, 7628 ], [ body["available_cents"], body["pending_cents"] ]
+    assert_equal [ 236_456, 7612 ], [ body["available_cents"], body["pending_cents"] ]
     assert_equal [ "Package paid upfront", nil ], body["earnings"].first.values_at("title", "available_on")
   end
 
@@ -61,16 +61,16 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_response :created
     body = response.parsed_body
     assert_matches_example "coach_wallet.json", body
-    assert_equal [ 0, 7628, 0 ], [ body["available_cents"], body["pending_cents"], body["withdraw"]["amount_cents"] ]
-    assert_equal({ "amount_cents" => 140_972, "paid_on" => "2026-12-13", "line" => "S$1,409.72 is to be paid on Sun 13 Dec." },
+    assert_equal [ 0, 7612, 0 ], [ body["available_cents"], body["pending_cents"], body["withdraw"]["amount_cents"] ]
+    assert_equal({ "amount_cents" => 139_956, "paid_on" => "2026-12-13", "line" => "S$1,399.56 is to be paid on Sun 13 Dec." },
                  body["on_the_way"])
-    assert_equal [ 140_972, "requested", "To be paid on Sun 13 Dec" ], body["withdrawals"].first.values_at("amount_cents", "status", "line")
+    assert_equal [ 139_956, "requested", "To be paid on Sun 13 Dec" ], body["withdrawals"].first.values_at("amount_cents", "status", "line")
 
     withdrawal = daniel.withdrawals.order(:requested_at).last
-    assert_equal [ 140_972, "requested", Date.new(2026, 12, 13), t("2026-12-12 08:45") ],
+    assert_equal [ 139_956, "requested", Date.new(2026, 12, 13), t("2026-12-12 08:45") ],
                  [ withdrawal.amount_cents, withdrawal.status, withdrawal.paid_on, withdrawal.requested_at ]
     assert_equal 64, withdrawal.coach_earnings.count
-    assert_equal 140_972 + 503_456, withdrawal.coach_earnings.sum(:amount_cents)
+    assert_equal 139_956 + 503_456, withdrawal.coach_earnings.sum(:amount_cents)
     assert_nil coach_earnings(:james_wong_late_earning).reload.withdrawal_id
   end
 
@@ -84,7 +84,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
       assert_equal 1, daniel.withdrawals.where(status: "requested").count
 
       get "/api/v1/coach/home", headers: headers
-      assert_equal 7628, response.parsed_body.dig("money", "wallet_cents")
+      assert_equal 7612, response.parsed_body.dig("money", "wallet_cents")
     end
   end
 
@@ -94,7 +94,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     end
     assert_response :created
     assert_equal Date.new(2026, 12, 20), daniel.withdrawals.order(:requested_at).last.paid_on
-    assert_equal "S$1,409.72 is to be paid on Sun 20 Dec.", response.parsed_body.dig("on_the_way", "line")
+    assert_equal "S$1,399.56 is to be paid on Sun 20 Dec.", response.parsed_body.dig("on_the_way", "line")
   end
 
   test "a coach who has earned nothing has an empty wallet and nothing to withdraw" do
@@ -120,7 +120,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
 
       travel_to(t("2026-12-12 08:45")) { post "/api/v1/coach/withdrawals", headers: auth(:daniel) }
       assert_response :created
-      assert_equal 140_972, response.parsed_body.dig("on_the_way", "amount_cents")
+      assert_equal 139_956, response.parsed_body.dig("on_the_way", "amount_cents")
     end
   end
 

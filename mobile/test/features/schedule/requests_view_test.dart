@@ -58,7 +58,7 @@ void main() {
     await openRequests(t, scheduleApp());
     // James's, Priya's and Alex's requests; Sarah's weekly request has no
     // line.
-    expect(find.text('You earn S\$76.28'), findsNWidgets(3));
+    expect(find.text('You earn S\$76.12'), findsNWidgets(3));
   });
 
   testPhone('Accept is live and posts to the booking', (t) async {

@@ -13,6 +13,8 @@ import 'package:hi_coach/features/chat/chat_live.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'parse_example.dart' show readExample;
+
 /// Answers every request from [reply] and records what was asked. No network.
 class FakeAdapter implements HttpClientAdapter {
   FakeAdapter(this.reply);
@@ -49,6 +51,14 @@ ResponseBody jsonReply(int status, Object? body) => ResponseBody.fromString(
 ResponseBody errorReply(int status, String code) => jsonReply(status, {
   'error': {'code': code, 'message': 'test message for $code'},
 });
+
+const priceAdvicePath = '/api/v1/coach/price_advice';
+
+/// What the API says under an S$80 hourly rate
+/// (docs/api/examples/coach_price_advice.json). Screen tests answer every
+/// rate with it.
+final priceAdviceJson =
+    readExample('coach_price_advice')! as Map<String, dynamic>;
 
 /// A dropped connection (no answer at all).
 ResponseBody offline(RequestOptions o) =>
