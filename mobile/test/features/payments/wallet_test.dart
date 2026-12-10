@@ -335,7 +335,8 @@ void main() {
   testPhone('a wallet from a backend without the owed line still shows', (
     t,
   ) async {
-    final json = _example('coach_wallet')..remove('owed_line')
+    final json = _example('coach_wallet')
+      ..remove('owed_line')
       ..remove('disagreed_line');
     await openWallet(
       t,
