@@ -129,16 +129,18 @@ module Coach
                .map { |from, to| [ from, to ].map { _1.in_time_zone.strftime("%-H:%M") }.join("-") }
     end
 
-    # Sat 19 Dec: hours 7:00 am to 12:00 pm, Chloe's lesson at 11:00.
+    # Sat 19 Dec: hours 7:00 am to 12:00 pm and 4:00 to 7:00 pm, Chloe's lesson at 11:00.
+    EVENING = %w[16:00-17:00 17:00-18:00 18:00-19:00].freeze
+
     test "the travel gap shortens the hour after a lesson and the hour before the next (the spec's example)" do
       saturday = Date.new(2026, 12, 19)
       create_confirmed(learner: :marcus, starts_at: t("2026-12-19 07:00"), ends_at: t("2026-12-19 08:00"))
-      assert_equal %w[8:15-9:00 9:00-10:00 10:00-10:45], hours_to_book(saturday, travel: 15)
+      assert_equal %w[8:15-9:00 9:00-10:00 10:00-10:45] + EVENING, hours_to_book(saturday, travel: 15)
 
       create_confirmed(learner: :priya, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
-      assert_equal %w[8:15-8:45 10:15-10:45], hours_to_book(saturday, travel: 15)
-      assert_empty hours_to_book(saturday, travel: 20), "20 minutes are left, under the shortest time"
-      assert_equal %w[8:00-9:00 10:00-11:00], hours_to_book(saturday, travel: 0)
+      assert_equal %w[8:15-8:45 10:15-10:45] + EVENING, hours_to_book(saturday, travel: 15)
+      assert_equal EVENING, hours_to_book(saturday, travel: 20), "20 minutes are left, under the shortest time"
+      assert_equal %w[8:00-9:00 10:00-11:00] + EVENING, hours_to_book(saturday, travel: 0)
     end
 
     test "a weekly lesson not made yet leaves the gap too; Google Calendar busy time doesn't" do
@@ -151,9 +153,9 @@ module Coach
     test "a slot too close to a lesson is the travel gap's, except for the lesson being moved" do
       saturday = Date.new(2026, 12, 19)
       states = ->(**options) { FreeSlots.new(coach, date: saturday, length_minutes: 60, now: now, travel_minutes: 15, **options).call[:slots].map { _1[:state] } }
-      assert_equal %w[free free free travel lesson], states.call
-      assert_equal %w[free free free free current], states.call(ignore_lesson: lessons(:chloe_dec_19))
-      assert_equal %w[free free free free lesson], slots(saturday).map { _1[:state] }
+      assert_equal %w[free free free travel lesson free free free], states.call
+      assert_equal %w[free free free free current free free free], states.call(ignore_lesson: lessons(:chloe_dec_19))
+      assert_equal %w[free free free free lesson free free free], slots(saturday).map { _1[:state] }
       travel = FreeSlots.new(coach, date: saturday, length_minutes: 60, now: now, travel_minutes: 15)
       assert travel.free?(t("2026-12-19 09:45"), t("2026-12-19 10:45"))
       refute travel.free?(t("2026-12-19 09:50"), t("2026-12-19 10:50"))
