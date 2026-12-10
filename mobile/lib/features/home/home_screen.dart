@@ -20,6 +20,7 @@ import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
+import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
 import '../rain/rain.dart';
 import '../schedule/requests_view.dart';
@@ -1028,33 +1029,6 @@ class _SetupCard extends StatelessWidget {
   );
 }
 
-/// One thing in today's list: a lesson or a group class.
-class _TodayItem {
-  _TodayItem.lesson(LessonCard this.lesson)
-    : groupClass = null,
-      startsAt = lesson.startsAt,
-      endsAt = lesson.endsAt,
-      on =
-          lesson.status == LessonStatus.confirmed ||
-          lesson.status == LessonStatus.waitingForStudent;
-
-  /// A class nobody has joined does not hold the time, so it is never what
-  /// is next.
-  _TodayItem.groupClass(ClassCard this.groupClass)
-    : lesson = null,
-      startsAt = groupClass.startsAt,
-      endsAt = groupClass.endsAt,
-      on = groupClass.held;
-
-  final LessonCard? lesson;
-  final ClassCard? groupClass;
-  final DateTime startsAt;
-  final DateTime endsAt;
-
-  /// Still planned to happen.
-  final bool on;
-}
-
 class _Today extends StatelessWidget {
   const _Today({
     required this.lessons,
@@ -1081,13 +1055,8 @@ class _Today extends StatelessWidget {
     final c = context.colors;
     final nextLesson = this.nextLesson;
     final nextClass = this.nextClass;
-    // Lessons and classes together, by start time.
-    final items = [
-      for (final l in lessons) _TodayItem.lesson(l),
-      for (final g in groupClasses) _TodayItem.groupClass(g),
-    ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-    // The first of today's that has not ended and is still on.
-    final nextIndex = items.indexWhere((i) => i.on && i.endsAt.isAfter(now));
+    final items = DayItem.sorted(lessons, groupClasses);
+    final nextIndex = DayItem.nextIndex(items, now);
     final count = lessonsAndClasses(lessons.length, groupClasses.length);
     final later = nextClass?.startsAt ?? nextLesson?.startsAt;
     // A card below shows a forecast or a rain check: its sources are named.

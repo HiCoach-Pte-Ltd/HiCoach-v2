@@ -320,15 +320,9 @@ void main() {
     await t.pumpWidget(wrap(HcLessonCard(lesson: chloe, onTap: () => taps++)));
     await t.tap(find.text('Chloe (Lisa Moh)'));
     expect(taps, 1);
+    // The card as a screen reader meets it: the node that reads its name.
     bool isButton() => t
-        .getSemantics(
-          find
-              .descendant(
-                of: find.byType(HcLessonCard),
-                matching: find.byType(Semantics),
-              )
-              .first,
-        )
+        .getSemantics(find.bySemanticsLabel(RegExp('Chloe \\(Lisa Moh\\)')))
         .flagsCollection
         .isButton;
     expect(isButton(), isTrue);
