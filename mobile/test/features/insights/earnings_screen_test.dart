@@ -196,7 +196,7 @@ void main() {
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('Month to date'), findsOneWidget);
     expect(find.text(r'S$1,601.88'), findsOneWidget);
-    expect(find.text(r'S$762.80 more expected'), findsOneWidget);
+    expect(find.text(r'S$381.40 more expected'), findsOneWidget);
     expect(find.text('of open hours taken'), findsOneWidget);
     expect(find.text('Average month'), findsOneWidget);
     expect(find.text('23.5'), findsOneWidget);

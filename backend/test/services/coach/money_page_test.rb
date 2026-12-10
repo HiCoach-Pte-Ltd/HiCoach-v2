@@ -151,7 +151,7 @@ module Coach
       package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 100_000)
       purchase = PackagePurchase.create!(package: package, coach_profile: coach, sport: sports(:tennis), payer: users(:marcus), hours: 10,
                                          price_cents: 100_000, expiry_weeks: 52, payout: "per_lesson")
-      Packages::Buy.grant(purchase, charged_cents: 100_000, now: t("2026-12-02 10:00"))
+      ::Packages::Buy.grant(purchase, charged_cents: 100_000, now: t("2026-12-02 10:00"))
       travel_to now
       booked = lesson("2026-12-22 17:00", minutes: 90, status: "confirmed")
       assert_equal 90, booked.reload.reserved_credit_minutes
@@ -187,7 +187,7 @@ module Coach
         purchase = PackagePurchase.create!(package: package, coach_profile: coach, sport: sports(:tennis), payer: users(who), hours: 2,
                                            price_cents: 16_000, expiry_weeks: 52, payout: "per_lesson")
         CoachStudent.create!(coach_profile: coach, payer: users(who), learner: learners(who), joined_on: "2026-11-01")
-        Packages::Buy.grant(purchase, charged_cents: 0, now: t("2026-11-20 10:00"))
+        ::Packages::Buy.grant(purchase, charged_cents: 0, now: t("2026-11-20 10:00"))
       end
       %i[marcus priya].each(&buy)
       travel_to now

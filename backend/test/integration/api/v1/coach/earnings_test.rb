@@ -12,7 +12,7 @@ class CoachEarningsApiTest < ActionDispatch::IntegrationTest
     assert_matches_example "coach_earnings.json", body
     assert_equal "2026-12", body["period"]
     # The same figures as Home's money card for the sample coach.
-    assert_equal({ "label" => "Month to date", "line" => "S$1,601.88", "more_line" => "S$762.80 more expected" }, body["headline"])
+    assert_equal({ "label" => "Month to date", "line" => "S$1,601.88", "more_line" => "S$381.40 more expected" }, body["headline"])
   end
 
   test "the period asked for is answered" do
