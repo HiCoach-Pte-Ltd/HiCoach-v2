@@ -42,6 +42,15 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
     assert_equal "Every Wednesday", series.repeats_line
   end
 
+  test "students can't book the coach's travel time around it, in a week that is made or not" do
+    make_weekly
+    [ Date.new(2026, 12, 23), Date.new(2027, 3, 10) ].each do |wednesday|
+      hours = Coach::FreeSlots.new(coach, date: wednesday, length_minutes: 60, now: now, travel_minutes: 15).hours_to_book
+      assert_equal [ t("#{wednesday} 07:00"), t("#{wednesday} 07:45") ], hours.first
+      assert_equal t("#{wednesday} 17:00"), hours.second.first, "nothing before 10:00 am is left after the class"
+    end
+  end
+
   test "it holds its time every week from the day it is made, with nobody in it" do
     make_weekly
     assert held?("2026-12-23 09:00", "2026-12-23 10:00"), "a week that is made"

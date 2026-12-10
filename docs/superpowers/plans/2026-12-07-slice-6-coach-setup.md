@@ -115,5 +115,5 @@ Piece B, the app, in three pull requests:
   API's sentences on Rates. Below, the planned rises, each with "Call off" after a confirmation.
 
 Travel time and minimum notice are saved in A1 but only shape what students can book, so they are
-applied with the student booking page in slice 7 (its slots, with travel-shortened slots priced pro
-rata). The coach's own pickers don't use them: a coach can still put lessons back to back.
+applied on the student pages: minimum notice from slice 7, travel time from 11 Dec 2026 (shortened
+slots are priced pro rata). The coach's own pickers don't use them: a coach can still put lessons back to back.

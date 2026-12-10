@@ -14,8 +14,10 @@ module Suggestions
     Suggestion = Data.define(:starts_at, :ends_at, :kind)
 
     # ignore_lesson, ignore_series, ignore_lessons: as Coach::FreeSlots. diary: a Coach::FreeSlots::Diary
-    # covering the dates, to share one with the caller (it then sets what takes nothing).
-    def initialize(coach_profile, starts_at:, ends_at:, dates:, now:, ignore_lesson: nil, ignore_series: nil, ignore_lessons: [], diary: nil)
+    # covering the dates, to share one with the caller (it then sets what takes nothing). travel_minutes: as
+    # Coach::FreeSlots.
+    def initialize(coach_profile, starts_at:, ends_at:, dates:, now:, ignore_lesson: nil, ignore_series: nil, ignore_lessons: [], diary: nil,
+                   travel_minutes: 0)
       @coach = coach_profile
       @starts_at = starts_at.in_time_zone
       @ends_at = ends_at.in_time_zone
@@ -25,6 +27,7 @@ module Suggestions
       @ignore_series = ignore_series
       @ignore_lessons = ignore_lessons
       @diary = diary
+      @travel_minutes = travel_minutes
       @wanted_date = @starts_at.to_date
     end
 
@@ -42,7 +45,7 @@ module Suggestions
 
     def free_slots(date)
       Coach::FreeSlots.new(@coach, date: date, length_minutes: (length / 60).round, now: @now,
-                                   ignore_lesson: @ignore_lesson, diary: @diary)
+                                   ignore_lesson: @ignore_lesson, diary: @diary, travel_minutes: @travel_minutes)
     end
 
     def same_day

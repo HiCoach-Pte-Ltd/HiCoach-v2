@@ -262,7 +262,7 @@ p.web-label { margin: 0; }
 .web-slot input { accent-color: var(--emerald-700); }
 /* A time that clashes with the student's own Google Calendar: still bookable, marked quietly. */
 .web-slot-busy { border-style: dashed; background: var(--paper-2); }
-.web-slot-busy-note { font-size: 12px; color: var(--grey); }
+.web-slot-busy-note, .web-slot-length { font-size: 12px; color: var(--grey); }
 
 /* Moving a weekly lesson: the three choices, the date a period ends on, and what a time leaves out. */
 .web-choice .web-hint { margin: var(--space-1) 0 0; }

@@ -68,7 +68,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
                  body["settings"].values_at("cancellation_window_hours", "cancellation_night_before", "travel_minutes", "tags", "weather_step_minutes")
     assert_equal "Students can cancel free until 8 pm the night before a lesson. Lessons already booked keep the window they were booked with.",
                  body.dig("lines", "cancellation")
-    assert_equal "Students can't book the 15 minutes after a lesson, so you have time to travel.", body.dig("lines", "travel")
+    assert_equal "Students can't book the 15 minutes before or after a lesson, so you have time to travel.", body.dig("lines", "travel")
 
     patch_settings(:new_coach, cancellation_window_hours: 6, reschedule_times_limit: 0, minimum_notice_hours: 3)
     assert_response :ok

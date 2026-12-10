@@ -219,6 +219,15 @@ Example with 15 minutes of travel time:
 
 Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 
+How it works in v2 (built 11 Dec 2026; Joshua approved the shortest time and the pro rata price, the rest is Recommended):
+
+- The gap is kept both before and after every booked lesson, group class and weekly time, as in the example. A busy time in the coach's Google Calendar has no gap around it.
+- The booking page marks a shortened time with its length ("2:15 pm, 45 min") and says why once: "Times marked in minutes are shorter, because Daniel travels between lessons. You pay only for the minutes."
+- The shortest time offered is 30 minutes. Less than that between two gaps isn't offered.
+- If a shown time has become shorter by the time the student asks for it, nothing is booked and the student is asked to pick another.
+- A student who moves a lesson, or picks another time for a skipped week, keeps the lesson's length and sees only times that leave the gap. The lesson being moved leaves no gap of its own.
+- The coach's own choices (moving a lesson, lesson links, accepting a request) ignore the gap: a coach may put lessons back to back.
+
 ### Distance surcharges (Decided)
 
 - The coach sets extra charges by distance, for example +$30 at 5 km and +$40 at 10 km (Decided). Each coach sets their own tiers. A tier applies from its distance up to the next tier: in that example nothing under 5 km, $30 from 5 km up to 10 km, and $40 from 10 km (Decided, 5 Dec 2026).
@@ -1299,7 +1308,7 @@ Details of the booking page (Recommended: Claude's choices, for Joshua to change
 - While payments are on, a saved card is needed before a request can be sent ("Add a card to book"), and someone with a lesson that is still unpaid can't book until it is paid. Holding the card at booking and taking a booking back are in the next block (piece 3b).
 - One booking opens its own page, which says the coach hasn't confirmed yet; several go to the home, under "Waiting for your coach". The coach finds each on the Requests tab, as before.
 - A weekly request has no lesson until the coach accepts, so on the home it is one line under "Waiting for your coach" ("Wednesdays at 7:00 am, from Wed 16 Dec") that opens the request's own page. The same time can't be asked for twice by the same person while the first request waits.
-- Not yet: travel time between lessons and distance surcharges (not built on the coach's side either), (the student's own Google Calendar came on 10 Dec 2026: see "The student's Google Calendar").
+- Not yet, when this was written: travel time between lessons (came on 11 Dec 2026: see "Smart scheduling with travel time") and distance surcharges (not built on the coach's side either), (the student's own Google Calendar came on 10 Dec 2026: see "The student's Google Calendar").
 
 Holding the card at booking, and taking a booking back (piece 3b, 9 Dec 2026). The rules were already decided: "a lesson booked closer than that is held at booking" (Charging and credits, 4), a hold is released when a request is declined or lapses (Unanswered and short-notice bookings), and a request the student sent can be taken back (piece 2, 9 Dec 2026). The details are Recommended: Claude's choices, for Joshua to change.
 

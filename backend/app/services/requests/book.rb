@@ -1,7 +1,8 @@
 module Requests
   # A student, or a parent, asks for lessons from the coach's booking page (spec, "Booking a
   # lesson" and "Student side, 8 Dec 2026": booking from the coach's booking page). They pick one
-  # or more of the coach's free 1-hour times; times next to each other make one longer lesson. Each
+  # or more of the coach's free 1-hour times (shorter next to a lesson, when the coach has travel
+  # time: Book.open_hours); times next to each other make one longer lesson. Each
   # lesson asked for waits for the coach (waiting_for_coach, created_via student_booking), who
   # accepts or declines each on its own (AcceptBooking, DeclineBooking). With "Repeat every week"
   # each becomes a weekly series request instead (AcceptSeries), which has no lesson until the
@@ -65,14 +66,22 @@ module Requests
       coach_sports(coach_profile).any? && coach_profile.weekly_availabilities.exists?
     end
 
+    # The times a student can ask for on the date, as [starts_at, ends_at]: the coach's free hours,
+    # shortened by the coach's travel time, not sooner than the minimum notice. The page shows these
+    # and a request is checked against them. diary: a Coach::FreeSlots::Diary covering the date.
+    def self.open_hours(coach_profile, date, now:, diary:)
+      Coach::FreeSlots.new(coach_profile, date: date, length_minutes: 60, now: now, diary: diary, travel_minutes: coach_profile.travel_minutes)
+                      .hours_to_book.select { |starts_at, _| starts_at >= earliest(coach_profile, now) }
+    end
+
     # What the form sends as learner_id for a child named on the form (child_name, child_birth_year).
     NEW_CHILD = "new".freeze
 
     # The login's children, by name (Children.of).
     def self.children_of(user) = Children.of(user)
 
-    # times: the 1-hour starts picked (Times; nil for any that couldn't be read). learner_id: one of
-    # the login's children, blank for the person themself, or NEW_CHILD with the child's name and
+    # times: the times picked: a Time for an hour from it, [starts_at, ends_at] for a shorter one, nil
+    # for any that couldn't be read. learner_id: one of the login's children, blank for the person themself, or NEW_CHILD with the child's name and
     # birth year (Children.find_or_add: child_name, child_birth_year). place_ticket: the suggestion
     # picked for the place, with place_charge_cents, the distance charge the page showed for it;
     # location_detail: the optional "Court or meeting point" line.
@@ -156,26 +165,33 @@ module Requests
     end
 
     # [[starts_at, ends_at]] for each lesson asked for: the times, with those next to each other on
-    # the same day joined into one, earliest first. Every one must be free as a whole.
+    # the same day joined into one, earliest first. Every one must be free as a whole, and still as
+    # long as the page showed it.
     def runs!
       refuse("book_times") if @times.empty? || @times.size > MAX_TIMES || @times.any?(&:nil?)
 
-      times = @times.map(&:in_time_zone).uniq.sort
-      runs = times.slice_when { |a, b| b != a + 1.hour || b.to_date != a.to_date }.map { [ _1.first, _1.last + 1.hour ] }
+      times = @times.map { |from, to| [ from.in_time_zone, (to || from + 1.hour).in_time_zone ] }.uniq.sort
+      runs = times.slice_when { |(from, to), (next_from, _)| next_from != to || next_from.to_date != from.to_date }.map { [ _1.first.first, _1.last.last ] }
       refuse("book_too_long") if runs.any? { |from, to| to - from > MAX_HOURS.hours }
-      refuse("slot_not_offered") unless times.all? { offered_hour?(_1) } && runs.all? { |from, to| free?(from, to) }
+      refuse("slot_not_offered") unless times.all? { |from, to| offered?(from, to) } && runs.all? { |from, to| free?(from, to) }
       runs
     end
 
-    # On the hour, from the coach's minimum notice to the last date the page offers.
-    def offered_hour?(time)
-      time.min.zero? && time.sec.zero? && time >= self.class.earliest(@coach, @now) && time.to_date <= self.class.last_date(@now)
+    # Whether the page offers exactly this time now.
+    def offered?(starts_at, ends_at)
+      date = starts_at.to_date
+      return false unless (@now.in_time_zone.to_date..self.class.last_date(@now)).cover?(date)
+
+      @open_hours ||= Hash.new { |hours, on| hours[on] = self.class.open_hours(@coach, on, now: @now, diary: diary) }
+      @open_hours[date].include?([ starts_at, ends_at ])
     end
 
     def free?(starts_at, ends_at)
-      date = starts_at.to_date
+      Coach::FreeSlots.new(@coach, date: starts_at.to_date, length_minutes: 60, now: @now, diary: diary).free?(starts_at, ends_at)
+    end
+
+    def diary
       @diary ||= Coach::FreeSlots::Diary.new(@coach, from: @now.in_time_zone.to_date, to: self.class.last_date(@now))
-      Coach::FreeSlots.new(@coach, date: date, length_minutes: 60, now: @now, diary: @diary).free?(starts_at, ends_at)
     end
 
     # The person themself (their learner is made the first time they book), one of their children,
@@ -192,10 +208,12 @@ module Requests
       return true if Lesson.where(coach_profile: @coach, payer: @user, status: "waiting_for_coach")
                            .where("starts_at < ? AND ends_at > ?", ends_at, starts_at).exists?
 
-      minute = starts_at.hour * 60
+      minute = minute_of_day(starts_at)
       RecurringSeries.where(coach_profile: @coach, payer: @user, status: "waiting_for_coach", weekday: starts_at.to_date.cwday)
                      .any? { _1.start_minute < minute + ((ends_at - starts_at) / 60) && _1.start_minute + _1.duration_minutes > minute }
     end
+
+    def minute_of_day(time) = time.hour * 60 + time.min
 
     def make_lesson(coach_sport, learner, starts_at, ends_at)
       Lesson.create!(coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
@@ -206,7 +224,7 @@ module Requests
 
     def make_series(coach_sport, learner, starts_at, ends_at)
       RecurringSeries.create!(coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
-                              weekday: starts_at.to_date.cwday, start_minute: starts_at.hour * 60,
+                              weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
                               duration_minutes: ((ends_at - starts_at) / 60).round, starts_on: starts_at.to_date,
                               court_booker: @court_booker, student_note_for_coach: @note,
                               status: "waiting_for_coach", rate_cents: coach_sport.hourly_rate_cents, created_at: @now,

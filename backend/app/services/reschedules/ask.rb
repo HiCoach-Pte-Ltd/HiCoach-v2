@@ -4,7 +4,8 @@ module Reschedules
   # Requests tab, and the coach is told (reschedule_requested). The lesson keeps its time until
   # then. The student may offer several times and the coach picks one (decided 7 Dec 2026), up to
   # the coach's limit; a coach who set "no reschedules" takes no requests. A new time follows the
-  # booking rules: one of the coach's free times, not sooner than the coach's minimum notice.
+  # booking rules: one of the coach's free times, leaving the coach's travel time around other lessons,
+  # and not sooner than the coach's minimum notice.
   #
   # For a lesson of a weekly series the student may instead ask to change the series from this
   # lesson (decided 9 Dec 2026: the coach's three choices): scope until (to until_on, then back to
@@ -39,7 +40,7 @@ module Reschedules
     # Whether the student's picker offers this time for moving the lesson.
     def self.offered?(lesson, starts_at, now:)
       coach = lesson.coach_profile
-      starts_at >= earliest(coach, now) && Coach::RescheduleOptions.offered?(coach, lesson, starts_at, now: now)
+      starts_at >= earliest(coach, now) && Coach::RescheduleOptions.offered?(coach, lesson, starts_at, now: now, travel_minutes: coach.travel_minutes)
     end
 
     SERIES_SCOPES = Coach::SeriesChangeOptions::SCOPES
@@ -100,7 +101,8 @@ module Reschedules
       starts_at = @times.first
       taken = Series::TakenWeeks.new(@lesson.recurring_series, from_lesson: @lesson, until_on: @until_on, now: @now)
       offered = starts_at && starts_at >= self.class.earliest(@coach, @now) &&
-                Coach::SeriesChangeOptions.offered?(@coach, @lesson, starts_at, scope: @scope, until_on: @until_on, now: @now, taken_weeks: taken)
+                Coach::SeriesChangeOptions.offered?(@coach, @lesson, starts_at, scope: @scope, until_on: @until_on, now: @now, taken_weeks: taken,
+                                                                                         travel_minutes: @coach.travel_minutes)
       refuse("slot_not_offered", Copy.refusal("slot_not_offered")) unless offered
 
       dates = taken.for_offset(Coach::SeriesChangeOptions.offset_minutes(@lesson, starts_at))
