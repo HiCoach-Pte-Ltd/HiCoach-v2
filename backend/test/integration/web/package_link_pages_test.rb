@@ -128,9 +128,9 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
 
       purchase = purchases.sole
       earning = CoachEarning.where(package_purchase: purchase).sole
-      assert_equal [ "package_upfront", 92_153, nil, t("2026-12-12 08:45") ],
+      assert_equal [ "package_upfront", 91_512, nil, t("2026-12-12 08:45") ],
                    [ earning.source, earning.amount_cents, earning.lesson_id, earning.earned_at ]
-      assert_equal [ "upfront", 92_153 ], [ purchase.payout, purchase.paid_out_cents ]
+      assert_equal [ "upfront", 91_512 ], [ purchase.payout, purchase.paid_out_cents ]
       assert purchase.settled?
     end
   end

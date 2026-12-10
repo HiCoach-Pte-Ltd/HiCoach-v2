@@ -5,7 +5,7 @@ require "test_helper"
 # wallet.
 class PaymentsChargebackTest < ActiveSupport::TestCase
   # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now". Daniel's wallet then has
-  # S$1,409.72 available; the lesson below adds S$76.28, so S$1,486.00.
+  # S$1,409.72 available; the lesson below adds S$76.12, so S$1,485.84.
   def now = t("2026-12-12 08:45")
   def sarah = users(:sarah_koh)
   def daniel = coach_profiles(:daniel)
@@ -34,14 +34,14 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
   test "the bank only asking for information is recorded, and the wallet doesn't change" do
     with_payments do |fake|
       payment = charged_payment
-      assert_equal 148_600, available
+      assert_equal 148_584, available
 
       recorded = dispute(fake, payment, "RFI", "REQUIRES_RESPONSE")
       assert_equal [ payment, "RFI", "REQUIRES_RESPONSE", 8000, "FRAUDULENT", t("2026-12-20 10:00"), now ],
                    [ recorded.card_payment, recorded.stage, recorded.status, recorded.amount_cents, recorded.reason,
                      recorded.respond_by, recorded.opened_at ]
       assert_not recorded.money_taken?
-      assert_equal 148_600, available
+      assert_equal 148_584, available
       assert_empty recorded.coach_earnings
       assert_empty told("lesson_charge_disputed")
     end
@@ -54,7 +54,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       assert recorded.money_taken?
       entry = recorded.coach_earnings.sole
       assert_equal [ -8000, "chargeback", payment.lesson, now ], [ entry.amount_cents, entry.source, entry.lesson, entry.earned_at ]
-      assert_equal 140_600, available
+      assert_equal 140_584, available
 
       note = told("lesson_charge_disputed").sole
       assert_equal payment.lesson, note.lesson
@@ -82,14 +82,14 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       assert_not recorded.money_taken?
       assert_equal [ -8000, 8000 ], recorded.coach_earnings.order(:earned_at).pluck(:amount_cents)
       assert_equal "chargeback_returned", recorded.coach_earnings.order(:earned_at).last.source
-      assert_equal 148_600, available(at: now + 1.hour)
+      assert_equal 148_584, available(at: now + 1.hour)
       assert_equal 8000, told("lesson_dispute_returned").sole.data["amount_cents"]
       assert_equal "Disputed payment returned, Sarah Koh", wallet(at: now + 1.hour)[:earnings].first[:title]
 
       dispute(fake, payment, "PRE_ARBITRATION", "PENDING_CLOSURE", at: now + 2.hours)
-      assert_equal 140_600, available(at: now + 2.hours)
+      assert_equal 140_584, available(at: now + 2.hours)
       dispute(fake, payment, "PRE_ARBITRATION", "LOST", at: now + 3.hours)
-      assert_equal 140_600, available(at: now + 3.hours)
+      assert_equal 140_584, available(at: now + 3.hours)
       assert_equal 3, recorded.coach_earnings.count
       assert_equal 2, told("lesson_charge_disputed").count
     end
@@ -99,11 +99,11 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     with_payments do |fake|
       payment = charged_payment
       dispute(fake, payment, "PRE_CHARGEBACK", "REQUIRES_RESPONSE")
-      assert_equal 148_600, available
+      assert_equal 148_584, available
       dispute(fake, payment, "PRE_CHARGEBACK", "ACCEPTED")
-      assert_equal 140_600, available
+      assert_equal 140_584, available
       dispute(fake, payment, "PRE_CHARGEBACK", "REVERSED")
-      assert_equal 148_600, available
+      assert_equal 148_584, available
     end
   end
 
@@ -111,10 +111,10 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     with_payments do |fake|
       payment = charged_payment
       assert_equal 3000, dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE", amount_cents: 3000).amount_cents
-      assert_equal 145_600, available
+      assert_equal 145_584, available
       # More than the charge, or not in Singapore dollars: the whole charge.
       assert_equal 8000, dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE", amount_cents: 9500).amount_cents
-      assert_equal 140_600, available
+      assert_equal 140_584, available
       assert_equal 8000, dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE", amount_cents: 5900, currency: "USD").amount_cents
     end
   end
@@ -133,15 +133,15 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     with_payments do |fake|
       payment = charged_payment
       asked = Coach::Withdraw.new(daniel, now: now).call
-      assert_equal [ 148_600, 0 ], [ asked.amount_cents, available ]
+      assert_equal [ 148_584, 0 ], [ asked.amount_cents, available ]
 
       dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
       asked.reload
-      assert_equal [ 140_600, 8000 ], [ asked.amount_cents, asked.reduced_cents ]
+      assert_equal [ 140_584, 8000 ], [ asked.amount_cents, asked.reduced_cents ]
       assert_equal 0, available
       shown = wallet
       assert_equal "To be paid on Sun 13 Dec, less S$80 for a disputed payment", shown[:withdrawals].first[:line]
-      assert_equal 140_600, shown.dig(:on_the_way, :amount_cents)
+      assert_equal 140_584, shown.dig(:on_the_way, :amount_cents)
       assert_nil shown[:owed_line]
     end
   end
@@ -152,7 +152,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       asked = Coach::Withdraw.new(daniel, now: now).call
       asked.update!(status: "failed")
       dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
-      assert_equal [ 140_600, 8000, 0 ], [ asked.reload.amount_cents, asked.reduced_cents, available ]
+      assert_equal [ 140_584, 8000, 0 ], [ asked.reload.amount_cents, asked.reduced_cents, available ]
       assert_equal "Couldn't be paid: check your bank account, and HiCoach will send it again, less S$80 for a disputed payment",
                    wallet[:withdrawals].first[:line]
     end
@@ -164,7 +164,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       asked = Coach::Withdraw.new(daniel, now: now).call
       asked.update!(status: "sending")
       dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
-      assert_equal [ 148_600, 0, -8000 ], [ asked.reload.amount_cents, asked.reduced_cents, available ]
+      assert_equal [ 148_584, 0, -8000 ], [ asked.reload.amount_cents, asked.reduced_cents, available ]
     end
   end
 

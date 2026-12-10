@@ -1,7 +1,7 @@
 <% sgt = ->(text) { ActiveSupport::TimeZone["Asia/Singapore"].parse(text).utc } %>
 <%
-  # Money in Daniel's wallet, after HiCoach's fee (an S$80 lesson pays the coach 7628, a 90-minute S$120 one
-  # 11492), one row for every lesson charged before Sat 12 Dec 2026 8:45 am: 652056 earned, 503456 withdrawn
+  # Money in Daniel's wallet: stored amounts, not worked out by Fees, so they stay as they are when the
+  # fee changes (7628 for an S$80 lesson and 11492 for a 90-minute S$120 one), one row for every lesson charged before Sat 12 Dec 2026 8:45 am: 652056 earned, 503456 withdrawn
   # = 148600. By month: October 22884, November 468984 (the best), December 160188.
   lesson = 7628
 %>

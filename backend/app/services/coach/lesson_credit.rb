@@ -12,7 +12,7 @@ module Coach
   #
   # With 2 hours or less left after the lesson, and no other package credit waiting, the card adds
   # "A good time to offer Marcus the next package" and who to send it to. A "Paid per lesson"
-  # package also says what the lesson puts in the wallet, "S$96.50 to your wallet"; a "Paid upfront"
+  # package also says what the lesson puts in the wallet, "S$95.85 to your wallet"; a "Paid upfront"
   # one says "Paid upfront". The lesson that finishes a package says "Finishing this package unlocks
   # Paid upfront" to a coach who can't offer that yet. Credit that came from no package (given back
   # for weather, or waived) says "Paid with 1 h of credit".

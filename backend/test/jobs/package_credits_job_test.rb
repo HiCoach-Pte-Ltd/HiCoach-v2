@@ -15,7 +15,7 @@ class PackageCreditsJobTest < ActiveJob::TestCase
 
     travel_to(t("2026-12-30 00:05")) { PackageCreditsJob.perform_now }
     earning = CoachEarning.where(package_purchase: purchase).sole
-    assert_equal [ "package_credit_expired", 92_153, t("2026-12-30 00:05") ], [ earning.source, earning.amount_cents, earning.earned_at ]
+    assert_equal [ "package_credit_expired", 91_512, t("2026-12-30 00:05") ], [ earning.source, earning.amount_cents, earning.earned_at ]
   end
 
   test "runs every hour in development and production" do

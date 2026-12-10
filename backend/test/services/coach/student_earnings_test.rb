@@ -35,7 +35,7 @@ class Coach::StudentEarningsTest < ActiveSupport::TestCase
                                        hours: 10, price_cents: 95_500, expiry_weeks: 52, payout: "upfront")
     before = earnings.fetch(learners(:chloe).id, 0)
     Packages::Buy.grant(purchase, charged_cents: 95_500, now: now - 1.hour)
-    assert_equal before + 92_153, earnings[learners(:chloe).id]
+    assert_equal before + 91_512, earnings[learners(:chloe).id]
   end
 
   test "a chargeback takes its amount off" do

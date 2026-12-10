@@ -187,9 +187,9 @@ module Copy
     REFUSALS.fetch(code)
   end
 
-  # A package's price is at least the minimum charge and at most S$1,000 for each of its hours (package_price).
-  def self.package_price(max_cents)
-    "Set a price from #{money(Fees::MINIMUM_CHARGE_CENTS)} to #{money(max_cents)}."
+  # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
+  def self.package_price(min_cents, max_cents)
+    "Set a price from #{money(min_cents)} to #{money(max_cents)}."
   end
 
   # "10 hours of tennis".
@@ -350,7 +350,7 @@ module Copy
   end
 
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
-  # A lesson card's money line: only what the coach earns, "You earn S$76.28" (Joshua, 9 Dec 2026).
+  # A lesson card's money line: only what the coach earns, "You earn S$76.12" (Joshua, 9 Dec 2026).
   # What the student's card pays is on the lesson's own page.
   def self.card_money_line(receives_cents)
     "You earn #{money(receives_cents)}"

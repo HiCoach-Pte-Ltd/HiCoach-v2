@@ -33,6 +33,7 @@ module Coach
     def preview(params)
       package = params[:id].present? ? changed(find(params[:id]), params) : built(params)
       shown(package).slice(:title, :price_line, :terms_line, :receive_line)
+                    .merge(PriceAdvice.package(package.price_cents, package.hours))
     end
 
     # {sport_id, hours, price_cents, expiry_weeks, payout}. The sport can be left out by a coach who
@@ -104,8 +105,8 @@ module Coach
 
     def read_price(value, hours)
       cents = whole(value)
-      max = Package.max_price_cents(hours)
-      raise ::Requests::Refused.new("package_price", Copy.package_price(max)) unless cents && (Fees::MINIMUM_CHARGE_CENTS..max).cover?(cents)
+      min, max = Package.min_price_cents(hours), Package.max_price_cents(hours)
+      raise ::Requests::Refused.new("package_price", Copy.package_price(min, max)) unless cents && (min..max).cover?(cents)
 
       cents
     end
@@ -168,11 +169,12 @@ module Coach
       "Credit lasts #{package.expiry_weeks} weeks · #{package.upfront? ? 'Paid upfront' : 'Paid per lesson'}"
     end
 
-    # What reaches the coach's wallet: the price minus the fee, taken once. Paid per lesson, each
-    # hour's value is rounded down to the cent and the cents left over go on the last hour.
+    # What reaches the coach's wallet: the price minus the package fee, taken once. Paid per lesson,
+    # each hour's value is rounded down to the cent and the cents left over go on the last hour.
     def receive_line(package)
-      receives = Fees.coach_receives_cents(package.price_cents)
-      start = "You receive #{Copy.money(receives)} after the #{Copy.money(Fees.fee_cents(package.price_cents))} fee"
+      fee = Fees.package_fee_cents(package.price_cents, package.hours)
+      receives = package.price_cents - fee
+      start = "You receive #{Copy.money(receives)} after the #{Copy.money(fee)} fee (#{Fees::PACKAGE_RULE})"
       return "#{start}, when a student buys it." if package.upfront?
 
       an_hour, left_over = receives.divmod(package.hours)
