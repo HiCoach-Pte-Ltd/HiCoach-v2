@@ -220,7 +220,7 @@ privacy = prose('HiCoach privacy policy', f'''        <p>This policy explains ho
           <li>Bookings: lessons, locations, notes, reviews, reports and messages.</li>
           <li>Payments: payment records and the reference to your saved card. Card numbers are held by our payment provider, Airwallex, not by HiCoach.</li>
           <li>Calendar: if you connect Google Calendar, the busy times and lesson events needed to keep your calendar in sync (see Google Calendar, below).</li>
-          <li>Visits to a coach’s booking page: when the page was opened, and a random number kept in your browser for a year so that repeat visits count as one person. Coaches see how many people visited, never who.</li>
+          <li>Visits to a coach’s booking page: when the page was opened. So that we can count how many different people visited, your browser keeps a made-up number for a year, like a cloakroom ticket. It tells us that the same visitor came back, not who they are: it does not contain your name or contact details, and it is not linked to your account. Coaches see only how many people visited.</li>
         </ul>
         <h2>Google Calendar</h2>
         <p>Connecting Google Calendar is optional. If you connect it:</p>
