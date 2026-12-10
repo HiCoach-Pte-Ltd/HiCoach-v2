@@ -8,11 +8,22 @@ module Coach
 
     attr_reader :key, :from, :to
 
+    # The period asked for, from the coach's first earning or lesson.
+    def self.for(coach_profile, key, taught:, now:)
+      first_earned_on = coach_profile.coach_earnings.minimum(:earned_at)&.in_time_zone&.to_date
+      new(key, first_on: [ first_earned_on, taught.first_on ].compact.min, today: now.to_date)
+    end
+
     def initialize(key, first_on:, today:)
       @today = today
       @first_month = [ first_on || today, today ].min.beginning_of_month
       @key = offered?(key) ? key : month_key(this_month)
       @from, @to = dates
+    end
+
+    # What Earnings and Stats both start with.
+    def header
+      { period: key, title: title, earlier: link(earlier), later: link(later), choices: choices.map { link(_1) } }
     end
 
     # The times the period covers.
@@ -65,6 +76,7 @@ module Coach
 
     private
 
+    def link(key_and_title) = key_and_title && { key: key_and_title.first, label: key_and_title.last }
     def this_month = @today.beginning_of_month
     def month_key(date) = date.strftime("%Y-%m")
 

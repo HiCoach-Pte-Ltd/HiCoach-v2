@@ -48,6 +48,7 @@ Rails.application.routes.draw do
         resource :wallet, only: :show, format: false
         resource :earnings_trend, only: :show, format: false
         resource :earnings, only: :show, controller: "earnings", format: false
+        resource :stats, only: :show, controller: "stats", format: false
         resources :withdrawals, only: :create, format: false
         resource :bank_account, only: %i[show update], format: false
         # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.

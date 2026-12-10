@@ -137,30 +137,34 @@ Map<String, dynamic> nothingYet() {
   return json;
 }
 
-TestApp earningsApp({Map<String, dynamic>? page, bool Function()? fail}) =>
-    TestApp(
-      token: 'tok',
-      now: saturdayMorning,
-      reply: (o) => switch ((o.method, o.path)) {
-        (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
-        (_, '/api/v1/coach/wallet') => jsonReply(
-          200,
-          readExample('coach_wallet'),
-        ),
-        (_, '/api/v1/coach/home') => jsonReply(200, home()),
-        ('GET', '/api/v1/coach/requests') => jsonReply(200, {
-          'requests': <Object?>[],
-        }),
-        (_, _path) =>
-          fail?.call() ?? false
-              ? errorReply(500, 'server_error')
-              : jsonReply(
-                  200,
-                  page ?? earnings(o.queryParameters['period'] as String?),
-                ),
-        _ => errorReply(404, 'not_found'),
-      },
-    );
+TestApp earningsApp({
+  Map<String, dynamic>? page,
+  Map<String, dynamic>? stats,
+  bool Function()? fail,
+}) => TestApp(
+  token: 'tok',
+  now: saturdayMorning,
+  reply: (o) => switch ((o.method, o.path)) {
+    (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+    (_, '/api/v1/coach/wallet') => jsonReply(200, readExample('coach_wallet')),
+    (_, '/api/v1/coach/stats') => jsonReply(
+      200,
+      stats ?? readExample('coach_stats'),
+    ),
+    (_, '/api/v1/coach/home') => jsonReply(200, home()),
+    ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+      'requests': <Object?>[],
+    }),
+    (_, _path) =>
+      fail?.call() ?? false
+          ? errorReply(500, 'server_error')
+          : jsonReply(
+              200,
+              page ?? earnings(o.queryParameters['period'] as String?),
+            ),
+    _ => errorReply(404, 'not_found'),
+  },
+);
 
 Future<void> open(WidgetTester t, TestApp app) async {
   await app.pump(t);
@@ -180,8 +184,8 @@ void main() {
     final p = EarningsPage.fromJson(
       readExample('coach_earnings')! as Map<String, dynamic>,
     );
-    expect(p.title, 'December 2026');
-    expect(p.earlier!.key, '2026-11');
+    expect(p.head.title, 'December 2026');
+    expect(p.head.earlier!.key, '2026-11');
     expect(p.figures.first.value, '64%');
     expect(p.lost.months.last.byReason, {'coach': 7628});
     expect(p.everyoneElse!.name, 'Everyone else');

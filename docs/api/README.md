@@ -399,6 +399,19 @@ Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph 
 - `top_students`: `earnings` (`rows` of up to 5 with `cents`, `line` and `percent`, and `everyone_else` or `null`), `cancelled` (`rows` with `line` "3 of 8, 1 late" and `percent`, and `note`), `packages` (`rows` with `line` "38 days" and `days`, the quickest first, and `lines` for packages still going).
 - `next_month`: `title` ("January looks like S$1,944"), `rows` of `{"label", "cents", "line"}` (students' holidays are below 0) and `note`; `null` when the period is over or nothing is planned.
 
+### GET /api/v1/coach/stats
+
+"Stats" in the Wallet tab (`docs/requirements.md`, "Earnings dashboard"), worked out by `Coach::StatsPage`. Query: `period`, as for `GET /api/v1/coach/earnings`. The shape, with made-up figures: [`examples/coach_stats.json`](examples/coach_stats.json).
+
+`200`:
+
+- `period`, `title`, `earlier`, `later`, `choices`: as for `GET /api/v1/coach/earnings`.
+- `hours`: how the open hours were used, up to now (`Coach::OpenHours`). `title`; `line` ("64% taken", the same share Earnings shows; `null` when no hour was open); `parts`, `[{"key", "label", "line": "18 h", "percent"}]` for `lessons`, `travel` and `free`, whose percentages add up to 100 (empty when no hour was open); `note` ("Your average month is 58%", or why there are no figures, or `null`).
+- `rest`: the same `title` and `parts` from now to the end of this month; `null` for any other period and when no open hour is left.
+- `busy_hours`: the week in steps of 2 hours (`Coach::BusyHours`). `note`; `summary` ("Fullest on Saturday mornings, emptiest on Tuesday afternoons.", `null` when nothing stands out); `rows`, each with a `label` ("8 am") and 7 `cells`, Monday first: `{"level": 0 to 4, "line"}`, or `null` where the coach is closed. `null` before any open hour has passed.
+- `lessons`: `rows` of `{"label", "line"}` (answer time, requests not answered in time, cancelled by students, cancelled by the coach, stopped by weather; the first two only when there is something to say) and `note` or `null`.
+- `contacts`: the students to get in touch with now, whatever the period (`Coach::StudentsToContact`), the most urgent first: `name`, `line`, `action` (`message`: open the chat with `payer_id`; `send_package`: send `learner_id` and `payer_id` a package), `learner_id` (can be `null` for `message`) and `payer_id`.
+
 ### GET /api/v1/coach/schedule
 
 The coach's Day and Week schedule. Needs the `coach` role (`403`; `404 not_found` without a coach profile).

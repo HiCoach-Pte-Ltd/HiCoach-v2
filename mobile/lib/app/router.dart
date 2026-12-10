@@ -24,6 +24,7 @@ import '../features/holiday/holidays_screen.dart';
 import '../features/student_holiday/student_holiday_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/insights/earnings_screen.dart';
+import '../features/insights/stats_screen.dart';
 import '../features/lesson/lesson_screen.dart';
 import '../features/lesson/reschedule_screen.dart';
 import '../features/lesson/series_scope_sheet.dart';
@@ -129,6 +130,9 @@ abstract final class Routes {
 
   /// Wallet, open on Earnings at the top students.
   static const earningsStudents = '/wallet?show=students';
+
+  /// Wallet, open on Stats.
+  static const stats = '/wallet?show=stats';
 
   /// Set a holiday: pick the dates, review, done. Open each with `push`; "Back
   /// to schedule" leaves all three.
@@ -484,8 +488,11 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.wallet,
         builder: (_, state) => switch (state.uri.queryParameters['show']) {
-          'earnings' => const EarningsScreen(),
+          'earnings' => EarningsScreen(
+            period: state.uri.queryParameters['period'],
+          ),
           'students' => const EarningsScreen(showStudents: true),
+          'stats' => StatsScreen(period: state.uri.queryParameters['period']),
           _ => const WalletScreen(),
         },
       ),

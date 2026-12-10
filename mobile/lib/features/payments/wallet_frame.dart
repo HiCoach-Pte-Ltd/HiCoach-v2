@@ -15,7 +15,8 @@ import '../../core/widgets/tab_bar.dart';
 /// the order of its switch, and where each one is.
 enum WalletPart {
   balance('Balance', Routes.wallet),
-  earnings('Earnings', Routes.earnings);
+  earnings('Earnings', Routes.earnings),
+  stats('Stats', Routes.stats);
 
   const WalletPart(this.label, this.route);
 
@@ -33,6 +34,7 @@ class WalletFrame extends ConsumerWidget {
     required this.joined,
     required this.child,
     this.period,
+    this.periodKey,
   });
 
   final WalletPart part;
@@ -43,6 +45,10 @@ class WalletFrame extends ConsumerWidget {
 
   /// The period shown, under the switch, or beside it on a computer.
   final Widget? period;
+
+  /// The period picked, which Earnings and Stats keep between them; null is
+  /// this month.
+  final String? periodKey;
   final Widget child;
 
   /// The widest the tab is laid out on a computer.
@@ -64,7 +70,14 @@ class WalletFrame extends ConsumerWidget {
       onDark: !wide,
       segments: [for (final p in WalletPart.values) HcSegment(p.label)],
       selectedIndex: part.index,
-      onChanged: (i) => context.go(WalletPart.values[i].route),
+      onChanged: (i) {
+        final to = WalletPart.values[i];
+        context.go(
+          to == WalletPart.balance || periodKey == null
+              ? to.route
+              : '${to.route}&period=$periodKey',
+        );
+      },
     );
     return Scaffold(
       backgroundColor: c.paper2,
@@ -94,7 +107,7 @@ class WalletFrame extends ConsumerWidget {
                               runSpacing: HiCoachShape.space12,
                               children: [
                                 title,
-                                SizedBox(width: 280, child: parts),
+                                SizedBox(width: 300, child: parts),
                               ],
                             ),
                             if (period != null)
