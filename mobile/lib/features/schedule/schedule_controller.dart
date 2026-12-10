@@ -67,6 +67,8 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       CoachRequestKind.series => 'series',
       CoachRequestKind.reschedule => 'reschedule_requests',
       CoachRequestKind.report => null,
+      // Answered in words, on its lesson (DisagreementSection).
+      CoachRequestKind.disagreement => null,
     };
     if (folder == null) return _answerReport(request, agree: accept);
     final verb = accept ? 'accept' : 'decline';
@@ -154,7 +156,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       switch (request.kind) {
         CoachRequestKind.booking => 'Lesson confirmed.',
         CoachRequestKind.reschedule => 'Lesson moved.',
-        CoachRequestKind.report => 'Answered.',
+        CoachRequestKind.report || CoachRequestKind.disagreement => 'Answered.',
         CoachRequestKind.series =>
           '${SgFormat.everyWeekday(series?.weekday ?? SgFormat.toSingapore(request.lesson.startsAt).weekday)} confirmed.',
       },

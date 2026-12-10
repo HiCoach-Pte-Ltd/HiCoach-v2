@@ -595,6 +595,62 @@ class LessonEdit {
       LessonEdit(allLater: jsonStrings(j, 'scopes').contains('all_later'));
 }
 
+/// A disagreement about the lesson, every sentence ready-made by the backend
+/// (docs/requirements.md, "Weather reports, coach no-show and contests").
+class DisagreementInfo {
+  const DisagreementInfo({
+    required this.title,
+    required this.line,
+    required this.messages,
+  });
+
+  final String title;
+
+  /// Where it stands: "Lisa disagrees about this lesson. Send your side, then
+  /// HiCoach decides."
+  final String line;
+
+  /// Who wrote what ("Lisa wrote", "HiCoach wrote"), oldest first.
+  final List<({String label, String text})> messages;
+
+  factory DisagreementInfo.fromJson(Map<String, dynamic> json) =>
+      DisagreementInfo(
+        title: jsonString(json, 'title'),
+        line: jsonString(json, 'line'),
+        messages: jsonList(
+          json,
+          'messages',
+          (m) => (label: jsonString(m, 'label'), text: jsonString(m, 'text')),
+        ),
+      );
+}
+
+/// What the form to disagree, or to answer the student, says.
+class DisagreeForm {
+  const DisagreeForm({
+    required this.label,
+    required this.title,
+    required this.lines,
+    required this.field,
+    required this.maxLength,
+  });
+
+  /// The button that opens it: "Disagree", or "Send your side".
+  final String label;
+  final String title;
+  final List<String> lines;
+  final String field;
+  final int maxLength;
+
+  factory DisagreeForm.fromJson(Map<String, dynamic> json) => DisagreeForm(
+    label: jsonString(json, 'label'),
+    title: jsonString(json, 'title'),
+    lines: jsonStrings(json, 'lines'),
+    field: jsonString(json, 'field'),
+    maxLength: jsonInt(json, 'max_length'),
+  );
+}
+
 class LessonDetails {
   const LessonDetails({
     required this.card,
@@ -611,6 +667,8 @@ class LessonDetails {
     required this.cancellation,
     required this.weather,
     this.studentReport,
+    this.disagreement,
+    this.disagree,
     this.refund,
     required this.cancel,
     required this.link,
@@ -646,6 +704,14 @@ class LessonDetails {
   /// A student's report the coach hasn't answered (only one waits at a time);
   /// null otherwise.
   final StudentReportInfo? studentReport;
+
+  /// What each side wrote when one disagrees about the lesson; null when
+  /// nobody does.
+  final DisagreementInfo? disagreement;
+
+  /// The form to disagree in, or to answer the student in; null while the
+  /// coach can't send anything.
+  final DisagreeForm? disagree;
 
   /// A lesson that was taught: what the coach can give back, or gave back.
   final RefundInfo? refund;
@@ -693,6 +759,12 @@ class LessonDetails {
     // Newer than the rest: a backend from before it sends none.
     final lostHold = json.containsKey('lost_hold')
         ? jsonOptMap(json, 'lost_hold')
+        : null;
+    final disagreement = json.containsKey('disagreement')
+        ? jsonOptMap(json, 'disagreement')
+        : null;
+    final disagree = json.containsKey('disagree')
+        ? jsonOptMap(json, 'disagree')
         : null;
     // Newer than the rest: a backend from before it sends none.
     final refund = json.containsKey('refund')
@@ -743,6 +815,10 @@ class LessonDetails {
               studentWeather,
             )
           : null,
+      disagreement: disagreement == null
+          ? null
+          : DisagreementInfo.fromJson(disagreement),
+      disagree: disagree == null ? null : DisagreeForm.fromJson(disagree),
       refund: refund == null ? null : RefundInfo.fromJson(refund),
       cancel: cancel == null ? null : CancelInfo.fromJson(cancel),
       link: link == null ? null : LessonLinkInfo.fromJson(link),

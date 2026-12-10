@@ -3,7 +3,8 @@ module Coach
   # Money): what the coach has earned after HiCoach's fee and not yet withdrawn, in two amounts.
   #
   # - Pending: money from a lesson (a lesson charge, a charged cancellation, a package credit used)
-  #   until 48 hours after that lesson's end time, the contest window.
+  #   until 48 hours after that lesson's end time, the contest window; and, while the student or the
+  #   coach disagrees about the lesson, until HiCoach decides (Disagreement; Joshua, 11 Dec 2026).
   # - Available: everything else, less what has been withdrawn. Upfront package money has no lesson
   #   and is available at once. A withdrawal takes all of it.
   # - A chargeback (spec, "Chargebacks") is an earning below zero that counts at once, and so does
@@ -28,13 +29,18 @@ module Coach
       Payments.on? && !coach.bank_accounts.current.exists?
     end
 
+    # An earning whose lesson is disagreed about and not decided.
+    DISAGREED = "EXISTS (SELECT 1 FROM disagreements d WHERE d.lesson_id = lessons.id AND d.decided_at IS NULL)".freeze
+
     def self.available_earnings(coach, now)
       coach.coach_earnings.left_joins(:lesson)
-           .where("lessons.id IS NULL OR lessons.ends_at <= ? OR coach_earnings.card_dispute_id IS NOT NULL", now - CONTEST_HOURS.hours)
+           .where("lessons.id IS NULL OR coach_earnings.card_dispute_id IS NOT NULL OR (lessons.ends_at <= ? AND NOT #{DISAGREED})",
+                  now - CONTEST_HOURS.hours)
     end
 
     def self.pending_earnings(coach, now)
-      coach.coach_earnings.joins(:lesson).where(card_dispute_id: nil).where("lessons.ends_at > ?", now - CONTEST_HOURS.hours)
+      coach.coach_earnings.joins(:lesson).where(card_dispute_id: nil)
+           .where("lessons.ends_at > ? OR #{DISAGREED}", now - CONTEST_HOURS.hours)
     end
 
     # Below zero after a chargeback the wallet couldn't cover; then nothing can be withdrawn.
@@ -55,11 +61,13 @@ module Coach
 
     def call
       available = self.class.available_cents(@coach, @now)
-      pending = self.class.pending_earnings(@coach, @now).includes(:lesson).to_a
+      pending = self.class.pending_earnings(@coach, @now).includes(lesson: :disagreement).to_a
+      disagreed, dated = pending.partition { disagreed?(_1) }
       {
         available_cents: available,
         pending_cents: pending.sum(&:amount_cents),
-        pending: pending_lines(pending),
+        pending: pending_lines(dated),
+        disagreed_line: disagreed_line(disagreed),
         withdraw: withdraw(available),
         on_the_way: on_the_way,
         owed_line: owed_line(available),
@@ -71,6 +79,20 @@ module Coach
     end
 
     private
+
+    # Pending until HiCoach decides, so with no day to name.
+    def disagreed?(earning)
+      disagreement = earning.lesson&.disagreement
+      earning.card_dispute_id.nil? && !disagreement.nil? && !disagreement.decided?
+    end
+
+    # "S$76.12 waits until HiCoach decides about a lesson."; nil when nothing does.
+    def disagreed_line(earnings)
+      return if earnings.empty?
+
+      lessons = earnings.map(&:lesson_id).uniq.size
+      "#{Copy.money(earnings.sum(&:amount_cents))} waits until HiCoach decides about #{lessons == 1 ? 'a lesson' : "#{lessons} lessons"}."
+    end
 
     def available_on(earning)
       (earning.lesson.ends_at + CONTEST_HOURS.hours).in_time_zone.to_date
@@ -148,13 +170,16 @@ module Coach
       ", less #{Copy.money(withdrawal.reduced_cents)} for a disputed payment" if withdrawal.reduced_cents.positive?
     end
 
-    # The latest earnings, newest first; available_on is set while one is still pending.
+    # The latest earnings, newest first; available_on is set while one is still pending, and
+    # waiting_line instead while one waits for HiCoach's decision.
     def earnings
       limit = @now - CONTEST_HOURS.hours
-      @coach.coach_earnings.includes(lesson: :learner, package_purchase: :payer).order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
-        pending = earning.lesson && earning.card_dispute_id.nil? && earning.lesson.ends_at > limit
+      @coach.coach_earnings.includes(lesson: %i[learner disagreement], package_purchase: :payer).order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
+        waits = disagreed?(earning)
+        pending = !waits && earning.lesson && earning.card_dispute_id.nil? && earning.lesson.ends_at > limit
         { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
-          earned_at: earning.earned_at.in_time_zone.iso8601, available_on: (available_on(earning).iso8601 if pending) }
+          earned_at: earning.earned_at.in_time_zone.iso8601, available_on: (available_on(earning).iso8601 if pending),
+          waiting_line: ("waits for HiCoach's decision" if waits) }
       end
     end
 

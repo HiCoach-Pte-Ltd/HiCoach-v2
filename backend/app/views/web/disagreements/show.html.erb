@@ -1,0 +1,25 @@
+<% content_for :title, "#{@page.form_title} · HiCoach" %>
+
+<p class="web-back"><a href="<%= lesson_path %>">Back to the lesson</a></p>
+<section class="web-card">
+  <h1 class="web-title"><%= @page.form_title %></h1>
+  <% if @page.answering? %>
+    <% @page.messages.each do |message| %>
+      <p class="web-said-by"><%= message.label %></p>
+      <p class="web-said"><%= message.text %></p>
+    <% end %>
+  <% end %>
+  <% @page.form_lines.each do |line| %>
+    <p class="web-intro"><%= line %></p>
+  <% end %>
+  <% if @error %>
+    <p class="web-error web-notice-error" role="alert"><%= @error %></p>
+  <% end %>
+  <%= form_with url: "#{lesson_path}/disagree", method: :post, class: "web-form" do %>
+    <label class="web-field">
+      <span class="web-label"><%= Disagreements::Page::FIELD %></span>
+      <textarea name="text" rows="5" maxlength="<%= Disagreement::MAX_LENGTH %>" required><%= @text %></textarea>
+    </label>
+    <button type="submit" class="web-button">Send</button>
+  <% end %>
+</section>

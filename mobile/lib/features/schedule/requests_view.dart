@@ -15,6 +15,7 @@ import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/package_progress.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
+import '../lesson/disagreement.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart';
 import 'schedule_controller.dart';
@@ -155,6 +156,7 @@ class _RequestCard extends StatelessWidget {
     CoachRequestKind.series => 'Series request',
     CoachRequestKind.reschedule => 'Reschedule request',
     CoachRequestKind.report => request.report!.kind.title,
+    CoachRequestKind.disagreement => 'Disagreement',
   };
 
   /// "Priya Lim also asked for this time. If you accept James, we'll inform
@@ -177,8 +179,12 @@ class _RequestCard extends StatelessWidget {
     final note = request.studentNote;
     final series = request.series;
     final report = request.report;
-    // A student's report is about the booked time, whatever else waits on it.
-    final reschedule = report == null ? lesson.reschedule : null;
+    final disagreement = request.disagreement;
+    // A student's report or disagreement is about the booked time, whatever
+    // else waits on it.
+    final reschedule = report == null && disagreement == null
+        ? lesson.reschedule
+        : null;
     // A series request has no lesson yet (its card carries the series id), so
     // only a booking or a reschedule request opens a lesson.
     return HcPressable(
@@ -265,6 +271,10 @@ class _RequestCard extends StatelessWidget {
                   text: report.answerByLine,
                 ),
               ],
+              if (disagreement != null) ...[
+                _Line(icon: disagreementIcon, text: disagreement.line),
+                _Words(text: disagreement.text),
+              ],
               if (lesson.money case final money?)
                 _Line(
                   icon: Symbols.account_balance_wallet_rounded,
@@ -325,30 +335,9 @@ class _RequestCard extends StatelessWidget {
                 ),
               ],
               if (note != null && note.isNotEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: HiCoachShape.space12,
-                    vertical: HiCoachShape.space8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.paper2,
-                    borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      Text(
-                        "${_firstName(lesson.learnerName)}'s note",
-                        style: HiCoachText.caption.copyWith(color: c.grey),
-                      ),
-                      Text(
-                        note,
-                        style: HiCoachText.label.copyWith(color: c.ink),
-                      ),
-                    ],
-                  ),
+                _Words(
+                  label: "${_firstName(lesson.learnerName)}'s note",
+                  text: note,
                 ),
               if (request.alsoRequestedBy.isNotEmpty)
                 Text(
@@ -356,39 +345,82 @@ class _RequestCard extends StatelessWidget {
                   style: HiCoachText.caption.copyWith(color: c.grey),
                 ),
               const SizedBox(height: HiCoachShape.space4),
-              Row(
-                spacing: HiCoachShape.space8,
-                children: [
-                  Expanded(
-                    flex: 10,
-                    child: _AnswerButton(
-                      label: report?.kind.declineLabel ?? 'Decline',
-                      accept: false,
-                      sending: sending,
-                      onPressed: () => onAnswer(false),
-                    ),
+              if (disagreement != null)
+                // The words are written on the lesson, with its details.
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => context.push(Routes.lesson(lesson.id)),
+                    child: const Text('Open the lesson'),
                   ),
-                  Expanded(
-                    flex: 16,
-                    child: _AnswerButton(
-                      sending: sending,
-                      // A request offering several times waits for a pick.
-                      onPressed: request.times != null && picked == null
-                          ? null
-                          : () => onAnswer(true),
-                      label: report != null
-                          ? report.kind.agreeLabel
-                          : series == null
-                          ? 'Accept'
-                          : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
-                      accept: true,
+                )
+              else
+                Row(
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    Expanded(
+                      flex: 10,
+                      child: _AnswerButton(
+                        label: report?.kind.declineLabel ?? 'Decline',
+                        accept: false,
+                        sending: sending,
+                        onPressed: () => onAnswer(false),
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                    Expanded(
+                      flex: 16,
+                      child: _AnswerButton(
+                        sending: sending,
+                        // A request offering several times waits for a pick.
+                        onPressed: request.times != null && picked == null
+                            ? null
+                            : () => onAnswer(true),
+                        label: report != null
+                            ? report.kind.agreeLabel
+                            : series == null
+                            ? 'Accept'
+                            : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
+                        accept: true,
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What the student wrote, in a quiet box.
+class _Words extends StatelessWidget {
+  const _Words({this.label, required this.text});
+
+  final String? label;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space12,
+        vertical: HiCoachShape.space8,
+      ),
+      decoration: BoxDecoration(
+        color: c.paper2,
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [
+          if (label != null)
+            Text(label!, style: HiCoachText.caption.copyWith(color: c.grey)),
+          Text(text, style: HiCoachText.label.copyWith(color: c.ink)),
+        ],
       ),
     );
   }

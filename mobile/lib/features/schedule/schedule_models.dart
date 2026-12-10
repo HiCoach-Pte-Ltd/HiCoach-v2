@@ -92,7 +92,11 @@ enum CoachRequestKind {
   /// A student's report to answer (weather, or the coach not showing up), or a
   /// lost card hold. The API lists these on their own, as `weather_reports`,
   /// `no_show_reports` and `lost_holds`.
-  report('report');
+  report('report'),
+
+  /// A student who disagrees about a lesson, waiting for the coach's side. The
+  /// API lists these on their own, as `disagreements`.
+  disagreement('disagreement');
 
   const CoachRequestKind(this.wire);
   final String wire;
@@ -119,6 +123,7 @@ class CoachRequest {
     this.times,
     this.makeUpLine,
     this.report,
+    this.disagreement,
   });
 
   /// What the request is answered by: the lesson id (booking), the series id
@@ -144,6 +149,29 @@ class CoachRequest {
 
   /// For a student's report: what was reported and what agreeing does.
   final StudentReportInfo? report;
+
+  /// For a disagreement: what it is, and what the student wrote.
+  final ({String line, String text})? disagreement;
+
+  /// Whether the alarm asks for it. HiCoach decides a disagreement in its own
+  /// time, so one only waits in the lists.
+  bool get alarms => kind != CoachRequestKind.disagreement;
+
+  /// One entry of `disagreements`.
+  factory CoachRequest.disagreementFromJson(Map<String, dynamic> json) =>
+      CoachRequest(
+        id: _string(json, 'id'),
+        kind: CoachRequestKind.disagreement,
+        lesson: LessonCard.fromJson(jsonMap(json, 'lesson')),
+        learnerPhotoUrl: _optString(json, 'learner_photo_url'),
+        studentNote: null,
+        series: null,
+        alsoRequestedBy: const [],
+        disagreement: (
+          line: _string(json, 'line'),
+          text: _string(json, 'text'),
+        ),
+      );
 
   /// One entry of `weather_reports`, `no_show_reports` or `lost_holds`.
   factory CoachRequest.reportFromJson(
@@ -201,6 +229,7 @@ class CoachRequest {
   }
 
   /// Students' reports first: they are about a lesson on now or about to start.
+  /// Disagreements last: they are about a lesson that is over.
   static List<CoachRequest> listFromJson(Map<String, dynamic> json) => [
     // Newer than the rest: a backend from before them sends none.
     for (final (key, kind) in const [
@@ -211,6 +240,8 @@ class CoachRequest {
       if (json.containsKey(key))
         ..._list(json, key, (j) => CoachRequest.reportFromJson(kind, j)),
     ..._list(json, 'requests', CoachRequest.fromJson),
+    if (json.containsKey('disagreements'))
+      ..._list(json, 'disagreements', CoachRequest.disagreementFromJson),
   ];
 }
 

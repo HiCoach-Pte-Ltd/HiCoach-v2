@@ -1350,7 +1350,7 @@ Joshua's answers of 8 Dec 2026, before slice 7 (student and parent core) was pla
 - Booking from the coach's booking page (Decided): a "Repeat every week" switch sends a series request, which the coach accepts once as in the coach journeys; picking two slots next to each other makes one 2-hour lesson.
 - A child (Decided): a parent adds a child with the child's name and birth year. The birth year lets a coach see the child's age, for example for a kids' class.
 - A second parent (Decided): on a child, "Add another parent" makes a link the first parent sends, for example on WhatsApp. The other parent opens it, signs in with Google or Apple, and is linked to the child. The link works once and stops working after 7 days.
-- Contesting (Decided): for the 48 hours of the contest window a lesson shows a "Disagree" button; the student types why. It goes in the dispute log, the coach is told, and HiCoach staff decide. Until the admin panel (slice 13) exists, a contest is only recorded.
+- Contesting (Decided): for the 48 hours of the contest window a lesson shows a "Disagree" button; the student types why. It goes in the dispute log, the coach is told, and HiCoach staff decide. Staff decide on the admin panel's Disagreements page (piece 6d, 11 Dec 2026).
 
 Details of the first piece, the home (Recommended: Claude's choices, for Joshua to change):
 
@@ -1522,6 +1522,10 @@ Weather reports, coach no-show and contests (Joshua's answers of 10 Dec 2026, be
 - Coach no-show (Decided): Lisa can tap "My coach didn't show up" from 10 minutes into the lesson (10:10) until it ends. Daniel can answer until the end of that day (midnight). If he hasn't answered by then, it is settled in Lisa's favour: the lesson is cancelled as a coach no-show and she isn't charged. This replaces "if the coach does not confirm, the student can contest it" (see Coach no-show). The end of the day replaces the lesson's end, decided earlier the same day, because a report made at 10:59 left Daniel 1 minute.
 - Taking a no-show report back (Decided): while Daniel hasn't answered, Lisa can tap "Daniel is here now", for example when he arrives at 10:12. Her report is gone and the lesson is charged as normal at its end.
 - The coach's Disagree (Decided): Daniel also gets a Disagree button on a lesson in the coach app for 48 hours after it ends, for example when Lisa's report was accepted because he didn't answer. It goes in the same dispute log as the students'.
+- The coach's pay while HiCoach decides (Decided, 11 Dec 2026): it waits. If Lisa disagrees about a lesson that paid Daniel S$76.12, that stays pending in his wallet, with a line saying why, until HiCoach decides.
+- When HiCoach decides for the student (Decided, 11 Dec 2026): the S$80 goes back to Lisa's card and the coach's earning comes off his wallet. If a package credit paid, the credit goes back instead.
+- When HiCoach decides for the coach (Decided, 11 Dec 2026), for example Lisa wasn't charged because Daniel didn't answer by midnight but he was there: Lisa is told that HiCoach decided this, her card is charged S$80 and Daniel gets his pay. If the card is declined it becomes an unpaid lesson like any other.
+- Who sees what is written (Decided, 11 Dec 2026): the other side reads it and can reply once, and HiCoach decides with both sides. The form says the other side will see it.
 
 Details of weather reports, no-shows and contests (Recommended: Claude's choices, for Joshua to change):
 
@@ -1537,6 +1541,11 @@ Details of weather reports, no-shows and contests (Recommended: Claude's choices
 - The coach answers "I was there" or "Agree", in the same places as a weather report, in a card of the same kind. Neither answer stands out on the lesson's screen, because agreeing costs the coach the lesson's pay. If the coach was there, the lesson is charged in full and the student can use Disagree.
 - A no-show and weather don't mix: a no-show can't be reported while a weather report waits or once weather stopped the lesson (the weather rules give the credit), but it can after the coach said no to the weather. While a no-show waits, no one reports weather, and the coach can't give credit back for the lesson.
 - Who is told of a no-show: the coach when it is reported or taken back; the student, or both parents of a child, when the coach answers; everyone, the coach too, when the day ends with no answer.
+- Disagreeing (piece 6d, built 11 Dec 2026). Either side can disagree about a lesson that went ahead, from its end until 48 hours after it, unless a report on it still waits for the coach's answer. About a cancelled lesson they can disagree straight away, until 48 hours after the time it would have ended: the student about a charged cancellation the coach made (at the student's request, for weather or for the student's holiday), the coach about a cancellation for a coach no-show.
+- One disagreement per lesson, with one message from each side, up to 1,000 characters. It can't be changed or taken back. If both write at about the same time, the second is the reply. The reply has no deadline, but ends when HiCoach decides. HiCoach's decision is final for the lesson.
+- Nobody is emailed. Lisa sees a disagreement that waits for her side under "Waiting for you" on her home, and on the lesson's page. Daniel sees one on Requests and Home, last in the list and counted in the number, with "Open the lesson"; he writes his side on the lesson. It is not in the alarm-style pop-up, because the lesson is over and nothing runs out.
+- Only staff who approve payouts can decide, because a decision lets a coach's pay go. They type the reason, and both sides read it. They can decide before the other side has replied.
+- Built so far: the one decision "Leave it as it is", after which the coach's pay follows the normal 48 hours. The decisions that move money (back to the card or the credit, or charging the card after all) are the next piece.
 
 ## Data migration
 

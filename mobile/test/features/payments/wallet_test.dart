@@ -126,10 +126,11 @@ void main() {
   });
 
   test('a wallet with a field missing or of the wrong kind is refused', () {
-    // All but owed_line, which a backend from before it doesn't send.
+    // All but owed_line and disagreed_line, which a backend from before them
+    // doesn't send.
     for (final key in _example(
       'coach_wallet',
-    ).keys.where((key) => key != 'owed_line')) {
+    ).keys.where((key) => !{'owed_line', 'disagreed_line'}.contains(key))) {
       final json = _example('coach_wallet')..remove(key);
       expect(() => Wallet.fromJson(json), throwsFormatException, reason: key);
     }
@@ -310,10 +311,33 @@ void main() {
     expect(find.byKey(const ValueKey('wallet-withdraw')), findsNothing);
   });
 
+  testPhone('pay for a lesson disagreed about says it waits for HiCoach', (
+    t,
+  ) async {
+    const line = r'S$76.12 waits until HiCoach decides about a lesson.';
+    final json = _example('coach_wallet')
+      ..['pending'] = <Object?>[]
+      ..['disagreed_line'] = line;
+    (json['earnings'] as List).first
+      ..['available_on'] = null
+      ..['waiting_line'] = "waits for HiCoach's decision";
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
+    );
+    expect(find.text(line), findsOneWidget);
+    expect(
+      find.text("Sat 12 Dec · waits for HiCoach's decision"),
+      findsOneWidget,
+    );
+  });
+
   testPhone('a wallet from a backend without the owed line still shows', (
     t,
   ) async {
-    final json = _example('coach_wallet')..remove('owed_line');
+    final json = _example('coach_wallet')
+      ..remove('owed_line')
+      ..remove('disagreed_line');
     await openWallet(
       t,
       walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),

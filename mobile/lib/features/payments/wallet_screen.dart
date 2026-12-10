@@ -180,7 +180,7 @@ class _WalletBody extends StatelessWidget {
                         title: earning.title,
                         sub: _earningLine(earning),
                         amount: _money(earning.amountCents),
-                        waiting: earning.availableOn != null,
+                        waiting: earning.pending,
                       ),
                   ],
                 ),
@@ -192,9 +192,11 @@ class _WalletBody extends StatelessWidget {
     );
   }
 
-  /// "Sun 6 Dec", or "Sat 12 Dec · available from Mon 14 Dec" while pending.
+  /// "Sun 6 Dec", or "Sat 12 Dec · available from Mon 14 Dec" while pending,
+  /// or "Sat 12 Dec · waits for HiCoach's decision".
   static String _earningLine(WalletEarning earning) {
     final earned = SgFormat.day(SgFormat.toSingapore(earning.earnedAt));
+    if (earning.waitingLine case final line?) return '$earned · $line';
     final from = earning.availableOn;
     return from == null
         ? earned
@@ -332,11 +334,14 @@ class _BalanceState extends ConsumerState<_Balance> {
               ],
             ),
           ),
-          if (w.pending.isNotEmpty) ...[
+          if (w.pending.isNotEmpty || w.disagreedLine != null) ...[
             const SizedBox(height: HiCoachShape.space12),
-            for (final day in w.pending)
+            for (final line in [
+              for (final day in w.pending) day.line,
+              ?w.disagreedLine,
+            ])
               Text(
-                day.line,
+                line,
                 style: HiCoachText.caption.copyWith(color: c.greyOnDark),
               ),
           ],

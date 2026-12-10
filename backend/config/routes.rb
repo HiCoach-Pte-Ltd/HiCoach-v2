@@ -118,6 +118,8 @@ Rails.application.routes.draw do
             post :agree
             post :decline
           end
+          # Disagreeing about a lesson, or answering the student who did (spec, 11 Dec 2026).
+          resource :disagreement, only: :create, format: false
           # A lesson whose card hold was lost close to it: the coach teaches it or calls it off (11 Dec 2026).
           resource :lost_hold, only: [], format: false do
             post :agree
@@ -225,6 +227,10 @@ Rails.application.routes.draw do
         end
       end
       resources :disputes, only: :index
+      # The dispute log: lessons a student or coach disagrees about.
+      resources :disagreements, only: :index do
+        post :decide, on: :member
+      end
     end
   end
 
@@ -302,6 +308,8 @@ Rails.application.routes.draw do
     get "home/lessons/:id/no-show", to: "no_shows#show", as: :student_no_show_page
     post "home/lessons/:id/no-show", to: "no_shows#create"
     post "home/lessons/:id/no-show/take_back", to: "no_shows#take_back"
+    get "home/lessons/:id/disagree", to: "disagreements#show", as: :student_disagree_page
+    post "home/lessons/:id/disagree", to: "disagreements#create"
     # Another time for a skipped week (spec, "Picking another time for a skipped week", 9 Dec 2026).
     get "home/weeks/:id", to: "skipped_weeks#show", as: :skipped_week_page
     post "home/weeks/:id", to: "skipped_weeks#create"
