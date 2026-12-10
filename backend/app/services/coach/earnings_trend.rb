@@ -8,8 +8,10 @@ module Coach
     MONTHS = 12
     LOCAL_EARNED_AT = "earned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore'".freeze
 
-    def initialize(coach_profile, period: nil, now: Time.current)
+    # months: the first days of the months to show instead of a period (the "Earnings" screen).
+    def initialize(coach_profile, period: nil, months: nil, now: Time.current)
       @coach = coach_profile
+      @months = months
       @now = now.in_time_zone
       @period = periods.any? { _1[:key] == period } ? period : DEFAULT
     end
@@ -47,7 +49,7 @@ module Coach
     end
 
     def unit
-      @period == "3m" ? "week" : "month"
+      @months.nil? && @period == "3m" ? "week" : "month"
     end
 
     def today
@@ -66,7 +68,12 @@ module Coach
     end
 
     def starts_shown
-      starts = case @period
+      earliest = unit == "week" ? first_day.beginning_of_week(:monday) : first_day.beginning_of_month
+      (@months || starts_of_period).select { _1 >= earliest }
+    end
+
+    def starts_of_period
+      case @period
       when "3m"
         this_week = today.beginning_of_week(:monday)
         (WEEKS - 1).downto(0).map { this_week - _1.weeks }
@@ -77,8 +84,6 @@ module Coach
       else
         months_from(Date.new(@period.to_i, 1, 1)).first(12)
       end
-      earliest = unit == "week" ? first_day.beginning_of_week(:monday) : first_day.beginning_of_month
-      starts.select { _1 >= earliest }
     end
 
     def months_from(start)
@@ -133,11 +138,11 @@ module Coach
     end
 
     # "S$4,820", and "-S$80" when a chargeback took a period below zero.
-    def money(cents)
-      cents.negative? ? "-#{Copy.money(-cents)}" : Copy.money(cents)
-    end
+    def money(cents) = Copy.signed_money(cents)
 
     def period_words
+      return "in these months" if @months
+
       case @period
       when "3m" then "in the last 3 months"
       when "12m" then "in the last 12 months"

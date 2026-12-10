@@ -384,6 +384,21 @@ Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph 
 - `total_cents` and `total_line` ("S$4,820 in the last 12 months", "S$300 in total", "S$500 in 2026"; `null` with no points).
 - `average_cents` and `average_line` ("S$402 a month on average"): the average of the weeks or months shown that are over, to the whole dollar; `null` when none is over yet.
 
+### GET /api/v1/coach/earnings
+
+"Earnings" in the Wallet tab (`docs/requirements.md`, "Earnings dashboard"), worked out by `Coach::MoneyPage`. Query: `period`, a month (`2026-12`), `3m`, `12m`, a calendar year (`2026`) or `all`; anything else, or a month or year before the coach's first or after this one, gives this month. Every amount is after HiCoach's fee, Singapore time. The shape, with made-up figures: [`examples/coach_earnings.json`](examples/coach_earnings.json).
+
+`200`:
+
+- `period`, `title` ("December 2026", "Last 3 months", "2026", "All time"). `earlier` and `later`: the month or year on either side, `{"key", "label"}`, or `null` (always for `3m`, `12m` and `all`). `choices`: what the picker offers, in order.
+- `headline`: `label` ("Month to date", "Earned in November 2026"), `line` (the amount) and `more_line` ("S$1,312.40 more expected", as Home counts it; `null` when nothing is booked or the period is over).
+- `figures`: `[{"value": "64%", "label": "of open hours taken"}, ...]`, then hours taught and lessons given. The first is left out for a coach with no open hours in the period.
+- `trend`: as `GET /api/v1/coach/earnings_trend` answers, always by month: the period's months, or for a month or `3m` the 12 months that end with it.
+- `average`: `{"columns": ["Last 3", "Last 12"], "rows": [{"label": "Earned", "values": ["S$1,667", "S$1,377"]}, ...]}` over months that are over, whatever the period; `null` before one is.
+- `lost`: `title`; `months`, the same months as the trend (from the coach's first month), each with its total `cents` and `by_reason` (`weather`, `student`, `holiday`, `coach`, `card`, `waived`, in cents, only those with something lost); `reasons`, `[{"key", "label", "line"}]`, with the period's amount for each; `lessons`, the period's lost lessons, the latest first (`lesson_id` is `null` for a week left out before its lesson was made).
+- `top_students`: `earnings` (`rows` of up to 5 with `cents`, `line` and `percent`, and `everyone_else` or `null`), `cancelled` (`rows` with `line` "3 of 8, 1 late" and `percent`, and `note`), `packages` (`rows` with `line` "38 days" and `days`, the quickest first, and `lines` for packages still going).
+- `next_month`: `title` ("January looks like S$1,944"), `rows` of `{"label", "cents", "line"}` (students' holidays are below 0) and `note`; `null` when the period is over or nothing is planned.
+
 ### GET /api/v1/coach/schedule
 
 The coach's Day and Week schedule. Needs the `coach` role (`403`; `404 not_found` without a coach profile).

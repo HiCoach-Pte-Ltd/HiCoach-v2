@@ -60,23 +60,9 @@ module Coach
       @coach.coach_earnings.where(earned_at: month_start...(month_start + 1.month)).sum(:amount_cents)
     end
 
-    # Confirmed lessons later this month, not charged yet (a lesson is charged at its end time),
-    # each at what the coach would receive: the card's part after the fee, its distance charge
-    # included, and the credit it holds at what that credit will put in the wallet (a "Paid per
-    # lesson" package's share; nothing for credit that was paid upfront or given back).
-    # Group classes add what the students who have joined would pay.
+    # What the lessons and classes still to come this month would pay (ExpectedEarnings).
     def booked_cents
-      booked_lesson_cents + booked_class_cents
-    end
-
-    def booked_lesson_cents
-      lessons = Lesson.where(coach_profile: @coach, status: "confirmed", starts_at: month_start...(month_start + 1.month))
-                      .where("ends_at > ?", @now).includes(:payer).to_a
-      credit = LessonCredit.for(lessons, now: @now)
-      lessons.sum do |lesson|
-        card_cents = Lessons::Payment.new(lesson, now: @now).card_cents
-        (card_cents.positive? ? Fees.coach_receives_cents(card_cents) : 0) + credit.dig(lesson.id, :wallet_cents).to_i
-      end
+      ExpectedEarnings.new(@coach, now: @now).cents(month_start...(month_start + 1.month))
     end
 
     # The highest total of any earlier calendar month (Singapore); null when none has earnings.
@@ -84,23 +70,6 @@ module Coach
       @coach.coach_earnings.where(earned_at: ...month_start)
             .group(Arel.sql("date_trunc('month', earned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore')"))
             .sum(:amount_cents).values.max
-    end
-
-    # Group classes later this month that would run as they stand: each student in one pays the
-    # rate for the number who have joined, so a class counts that many payments, each after the fee.
-    # A class with fewer students than it needs counts nothing: it is cancelled the night before
-    # unless more join.
-    def booked_class_cents
-      classes = @coach.group_classes.with_students.where(starts_at: month_start...(month_start + 1.month))
-                      .where("ends_at > ?", @now).to_a
-      joined = GroupClasses::Card.joined_counts(classes)
-      classes.sum do |group_class|
-        students = joined[group_class.id]
-        next 0 if students < group_class.min_students
-
-        price = Lesson.price_cents_for(group_class.rate_card.for(students), group_class.duration_minutes)
-        Fees.coach_receives_cents(price) * students
-      end
     end
 
     def month_start

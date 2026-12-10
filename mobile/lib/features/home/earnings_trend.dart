@@ -214,7 +214,7 @@ class _EarningsTrendCardState extends ConsumerState<EarningsTrendCard> {
   }
 }
 
-class _TrendBody extends StatefulWidget {
+class _TrendBody extends StatelessWidget {
   const _TrendBody({
     super.key,
     required this.trend,
@@ -228,27 +228,15 @@ class _TrendBody extends StatefulWidget {
   final bool loading;
   final ValueChanged<String> onPick;
 
-  @override
-  State<_TrendBody> createState() => _TrendBodyState();
-}
-
-class _TrendBodyState extends State<_TrendBody> {
-  /// The point touched or hovered; null shows the latest.
-  int? _picked;
-
   static const _segments = ['3m', '12m', 'year', 'all'];
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final t = widget.trend;
+    final t = trend;
     final years = t.years;
     final isYear = _isYear(t.period);
     final selected = _segments.indexOf(isYear ? 'year' : t.period);
-    final points = t.points;
-    final shownPoint = points.isEmpty
-        ? null
-        : points[_picked ?? points.length - 1];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -268,19 +256,19 @@ class _TrendBodyState extends State<_TrendBody> {
           onChanged: (i) {
             final key = _segments[i];
             if (key != 'year') {
-              widget.onPick(key);
+              onPick(key);
             } else if (!isYear) {
-              widget.onPick(years.first);
+              onPick(years.first);
             }
           },
         ),
         if (isYear) ...[
           const SizedBox(height: HiCoachShape.space8),
-          _YearStepper(year: t.period, years: years, onPick: widget.onPick),
+          _YearStepper(year: t.period, years: years, onPick: onPick),
         ],
         const SizedBox(height: HiCoachShape.space16),
         AnimatedOpacity(
-          opacity: widget.loading ? 0.5 : 1,
+          opacity: loading ? 0.5 : 1,
           duration: const Duration(milliseconds: 150),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,47 +278,75 @@ class _TrendBodyState extends State<_TrendBody> {
                   t.totalLine!,
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
-              if (t.averageLine != null) ...[
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    ExcludeSemantics(
-                      child: CustomPaint(
-                        size: const Size(16, 2),
-                        painter: _DashPainter(c.grey),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        t.averageLine!,
-                        style: HiCoachText.label.copyWith(color: c.grey),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              if (shownPoint != null) ...[
-                const SizedBox(height: HiCoachShape.space12),
-                Text(
-                  shownPoint.readout,
-                  key: const ValueKey('trend-readout'),
-                  style: HiCoachText.label.copyWith(
-                    color: c.emerald800,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: HiCoachShape.space8),
-                _TrendChart(
-                  points: points,
-                  averageCents: t.averageCents,
-                  picked: _picked,
-                  onPick: (i) => setState(() => _picked = i),
-                ),
-              ],
+              EarningsTrendGraph(trend: t),
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// The average, the amount of the point touched or hovered (the latest until
+/// then) and the line. Also on "Earnings" (features/insights).
+class EarningsTrendGraph extends StatefulWidget {
+  const EarningsTrendGraph({super.key, required this.trend});
+
+  final EarningsTrend trend;
+
+  @override
+  State<EarningsTrendGraph> createState() => _EarningsTrendGraphState();
+}
+
+class _EarningsTrendGraphState extends State<EarningsTrendGraph> {
+  int? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = widget.trend;
+    final points = t.points;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (t.averageLine != null) ...[
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: CustomPaint(
+                  size: const Size(16, 2),
+                  painter: _DashPainter(c.grey),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  t.averageLine!,
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (points.isNotEmpty) ...[
+          const SizedBox(height: HiCoachShape.space12),
+          Text(
+            points[_picked ?? points.length - 1].readout,
+            key: const ValueKey('trend-readout'),
+            style: HiCoachText.label.copyWith(
+              color: c.emerald800,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: HiCoachShape.space8),
+          _TrendChart(
+            points: points,
+            averageCents: t.averageCents,
+            picked: _picked,
+            onPick: (i) => setState(() => _picked = i),
+          ),
+        ],
       ],
     );
   }
@@ -487,7 +503,7 @@ class _ChartLayout {
   final double width;
   final int count;
 
-  static const left = 44.0;
+  static const left = 52.0;
   static const right = 8.0;
   static const top = 8.0;
   static const bottom = 24.0;

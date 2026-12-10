@@ -1,0 +1,190 @@
+{
+  "period": "2026-12",
+  "title": "December 2026",
+  "earlier": {
+    "key": "2026-11",
+    "label": "November 2026"
+  },
+  "later": null,
+  "choices": [
+    {
+      "key": "2026-12",
+      "label": "This month"
+    },
+    {
+      "key": "3m",
+      "label": "Last 3 months"
+    },
+    {
+      "key": "12m",
+      "label": "Last 12 months"
+    },
+    {
+      "key": "2026",
+      "label": "2026"
+    },
+    {
+      "key": "all",
+      "label": "All time"
+    }
+  ],
+  "headline": {
+    "label": "Month to date",
+    "line": "S$1,601.88",
+    "more_line": "S$381.40 more expected"
+  },
+  "figures": [
+    {
+      "value": "64%",
+      "label": "of open hours taken"
+    },
+    {
+      "value": "20",
+      "label": "hours taught"
+    },
+    {
+      "value": "20",
+      "label": "lessons given"
+    }
+  ],
+  "trend": {
+    "period": "12m",
+    "periods": [
+      {
+        "key": "12m",
+        "label": "12 months"
+      }
+    ],
+    "unit": "month",
+    "points": [
+      {
+        "starts_on": "2026-11-01",
+        "label": "Nov",
+        "long_label": "November 2026",
+        "cents": 468984,
+        "so_far": false
+      },
+      {
+        "starts_on": "2026-12-01",
+        "label": "Dec",
+        "long_label": "December 2026",
+        "cents": 160188,
+        "so_far": true
+      }
+    ],
+    "total_cents": 652056,
+    "total_line": "S$6,520.56 in these months",
+    "average_cents": 245900,
+    "average_line": "S$2,459 a month on average"
+  },
+  "average": {
+    "columns": [
+      "All 2"
+    ],
+    "rows": [
+      {
+        "label": "Earned",
+        "values": [
+          "S$2,459"
+        ]
+      },
+      {
+        "label": "Hours taught",
+        "values": [
+          "21.8"
+        ]
+      },
+      {
+        "label": "Lessons",
+        "values": [
+          "22"
+        ]
+      }
+    ]
+  },
+  "lost": {
+    "title": "Lost this month: S$76.28",
+    "months": [
+      {
+        "label": "Nov",
+        "long_label": "November 2026",
+        "cents": 0,
+        "by_reason": {}
+      },
+      {
+        "label": "Dec",
+        "long_label": "December 2026",
+        "cents": 7628,
+        "by_reason": {
+          "coach": 7628
+        }
+      }
+    ],
+    "reasons": [
+      {
+        "key": "coach",
+        "label": "You cancelled or were away",
+        "line": "S$76.28"
+      }
+    ],
+    "lessons": [
+      {
+        "lesson_id": null,
+        "when": "Sat 26 Dec, 11:00 am",
+        "learner_name": "Chloe",
+        "reason": "You cancelled or were away",
+        "line": "S$76.28"
+      }
+    ]
+  },
+  "top_students": {
+    "earnings": {
+      "rows": [
+        {
+          "name": "Priya Lim",
+          "cents": 30512,
+          "line": "S$305.12",
+          "percent": 19
+        }
+      ],
+      "everyone_else": {
+        "cents": 15256,
+        "line": "S$152.56",
+        "percent": 10
+      }
+    },
+    "cancelled": {
+      "rows": [
+        {
+          "name": "Marcus Tan",
+          "line": "1 of 5, 1 late",
+          "percent": 20
+        }
+      ],
+      "note": "Students with 5 booked lessons or more"
+    },
+    "packages": {
+      "rows": [
+        {
+          "name": "Marcus Tan",
+          "line": "38 days",
+          "days": 38
+        }
+      ],
+      "lines": [
+        "Alex: 6 of 10 hours in 5 weeks"
+      ]
+    }
+  },
+  "next_month": {
+    "title": "January looks like S$991.64",
+    "rows": [
+      {
+        "label": "Weekly lessons",
+        "cents": 99164,
+        "line": "S$991.64"
+      }
+    ],
+    "note": null
+  }
+}

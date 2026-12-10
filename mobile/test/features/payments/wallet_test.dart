@@ -162,7 +162,7 @@ void main() {
     expect(find.text('Paid on Sun 6 Dec'), findsOneWidget);
     expect(find.text(r'S$5,034.56'), findsOneWidget);
 
-    expect(find.text('Earnings'), findsOneWidget);
+    expect(find.text('Latest earnings'), findsOneWidget);
     expect(find.text('Cancelled lesson, James Wong'), findsOneWidget);
     expect(find.text('Sat 12 Dec · available from Mon 14 Dec'), findsOneWidget);
     expect(find.text('Lesson with Alex Tan'), findsOneWidget);
@@ -276,7 +276,7 @@ void main() {
     expect(find.text('Available'), findsNothing);
     expect(find.text(r'S$0'), findsNothing);
     expect(find.byKey(const ValueKey('wallet-withdraw')), findsNothing);
-    expect(find.text('Earnings'), findsNothing);
+    expect(find.text('Latest earnings'), findsNothing);
     expect(find.text(_notice), findsOneWidget);
   });
 

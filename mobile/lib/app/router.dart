@@ -23,6 +23,7 @@ import '../features/holiday/holiday_review_screen.dart';
 import '../features/holiday/holidays_screen.dart';
 import '../features/student_holiday/student_holiday_screens.dart';
 import '../features/home/home_screen.dart';
+import '../features/insights/earnings_screen.dart';
 import '../features/lesson/lesson_screen.dart';
 import '../features/lesson/reschedule_screen.dart';
 import '../features/lesson/series_scope_sheet.dart';
@@ -122,6 +123,12 @@ abstract final class Routes {
   /// New lesson, sent into a chat as a card.
   static String chatLesson(String id) => '/messages/chat/$id/lesson';
   static const wallet = '/wallet';
+
+  /// Wallet, open on Earnings.
+  static const earnings = '/wallet?show=earnings';
+
+  /// Wallet, open on Earnings at the top students.
+  static const earningsStudents = '/wallet?show=students';
 
   /// Set a holiday: pick the dates, review, done. Open each with `push`; "Back
   /// to schedule" leaves all three.
@@ -474,7 +481,14 @@ GoRouter buildRouter({
           message: lessonLaterMessage(state.pathParameters['action']!),
         ),
       ),
-      GoRoute(path: Routes.wallet, builder: (_, _) => const WalletScreen()),
+      GoRoute(
+        path: Routes.wallet,
+        builder: (_, state) => switch (state.uri.queryParameters['show']) {
+          'earnings' => const EarningsScreen(),
+          'students' => const EarningsScreen(showStudents: true),
+          _ => const WalletScreen(),
+        },
+      ),
     ],
   );
 }

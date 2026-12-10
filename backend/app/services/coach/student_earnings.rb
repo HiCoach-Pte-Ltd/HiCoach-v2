@@ -17,6 +17,15 @@ module Coach
       totals
     end
 
+    # { purchase id => learner id } for packages: the student it was sent to, or else the first
+    # student its buyer booked for; a package with neither is left out.
+    def learners_of(purchases)
+      # Listed latest first, so the earliest student of each payer is the one kept.
+      first_student = CoachStudent.where(coach_profile_id: @coach.id, payer_id: purchases.map(&:payer_id))
+                                  .order(joined_on: :desc, created_at: :desc, id: :desc).pluck(:payer_id, :learner_id).to_h
+      purchases.to_h { [ _1.id, _1.package_link&.learner_id || first_student[_1.payer_id] ] }.compact
+    end
+
     private
 
     def scope(earned_at)
@@ -28,14 +37,8 @@ module Coach
                                     .group(:package_purchase_id).sum(:amount_cents)
       return {} if by_purchase.empty?
 
-      purchases = PackagePurchase.where(id: by_purchase.keys).includes(:package_link).to_a
-      # Listed latest first, so the earliest student of each payer is the one kept.
-      first_student = CoachStudent.where(coach_profile_id: @coach.id, payer_id: purchases.map(&:payer_id))
-                                  .order(joined_on: :desc, created_at: :desc, id: :desc).pluck(:payer_id, :learner_id).to_h
-      purchases.each_with_object(Hash.new(0)) do |purchase, totals|
-        learner_id = purchase.package_link&.learner_id || first_student[purchase.payer_id]
-        totals[learner_id] += by_purchase[purchase.id] if learner_id
-      end
+      learners_of(PackagePurchase.where(id: by_purchase.keys).includes(:package_link).to_a)
+        .each_with_object(Hash.new(0)) { |(purchase_id, learner_id), totals| totals[learner_id] += by_purchase[purchase_id] }
     end
   end
 end

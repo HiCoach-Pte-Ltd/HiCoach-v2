@@ -753,85 +753,120 @@ class _StudentsCard extends StatelessWidget {
     final lines = students.lines;
     return _Section(
       title: 'Your students',
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(HiCoachShape.space16),
-        decoration: BoxDecoration(
-          color: c.paper,
-          border: Border.all(color: c.line),
-          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (top.isNotEmpty) ...[
-              Row(
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      Symbols.emoji_events_rounded,
-                      size: 18,
-                      color: c.emerald700,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      students.heading,
-                      style: HiCoachText.labelStrong.copyWith(color: c.grey),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HiCoachShape.space4),
-              for (var i = 0; i < top.length; i++) ...[
-                const SizedBox(height: HiCoachShape.space4),
-                _StudentBar(
-                  rank: i + 1,
-                  place: places[i],
-                  joint: places.where((p) => p == places[i]).length > 1,
-                  student: top[i],
-                  share: most > 0 ? top[i].earnedCents / most : 0.0,
-                  note: i == 0 ? _leaderNote(top, places) : null,
-                ),
-              ],
-              if (lines.isNotEmpty) ...[
-                const SizedBox(height: HiCoachShape.space16),
-                Divider(color: c.line, height: 1),
-                const SizedBox(height: HiCoachShape.space12),
-              ],
-            ],
-            for (var i = 0; i < lines.length; i++) ...[
-              if (i > 0) const SizedBox(height: HiCoachShape.space8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 7),
-                    child: Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: c.gold,
-                        shape: BoxShape.circle,
+      child: HcPressable(
+        key: const ValueKey('home-students'),
+        radius: BorderRadius.circular(HiCoachShape.radiusLg),
+        onTap: () => context.go(Routes.earningsStudents),
+        builder: (context, pressed) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(HiCoachShape.space16),
+          decoration: BoxDecoration(
+            color: c.paper,
+            border: Border.all(color: pressed ? c.emerald600 : c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (top.isNotEmpty) ...[
+                Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        Symbols.emoji_events_rounded,
+                        size: 18,
+                        color: c.emerald700,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: HiCoachShape.space8),
-                  Expanded(
-                    child: Text(
-                      lines[i],
-                      style: HiCoachText.label.copyWith(color: c.ink),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        students.heading,
+                        style: HiCoachText.labelStrong.copyWith(color: c.grey),
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: HiCoachShape.space4),
+                for (var i = 0; i < top.length; i++) ...[
+                  const SizedBox(height: HiCoachShape.space4),
+                  _StudentBar(
+                    rank: i + 1,
+                    place: places[i],
+                    joint: places.where((p) => p == places[i]).length > 1,
+                    student: top[i],
+                    share: most > 0 ? top[i].earnedCents / most : 0.0,
+                    note: i == 0 ? _leaderNote(top, places) : null,
                   ),
                 ],
+                if (lines.isNotEmpty) ...[
+                  const SizedBox(height: HiCoachShape.space16),
+                  Divider(color: c.line, height: 1),
+                  const SizedBox(height: HiCoachShape.space12),
+                ],
+              ],
+              for (var i = 0; i < lines.length; i++) ...[
+                if (i > 0) const SizedBox(height: HiCoachShape.space8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: c.gold,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: HiCoachShape.space8),
+                    Expanded(
+                      child: Text(
+                        lines[i],
+                        style: HiCoachText.label.copyWith(color: c.ink),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: HiCoachShape.space16),
+              Semantics(
+                button: true,
+                onTap: () => context.go(Routes.earningsStudents),
+                child: _SeeMore('See all rankings', color: c.emerald700),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// The words at the end of a card that opens "Earnings"; the whole card is
+/// the button.
+class _SeeMore extends StatelessWidget {
+  const _SeeMore(this.text, {required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Flexible(
+        child: Text(
+          text,
+          style: HiCoachText.labelStrong.copyWith(color: color),
+        ),
+      ),
+      ExcludeSemantics(
+        child: Icon(Symbols.chevron_right_rounded, size: 18, color: color),
+      ),
+    ],
+  );
 }
 
 /// The place a student holds: students with the same amount share it, and
@@ -1214,37 +1249,63 @@ class _MoneyBand extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: earned != null
-                    ? _Figure(
-                        label: 'Month to date',
-                        amount: SgFormat.money(earned),
-                        big: true,
-                        caption: summary.bookedCents > 0
-                            ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
-                            : null,
-                      )
-                    : _Figure(label: 'Wallet', amount: wallet, big: true),
+          // With something earned, the month opens "Earnings".
+          if (earned == null)
+            _Figure(label: 'Wallet', amount: wallet, big: true)
+          else
+            Semantics(
+              button: true,
+              child: HcPressable(
+                key: const ValueKey('home-earnings'),
+                onDark: true,
+                radius: BorderRadius.circular(HiCoachShape.radiusSm),
+                onTap: () => context.go(Routes.earnings),
+                builder: (context, pressed) => Opacity(
+                  opacity: pressed ? 0.7 : 1,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _Figure(
+                              label: 'Month to date',
+                              amount: SgFormat.money(earned),
+                              big: true,
+                              caption: summary.bookedCents > 0
+                                  ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: HiCoachShape.space16),
+                          _Figure(
+                            label: 'Wallet',
+                            amount: wallet,
+                            alignEnd: true,
+                          ),
+                        ],
+                      ),
+                      if (showMonth) ...[
+                        const SizedBox(height: HiCoachShape.space16),
+                        _MonthBar(
+                          title: '${summary.monthName} to date',
+                          sub:
+                              '${SgFormat.money(earned)} of your best month, '
+                              '${SgFormat.money(best)}',
+                          progress: earned / best,
+                        ),
+                      ],
+                      const SizedBox(height: HiCoachShape.space12),
+                      _SeeMore(
+                        'See your earnings and insights',
+                        color: c.emerald400,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              if (earned != null) ...[
-                const SizedBox(width: HiCoachShape.space16),
-                _Figure(label: 'Wallet', amount: wallet, alignEnd: true),
-              ],
-            ],
-          ),
-          if (showMonth) ...[
-            const SizedBox(height: HiCoachShape.space16),
-            _MonthBar(
-              title: '${summary.monthName} to date',
-              sub:
-                  '${SgFormat.money(earned)} of your best month, '
-                  '${SgFormat.money(best)}',
-              progress: earned / best,
             ),
-          ],
           const SizedBox(height: HiCoachShape.space16),
           Container(
             padding: const EdgeInsets.only(
