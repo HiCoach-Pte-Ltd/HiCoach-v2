@@ -8,22 +8,30 @@ module Coach
   #   series   a time an active series holds beyond its created lessons (Series::Holds, named)
   #   busy     Google Calendar busy time (while a calendar is connected)
   #   holiday  one of the coach's holidays (whole days)
+  #   travel   too close to a lesson or class to leave the coach's travel time (travel_minutes)
   #   current  the lesson being moved, at its exact current time (ignore_lesson, named); any other
   #            slot ignores it, since that time is free once it moves (a 90-minute lesson can move an
   #            hour earlier or later)
   # ignore_series: a series being changed for a period or for good, whose hold takes nothing (its
   # weeks move too). ignore_lessons: lesson ids that take nothing at all (a series change's lessons
   # that move with it).
-  # A request waiting for the coach takes nothing (spec: it does not block its time). Travel time and
-  # minimum notice are not applied: their settings don't exist yet (defaults 0 and none).
+  # A request waiting for the coach takes nothing (spec: it does not block its time).
+  # travel_minutes: the gap to leave before and after every lesson and class (spec, "Smart scheduling
+  # with travel time"). Where a student picks a time it is the coach's setting; the coach's own
+  # pickers leave it at 0, since a coach may put lessons back to back. Google Calendar busy time has
+  # no gap. Minimum notice is the caller's to apply.
   class FreeSlots
     LESSON_STATUSES = %w[confirmed waiting_for_student].freeze
+    # The shortest time hours_to_book offers (Joshua, 11 Dec 2026).
+    SHORTEST = 30.minutes
 
     # diary: a Diary covering the date, to read many dates with one set of queries.
-    def initialize(coach_profile, date:, length_minutes:, now:, ignore_lesson: nil, ignore_series: nil, ignore_lessons: [], diary: nil)
+    def initialize(coach_profile, date:, length_minutes:, now:, ignore_lesson: nil, ignore_series: nil, ignore_lessons: [], diary: nil,
+                   travel_minutes: 0)
       @coach = coach_profile
       @date = date
       @length = length_minutes
+      @travel = travel_minutes.minutes
       @now = now
       @ignore_lesson = ignore_lesson
       @diary = diary || Diary.new(coach_profile, from: date, to: date, except_series: ignore_series, except_lessons: ignore_lessons)
@@ -48,7 +56,29 @@ module Coach
       state_of(starts_at, ends_at).first == "free"
     end
 
+    # What a student can book: the free slots as [starts_at, ends_at], each shortened where the travel
+    # gap runs into it ("2 pm to 3 pm" after a lesson that ends at 2 pm, with 15 minutes of travel, is
+    # 2:15 pm to 3 pm). One left with less than SHORTEST isn't offered.
+    def hours_to_book
+      slot_times(@diary.hours_on(@date)).filter_map do |starts_at|
+        ends_at = starts_at + @length.minutes
+        next unless [ "free", "travel" ].include?(state_of(starts_at, ends_at).first)
+
+        before, after = commitments_near(starts_at, ends_at).partition { |from, _| from < starts_at }
+        from = [ starts_at, *before.map { |_, ended_at| ended_at + @travel } ].max
+        to = [ ends_at, *after.map { |next_at, _| next_at - @travel } ].min
+        [ from, to ] if to - from >= SHORTEST
+      end
+    end
+
     private
+
+    # The lessons and classes less than the travel time away from the time.
+    def commitments_near(starts_at, ends_at)
+      return [] if @travel.zero?
+
+      @diary.commitments(starts_at - @travel, ends_at + @travel, except_lesson: @ignore_lesson)
+    end
 
     def at(minute) = @date.in_time_zone + minute.minutes
     def iso(time) = LessonCard.iso(time)
@@ -82,6 +112,7 @@ module Coach
       holder = @diary.holder(starts_at, ends_at)
       return [ "series", holder.learner.name ] if holder
       return [ "busy", nil ] if @diary.busy?(starts_at, ends_at)
+      return [ "travel", nil ] if commitments_near(starts_at, ends_at).any?
 
       [ "free", nil ]
     end
@@ -132,14 +163,22 @@ module Coach
         @weekly_holds ||= GroupClasses::WeeklyHolds.checker(@coach)
       end
 
+      # [starts_at, ends_at] of every lesson, group class and weekly hold sharing a minute with the time.
+      def commitments(starts_at, ends_at, except_lesson: nil)
+        lessons = lessons_overlapping(starts_at, ends_at).reject { except_lesson && _1.id == except_lesson.id }
+        classes = @classes.select { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
+        (lessons + classes).map { [ _1.starts_at, _1.ends_at ] } + weekly_holds.times(starts_at, ends_at) + series_holds.times(starts_at, ends_at)
+      end
+
       def busy?(starts_at, ends_at)
         @busy.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
       end
 
       # The active series holding the time, or nil (read once, on first use).
-      def holder(starts_at, ends_at)
-        @holds ||= Series::Holds.checker(@coach, except: @except_series)
-        @holds.holder(starts_at, ends_at)
+      def holder(starts_at, ends_at) = series_holds.holder(starts_at, ends_at)
+
+      def series_holds
+        @series_holds ||= Series::Holds.checker(@coach, except: @except_series)
       end
 
       private

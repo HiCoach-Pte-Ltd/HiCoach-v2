@@ -226,8 +226,9 @@ Rails.application.routes.draw do
     get "calendar/google/return", to: "google_calendars#finish"
     # The page that opens the phone app again, for a coach who started there.
     get "calendar/google/phone", to: "google_calendars#phone"
-    # "Add to calendar" on a lesson: its calendar file (LessonCalendarFile).
-    get "calendar/lesson", to: "lesson_calendar_files#show"
+    # "Add to calendar" on a lesson or a group class: its calendar file (LessonCalendarFile).
+    get "calendar/lesson", to: "lesson_calendar_files#show", kind: "lesson"
+    get "calendar/class", to: "lesson_calendar_files#show", kind: "class"
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
     post "l/:code/place", to: "lesson_links#place"

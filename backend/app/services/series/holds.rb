@@ -38,10 +38,17 @@ module Series
         @series.flat_map { |s, occurrences, _| [ occurrences.settled_on, s.lessons_created_until ] }.compact.max
       end
 
-      def holder(starts_at, ends_at)
-        @series.find do |s, occurrences, weeks_with_lessons|
-          Holds.held_weeks(s, occurrences, starts_at, ends_at).any? { !weeks_with_lessons.include?(_1.usual_starts_at) }
-        end&.first
+      def holder(starts_at, ends_at) = @series.find { weeks_held(_1, starts_at, ends_at).any? }&.first
+
+      # [starts_at, ends_at] of every week held that shares a minute with the time.
+      def times(starts_at, ends_at)
+        @series.flat_map { weeks_held(_1, starts_at, ends_at) }.map { [ _1.starts_at, _1.ends_at ] }
+      end
+
+      private
+
+      def weeks_held((series, occurrences, weeks_with_lessons), starts_at, ends_at)
+        Holds.held_weeks(series, occurrences, starts_at, ends_at).reject { weeks_with_lessons.include?(_1.usual_starts_at) }
       end
     end
 

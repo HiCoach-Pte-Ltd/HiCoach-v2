@@ -40,13 +40,13 @@ module Coach
     end
 
     # Whether the picker offers this time as a free slot for the change.
-    def self.offered?(coach_profile, lesson, starts_at, scope:, until_on:, now:, taken_weeks: nil)
-      new(coach_profile, lesson, scope: scope, until_on: until_on, taken_weeks: taken_weeks, now: now).slot_offered?(starts_at)
+    def self.offered?(coach_profile, lesson, starts_at, scope:, until_on:, now:, taken_weeks: nil, travel_minutes: 0)
+      new(coach_profile, lesson, scope: scope, until_on: until_on, taken_weeks: taken_weeks, now: now, travel_minutes: travel_minutes).slot_offered?(starts_at)
     end
 
     # taken_weeks: the change's Series::TakenWeeks, when the caller has read it already.
-    def initialize(coach_profile, lesson, scope:, until_on: nil, from: nil, taken_weeks: nil, now: Time.current)
-      super(coach_profile, lesson, from: from, scope: scope, now: now)
+    def initialize(coach_profile, lesson, scope:, until_on: nil, from: nil, taken_weeks: nil, now: Time.current, travel_minutes: 0)
+      super(coach_profile, lesson, from: from, scope: scope, now: now, travel_minutes: travel_minutes)
       @until_on = @scope == "until" ? until_on : nil
       @taken_weeks = taken_weeks
     end

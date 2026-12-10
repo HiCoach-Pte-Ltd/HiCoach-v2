@@ -5,10 +5,11 @@ module Student
   # one. Every sentence is written here; the view shows it as given.
   class BookingPage
     Day = Data.define(:label, :slots)
-    # value: what the form sends (ISO 8601). busy: the hour clashes with the signed-in student's own
+    # value: what the form sends (ISO 8601: the start, or "start/end" for a time under an hour). length:
+    # "45 min" for a time the coach's travel time makes shorter than an hour, else nil. busy: the hour clashes with the signed-in student's own
     # Google Calendar; it can still be picked (Joshua, 10 Dec 2026).
-    Slot = Data.define(:label, :value, :busy) do
-      def initialize(label:, value:, busy: false) = super
+    Slot = Data.define(:label, :value, :length, :busy) do
+      def initialize(label:, value:, length: nil, busy: false) = super
     end
     BUSY_WORDS = "Busy for you".freeze
 
@@ -74,15 +75,26 @@ module Student
         today = @now.in_time_zone.to_date
         last = Requests::Book.last_date(@now)
         diary = Coach::FreeSlots::Diary.new(@coach, from: today, to: last)
-        earliest = Requests::Book.earliest(@coach, @now)
         (today..last).filter_map do |date|
-          slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: 60, now: @now, diary: diary).call[:slots]
-          free = slots.select { _1[:state] == "free" }.map { Time.iso8601(_1[:starts_at]) }.select { _1 >= earliest }
-          next if free.empty?
-
-          Day.new(label: Copy.day(date), slots: free.map { Slot.new(label: Copy.time(_1), value: _1.in_time_zone.iso8601, busy: busy_for_me?(_1)) })
+          hours = Requests::Book.open_hours(@coach, date, now: @now, diary: diary)
+          Day.new(label: Copy.day(date), slots: hours.map { |from, to| slot(from, to) }) if hours.any?
         end
       end
+    end
+
+    def slot(from, to)
+      minutes = ((to - from) / 60).round
+      short = minutes < 60
+      Slot.new(label: Copy.time(from), value: short ? "#{from.iso8601}/#{to.iso8601}" : from.iso8601,
+               length: ("#{minutes} min" if short), busy: busy_for_me?(from, to))
+    end
+    private :slot
+
+    # Said when a time under an hour is shown.
+    def short_line
+      return unless days.any? { |day| day.slots.any?(&:length) }
+
+      "Times marked in minutes are shorter, because #{coach_first_name} travels between lessons. You pay only for the minutes."
     end
 
     # Whether the student has connected Google Calendar: the page then says what "Busy for you" means.
@@ -91,9 +103,9 @@ module Student
     def busy_line = "#{BUSY_WORDS}: your Google Calendar has something then. You can still book it."
 
     # The student's own busy times (their Google Calendar), over the weeks the page shows.
-    def busy_for_me?(starts_at)
+    def busy_for_me?(starts_at, ends_at)
       @my_busy ||= my_calendar? ? @user.calendar_busy_blocks.where("ends_at > ?", @now).to_a : []
-      @my_busy.any? { _1.starts_at < starts_at + 1.hour && _1.ends_at > starts_at }
+      @my_busy.any? { _1.starts_at < ends_at && _1.ends_at > starts_at }
     end
     private :busy_for_me?
 

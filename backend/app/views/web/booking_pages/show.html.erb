@@ -33,12 +33,15 @@
       <p class="web-intro"><%= @page.none_line %></p>
     <% elsif state == :signed_out %>
       <h2 class="web-subtitle">Free times</h2>
+      <% if @page.short_line %>
+        <p class="web-hint"><%= @page.short_line %></p>
+      <% end %>
       <% @page.days.each do |day| %>
         <div class="web-day">
           <p class="web-day-label"><%= day.label %></p>
           <div class="web-slots">
             <% day.slots.each do |slot| %>
-              <span class="web-slot web-slot-shown"><%= slot.label %></span>
+              <span class="web-slot web-slot-shown"><%= slot.label %><% if slot.length %> <span class="web-slot-length"><%= slot.length %></span><% end %></span>
             <% end %>
           </div>
         </div>
@@ -55,6 +58,9 @@
     <% else %>
       <h2 class="web-subtitle">Book a lesson</h2>
       <p class="web-intro"><%= @page.pick_line %></p>
+      <% if @page.short_line %>
+        <p class="web-hint"><%= @page.short_line %></p>
+      <% end %>
       <% if @page.days.any? { |day| day.slots.any?(&:busy) } %>
         <p class="web-hint"><%= @page.busy_line %></p>
       <% end %>
@@ -75,6 +81,7 @@
                 <label class="web-slot<%= " web-slot-busy" if slot.busy %>">
                   <input type="checkbox" name="times[]" value="<%= slot.value %>">
                   <span><%= slot.label %></span>
+                  <% if slot.length %><span class="web-slot-length"><%= slot.length %></span><% end %>
                   <% if slot.busy %><span class="web-slot-busy-note"><%= Student::BookingPage::BUSY_WORDS %></span><% end %>
                 </label>
               <% end %>

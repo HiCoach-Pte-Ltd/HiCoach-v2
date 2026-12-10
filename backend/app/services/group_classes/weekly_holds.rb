@@ -57,21 +57,24 @@ module GroupClasses
         nil
       end
 
-      def holder(starts_at, ends_at)
-        # A class is at most a few hours long, so one that overlaps the time starts on one of its
-        # dates or the day before.
-        dates = ((starts_at.in_time_zone.to_date - 1)..ends_at.in_time_zone.to_date).to_a
-        @series.find do |series|
-          dates.any? do |date|
-            next false unless series.runs_on?(date) && (series.weeks_created_until.nil? || date > series.weeks_created_until)
+      def holder(starts_at, ends_at) = @series.find { held(_1, starts_at, ends_at).any? }
 
-            from = series.starts_at_on(date)
-            Overlap.overlaps?(from, from + series.duration_minutes.minutes, starts_at, ends_at)
-          end
-        end
-      end
+      # [starts_at, ends_at] of every hold on a week not made yet that shares a minute with the time.
+      def times(starts_at, ends_at) = @series.flat_map { held(_1, starts_at, ends_at) }
 
       private
+
+      def held(series, starts_at, ends_at)
+        # A class is at most a few hours long, so one that overlaps the time starts on one of its
+        # dates or the day before.
+        ((starts_at.in_time_zone.to_date - 1)..ends_at.in_time_zone.to_date).filter_map do |date|
+          next unless series.runs_on?(date) && (series.weeks_created_until.nil? || date > series.weeks_created_until)
+
+          from = series.starts_at_on(date)
+          to = from + series.duration_minutes.minutes
+          [ from, to ] if Overlap.overlaps?(from, to, starts_at, ends_at)
+        end
+      end
 
       # [series id, starts_at, ends_at] of the open weeks made, read once.
       def made_weeks

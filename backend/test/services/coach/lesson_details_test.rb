@@ -17,7 +17,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "Add to calendar: a link to the lesson's calendar file while HiCoach doesn't keep the coach's Google Calendar" do
     url = details(:marcus_today)[:calendar_file_url]
     assert url.start_with?(WebAddress.url("calendar/lesson?t="))
-    assert_equal lessons(:marcus_today), LessonCalendarFile.lesson_for(Rack::Utils.parse_query(URI(url).query)["t"])
+    assert_equal lessons(:marcus_today), LessonCalendarFile.find("lesson", Rack::Utils.parse_query(URI(url).query)["t"])
     assert_nil details(:marcus_today, at: t("2026-12-12 10:30"))[:calendar_file_url]
   end
 
