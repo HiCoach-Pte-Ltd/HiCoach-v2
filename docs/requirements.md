@@ -538,11 +538,11 @@ Shows each coach, month by month (Decided):
 
 - Earnings, cancellations and weather stops.
 - Hours taught.
-- How full their schedule is, as a percentage of their available hours that were booked.
+- How full their schedule is, as a percentage of their available hours that were booked. Decided 10 Dec 2026: it is the share of the coach's open hours that had a lesson or a group class in them, so 12 booked out of 20 open hours is 60%. The coach's holidays and the times they are busy in Google Calendar are left out of the open hours, because nobody could book them.
 - Students who haven't booked in 30 days (Decided): a list showing each student's last lesson date, with a button that opens the chat with that student, so the coach can message them, send a payment link or offer a package. This replaces a rebooking-rate figure, which gave the coach nothing to act on.
 - Students with unused credits, each showing their credit balance.
 
-Also shown (Decided): upcoming earnings from confirmed lessons, student no-shows, how fast the coach answers booking requests, and profile views (total and unique), which was decided in Feb 2026.
+Also shown (Decided): upcoming earnings from confirmed lessons, student no-shows, how fast the coach answers booking requests, and profile views (total and unique), which was decided in Feb 2026. A profile view is someone opening the coach's booking page (Decided, 10 Dec 2026): one person opening it 5 times is 5 views from 1 person, and the coach's own visits don't count. Views are counted from the day this is built.
 
 Earnings dashboard (Decided, 8 Dec 2026): monthly averages, earnings lost to weather and other reasons, and the coach's top students by cancellation rate, revenue, time taken to finish packages and distance travelled. See Coach Home, lesson cards and earnings data, 8 Dec 2026.
 
@@ -988,9 +988,10 @@ Earnings dashboard:
   - Next month's forecast: the earnings expected from recurring lessons and lessons already booked, minus the lessons students' known holidays will cancel.
   - Weather patterns: the lessons and earnings lost to weather by time of day and by month.
   - New and returning students: how many of each a month, and how many profile views turned into requests and then into bookings.
-  - Yearly income statement: a download of the calendar year's earnings after the fee, month by month, for the coach's tax filing, as a PDF and as a spreadsheet file.
+  - Yearly income statement: a download of the calendar year's earnings after the fee, month by month, for the coach's tax filing, as a PDF and as a spreadsheet file. Each month shows three amounts (Decided, 10 Dec 2026): what students paid, HiCoach's fee, and what the coach received.
 - The figures come from the backend; the app never works them out.
 - What it needs: real charges (slice 4), packages and credits (slice 5), and lesson places from Google Maps for the distances. It is built with Coach insights (slice 12).
+- Built in four pieces (Decided, 10 Dec 2026), each its own pull request: the Earnings screen (averages, money lost, top students, next month's forecast); teaching (hours taught, how full, busy and empty hours, no-shows, answer speed, students to get in touch with); the holiday outlook; then distance travelled, real hourly earnings, profile views and the yearly income statement.
 
 ### Lesson places from Google Maps, 8 Dec 2026
 
