@@ -9,15 +9,19 @@
 #     priority: 2
 #     schedule: at 5am every day
 
+# Jobs that repeat are kept apart: at most 3 start in the same minute (test/jobs/recurring_schedule_test.rb).
+# The timer that starts them takes a database connection for each and has 5; with up to 9 due together,
+# some waited too long for one and lost their run (10 Dec 2026). "1-59/5" is minutes 1, 6, 11 and so on.
+
 development:
   card_charges:
     class: CardChargesJob
     queue: default
-    schedule: every 5 minutes
+    schedule: "1-59/5 * * * *"
   card_holds:
     class: CardHoldsJob
     queue: default
-    schedule: every 5 minutes
+    schedule: "2-59/5 * * * *"
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default
@@ -45,29 +49,29 @@ development:
   package_credits:
     class: PackageCreditsJob
     queue: default
-    schedule: every hour
+    schedule: every hour at minute 9
   refresh_rain:
     class: RefreshRainJob
     queue: default
-    schedule: every 5 minutes
+    schedule: "3-59/5 * * * *"
   payouts:
     class: PayoutsJob
     queue: default
-    schedule: every 5 minutes
+    schedule: "4-59/5 * * * *"
   calendar_busy_times:
     class: CalendarBusyJob
     queue: default
-    schedule: every 15 minutes
+    schedule: "7-59/15 * * * *"
 
 production:
   card_charges:
     class: CardChargesJob
     queue: default
-    schedule: every 5 minutes
+    schedule: "1-59/5 * * * *"
   card_holds:
     class: CardHoldsJob
     queue: default
-    schedule: every 5 minutes
+    schedule: "2-59/5 * * * *"
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default
@@ -95,19 +99,19 @@ production:
   package_credits:
     class: PackageCreditsJob
     queue: default
-    schedule: every hour
+    schedule: every hour at minute 9
   refresh_rain:
     class: RefreshRainJob
     queue: default
-    schedule: every 5 minutes
+    schedule: "3-59/5 * * * *"
   payouts:
     class: PayoutsJob
     queue: default
-    schedule: every 5 minutes
+    schedule: "4-59/5 * * * *"
   calendar_busy_times:
     class: CalendarBusyJob
     queue: default
-    schedule: every 15 minutes
+    schedule: "7-59/15 * * * *"
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12

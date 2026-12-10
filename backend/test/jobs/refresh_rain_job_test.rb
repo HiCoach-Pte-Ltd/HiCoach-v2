@@ -11,7 +11,7 @@ class RefreshRainJobTest < ActiveJob::TestCase
     %w[development production].each do |env|
       entry = config.fetch(env).fetch("refresh_rain")
       assert_equal "RefreshRainJob", entry["class"]
-      assert_equal "every 5 minutes", entry["schedule"]
+      assert_equal "3-59/5 * * * *", entry["schedule"], "minutes 3, 8, 13 and so on"
     end
   end
 end
