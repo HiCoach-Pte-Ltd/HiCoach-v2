@@ -36,7 +36,7 @@ class StudentScreen extends ConsumerWidget {
 
     final List<Widget> children;
     if (page != null) {
-      children = _page(context, page, ref.watch(clockProvider)().year);
+      children = _page(context, ref, page, ref.watch(clockProvider)().year);
     } else if (state.hasError) {
       children = [
         const SizedBox(height: HiCoachShape.space40),
@@ -117,7 +117,12 @@ class StudentScreen extends ConsumerWidget {
     );
   }
 
-  List<Widget> _page(BuildContext context, StudentPage page, int thisYear) {
+  List<Widget> _page(
+    BuildContext context,
+    WidgetRef ref,
+    StudentPage page,
+    int thisYear,
+  ) {
     final c = context.colors;
     final empty = HiCoachText.label.copyWith(color: c.grey);
     return [
@@ -143,7 +148,14 @@ class StudentScreen extends ConsumerWidget {
           padding: const EdgeInsets.only(bottom: HiCoachShape.space12),
           child: HcLessonCard(
             lesson: lesson,
-            onTap: () => context.push(Routes.lesson(lesson.id)),
+            // The lesson may be moved or cancelled there, so the page is read
+            // again on the way back.
+            onTap: () async {
+              await context.push(Routes.lesson(lesson.id));
+              if (context.mounted) {
+                ref.invalidate(studentPageProvider(learnerId));
+              }
+            },
           ),
         ),
       ],
@@ -161,6 +173,10 @@ class StudentScreen extends ConsumerWidget {
     ];
   }
 }
+
+void _say(BuildContext context, String message) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(message)));
 
 /// The coach's one note about the student. Save is on only once the text
 /// differs from what is saved; a failed save keeps the text and says why.
@@ -214,12 +230,12 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
       await ref
           .read(studentPageProvider(widget.learnerId).notifier)
           .saveNote(_text.text.trim());
-      _text.text = _text.text.trim();
+      if (mounted) _text.text = _text.text.trim();
     } on ApiError catch (e) {
+      if (mounted) _say(context, e.message);
+    } on FormatException {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(e.message)));
+        _say(context, 'The server sent something the app does not understand.');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -389,10 +405,10 @@ class _ShowMoreState extends ConsumerState<_ShowMore> {
     try {
       await ref.read(studentPageProvider(widget.learnerId).notifier).showMore();
     } on ApiError catch (e) {
+      if (mounted) _say(context, e.message);
+    } on FormatException {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(e.message)));
+        _say(context, 'The server sent something the app does not understand.');
       }
     } finally {
       if (mounted) setState(() => _loading = false);

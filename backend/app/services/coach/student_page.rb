@@ -31,10 +31,13 @@ module Coach
 
     private
 
+    # Still to come, and a confirmed lesson under way until it ends.
     def coming_up
-      Lesson.where(coach_profile: @coach, learner_id: @learner_id, status: Lesson::OPEN_STATUSES)
-            .where("starts_at >= ?", @now).order(:starts_at, :id)
-            .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests).to_a
+      lessons = Lesson.where(coach_profile: @coach, learner_id: @learner_id)
+      lessons.where(status: Lesson::OPEN_STATUSES).where("starts_at >= ?", @now)
+             .or(lessons.where(status: "confirmed").where("ends_at > ?", @now))
+             .order(:starts_at, :id)
+             .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests).to_a
     end
   end
 end

@@ -104,6 +104,7 @@ void main() {
     expect(menuIndexFor(Uri.parse('/holidays/x/dates')), 1);
     expect(menuIndexFor(Uri.parse(Routes.holiday)), 1);
     expect(menuIndexFor(Uri.parse(Routes.wallet)), 4);
+    expect(menuIndexFor(Uri.parse(Routes.student('chloe'))), 2);
     expect(menuIndexFor(Uri.parse(Routes.inviteFrom(2))), 2);
     expect(menuIndexFor(Uri.parse('/somewhere')), isNull);
   });

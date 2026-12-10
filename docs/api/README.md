@@ -693,7 +693,7 @@ One student's page (`docs/superpowers/specs/2026-12-10-student-page-design.md`);
 
 - `student`: the learner's row exactly as `GET /api/v1/coach/students/overview` gives it, so the page and the tab never disagree. `packages_on_offer` as there.
 - `note`: the coach's private note about this learner, `{"text", "saved_on": "Thu 10 Dec"}`, or `null`. Only the coach who wrote it ever gets it; it is per learner, so a parent's two children have a note each.
-- `coming_up`: the learner's lessons with the coach still to come and still on (waiting for the coach, waiting for the student, or confirmed), soonest first, as lesson cards (the shape of `GET /api/v1/coach/lessons`).
+- `coming_up`: the learner's lessons with the coach still to come and still on (waiting for the coach, waiting for the student, or confirmed), and a confirmed one under way until it ends, soonest first, as lesson cards (the shape of `GET /api/v1/coach/lessons`).
 - `history`: `{"lessons", "next_page"}`, the first 20 of the learner's finished lessons (taught, cancelled or declined), newest first; `next_page` is `null` on the last page. Each `{"id", "starts_at", "ends_at", "location_name", "outcome"}`, `location_name` being `null` when no place was set and `outcome` what happened in the app's words: "S$76.28 earned" (what the coach earned from it after HiCoach's fee, a chargeback taking its amount off), "Taught" (no money of its own above S$0), "S$76.28 late cancel" (a charged late cancellation, waived or not), "Rained off", "Cancelled by Lisa", "Cancelled by you", "Cancelled" or "Declined".
 
 ### GET /api/v1/coach/students/:id/history
@@ -702,7 +702,7 @@ Query: `page` (2 and on). `200` `{"lessons", "next_page"}`, as `history` above. 
 
 ### PUT /api/v1/coach/students/:id/note
 
-Body: `{"text": "Backhand is getting stronger."}`. Saves the coach's private note about the learner, at most 2,000 characters after trimming; blank text removes it. `200` `{"note": {"text", "saved_on"}}`, or `{"note": null}` when removed. Errors: `404 not_found` as above, `422 note_too_long`.
+Body: `{"text": "Backhand is getting stronger."}`. Saves the coach's private note about the learner, at most 2,000 characters after trimming; blank text removes it. `200` `{"note": {"text", "saved_on"}}`, or `{"note": null}` when removed. Errors: `400 bad_request` without a `text` (the note is kept), `404 not_found` as above, `422 note_too_long`.
 
 ### GET /api/v1/coach/lesson_links/check
 
