@@ -884,8 +884,9 @@ A class follows the lesson rules for penalty points: `other` gives the coach one
 
 **The checks for too few students.** A class keeps the cancellation window the coach had when it was made (a weekly class for every week), and is checked twice at most:
 
-- The 8 pm check. Every evening at 8 pm Singapore time a job (`cancel_small_classes` in `config/recurring.yml`) cancels each open class that starts the next day with fewer students than its `min_students` (`cancelled_reason` `too_few`), a class nobody is in included.
-- The check at the cancellation window. Every 5 minutes a job (`check_class_windows`) gives each class whose window has closed its second check, once, and cancels it the same way if it is short. Only a class whose window closes later than 8 pm the night before has it (a window of a few hours, or the night before at 9 pm or 10 pm); a class made after its window closed doesn't.
+- Both checks are given by one job, every 5 minutes (`cancel_small_classes` in `config/recurring.yml`). Each check is given once (`night_checked_at`, `window_checked_at`), so a run that was missed, because the server was off or the job could not start, is made up at the next run, until the class starts.
+- The 8 pm check. From 8 pm Singapore time the evening before, the job cancels each open class with fewer students than its `min_students` (`cancelled_reason` `too_few`), a class nobody is in included. A class made after 8 pm that evening doesn't have it.
+- The check at the cancellation window. The job gives each class whose window has closed its second check and cancels it the same way if it is short. Only a class whose window closes later than 8 pm the night before has it (a window of a few hours, or the night before at 9 pm or 10 pm); a class made after its window closed doesn't.
 
 The students of a cancelled class are told (`class_cancelled`) and so is the coach (`class_too_few`). A week of a weekly class is cancelled for that week only. After its last check a class runs with whoever is in it.
 
