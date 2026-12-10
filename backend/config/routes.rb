@@ -50,6 +50,7 @@ Rails.application.routes.draw do
         resource :earnings_trend, only: :show, format: false
         resource :earnings, only: :show, controller: "earnings", format: false
         resource :stats, only: :show, controller: "stats", format: false
+        resource :travel, only: %i[show create], controller: "travel", format: false
         resource :income_statement, only: :show, format: false do
           get :file
         end

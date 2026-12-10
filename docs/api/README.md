@@ -415,6 +415,22 @@ Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph 
 - `weather`: what weather took by time of day, over the months the graphs draw (`Coach::WeatherHours`): `note` ("Jan 2026 to Dec 2026") and `rows` of `{"label", "note": "before 12 pm", "line": "-S$76.12" or "None", "lessons": "1 lesson", "percent"}`, beside the largest. `null` when it took nothing.
 - `contacts`: the students to get in touch with now, whatever the period (`Coach::StudentsToContact`), the most urgent first: `name`, `line`, `action` (`message`: open the chat with `payer_id`; `send_package`: send `learner_id` and `payer_id` a package), `learner_id` (can be `null` for `message`) and `payer_id`.
 
+### GET, POST /api/v1/coach/travel
+
+The trips to lessons and what an hour earns with them (`docs/requirements.md`, "Earnings dashboard"), once a Singapore calendar month for each coach (`Coach::TravelOnce`, worked out by `Coach::Travel`). Google's terms don't allow distances to be saved, so the figures come only in the answer to the POST; the app shows them until it is closed. `period`, as for `GET /api/v1/coach/earnings`: in the query for GET, in the body for POST. The shape, with made-up figures: [`examples/coach_travel.json`](examples/coach_travel.json).
+
+`200`, the same shape for both:
+
+- `period`.
+- `ready`: whether the coach can ask now. GET says so without asking Google.
+- `line`: what to say about it ("You worked out your travel on 11 Dec. You can do it again from 1 January.", or why there is nothing to measure).
+- `figures`: `null` from GET, and from POST when there is nothing to measure. Otherwise:
+  - `hourly`: `with_travel` ("S$58"), `teaching` ("S$76"), and `students` and `places`, the best hour first: `{"name", "cents", "line": "S$69 an hour", "note": "5 h taught, 30 min travel"}`. `null` when Google has no route for any trip.
+  - `distance`: `line` ("115 km"), `to` ("to 18 lessons this month") and `rows`, the 5 farthest students: `{"name", "metres", "line": "34 km", "note": "2 lessons, about 17 km each"}`. `null` like `hourly`.
+  - `note`: which lessons are left out and why, or `null`. `credit`: the line naming Google Maps, to show under the figures.
+
+POST refuses with `409 travel_used` (asked for already this month; the same period can be asked for again within 10 minutes), `409 travel_none_left` (the free requests for all coaches are used) and `503 travel_unavailable` (Google didn't answer). The last two don't use up the coach's month.
+
 ### GET /api/v1/coach/income_statement
 
 A calendar year's income (`docs/requirements.md`, "Yearly income statement"), worked out by `Coach::IncomeStatement`. Query: `year` (`2026`); anything else gives this year. The shape, with made-up figures: [`examples/coach_income_statement.json`](examples/coach_income_statement.json).

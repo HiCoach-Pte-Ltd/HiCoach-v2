@@ -278,6 +278,7 @@ class StudentRow {
     required this.line,
     required this.size,
     required this.percent,
+    this.note,
   });
 
   final String name;
@@ -287,11 +288,15 @@ class StudentRow {
   /// The share of what all students brought the coach; null for packages.
   final int? percent;
 
+  /// "2 lessons, about 17 km each"; only for travel.
+  final String? note;
+
   factory StudentRow.of(Map<String, dynamic> json, String size) => StudentRow(
     name: json['name']! as String,
     line: json['line']! as String,
     size: json[size]! as int,
     percent: json['percent'] as int?,
+    note: json['note'] as String?,
   );
 }
 

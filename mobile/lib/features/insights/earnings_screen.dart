@@ -10,6 +10,7 @@ import '../../core/widgets/empty_state_card.dart';
 import '../home/earnings_trend.dart';
 import '../payments/wallet_frame.dart';
 import 'earnings_models.dart';
+import 'hourly_card.dart';
 import 'income_card.dart';
 import 'insights_frame.dart';
 import 'lost_card.dart';
@@ -86,6 +87,7 @@ class _Money extends StatelessWidget {
     final next = p.nextMonth == null
         ? null
         : _NextMonthCard(next: p.nextMonth!);
+    final hourly = nothingYet ? null : HourlyCard(period: p.head.period);
     final income = nothingYet ? null : const IncomeCard();
     final note = Text(
       nothingYet
@@ -116,6 +118,7 @@ class _Money extends StatelessWidget {
               Expanded(
                 child: CardStack([
                   if (!nothingYet) students,
+                  ?hourly,
                   LostCard(lost: p.lost),
                 ]),
               ),
@@ -142,6 +145,7 @@ class _Money extends StatelessWidget {
             months,
             LostCard(lost: p.lost),
             if (!nothingYet) students,
+            ?hourly,
             ?next,
             ?income,
             note,
