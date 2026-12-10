@@ -12,6 +12,8 @@ module Payments
     def occasion = @lesson.group_class
     def learner_name = @lesson.learner.name
     def allowed? = !@user.nil? && mine?
+    # Only a lesson's coach is asked about a hold lost close to it (LostHold).
+    def hold_lost? = false
 
     def amount_cents
       @amount_cents ||= reason == :unpaid ? @lesson.unpaid_charge.amount_cents : GroupClasses::Price.most_cents(occasion)

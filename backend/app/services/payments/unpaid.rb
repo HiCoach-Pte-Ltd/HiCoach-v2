@@ -2,7 +2,8 @@ module Payments
   # A lesson that went ahead but whose card payment didn't go through at its end (spec, "A lesson
   # that is still unpaid", decided 9 Dec 2026). No lesson goes ahead without its money held, so
   # this is the last resort: a lesson that still got to its end with no hold (the holds check wasn't
-  # running) and a card that then said no.
+  # running, or the hold was lost close to the lesson and the coach taught it: LostHold) and a card
+  # that then said no. A late cancellation that is charged can be unpaid the same way.
   #
   # - HiCoach's staff see it in the admin panel (Unpaid lessons).
   # - The payer is told (lesson_unpaid) and can't book again until it is paid.
@@ -13,14 +14,15 @@ module Payments
   # approve payouts can have HiCoach cover the coach, or mark it paid outside the app.
   module Unpaid
     APPROVERS_ONLY = "Only staff named to approve payouts can do this: it changes what a coach is paid.".freeze
-    # Records that the lesson's charge didn't go through; payment is the CardPayment that failed.
+    # Records that the lesson's charge didn't go through; payment is the CardPayment that failed, or nil
+    # when the payer has no card left to try.
     # Returns the UnpaidCharge, or nil when there is nothing to owe. Safe to call again.
     def self.record(lesson, payment, now:)
       cents = Lessons::Payment.new(lesson, now: now).card_cents
-      return nil unless cents.positive?
+      return nil if cents.zero? || lesson.card_payments.exists?(status: "charged")
 
-      reason = payment.status == "needs_action" ? "needs_approval" : payment.failure_code.presence || "declined"
-      charge = UnpaidCharge.create_with(payer: payment.payer, amount_cents: cents, reason: reason)
+      reason = payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
+      charge = UnpaidCharge.create_with(payer: payment&.payer || lesson.payer, amount_cents: cents, reason: reason)
                            .find_or_create_by!(lesson: lesson)
       tell(charge) if charge.previously_new_record?
       charge

@@ -103,6 +103,17 @@ module Student
         "#{coach_first_name} accepts."
     end
 
+    # A lesson whose hold was lost close to it (LostHold): the line above "Fix the payment", or nil.
+    def lost_hold_line
+      record = @lesson.lost_hold
+      return if other_payer || !record&.unresolved?(@now)
+
+      next_step = if record.waiting? then "Fix it now: until it's held, #{coach_first_name} can call the lesson off."
+      else "#{coach_first_name} is still teaching it. Fix it now, or your card is tried again when the lesson ends."
+      end
+      "We can't hold the payment for this lesson any more. #{next_step}"
+    end
+
     # A lesson link still waiting for the student is confirmed on its own page.
     def link_path
       link = @lesson.lesson_link || @lesson.recurring_series&.lesson_link

@@ -12,7 +12,8 @@ module Payments
   # - :link    a lesson link the login may confirm: the hold a lesson link needs before it confirms;
   # - :booking a booking the login asked for within 6 days of starting, waiting for the coach, whose
   #            hold the bank wanted to approve when it was asked for (Requests::Book);
-  # - :unpaid  a lesson that went ahead and is still unpaid, which the approval pays.
+  # - :unpaid  a lesson that went ahead, or a late cancellation, that is still unpaid, which the
+  #            approval pays.
   class Approval
     attr_reader :lesson
 
@@ -41,8 +42,11 @@ module Payments
     # A confirmed lesson whose hold is waiting for the student's bank: approve by this time or the
     # lesson is cancelled (PlaceHold.deadline). Nil otherwise.
     def approve_by
-      PlaceHold.deadline(@lesson) if reason == :hold && @lesson.card_payments.exists?(status: "needs_action")
+      PlaceHold.deadline(@lesson) if reason == :hold && !hold_lost? && @lesson.card_payments.exists?(status: "needs_action")
     end
+
+    # The lesson's hold was lost close to it, and paying here holds the money again (LostHold).
+    def hold_lost? = reason == :hold && @lesson.lost_hold.present?
 
     # What Airwallex's form in the browser needs. An earlier payment for the lesson that is still
     # waiting is let go first, so the price is never asked for twice. Raises Requests::Refused
@@ -101,7 +105,7 @@ module Payments
 
       case @lesson.status
       when "confirmed" then :hold if mine? && PlaceHold.due?(@lesson, @now)
-      when "completed" then :unpaid if mine? && @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
+      when "completed", "cancelled" then :unpaid if mine? && @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
       when "waiting_for_student" then :link if link && PlaceHold.due?(@lesson, @now, confirming: @user)
       when "waiting_for_coach" then :booking if mine? && PlaceHold.due?(@lesson, @now)
       end

@@ -12,6 +12,8 @@
 #   A lesson whose student says the coach didn't show up waits until that is settled (NoShowReport).
 # - A cancelled lesson whose cancellation is charged (weather, or the student cancelling inside the
 #   coach's window) is charged from its hold.
+# - One charged with no hold, because the hold was lost close to the lesson (LostHold), has the card
+#   tried then, and is recorded as unpaid if that fails.
 # - An unpaid lesson whose late payment got as far as the hold (Airwallex stopped answering before
 #   the money was taken) has it taken.
 #
@@ -25,6 +27,7 @@ class CardChargesJob < ApplicationJob
     now = Time.current
     finish_lessons(now)
     charge_cancellations(now)
+    charge_cancellations_without_a_hold(now)
     finish_late_payments(now)
   end
 
@@ -37,7 +40,7 @@ class CardChargesJob < ApplicationJob
       payment = Payments::Charge.new(lesson, now: now).call
       Lesson.transaction do
         lesson.update!(status: "completed")
-        Payments::Unpaid.record(lesson, payment, now: now) if payment && payment.status != "charged"
+        owe(lesson, payment, now)
       end
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: lesson #{lesson.id} not charged yet: #{e.message}")
@@ -53,6 +56,25 @@ class CardChargesJob < ApplicationJob
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: cancellation of lesson #{payment.lesson_id} not charged yet: #{e.message}")
     end
+  end
+
+  def charge_cancellations_without_a_hold(now)
+    Lesson.where(status: "cancelled").joins(:lost_hold).where.missing(:unpaid_charge).includes(:cancellation)
+          .where.not(id: CardPayment.where(status: %w[held charged]).for_lessons.select(:lesson_id)).find_each do |lesson|
+      next unless lesson.cancellation&.charged?
+
+      owe(lesson, Payments::Charge.new(lesson, now: now).call, now)
+    rescue Payments::Unavailable => e
+      Rails.logger.warn("CardChargesJob: cancellation of lesson #{lesson.id} not charged yet: #{e.message}")
+    end
+  end
+
+  # Records what a charge that didn't go through leaves owed. With no card left to try (payment is
+  # nil), only a lesson whose hold was lost is owed for: any other was booked before payments were on.
+  def owe(lesson, payment, now)
+    return if payment&.status == "charged" || (payment.nil? && lesson.lost_hold.nil?)
+
+    Payments::Unpaid.record(lesson, payment, now: now)
   end
 
   def finish_late_payments(now)

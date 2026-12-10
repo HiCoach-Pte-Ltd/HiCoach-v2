@@ -50,6 +50,7 @@ Rails.application.routes.draw do
         resource :earnings_trend, only: :show, format: false
         resource :earnings, only: :show, controller: "earnings", format: false
         resource :stats, only: :show, controller: "stats", format: false
+        resource :travel, only: %i[show create], controller: "travel", format: false
         resource :income_statement, only: :show, format: false do
           get :file
         end
@@ -114,6 +115,11 @@ Rails.application.routes.draw do
           end
           # A student's report that the coach didn't show up (spec, 10 Dec 2026).
           resource :no_show_report, only: [], format: false do
+            post :agree
+            post :decline
+          end
+          # A lesson whose card hold was lost close to it: the coach teaches it or calls it off (11 Dec 2026).
+          resource :lost_hold, only: [], format: false do
             post :agree
             post :decline
           end

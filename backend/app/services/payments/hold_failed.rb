@@ -7,11 +7,15 @@ module Payments
   # penalty point. The third failed hold of a series (counted over the whole series; Recommended)
   # ends it: its later lessons that are still open are cancelled as series_cancelled, and it
   # holds no more time. The payer and the coach are each told (lesson_hold_failed).
+  #
+  # by: the coach's login, when the coach called off a lesson whose hold was lost close to it
+  # (AnswerLostHold); the coach isn't told of that. Nil when HiCoach cancels it.
   class HoldFailed
     SERIES_LIMIT = 3
 
-    def initialize(lesson, now:)
+    def initialize(lesson, now:, by: nil)
       @lesson = lesson
+      @by = by
       @now = now
       @coach = lesson.coach_profile
     end
@@ -34,7 +38,7 @@ module Payments
 
     def cancel(lesson, reason)
       Cancellation.create!(lesson: lesson, reason: reason, inside_window: @now > lesson.cancellation_window_closes_at,
-                           cancelled_at: @now)
+                           cancelled_at: @now, cancelled_by: @by)
       lesson.update!(status: "cancelled")
       Reschedules::LapseWaiting.for_lesson(lesson, now: @now)
     end
@@ -58,8 +62,9 @@ module Payments
 
     def tell(series_ended)
       data = { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
-               learner_name: @lesson.learner.name, payer_name: @lesson.payer&.name, series_ended: series_ended }
-      [ @lesson.payer, @coach.user ].compact.each do |user|
+               learner_name: @lesson.learner.name, payer_name: @lesson.payer&.name, series_ended: series_ended,
+               card_failed: @lesson.card_payments.order(:created_at).last&.status == "failed" }
+      [ @lesson.payer, (@coach.user unless @by) ].compact.each do |user|
         Notify.record(user: user, kind: "lesson_hold_failed", lesson: @lesson, series: series, data: data)
       end
     end

@@ -6,9 +6,9 @@ class NotificationTest < ActiveSupport::TestCase
                     reschedule_proposed reschedule_accepted reschedule_declined lesson_cancelled_by_coach coach_holiday
                     cancellation_waived reschedule_withdrawn weather_reported weather_waived reschedule_lapsed
                     coach_holiday_removed coach_holiday_changed link_confirmed link_taken class_joined class_taken
-                    class_left class_cancelled class_too_few
+                    class_left class_cancelled class_too_few class_place_lost class_needs_approval class_unpaid
                     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings lesson_hold_failed lesson_unpaid
-                    lesson_needs_approval lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
+                    lesson_needs_approval lesson_hold_lost lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
                     lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
                     package_bought parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
                     student_holiday_removed student_holiday_changed calendar_event_restored credit_extended lesson_changed_by_hicoach

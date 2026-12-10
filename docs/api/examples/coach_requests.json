@@ -133,5 +133,6 @@
   ],
   "weather_reports": [],
   "no_show_reports": [],
+  "lost_holds": [],
   "snoozed_until": null
 }

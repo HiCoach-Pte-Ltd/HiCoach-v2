@@ -11,7 +11,7 @@ module Web
     REQUESTS_A_MINUTE = 30
 
     before_action :keep_private
-    helper_method :current_user, :google_client_id, :apple_client_id, :apple_return_url
+    helper_method :current_user, :google_client_id, :apple_client_id, :apple_return_url, :approval_path
 
     private
 
@@ -72,7 +72,6 @@ module Web
     def approval_path(subject, **query)
       subject.is_a?(GroupClassPlace) ? class_payment_page_path(subject.id, **query) : payment_page_path(subject.id, **query)
     end
-    helper_method :approval_path
 
     # Only an address on this site: "/l/K7QM4-XP2RD", never "//elsewhere" or "https://...".
     def safe_return_path(path)
