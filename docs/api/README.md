@@ -386,7 +386,7 @@ Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph 
 
 ### GET /api/v1/coach/earnings
 
-The Money side of the "Earnings" screen (`docs/requirements.md`, "The Earnings screen"), worked out by `Coach::MoneyPage`. Query: `period`, a month (`2026-12`), `3m`, `12m`, a calendar year (`2026`) or `all`; anything else, or a month or year before the coach's first or after this one, gives this month. Every amount is after HiCoach's fee, Singapore time. The shape, with made-up figures: [`examples/coach_earnings.json`](examples/coach_earnings.json).
+"Earnings" in the Wallet tab (`docs/requirements.md`, "Earnings dashboard"), worked out by `Coach::MoneyPage`. Query: `period`, a month (`2026-12`), `3m`, `12m`, a calendar year (`2026`) or `all`; anything else, or a month or year before the coach's first or after this one, gives this month. Every amount is after HiCoach's fee, Singapore time. The shape, with made-up figures: [`examples/coach_earnings.json`](examples/coach_earnings.json).
 
 `200`:
 

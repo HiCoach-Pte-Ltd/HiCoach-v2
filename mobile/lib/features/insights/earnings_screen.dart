@@ -1,9 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -11,12 +9,14 @@ import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../home/earnings_trend.dart';
+import '../payments/wallet_frame.dart';
 import 'earnings_models.dart';
 import 'lost_card.dart';
 import 'top_students_card.dart';
 
-/// "Earnings" (docs/requirements.md, "The Earnings screen"), opened from
-/// Home's money: one month, the last 3 or 12, a year or all time.
+/// "Earnings" in the Wallet tab (docs/requirements.md, "Earnings dashboard"),
+/// also opened from Home's money: one month, the last 3 or 12, a year or all
+/// time.
 class EarningsScreen extends ConsumerStatefulWidget {
   const EarningsScreen({super.key, this.showStudents = false});
 
@@ -91,108 +91,13 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
       child: body,
     );
 
-    if (!wide) {
-      final joined = !failed && page != null;
-      return Scaffold(
-        backgroundColor: c.paper2,
-        body: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.fromLTRB(
-                HiCoachShape.space8,
-                MediaQuery.paddingOf(context).top + HiCoachShape.space8,
-                HiCoachShape.space20,
-                HiCoachShape.space16,
-              ),
-              decoration: BoxDecoration(
-                color: c.ink,
-                // The amounts carry on below, so the bottom is square.
-                borderRadius: joined
-                    ? null
-                    : const BorderRadius.vertical(
-                        bottom: Radius.circular(HiCoachShape.radiusLg),
-                      ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _Title(color: c.paper),
-                  if (period != null)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        left: HiCoachShape.space12,
-                        top: HiCoachShape.space8,
-                      ),
-                      child: period,
-                    ),
-                ],
-              ),
-            ),
-            Expanded(child: list),
-          ],
-        ),
-      );
-    }
-    return Scaffold(
-      backgroundColor: c.paper2,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space32,
-                HiCoachShape.space32,
-                HiCoachShape.space32,
-                HiCoachShape.space16,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _Money.maxWidth),
-                  child: Row(
-                    children: [
-                      Expanded(child: _Title(color: c.ink)),
-                      if (period != null) SizedBox(width: 320, child: period),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Expanded(child: list),
-          ],
-        ),
-      ),
+    return WalletFrame(
+      part: WalletPart.earnings,
+      joined: !failed && page != null,
+      period: period,
+      child: list,
     );
   }
-}
-
-/// Back, and "Earnings".
-class _Title extends StatelessWidget {
-  const _Title({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      IconButton(
-        tooltip: 'Back',
-        onPressed: () =>
-            context.canPop() ? context.pop() : context.go(Routes.home),
-        icon: Icon(Symbols.chevron_left_rounded, color: color),
-      ),
-      Expanded(
-        child: Semantics(
-          header: true,
-          child: Text(
-            'Earnings',
-            style: HiCoachText.title1.copyWith(color: color),
-          ),
-        ),
-      ),
-    ],
-  );
 }
 
 /// "‹ December 2026 ›": the arrows step a month or a year, and the name opens
@@ -310,8 +215,6 @@ class _Money extends StatelessWidget {
   /// Goes on the top students, to scroll to them.
   final Key? students;
 
-  static const maxWidth = 1120.0;
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -341,43 +244,25 @@ class _Money extends StatelessWidget {
     if (wide && MediaQuery.sizeOf(context).width >= 860) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space32,
-          0,
-          HiCoachShape.space32,
-          HiCoachShape.space32,
-        ),
+        padding: const EdgeInsets.only(bottom: HiCoachShape.space32),
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: maxWidth),
-              child: Column(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _Stack([
-                          _Band(page: p, card: true),
-                          months,
-                          ?next,
-                        ]),
-                      ),
-                      const SizedBox(width: HiCoachShape.space24),
-                      Expanded(
-                        child: _Stack([
-                          if (!nothingYet) students,
-                          LostCard(lost: p.lost),
-                        ]),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: HiCoachShape.space24),
-                  note,
-                ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _Stack([_Band(page: p, card: true), months, ?next]),
               ),
-            ),
+              const SizedBox(width: HiCoachShape.space24),
+              Expanded(
+                child: _Stack([
+                  if (!nothingYet) students,
+                  LostCard(lost: p.lost),
+                ]),
+              ),
+            ],
           ),
+          const SizedBox(height: HiCoachShape.space24),
+          note,
         ],
       );
     }
@@ -385,12 +270,12 @@ class _Money extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: [
-        _Band(page: p, card: false),
+        _Band(page: p, card: wide),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
+            wide ? 0 : HiCoachShape.space16,
             HiCoachShape.space16,
-            HiCoachShape.space16,
-            HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.space16,
             HiCoachShape.space32,
           ),
           child: _Stack([
@@ -565,11 +450,12 @@ class _MonthsCard extends StatelessWidget {
     final c = context.colors;
     final grey = HiCoachText.label.copyWith(color: c.grey);
     final a = average;
+    // With large text the figures sit closer, so the labels keep whole words.
+    final gap = MediaQuery.textScalerOf(context).scale(1) > 1.2
+        ? HiCoachShape.space8
+        : HiCoachShape.space16;
     Widget cell(Widget child, {bool first = false}) => Padding(
-      padding: EdgeInsets.only(
-        top: HiCoachShape.space8,
-        left: first ? 0 : HiCoachShape.space16,
-      ),
+      padding: EdgeInsets.only(top: HiCoachShape.space8, left: first ? 0 : gap),
       child: child,
     );
     return EarningsCard(

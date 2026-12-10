@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -15,11 +14,11 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
-import '../../core/widgets/tab_bar.dart';
 import 'wallet_controller.dart';
+import 'wallet_frame.dart';
 import 'wallet_models.dart';
 
-/// The Wallet tab (docs/requirements.md, "Payouts and earnings" and "The
+/// "Balance", what the Wallet tab opens on (docs/requirements.md, "Payouts and earnings" and "The
 /// Wallet tab"): what the coach can withdraw now, what is still pending, the
 /// one-tap withdrawal, where payouts go, and the latest withdrawals and
 /// earnings.
@@ -51,100 +50,31 @@ class WalletScreen extends ConsumerWidget {
       child: body,
     );
 
-    return Scaffold(
-      backgroundColor: c.paper2,
-      body: wide
-          // On a computer the balance is a card of its own under a plain
-          // title, at a column's width.
-          ? SafeArea(
-              bottom: false,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          HiCoachShape.space20,
-                          HiCoachShape.space32,
-                          HiCoachShape.space20,
-                          HiCoachShape.space16,
-                        ),
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Wallet',
-                            style: HiCoachText.title1.copyWith(color: c.ink),
-                          ),
-                        ),
-                      ),
-                      Expanded(child: list),
-                    ],
-                  ),
-                ),
+    return WalletFrame(
+      part: WalletPart.balance,
+      joined: wallet != null && _Balance.shows(wallet),
+      // On a computer the balance is a card of its own, at a column's width.
+      child: wide
+          ? Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: list,
               ),
             )
-          : Column(
-              children: [
-                _Header(joined: wallet != null && _Balance.shows(wallet)),
-                Expanded(child: list),
-              ],
-            ),
-      bottomNavigationBar: HcTabBar(
-        currentIndex: HcTabBar.walletIndex,
-        requestsWaiting: ref.watch(requestsWaitingProvider),
-        unreadMessages: ref.watch(unreadMessagesProvider),
-        onSelected: (i) => context.go(Routes.forTab(i)),
-      ),
+          : list,
     );
   }
 }
+
+/// Text large enough that an amount no longer fits beside its words.
+bool _largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) > 1.2;
 
 /// SGD from cents, with a minus sign when the amount is below zero (a wallet
 /// can go below zero once chargebacks exist).
 String _money(int cents) =>
     cents < 0 ? '-${SgFormat.money(-cents)}' : SgFormat.money(cents);
-
-/// The top of the screen's dark area on a phone (docs/brand.md, "One dark
-/// area per screen").
-class _Header extends StatelessWidget {
-  const _Header({required this.joined});
-
-  /// The balance carries on below it, so the bottom is square and the
-  /// balance rounds off the dark area instead.
-  final bool joined;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        MediaQuery.paddingOf(context).top + HiCoachShape.space16,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
-      ),
-      decoration: BoxDecoration(
-        color: c.ink,
-        borderRadius: joined
-            ? null
-            : const BorderRadius.vertical(
-                bottom: Radius.circular(HiCoachShape.radiusLg),
-              ),
-      ),
-      child: Semantics(
-        header: true,
-        child: Text(
-          'Wallet',
-          style: HiCoachText.title1.copyWith(color: c.paper),
-        ),
-      ),
-    );
-  }
-}
 
 class _WalletBody extends StatelessWidget {
   const _WalletBody({required this.wallet, required this.wide});
@@ -164,9 +94,9 @@ class _WalletBody extends StatelessWidget {
         if (balance && !wide) _Balance(wallet: w),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            HiCoachShape.space20,
             wide ? 0 : HiCoachShape.space20,
-            HiCoachShape.space20,
+            wide ? 0 : HiCoachShape.space20,
+            wide ? 0 : HiCoachShape.space20,
             HiCoachShape.space32,
           ),
           child: Column(
@@ -240,7 +170,7 @@ class _WalletBody extends StatelessWidget {
               ],
               if (w.earnings.isNotEmpty) ...[
                 const SizedBox(height: HiCoachShape.space24),
-                const HcSectionLabel('Earnings'),
+                const HcSectionLabel('Latest earnings'),
                 const SizedBox(height: HiCoachShape.space8),
                 HcList(
                   children: [
@@ -380,25 +310,27 @@ class _BalanceState extends ConsumerState<_Balance> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _Figure(
+          // With large text, what is pending goes under what is available.
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: HiCoachShape.space16,
+              runSpacing: HiCoachShape.space12,
+              children: [
+                _Figure(
                   label: 'Available',
                   amount: _money(w.availableCents),
                   big: true,
                 ),
-              ),
-              if (w.pendingCents != 0) ...[
-                const SizedBox(width: HiCoachShape.space16),
-                _Figure(
-                  label: 'Pending',
-                  amount: _money(w.pendingCents),
-                  alignEnd: true,
-                ),
+                if (w.pendingCents != 0)
+                  _Figure(
+                    label: 'Pending',
+                    amount: _money(w.pendingCents),
+                    alignEnd: !_largeText(context),
+                  ),
               ],
-            ],
+            ),
           ),
           if (w.pending.isNotEmpty) ...[
             const SizedBox(height: HiCoachShape.space12),
@@ -527,6 +459,11 @@ class _MoneyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final large = _largeText(context);
+    final money = Text(
+      amount,
+      style: HiCoachText.price.copyWith(color: waiting ? c.grey : c.ink),
+    );
     return MergeSemantics(
       child: Container(
         constraints: const BoxConstraints(minHeight: 56),
@@ -546,16 +483,11 @@ class _MoneyRow extends StatelessWidget {
                     style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                   ),
                   Text(sub, style: HiCoachText.label.copyWith(color: c.grey)),
+                  if (large) money,
                 ],
               ),
             ),
-            const SizedBox(width: HiCoachShape.space12),
-            Text(
-              amount,
-              style: HiCoachText.price.copyWith(
-                color: waiting ? c.grey : c.ink,
-              ),
-            ),
+            if (!large) ...[const SizedBox(width: HiCoachShape.space12), money],
           ],
         ),
       ),

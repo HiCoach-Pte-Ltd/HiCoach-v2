@@ -143,6 +143,10 @@ TestApp earningsApp({Map<String, dynamic>? page, bool Function()? fail}) =>
       now: saturdayMorning,
       reply: (o) => switch ((o.method, o.path)) {
         (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        (_, '/api/v1/coach/wallet') => jsonReply(
+          200,
+          readExample('coach_wallet'),
+        ),
         (_, '/api/v1/coach/home') => jsonReply(200, home()),
         ('GET', '/api/v1/coach/requests') => jsonReply(200, {
           'requests': <Object?>[],
@@ -202,9 +206,18 @@ void main() {
     expect(find.text('23.5'), findsOneWidget);
     expect(find.text(r'January looks like S$1,944'), findsOneWidget);
     expect(find.text('Marcus is away for part of January.'), findsOneWidget);
-    await t.tap(find.byTooltip('Back'));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-earnings')), findsOneWidget);
+    // It is the Wallet tab's second part; the first is the balance.
+    await tap(t, find.text('Balance'));
+    expect(find.text('Available'), findsOneWidget);
+    expect(find.text('Month to date'), findsNothing);
+    await tap(
+      t,
+      find.descendant(
+        of: find.byKey(const ValueKey('wallet-parts')),
+        matching: find.text('Earnings'),
+      ),
+    );
+    expect(find.text('Month to date'), findsOneWidget);
   });
 
   testWidgets("Home's students open the rankings", (t) async {
@@ -213,10 +226,9 @@ void main() {
     addTearDown(t.view.reset);
     await earningsApp().pump(t);
     await tap(t, find.text('See all rankings'));
-    expect(find.text('Earnings').hitTestable(), findsWidgets);
     expect(
       t.getTopLeft(find.text('Your top students')).dy,
-      inInclusiveRange(100, 300),
+      inInclusiveRange(150, 350),
     );
   });
 
@@ -352,6 +364,8 @@ void main() {
       t.getTopLeft(find.text('Your top students')).dx,
       greaterThan(t.getTopLeft(find.text('Month by month')).dx + 300),
     );
+    await tap(t, find.text('Balance'));
+    expect(find.text('Available'), findsOneWidget);
     expect(find.text('Schedule'), findsOneWidget);
   });
 }

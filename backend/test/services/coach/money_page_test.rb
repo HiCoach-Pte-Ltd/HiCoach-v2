@@ -1,7 +1,7 @@
 require "test_helper"
 
 module Coach
-  # The Money side of "Earnings" (spec, "The Earnings screen"). Sat 12 Dec 2026, 8:45 am. Ben has no
+  # "Earnings" in the Wallet tab (spec, "Earnings dashboard"). Sat 12 Dec 2026, 8:45 am. Ben has no
   # lessons or earnings in the sample data, so every figure here is the test's own. An S$80 lesson pays
   # the coach S$76.28.
   class MoneyPageTest < ActiveSupport::TestCase

@@ -1,5 +1,5 @@
 module Coach
-  # The Money side of the "Earnings" screen (docs/requirements.md, "The Earnings screen"), over the
+  # "Earnings" in the Wallet tab (docs/requirements.md, "Earnings dashboard"), over the
   # period the coach picks (InsightsPeriod). Every amount is what the coach receives, after HiCoach's
   # fee; the app works nothing out.
   class MoneyPage

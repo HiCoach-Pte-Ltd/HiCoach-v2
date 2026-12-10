@@ -756,7 +756,7 @@ class _StudentsCard extends StatelessWidget {
       child: HcPressable(
         key: const ValueKey('home-students'),
         radius: BorderRadius.circular(HiCoachShape.radiusLg),
-        onTap: () => context.push(Routes.earningsStudents),
+        onTap: () => context.go(Routes.earningsStudents),
         builder: (context, pressed) => Container(
           width: double.infinity,
           padding: const EdgeInsets.all(HiCoachShape.space16),
@@ -834,7 +834,7 @@ class _StudentsCard extends StatelessWidget {
               const SizedBox(height: HiCoachShape.space16),
               Semantics(
                 button: true,
-                onTap: () => context.push(Routes.earningsStudents),
+                onTap: () => context.go(Routes.earningsStudents),
                 child: _SeeMore('See all rankings', color: c.emerald700),
               ),
             ],
@@ -1259,7 +1259,7 @@ class _MoneyBand extends StatelessWidget {
                 key: const ValueKey('home-earnings'),
                 onDark: true,
                 radius: BorderRadius.circular(HiCoachShape.radiusSm),
-                onTap: () => context.push(Routes.earnings),
+                onTap: () => context.go(Routes.earnings),
                 builder: (context, pressed) => Opacity(
                   opacity: pressed ? 0.7 : 1,
                   child: Column(

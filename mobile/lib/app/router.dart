@@ -124,11 +124,11 @@ abstract final class Routes {
   static String chatLesson(String id) => '/messages/chat/$id/lesson';
   static const wallet = '/wallet';
 
-  /// "Earnings", from Home's money.
-  static const earnings = '/earnings';
+  /// Wallet, open on Earnings.
+  static const earnings = '/wallet?show=earnings';
 
-  /// "Earnings", open at the top students.
-  static const earningsStudents = '/earnings?show=students';
+  /// Wallet, open on Earnings at the top students.
+  static const earningsStudents = '/wallet?show=students';
 
   /// Set a holiday: pick the dates, review, done. Open each with `push`; "Back
   /// to schedule" leaves all three.
@@ -481,12 +481,13 @@ GoRouter buildRouter({
           message: lessonLaterMessage(state.pathParameters['action']!),
         ),
       ),
-      GoRoute(path: Routes.wallet, builder: (_, _) => const WalletScreen()),
       GoRoute(
-        path: Routes.earnings,
-        builder: (_, state) => EarningsScreen(
-          showStudents: state.uri.queryParameters['show'] == 'students',
-        ),
+        path: Routes.wallet,
+        builder: (_, state) => switch (state.uri.queryParameters['show']) {
+          'earnings' => const EarningsScreen(),
+          'students' => const EarningsScreen(showStudents: true),
+          _ => const WalletScreen(),
+        },
       ),
     ],
   );
