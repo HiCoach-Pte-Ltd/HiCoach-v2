@@ -27,6 +27,8 @@ class Lesson < ApplicationRecord
   # Changes HiCoach's staff made to it (Admin::ChangeLesson).
   has_many :lesson_changes, dependent: :destroy
   has_one :cancellation, dependent: :destroy
+  # Before card_payments: it names the hold that was lost.
+  has_one :lost_hold, dependent: :destroy
   has_many :card_payments, dependent: :destroy
   has_one :unpaid_charge, dependent: :destroy
   has_one :penalty_point, dependent: :destroy

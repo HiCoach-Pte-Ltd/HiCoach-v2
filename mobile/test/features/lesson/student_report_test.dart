@@ -102,6 +102,59 @@ TestApp weatherApp({
   );
 }
 
+const lostHoldLine =
+    "Lisa's card can't be held for this lesson any more (S\$80). If you teach "
+    "it, the card is tried again at the end, and you're paid once the money "
+    "arrives. If you call it off, Lisa isn't charged and you get no penalty "
+    'point.';
+const lostHoldAnswerBy =
+    "Answer by Sat 12 Dec, 11:00 am. If you don't, the lesson stays on.";
+
+/// A coach whose lesson lost its card hold, waiting for his choice.
+TestApp lostHoldApp({bool alarm = false}) {
+  var waiting = true;
+  final entry = {
+    'answer_by': '2026-12-12T11:00:00+08:00',
+    'line': lostHoldLine,
+    'answer_by_line': lostHoldAnswerBy,
+  };
+  return TestApp(
+    token: 'tok',
+    alarm: alarm,
+    now: saturdayMorning,
+    reply: (o) {
+      if (o.method == 'POST' && o.path.startsWith('$lessonPath/lost_hold/')) {
+        waiting = false;
+        return jsonReply(200, lesson(waiting: false));
+      }
+      return switch (o.path) {
+        '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+        '/api/v1/coach/home' => jsonReply(200, example('coach_home')),
+        '/api/v1/coach/schedule' => jsonReply(200, example('coach_schedule')),
+        '/api/v1/coach/requests' => jsonReply(
+          200,
+          example('coach_requests')
+            ..['requests'] = <dynamic>[]
+            ..['lost_holds'] = [
+              if (waiting)
+                {
+                  'id': 'hold-1',
+                  'lesson': example('coach_lesson')['lesson'],
+                  'learner_photo_url': null,
+                  ...entry,
+                },
+            ],
+        ),
+        final p when p == lessonPath => jsonReply(
+          200,
+          lesson(waiting: false)..['lost_hold'] = waiting ? entry : null,
+        ),
+        _ => errorReply(404, 'not_found'),
+      };
+    },
+  );
+}
+
 void main() {
   testPhone('a weather report brings the alarm up, first, with Agree and '
       'Say no', (t) async {
@@ -256,6 +309,39 @@ void main() {
     expect(find.text('You get no penalty point'), findsOneWidget);
   });
 
+  testPhone('a lost card hold brings the alarm up, and "Teach it" keeps the '
+      'lesson', (t) async {
+    final app = lostHoldApp(alarm: true);
+    await app.pump(t);
+    expect(find.text(lostHoldLine), findsOneWidget);
+    expect(find.text(lostHoldAnswerBy), findsOneWidget);
+    await t.tap(find.text('Teach it'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$lessonPath/lost_hold/agree'), hasLength(1));
+    expect(alarm, findsNothing);
+    expect(
+      find.textContaining('The lesson stays on.'),
+      findsAtLeastNWidgets(1),
+    );
+  });
+
+  testPhone('"Call it off" on the lesson cancels it', (t) async {
+    final app = lostHoldApp();
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.lesson(lessonId));
+    await t.pumpAndSettle();
+    expect(find.text('Payment not held'), findsOneWidget);
+    expect(find.text(lostHoldLine), findsOneWidget);
+    await t.tap(find.text('Call it off'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('POST', '$lessonPath/lost_hold/decline'),
+      hasLength(1),
+    );
+    expect(section, findsNothing);
+    expect(find.textContaining('Lesson called off.'), findsOneWidget);
+  });
+
   testPhone('a lesson with no report waiting has no section', (t) async {
     final app = lessonApp(example('coach_lesson'));
     await app.pump(t);
@@ -269,7 +355,8 @@ void main() {
     final app = scheduleApp(
       requests: example('coach_requests')
         ..remove('weather_reports')
-        ..remove('no_show_reports'),
+        ..remove('no_show_reports')
+        ..remove('lost_holds'),
     );
     await app.pump(t);
     app.container.read(routerProvider).go(Routes.scheduleRequests);

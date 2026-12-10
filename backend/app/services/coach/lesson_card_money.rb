@@ -63,7 +63,9 @@ module Coach
       return Money.new(state: :open, note: :no_card) unless @lesson.payer&.airwallex_customer_id
 
       deadline = Payments::PlaceHold.deadline(@lesson)
-      if records.any? { _1.status == "needs_action" }
+      if @lesson.lost_hold
+        Money.new(state: :open, note: @lesson.lost_hold.waiting? ? :hold_lost : :teaching_unheld)
+      elsif records.any? { _1.status == "needs_action" }
         Money.new(state: :open, note: :needs_approval, at: deadline)
       elsif Payments::PlaceHold.due?(@lesson, @now)
         Money.new(state: :open, note: :not_held_yet, at: deadline)

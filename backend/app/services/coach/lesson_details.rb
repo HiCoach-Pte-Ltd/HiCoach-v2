@@ -29,6 +29,7 @@ module Coach
         weather: weather,
         student_weather: student_weather,
         no_show: no_show,
+        lost_hold: lost_hold,
         refund: refund,
         cancel: cancel,
         link: link,
@@ -235,6 +236,16 @@ module Coach
     def waiting_no_show
       report = @lesson.no_show_report
       report if report&.answerable?
+    end
+
+    # A hold lost close to the lesson, waiting for the coach to teach it or call it off (the lost_hold
+    # endpoints), or nil.
+    def lost_hold
+      record = @lesson.lost_hold
+      return unless record&.waiting? && record.unresolved?(@now)
+
+      { answer_by: iso(@lesson.starts_at), line: LessonDetailLines.lost_hold(@payment),
+        answer_by_line: LessonDetailLines.lost_hold_answer_by(@lesson) }
     end
 
     # The credit the coach can give back, or gave back, for a lesson they taught (CreditRefund); nil

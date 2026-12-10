@@ -20,16 +20,24 @@ extension StudentReportWords on StudentReportKind {
   IconData get icon => switch (this) {
     StudentReportKind.weather => Symbols.cloud_rounded,
     StudentReportKind.noShow => Symbols.person_off_rounded,
+    StudentReportKind.lostHold => Symbols.credit_card_off_rounded,
   };
 
   String get title => switch (this) {
     StudentReportKind.weather => 'Weather report',
     StudentReportKind.noShow => 'No-show report',
+    StudentReportKind.lostHold => 'Payment not held',
   };
 
   String get declineLabel => switch (this) {
     StudentReportKind.weather => 'Say no',
     StudentReportKind.noShow => 'I was there',
+    StudentReportKind.lostHold => 'Call it off',
+  };
+
+  String get agreeLabel => switch (this) {
+    StudentReportKind.lostHold => 'Teach it',
+    _ => 'Agree',
   };
 }
 
@@ -58,6 +66,11 @@ Future<String> answerStudentReport(
       '$name is told you were there. The lesson stays as it is.',
     (StudentReportKind.noShow, true) =>
       "Lesson cancelled. $name is told, and isn't charged.",
+    (StudentReportKind.lostHold, true) =>
+      "The lesson stays on. $name's card is tried again when it ends.",
+    (StudentReportKind.lostHold, false) =>
+      "Lesson called off. $name is told, and isn't charged. You get no "
+          'penalty point.',
   };
 }
 
@@ -118,11 +131,12 @@ class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final agreeText = Text(_sending ? 'Sending…' : 'Agree');
+    final agreeText = Text(
+      _sending ? 'Sending…' : widget.report.kind.agreeLabel,
+    );
     final onAgree = _sending ? null : () => _answer(agree: true);
-    // Agreeing to a no-show costs the coach the lesson's pay, so neither
-    // answer stands out.
-    final even = widget.report.kind == StudentReportKind.noShow;
+    // Either answer can cost the coach the lesson's pay, so neither stands out.
+    final even = widget.report.kind != StudentReportKind.weather;
     return Column(
       key: const ValueKey('student-report'),
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -118,6 +118,11 @@ Rails.application.routes.draw do
             post :agree
             post :decline
           end
+          # A lesson whose card hold was lost close to it: the coach teaches it or calls it off (11 Dec 2026).
+          resource :lost_hold, only: [], format: false do
+            post :agree
+            post :decline
+          end
           resource :waiver, only: :create, format: false
         end
         resources :bookings, only: [], format: false do

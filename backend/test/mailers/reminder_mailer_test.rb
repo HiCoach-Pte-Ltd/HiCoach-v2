@@ -52,8 +52,8 @@ class ReminderMailerTest < ActionMailer::TestCase
   test "a payment that couldn't be held: the lesson is cancelled, and a parent reads the child's name" do
     mail = email_for("lesson_hold_failed", series_ended: false)
     assert_equal "Your lesson on Sat 12 Dec is cancelled", mail.subject
-    assert_includes words(mail), "We couldn't hold the payment for your lesson with Daniel on Sat 12 Dec, 9:00 am, so the lesson is " \
-                                 "cancelled. Nothing was charged. Check your card, then book again."
+    assert_includes words(mail), "We couldn't hold the payment, so your lesson with Daniel on Sat 12 Dec, 9:00 am " \
+                                 "is cancelled. Nothing was charged. Check your card, then book again."
     assert_not_includes words(mail), "weekly lessons"
 
     lisa = nil
@@ -62,6 +62,21 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_equal [ [ users(:lisa).email ], "Chloe's lesson on Sat 12 Dec is cancelled" ], [ mail.to, mail.subject ]
     assert_includes words(mail), "It was the third time, so the weekly lessons have stopped too."
     assert lisa.reload.emailed_at
+  end
+
+  test "a card that failed: the email says so, and to book again with a new card" do
+    mail = email_for("lesson_hold_failed", series_ended: false, card_failed: true)
+    assert_includes words(mail), "Your card failed, so your lesson with Daniel on Sat 12 Dec, 9:00 am is cancelled. " \
+                                 "Nothing was charged. You can book it again with a new card."
+    assert_includes words(mail), "Add a new card: https://hicoach.app/account/card"
+  end
+
+  test "a hold lost close to the lesson: fix it, or the coach can call the lesson off" do
+    mail = email_for("lesson_hold_lost", amount_cents: 8000)
+    assert_equal "Fix the payment for your lesson on Sat 12 Dec", mail.subject
+    assert_includes words(mail), "We can't hold S$80 on your card any more for your lesson with Daniel on Sat 12 Dec, 9:00 am."
+    assert_includes words(mail), "Until it's held, Daniel can call the lesson off."
+    assert_includes words(mail), "Fix the payment: https://hicoach.app/account/pay/"
   end
 
   test "only the person paying is emailed: not the coach, and nothing for other notices" do
