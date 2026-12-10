@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -21,6 +24,8 @@ Future<TestApp> openChloe(
   WidgetTester t, {
   Map<String, dynamic>? json,
   bool failSave = false,
+  FutureOr<ResponseBody> Function(RequestOptions)? save,
+  FutureOr<ResponseBody> Function(RequestOptions)? more,
 }) async {
   final body = json ?? pageJson();
   final app = TestApp(
@@ -35,6 +40,8 @@ Future<TestApp> openChloe(
           overviewJson(),
         ),
         ('GET', _page) => jsonReply(200, body),
+        ('PUT', '$_page/note') when save != null => save(o),
+        ('GET', '$_page/history') when more != null => more(o),
         ('GET', '$_page/history') => jsonReply(200, {
           'lessons': [
             {
@@ -266,5 +273,121 @@ void main() {
     await t.drag(find.byType(ListView), const Offset(0, 3000));
     await t.pumpAndSettle();
     expect(find.text('Not saved yet'), findsOneWidget);
+  });
+
+  testPhone('coming back from a lesson coming up reads the page again', (
+    t,
+  ) async {
+    final json = pageJson();
+    final app = await openChloe(t, json: json);
+    await t.tap(find.byType(HcLessonCard));
+    await t.pumpAndSettle();
+    expect(path(app), startsWith('/lessons/'));
+    json['coming_up'] = [];
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(find.text('Nothing booked'), findsOneWidget);
+  });
+
+  testPhone('coming back from New lesson reads the page again', (t) async {
+    final json = pageJson();
+    final app = await openChloe(t, json: json);
+    await t.tap(find.bySemanticsLabel('New lesson for Chloe'));
+    await t.pumpAndSettle();
+    expect(path(app), startsWith('/lesson-link'));
+    json['coming_up'] = [];
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(find.text('Nothing booked'), findsOneWidget);
+  });
+
+  testPhone('Show more never repeats a lesson already shown', (t) async {
+    final json = pageJson();
+    final history = json['history'] as Map<String, dynamic>;
+    history['next_page'] = 2;
+    await openChloe(
+      t,
+      json: json,
+      more: (_) => jsonReply(200, {
+        'lessons': [(history['lessons'] as List).last],
+        'next_page': null,
+      }),
+    );
+    await t.tap(find.text('Show more'));
+    await t.pumpAndSettle();
+    expect(find.text('Show more'), findsNothing);
+    expect(find.text('Rained off'), findsOneWidget);
+  });
+
+  testPhone('a save with no connection keeps the text', (t) async {
+    await openChloe(t, save: offline);
+    await t.enterText(find.byType(TextField), 'Serve is better');
+    await t.pump();
+    await t.tap(_save);
+    await t.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('Serve is better'), findsOneWidget);
+    expect(t.widget<FilledButton>(_save).onPressed, isNotNull);
+  });
+
+  testPhone('an answer the app cannot read says so', (t) async {
+    final json = pageJson();
+    (json['history'] as Map<String, dynamic>)['next_page'] = 2;
+    const message = 'The server sent something the app does not understand.';
+    await openChloe(
+      t,
+      json: json,
+      save: (_) => jsonReply(200, {
+        'note': {'text': 5},
+      }),
+      more: (_) => jsonReply(200, {'lessons': 'none'}),
+    );
+    await t.tap(find.text('Show more'));
+    await t.pumpAndSettle();
+    expect(find.text(message), findsOneWidget);
+    await t.pumpAndSettle(const Duration(seconds: 5));
+    expect(find.text(message), findsNothing);
+    await t.enterText(find.byType(TextField), 'Serve is better');
+    await t.pump();
+    await t.tap(_save);
+    await t.pumpAndSettle();
+    expect(find.text(message), findsOneWidget);
+    expect(find.text('Serve is better'), findsOneWidget);
+  });
+
+  testPhone('leaving while the note saves raises no error', (t) async {
+    final answer = Completer<ResponseBody>();
+    final app = await openChloe(t, save: (_) => answer.future);
+    await t.enterText(find.byType(TextField), 'Serve is better');
+    await t.pump();
+    await t.tap(_save);
+    await t.pump();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(path(app), '/students');
+    answer.complete(
+      jsonReply(200, {
+        'note': {'text': 'Serve is better', 'saved_on': 'Sat 12 Dec'},
+      }),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
+  testPhone('screen readers can press Save and Show more', (t) async {
+    final handle = t.ensureSemantics();
+    final json = pageJson();
+    (json['history'] as Map<String, dynamic>)['next_page'] = 2;
+    await openChloe(t, json: json);
+    await t.enterText(find.byType(TextField), 'Serve is better');
+    await t.pump();
+    for (final label in ['Save', 'Show more']) {
+      expect(
+        t.getSemantics(find.bySemanticsLabel(label)),
+        isSemantics(isButton: true, hasTapAction: true),
+        reason: label,
+      );
+    }
+    handle.dispose();
   });
 }
