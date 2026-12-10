@@ -116,6 +116,19 @@ class PaymentsLostHoldTest < ActiveJob::TestCase
     end
   end
 
+  test "taught, then moved to a later week: the old answer is forgotten" do
+    with_payments do |fake|
+      lose_hold(fake)
+      answer(true)
+      holds_at("2026-12-14 16:05")
+      assert_equal "teaching", booked.reload.lost_hold.status
+      booked.update!(starts_at: t("2026-12-29 10:00"), ends_at: t("2026-12-29 11:00"))
+      holds_at("2026-12-14 16:10")
+      assert_nil booked.reload.lost_hold
+      assert_equal "confirmed", booked.status
+    end
+  end
+
   test "no answer: the lesson stays on, can't be called off once it starts, and is unpaid if the card fails" do
     with_payments do |fake|
       lose_hold(fake)

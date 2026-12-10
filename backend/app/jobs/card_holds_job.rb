@@ -116,7 +116,11 @@ class CardHoldsJob < ApplicationJob
   # A question the coach needn't answer any more: the money is held again, the lesson was moved or
   # cancelled, or credit pays for it. Losing a hold again then asks afresh. One whose lesson has
   # started stays, so a lesson with no card left to charge is recorded as unpaid (CardChargesJob).
+  # An answered one goes only when its lesson was moved, so the old answer isn't shown on the new time.
   def forget_settled(now)
+    LostHold.where(status: "teaching").joins(:lesson).merge(Lesson.where(status: "confirmed", starts_at: now..)).find_each do |record|
+      record.destroy! unless LostHold.payment_for(record.lesson)
+    end
     LostHold.waiting.includes(:lesson).find_each do |record|
       lesson = record.lesson
       next if lesson.status == "confirmed" && lesson.starts_at <= now
