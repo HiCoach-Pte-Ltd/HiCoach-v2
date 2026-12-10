@@ -25,7 +25,7 @@ and subscriptions"). Each piece is its own pull request, in this order:
 | G9 | Cancelling late and weather partway: the late canceller pays; the coach is asked whether they still count; weather stopping a class charges the time played by the coach's weather step | Both are tested to the cent, with no answer from the coach as well |
 | G10 | The waiting list: joining it, leaving it, the first in line getting a place that opens, and the late canceller not paying when their place is taken | A place given up in a full class goes to the next in line, who has been told beforehand how it works |
 | G11 | "Only people with the link" or "Anyone", what students need first, the group class section on the coach's booking page, and hiding a class from a student | An "Anyone" class shows on the booking page, except to a student it is hidden from |
-| G12 | Monthly subscriptions. Needs Joshua's answer on HiCoach's fee | A student pays monthly for a weekly class, and a class the coach cancels comes off the next month |
+| G12 | Monthly subscriptions, with a package's fee | A student pays monthly for a weekly class, and a class the coach cancels comes off the next month |
 
 G8 comes before G9 to G12, because each of them needs a place to be paid for. The classes in "Find a
 coach" come with slice 11.

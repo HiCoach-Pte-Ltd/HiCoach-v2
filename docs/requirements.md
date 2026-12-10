@@ -125,7 +125,7 @@ Why it changed: Airwallex takes 3.3% + S$0.50 of a card payment, so at 3.4% + $1
 Fee rules:
 
 - A money transaction is any card or PayNow payment: the money part of a lesson charge (including any distance surcharge paid in money), a package purchase, or a payment through a payment link (Decided).
-- A package purchase is the one transaction with its own fee: 3.6% of the price, plus S$0.50, plus S$0.50 for each hour in the package (Decided, Joshua, 11 Dec 2026: "3.6% + 0.5 + 0.5 per hour"). The 3.6% is rounded up to the cent, as on any payment. A 10-hour package for S$1,000 has a fee of S$36.00 + S$0.50 + S$5.00 = S$41.50.
+- A package purchase has its own fee, and so does a month of a group class subscription, which follows the same rule (Decided, Joshua, 11 Dec 2026; see Group classes): 3.6% of the price, plus S$0.50, plus S$0.50 for each hour in the package (Decided, Joshua, 11 Dec 2026: "3.6% + 0.5 + 0.5 per hour"). The 3.6% is rounded up to the cent, as on any payment. A 10-hour package for S$1,000 has a fee of S$36.00 + S$0.50 + S$5.00 = S$41.50.
 - A lesson paid fully with credits moves no money, so it carries no fee. The fee was already taken when the package was bought.
 - When credits cover only part of a lesson, the fee applies to the card part only.
 - When a coach refunds a lesson as credits, HiCoach's fee is not returned (Decided).
@@ -914,7 +914,7 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
   - A class the coach cancels, or that is cancelled through the coach's fault, does give its share back: one of four classes is S$45 of S$180. Recommended: it comes off the next month's payment, or goes back to the card when there is no next month. The coach's holiday and a coach who doesn't show up count as this. So does a week cancelled because too few students joined, since the smallest class size is the coach's own setting.
   - The page where a student subscribes says what isn't refunded before they pay (Recommended).
   - Other details (Recommended): a class can take both, and the student chooses "Pay for each class" or "Pay monthly"; a subscriber counts towards the class size, so the others' price falls as usual. A subscription goes on until the student stops it, and then lasts to the end of the month paid for. A payment that is declined is told to the student at once; their place is kept until 24 hours before that month's first class, then given up.
-  - Open: HiCoach's fee on a subscription. Joshua said to follow the new pricing (3.6% + S$1 on a payment; 3.6% + S$0.50 + S$0.50 an hour on a package), which can be read two ways, because a subscription is one payment for several hours, as a package is. On S$180 for five 1-hour classes the fee is S$7.48 as a payment, or S$9.48 as a package. Recommended: as a package, so that an hour brings HiCoach about the same however the student pays, which is what the new pricing is for.
+  - HiCoach's fee is a package's, not a payment's (Decided, Joshua, 11 Dec 2026: "Package fee"): 3.6% of the month's price, plus S$0.50, plus S$0.50 for each hour of the classes it pays for. S$180 for five 1-hour classes: S$6.48 + S$0.50 + S$2.50 = S$9.48, so the coach receives S$170.52. With four classes the fee is S$8.98. A student who joins partway pays the fee's hours for the classes left only (Recommended, following from the rule).
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026
 
@@ -1598,7 +1598,7 @@ Updated 11 Dec 2026. Each item is Joshua's to decide; the slice that builds it c
 | 5 | Who covers students when HiCoach removes a coach whose wallet holds less than the unused credits on "Paid upfront" packages | Decisions from the plan review |
 | 6 | Answered 8 Dec 2026: a student's message with no reply from the coach after 24 hours puts the chat on the list | Chat, 8 Dec 2026 |
 | 7 | Answered 9 Dec 2026: the notification settings screen lets a coach turn the daily briefing off, and nothing waiting on an answer can be turned off. Answered 9 Dec 2026: a student with no app installed gets the urgent reminders by email, each with a button to stop them. Still open: whether an unexpected booking request can ring as an alarm on iPhone | Decisions from the plan review |
-| 8 | Group classes: the design answers are in (8 and 11 Dec 2026, under Group classes); still open are HiCoach's fee on a monthly subscription and the points marked Recommended there | Group classes |
+| 8 | Group classes: the design answers are in (8 and 11 Dec 2026, under Group classes); the points marked Recommended there are still for Joshua to confirm | Group classes |
 | 9 | Slice 2's wording list, and the wording added with the 7 Dec answers, best judged on a phone once staging is up (question 6 is answered: "credits") | Slice 2 handover, sections 6.2 and 11.3 |
 | 10 | The look of the Declined status chip | Slice 2 handover, section 6.2 |
 | 11 | Answered 7 Dec 2026: the coach web app is at coach.hicoach.app on Firebase Hosting, a test site until cutover | Tech stack |
