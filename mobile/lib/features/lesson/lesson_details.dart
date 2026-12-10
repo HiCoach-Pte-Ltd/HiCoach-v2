@@ -507,6 +507,24 @@ class WeatherInfo {
   }
 }
 
+/// A student's weather report waiting for the coach's answer. Both sentences
+/// are written by the API.
+class StudentWeatherInfo {
+  const StudentWeatherInfo({required this.line, required this.answerByLine});
+
+  /// What was reported, and what agreeing does.
+  final String line;
+
+  /// "Answer by 1:00 pm. If you don't, it is accepted."
+  final String answerByLine;
+
+  factory StudentWeatherInfo.fromJson(Map<String, dynamic> json) =>
+      StudentWeatherInfo(
+        line: jsonString(json, 'line'),
+        answerByLine: jsonString(json, 'answer_by_line'),
+      );
+}
+
 /// The credit the coach can give back, or gave back, for a lesson they taught.
 /// [waiver] is null once the 2 weeks are over.
 class RefundInfo {
@@ -562,6 +580,7 @@ class LessonDetails {
     required this.reschedule,
     required this.cancellation,
     required this.weather,
+    this.studentWeather,
     this.refund,
     required this.cancel,
     required this.link,
@@ -593,6 +612,9 @@ class LessonDetails {
   final RescheduleInfo? reschedule;
   final CancellationInfo? cancellation;
   final WeatherInfo? weather;
+
+  /// A student's weather report the coach hasn't answered; null otherwise.
+  final StudentWeatherInfo? studentWeather;
 
   /// A lesson that was taught: what the coach can give back, or gave back.
   final RefundInfo? refund;
@@ -630,6 +652,10 @@ class LessonDetails {
     final reschedule = jsonOptMap(json, 'reschedule');
     final cancellation = jsonOptMap(json, 'cancellation');
     final weather = jsonOptMap(json, 'weather');
+    // Newer than the rest: a backend from before it sends none.
+    final studentWeather = json.containsKey('student_weather')
+        ? jsonOptMap(json, 'student_weather')
+        : null;
     // Newer than the rest: a backend from before it sends none.
     final refund = json.containsKey('refund')
         ? jsonOptMap(json, 'refund')
@@ -669,6 +695,9 @@ class LessonDetails {
           ? null
           : CancellationInfo.fromJson(cancellation),
       weather: weather == null ? null : WeatherInfo.fromJson(weather),
+      studentWeather: studentWeather == null
+          ? null
+          : StudentWeatherInfo.fromJson(studentWeather),
       refund: refund == null ? null : RefundInfo.fromJson(refund),
       cancel: cancel == null ? null : CancelInfo.fromJson(cancel),
       link: link == null ? null : LessonLinkInfo.fromJson(link),

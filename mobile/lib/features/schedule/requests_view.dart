@@ -152,6 +152,7 @@ class _RequestCard extends StatelessWidget {
     CoachRequestKind.booking => 'Booking request',
     CoachRequestKind.series => 'Series request',
     CoachRequestKind.reschedule => 'Reschedule request',
+    CoachRequestKind.weather => 'Weather report',
   };
 
   /// "Priya Lim also asked for this time. If you accept James, we'll inform
@@ -173,7 +174,9 @@ class _RequestCard extends StatelessWidget {
     final place = lesson.locationName;
     final note = request.studentNote;
     final series = request.series;
-    final reschedule = lesson.reschedule;
+    final weather = request.weather;
+    // A weather report is about the booked time, whatever else waits on it.
+    final reschedule = weather == null ? lesson.reschedule : null;
     // A series request has no lesson yet (its card carries the series id), so
     // only a booking or a reschedule request opens a lesson.
     return HcPressable(
@@ -250,6 +253,13 @@ class _RequestCard extends StatelessWidget {
                 _Line(icon: Symbols.event_repeat_rounded, text: line),
               if (place != null)
                 _Line(icon: Symbols.location_on_rounded, text: place),
+              if (weather != null) ...[
+                _Line(icon: Symbols.cloud_rounded, text: weather.line),
+                _Line(
+                  icon: Symbols.schedule_rounded,
+                  text: weather.answerByLine,
+                ),
+              ],
               if (lesson.money case final money?)
                 _Line(
                   icon: Symbols.account_balance_wallet_rounded,
@@ -347,7 +357,7 @@ class _RequestCard extends StatelessWidget {
                   Expanded(
                     flex: 10,
                     child: _AnswerButton(
-                      label: 'Decline',
+                      label: weather == null ? 'Decline' : 'Say no',
                       accept: false,
                       sending: sending,
                       onPressed: () => onAnswer(false),
@@ -361,7 +371,9 @@ class _RequestCard extends StatelessWidget {
                       onPressed: request.times != null && picked == null
                           ? null
                           : () => onAnswer(true),
-                      label: series == null
+                      label: weather != null
+                          ? 'Agree'
+                          : series == null
                           ? 'Accept'
                           : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
                       accept: true,

@@ -1,6 +1,7 @@
 import '../../core/models/class_card.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
+import '../lesson/lesson_details.dart' show StudentWeatherInfo;
 import '../lesson/reschedule_options.dart' show sgWire;
 
 /// A holiday, whole: both dates are midnight UTC of the Singapore date (read
@@ -85,7 +86,11 @@ class ScheduleData {
 enum CoachRequestKind {
   booking('booking'),
   series('series'),
-  reschedule('reschedule');
+  reschedule('reschedule'),
+
+  /// A student's weather report. The API lists these on their own, as
+  /// `weather_reports`.
+  weather('weather');
 
   const CoachRequestKind(this.wire);
   final String wire;
@@ -111,10 +116,12 @@ class CoachRequest {
     required this.alsoRequestedBy,
     this.times,
     this.makeUpLine,
+    this.weather,
   });
 
   /// What the request is answered by: the lesson id (booking), the series id
-  /// (series) or the reschedule request id (reschedule).
+  /// (series) or the reschedule request id (reschedule). A weather report's
+  /// own id; its lesson's id answers it.
   final String id;
   final CoachRequestKind kind;
   final LessonCard lesson;
@@ -132,6 +139,22 @@ class CoachRequest {
   /// For a booking in place of a skipped week: "Instead of Chloe's Sat 26 Dec
   /// lesson, which was skipped."; null otherwise.
   final String? makeUpLine;
+
+  /// For a weather report: what was reported and what agreeing does.
+  final StudentWeatherInfo? weather;
+
+  /// One entry of `weather_reports`.
+  factory CoachRequest.weatherFromJson(Map<String, dynamic> json) =>
+      CoachRequest(
+        id: _string(json, 'id'),
+        kind: CoachRequestKind.weather,
+        lesson: LessonCard.fromJson(jsonMap(json, 'lesson')),
+        learnerPhotoUrl: _optString(json, 'learner_photo_url'),
+        studentNote: null,
+        series: null,
+        alsoRequestedBy: const [],
+        weather: StudentWeatherInfo.fromJson(json),
+      );
 
   factory CoachRequest.fromJson(Map<String, dynamic> json) {
     final lesson = json['lesson'];
@@ -173,8 +196,13 @@ class CoachRequest {
     );
   }
 
-  static List<CoachRequest> listFromJson(Map<String, dynamic> json) =>
-      _list(json, 'requests', CoachRequest.fromJson);
+  /// Weather reports first: they are about a lesson on now or about to start.
+  static List<CoachRequest> listFromJson(Map<String, dynamic> json) => [
+    // Newer than the rest: a backend from before them sends none.
+    if (json.containsKey('weather_reports'))
+      ..._list(json, 'weather_reports', CoachRequest.weatherFromJson),
+    ..._list(json, 'requests', CoachRequest.fromJson),
+  ];
 }
 
 /// One of the times a reschedule request offers. [free] is false, with [line]

@@ -3,13 +3,15 @@ module Coach
   #   booking    a lesson waiting for the coach (not one that belongs to a series request)
   #   series     a repeating lesson waiting for the coach; it has no lesson yet, so its card is the first one
   #   reschedule a student asking to move a lesson that is booked
+  # Students' weather reports are a list of their own (weather_reports), because an installed app
+  # from before them refuses a request kind it doesn't know.
   class Requests
-    # How many requests wait; the Home and Schedule screens show this number.
+    # How many requests wait, weather reports included; the Home and Schedule screens show this number.
     def self.waiting_count(coach)
-      waiting_bookings(coach).count + waiting_series(coach).count + waiting_reschedules(coach).count
+      waiting_bookings(coach).count + waiting_series(coach).count + waiting_reschedules(coach).count + waiting_weather(coach).count
     end
 
-    # The three selections below are the only definition of "waiting": the list and the count both use them.
+    # The four selections below are the only definition of "waiting": the list and the count both use them.
     # A waiting lesson that belongs to a waiting series is the series request, not a booking of its own.
     def self.waiting_bookings(coach)
       Lesson.where(coach_profile: coach).waiting_for_coach.where(
@@ -24,6 +26,12 @@ module Coach
     # Reschedule requests waiting for the coach: the ones the coach did not make.
     def self.waiting_reschedules(coach)
       waiting_reschedules_all_sides(coach).where.not(requested_by_id: coach.user_id)
+    end
+
+    # Students' weather reports the coach hasn't answered (spec, "Weather reports, coach no-show and
+    # contests", 10 Dec 2026).
+    def self.waiting_weather(coach)
+      StudentWeatherReport.answerable.where(lessons: { coach_profile_id: coach.id })
     end
 
     # Every waiting reschedule request on the coach's lessons, including the coach's own proposals
@@ -54,10 +62,21 @@ module Coach
     def call(now: Time.current)
       @now = now
       entries = (bookings + series_requests + reschedules).sort_by { [ _1.made_at, _1.card[:id] ] }
-      { requests: entries.map { present(_1, entries) } }
+      { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports }
     end
 
     private
+
+    # The soonest to be accepted unanswered first. id is the report's; the lesson's id answers it.
+    def weather_reports
+      reports = self.class.waiting_weather(@coach).includes(:reported_by, lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
+      reports.sort_by { [ _1.answer_by, _1.id ] }.map do |report|
+        lesson = report.lesson
+        { id: report.id, lesson: LessonCard.call(lesson, now: @now), learner_photo_url: lesson.learner.photo_url,
+          line: LessonDetailLines.student_weather(report, payer: Lessons::Payment.new(lesson, now: @now).payer_first_name),
+          answer_by: LessonCard.iso(report.answer_by), answer_by_line: LessonDetailLines.student_weather_answer_by(report) }
+      end
+    end
 
     def bookings
       self.class.waiting_bookings(@coach)

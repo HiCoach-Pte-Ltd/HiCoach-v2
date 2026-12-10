@@ -128,7 +128,7 @@ module Student
     # stopped play; nil with none. A weather cancellation is said by intro.
     def weather_line
       report = @lesson.student_weather_report
-      return waiting_weather_line(report) if report&.waiting?
+      return waiting_weather_line(report) if report&.answerable?
       return "#{coach_first_name} said no to the weather report, so the lesson is charged in full." if report&.status == "declined"
 
       stopped_line(@lesson.weather_report) if @lesson.weather_report

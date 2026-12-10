@@ -278,8 +278,7 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
                               ),
                               const SizedBox(height: HiCoachShape.space4),
                               Text(
-                                'Accept or decline, or snooze for 30 '
-                                'minutes.',
+                                'Answer now, or snooze for 30 minutes.',
                                 style: HiCoachText.label.copyWith(
                                   color: c.grey,
                                 ),
