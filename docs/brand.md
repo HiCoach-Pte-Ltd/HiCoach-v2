@@ -158,6 +158,16 @@ Define once (Flutter `ThemeExtension`, CSS custom properties) and reference toke
 
 Semantic (proposed): success = emerald700, danger = #B5443F; info not chosen yet.
 
+Money lost and nothing lost (Joshua, 11 Dec 2026, for "Students away"): money a coach loses is shown in red, and nothing lost reads as good news, in green with a tick. The values are Recommended.
+
+| Token | Hex | Role | Measured |
+| --- | --- | --- | --- |
+| danger | #B5443F | An amount lost on Paper; the fill where more is lost | 5.16:1 on Paper, and for Paper on it |
+| dangerSoft | #F6D5D1 | The fill of a day or week that loses money | |
+| dangerDeep | #7E2723 | Its text | 6.98:1 on dangerSoft |
+| dangerOnDark | #F29A92 | An amount lost on Ink | 8.80:1 on Ink |
+| emerald100 | #CFFCE3 | The fill of a day or week that loses nothing, with emerald800 text | 6.51:1 |
+
 Amber, for "this needs your answer" (Joshua asked for it on 9 Dec 2026, for a reschedule request the coach has to answer; the values are Recommended). It is used only where the coach must act, never as decoration, so it keeps its meaning. It is a clear orange-amber so it is never mistaken for Gold.
 
 | Token | Hex | Role | Measured |

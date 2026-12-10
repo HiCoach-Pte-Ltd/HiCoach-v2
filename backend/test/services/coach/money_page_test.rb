@@ -3,9 +3,9 @@ require "test_helper"
 module Coach
   # "Earnings" in the Wallet tab (spec, "Earnings dashboard"). Sat 12 Dec 2026, 8:45 am. Ben has no
   # lessons or earnings in the sample data, so every figure here is the test's own. An S$80 lesson pays
-  # the coach S$76.28.
+  # the coach S$76.12.
   class MoneyPageTest < ActiveSupport::TestCase
-    LESSON = 7_628
+    LESSON = 7_612
 
     def now = t("2026-12-12 08:45")
     def coach = coach_profiles(:new_coach)
@@ -48,15 +48,15 @@ module Coach
     test "this month: earned, expected, hours and lessons, and the way to the month before" do
       taught("2026-11-10 17:00")
       taught("2026-12-01 17:00")
-      taught("2026-12-02 17:00", minutes: 90, cents: 11_492)
+      taught("2026-12-02 17:00", minutes: 90, cents: 11_468)
       lesson("2026-12-20 17:00", status: "confirmed")
       page = money
-      assert_equal({ label: "Month to date", line: "S$191.20", more_line: "S$76.28 more expected" }, page[:headline])
+      assert_equal({ label: "Month to date", line: "S$190.80", more_line: "S$76.12 more expected" }, page[:headline])
       assert_equal [ [ "2.5", "hours taught" ], [ "2", "lessons given" ] ], page[:figures].map(&:values)
       assert_equal({ key: "2026-11", label: "November 2026" }, page[:earlier])
       assert_nil page[:later]
       assert_equal [ "This month", "Last 3 months", "Last 12 months", "2026", "All time" ], page[:choices].map { _1[:label] }
-      assert_equal [ [ "Nov", 7_628 ], [ "Dec", 19_120 ] ], page[:trend][:points].map { _1.values_at(:label, :cents) }
+      assert_equal [ [ "Nov", 7_612 ], [ "Dec", 19_080 ] ], page[:trend][:points].map { _1.values_at(:label, :cents) }
     end
 
     test "a month that is over, and longer periods" do
@@ -64,12 +64,12 @@ module Coach
       taught("2026-12-01 17:00")
       lesson("2026-12-20 17:00", status: "confirmed")
       page = money("2026-11")
-      assert_equal({ label: "Earned in November 2026", line: "S$76.28", more_line: nil }, page[:headline])
+      assert_equal({ label: "Earned in November 2026", line: "S$76.12", more_line: nil }, page[:headline])
       assert_equal({ key: "2026-12", label: "December 2026" }, page[:later])
       assert_nil page[:next_month]
       assert_equal [ "Nov" ], page[:trend][:points].map { _1[:label] }, "nothing after the month shown"
 
-      assert_equal({ label: "Earned in the last 3 months", line: "S$152.56", more_line: "S$76.28 more expected this month" }, money("3m")[:headline])
+      assert_equal({ label: "Earned in the last 3 months", line: "S$152.24", more_line: "S$76.12 more expected this month" }, money("3m")[:headline])
       assert_equal "Earned in 2026", money("2026")[:headline][:label]
       assert_equal "Earned in total", money("all")[:headline][:label]
       [ "2026-10", "2027-01", "2025", "rubbish" ].each { assert_equal "2026-12", money(_1)[:period], _1 }
@@ -95,7 +95,7 @@ module Coach
     test "the average month leaves this month out" do
       taught("2026-08-04 17:00")
       taught("2026-09-01 17:00")
-      taught("2026-11-03 17:00", minutes: 90, cents: 11_492)
+      taught("2026-11-03 17:00", minutes: 90, cents: 11_468)
       taught("2026-12-01 17:00")
       average = money[:average]
       assert_equal [ "Last 3", "All 4" ], average[:columns]
@@ -118,15 +118,15 @@ module Coach
                             unplayed_minutes: 15, reported_at: t("2026-12-08 17:50"))
 
       lost = money[:lost]
-      assert_equal "Lost this month: S$362.33", lost[:title]
-      assert_equal [ [ "Weather", "S$95.35" ], [ "Student cancelled in time", "S$76.28" ], [ "You cancelled or were away", "S$76.28" ],
-                     [ "Card couldn't be held", "S$76.28" ], [ "Late cancellation you waived", "S$38.14" ] ],
+      assert_equal "Lost this month: S$361.57", lost[:title]
+      assert_equal [ [ "Weather", "S$95.15" ], [ "Student cancelled in time", "S$76.12" ], [ "You cancelled or were away", "S$76.12" ],
+                     [ "Card couldn't be held", "S$76.12" ], [ "Late cancellation you waived", "S$38.06" ] ],
                    lost[:reasons].map { _1.values_at(:label, :line) }
       assert_equal [ { label: "Nov", long_label: "November 2026", cents: LESSON, by_reason: { "weather" => LESSON } },
-                     { label: "Dec", long_label: "December 2026", cents: 36_233,
-                       by_reason: { "weather" => 9_535, "student" => LESSON, "coach" => LESSON, "card" => LESSON, "waived" => 3_814 } } ], lost[:months]
+                     { label: "Dec", long_label: "December 2026", cents: 36_157,
+                       by_reason: { "weather" => 9_515, "student" => LESSON, "coach" => LESSON, "card" => LESSON, "waived" => 3_806 } } ], lost[:months]
       assert_equal 6, lost[:lessons].size
-      assert_equal({ lesson_id: stopped.id, when: "Tue 8 Dec, 5:00 pm", learner_name: "Marcus Tan", reason: "Weather", line: "S$19.07" }, lost[:lessons].first)
+      assert_equal({ lesson_id: stopped.id, when: "Tue 8 Dec, 5:00 pm", learner_name: "Marcus Tan", reason: "Weather", line: "S$19.03" }, lost[:lessons].first)
     end
 
     test "a link the coach took back was never booked" do
@@ -140,10 +140,10 @@ module Coach
       taught("2026-12-01 17:00")
       series = weekly
       SeriesWeek.create!(recurring_series: series, usual_starts_at: t("2026-12-23 17:00"), status: "skipped", reason: "student_holiday")
-      assert_equal [ [ "Student's holiday", "S$76.28" ] ], money[:lost][:reasons].map { _1.values_at(:label, :line) }
+      assert_equal [ [ "Student's holiday", "S$76.12" ] ], money[:lost][:reasons].map { _1.values_at(:label, :line) }
       assert_nil money[:lost][:lessons].sole[:lesson_id]
       cancelled("2026-12-23 17:00", "student", recurring_series: series, series_usual_starts_at: t("2026-12-23 17:00"))
-      assert_equal "Lost this month: S$76.28", money[:lost][:title]
+      assert_equal "Lost this month: S$76.12", money[:lost][:title]
     end
 
     test "credit from a package is lost at the package's price an hour" do
@@ -157,8 +157,8 @@ module Coach
       assert_equal 90, booked.reload.reserved_credit_minutes
       Cancellation.create!(lesson: booked, reason: "student", inside_window: false, cancelled_at: now)
       booked.update!(status: "cancelled")
-      # The spec's example: S$1,000 for 10 hours is S$96.50 an hour after the fee.
-      assert_equal "Lost this month: S$144.75", money[:lost][:title]
+      # The spec's example: S$1,000 for 10 hours is S$95.85 an hour after the fee, so 90 minutes is S$143.77.
+      assert_equal "Lost this month: S$143.77", money[:lost][:title]
     end
 
     test "the top students by earnings, with everyone else and whole-number shares" do
@@ -204,13 +204,13 @@ module Coach
       lesson("2027-01-09 10:00", learner: :priya, status: "confirmed")
       StudentHoliday.create!(learner: learners(:marcus), starts_on: "2027-01-10", ends_on: "2027-01-15", set_by: users(:marcus))
       forecast = money[:next_month]
-      assert_equal "January looks like S$305.12", forecast[:title]
-      assert_equal [ [ "Weekly lessons", "S$305.12" ], [ "Other lessons and classes", "S$76.28" ], [ "Students on holiday", "-S$76.28" ] ],
+      assert_equal [ "2027-01", "January looks like S$304.48" ], forecast.values_at(:month, :title)
+      assert_equal [ [ "Weekly lessons", "S$304.48" ], [ "Other lessons and classes", "S$76.12" ], [ "Students on holiday", "-S$76.12" ] ],
                    forecast[:rows].map { _1.values_at(:label, :line) }
       assert_equal "Marcus is away for part of January.", forecast[:note]
 
       CoachHoliday.create!(coach_profile: coach, starts_on: "2027-01-18", ends_on: "2027-01-31")
-      assert_equal "January looks like S$152.56", money[:next_month][:title]
+      assert_equal "January looks like S$152.24", money[:next_month][:title]
     end
 
     test "another coach's lessons and money count for nothing" do

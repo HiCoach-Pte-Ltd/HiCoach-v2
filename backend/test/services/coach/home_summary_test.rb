@@ -6,9 +6,9 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   def coach = coach_profiles(:daniel)
   def summary(at: now, for_coach: coach) = Coach::HomeSummary.new(for_coach, now: at).call
 
-  # Daniel's December at Sat 12 Dec 8:45 am, after HiCoach's fee (S$80 lesson -> S$76.28):
-  # 20 taught lessons and James Wong's late cancellation = 21 x 7628.
-  LESSON = 7_628
+  # Daniel's December at Sat 12 Dec 8:45 am, after HiCoach's fee (S$80 lesson -> S$76.12):
+  # 20 taught lessons and James Wong's late cancellation = 21 x 7612.
+  LESSON = 7_612
 
   test "earned so far is December's earnings after the fee, James Wong's late cancellation included" do
     assert_equal 21 * LESSON, summary.dig(:month, :earned_cents)
@@ -45,13 +45,13 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
 
   test "a 90-minute booked lesson counts at its price minus the fee" do
     lessons(:marcus_today).update!(ends_at: t("2026-12-12 10:30"))
-    assert_equal 4 * LESSON + 11_492, summary.dig(:month, :booked_cents)
+    assert_equal 4 * LESSON + 11_468, summary.dig(:month, :booked_cents)
   end
 
   test "a booked lesson with a distance charge counts with it, minus the fee" do
     lessons(:marcus_today).update!(surcharge_cents: 3000, surcharge_km: 5)
-    # S$110, less 3.4% (S$3.74) and S$1.
-    assert_equal 4 * LESSON + 10_526, summary.dig(:month, :booked_cents)
+    # S$110, less 3.6% (S$3.96) and S$1.
+    assert_equal 4 * LESSON + 10_504, summary.dig(:month, :booked_cents)
   end
 
   test "a confirmed S$0 lesson later this month adds nothing to booked" do
@@ -109,7 +109,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     s = summary(at: t("2027-01-01 00:30"))
     assert_equal "January", s.dig(:month, :name)
     assert_equal 4_000, s.dig(:month, :earned_cents)
-    assert_equal 468_984, s.dig(:month, :best_month_cents), "November is still the best"
+    assert_equal 468_336, s.dig(:month, :best_month_cents), "November is still the best"
     CoachEarning.create!(coach_profile: coach, amount_cents: 400_000, source: "package_upfront", earned_at: t("2026-12-20 10:00"))
     assert_equal 21 * LESSON + 900 + 400_000, summary(at: t("2027-01-01 00:30")).dig(:month, :best_month_cents), "December counts as an earlier month"
   end
@@ -119,8 +119,8 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "best month is the highest earlier month, by when the money was earned" do
-    # November: S$1,600 package + 39 x 7628 + one 90-minute 11492
-    assert_equal 160_000 + 39 * LESSON + 11_492, summary.dig(:month, :best_month_cents)
+    # November: S$1,600 package + 39 x 7612 + one 90-minute 11468
+    assert_equal 160_000 + 39 * LESSON + 11_468, summary.dig(:month, :best_month_cents)
     assert_equal 3 * LESSON, summary(at: t("2026-11-01 00:30")).dig(:month, :best_month_cents), "only October is earlier"
   end
 
@@ -166,11 +166,11 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "the wallet is what was earned minus what was withdrawn" do
-    assert_equal 148_600, summary.dig(:money, :wallet_cents)
+    assert_equal 147_568, summary.dig(:money, :wallet_cents)
   end
 
   test "the month block for the sample Saturday" do
-    assert_equal({ name: "December", earned_cents: 160_188, booked_cents: 38_140, best_month_cents: 468_984 }, summary[:month])
+    assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336 }, summary[:month])
   end
 
   test "students is the \"Your students\" card, and null for a coach with nothing to show" do
@@ -211,7 +211,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
                    learner_name: "Marcus Tan", learner_age: nil, payer_name: nil, location_name: "Farrer Park Tennis Centre",
                    private_note: "Bring the ball machine", private_note_from: nil, status: "confirmed", late_cancellation: false,
                    rain: nil, series: nil, reschedule: nil, credit: nil,
-                   money: { line: "You earn S$76.28", card_cents: 8000, coach_receives_cents: 7628 } }, marcus)
+                   money: { line: "You earn S$76.12", card_cents: 8000, coach_receives_cents: 7612 } }, marcus)
     assert_nil chloe[:money], "credit covers Chloe's lesson"
     assert_equal "Paid with 1 h of credit", chloe.dig(:credit, :line)
     assert_equal "Lisa Moh", chloe[:payer_name]

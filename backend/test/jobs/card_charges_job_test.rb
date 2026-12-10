@@ -31,7 +31,7 @@ class CardChargesJobTest < ActiveJob::TestCase
       run_at("2026-12-15 11:00")
       assert_equal "completed", booked.reload.status
       assert_equal [ "charged", 8000 ], [ booked.card_payments.sole.status, booked.card_payments.sole.charged_cents ]
-      assert_equal 7628, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
+      assert_equal 7612, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
 
       # A later run charges nothing more.
       run_at("2026-12-15 11:05")
@@ -154,7 +154,7 @@ class CardChargesJobTest < ActiveJob::TestCase
       run_at("2026-12-16 09:05")
       assert_equal t("2026-12-16 09:05"), booked.unpaid_charge.reload.paid_at
       assert_equal %w[failed charged], booked.card_payments.order(:created_at).map(&:status)
-      assert_equal 7628, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
+      assert_equal 7612, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
     end
   end
 

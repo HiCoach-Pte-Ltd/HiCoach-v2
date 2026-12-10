@@ -94,6 +94,7 @@ Map<String, dynamic> earnings([String? period]) {
     student5('Wei Jie', 9300, 9),
   ];
   json['next_month'] = {
+    'month': '2027-01',
     'title': r'January looks like S$1,944',
     'rows': [
       {'label': 'Weekly lessons', 'cents': 214314, 'line': r'S$2,143.14'},
@@ -140,6 +141,7 @@ Map<String, dynamic> nothingYet() {
 TestApp earningsApp({
   Map<String, dynamic>? page,
   Map<String, dynamic>? stats,
+  Map<String, dynamic>? away,
   bool Function()? fail,
 }) => TestApp(
   token: 'tok',
@@ -147,6 +149,10 @@ TestApp earningsApp({
   reply: (o) => switch ((o.method, o.path)) {
     (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
     (_, '/api/v1/coach/wallet') => jsonReply(200, readExample('coach_wallet')),
+    (_, '/api/v1/coach/students_away') => jsonReply(
+      200,
+      away ?? readExample('coach_students_away'),
+    ),
     (_, '/api/v1/coach/stats') => jsonReply(
       200,
       stats ?? readExample('coach_stats'),
@@ -187,7 +193,7 @@ void main() {
     expect(p.head.title, 'December 2026');
     expect(p.head.earlier!.key, '2026-11');
     expect(p.figures.first.value, '64%');
-    expect(p.lost.months.last.byReason, {'coach': 7628});
+    expect(p.lost.months.last.byReason, {'coach': 7612});
     expect(p.everyoneElse!.name, 'Everyone else');
     expect(p.packages.single.size, 38);
   });
@@ -203,8 +209,8 @@ void main() {
     expect(app.requestsTo('GET', _path).single.queryParameters, isEmpty);
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('Month to date'), findsOneWidget);
-    expect(find.text(r'S$1,601.88'), findsOneWidget);
-    expect(find.text(r'S$381.40 more expected'), findsOneWidget);
+    expect(find.text(r'S$1,598.52'), findsOneWidget);
+    expect(find.text(r'S$380.60 more expected'), findsOneWidget);
     expect(find.text('of open hours taken'), findsOneWidget);
     expect(find.text('Average month'), findsOneWidget);
     expect(find.text('23.5'), findsOneWidget);

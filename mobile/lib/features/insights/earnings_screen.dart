@@ -1,6 +1,8 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -41,7 +43,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
 
   @override
   Widget build(BuildContext context) => InsightsFrame<EarningsPage>(
-    part: WalletPart.earnings,
+    frame: WalletFrame.around(WalletPart.earnings),
     period: widget.period,
     page: earningsPageProvider.call,
     head: (page) => page.head,
@@ -401,6 +403,14 @@ class _NextMonthCard extends StatelessWidget {
           Divider(color: c.line),
           const SizedBox(height: HiCoachShape.space12),
           Text(next.note!, style: HiCoachText.label.copyWith(color: c.grey)),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => context.push(Routes.studentsAwayIn(next.month)),
+              child: const Text('See who is away'),
+            ),
+          ),
         ],
       ],
     );

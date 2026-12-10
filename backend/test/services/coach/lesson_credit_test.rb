@@ -2,7 +2,7 @@ require "test_helper"
 
 # What a lesson card says about the credit that pays for the lesson (spec, "Money on the lesson
 # card"). Sarah Koh buys Daniel's package of 10 hours of tennis for S$955 on Tue 1 Dec 2026: after
-# the fee it is worth S$921.53 to Daniel, S$92.15 an hour.
+# the fee it is worth S$915.12 to Daniel, S$91.51 an hour.
 class CoachLessonCreditTest < ActiveSupport::TestCase
   def daniel = coach_profiles(:daniel)
   def sarah = users(:sarah_koh)
@@ -62,8 +62,8 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     buy
     said = cards((14..23).map { book("2026-12-#{_1} 10:00") })
 
-    assert_equal [ "S$92.15 to your wallet" ] * 9 + [ "S$92.18 to your wallet" ], said.map { _1[:wallet_line] }
-    assert_equal 92_153, said.sum { _1[:wallet_cents] }
+    assert_equal [ "S$91.51 to your wallet" ] * 9 + [ "S$91.53 to your wallet" ], said.map { _1[:wallet_line] }
+    assert_equal 91_512, said.sum { _1[:wallet_cents] }
   end
 
   test "with 2 hours or less left the card says it is a good time to offer the next package, and to whom" do
@@ -106,7 +106,7 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
 
     assert_equal left.map(&:id), found.keys, "a lesson that is over has no line"
     assert_equal "After this lesson: 4 of 10 hours done", found[left.first.id][:line]
-    assert_equal [ "Last lesson of Sarah's 10-hour package", "S$92.18 to your wallet" ], found[left.last.id].values_at(:line, :wallet_line)
+    assert_equal [ "Last lesson of Sarah's 10-hour package", "S$91.53 to your wallet" ], found[left.last.id].values_at(:line, :wallet_line)
   end
 
   test "lessons of other lengths: hours and minutes, and the card pays what the package can't" do
@@ -121,11 +121,11 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
                    "2 h 30 min left after this lesson",
                    "1 hour left after this lesson",
                    "Last lesson of Sarah's 10-hour package" ], said.map { _1[:line] }
-    # S$92.15 an hour is S$138.22 for 90 minutes; the last hour carries what the rounding left.
-    assert_equal [ 13_822 ] * 6 + [ 9_221 ], said.map { _1[:wallet_cents] }
-    assert_equal 92_153, said.sum { _1[:wallet_cents] }
+    # S$91.51 an hour is S$137.26 for 90 minutes; the last hour carries what the rounding left.
+    assert_equal [ 13_726 ] * 6 + [ 9_156 ], said.map { _1[:wallet_cents] }
+    assert_equal 91_512, said.sum { _1[:wallet_cents] }
     # The seventh lesson has an hour of credit; its last half hour is on Sarah's card.
-    assert_equal "You earn S$37.64", Coach::LessonMoney.for(lessons.last.reload)[:line]
+    assert_equal "You earn S$37.56", Coach::LessonMoney.for(lessons.last.reload)[:line]
   end
 
   test "a Paid upfront package says so: nothing more comes for its lessons" do
@@ -202,7 +202,7 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     buy
     book("2026-12-20 15:00")
     travel_to t("2026-12-12 08:45")
-    assert_equal before + 9_215, Coach::HomeSummary.new(daniel, now: Time.current).call.dig(:month, :booked_cents)
+    assert_equal before + 9_151, Coach::HomeSummary.new(daniel, now: Time.current).call.dig(:month, :booked_cents)
   end
 
   test "Home's expected money counts nothing more for credit that was paid upfront" do

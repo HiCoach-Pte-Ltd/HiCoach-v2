@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import '../../core/models/price_advice.dart';
 import '../links/link_models.dart' show LinkShare;
 
 /// The packages the coach offers (`GET /api/v1/coach/packages`): hours of
@@ -142,7 +143,8 @@ class CoachPackage {
   /// "Credit lasts 52 weeks · Paid per lesson".
   final String termsLine;
 
-  /// "You receive S$723.50 after the S$26.50 fee: …".
+  /// "You receive S$717.50 after the S$32.50 fee (3.6% + S$0.50 + S$0.50 an
+  /// hour): …".
   final String receiveLine;
 
   bool get paused => status == 'paused';
@@ -193,6 +195,7 @@ class PackagePreview {
     required this.priceLine,
     required this.termsLine,
     required this.receiveLine,
+    required this.suggestion,
   });
 
   final String title;
@@ -200,11 +203,16 @@ class PackagePreview {
   final String termsLine;
   final String receiveLine;
 
+  /// The package price to charge to receive the price typed; null when
+  /// that would pass the most the package can cost.
+  final PriceSuggestion? suggestion;
+
   factory PackagePreview.fromJson(Map<String, dynamic> json) => PackagePreview(
     title: jsonString(json, 'title'),
     priceLine: jsonString(json, 'price_line'),
     termsLine: jsonString(json, 'terms_line'),
     receiveLine: jsonString(json, 'receive_line'),
+    suggestion: PriceSuggestion.fromJson(json),
   );
 }
 
@@ -216,9 +224,9 @@ const maxPackageHours = 100;
 const minPackageWeeks = 4;
 const maxPackageWeeks = 104;
 
-/// The least a package can cost, S$1.04, and the most for each of its hours,
-/// S$1,000.
-const minPackagePriceCents = 104;
+/// The most a package can cost for each of its hours, S$1,000. The least is
+/// the package's own fee, which only the API works out: it refuses a lower
+/// price in its own words.
 const maxPackageCentsAnHour = 100000;
 
 int? _whole(String text, int min, int max) {
@@ -237,7 +245,7 @@ int? parsePackageWeeks(String text) =>
     _whole(text, minPackageWeeks, maxPackageWeeks);
 
 /// The price the coach typed for a package of [hours], in cents ("750",
-/// "955.50", "S$1,000"), or null when it isn't from S$1.04 to S$1,000 an
+/// "955.50", "S$1,000"), or null when it isn't a price of up to S$1,000 an
 /// hour.
 int? parsePackagePriceCents(String text, int hours) {
   final plain = text
@@ -249,7 +257,5 @@ int? parsePackagePriceCents(String text, int hours) {
   if (m == null) return null;
   final cents =
       int.parse(m[1]!) * 100 + int.parse((m[2] ?? '0').padRight(2, '0'));
-  return cents >= minPackagePriceCents && cents <= hours * maxPackageCentsAnHour
-      ? cents
-      : null;
+  return cents <= hours * maxPackageCentsAnHour ? cents : null;
 }

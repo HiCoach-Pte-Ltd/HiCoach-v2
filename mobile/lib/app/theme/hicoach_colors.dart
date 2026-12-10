@@ -36,6 +36,9 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     required this.iron,
     required this.ironDeep,
     required this.danger,
+    required this.dangerSoft,
+    required this.dangerDeep,
+    required this.dangerOnDark,
     required this.amberSoft,
     required this.amber,
     required this.amberDeep,
@@ -74,6 +77,9 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     iron: Color(0xFF7A858B),
     ironDeep: Color(0xFF4E585D),
     danger: Color(0xFFB5443F),
+    dangerSoft: Color(0xFFF6D5D1),
+    dangerDeep: Color(0xFF7E2723),
+    dangerOnDark: Color(0xFFF29A92),
     amberSoft: Color(0xFFFFF1CC),
     amber: Color(0xFFB86E00),
     amberDeep: Color(0xFF6E3E00),
@@ -110,6 +116,9 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
   final Color goldDeep, silver, silverDeep, bronze, bronzeDeep, bronzeSoft;
   final Color iron, ironDeep;
   final Color danger;
+
+  /// Money lost: the fill, its text, and the amount on [ink].
+  final Color dangerSoft, dangerDeep, dangerOnDark;
 
   /// "This needs your answer", and nothing else: the fill ([amberSoft]), the
   /// border and icon ([amber]) and the text ([amberDeep]) of a chip or card

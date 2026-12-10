@@ -44,11 +44,13 @@ Rails.application.routes.draw do
         resources :packages, only: %i[index create update destroy], format: false do
           get :preview, on: :collection
         end
+        resource :price_advice, only: :show, controller: "price_advice", format: false
         resource :home, only: :show, format: false
         resource :wallet, only: :show, format: false
         resource :earnings_trend, only: :show, format: false
         resource :earnings, only: :show, controller: "earnings", format: false
         resource :stats, only: :show, controller: "stats", format: false
+        resource :students_away, only: :show, controller: "students_away", format: false
         resources :withdrawals, only: :create, format: false
         resource :bank_account, only: %i[show update], format: false
         # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.

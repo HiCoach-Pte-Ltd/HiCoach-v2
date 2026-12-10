@@ -17,9 +17,9 @@ void main() {
     expect(page.note!.savedOn, 'Sat 5 Dec');
     expect(page.comingUp.single.learnerName, 'Chloe');
     expect(page.history.map((h) => h.outcome), [
-      r'S$76.28 earned',
+      r'S$76.12 earned',
       'Cancelled by Lisa',
-      r'S$76.28 late cancel',
+      r'S$76.12 late cancel',
       'Rained off',
     ]);
     final first = page.history.first;

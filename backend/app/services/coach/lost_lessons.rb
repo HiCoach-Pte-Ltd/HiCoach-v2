@@ -23,7 +23,9 @@ module Coach
 
     # starts_at: the lesson's time, in Singapore time. lesson_id: nil for a week left out before its
     # lesson was made.
-    Lost = Data.define(:lesson_id, :starts_at, :learner_name, :reason, :cents)
+    Lost = Data.define(:lesson_id, :starts_at, :learner, :reason, :cents) do
+      def learner_name = learner.name
+    end
 
     # The ids of these lessons that were still waiting for an answer when they were cancelled. A
     # lesson with no history (from before it was kept) counts as booked.
@@ -103,7 +105,7 @@ module Coach
       unmade_weeks.map do |week|
         series = week.recurring_series
         cents = after_fee(Lesson.price_cents_for(series.rate_for(week.usual_starts_at), series.duration_minutes) + series.surcharge_cents)
-        Lost.new(lesson_id: nil, starts_at: week.usual_starts_at.in_time_zone, learner_name: series.learner.name,
+        Lost.new(lesson_id: nil, starts_at: week.usual_starts_at.in_time_zone, learner: series.learner,
                  reason: WEEK_REASONS.fetch(week.reason), cents: cents)
       end
     end
@@ -122,7 +124,7 @@ module Coach
     end
 
     def lost(lesson, reason, cents)
-      Lost.new(lesson_id: lesson.id, starts_at: lesson.starts_at.in_time_zone, learner_name: lesson.learner.name, reason: reason, cents: cents)
+      Lost.new(lesson_id: lesson.id, starts_at: lesson.starts_at.in_time_zone, learner: lesson.learner, reason: reason, cents: cents)
     end
 
     # What an hour of the credit is worth to the coach: a package's price after the fee over its

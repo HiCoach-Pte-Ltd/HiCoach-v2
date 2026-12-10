@@ -136,12 +136,12 @@ void main() {
       'Marcus Tan',
       'Chloe (Lisa Moh)',
       'Month to date',
-      'S\$1,601.88',
-      'S\$381.40 expected from booked lessons',
-      'S\$1,486',
+      'S\$1,598.52',
+      'S\$380.60 expected from booked lessons',
+      'S\$1,475.68',
       'Withdraw by 11:59 pm tonight to be paid Sun 13 Dec',
       'December to date',
-      'S\$1,601.88 of your best month, S\$4,689.84',
+      'S\$1,598.52 of your best month, S\$4,683.36',
       'Today',
       'Invite',
       'Your students',
@@ -162,7 +162,7 @@ void main() {
 
   testPhone("today's card-paid lesson shows what it earns", (t) async {
     await appWith(home()).pump(t);
-    expect(find.text('You earn S\$76.28'), findsOneWidget);
+    expect(find.text('You earn S\$76.12'), findsOneWidget);
     // Only what the coach earns: what the student's card pays is on the
     // lesson's own page. Chloe's lesson is paid with credit: no line.
     expect(find.textContaining('card'), findsNothing);
@@ -343,7 +343,7 @@ void main() {
     expect(find.textContaining('expected from booked'), findsNothing);
     expect(find.text('December to date'), findsNothing);
     expect(find.text('On your way'), findsNothing);
-    expect(find.text('S\$1,486'), findsOneWidget); // the wallet stays
+    expect(find.text('S\$1,475.68'), findsOneWidget); // the wallet stays
     expect(find.text('Invite a student'), findsOneWidget);
     expect(find.text('Money from lessons shows here.'), findsOneWidget);
   });
@@ -351,7 +351,7 @@ void main() {
   testPhone('the expected caption is hidden when nothing is booked', (t) async {
     await appWith(home({'month.booked_cents': 0})).pump(t);
     expect(find.textContaining('expected from booked'), findsNothing);
-    expect(find.text('S\$1,601.88'), findsOneWidget);
+    expect(find.text('S\$1,598.52'), findsOneWidget);
   });
 
   testPhone('a coach with no earnings and an empty wallet has no money', (
@@ -516,7 +516,7 @@ void main() {
       final bar = t.widget<FractionallySizedBox>(
         find.byKey(const ValueKey('milestone-bar-fill')),
       );
-      expect(bar.widthFactor, closeTo(160188 / 468984, 1e-9));
+      expect(bar.widthFactor, closeTo(159852 / 468336, 1e-9));
     });
 
     testPhone('the bar is capped at 100%', (t) async {
@@ -532,7 +532,7 @@ void main() {
       expect(find.text('December to date'), findsNothing);
       expect(find.text('On your way'), findsNothing);
       expect(find.byKey(const ValueKey('milestone-bar-fill')), findsNothing);
-      expect(find.text('S\$1,601.88'), findsOneWidget); // the stat
+      expect(find.text('S\$1,598.52'), findsOneWidget); // the stat
     });
 
     testPhone('never earned: no milestone', (t) async {
@@ -551,11 +551,11 @@ void main() {
       'top':
           top ??
           [
-            {'name': 'Alex Tan', 'earned_cents': 30512},
-            {'name': 'Priya Lim', 'earned_cents': 30512},
-            {'name': 'Chloe', 'earned_cents': 22884},
-            {'name': 'James Wong', 'earned_cents': 22884},
-            {'name': 'Marcus Tan', 'earned_cents': 22884},
+            {'name': 'Alex Tan', 'earned_cents': 30448},
+            {'name': 'Priya Lim', 'earned_cents': 30448},
+            {'name': 'Chloe', 'earned_cents': 22836},
+            {'name': 'James Wong', 'earned_cents': 22836},
+            {'name': 'Marcus Tan', 'earned_cents': 22836},
           ],
       'lines': lines,
     };
@@ -593,12 +593,12 @@ void main() {
     ) async {
       final handle = t.ensureSemantics();
       await appWith(home()).pump(t);
-      expect(find.text('S\$305.12'), findsNWidgets(2));
-      expect(find.text('S\$228.84'), findsNWidgets(3));
+      expect(find.text('S\$304.48'), findsNWidgets(2));
+      expect(find.text('S\$228.36'), findsNWidgets(3));
       expect(fill(t, 1), 1.0);
       expect(fill(t, 2), 1.0);
-      expect(fill(t, 3), closeTo(22884 / 30512, 1e-9));
-      expect(fill(t, 5), closeTo(22884 / 30512, 1e-9));
+      expect(fill(t, 3), closeTo(22836 / 30448, 1e-9));
+      expect(fill(t, 5), closeTo(22836 / 30448, 1e-9));
       // Alex and Priya earned the same and share 1st in words, but the
       // crowns go by row whatever the ties (Joshua, 9 Dec 2026): gold,
       // silver, bronze, then iron circlets.
@@ -606,24 +606,24 @@ void main() {
       expect(find.text('Tied for the top spot'), findsOneWidget);
       expect(
         find.bySemanticsLabel(
-          'Joint 1st, Alex Tan, S\$305.12, Tied for the top spot',
+          'Joint 1st, Alex Tan, S\$304.48, Tied for the top spot',
         ),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel('Joint 1st, Priya Lim, S\$305.12'),
+        find.bySemanticsLabel('Joint 1st, Priya Lim, S\$304.48'),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel('Joint 3rd, Chloe, S\$228.84'),
+        find.bySemanticsLabel('Joint 3rd, Chloe, S\$228.36'),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel('Joint 3rd, James Wong, S\$228.84'),
+        find.bySemanticsLabel('Joint 3rd, James Wong, S\$228.36'),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel('Joint 3rd, Marcus Tan, S\$228.84'),
+        find.bySemanticsLabel('Joint 3rd, Marcus Tan, S\$228.36'),
         findsOneWidget,
       );
       handle.dispose();
@@ -634,9 +634,9 @@ void main() {
         home({
           'students': card(
             top: [
-              {'name': 'Alex Tan', 'earned_cents': 30512},
-              {'name': 'Priya Lim', 'earned_cents': 22884},
-              {'name': 'Chloe', 'earned_cents': 7628},
+              {'name': 'Alex Tan', 'earned_cents': 30448},
+              {'name': 'Priya Lim', 'earned_cents': 22836},
+              {'name': 'Chloe', 'earned_cents': 7612},
               {'name': 'Marcus Lee', 'earned_cents': 3814},
               {'name': 'Ravi Nair', 'earned_cents': 1907},
             ],
@@ -645,7 +645,7 @@ void main() {
       ).pump(t);
       // Every place its own; the crowns are the same as with ties.
       expect([for (var r = 1; r <= 5; r++) crown(t, r)], byRow);
-      expect(find.text('S\$76.28 ahead of Priya'), findsOneWidget);
+      expect(find.text('S\$76.12 ahead of Priya'), findsOneWidget);
     });
 
     testPhone("the card sits under the day's lessons", (t) async {
@@ -687,7 +687,7 @@ void main() {
         home({
           'students': card(
             top: [
-              {'name': 'Chloe', 'earned_cents': 7628},
+              {'name': 'Chloe', 'earned_cents': 7612},
             ],
           ),
         }),
