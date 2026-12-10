@@ -59,6 +59,9 @@ Sat 21 Nov · 9:00 to 10:00 am · Bishan court 2    Rained off
   - turned down: "Declined".
   A chargeback on a lesson takes its amount off that lesson's figure; at S$0 or below the row says
   "Taught" or the cancellation words with no amount. Tapping a row opens that lesson.
+  Rows go by the lesson's own date, not when it was cancelled. A cancelled lesson whose date is still
+  to come shows straight away, above the lessons before it (Decided: "keep it at the top", in the
+  right date order however many are cancelled).
 - Nothing in history: "No lessons yet".
 
 On a computer the page sits in the same 504 px column as the Students list, aligned left.
