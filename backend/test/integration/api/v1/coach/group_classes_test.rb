@@ -161,9 +161,11 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
 
     at_sample_time { get "/api/v1/coach/group_classes/#{id}", headers: auth(:daniel) }
     body = response.parsed_body["group_class"]
+    whys = [ { "detail" => "unwell", "label" => "Sick" }, { "detail" => "family_emergency", "label" => "Family emergency" },
+             { "detail" => "cant_make_it", "label" => "No longer able to make it" } ]
     assert_equal [ [ { "learner_name" => "Marcus Tan", "learner_age" => nil, "payer_name" => nil } ], true,
                    [ { "scope" => "this_class", "label" => "Cancel this class",
-                       "reasons" => [ { "reason" => "other", "label" => "Other", "penalty_line" => nil } ] } ],
+                       "reasons" => [ { "reason" => "other", "label" => "I'm not able to make it", "penalty_line" => nil, "details" => whys } ] } ],
                    "Its student is told, and nobody is charged.", nil ],
                  body.values_at("students", "can_cancel", "cancel_choices", "cancel_line", "cancelled_line")
 
@@ -175,17 +177,17 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     at_sample_time { post "/api/v1/coach/group_classes/#{id}/cancel", headers: auth(:daniel), as: :json }
     assert_response :unprocessable_entity
     assert_equal "invalid_reason", error_code
-    at_sample_time { post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other" }, headers: auth(:daniel), as: :json }
+    at_sample_time { post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other", detail: "bored" }, headers: auth(:daniel), as: :json }
     assert_response :unprocessable_entity
-    assert_equal "reason_needed", error_code
+    assert_equal "invalid_reason", error_code
 
     at_sample_time do
-      post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other", note: "The court is closed" }, headers: auth(:daniel), as: :json
+      post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other", detail: "unwell" }, headers: auth(:daniel), as: :json
     end
     assert_response :ok
     assert_equal [ [ "Marcus Tan" ], 0, "Class cancelled. Marcus Tan has been told." ], response.parsed_body.values_at("told_names", "points", "said")
     assert_equal [ "cancelled", false, [],
-                   "You cancelled this class. The students were told, and nobody was charged. Your reason: \"The court is closed\"." ],
+                   "You cancelled this class. The students were told, and nobody was charged. Your reason: Sick." ],
                  response.parsed_body["group_class"].values_at("status", "can_cancel", "cancel_choices", "cancelled_line")
     at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
     assert_equal [], response.parsed_body["group_classes"]

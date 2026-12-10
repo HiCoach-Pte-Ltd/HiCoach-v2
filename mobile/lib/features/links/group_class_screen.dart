@@ -51,7 +51,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
       say(
         await ref
             .read(groupClassProvider(widget.id).notifier)
-            .cancel(answer.scope, reason: answer.reason, note: answer.note),
+            .cancel(answer.scope, reason: answer.reason, detail: answer.detail),
       );
     } on ApiError catch (e) {
       if (e.status == 401) return;

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -445,6 +445,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000200) do
     t.uuid "place_id"
     t.string "location_detail"
     t.datetime "night_checked_at"
+    t.string "cancelled_detail"
     t.index ["coach_profile_id", "starts_at"], name: "index_group_classes_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_group_classes_on_coach_profile_id"
     t.index ["code"], name: "index_group_classes_on_code", unique: true

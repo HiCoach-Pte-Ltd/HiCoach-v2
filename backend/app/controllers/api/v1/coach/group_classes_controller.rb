@@ -45,17 +45,18 @@ module Api
           render json: { group_class: ::GroupClasses::Details.call(group_class) }
         end
 
-        # POST /api/v1/coach/group_classes/:id/cancel {scope, reason, note}: scope "this_class" (the
+        # POST /api/v1/coach/group_classes/:id/cancel {scope, reason, detail}: scope "this_class" (the
         # default), or "all_later" for a weekly class: this class and every later one. reason is one
         # the class's cancel_choices offer for that scope ("weather" or "other"; none for a class
-        # nobody is in), and "other" needs a note. Answers the class as it is now, who was told, and
-        # the sentence that says so, with any penalty point.
+        # nobody is in), and detail, optional, one of that reason's details. Answers the class as it
+        # is now, who was told, and the sentence that says so, with any penalty point.
         def cancel
           group_class = coach_profile.group_classes.find_by(id: params[:id])
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless group_class
 
           result = ::GroupClasses::Cancel.new(coach_profile, group_class, scope: params[:scope], reason: params[:reason],
-                                                                           note: params[:note], now: Time.current).call
+                                                                           detail: params[:detail], note: params[:note],
+                                                                           now: Time.current).call
           render json: { group_class: ::GroupClasses::Details.call(result.group_class), told_names: result.told_names,
                          points: result.points, said: result.said }
         end

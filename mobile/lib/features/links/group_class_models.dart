@@ -115,28 +115,38 @@ class ClassStudent {
       learnerAge == null ? learnerName : '$learnerName, $learnerAge';
 }
 
-/// One reason a class can be cancelled for: the API's `reason` ("weather" or
-/// "other"), its label, and what it does to the coach's penalty points ("You
-/// get 1 penalty point, because the class is less than 24 hours away."), or
-/// null when there is nothing to say.
+/// One reason a class can be cancelled for: the API's `reason` ("weather", or
+/// "other" for the coach not being able to make it), its label, what it does
+/// to the coach's penalty points ("You get 1 penalty point, because the class
+/// is less than 24 hours away."), or null when there is nothing to say, and
+/// the whys the coach can add ([details], code to words; none for weather).
 class CancelReason {
   const CancelReason({
     required this.reason,
     required this.label,
     required this.penaltyLine,
+    this.details = const {},
   });
 
   final String reason;
   final String label;
   final String? penaltyLine;
-
-  /// Other needs the coach's own words.
-  bool get needsNote => reason == 'other';
+  final Map<String, String> details;
 
   factory CancelReason.fromJson(Map<String, dynamic> j) => CancelReason(
     reason: jsonString(j, 'reason'),
     label: jsonString(j, 'label'),
     penaltyLine: jsonOptString(j, 'penalty_line'),
+    // A server from before the whys sends none.
+    details: j['details'] == null
+        ? const {}
+        : Map.fromEntries(
+            jsonList(
+              j,
+              'details',
+              (d) => MapEntry(jsonString(d, 'detail'), jsonString(d, 'label')),
+            ),
+          ),
   );
 }
 
