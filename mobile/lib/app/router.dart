@@ -25,6 +25,7 @@ import '../features/student_holiday/student_holiday_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/insights/earnings_screen.dart';
 import '../features/insights/stats_screen.dart';
+import '../features/insights/students_away_screen.dart';
 import '../features/lesson/lesson_screen.dart';
 import '../features/lesson/reschedule_screen.dart';
 import '../features/lesson/series_scope_sheet.dart';
@@ -139,6 +140,15 @@ abstract final class Routes {
   static const holiday = '/holiday';
   static const holidayReview = '/holiday/review';
   static const holidayDone = '/holiday/done';
+
+  /// "Set a holiday" with both dates ("2026-12-28") already picked.
+  static String holidayOn(String from, String to) =>
+      '$holiday?from=$from&to=$to';
+
+  /// "Students away", the holiday outlook. It starts with `/holiday`, so
+  /// "Done" on a holiday set from it goes back to Schedule.
+  static const studentsAway = '/holiday/students-away';
+  static String studentsAwayIn(String month) => '$studentsAway?period=$month';
 
   /// "Who is away?": the coach (the screens above) or one student. A
   /// student's holiday then has its own dates, review and done screens; a
@@ -404,7 +414,15 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.holiday,
-        builder: (_, _) => const HolidayDatesScreen(),
+        builder: (_, state) => HolidayDatesScreen(
+          from: DateTime.tryParse('${state.uri.queryParameters['from']}T00Z'),
+          to: DateTime.tryParse('${state.uri.queryParameters['to']}T00Z'),
+        ),
+      ),
+      GoRoute(
+        path: Routes.studentsAway,
+        builder: (_, state) =>
+            StudentsAwayScreen(period: state.uri.queryParameters['period']),
       ),
       GoRoute(
         path: Routes.holidayReview,

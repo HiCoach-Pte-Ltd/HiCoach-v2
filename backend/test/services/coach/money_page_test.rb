@@ -204,7 +204,7 @@ module Coach
       lesson("2027-01-09 10:00", learner: :priya, status: "confirmed")
       StudentHoliday.create!(learner: learners(:marcus), starts_on: "2027-01-10", ends_on: "2027-01-15", set_by: users(:marcus))
       forecast = money[:next_month]
-      assert_equal "January looks like S$304.48", forecast[:title]
+      assert_equal [ "2027-01", "January looks like S$304.48" ], forecast.values_at(:month, :title)
       assert_equal [ [ "Weekly lessons", "S$304.48" ], [ "Other lessons and classes", "S$76.12" ], [ "Students on holiday", "-S$76.12" ] ],
                    forecast[:rows].map { _1.values_at(:label, :line) }
       assert_equal "Marcus is away for part of January.", forecast[:note]

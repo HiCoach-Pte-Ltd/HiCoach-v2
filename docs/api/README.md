@@ -397,7 +397,7 @@ Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph 
 - `average`: `{"columns": ["Last 3", "Last 12"], "rows": [{"label": "Earned", "values": ["S$1,667", "S$1,377"]}, ...]}` over months that are over, whatever the period; `null` before one is.
 - `lost`: `title`; `months`, the same months as the trend (from the coach's first month), each with its total `cents` and `by_reason` (`weather`, `student`, `holiday`, `coach`, `card`, `waived`, in cents, only those with something lost); `reasons`, `[{"key", "label", "line"}]`, with the period's amount for each; `lessons`, the period's lost lessons, the latest first (`lesson_id` is `null` for a week left out before its lesson was made).
 - `top_students`: `earnings` (`rows` of up to 5 with `cents`, `line` and `percent`, and `everyone_else` or `null`), `cancelled` (`rows` with `line` "3 of 8, 1 late" and `percent`, and `note`), `packages` (`rows` with `line` "38 days" and `days`, the quickest first, and `lines` for packages still going).
-- `next_month`: `title` ("January looks like S$1,944"), `rows` of `{"label", "cents", "line"}` (students' holidays are below 0) and `note`; `null` when the period is over or nothing is planned.
+- `next_month`: `month` ("2027-01"), `title` ("January looks like S$1,944"), `rows` of `{"label", "cents", "line"}` (students' holidays are below 0) and `note`; `null` when the period is over or nothing is planned.
 
 ### GET /api/v1/coach/stats
 
@@ -411,6 +411,20 @@ Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph 
 - `busy_hours`: the week in steps of 2 hours (`Coach::BusyHours`). `note`; `summary` ("Fullest on Saturday mornings, emptiest on Tuesday afternoons.", `null` when nothing stands out); `rows`, each with a `label` ("8 am") and 7 `cells`, Monday first: `{"level": 0 to 4, "line"}`, or `null` where the coach is closed. `null` before any open hour has passed.
 - `lessons`: `rows` of `{"label", "line"}` (answer time, requests not answered in time, cancelled by students, cancelled by the coach, stopped by weather; the first two only when there is something to say) and `note` or `null`.
 - `contacts`: the students to get in touch with now, whatever the period (`Coach::StudentsToContact`), the most urgent first: `name`, `line`, `action` (`message`: open the chat with `payer_id`; `send_package`: send `learner_id` and `payer_id` a package), `learner_id` (can be `null` for `message`) and `payer_id`.
+
+### GET /api/v1/coach/students_away
+
+"Students away" (`docs/requirements.md`, "Holiday outlook"), worked out by `Coach::StudentsAway`. Query: `period`, a month (`2026-12`): this month or one of the 12 after it; anything else gives this month. Every amount is after HiCoach's fee. The shape, with made-up figures: [`examples/coach_students_away.json`](examples/coach_students_away.json).
+
+`200`:
+
+- `period`, `title`, `earlier`, `later`, `choices`: as for `GET /api/v1/coach/earnings`, months only.
+- `summary`: the month's `label`, `line` ("-S$686.52" or "Nothing lost"), `note` ("9 lessons, 5 students") and `tone`.
+- `tone`, here and below: `lost` (a student's holiday takes out a lesson), `none`, or `holiday` (nothing lost, and the coach is on holiday the whole time).
+- `quietest`: the week that loses the most, of those that aren't over: `{"starts_on", "label", "line"}`, or `null`. `selected`: the Monday of the week to open on.
+- `weeks`: Monday to Sunday, every week with a day of the month in it: `starts_on`, `tone`, `line` (whole dollars: "-S$305"; "None"; "Away" for `holiday`), `days` and `detail`.
+- Each of `days`: `date`, `day` (its number), `this_month`, `past`, `today`, `tone`, `level` (lessons lost: 0, 1, or 2 for more), `students` (how many miss a lesson that day) and `detail`.
+- `detail`: `title`, `line` ("S$381.40 less than usual"), `note` (about the coach's own holiday, or `null`); `students`, the most money first, `{"learner_id", "name", "dates", "line", "lessons"}` (`dates` is `null` once the holiday was removed); `still_on`, `{"line", "lessons"}`, what is still to come in a week (`null` for a day, and when nothing is); `take_off`, `{"label", "from", "to"}`, the dates to open "Set a holiday" with, or `null`.
 
 ### GET /api/v1/coach/schedule
 

@@ -233,6 +233,25 @@ void main() {
     expect(find.text('Tap your first day away, then your last.'), findsOne);
   });
 
+  testPhone("Schedule's Week view opens Students away", (t) async {
+    final app = changeApp(holidays: const [], list: const []);
+    await openSchedule(t, app);
+    await t.tap(find.text('Week'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Students away'));
+    await t.tap(find.text('Students away'));
+    await t.pumpAndSettle();
+    expect(
+      app
+          .requestsTo('GET', '/api/v1/coach/students_away')
+          .single
+          .queryParameters,
+      isEmpty,
+    );
+    // This test's server doesn't know the page, so it can be tried again.
+    expect(find.text("Couldn't load who is away."), findsOneWidget);
+  });
+
   testPhone('a holiday on now says so', (t) async {
     final app = changeApp(
       holidays: [

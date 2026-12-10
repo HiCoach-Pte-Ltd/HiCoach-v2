@@ -165,9 +165,11 @@ class _WideShell extends ConsumerWidget {
     final c = context.colors;
     final media = MediaQuery.of(context);
     final current = menuIndexFor(uri);
-    final isTab = _tabPaths.contains(uri.path);
+    // The tabs, and the one calendar that has two columns of its own.
+    final fills =
+        _tabPaths.contains(uri.path) || uri.path == Routes.studentsAway;
     final mainWidth = media.size.width - HcSideMenu.width;
-    final width = isTab
+    final width = fills
         ? mainWidth
         : (mainWidth < wideReadingWidth ? mainWidth : wideReadingWidth);
     return ColoredBox(
@@ -205,7 +207,7 @@ class _WideShell extends ConsumerWidget {
                       size: Size(width, media.size.height),
                       padding: media.padding.copyWith(left: 0),
                     ),
-                    child: isTab
+                    child: fills
                         ? child
                         : DecoratedBox(
                             decoration: BoxDecoration(
