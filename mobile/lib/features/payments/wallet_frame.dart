@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../insights/insights_frame.dart';
 
 /// The parts of the Wallet tab (docs/requirements.md, "The Wallet tab"), in
 /// the order of its switch, and where each one is.
@@ -53,6 +54,21 @@ class WalletFrame extends ConsumerWidget {
 
   /// The widest the tab is laid out on a computer.
   static const maxWidth = 1120.0;
+
+  /// The frame of one part, for its figures (InsightsFrame).
+  static PeriodPageFrame around(WalletPart part) =>
+      ({
+        required joined,
+        required periodKey,
+        required period,
+        required child,
+      }) => WalletFrame(
+        part: part,
+        joined: joined,
+        periodKey: periodKey,
+        period: period,
+        child: child,
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

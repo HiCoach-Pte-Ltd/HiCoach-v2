@@ -557,11 +557,15 @@ Earnings dashboard (Decided, 8 Dec 2026): monthly averages, earnings lost to wea
 
 Holiday outlook (Decided, 5 Dec 2026): a calendar that shows the coach when their students will be away, so they can plan, for example by taking their own holiday in a quiet week.
 
-- Each day and week is shaded by how many of the coach's students are on holiday and how much income that takes away: the darker the shade, the more students and money away.
-- Tapping a day or week shows who is away and the income lost, for example "6 students away · S$1,840 less than usual".
-- Income lost is the lessons that the students' holidays cancel, each valued at that lesson's price. Over a holiday period it includes the lessons the student's recurring series would have produced in it.
-- It covers the holidays students set for themselves and the ones the coach set for a student.
-- The figures come from the backend; the app never works them out. It sits with the coach's insights and schedule, designed in area 3 (coach business).
+- It is a calendar called "Students away" (Decided, Joshua, 11 Dec 2026, from drawn previews; built the same day). It is opened from Schedule's Week view, beside "Your holidays", and from Earnings when next month's forecast says a student is away.
+- A day counts only the students who miss a lesson that day (Decided, Joshua, 11 Dec 2026). A student who is away but has no lesson then isn't counted. For example, Alex is away from 16 to 19 December and has a lesson on Thursdays: Thursday the 17th shows 1 student, and Friday the 18th shows none.
+- Red is money lost, and green with a tick is nothing lost (Decided, Joshua, 11 Dec 2026; replaces shading by how many students are away). A day is a darker red when more than one lesson is lost, and shows how many students miss one. Each week shows its amount, for example "-S$305", or "None".
+- Tapping a day or week shows who misses a lesson, the dates of their holiday, the lessons and the money, for example "S$381.40 less than usual". A week also shows what is still on, which is what the coach would give up by going away too.
+- "Take this week off" opens "Set a holiday" with those dates picked. Nothing is cancelled until the coach confirms there.
+- The dark area shows the month's total and its quietest week, the one that loses the most.
+- Income lost is the lessons that students' holidays cancel, and the weeks of their weekly lessons that fall in the holiday, also those whose lessons aren't made yet. It covers the holidays students set for themselves and the ones the coach set for a student.
+- Recommended details: amounts are what the coach receives after HiCoach's fee, so they match Earnings (before: the lesson's price). It shows this month and the 12 after it. A late cancellation that was charged isn't lost. Places in group classes that a student gives up for a holiday aren't counted. Days of the coach's own holiday are marked, and can't be taken off again.
+- The figures come from the backend (`GET /api/v1/coach/students_away`); the app never works them out.
 
 ### Payouts and earnings
 
