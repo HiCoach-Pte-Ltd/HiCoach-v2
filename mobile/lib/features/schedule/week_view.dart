@@ -91,6 +91,10 @@ class WeekView extends StatelessWidget {
             onPressed: () => context.push(Routes.holidays),
             child: const Text('Your holidays'),
           ),
+          TextButton(
+            onPressed: () => context.push(Routes.studentsAway),
+            child: const Text('Students away'),
+          ),
         ],
       ),
     ];

@@ -99,6 +99,7 @@ class EarningsPage {
                 (label: r['label']! as String, line: r['line']! as String),
             ],
             note: n['note'] as String?,
+            month: n['month']! as String,
           ),
         },
       );
@@ -300,11 +301,15 @@ class NextMonth {
     required this.title,
     required this.rows,
     required this.note,
+    required this.month,
   });
 
   final String title;
   final List<({String label, String line})> rows;
   final String? note;
+
+  /// "2027-01", for "Students away".
+  final String month;
 }
 
 /// One period of "Earnings" (null is this month); dropped when the screen is

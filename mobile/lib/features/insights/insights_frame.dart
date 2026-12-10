@@ -8,15 +8,23 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../home/earnings_trend.dart';
-import '../payments/wallet_frame.dart';
 import 'earnings_models.dart';
 
-/// What Earnings and Stats share in the Wallet tab: the period picked, loading
+/// The page around the figures: its title and the period picker. [joined]
+/// means the child starts with the rest of the dark header.
+typedef PeriodPageFrame = Widget Function({
+  required bool joined,
+  required String? periodKey,
+  required Widget? period,
+  required Widget child,
+});
+
+/// What Earnings, Stats and Students away share: the period picked, loading
 /// its figures, and keeping the last ones on screen meanwhile.
 class InsightsFrame<T> extends ConsumerStatefulWidget {
   const InsightsFrame({
     super.key,
-    required this.part,
+    required this.frame,
     required this.period,
     required this.page,
     required this.head,
@@ -24,7 +32,7 @@ class InsightsFrame<T> extends ConsumerStatefulWidget {
     required this.builder,
   });
 
-  final WalletPart part;
+  final PeriodPageFrame frame;
 
   /// The period to open on; null is this month.
   final String? period;
@@ -74,8 +82,7 @@ class _InsightsFrameState<T> extends ConsumerState<InsightsFrame<T>> {
         ),
       );
     }
-    return WalletFrame(
-      part: widget.part,
+    return widget.frame(
       joined: !failed && page != null,
       periodKey: _period,
       period: page == null

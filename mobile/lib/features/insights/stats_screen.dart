@@ -26,7 +26,7 @@ class StatsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InsightsFrame<StatsPage>(
-    part: WalletPart.stats,
+    frame: WalletFrame.around(WalletPart.stats),
     period: period,
     page: statsPageProvider.call,
     head: (page) => page.head,
