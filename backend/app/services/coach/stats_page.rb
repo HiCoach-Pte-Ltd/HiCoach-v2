@@ -1,7 +1,7 @@
 module Coach
   # "Stats" in the Wallet tab (docs/requirements.md, "Earnings dashboard"), over the period the coach
   # picks (InsightsPeriod): how the open hours were used, the busy and empty hours, how lessons went,
-  # and the students to get in touch with now. The app works nothing out.
+  # who opens the booking page, new and returning students, what weather took, and the students to get in touch with now. The app works nothing out.
   class StatsPage
     AVERAGE_MONTHS = 12
 
@@ -18,6 +18,9 @@ module Coach
         hours: hours, rest: rest,
         busy_hours: BusyHours.new(@open_hours, period: @period, now: @now).call,
         lessons: lessons,
+        booking_page: PageVisits.new(@coach, period: @period, now: @now).call,
+        students: StudentMix.new(@coach, period: @period, now: @now).call,
+        weather: WeatherHours.new(@coach, period: @period).call,
         contacts: StudentsToContact.new(@coach, now: @now).call
       )
     end

@@ -95,6 +95,10 @@ void main() {
   testPhone('Take this week off opens the holiday with its dates', (t) async {
     final app = earningsApp();
     await openAway(t, app);
+    expect(
+      find.text('You can pick fewer days on the next screen.'),
+      findsOneWidget,
+    );
     await tap(t, find.text('Take this week off'));
     expect(find.text('Set a holiday'), findsOneWidget);
     expect(find.text('· 7 days'), findsOneWidget);

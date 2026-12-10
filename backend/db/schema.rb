@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_030000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_000100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -24,6 +24,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_030000) do
     t.datetime "updated_at", null: false
     t.index ["jti"], name: "index_allowlisted_jwts_on_jti", unique: true
     t.index ["user_id"], name: "index_allowlisted_jwts_on_user_id"
+  end
+
+  create_table "booking_page_views", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "visitor", null: false
+    t.datetime "viewed_at", null: false
+    t.index ["coach_profile_id", "viewed_at"], name: "index_booking_page_views_on_coach_profile_id_and_viewed_at"
   end
 
   create_table "booking_stops", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1062,6 +1069,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_030000) do
   end
 
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
+  add_foreign_key "booking_page_views", "coach_profiles"
   add_foreign_key "booking_stops", "users"
   add_foreign_key "booking_stops", "users", column: "lifted_by_id"
   add_foreign_key "booking_stops", "users", column: "stopped_by_id"

@@ -55,12 +55,11 @@ module Coach
     # lesson that used the last of it, averaged over the packages finished in the period. lines: how
     # far the students still on a package are, "Alex: 6 of 10 hours in 5 weeks".
     def packages
-      batches = CreditBatch.where(coach_profile: @coach).where.not(package_purchase_id: nil)
-                           .includes(credit_uses: :lesson, package_purchase: :package_link).select { _1.package_purchase.paid? }
+      batches = PackageUse.batches(@coach)
       learners = StudentEarnings.new(@coach).learners_of(batches.map(&:package_purchase))
       names = names_of(learners.values)
       named = batches.filter_map { |batch| [ names[learners[batch.package_purchase_id]], batch ] if learners[batch.package_purchase_id] }
-      finished, going = named.partition { |_, batch| used_minutes(batch) >= batch.minutes }
+      finished, going = named.partition { |_, batch| PackageUse.finished?(batch) }
       { rows: finished_rows(finished), lines: going_lines(going) }
     end
 
@@ -82,10 +81,9 @@ module Coach
       end
     end
 
-    def uses(batch) = batch.credit_uses.select { _1.status == "used" }
-    def used_minutes(batch) = uses(batch).sum(&:minutes)
-    def last_used_at(batch) = uses(batch).map { _1.lesson.ends_at.in_time_zone }.max
-    def bought_on(batch) = (batch.package_purchase.paid_at || batch.added_at).in_time_zone.to_date
+    def used_minutes(batch) = PackageUse.used_minutes(batch)
+    def last_used_at(batch) = PackageUse.last_used_at(batch)
+    def bought_on(batch) = PackageUse.bought_on(batch)
     def hours(minutes) = TaughtTime.hours(minutes)
     def names_of(ids) = Learner.where(id: ids).pluck(:id, :name).to_h
   end

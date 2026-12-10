@@ -7,13 +7,16 @@
 # Tests put Trips::Fake in place of the meter.
 #
 # A meter answers:
-#   metres(from_google_place_id, to_google_place_id) -> Integer, or nil when Google finds no route
+#   route(from_google_place_id, to_google_place_id) -> Route, or nil when Google finds no route
 #
 # What may be kept (Google's Routes policies, read 9 Dec 2026): Google's content may be stored only
 # where its terms say so, and they don't say so for a distance. So the distance is never saved: a
 # lesson keeps the charge it led to (Surcharges). An answer is remembered for 10 minutes only, so
 # the New lesson form's checks and the save that follows ask Google once.
 module Trips
+  # One trip: how far it is and how long it takes.
+  Route = Data.define(:metres, :seconds)
+
   # Google couldn't be reached, or refused the request.
   class Unavailable < StandardError; end
 
@@ -21,6 +24,10 @@ module Trips
   # After Google couldn't be reached it isn't asked again for this long.
   DOWN_FOR = 1.minute
   DOWN_KEY = "trips/down".freeze
+  # How many trips Google is asked for at the same time.
+  AT_ONCE = 8
+  # What is remembered for a pair with no route between them.
+  NO_ROUTE = :none
 
   def self.meter
     return @meter if defined?(@meter)
@@ -37,21 +44,44 @@ module Trips
 
   # The metres from one Place to another, or nil when Google finds no route between them. Raises
   # Unavailable when there is no key or Google can't be reached.
-  def self.metres(from:, to:)
-    raise Unavailable, "no Google Maps key" unless on?
-    return 0 if from.google_place_id == to.google_place_id
-    raise Unavailable, "Google couldn't be reached a moment ago" if Rails.cache.read(DOWN_KEY)
+  def self.metres(from:, to:) = routes([ [ from, to ] ]).values.first&.metres
 
-    Rails.cache.fetch("trips/#{from.google_place_id}/#{to.google_place_id}", expires_in: KEPT_FOR) do
-      ask(from.google_place_id, to.google_place_id)
-    end
+  # { [from, to] => Route or nil } for pairs of Places, each pair asked for once. Raises Unavailable
+  # like metres, also when only one of them can't be measured.
+  def self.routes(pairs)
+    raise Unavailable, "no Google Maps key" unless on?
+
+    known = pairs.uniq.index_with { |from, to| remembered(from, to) }
+    missing = known.select { |_, route| route.nil? }.keys
+    ask(missing).each { |pair, route| known[pair] = remember(*pair, route || NO_ROUTE) } if missing.any?
+    known.transform_values { _1 == NO_ROUTE ? nil : _1 }
   end
 
-  def self.ask(from_id, to_id)
-    meter.metres(from_id, to_id)
+  # The requests run side by side; only the meter is used in the threads, never the database.
+  def self.ask(pairs)
+    raise Unavailable, "Google couldn't be reached a moment ago" if Rails.cache.read(DOWN_KEY)
+
+    meter = self.meter
+    pairs.each_slice(AT_ONCE).flat_map do |slice|
+      slice.map do |pair|
+        ids = pair.map(&:google_place_id)
+        Thread.new { meter.route(*ids) }.tap { _1.report_on_exception = false }
+      end.zip(slice).map { |thread, pair| [ pair, thread.value ] }
+    end
   rescue Unavailable
     Rails.cache.write(DOWN_KEY, true, expires_in: DOWN_FOR)
     raise
   end
-  private_class_method :ask
+
+  def self.remembered(from, to)
+    from.google_place_id == to.google_place_id ? Route.new(metres: 0, seconds: 0) : Rails.cache.read(cache_key(from, to))
+  end
+
+  def self.remember(from, to, route)
+    Rails.cache.write(cache_key(from, to), route, expires_in: KEPT_FOR)
+    route
+  end
+
+  def self.cache_key(from, to) = "trips/2/#{from.google_place_id}/#{to.google_place_id}"
+  private_class_method :ask, :remembered, :remember, :cache_key
 end

@@ -275,6 +275,64 @@
     ],
     "note": "10 pm to 10 am doesn't count in your answer time, unless you answer at night."
   },
+  "booking_page": {
+    "rows": [
+      {
+        "label": "Views",
+        "note": "from 52 people",
+        "line": "84",
+        "percent": 100
+      },
+      {
+        "label": "Asked to book",
+        "note": null,
+        "line": "9",
+        "percent": 11
+      },
+      {
+        "label": "Booked",
+        "note": null,
+        "line": "6",
+        "percent": 7
+      }
+    ],
+    "note": "Your own visits don't count."
+  },
+  "students": {
+    "new": 3,
+    "returning": 14,
+    "packages": {
+      "label": "Packages bought again",
+      "line": "3 of 4",
+      "note": "Within 30 days of finishing the last one"
+    }
+  },
+  "weather": {
+    "note": "Jan 2026 to Dec 2026",
+    "rows": [
+      {
+        "label": "Morning",
+        "note": "before 12 pm",
+        "line": "-S$76.28",
+        "lessons": "1 lesson",
+        "percent": 20
+      },
+      {
+        "label": "Afternoon",
+        "note": "12 pm to 5 pm",
+        "line": "-S$381.40",
+        "lessons": "5 lessons",
+        "percent": 100
+      },
+      {
+        "label": "Evening",
+        "note": "after 5 pm",
+        "line": "-S$152.56",
+        "lessons": "2 lessons",
+        "percent": 40
+      }
+    ]
+  },
   "contacts": [
     {
       "name": "Ravi Nair",

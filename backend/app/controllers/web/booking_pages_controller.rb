@@ -11,6 +11,7 @@ module Web
     # GET /:slug
     def show
       @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current)
+      count_view
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers
@@ -56,6 +57,16 @@ module Web
     end
 
     private
+
+    # A view of the page, for the coach's Stats (BookingPageView). The visitor is a random number kept
+    # in the browser for a year. Coming back to the page after a refused booking isn't a new view.
+    def count_view
+      return if request.head? || flash[:book_error] || current_user&.id == @coach.user_id || BookingPageView.program?(request.user_agent)
+
+      visitor = cookies[:visitor].to_s[/\A\h{8}(-\h{4}){3}-\h{12}\z/] || SecureRandom.uuid
+      cookies[:visitor] = { value: visitor, expires: 1.year, httponly: true, same_site: :lax, secure: request.ssl? }
+      @coach.booking_page_views.create!(visitor: visitor, viewed_at: Time.current)
+    end
 
     def find_coach
       @coach = CoachProfile.find_by(slug: params[:slug])

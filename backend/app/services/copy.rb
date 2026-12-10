@@ -159,6 +159,8 @@ module Copy
     "places_unavailable" => "Place search isn't working right now. Type the place instead.",
     "place_pick" => "Pick the place from the suggestions.",
     "distance_unmeasured" => "The distance to the new place couldn't be measured just now, so its distance charge isn't known. Try again in a minute.",
+    "travel_unavailable" => "Google Maps isn't answering right now. Try again in a minute.",
+    "travel_slow_down" => "That's a lot of asking. Wait a minute, then try again.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "places_sign_in" => "Sign in again to search for a place.",

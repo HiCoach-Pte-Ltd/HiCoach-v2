@@ -170,6 +170,9 @@ dashboard (monthly averages, earnings lost by reason, top students, time periods
 more figures such as real hourly earnings and a yearly income statement), and on the lesson card the
 previous notes, the chance of rain and rain check, and the package progress (spec, Coach Home, lesson
 cards and earnings data). The weather lines need a weather source (open decision 16) and the chat.
+Earnings, Stats, Students away and, on 11 Dec 2026, its last part (travel, real hourly earnings,
+booking page views, the yearly income statement) are built. Left open: whether to add a "Student
+didn't show up" button, without which no-shows can't be counted.
 
 ### Slice 13: admin panel
 

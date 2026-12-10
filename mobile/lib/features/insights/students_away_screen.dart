@@ -427,6 +427,14 @@ class _DetailCard extends StatelessWidget {
               child: Text(off.label, textAlign: TextAlign.center),
             ),
           ),
+          if (off.from != off.to) ...[
+            const SizedBox(height: HiCoachShape.space8),
+            Text(
+              'You can pick fewer days on the next screen.',
+              textAlign: TextAlign.center,
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+          ],
         ],
       ],
     );

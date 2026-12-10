@@ -10,6 +10,8 @@ import '../../core/widgets/empty_state_card.dart';
 import '../home/earnings_trend.dart';
 import '../payments/wallet_frame.dart';
 import 'earnings_models.dart';
+import 'hourly_card.dart';
+import 'income_card.dart';
 import 'insights_frame.dart';
 import 'lost_card.dart';
 import 'top_students_card.dart';
@@ -85,8 +87,12 @@ class _Money extends StatelessWidget {
     final next = p.nextMonth == null
         ? null
         : _NextMonthCard(next: p.nextMonth!);
+    final hourly = nothingYet ? null : HourlyCard(period: p.head.period);
+    final income = nothingYet ? null : const IncomeCard();
     final note = Text(
-      "Amounts are after HiCoach's fee.",
+      nothingYet
+          ? "Amounts are after HiCoach's fee."
+          : "Amounts are after HiCoach's fee, except what students paid.",
       textAlign: TextAlign.center,
       style: HiCoachText.caption.copyWith(color: c.grey),
     );
@@ -101,12 +107,18 @@ class _Money extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: CardStack([_Band(page: p, card: true), months, ?next]),
+                child: CardStack([
+                  _Band(page: p, card: true),
+                  months,
+                  ?next,
+                  ?income,
+                ]),
               ),
               const SizedBox(width: HiCoachShape.space24),
               Expanded(
                 child: CardStack([
                   if (!nothingYet) students,
+                  ?hourly,
                   LostCard(lost: p.lost),
                 ]),
               ),
@@ -133,7 +145,9 @@ class _Money extends StatelessWidget {
             months,
             LostCard(lost: p.lost),
             if (!nothingYet) students,
+            ?hourly,
             ?next,
+            ?income,
             note,
           ]),
         ),
@@ -354,9 +368,12 @@ class _MonthsCard extends StatelessWidget {
 
 /// A figure at the end of a row, in Sora.
 class EarningsNumber extends StatelessWidget {
-  const EarningsNumber(this.text, {super.key});
+  const EarningsNumber(this.text, {super.key, this.color});
 
   final String text;
+
+  /// Null is Ink.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Text(
@@ -365,7 +382,7 @@ class EarningsNumber extends StatelessWidget {
     style: HiCoachText.badge.copyWith(
       fontSize: 14,
       height: 20 / 14,
-      color: context.colors.ink,
+      color: color ?? context.colors.ink,
     ),
   );
 }

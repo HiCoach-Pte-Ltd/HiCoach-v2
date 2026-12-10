@@ -10,9 +10,13 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/segmented_control.dart';
 import 'earnings_models.dart';
 import 'earnings_screen.dart';
+import 'figure_bar.dart';
+import 'hourly_card.dart';
+import 'travel_models.dart';
 
 /// "Your top students": by what they brought the coach (as bars or a pie), by
-/// how many lessons they cancelled, and by how fast they finish a package.
+/// how many lessons they cancelled, by how fast they finish a package, and by
+/// how far the coach travels to them.
 class TopStudentsCard extends ConsumerStatefulWidget {
   const TopStudentsCard({super.key, required this.page});
 
@@ -29,6 +33,9 @@ class _TopStudentsCardState extends ConsumerState<TopStudentsCard> {
   Widget build(BuildContext context) {
     final p = widget.page;
     final pie = ref.watch(topStudentsPieProvider);
+    final distance = _by == 3
+        ? ref.watch(travelProvider(p.head.period)).value?.distance
+        : null;
     final (:line, :rows, :empty) = switch (_by) {
       0 => (
         line: pie
@@ -41,6 +48,11 @@ class _TopStudentsCardState extends ConsumerState<TopStudentsCard> {
         line: 'Lessons the student cancelled, weather left out',
         rows: p.cancelled,
         empty: 'No student has had 5 booked lessons in this time.',
+      ),
+      3 => (
+        line: distance == null ? '' : '${distance.line} ${distance.to}',
+        rows: distance?.rows ?? const <StudentRow>[],
+        empty: '',
       ),
       _ => (
         line: 'How long a package lasts, quickest first',
@@ -71,12 +83,15 @@ class _TopStudentsCardState extends ConsumerState<TopStudentsCard> {
             HcSegment('Earnings'),
             HcSegment('Cancelled'),
             HcSegment('Packages'),
+            HcSegment('Travel'),
           ],
           selectedIndex: _by,
           onChanged: (i) => setState(() => _by = i),
         ),
         const SizedBox(height: HiCoachShape.space12),
-        Text(rows.isEmpty ? empty : line, style: grey),
+        if ((rows.isEmpty ? empty : line) case final words
+            when words.isNotEmpty)
+          Text(words, style: grey),
         if (_by == 0 && pie && rows.isNotEmpty)
           _Pie([...rows, ?p.everyoneElse])
         else ...[
@@ -99,6 +114,11 @@ class _TopStudentsCardState extends ConsumerState<TopStudentsCard> {
           Padding(
             padding: const EdgeInsets.only(top: HiCoachShape.space12),
             child: Text(note, style: grey),
+          ),
+        if (_by == 3)
+          TravelFoot(
+            period: p.head.period,
+            failed: "Couldn't work out your travel.",
           ),
       ],
     );
@@ -142,27 +162,14 @@ class _Bar extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      HiCoachShape.radiusPill,
+                  ShareBar(share: share),
+                  if (row.note != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      row.note!,
+                      style: HiCoachText.label.copyWith(color: c.grey),
                     ),
-                    child: Container(
-                      height: 6,
-                      color: c.paper2,
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: share.clamp(0.0, 1.0),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: c.emerald600,
-                            borderRadius: BorderRadius.circular(
-                              HiCoachShape.radiusPill,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),

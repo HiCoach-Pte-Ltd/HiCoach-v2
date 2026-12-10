@@ -15,6 +15,9 @@ class StatsPage {
     required this.busyHours,
     required this.lessons,
     required this.lessonsNote,
+    required this.bookingPage,
+    required this.students,
+    required this.weather,
     required this.contacts,
   });
 
@@ -28,6 +31,13 @@ class StatsPage {
   final BusyHours? busyHours;
   final List<({String label, String line})> lessons;
   final String? lessonsNote;
+  final PageVisits bookingPage;
+
+  /// Null when no one had a lesson in the period.
+  final StudentMix? students;
+
+  /// Null when weather took nothing.
+  final WeatherHours? weather;
   final List<StudentContact> contacts;
 
   factory StatsPage.fromJson(Map<String, dynamic> json) {
@@ -49,6 +59,17 @@ class StatsPage {
             (label: r['label']! as String, line: r['line']! as String),
         ],
         lessonsNote: lessons['note'] as String?,
+        bookingPage: PageVisits.fromJson(
+          json['booking_page']! as Map<String, dynamic>,
+        ),
+        students: switch (json['students'] as Map<String, dynamic>?) {
+          null => null,
+          final s => StudentMix.fromJson(s),
+        },
+        weather: switch (json['weather'] as Map<String, dynamic>?) {
+          null => null,
+          final w => WeatherHours.fromJson(w),
+        },
         contacts: [
           for (final s in _list(json['contacts'])) StudentContact.fromJson(s),
         ],
@@ -157,6 +178,85 @@ class BusyHour {
 
   /// "Monday, 8 am to 10 am: booked 50% of the time".
   final String line;
+}
+
+/// Who opened the booking page, asked to book and booked; no rows when nobody
+/// opened it.
+class PageVisits {
+  const PageVisits({required this.rows, required this.note});
+
+  /// [percent] is the share of the views.
+  final List<({String label, String? note, String line, int percent})> rows;
+  final String note;
+
+  factory PageVisits.fromJson(Map<String, dynamic> json) => PageVisits(
+    rows: [
+      for (final r in _list(json['rows']))
+        (
+          label: r['label']! as String,
+          note: r['note'] as String?,
+          line: r['line']! as String,
+          percent: r['percent']! as int,
+        ),
+    ],
+    note: json['note']! as String,
+  );
+}
+
+/// The students of the period whose first lesson it was, and the others.
+class StudentMix {
+  const StudentMix({
+    required this.fresh,
+    required this.returning,
+    required this.packages,
+  });
+
+  final int fresh;
+  final int returning;
+
+  /// "Packages bought again", "3 of 4"; null when no package was finished.
+  final ({String label, String line, String note})? packages;
+
+  factory StudentMix.fromJson(Map<String, dynamic> json) => StudentMix(
+    fresh: json['new']! as int,
+    returning: json['returning']! as int,
+    packages: switch (json['packages'] as Map<String, dynamic>?) {
+      null => null,
+      final p => (
+        label: p['label']! as String,
+        line: p['line']! as String,
+        note: p['note']! as String,
+      ),
+    },
+  );
+}
+
+/// What weather took, by time of day.
+class WeatherHours {
+  const WeatherHours({required this.note, required this.rows});
+
+  /// "Jan 2026 to Dec 2026".
+  final String note;
+
+  /// [percent] is beside the largest amount.
+  final List<
+    ({String label, String note, String line, String lessons, int percent})
+  >
+  rows;
+
+  factory WeatherHours.fromJson(Map<String, dynamic> json) => WeatherHours(
+    note: json['note']! as String,
+    rows: [
+      for (final r in _list(json['rows']))
+        (
+          label: r['label']! as String,
+          note: r['note']! as String,
+          line: r['line']! as String,
+          lessons: r['lessons']! as String,
+          percent: r['percent']! as int,
+        ),
+    ],
+  );
 }
 
 /// A student to get in touch with, and what about.

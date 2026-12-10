@@ -35,6 +35,7 @@ class CoachProfile < ApplicationRecord
   has_many :weekly_availabilities, dependent: :destroy
   has_many :coach_holidays, dependent: :destroy
   has_many :coach_earnings, dependent: :destroy
+  has_many :booking_page_views, dependent: :delete_all
   has_many :withdrawals, dependent: :destroy
   has_many :bank_accounts, class_name: "CoachBankAccount", dependent: :destroy
   has_many :penalty_points, dependent: :destroy

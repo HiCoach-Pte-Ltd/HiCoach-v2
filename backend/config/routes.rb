@@ -49,6 +49,10 @@ Rails.application.routes.draw do
         resource :earnings_trend, only: :show, format: false
         resource :earnings, only: :show, controller: "earnings", format: false
         resource :stats, only: :show, controller: "stats", format: false
+        resource :travel, only: :show, controller: "travel", format: false
+        resource :income_statement, only: :show, format: false do
+          get :file
+        end
         resource :students_away, only: :show, controller: "students_away", format: false
         resources :withdrawals, only: :create, format: false
         resource :bank_account, only: %i[show update], format: false
