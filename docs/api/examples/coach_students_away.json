@@ -63,7 +63,7 @@
   "summary": {
     "label": "Lost to holidays in December",
     "tone": "lost",
-    "line": "-S$686.52",
+    "line": "-S$685.08",
     "note": "9 lessons, 5 students"
   },
   "quietest": {
@@ -360,7 +360,7 @@
         "note": null,
         "students": [],
         "still_on": {
-          "line": "S$305.12",
+          "line": "S$304.48",
           "lessons": "4 lessons"
         },
         "take_off": {
@@ -373,7 +373,7 @@
     {
       "starts_on": "2026-12-14",
       "tone": "lost",
-      "line": "-S$153",
+      "line": "-S$152",
       "days": [
         {
           "date": "2026-12-14",
@@ -452,14 +452,14 @@
           "students": 1,
           "detail": {
             "title": "Thursday 17 December",
-            "line": "S$76.28 less than usual",
+            "line": "S$76.12 less than usual",
             "note": null,
             "students": [
               {
                 "learner_id": "00000000-0000-4000-8000-000000000001",
                 "name": "Alex Tan",
                 "dates": "16 to 19 Dec",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               }
             ],
@@ -504,14 +504,14 @@
           "students": 1,
           "detail": {
             "title": "Saturday 19 December",
-            "line": "S$76.28 less than usual",
+            "line": "S$76.12 less than usual",
             "note": null,
             "students": [
               {
                 "learner_id": "00000000-0000-4000-8000-000000000002",
                 "name": "Chloe Wong",
                 "dates": "19 Dec to 3 Jan",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               }
             ],
@@ -548,26 +548,26 @@
       ],
       "detail": {
         "title": "14 to 20 Dec",
-        "line": "S$152.56 less than usual",
+        "line": "S$152.24 less than usual",
         "note": null,
         "students": [
           {
             "learner_id": "00000000-0000-4000-8000-000000000001",
             "name": "Alex Tan",
             "dates": "16 to 19 Dec",
-            "line": "-S$76.28",
+            "line": "-S$76.12",
             "lessons": "1 lesson"
           },
           {
             "learner_id": "00000000-0000-4000-8000-000000000002",
             "name": "Chloe Wong",
             "dates": "19 Dec to 3 Jan",
-            "line": "-S$76.28",
+            "line": "-S$76.12",
             "lessons": "1 lesson"
           }
         ],
         "still_on": {
-          "line": "S$839.08",
+          "line": "S$837.32",
           "lessons": "11 lessons"
         },
         "take_off": {
@@ -580,7 +580,7 @@
     {
       "starts_on": "2026-12-21",
       "tone": "lost",
-      "line": "-S$305",
+      "line": "-S$304",
       "days": [
         {
           "date": "2026-12-21",
@@ -637,14 +637,14 @@
           "students": 1,
           "detail": {
             "title": "Wednesday 23 December",
-            "line": "S$76.28 less than usual",
+            "line": "S$76.12 less than usual",
             "note": null,
             "students": [
               {
                 "learner_id": "00000000-0000-4000-8000-000000000003",
                 "name": "Hui Min",
                 "dates": "21 to 27 Dec",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               }
             ],
@@ -667,14 +667,14 @@
           "students": 1,
           "detail": {
             "title": "Thursday 24 December",
-            "line": "S$76.28 less than usual",
+            "line": "S$76.12 less than usual",
             "note": null,
             "students": [
               {
                 "learner_id": "00000000-0000-4000-8000-000000000004",
                 "name": "Ravi Nair",
                 "dates": "24 to 31 Dec",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               }
             ],
@@ -719,21 +719,21 @@
           "students": 2,
           "detail": {
             "title": "Saturday 26 December",
-            "line": "S$152.56 less than usual",
+            "line": "S$152.24 less than usual",
             "note": null,
             "students": [
               {
                 "learner_id": "00000000-0000-4000-8000-000000000002",
                 "name": "Chloe Wong",
                 "dates": "19 Dec to 3 Jan",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               },
               {
                 "learner_id": "00000000-0000-4000-8000-000000000005",
                 "name": "Marcus Lee",
                 "dates": "26 Dec to 10 Jan",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               }
             ],
@@ -770,40 +770,40 @@
       ],
       "detail": {
         "title": "21 to 27 Dec",
-        "line": "S$305.12 less than usual",
+        "line": "S$304.48 less than usual",
         "note": null,
         "students": [
           {
             "learner_id": "00000000-0000-4000-8000-000000000002",
             "name": "Chloe Wong",
             "dates": "19 Dec to 3 Jan",
-            "line": "-S$76.28",
+            "line": "-S$76.12",
             "lessons": "1 lesson"
           },
           {
             "learner_id": "00000000-0000-4000-8000-000000000003",
             "name": "Hui Min",
             "dates": "21 to 27 Dec",
-            "line": "-S$76.28",
+            "line": "-S$76.12",
             "lessons": "1 lesson"
           },
           {
             "learner_id": "00000000-0000-4000-8000-000000000005",
             "name": "Marcus Lee",
             "dates": "26 Dec to 10 Jan",
-            "line": "-S$76.28",
+            "line": "-S$76.12",
             "lessons": "1 lesson"
           },
           {
             "learner_id": "00000000-0000-4000-8000-000000000004",
             "name": "Ravi Nair",
             "dates": "24 to 31 Dec",
-            "line": "-S$76.28",
+            "line": "-S$76.12",
             "lessons": "1 lesson"
           }
         ],
         "still_on": {
-          "line": "S$686.52",
+          "line": "S$685.08",
           "lessons": "9 lessons"
         },
         "take_off": {
@@ -829,14 +829,14 @@
           "students": 1,
           "detail": {
             "title": "Monday 28 December",
-            "line": "S$76.28 less than usual",
+            "line": "S$76.12 less than usual",
             "note": null,
             "students": [
               {
                 "learner_id": "00000000-0000-4000-8000-000000000004",
                 "name": "Ravi Nair",
                 "dates": "24 to 31 Dec",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               }
             ],
@@ -859,14 +859,14 @@
           "students": 1,
           "detail": {
             "title": "Tuesday 29 December",
-            "line": "S$76.28 less than usual",
+            "line": "S$76.12 less than usual",
             "note": null,
             "students": [
               {
                 "learner_id": "00000000-0000-4000-8000-000000000005",
                 "name": "Marcus Lee",
                 "dates": "26 Dec to 10 Jan",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               }
             ],
@@ -911,14 +911,14 @@
           "students": 1,
           "detail": {
             "title": "Thursday 31 December",
-            "line": "S$76.28 less than usual",
+            "line": "S$76.12 less than usual",
             "note": null,
             "students": [
               {
                 "learner_id": "00000000-0000-4000-8000-000000000004",
                 "name": "Ravi Nair",
                 "dates": "24 to 31 Dec",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               }
             ],
@@ -963,21 +963,21 @@
           "students": 2,
           "detail": {
             "title": "Saturday 2 January",
-            "line": "S$152.56 less than usual",
+            "line": "S$152.24 less than usual",
             "note": null,
             "students": [
               {
                 "learner_id": "00000000-0000-4000-8000-000000000002",
                 "name": "Chloe Wong",
                 "dates": "19 Dec to 3 Jan",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               },
               {
                 "learner_id": "00000000-0000-4000-8000-000000000005",
                 "name": "Marcus Lee",
                 "dates": "26 Dec to 10 Jan",
-                "line": "-S$76.28",
+                "line": "-S$76.12",
                 "lessons": "1 lesson"
               }
             ],
@@ -1014,33 +1014,33 @@
       ],
       "detail": {
         "title": "28 Dec to 3 Jan",
-        "line": "S$381.40 less than usual",
+        "line": "S$380.60 less than usual",
         "note": null,
         "students": [
           {
             "learner_id": "00000000-0000-4000-8000-000000000005",
             "name": "Marcus Lee",
             "dates": "26 Dec to 10 Jan",
-            "line": "-S$152.56",
+            "line": "-S$152.24",
             "lessons": "2 lessons"
           },
           {
             "learner_id": "00000000-0000-4000-8000-000000000004",
             "name": "Ravi Nair",
             "dates": "24 to 31 Dec",
-            "line": "-S$152.56",
+            "line": "-S$152.24",
             "lessons": "2 lessons"
           },
           {
             "learner_id": "00000000-0000-4000-8000-000000000002",
             "name": "Chloe Wong",
             "dates": "19 Dec to 3 Jan",
-            "line": "-S$76.28",
+            "line": "-S$76.12",
             "lessons": "1 lesson"
           }
         ],
         "still_on": {
-          "line": "S$610.24",
+          "line": "S$608.96",
           "lessons": "8 lessons"
         },
         "take_off": {

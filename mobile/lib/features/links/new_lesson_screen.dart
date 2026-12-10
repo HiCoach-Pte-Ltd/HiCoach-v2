@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
@@ -787,12 +788,19 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final usual = _usualRate;
     final custom = _customRate != null;
     return [
-      HcTextField(
-        label: r'Hourly rate (S$)',
-        controller: _rate,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        errorText: _rateError,
-        onChanged: _onRate,
+      // One child, so the section adds no gap while the advice is empty.
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HcTextField(
+            label: r'Hourly rate (S$)',
+            controller: _rate,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            errorText: _rateError,
+            onChanged: _onRate,
+          ),
+          RateAdvice(controller: _rate, enabled: !_sending, onUse: _onRate),
+        ],
       ),
       if (usual != null)
         Text(

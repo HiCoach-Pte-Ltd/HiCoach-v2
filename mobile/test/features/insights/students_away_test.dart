@@ -28,13 +28,13 @@ void main() {
   test('the example parses', () {
     final p = StudentsAway.fromJson(awayJson());
     expect(p.head.title, 'December 2026');
-    expect(p.line, r'-S$686.52');
+    expect(p.line, r'-S$685.08');
     expect(p.quietest!.startsOn, p.selected);
     expect(p.weeks.map((w) => w.line), [
       'None',
       'None',
-      r'-S$153',
-      r'-S$305',
+      r'-S$152',
+      r'-S$304',
       r'-S$381',
     ]);
     final boxingDay = p.weeks[3].days[5];
@@ -59,10 +59,10 @@ void main() {
       'period': '2027-01',
     });
     expect(find.text('Lost to holidays in December'), findsOneWidget);
-    expect(find.text(r'-S$686.52'), findsOneWidget);
+    expect(find.text(r'-S$685.08'), findsOneWidget);
     expect(find.text('9 lessons, 5 students'), findsOneWidget);
     expect(find.text('28 Dec to 3 Jan'), findsNWidgets(2));
-    expect(_line(t), r'S$381.40 less than usual');
+    expect(_line(t), r'S$380.60 less than usual');
     expect(find.text('24 to 31 Dec'), findsOneWidget);
     expect(find.text('Still on'), findsOneWidget);
     expect(find.text('8 lessons'), findsOneWidget);
@@ -76,20 +76,20 @@ void main() {
     expect(_line(t), 'Nothing lost');
     expect(find.text('Alex Tan'), findsNothing);
     await tap(t, find.byKey(const ValueKey('away-2026-12-17')));
-    expect(_line(t), r'S$76.28 less than usual');
+    expect(_line(t), r'S$76.12 less than usual');
     expect(find.text('Alex Tan'), findsOneWidget);
     expect(find.text('Still on'), findsNothing);
     expect(
       find.bySemanticsLabel(
         'Saturday 26 December, 2 students miss a lesson, '
-        r'S$152.56 less than usual',
+        r'S$152.24 less than usual',
       ),
       findsOneWidget,
     );
     await tap(t, find.byKey(const ValueKey('away-week-2026-12-21')));
-    expect(_line(t), r'S$305.12 less than usual');
+    expect(_line(t), r'S$304.48 less than usual');
     await tap(t, find.byKey(const ValueKey('away-quietest')));
-    expect(_line(t), r'S$381.40 less than usual');
+    expect(_line(t), r'S$380.60 less than usual');
   });
 
   testPhone('Take this week off opens the holiday with its dates', (t) async {

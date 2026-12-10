@@ -59,7 +59,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert_equal %w[failed charged], ended.card_payments.order(:created_at).map(&:status)
       earning = daniel.coach_earnings.find_by!(lesson: ended)
-      assert_equal [ 7628, "lesson_charge", later ], [ earning.amount_cents, earning.source, earning.earned_at ]
+      assert_equal [ 7612, "lesson_charge", later ], [ earning.amount_cents, earning.source, earning.earned_at ]
       assert_not UnpaidCharge.owing_by?(sarah)
 
       # Nothing is left to pay, so nothing more is taken.
@@ -141,7 +141,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       Payments::Unpaid.cover(charge, by: approver, now: later)
 
       assert_equal [ later, approver ], [ charge.reload.covered_at, charge.covered_by ]
-      assert_equal [ [ 7628, "lesson_charge" ] ], earnings(ended)
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(ended)
       assert UnpaidCharge.owing_by?(sarah)
       error = assert_raises(Admin::Refused) { Payments::Unpaid.cover(charge, by: approver, now: later) }
       assert_equal "HiCoach has covered that lesson already.", error.message
@@ -149,7 +149,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       # Sarah pays by card later: the money is taken, and Daniel isn't paid a second time.
       assert pay(at: later + 1.day).sole.paid?
       assert_equal [ 8000 ], fake.captured.map(&:last)
-      assert_equal [ [ 7628, "lesson_charge" ] ], earnings(ended)
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(ended)
     end
   end
 
@@ -159,7 +159,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later)
 
       assert_equal [ later, "hicoach", approver ], [ charge.reload.paid_at, charge.paid_to, charge.marked_paid_by ]
-      assert_equal [ [ 7628, "lesson_charge" ] ], earnings(charge.lesson)
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(charge.lesson)
       assert_not UnpaidCharge.owing_by?(sarah)
       assert_empty fake.captured
       error = assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(charge, to: "coach", by: approver, now: later) }
@@ -184,7 +184,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       # Paid to HiCoach instead: Daniel was paid already, so nothing more is earned.
       Payments::Unpaid.mark_paid(covered, to: "hicoach", by: approver, now: later)
       assert covered.reload.paid?
-      assert_equal [ [ 7628, "lesson_charge" ] ], earnings(covered.lesson)
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(covered.lesson)
     end
   end
 

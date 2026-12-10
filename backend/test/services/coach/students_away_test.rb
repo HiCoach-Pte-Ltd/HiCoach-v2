@@ -2,7 +2,7 @@ require "test_helper"
 
 module Coach
   # "Students away" (spec, "Holiday outlook"). Sat 12 Dec 2026, 8:45 am. Ben has nothing in the sample
-  # data, so every figure here is the test's own. An S$80 lesson pays the coach S$76.28.
+  # data, so every figure here is the test's own. An S$80 lesson pays the coach S$76.12.
   class StudentsAwayTest < ActiveSupport::TestCase
     def now = t("2026-12-12 08:45")
     def coach = coach_profiles(:new_coach)
@@ -54,13 +54,13 @@ module Coach
       assert_equal [ "none", 0, 0 ], day(page, "2026-12-16").values_at(:tone, :level, :students), "away, but no lesson"
       assert_equal [ "lost", 2, 2 ], day(page, "2026-12-17").values_at(:tone, :level, :students)
       assert_equal [ "lost", 1, 1 ], day(page, "2026-12-19").values_at(:tone, :level, :students)
-      assert_equal [ "lost", "-S$228.84", "3 lessons, 2 students" ], page[:summary].values_at(:tone, :line, :note)
+      assert_equal [ "lost", "-S$228.36", "3 lessons, 2 students" ], page[:summary].values_at(:tone, :line, :note)
       assert_equal "2026-12-14", page[:selected]
       assert_equal({ starts_on: "2026-12-14", label: "Quietest week", line: "14 to 20 Dec" }, page[:quietest])
       shown = week(page, "2026-12-14")
-      assert_equal [ "lost", "-S$229" ], shown.values_at(:tone, :line)
-      assert_equal "S$228.84 less than usual", shown[:detail][:line]
-      assert_equal [ [ "Marcus Tan", "-S$152.56", "2 lessons" ], [ learners(:priya).name, "-S$76.28", "1 lesson" ] ],
+      assert_equal [ "lost", "-S$228" ], shown.values_at(:tone, :line)
+      assert_equal "S$228.36 less than usual", shown[:detail][:line]
+      assert_equal [ [ "Marcus Tan", "-S$152.24", "2 lessons" ], [ learners(:priya).name, "-S$76.12", "1 lesson" ] ],
                    shown[:detail][:students].map { _1.values_at(:name, :line, :lessons) }
       assert_equal [ "14 to 20 Dec", "16 to 20 Dec" ], [ shown[:detail][:title], shown[:detail][:students].first[:dates] ]
       assert_equal [ "Thursday 17 December", nil ], day(page, "2026-12-17")[:detail].values_at(:title, :still_on)
@@ -77,12 +77,12 @@ module Coach
       series = weekly
       holiday(:marcus, "2027-02-01", "2027-02-14") # Wed 3 and 10 Feb
       page = away("2027-02")
-      assert_equal [ "-S$152.56", "2 lessons, 1 student" ], page[:summary].values_at(:line, :note)
+      assert_equal [ "-S$152.24", "2 lessons, 1 student" ], page[:summary].values_at(:line, :note)
       assert_equal "2027-02-01", page[:selected], "the first of two equal weeks"
-      assert_equal({ line: "S$76.28", lessons: "1 lesson" }, week(page, "2027-02-15")[:detail][:still_on])
+      assert_equal({ line: "S$76.12", lessons: "1 lesson" }, week(page, "2027-02-15")[:detail][:still_on])
 
       SeriesWeek.create!(recurring_series: series, usual_starts_at: t("2027-02-03 17:00"), status: "skipped", reason: "student_holiday")
-      assert_equal "-S$152.56", away("2027-02")[:summary][:line], "a week kept as skipped is the same week"
+      assert_equal "-S$152.24", away("2027-02")[:summary][:line], "a week kept as skipped is the same week"
     end
 
     test "what is still on, and taking the time off" do
@@ -90,7 +90,7 @@ module Coach
       lesson("2026-12-13 10:00")
       lesson("2026-12-14 10:00")
       page = away
-      assert_equal({ line: "S$76.28", lessons: "1 lesson" }, week(page, "2026-12-07")[:detail][:still_on], "only what is to come")
+      assert_equal({ line: "S$76.12", lessons: "1 lesson" }, week(page, "2026-12-07")[:detail][:still_on], "only what is to come")
       assert_equal({ label: "Take the rest of this week off", from: "2026-12-12", to: "2026-12-13" }, week(page, "2026-12-07")[:detail][:take_off])
       assert_equal({ label: "Take this week off", from: "2026-12-14", to: "2026-12-20" }, week(page, "2026-12-14")[:detail][:take_off])
       assert_equal({ label: "Take this day off", from: "2026-12-14", to: "2026-12-14" }, day(page, "2026-12-14")[:detail][:take_off])

@@ -2,7 +2,7 @@ require "test_helper"
 
 # The coach's money for a package a student bought (spec, "Package money", "Rounding a credit's
 # value" and "Expired credits on a 'Paid per lesson' package"). Sarah Koh buys Daniel's package of
-# 10 hours of tennis for S$955 on Tue 1 Dec 2026: the fee is S$33.47, leaving S$921.53.
+# 10 hours of tennis for S$955 on Tue 1 Dec 2026: the fee is S$39.88, leaving S$915.12.
 module Packages
   class EarnTest < ActiveSupport::TestCase
     def daniel = coach_profiles(:daniel)
@@ -36,31 +36,31 @@ module Packages
 
     test "each hour used pays the money divided by the hours, rounded down, and the last pays what is left" do
       purchase = buy
-      assert_equal [ 92_153, 9_215 ], [ purchase.coach_cents, purchase.hour_cents ]
+      assert_equal [ 91_512, 9_151 ], [ purchase.coach_cents, purchase.hour_cents ]
       assert_empty earnings(purchase)
 
       (14..22).each { play("2026-12-#{_1} 10:00") }
-      assert_equal [ 9_215 ] * 9, earnings(purchase).pluck(:amount_cents)
+      assert_equal [ 9_151 ] * 9, earnings(purchase).pluck(:amount_cents)
       assert_not purchase.reload.settled?
 
       play("2026-12-23 10:00")
       made = earnings(purchase).to_a
-      assert_equal [ 9_215 ] * 9 + [ 9_218 ], made.map(&:amount_cents)
-      assert_equal 92_153, made.sum(&:amount_cents)
+      assert_equal [ 9_151 ] * 9 + [ 9_153 ], made.map(&:amount_cents)
+      assert_equal 91_512, made.sum(&:amount_cents)
       assert_equal [ "package_credit_used" ], made.map(&:source).uniq
       assert_equal [ t("2026-12-23 11:00"), t("2026-12-23 10:00") ], [ made.last.earned_at, made.last.lesson.starts_at ]
-      assert_equal [ 92_153, 600, 0, t("2026-12-23 11:00") ],
+      assert_equal [ 91_512, 600, 0, t("2026-12-23 11:00") ],
                    purchase.reload.attributes.values_at("paid_out_cents", "earned_minutes", "expired_minutes", "settled_at")
     end
 
     test "part of an hour pays that part, and the use that finishes the package pays whatever is left" do
       purchase = buy
       (14..19).each { play("2026-12-#{_1} 10:00", minutes: 90) }
-      assert_equal [ 13_822 ] * 6, earnings(purchase).pluck(:amount_cents)
+      assert_equal [ 13_726 ] * 6, earnings(purchase).pluck(:amount_cents)
 
       play("2026-12-20 10:00")
-      assert_equal 9_221, earnings(purchase).last.amount_cents
-      assert_equal 92_153, earnings(purchase).sum(:amount_cents)
+      assert_equal 9_156, earnings(purchase).last.amount_cents
+      assert_equal 91_512, earnings(purchase).sum(:amount_cents)
       assert purchase.reload.settled?
     end
 
@@ -87,10 +87,10 @@ module Packages
     test "Paid upfront: all of it is in the wallet when the student pays, available at once, and using the credit adds nothing" do
       purchase = buy(payout: "upfront")
       earning = earnings(purchase).sole
-      assert_equal [ "package_upfront", 92_153, nil, t("2026-12-01 10:00") ],
+      assert_equal [ "package_upfront", 91_512, nil, t("2026-12-01 10:00") ],
                    [ earning.source, earning.amount_cents, earning.lesson_id, earning.earned_at ]
       assert_includes Coach::Wallet.available_earnings(daniel, t("2026-12-01 10:00")), earning
-      assert_equal [ 92_153, t("2026-12-01 10:00") ], [ purchase.paid_out_cents, purchase.settled_at ]
+      assert_equal [ 91_512, t("2026-12-01 10:00") ], [ purchase.paid_out_cents, purchase.settled_at ]
 
       play("2026-12-14 10:00")
       assert_equal 1, earnings(purchase).count
@@ -111,13 +111,13 @@ module Packages
       Earn.expired(now: Time.current)
       Earn.expired(now: Time.current)
       expired = earnings(purchase).last
-      assert_equal [ "package_credit_expired", 55_290, nil ], [ expired.source, expired.amount_cents, expired.lesson_id ]
+      assert_equal [ "package_credit_expired", 54_906, nil ], [ expired.source, expired.amount_cents, expired.lesson_id ]
       assert_equal 4, earnings(purchase).count
-      assert_equal [ 82_935, 540, 360, nil ], purchase.reload.attributes.values_at("paid_out_cents", "earned_minutes", "expired_minutes", "settled_at")
+      assert_equal [ 82_359, 540, 360, nil ], purchase.reload.attributes.values_at("paid_out_cents", "earned_minutes", "expired_minutes", "settled_at")
 
       finish(later)
-      assert_equal 9_218, earnings(purchase).last.amount_cents
-      assert_equal 92_153, earnings(purchase).sum(:amount_cents)
+      assert_equal 9_153, earnings(purchase).last.amount_cents
+      assert_equal 91_512, earnings(purchase).sum(:amount_cents)
       assert purchase.reload.settled?
     end
 
@@ -125,7 +125,7 @@ module Packages
       whole = buy(expiry_weeks: 4)
       Earn.expired(now: t("2026-12-30 09:00"))
       earning = earnings(whole).sole
-      assert_equal [ "package_credit_expired", 92_153 ], [ earning.source, earning.amount_cents ]
+      assert_equal [ "package_credit_expired", 91_512 ], [ earning.source, earning.amount_cents ]
       assert whole.reload.settled?
     end
 
@@ -133,13 +133,13 @@ module Packages
       part = buy(hours: 2, price_cents: 20_000, expiry_weeks: 4)
       lesson = book("2027-01-05 10:00", at: "2026-12-28 10:00")
       Earn.expired(now: t("2026-12-30 09:00"))
-      assert_equal [ 9_610 ], earnings(part).pluck(:amount_cents)
+      assert_equal [ 9_565 ], earnings(part).pluck(:amount_cents)
 
       travel_to t("2026-12-31 09:00")
       lesson.update!(status: "declined")
       Earn.expired(now: Time.current)
-      assert_equal [ 9_610, 9_610 ], earnings(part).pluck(:amount_cents)
-      assert_equal [ 19_220, 120, 120 ], part.reload.attributes.values_at("paid_out_cents", "earned_minutes", "expired_minutes")
+      assert_equal [ 9_565, 9_565 ], earnings(part).pluck(:amount_cents)
+      assert_equal [ 19_130, 120, 120 ], part.reload.attributes.values_at("paid_out_cents", "earned_minutes", "expired_minutes")
       assert part.settled?
     end
 

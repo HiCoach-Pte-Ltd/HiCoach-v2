@@ -135,9 +135,9 @@ void main() {
     expect(find.byType(HcLessonCard), findsOneWidget);
     expect(find.text('History'), findsOneWidget);
     for (final outcome in [
-      r'S$76.28 earned',
+      r'S$76.12 earned',
       'Cancelled by Lisa',
-      r'S$76.28 late cancel',
+      r'S$76.12 late cancel',
       'Rained off',
     ]) {
       expect(find.text(outcome), findsOneWidget);

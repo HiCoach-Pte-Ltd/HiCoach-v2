@@ -13,7 +13,7 @@
       "status": "confirmed",
       "late_cancellation": false,
       "rain": null,
-      "money": { "line": "You earn S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": null,
       "reschedule": null
@@ -60,7 +60,7 @@
       "status": "confirmed",
       "late_cancellation": false,
       "rain": null,
-      "money": { "line": "You earn S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": null,
       "reschedule": null
@@ -78,7 +78,7 @@
       "status": "confirmed",
       "late_cancellation": false,
       "rain": null,
-      "money": { "line": "You earn S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": null,
       "reschedule": {
@@ -129,7 +129,7 @@
       "status": "confirmed",
       "late_cancellation": false,
       "rain": null,
-      "money": { "line": "You earn S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": {
         "weekday": 4
@@ -236,7 +236,7 @@
       "status": "confirmed",
       "late_cancellation": false,
       "rain": null,
-      "money": { "line": "You earn S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": {
         "weekday": 4

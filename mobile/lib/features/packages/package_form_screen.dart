@@ -10,6 +10,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
@@ -113,7 +114,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     setState(() {
       _sportError = sportId == null ? 'Choose the sport.' : null;
       _priceError = hours != null && cents == null
-          ? 'Type a price from S\$1.04 to '
+          ? 'Type a price up to '
                 '${SgFormat.money(hours * maxPackageCentsAnHour)}.'
           : null;
       _weeksError = weeks == null
@@ -143,6 +144,14 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     } finally {
       if (mounted) setState(() => _checking = false);
     }
+  }
+
+  /// "Use S$784": the suggested price goes in the box, written as a saved
+  /// package's price is, and the package is checked again with it.
+  void _useSuggested(CoachPackage? package, int cents) {
+    _price.text = SgFormat.money(cents).substring(2);
+    _edited();
+    _check(package);
   }
 
   /// Runs [call], then goes back to the list. Shows the API's refusal.
@@ -323,7 +332,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         ],
         if (preview != null) ...[
           const SizedBox(height: HiCoachShape.space24),
-          _PreviewBox(preview: preview),
+          _PreviewBox(
+            preview: preview,
+            onUse: _busy ? null : (cents) => _useSuggested(package, cents),
+          ),
         ],
         if (_error != null) ...[
           const SizedBox(height: HiCoachShape.space12),
@@ -447,16 +459,21 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   }
 }
 
-/// What the package says to a student and what the coach receives, in the
-/// API's sentences.
+/// What the package says to a student, what the coach receives and the
+/// price to charge to receive the price typed, in the API's sentences.
 class _PreviewBox extends StatelessWidget {
-  const _PreviewBox({required this.preview});
+  const _PreviewBox({required this.preview, required this.onUse});
 
   final PackagePreview preview;
+
+  /// Takes the suggested price, in cents; null while it can't be changed.
+  final ValueChanged<int>? onUse;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final suggestion = preview.suggestion;
+    final onUse = this.onUse;
     return Container(
       key: const ValueKey('package-preview'),
       width: double.infinity,
@@ -479,6 +496,12 @@ class _PreviewBox extends StatelessWidget {
             preview.receiveLine,
           ])
             Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          if (suggestion != null)
+            PriceSuggestionLine(
+              suggestion: suggestion,
+              style: HiCoachText.bodyText.copyWith(color: c.ink),
+              onUse: onUse == null ? null : () => onUse(suggestion.cents),
+            ),
         ],
       ),
     );

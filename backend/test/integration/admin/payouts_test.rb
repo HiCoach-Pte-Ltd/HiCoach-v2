@@ -2,7 +2,7 @@ require "test_helper"
 require_relative "admin_test_helper"
 
 # The Sunday payouts in the admin panel (spec, "Payouts and earnings", 9 Dec 2026). Daniel has
-# S$1,409.72 to withdraw on Sat 12 Dec and a DBS account ending 4321; Sunday is 13 Dec.
+# S$1,399.56 to withdraw on Sat 12 Dec and a DBS account ending 4321; Sunday is 13 Dec.
 class AdminPayoutsTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
   include ActiveJob::TestHelper
@@ -47,7 +47,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
   test "signed out, the page asks to sign in and nothing can be approved" do
     get admin_payouts_path
     assert_redirected_to admin_sign_in_path
-    post approve_admin_payouts_path, params: { count: 1, total_cents: 140_972 }
+    post approve_admin_payouts_path, params: { count: 1, total_cents: 139_956 }
     assert_redirected_to admin_sign_in_path
   end
 
@@ -57,21 +57,21 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       staff = sign_in_approver
       travel_to t(SUNDAY) do
         body = page
-        [ "Payouts (1)", "Airwallex has <strong>S$100,000</strong> available", "<strong>S$1,409.72</strong> for 1 payout",
-          "Daniel Reyes", "DBS / POSB account ending 4321", "Ready", "Approve and send S$1,409.72 in 1 payout" ].each do |text|
+        [ "Payouts (1)", "Airwallex has <strong>S$100,000</strong> available", "<strong>S$1,399.56</strong> for 1 payout",
+          "Daniel Reyes", "DBS / POSB account ending 4321", "Ready", "Approve and send S$1,399.56 in 1 payout" ].each do |text|
           assert_includes body, text
         end
 
         assert_enqueued_with(job: SendPayoutJob) do
-          assert_includes approve(count: 1, total_cents: 140_972), "Approved. 1 payout is being sent: S$1,409.72 in all."
+          assert_includes approve(count: 1, total_cents: 139_956), "Approved. 1 payout is being sent: S$1,399.56 in all."
         end
         payout = withdrawal.payouts.sole
-        assert_equal [ "starting", staff.id, 140_972, "ben_fixture_daniel", "dbs", "4321" ],
+        assert_equal [ "starting", staff.id, 139_956, "ben_fixture_daniel", "dbs", "4321" ],
                      [ payout.status, payout.staff_id, payout.amount_cents, payout.recipient_id, payout.bank, payout.last4 ]
         assert_equal "sending", withdrawal.reload.status
 
         perform_enqueued_jobs
-        assert_equal({ recipient_id: "ben_fixture_daniel", amount_cents: 140_972, request_id: payout.request_id,
+        assert_equal({ recipient_id: "ben_fixture_daniel", amount_cents: 139_956, request_id: payout.request_id,
                        reference: "HiCoach payout", state: "SCHEDULED", failure_reason: nil }, fake.payouts.values.sole)
         assert_equal [ "sent", fake.payouts.keys.sole, "SCHEDULED" ], payout.reload.values_at(:status, :airwallex_id, :airwallex_status)
         body = page
@@ -81,7 +81,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_not_includes body, "Approve and send"
         shown = wallet
         assert_equal "On its way to your bank", shown[:withdrawals].first[:line]
-        assert_equal "S$1,409.72 is on its way to your bank.", shown.dig(:on_the_way, :line)
+        assert_equal "S$1,399.56 is on its way to your bank.", shown.dig(:on_the_way, :line)
 
         # Airwallex pays it, and is asked.
         fake.payout_becomes(payout.airwallex_id, "PAID")
@@ -89,12 +89,12 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_includes back_on_the_page, "Checked with Airwallex."
         assert_equal [ "paid", Date.new(2026, 12, 13) ], withdrawal.reload.values_at(:status, :paid_on)
         assert_equal [ "paid", t(SUNDAY) ], payout.reload.values_at(:status, :paid_at)
-        assert_equal({ "amount_cents" => 140_972, "bank_account" => "DBS / POSB account ending 4321" },
+        assert_equal({ "amount_cents" => 139_956, "bank_account" => "DBS / POSB account ending 4321" },
                      Notification.where(user: daniel.user, kind: "payout_paid").sole.data)
         assert_includes response.body, "Paid Sun 13 Dec 2026, 10:00 am"
         shown = wallet
         assert_equal [ "Paid on Sun 13 Dec", nil, 0 ], [ shown[:withdrawals].first[:line], shown[:on_the_way], shown[:available_cents] ]
-        assert_equal 10_000_000 - 140_972, fake.balance
+        assert_equal 10_000_000 - 139_956, fake.balance
       end
     end
   end
@@ -105,12 +105,12 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       sign_in_approver
       travel_to t(SUNDAY) do
         assert_includes approve(count: 1, total_cents: 100), "The list changed while you were looking at it."
-        assert_includes approve(count: 2, total_cents: 140_972), "The list changed while you were looking at it."
+        assert_includes approve(count: 2, total_cents: 139_956), "The list changed while you were looking at it."
         assert_equal 0, Payout.count
         assert_no_enqueued_jobs
 
-        approve(count: 1, total_cents: 140_972)
-        assert_includes approve(count: 1, total_cents: 140_972), "There is nothing to send."
+        approve(count: 1, total_cents: 139_956)
+        assert_includes approve(count: 1, total_cents: 139_956), "There is nothing to send."
         perform_enqueued_jobs
         assert_equal 1, fake.payouts.size
       end
@@ -131,7 +131,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
         post hold_admin_payout_path(daniels), params: { reason: "  Checking a complaint  first " }
         body = back_on_the_page
-        [ "Daniel Reyes&#39;s S$1,409.72 is held back.", "On hold", "Checking a complaint first", "Release",
+        [ "Daniel Reyes&#39;s S$1,399.56 is held back.", "On hold", "Checking a complaint first", "Release",
           "Approve and send S$50 in 1 payout" ].each { assert_includes body, _1 }
         assert_equal [ staff.id, "Checking a complaint first", t(SUNDAY) ], daniels.reload.values_at(:held_by_id, :held_reason, :held_at)
         assert_equal "On hold while HiCoach checks it", wallet[:withdrawals].first[:line]
@@ -147,8 +147,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
         delete hold_admin_payout_path(daniels)
         body = back_on_the_page
-        assert_includes body, "Daniel Reyes&#39;s S$1,409.72 is back on the list."
-        assert_includes body, "Approve and send S$1,409.72 in 1 payout"
+        assert_includes body, "Daniel Reyes&#39;s S$1,399.56 is back on the list."
+        assert_includes body, "Approve and send S$1,399.56 in 1 payout"
         assert_equal [ nil, nil, nil ], daniels.reload.values_at(:held_by_id, :held_reason, :held_at)
       end
     end
@@ -160,7 +160,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       sign_in_approver
       first = nil
       travel_to t(SUNDAY) do
-        approve(count: 1, total_cents: 140_972)
+        approve(count: 1, total_cents: 139_956)
         perform_enqueued_jobs
         first = withdrawal.payouts.sole
         fake.payout_becomes(first.airwallex_id, "FAILED", failure_reason: "90101: Invalid account name/number")
@@ -172,11 +172,11 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         shown = wallet
         assert_equal 0, shown[:available_cents]
         assert_equal "Couldn't be paid: check your bank account, and HiCoach will send it again", shown[:withdrawals].first[:line]
-        assert_equal [ 140_972, "S$1,409.72 is waiting to be paid." ], shown[:on_the_way].values_at(:amount_cents, :line)
+        assert_equal [ 139_956, "S$1,399.56 is waiting to be paid." ], shown[:on_the_way].values_at(:amount_cents, :line)
 
         body = page
         [ "Payouts (1)", "Failed", "90101: Invalid account name/number", "to the DBS / POSB account ending 4321",
-          "Send again now", "Approve and send S$1,409.72 in 1 payout" ].each { assert_includes body, _1 }
+          "Send again now", "Approve and send S$1,399.56 in 1 payout" ].each { assert_includes body, _1 }
       end
 
       # The coach puts their bank account right, and staff send it again.
@@ -185,11 +185,11 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
                                           headers: auth(:daniel), as: :json
         assert_response :ok
         post send_again_admin_payout_path(withdrawal)
-        assert_includes back_on_the_page, "Daniel Reyes&#39;s S$1,409.72 is being sent again."
+        assert_includes back_on_the_page, "Daniel Reyes&#39;s S$1,399.56 is being sent again."
         perform_enqueued_jobs
 
         second = withdrawal.payouts.order(:created_at).last
-        assert_equal [ "sent", "uob", "7890", 140_972 ], second.values_at(:status, :bank, :last4, :amount_cents)
+        assert_equal [ "sent", "uob", "7890", 139_956 ], second.values_at(:status, :bank, :last4, :amount_cents)
         assert_not_equal first.request_id, second.request_id
         assert_equal daniel.bank_accounts.current.sole.recipient_id, fake.payouts.fetch(second.airwallex_id)[:recipient_id]
         assert_equal "sending", withdrawal.reload.status
@@ -215,20 +215,20 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         body = page
         assert_includes body, "The balance doesn't cover the list"
         assert_not_includes body, "Approve and send"
-        assert_includes approve(count: 1, total_cents: 140_972),
-                        "Airwallex has S$1,000 and this comes to S$1,409.72. Nothing was sent"
+        assert_includes approve(count: 1, total_cents: 139_956),
+                        "Airwallex has S$1,000 and this comes to S$1,399.56. Nothing was sent"
         assert_empty fake.payouts
         assert_equal "requested", withdrawal.reload.status
         assert_no_enqueued_jobs
 
-        fake.balance = 140_972 + 20_000
+        fake.balance = 139_956 + 20_000
         body = page
         assert_includes body, "leaves S$200 in Airwallex, less than the"
-        assert_includes body, "Approve and send S$1,409.72 in 1 payout"
+        assert_includes body, "Approve and send S$1,399.56 in 1 payout"
 
         fake.down = true
         assert_includes page, "Airwallex couldn't be reached for the balance."
-        assert_includes approve(count: 1, total_cents: 140_972), "Airwallex couldn&#39;t be reached to check the balance."
+        assert_includes approve(count: 1, total_cents: 139_956), "Airwallex couldn&#39;t be reached to check the balance."
         assert_equal 0, Payout.count
       end
     end
@@ -268,7 +268,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
           assert_includes body, text
         end
         assert_not_includes body, "Approve and send"
-        assert_includes approve(count: 1, total_cents: 140_972), "Only staff named to approve payouts can send them."
+        assert_includes approve(count: 1, total_cents: 139_956), "Only staff named to approve payouts can send them."
         assert_equal [ 0, "requested" ], [ Payout.count, withdrawal.reload.status ]
         assert_no_enqueued_jobs
 
@@ -289,7 +289,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       StaffMember.active.find_by!(email: "sam@hicoach.app").update!(approves_payouts: true)
       travel_to t(SUNDAY) do
         assert_includes page, "Send again now"
-        assert_includes approve(count: 1, total_cents: 140_972), "Approved. 1 payout is being sent"
+        assert_includes approve(count: 1, total_cents: 139_956), "Approved. 1 payout is being sent"
       end
     end
   end

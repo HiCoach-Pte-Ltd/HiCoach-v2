@@ -239,7 +239,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
       end
       assert_equal t("2026-12-12 08:51"), owed.reload.paid_at
       assert_equal [ 8000 ], fake.captured.map(&:last)
-      assert_equal 7628, daniel.coach_earnings.find_by!(lesson: lesson).amount_cents
+      assert_equal 7612, daniel.coach_earnings.find_by!(lesson: lesson).amount_cents
       assert_equal "charged", lesson.card_payments.find_by!(status: "charged").status
     end
   end
