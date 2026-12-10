@@ -6,7 +6,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import '../lesson/lesson_controller.dart';
-import '../lesson/student_weather.dart';
+import '../lesson/student_report.dart';
 import 'schedule_models.dart';
 
 /// The coach's four weeks (the API's default range). Dropped when the screen
@@ -66,9 +66,9 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       CoachRequestKind.booking => 'bookings',
       CoachRequestKind.series => 'series',
       CoachRequestKind.reschedule => 'reschedule_requests',
-      CoachRequestKind.weather => null,
+      CoachRequestKind.report => null,
     };
-    if (folder == null) return _answerWeather(request, agree: accept);
+    if (folder == null) return _answerReport(request, agree: accept);
     final verb = accept ? 'accept' : 'decline';
     try {
       final json = await ref
@@ -99,16 +99,17 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     }
   }
 
-  /// Agrees to a weather report or says no. The answer is the lesson, not the
+  /// Agrees to a student's report or says no. The answer is the lesson, not the
   /// list, so the report is taken off the list here.
-  Future<AnswerResult> _answerWeather(
+  Future<AnswerResult> _answerReport(
     CoachRequest request, {
     required bool agree,
   }) async {
     final lessonId = request.lesson.id;
     try {
-      final said = await answerStudentWeather(
+      final said = await answerStudentReport(
         ref.read(apiClientProvider),
+        request.report!.kind,
         lessonId,
         agree: agree,
       );
@@ -153,7 +154,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       switch (request.kind) {
         CoachRequestKind.booking => 'Lesson confirmed.',
         CoachRequestKind.reschedule => 'Lesson moved.',
-        CoachRequestKind.weather => 'Weather recorded.',
+        CoachRequestKind.report => 'Answered.',
         CoachRequestKind.series =>
           '${SgFormat.everyWeekday(series?.weekday ?? SgFormat.toSingapore(request.lesson.startsAt).weekday)} confirmed.',
       },

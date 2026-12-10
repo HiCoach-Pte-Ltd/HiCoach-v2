@@ -7,20 +7,35 @@ import '../../support/fake_api.dart';
 import '../schedule/schedule_support.dart' show scheduleApp;
 import 'lesson_support.dart';
 
-// Lisa reports weather on Chloe's lesson, and Daniel agrees or says no: in the
-// alarm, on the Requests tab, and on the lesson itself.
+// Lisa reports weather on Chloe's lesson, or that Daniel didn't show up, and
+// Daniel answers: in the alarm, on the Requests tab, and on the lesson itself.
 
 const line =
     'Lisa reported that weather stopped play at 11:20 am: 30 min played. If '
     'you agree, Lisa gets 30 min of credit back.';
 const answerBy = "Answer by 1:00 pm. If you don't, it is accepted.";
 
-final alarm = find.byKey(const ValueKey('requests-alarm'));
-final section = find.byKey(const ValueKey('student-weather'));
+const noShowLine =
+    "Lisa reported at 11:12 am that you didn't show up. If you agree, the "
+    "lesson is cancelled and Lisa isn't charged. You get no penalty point.";
+const noShowAnswerBy =
+    "Answer by midnight. If you don't, the lesson is cancelled and you aren't "
+    'paid.';
 
-Map<String, dynamic> lesson({bool waiting = true}) {
+final alarm = find.byKey(const ValueKey('requests-alarm'));
+final section = find.byKey(const ValueKey('student-report'));
+
+Map<String, dynamic> lesson({bool waiting = true, bool noShow = false}) {
   final body = example('coach_lesson');
-  if (waiting) {
+  if (waiting && noShow) {
+    body['no_show'] = {
+      'reported_at': '2026-12-12T11:12:00+08:00',
+      'reported_by': 'Lisa Moh',
+      'answer_by': '2026-12-13T00:00:00+08:00',
+      'line': noShowLine,
+      'answer_by_line': noShowAnswerBy,
+    };
+  } else if (waiting) {
     body['student_weather'] = {
       'stopped_at': '2026-12-12T11:20:00+08:00',
       'reported_by': 'Lisa Moh',
@@ -36,8 +51,10 @@ String get lessonId => (example('coach_lesson')['lesson'] as Map)['id'];
 String get lessonPath => '/api/v1/coach/lessons/$lessonId';
 
 /// A coach with Lisa's report waiting, next to [others] other requests.
-/// [answer] answers Agree or Say no.
+/// [answer] answers the two buttons. [noShow]: the report says Daniel didn't
+/// show up, instead of weather.
 TestApp weatherApp({
+  bool noShow = false,
   bool alarm = false,
   int others = 0,
   ResponseBody Function(String verb)? answer,
@@ -48,7 +65,8 @@ TestApp weatherApp({
     alarm: alarm,
     now: saturdayMorning,
     reply: (o) {
-      if (o.method == 'POST' && o.path.startsWith('$lessonPath/weather_')) {
+      if (o.method == 'POST' &&
+          o.path.startsWith('$lessonPath/${noShow ? 'no_show' : 'weather'}_')) {
         final custom = answer?.call(o.path.split('/').last);
         if (custom != null) return custom;
         waiting = false;
@@ -61,22 +79,22 @@ TestApp weatherApp({
         '/api/v1/coach/requests' => () {
           final body = example('coach_requests');
           body['requests'] = (body['requests'] as List).take(others).toList();
-          body['weather_reports'] = [
+          body[noShow ? 'no_show_reports' : 'weather_reports'] = [
             if (waiting)
               {
                 'id': 'report-1',
                 'lesson': example('coach_lesson')['lesson'],
                 'learner_photo_url': null,
-                'line': line,
+                'line': noShow ? noShowLine : line,
                 'answer_by': '2026-12-12T13:00:00+08:00',
-                'answer_by_line': answerBy,
+                'answer_by_line': noShow ? noShowAnswerBy : answerBy,
               },
           ];
           return jsonReply(200, body);
         }(),
         final p when p == lessonPath => jsonReply(
           200,
-          lesson(waiting: waiting),
+          lesson(waiting: waiting, noShow: noShow),
         ),
         _ => errorReply(404, 'not_found'),
       };
@@ -186,6 +204,58 @@ void main() {
     expect(find.text('Weather recorded. Lisa Moh is told.'), findsOneWidget);
   });
 
+  testPhone('a no-show report brings the alarm up, and "I was there" keeps '
+      'the lesson', (t) async {
+    final app = weatherApp(alarm: true, noShow: true);
+    await app.pump(t);
+    expect(find.text(noShowLine), findsOneWidget);
+    expect(find.text(noShowAnswerBy), findsOneWidget);
+    await t.tap(find.text('I was there'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('POST', '$lessonPath/no_show_report/decline'),
+      hasLength(1),
+    );
+    expect(alarm, findsNothing);
+    expect(
+      find.text('Lisa Moh is told you were there. The lesson stays as it is.'),
+      findsAtLeastNWidgets(1),
+    );
+  });
+
+  testPhone('agreeing to a no-show on the lesson says nobody is charged, and '
+      'the lesson says why it was cancelled', (t) async {
+    final cancelled = example('coach_lesson_cancelled_late');
+    (cancelled['cancellation'] as Map)
+      ..['reason'] = 'coach_no_show'
+      ..['cancelled_by'] = 'student'
+      ..['charged_line'] = null;
+    var answered = false;
+    final app = lessonApp(
+      const {},
+      lessonReply: (_) =>
+          jsonReply(200, answered ? cancelled : lesson(noShow: true)),
+      noShowReply: (_) {
+        answered = true;
+        return jsonReply(200, cancelled);
+      },
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.lesson(lessonId));
+    await t.pumpAndSettle();
+    expect(find.text('No-show report'), findsOneWidget);
+    expect(find.text(noShowLine), findsOneWidget);
+    await t.tap(find.text('Agree'));
+    await t.pumpAndSettle();
+    expect(section, findsNothing);
+    expect(find.textContaining("is told, and isn't charged."), findsOneWidget);
+    expect(
+      find.textContaining("reported that you didn't show up"),
+      findsOneWidget,
+    );
+    expect(find.text('You get no penalty point'), findsOneWidget);
+  });
+
   testPhone('a lesson with no report waiting has no section', (t) async {
     final app = lessonApp(example('coach_lesson'));
     await app.pump(t);
@@ -195,11 +265,11 @@ void main() {
     expect(section, findsNothing);
   });
 
-  testPhone('a backend from before weather reports still lists requests', (
-    t,
-  ) async {
+  testPhone('a backend from before reports still lists requests', (t) async {
     final app = scheduleApp(
-      requests: example('coach_requests')..remove('weather_reports'),
+      requests: example('coach_requests')
+        ..remove('weather_reports')
+        ..remove('no_show_reports'),
     );
     await app.pump(t);
     app.container.read(routerProvider).go(Routes.scheduleRequests);

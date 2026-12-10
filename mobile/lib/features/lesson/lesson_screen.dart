@@ -34,7 +34,7 @@ import 'reschedule_options.dart' show isoDate, sgWire;
 import '../student_holiday/student_holiday_controller.dart';
 import 'series_scope_sheet.dart';
 import 'skip_week_sheet.dart';
-import 'student_weather.dart';
+import 'student_report.dart';
 import 'until_picker_sheet.dart';
 import 'weather_sheet.dart';
 import 'waive_section.dart';
@@ -287,8 +287,8 @@ class _Body extends ConsumerWidget {
                   recipient: _recipient(details),
                 ),
               ),
-            if (details.studentWeather case final report?)
-              StudentWeatherSection(lessonId: card.id, weather: report),
+            if (details.studentReport case final report?)
+              StudentReportSection(lessonId: card.id, report: report),
             if (!waiting) actions,
             if (waiting)
               _Proposal(
@@ -817,6 +817,7 @@ class _Facts extends StatelessWidget {
 
   /// "James cancelled at 8:30 am today".
   String _cancelledLine(CancellationInfo c) {
+    if (c.noShow) return "$student reported that you didn't show up";
     final at = SgFormat.toSingapore(c.cancelledAt);
     final today = SgFormat.toSingapore(now);
     final day = DateTime.utc(at.year, at.month, at.day);
@@ -920,6 +921,8 @@ class _Facts extends StatelessWidget {
             title: _cancelledLine(cancellation),
             sub: cancellation.detailLabel != null || cancellation.note != null
                 ? 'Your reason: ${[?cancellation.detailLabel, ?cancellation.note].join('. ')}'
+                : cancellation.noShow
+                ? 'You get no penalty point'
                 : cancellation.insideWindow &&
                       cancellation.cancelledBy == 'student'
                 ? 'Inside your ${cancellation.windowHours}-hour cancellation window'
