@@ -278,11 +278,13 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
   end
 
   test "at 8 pm the night before, a class with fewer students than it needs is cancelled and everyone is told" do
-    small = make_class                                                          # Wed 16 Dec, needs 2
+    small, enough, later = travel_to(now) do
+      [ make_class,                                                             # Wed 16 Dec, needs 2
+        make_class(starts_at: "2026-12-16T10:00:00+08:00", min_students: 1, title: "Open clinic"),
+        make_class(starts_at: "2026-12-18T08:00:00+08:00", title: "Friday clinic") ]   # Fri 18 Dec, nobody in it
+    end
     join(small, :marcus)
-    enough = make_class(starts_at: "2026-12-16T10:00:00+08:00", min_students: 1, title: "Open clinic")
     join(enough, :priya)
-    later = make_class(starts_at: "2026-12-18T08:00:00+08:00", title: "Friday clinic")   # Fri 18 Dec, nobody in it
 
     assert_empty GroupClasses::MinimumCheck.call(now: t("2026-12-14 20:00")), "two nights before"
     assert_equal [ small ], GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:00"))
@@ -303,8 +305,32 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal 1, Notification.where(kind: "class_cancelled").count, "nobody was in it, so nobody else is told"
   end
 
+  test "a class whose 8 pm check was missed is checked at the next run, until it starts" do
+    small, friday = travel_to(now) { [ make_class, make_class(starts_at: "2026-12-18T08:00:00+08:00", title: "Friday clinic") ] }
+    join(small, :marcus)
+
+    # Nothing ran at 8 pm on Tue 15 Dec (the server was off): the first run after it is past midnight.
+    assert_equal [ small ], GroupClasses::MinimumCheck.call(now: t("2026-12-16 00:10"))
+    assert_equal [ "cancelled", "too_few" ], small.reload.then { [ _1.status, _1.cancelled_reason ] }
+    assert_equal "night_before", Notification.where(user: users(:daniel), kind: "class_too_few").sole.data["check"]
+
+    assert_empty GroupClasses::MinimumCheck.call(now: t("2026-12-18 08:00")), "a class that has started is left alone"
+    assert_equal "open", friday.reload.status
+  end
+
+  test "the 8 pm check is given once: a class with enough at it, or made after it, runs when checked again later" do
+    enough = travel_to(now) { make_class }
+    %i[marcus priya].each { join(enough, _1) }
+    made_late = travel_to(t("2026-12-15 21:00")) { make_class(starts_at: "2026-12-16T10:00:00+08:00", title: "Open clinic") }
+
+    assert_empty GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:00"))
+    leave(enough, :priya, learners(:priya), at: t("2026-12-15 21:30"))
+    assert_empty GroupClasses::MinimumCheck.call(now: t("2026-12-15 21:35"))
+    assert_equal %w[open open], [ enough, made_late ].map { _1.reload.status }
+  end
+
   test "each week of a weekly class is checked on its own: a week with nobody is cancelled and its time is free" do
-    first = make_class(repeats: true)
+    first = travel_to(now) { make_class(repeats: true) }
     series = first.group_class_series
     GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:00"))
 
@@ -340,7 +366,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_empty GroupClasses::MinimumCheck.at_window(now: t("2026-12-16 08:00"))
     assert_equal [ "open", t("2026-12-16 08:00") ], steady.reload.then { [ _1.status, _1.window_checked_at ] }
     leave(steady, :priya, learners(:priya), at: t("2026-12-16 08:30"))
-    travel_to(t("2026-12-16 08:35")) { CheckClassWindowsJob.perform_now }
+    travel_to(t("2026-12-16 08:35")) { CancelSmallClassesJob.perform_now }
     assert_equal "open", steady.reload.status, "a class is given its window check once"
   end
 
@@ -367,11 +393,11 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal "open", made_late.reload.status
   end
 
-  test "the checks run at 8:00 pm Singapore time and every 5 minutes, in development and production" do
+  test "one job gives both checks every 5 minutes, in development and production, so a missed run is made up" do
     config = YAML.load_file(Rails.root.join("config/recurring.yml"))
     %w[development production].each do |env|
-      assert_equal [ "CancelSmallClassesJob", "0 20 * * * Asia/Singapore" ], config.fetch(env).fetch("cancel_small_classes").values_at("class", "schedule")
-      assert_equal [ "CheckClassWindowsJob", "every 5 minutes" ], config.fetch(env).fetch("check_class_windows").values_at("class", "schedule")
+      assert_equal [ "CancelSmallClassesJob", "every 5 minutes" ], config.fetch(env).fetch("cancel_small_classes").values_at("class", "schedule")
+      assert_not config.fetch(env).key?("check_class_windows")
     end
   end
 
