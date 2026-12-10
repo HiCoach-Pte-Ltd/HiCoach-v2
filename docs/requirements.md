@@ -741,6 +741,8 @@ Slice 2's open questions (Decided, 7 Dec 2026; numbers as in the slice 2 handove
 Hosting (Decided, 7 Dec 2026):
 
 - Production keeps one Cloud Run instance always on, so the app never waits for the server to start. Staging switches off when idle. Google Cloud setup says the same.
+  - While staging is awake its processor stays on between requests, and it runs one copy at most (Decided, Joshua, 11 Dec 2026). Timed jobs run inside the staging server; with the processor off between requests they crawled and lost runs, and two copies used more connections than the test database takes. The price is in `docs/deploy/staging.md`.
+  - Timed jobs are spread over the minutes of the hour, at most 3 starting in the same minute (11 Dec 2026): the timer that starts them has 5 database connections.
 - The chat connection is open only while the chat screen is showing; everywhere else new messages arrive by push. This is the cheapest way to run chat.
 - Cloud Run has a maximum number of instances, so a rush of traffic can't use up the database's connections. A connection pooler is added when traffic needs it. The real database's `max_connections` is checked when it is set up.
 
