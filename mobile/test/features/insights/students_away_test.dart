@@ -92,9 +92,7 @@ void main() {
     expect(_line(t), r'S$380.60 less than usual');
   });
 
-  testPhone('Take time off opens the holiday with its dates', (
-    t,
-  ) async {
+  testPhone('Take time off opens the holiday with its dates', (t) async {
     final app = earningsApp();
     await openAway(t, app);
     await tap(t, find.text('Take time off'));
