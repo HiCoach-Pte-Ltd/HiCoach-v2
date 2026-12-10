@@ -203,7 +203,7 @@ check (spec, Cutover plan).
 
 | What | Needed for |
 | --- | --- |
-| Confirm with Airwallex what a released hold, the card check, a payout and a chargeback cost (open decision 2) | Before launch: HiCoach's fee is fixed, so the prices change what HiCoach keeps, not what is built |
+| Confirm with Airwallex what the card check, a payout and a chargeback cost (open decision 2) | Before launch: HiCoach's fee is fixed, so the prices change what HiCoach keeps, not what is built |
 | Airwallex test keys, stored with the Cloud Shell block in `docs/deploy/staging.md`, step 7 | Trying cards on the test site (slice 4) |
 | Ask Airwallex what it needs from each coach when HiCoach is their payment facilitator (open decision 13) | Slice 4's wallet and payout pieces |
 | The Codemagic settings, Apple Developer changes and backend secrets in the handover's section 8 | Staging and the test build |
