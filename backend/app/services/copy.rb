@@ -43,6 +43,8 @@ module Copy
     "weather_answered" => "That weather report has already been answered.",
     # not_reportable and not_waiting, for a report that the coach didn't show up (NoShows)
     "no_show_not_reportable" => "You can report that your coach didn't show up once, from 10 minutes into the lesson until it ends.",
+    # not_waiting, for the coach's choice about a lesson whose hold was lost (Payments::AnswerLostHold)
+    "lost_hold_answered" => "There's nothing to choose for this lesson any more: you've answered, the payment is held again, or it has started.",
     "no_show_answered" => "That report has already been answered, or it was taken back.",
     # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
     "cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the lesson are over.",
@@ -161,6 +163,9 @@ module Copy
     "places_unavailable" => "Place search isn't working right now. Type the place instead.",
     "place_pick" => "Pick the place from the suggestions.",
     "distance_unmeasured" => "The distance to the new place couldn't be measured just now, so its distance charge isn't known. Try again in a minute.",
+    "travel_unavailable" => "Google Maps isn't answering right now. Try again in a minute. This didn't use up your look for the month.",
+    "travel_none_left" => "HiCoach has used its free look-ups on Google Maps for this month. Try again next month.",
+    "travel_used" => "You've already worked out your travel this month.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "places_sign_in" => "Sign in again to search for a place.",

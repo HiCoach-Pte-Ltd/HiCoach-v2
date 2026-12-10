@@ -140,11 +140,24 @@ Map<String, dynamic> nothingYet() {
   return json;
 }
 
+/// The coach can ask for their travel, and gets the example's figures.
+Map<String, dynamic> travelReply(RequestOptions o) => o.method == 'POST'
+    ? readExample('coach_travel')! as Map<String, dynamic>
+    : {
+        'period': '2026-12',
+        'ready': true,
+        'line':
+            'For December 2026. You can do this once a month, and the figures '
+            'go when you close the app.',
+        'figures': null,
+      };
+
 TestApp earningsApp({
   Map<String, dynamic>? page,
   Map<String, dynamic>? stats,
   Map<String, dynamic>? away,
   bool Function()? fail,
+  ResponseBody Function(RequestOptions)? travel,
   ResponseBody Function(RequestOptions)? income,
   List<Override> overrides = const [],
 }) => TestApp(
@@ -167,6 +180,8 @@ TestApp earningsApp({
       '/api/v1/coach/income_statement' || '/api/v1/coach/income_statement/file',
     ) =>
       income?.call(o) ?? jsonReply(200, readExample('coach_income_statement')),
+    (_, '/api/v1/coach/travel') =>
+      travel?.call(o) ?? jsonReply(200, travelReply(o)),
     (_, '/api/v1/coach/home') => jsonReply(200, home()),
     ('GET', '/api/v1/coach/requests') => jsonReply(200, {
       'requests': <Object?>[],

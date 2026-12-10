@@ -89,8 +89,9 @@ enum CoachRequestKind {
   series('series'),
   reschedule('reschedule'),
 
-  /// A student's report to answer: weather, or the coach not showing up. The
-  /// API lists these on their own, as `weather_reports` and `no_show_reports`.
+  /// A student's report to answer (weather, or the coach not showing up), or a
+  /// lost card hold. The API lists these on their own, as `weather_reports`,
+  /// `no_show_reports` and `lost_holds`.
   report('report'),
 
   /// A student who disagrees about a lesson, waiting for the coach's side. The
@@ -172,7 +173,7 @@ class CoachRequest {
         ),
       );
 
-  /// One entry of `weather_reports` or `no_show_reports`.
+  /// One entry of `weather_reports`, `no_show_reports` or `lost_holds`.
   factory CoachRequest.reportFromJson(
     StudentReportKind kind,
     Map<String, dynamic> json,
@@ -233,6 +234,7 @@ class CoachRequest {
     // Newer than the rest: a backend from before them sends none.
     for (final (key, kind) in const [
       ('no_show_reports', StudentReportKind.noShow),
+      ('lost_holds', StudentReportKind.lostHold),
       ('weather_reports', StudentReportKind.weather),
     ])
       if (json.containsKey(key))

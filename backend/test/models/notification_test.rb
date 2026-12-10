@@ -8,12 +8,13 @@ class NotificationTest < ActiveSupport::TestCase
                     coach_holiday_removed coach_holiday_changed link_confirmed link_taken class_joined class_taken
                     class_left class_cancelled class_too_few
                     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings lesson_hold_failed lesson_unpaid
-                    lesson_needs_approval lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
+                    lesson_needs_approval lesson_hold_lost lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
                     lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
                     package_bought parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
                     student_holiday_removed student_holiday_changed calendar_event_restored credit_extended lesson_changed_by_hicoach
                     student_weather_reported weather_report_accepted weather_report_declined
-                    no_show_reported no_show_withdrawn no_show_accepted no_show_declined], Notification::KINDS
+                    no_show_reported no_show_withdrawn no_show_accepted no_show_declined
+                    lesson_disagreed lesson_disagreement_answered lesson_disagreement_decided], Notification::KINDS
   end
 
   test "defaults to in-app, unsent, unread, with empty data" do

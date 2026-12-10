@@ -4,15 +4,15 @@ module Coach
   #   series     a repeating lesson waiting for the coach; it has no lesson yet, so its card is the first one
   #   reschedule a student asking to move a lesson that is booked
   # Students' weather reports (weather_reports), reports that the coach didn't show up
-  # (no_show_reports) and disagreements about a lesson that wait for the coach's side (disagreements)
-  # are lists of their own, because an installed app from before them refuses a request kind it
-  # doesn't know.
+  # (no_show_reports), lessons whose card hold was lost close to them (lost_holds) and disagreements
+  # about a lesson that wait for the coach's side (disagreements) are lists of their own, because an
+  # installed app from before them refuses a request kind it doesn't know.
   class Requests
-    # How many requests wait, the reports and disagreements included; the Home and Schedule screens show
-    # this number.
+    # How many requests wait, all of those included; the Home and Schedule screens show this number.
     def self.waiting_count(coach)
       waiting_bookings(coach).count + waiting_series(coach).count + waiting_reschedules(coach).count +
-        waiting_weather(coach).count + waiting_no_shows(coach).count + waiting_disagreements(coach).count
+        waiting_weather(coach).count + waiting_no_shows(coach).count + waiting_lost_holds(coach).count +
+        waiting_disagreements(coach).count
     end
 
     # The six selections below are the only definition of "waiting": the list and the count both use them.
@@ -49,6 +49,12 @@ module Coach
       Disagreement.for_coach_to_answer.joins(:lesson).where(lessons: { coach_profile_id: coach.id })
     end
 
+    # Lessons whose card hold was lost close to them, for the coach to teach or call off (spec, "A hold
+    # lost close to the lesson", 11 Dec 2026).
+    def self.waiting_lost_holds(coach)
+      LostHold.answerable.where(lessons: { coach_profile_id: coach.id })
+    end
+
     # Every waiting reschedule request on the coach's lessons, including the coach's own proposals
     # waiting for the student.
     def self.waiting_reschedules_all_sides(coach)
@@ -78,20 +84,22 @@ module Coach
       @now = now
       entries = (bookings + series_requests + reschedules).sort_by { [ _1.made_at, _1.card[:id] ] }
       { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports, no_show_reports: no_show_reports,
-        disagreements: disagreements }
+        lost_holds: lost_holds, disagreements: disagreements }
     end
 
     private
 
     def weather_reports
-      reports(self.class.waiting_weather(@coach)) do |report, payer|
-        [ LessonDetailLines.student_weather(report, payer: payer), LessonDetailLines.student_weather_answer_by(report) ]
+      reports(self.class.waiting_weather(@coach).includes(:reported_by)) do |report, payment|
+        payer = payment.payer_first_name
+        [ report.answer_by, LessonDetailLines.student_weather(report, payer: payer), LessonDetailLines.student_weather_answer_by(report) ]
       end
     end
 
     def no_show_reports
-      reports(self.class.waiting_no_shows(@coach)) do |report, payer|
-        [ LessonDetailLines.no_show(report, payer: payer), LessonDetailLines.no_show_answer_by(report) ]
+      reports(self.class.waiting_no_shows(@coach).includes(:reported_by)) do |report, payment|
+        payer = payment.payer_first_name
+        [ report.answer_by, LessonDetailLines.no_show(report, payer: payer), LessonDetailLines.no_show_answer_by(report) ]
       end
     end
 
@@ -107,16 +115,22 @@ module Coach
       end
     end
 
-    # The soonest to be accepted unanswered first. id is the report's; the lesson's id answers it.
-    # The block gives a report's two sentences.
-    def reports(waiting)
-      found = waiting.includes(:reported_by, lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
-      found.sort_by { [ _1.answer_by, _1.id ] }.map do |report|
-        lesson = report.lesson
-        line, answer_by_line = yield(report, Lessons::Payment.new(lesson, now: @now).payer_first_name)
-        { id: report.id, lesson: LessonCard.call(lesson, now: @now), learner_photo_url: lesson.learner.photo_url,
-          line: line, answer_by: LessonCard.iso(report.answer_by), answer_by_line: answer_by_line }
+    def lost_holds
+      reports(self.class.waiting_lost_holds(@coach)) do |record, payment|
+        [ record.lesson.starts_at, LessonDetailLines.lost_hold(payment), LessonDetailLines.lost_hold_answer_by(record.lesson) ]
       end
+    end
+
+    # The soonest to run out unanswered first. id is the report's; the lesson's id answers it.
+    # The block gives until when a report can be answered and its two sentences.
+    def reports(waiting)
+      found = waiting.includes(lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
+      found.map do |report|
+        lesson = report.lesson
+        answer_by, line, answer_by_line = yield(report, Lessons::Payment.new(lesson, now: @now))
+        { id: report.id, lesson: LessonCard.call(lesson, now: @now), learner_photo_url: lesson.learner.photo_url,
+          line: line, answer_by: LessonCard.iso(answer_by), answer_by_line: answer_by_line }
+      end.sort_by { _1.values_at(:answer_by, :id) }
     end
 
     def bookings

@@ -45,6 +45,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `not_reportable` | Weather (the options and reporting): the lesson isn't confirmed, hasn't started (reporting; the options then offer cancelling for weather), has ended, or already has a weather report, or a student's weather report waits for the coach's answer (the coach answers it instead). A second report gets this and changes nothing |
 | 409 | `not_waiting` | A student's weather report: none waits on the lesson (none was made, or it was answered). A second answer gets this and changes nothing |
 | 409 | `not_waiting` | A student's report that the coach didn't show up: none waits on the lesson (none was made, it was answered, or the student took it back). A second answer gets this and changes nothing |
+| 409 | `cant_disagree` | Disagreeing about a lesson: the 48 hours are over, there is nothing to disagree about, the coach has already written, or HiCoach has decided |
 | 409 | `not_waivable` | Waiving: the lesson has no charged cancellation or weather report with credit left to give back and is not a paid lesson that was taught, or it is more than 2 weeks past the lesson's end |
 | 409 | `not_skippable` | Skipping a series week: the week has started or passed, is already skipped (a second call gets this and changes nothing), its lesson is no longer open, or the series is not active |
 | 409 | `holiday_overlaps` | Setting a holiday (and its preview): one of the coach's holidays already shares a day with the dates. A second call for the same dates gets this and changes nothing |
@@ -114,6 +115,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `too_many_times` | Proposing a reschedule with more times than the coach's setting allows (`reschedule_times_limit`; with reschedules off, the coach can still offer one): "Offer up to 2 times." or "Offer one new time." |
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
+| 422 | `disagree_text` | Disagreeing about a lesson: `text` is empty or longer than 1,000 characters |
 | 429 | `slow_down` | Place search: more than 30 searches, or 30 saves, in a minute from one login |
 | 503 | `places_unavailable` | Place search: Google couldn't be reached, or the backend has no Google Maps key |
 | 503 | `media_unavailable` | Photo and video uploads: no bucket is set up, or Cloud Storage couldn't be reached |
@@ -415,6 +417,22 @@ Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph 
 - `weather`: what weather took by time of day, over the months the graphs draw (`Coach::WeatherHours`): `note` ("Jan 2026 to Dec 2026") and `rows` of `{"label", "note": "before 12 pm", "line": "-S$76.12" or "None", "lessons": "1 lesson", "percent"}`, beside the largest. `null` when it took nothing.
 - `contacts`: the students to get in touch with now, whatever the period (`Coach::StudentsToContact`), the most urgent first: `name`, `line`, `action` (`message`: open the chat with `payer_id`; `send_package`: send `learner_id` and `payer_id` a package), `learner_id` (can be `null` for `message`) and `payer_id`.
 
+### GET, POST /api/v1/coach/travel
+
+The trips to lessons and what an hour earns with them (`docs/requirements.md`, "Earnings dashboard"), once a Singapore calendar month for each coach (`Coach::TravelOnce`, worked out by `Coach::Travel`). Google's terms don't allow distances to be saved, so the figures come only in the answer to the POST; the app shows them until it is closed. `period`, as for `GET /api/v1/coach/earnings`: in the query for GET, in the body for POST. The shape, with made-up figures: [`examples/coach_travel.json`](examples/coach_travel.json).
+
+`200`, the same shape for both:
+
+- `period`.
+- `ready`: whether the coach can ask now. GET says so without asking Google.
+- `line`: what to say about it ("You worked out your travel on 11 Dec. You can do it again from 1 January.", or why there is nothing to measure).
+- `figures`: `null` from GET, and from POST when there is nothing to measure. Otherwise:
+  - `hourly`: `with_travel` ("S$58"), `teaching` ("S$76"), and `students` and `places`, the best hour first: `{"name", "cents", "line": "S$69 an hour", "note": "5 h taught, 30 min travel"}`. `null` when Google has no route for any trip.
+  - `distance`: `line` ("115 km"), `to` ("to 18 lessons this month") and `rows`, the 5 farthest students: `{"name", "metres", "line": "34 km", "note": "2 lessons, about 17 km each"}`. `null` like `hourly`.
+  - `note`: which lessons are left out and why, or `null`. `credit`: the line naming Google Maps, to show under the figures.
+
+POST refuses with `409 travel_used` (asked for already this month; the same period can be asked for again within 10 minutes), `409 travel_none_left` (the free requests for all coaches are used) and `503 travel_unavailable` (Google didn't answer). The last two don't use up the coach's month.
+
 ### GET /api/v1/coach/income_statement
 
 A calendar year's income (`docs/requirements.md`, "Yearly income statement"), worked out by `Coach::IncomeStatement`. Query: `year` (`2026`); anything else gives this year. The shape, with made-up figures: [`examples/coach_income_statement.json`](examples/coach_income_statement.json).
@@ -455,13 +473,13 @@ Query: `from` and `to`, Singapore dates `YYYY-MM-DD`, both included (`to` is the
 | `holidays` | The coach's holidays that overlap the range, whole: `{"id", "starts_on", "ends_on"}` (`id` is what removing or changing one takes) |
 | `busy` | The coach's Google Calendar busy time that overlaps the range: `{"starts_at", "ends_at"}`. Always `[]` when no calendar is connected |
 | `calendar_connected` | The coach has connected a Google Calendar |
-| `requests_waiting` | The number of requests, weather reports and no-show reports on `/coach/requests` |
+| `requests_waiting` | The number of requests, weather reports, no-show reports, lost card holds and disagreements on `/coach/requests` |
 
 ### GET /api/v1/coach/requests
 
 Everything waiting for the coach's answer, oldest first (by when it was asked). Same errors as above. Example: [`examples/coach_requests.json`](examples/coach_requests.json).
 
-`200` `{"requests": [...], "weather_reports": [...], "no_show_reports": [...], "snoozed_until": null}`. `weather_reports` and `no_show_reports` are below. `snoozed_until` is until when the coach has snoozed the alarm-style pop-up that shows these requests (`"2026-12-12T09:15:00+08:00"`), `null` when it isn't snoozed or the time has passed. `POST /api/v1/coach/requests/snooze` (no body) snoozes it for 30 minutes from now, on every device, and answers `200` `{"snoozed_until": "..."}`; snoozing again starts the 30 minutes afresh. Each request is:
+`200` `{"requests": [...], "weather_reports": [...], "no_show_reports": [...], "lost_holds": [...], "disagreements": [...], "snoozed_until": null}`. `weather_reports` and `no_show_reports` are below. `snoozed_until` is until when the coach has snoozed the alarm-style pop-up that shows these requests (`"2026-12-12T09:15:00+08:00"`), `null` when it isn't snoozed or the time has passed. `POST /api/v1/coach/requests/snooze` (no body) snoozes it for 30 minutes from now, on every device, and answers `200` `{"snoozed_until": "..."}`; snoozing again starts the 30 minutes afresh. Each request is:
 
 | Field | Meaning |
 |---|---|
@@ -486,6 +504,10 @@ Everything waiting for the coach's answer, oldest first (by when it was asked). 
 | `line`, `answer_by`, `answer_by_line` | As `student_weather` on the lesson's details |
 
 `no_show_reports` are students' reports that the coach didn't show up (10 Dec 2026), a list of its own with the same fields, its sentences as `no_show` on the lesson's details. They count in `requests_waiting` too. Each is answered with its lesson's id: `POST /api/v1/coach/lessons/:id/no_show_report/agree` or `/decline`.
+
+`lost_holds` are lessons whose card hold was lost close to them (11 Dec 2026), for the coach to teach or call off: a list of its own with the same fields, its sentences as `lost_hold` on the lesson's details. They count in `requests_waiting` too. Each is answered with its lesson's id: `POST /api/v1/coach/lessons/:id/lost_hold/agree` or `/decline`.
+
+`disagreements` are students' disagreements about a lesson that wait for the coach's side (11 Dec 2026), oldest first: a list of its own, each `{"id", "lesson", "learner_photo_url", "line", "text"}`. `line` says whose it is ("Lisa disagrees about this lesson. Send your side, then HiCoach decides."); `text` is what they wrote. They count in `requests_waiting`, but the app's alarm-style pop-up leaves them out: they have no deadline. Each is answered on its lesson: `POST /api/v1/coach/lessons/:id/disagreement`.
 
 ### POST /api/v1/coach/bookings/:id/accept, POST /api/v1/coach/bookings/:id/decline
 
@@ -561,6 +583,9 @@ Every sentence (`line`, `lines`, `label`, `button`) is written by the backend; t
 | `weather` | `null` until the coach reports weather for the lesson. Then `stopped_at`, `played_minutes`, `unplayed_minutes`, `line` ("Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back."; "…: nothing played. Marcus gets 1 h of credit back."), `waived_minutes`, `waived_at` (`null` until a waiver), `waived_line` ("Waived Sat 12 Dec: Marcus gets 30 min of credit back."; `null` until a waiver) and `waiver`, shaped as `cancellation.waiver`, `null` unless the coach can give credit back now (something played, until 2 weeks after the lesson's end); its `max_minutes` is the time played, and the amount that gives the whole lesson back reads "Marcus gets the whole lesson back as credit with you." The lesson stays `confirmed` |
 | `student_weather` | `null` unless a student's weather report waits for the coach's answer (spec, 10 Dec 2026); also `null` once the lesson is cancelled another way. Then `stopped_at` (`null` for a report made before the lesson started, which asks for a weather cancellation), `reported_by` (the name of whoever reported), `answer_by` (an hour after the lesson's end; unanswered by then, it is accepted), `line` ("Lisa reported that weather stopped play at 11:20 am: 30 min played. If you agree, Lisa gets 30 min of credit back."; before the start: "Lisa asks you to cancel for the weather. If you agree, the lesson is cancelled and Lisa gets 1 h of credit back, as when you cancel for weather.") and `answer_by_line` ("Answer by 1:00 pm. If you don't, it is accepted.") |
 | `no_show` | `null` unless a student's report that the coach didn't show up waits for the coach's answer (spec, 10 Dec 2026). Then `reported_at`, `reported_by` (a name), `answer_by` (the midnight that ends the lesson's day, or an hour after the lesson's end when that is later; unanswered by then, the lesson is cancelled and nothing is charged), `line` ("Lisa reported at 11:12 am that you didn't show up. If you agree, the lesson is cancelled and Lisa isn't charged. You get no penalty point.") and `answer_by_line` ("Answer by midnight. If you don't, the lesson is cancelled and you aren't paid."). At most one of `student_weather` and `no_show` is set |
+| `lost_hold` | `null` unless the lesson lost its card hold after its deadline (normally 24 hours before it starts), it couldn't be held again, and the coach hasn't chosen yet (spec, "A hold lost close to the lesson", 11 Dec 2026). Then `answer_by` (the lesson's start; unanswered by then, the lesson stays on), `line` ("Lisa's card can't be held for this lesson any more (S$80). If you teach it, the card is tried again at the end, and you're paid once the money arrives. If you call it off, Lisa isn't charged and you get no penalty point.") and `answer_by_line` ("Answer by Sat 12 Dec, 11:00 am. If you don't, the lesson stays on.") |
+| `disagreement` | `null` unless one side disagrees about the lesson (spec, "Weather reports, coach no-show and contests", 11 Dec 2026). Then `title`, `line` (where it stands) and `messages`, oldest first: each `{"label": "Lisa wrote", "text": "..."}`, HiCoach's decision last. Shown as given |
+| `disagree` | `null` unless the coach can disagree, or answer the student who did. Then the form to show: `label` (its button, "Disagree" or "Send your side"), `title`, `lines`, `field` (the text box's label) and `max_length` |
 | `refund` | The credit the coach can give back, or gave back, for a lesson that was taught ("Coach-issued credit refunds"). `null` for a lesson that has not ended, a free one, one with no payer, one whose card payment is still owed, one with a `cancellation` or a `weather` report (those give credit back through their own `waiver`), and once 2 weeks have passed since its end with nothing given. A lesson past its end counts as taught while it is still `confirmed` (it has not been charged yet, or payments are off). Then `waived_minutes`, `waived_at`, `waived_line` ("Given back Sat 12 Dec: Alex gets 30 min of credit."; all `null` until something is given) and `waiver`, shaped as `cancellation.waiver`, `null` once the 2 weeks are over: its `max_minutes` is the lesson's length, and the amount that gives the whole lesson back reads "Alex gets the whole lesson back as credit with you." |
 | `cancel` | `null` unless the lesson can be cancelled now (confirmed or waiting for the student, not started). `withdraw`: `true` for a lesson link the student has not accepted, which is taken back with no reason, no charge and no penalty point. `reasons`: the reasons the cancel sheet offers, in its order, for each scope the lesson has: `{"this_lesson": ["weather", "student_asked", "other"], "all_later": ["student_asked", "other"]}` (`all_later` only for a lesson of an active series). `weather` is offered for one lesson only, and only from 2 hours before it starts; a link being withdrawn has `[]` |
 | `link` | `null` unless the lesson is a lesson link waiting for the student. Then how to share it again (as `POST /api/v1/coach/lesson_links` answers: `url`, `shown`, `code`, `heading`, `message`), `waiting_line` ("Waiting for Lisa Moh to confirm"; "Waiting for the new student to confirm" for a new student) and `lines`: "Other students can still book this time until Lisa confirms." and "If Lisa hasn't confirmed by the end of the lesson, 9:00 am on Wed 16 Dec, the link closes." |
@@ -643,6 +668,14 @@ The coach answers a student's weather report (`student_weather`; spec, "Weather 
 ### POST /api/v1/coach/lessons/:id/no_show_report/agree and /decline
 
 The coach answers a student's report that they didn't show up (`no_show`; spec, "Weather reports, coach no-show and contests", 10 Dec 2026). No body. Agreed, the lesson is cancelled with the reason `coach_no_show` and `cancelled_by` `student`: the card isn't charged, reserved credit goes back, and there is no penalty point. Declined, the coach was there: the lesson stays and is charged in full at its end. Until the report is settled the lesson isn't charged. The student, or both parents of a child, are told (`no_show_accepted` or `no_show_declined`). A report still waiting at `answer_by` is accepted, with `answered: false`, and the coach is told as well. Answer `200`: the lesson details as `GET /api/v1/coach/lessons/:id`. Errors: `404 not_found` for a lesson that is not the signed-in coach's, `409 not_waiting` (see Errors).
+
+### POST /api/v1/coach/lessons/:id/lost_hold/agree and /decline
+
+The coach chooses what happens to a lesson whose card hold was lost close to it (`lost_hold`; spec, "A hold lost close to the lesson", 11 Dec 2026). No body. Agree: the coach teaches it, the lesson stays, and the card is tried again at its end; if that fails the lesson is unpaid. Decline: the coach calls it off. The lesson is cancelled with the reason `failed_hold` and `cancelled_by` `coach`, nothing is charged, there is no penalty point, and it counts towards the 3 failed holds that end a series; the payer is told (`lesson_hold_failed`). Answer `200`: the lesson details as `GET /api/v1/coach/lessons/:id`. Errors: `404 not_found` for a lesson that is not the signed-in coach's, `409 not_waiting` once answered, held again or started.
+
+### POST /api/v1/coach/lessons/:id/disagreement
+
+The coach disagrees about a lesson, or answers the student who did (`disagree` on the lesson details; spec, "Weather reports, coach no-show and contests", 11 Dec 2026). Body: `{"text": "We finished at 12."}`, up to 1,000 characters. The first side to write opens the disagreement and the other side's words are the reply, so the same call does both. Either side can open one until 48 hours after the lesson's end; the reply has no deadline but HiCoach's decision. While HiCoach hasn't decided, the coach's earnings from the lesson stay pending. Answers `200` with the lesson details. `409 cant_disagree`, `422 disagree_text`.
 
 ### POST /api/v1/coach/lessons/:id/waiver
 
@@ -1012,10 +1045,11 @@ The Wallet tab (`Coach::Wallet`; spec, "Payouts and earnings"). Example (Sat 12 
 | `withdraw` | What withdrawing now would do: `amount_cents` (0 when there is nothing to take; the app then turns the button off), `withdraw_by` (the coming Saturday 11:59 pm Singapore time), `paid_on` (the Sunday after it) and a `line` |
 | `on_the_way` | `null`, or the withdrawals asked for and not paid yet as one amount: `amount_cents`, `paid_on`, `line` ("S$1,399.56 is to be paid on Sun 13 Dec."; "S$1,399.56 is on its way to your bank." once every one is with Airwallex; "S$1,399.56 is waiting to be paid." when one failed or its Sunday has passed) |
 | `owed_line` | `null`, or what a disputed payment left the coach owing while `available_cents` is below zero: "You owe S$30 for a disputed payment. It comes off your next earnings, and you can withdraw again once it's cleared." |
+| `disagreed_line` | `null`, or the part of `pending_cents` that waits because HiCoach hasn't decided a disagreement about a lesson: "S$76.12 waits until HiCoach decides about a lesson." It isn't in `pending`, because it has no day yet |
 | `notice` | `null` where payments are on. Where they are off (no Airwallex keys), a line saying that on the test site no money moves |
 | `bank_account` | `null` where payments are off. Otherwise where payouts go: `needed` and a `line`. With a bank account: `needed` false, "Paid to your DBS / POSB account ending 4321.". Without one: `needed` true, "Add your bank account to withdraw."; the app then sends the coach to the bank account screen instead of withdrawing |
 | `withdrawals` | The latest 20, newest first: `id`, `amount_cents`, `status` (`requested`; `sending` once staff approved it and Airwallex has the transfer; `paid`; `failed` when the transfer didn't go through, until it is sent again), `requested_at`, `paid_on` (the Sunday it is due, then the day it was paid), `line` ("To be paid on Sun 13 Dec", "On hold while HiCoach checks it", "On its way to your bank", "Paid on Sun 6 Dec", "Couldn't be paid: check your bank account, and HiCoach will send it again"; a withdrawal a chargeback was recovered from adds ", less S$80 for a disputed payment") |
-| `earnings` | The latest 30, newest first: `id`, `amount_cents` (after the fee), `title` ("Lesson with Alex Tan", "Cancelled lesson, James Wong", "Package paid upfront", "Lesson with Alex Tan, from a package"; for a chargeback "Disputed payment, Sarah Koh" with an amount below zero, and "Disputed payment returned, Sarah Koh"), `earned_at`, and `available_on` while it is still pending (else `null`) |
+| `earnings` | The latest 30, newest first: `id`, `amount_cents` (after the fee), `title` ("Lesson with Alex Tan", "Cancelled lesson, James Wong", "Package paid upfront", "Lesson with Alex Tan, from a package"; for a chargeback "Disputed payment, Sarah Koh" with an amount below zero, and "Disputed payment returned, Sarah Koh"), `earned_at`, `available_on` while it is still pending (else `null`), and `waiting_line` ("waits for HiCoach's decision", with `available_on` `null`) while the lesson is disagreed about (else `null`) |
 
 ### POST /api/v1/coach/withdrawals
 
@@ -1110,12 +1144,13 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `coach_holiday` | Each payer affected, once | The coach sets a holiday, with `starts_on`, `ends_on`, `resume_on` and `skipped_dates` |
 | `coach_holiday_removed` | Each payer with lessons back on, once | The coach removes a holiday, with `starts_on`, `ends_on` (`null` when removed whole, else the day before it was removed), `back_dates` and `cancelled_dates` (`[]`) |
 | `coach_holiday_changed` | Each payer with lessons back on or newly cancelled, once | The coach changes a holiday's dates, with the new `starts_on` and `ends_on`, `back_dates` and `cancelled_dates` |
-| `lesson_needs_approval`, `lesson_hold_failed`, `lesson_unpaid` | The payer (`lesson_hold_failed`: the coach too) | Also emailed to the payer (`emailed_at` on the notification), unless they stopped reminder emails at `hicoach.app/emails/stop/CODE` |
+| `lesson_needs_approval`, `lesson_hold_failed`, `lesson_hold_lost`, `lesson_unpaid` | The payer (`lesson_hold_failed`: the coach too) | Also emailed to the payer (`emailed_at` on the notification), unless they stopped reminder emails at `hicoach.app/emails/stop/CODE` |
 | `cancellation_waived`, `weather_waived`, `lesson_credit_given` | The payer | The coach waives, or changes a waiver, or gives credit back for a lesson that was taught, with `minutes` and `previous_minutes` |
 | `lesson_changed_by_hicoach` | The coach and the payer | HiCoach's staff changed an upcoming lesson's day and time, length or place, after both sides agreed: `scope` (`this_lesson` or `all_later`), `lessons` (how many were changed), `skipped_dates` (weeks of a weekly lesson the new time couldn't have, usual dates), `starts_at`, `ends_at` and `location_name` now, and `was_starts_at`, `was_ends_at` and `was_location_name` before. The staff's reason isn't sent |
 | `credit_extended` | The payer | HiCoach's staff extended a batch of their credit's expiry, with `coach_name`, `sport_name`, `minutes_left`, `expires_on` and `previous_expires_on`: "HiCoach extended your tennis credit with Daniel Reyes to Sun 28 Feb." |
 | `link_confirmed` | The coach | The student confirmed a lesson link, with `starts_at`, `learner_name` and `payer_name` (the series for a series link) |
 | `lesson_hold_failed` | The payer and the coach | The hold on the payer's card for a lesson was declined, or still wasn't placed 24 hours before the lesson (or when its free cancellation ended, if earlier), so the lesson was cancelled, with `starts_at`, `ends_at`, `learner_name`, `payer_name` and `series_ended` (true when it was the series' third failed hold, which ends the series) |
+| `lesson_hold_lost` | The payer and the coach | A lesson lost its hold after its deadline and couldn't be held again, once for each hold lost, with `starts_at`, `ends_at`, `amount_cents`, `coach_name` and `learner_name` |
 | `lesson_needs_approval` | The payer | The bank wants the payer to approve the hold for a lesson, sent once, with `starts_at`, `ends_at`, `amount_cents`, `coach_name` and `approve_by` (after which the lesson is cancelled as a failed hold) |
 | `lesson_unpaid` | The payer | A lesson went ahead and its card payment didn't go through at its end, so it is owed and the payer can't book until it is paid, with `starts_at`, `ends_at`, `amount_cents` and `coach_name` |
 | `link_taken` | The coach | A lesson link closed because the coach accepted another booking for the time, with `starts_at`, `ends_at` and `learner_name` |
@@ -1141,6 +1176,9 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `no_show_withdrawn` | The coach | The report is taken back before the coach answered |
 | `no_show_accepted` | The student, or both parents of a child; the coach too when no answer came | The coach agrees, or the lesson's day ends with no answer; with `answered` (`false` when no answer came) |
 | `no_show_declined` | The student, or both parents of a child | The coach says the lesson went ahead; with `answered` |
+| `lesson_disagreed` | The other side: the coach, or the student or both parents of a child | One side disagrees about a lesson |
+| `lesson_disagreement_answered` | The side that disagreed | The other side sends its reply |
+| `lesson_disagreement_decided` | Both sides | HiCoach decides |
 
 A reschedule request that lapses at its deadline tells the side that asked (`reschedule_lapsed`, decided 7 Dec 2026). One that lapses because its lesson was cancelled tells nobody on its own: the cancellation's notification covers it.
 

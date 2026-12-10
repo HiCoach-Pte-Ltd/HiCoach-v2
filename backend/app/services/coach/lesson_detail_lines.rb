@@ -78,6 +78,9 @@ module Coach
         "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
       when :needs_approval
         "#{payer}'s bank wants #{payer} to approve the payment. If it isn't approved by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :hold_lost then "#{payer}'s card can't be held for this lesson any more."
+      when :teaching_unheld
+        "#{payer}'s card isn't held. It's tried again when the lesson ends, and you're paid once the money arrives."
       when :charging then "It's charged within a few minutes."
       when :unpaid_declined
         "#{payer}'s card was declined when the lesson ended. #{payer} can't book again until it's paid, and you're paid once the money arrives."
@@ -215,6 +218,22 @@ module Coach
     def self.no_show_answer_by(report)
       paid = Cancellations::Rules.free?(report.lesson) ? "" : " and you aren't paid"
       "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{paid}."
+    end
+
+    # A lesson whose hold was lost close to it (LostHold): what each answer does. "Lisa's card can't be
+    # held for this lesson any more (S$80). If you teach it, the card is tried again at the end, and
+    # you're paid once the money arrives. If you call it off, Lisa isn't charged and you get no
+    # penalty point."
+    def self.lost_hold(payment)
+      payer = payment.payer_first_name
+      "#{payer}'s card can't be held for this lesson any more (#{Copy.money(payment.card_cents)}). If you teach it, the card " \
+        "is tried again at the end, and you're paid once the money arrives. If you call it off, #{payer} isn't charged and " \
+        "you get no penalty point."
+    end
+
+    # "Answer by Sat 12 Dec, 11:00 am. If you don't, the lesson stays on."
+    def self.lost_hold_answer_by(lesson)
+      "Answer by #{Copy.day_time(lesson.starts_at)}. If you don't, the lesson stays on."
     end
 
     # One amount of the waiver stepper: its label, the primary button and what it means. The whole

@@ -1,0 +1,36 @@
+# A confirmed lesson that had its money held, lost the hold after its deadline
+# (Payments::PlaceHold.deadline, normally 24 hours before it starts), and couldn't be held again. The
+# coach chooses whether to teach it (spec, "A hold lost close to the lesson", Joshua, 11 Dec 2026).
+#
+# card_payment: the hold that was lost. Losing a later hold asks the coach again (Payments::AskCoach).
+# Statuses: waiting; teaching (the coach teaches it anyway); called_off (the coach called it off).
+class LostHold < ApplicationRecord
+  STATUSES = %w[waiting teaching called_off].freeze
+
+  belongs_to :lesson
+  belongs_to :card_payment
+  belongs_to :answered_by, class_name: "User", optional: true
+
+  validates :status, inclusion: { in: STATUSES }
+  validates :lesson_id, uniqueness: true
+
+  scope :waiting, -> { where(status: "waiting") }
+  # Those the coach is asked to answer: until the lesson starts, unless the money is held again.
+  scope :answerable, -> {
+    waiting.joins(:lesson).where(lessons: { status: "confirmed" }).where("lessons.starts_at > ?", Time.current)
+           .where.not(lesson_id: CardPayment.where(status: "held").select(:lesson_id))
+  }
+
+  # The hold the lesson lost after its deadline, the latest; nil when it lost none.
+  def self.payment_for(lesson)
+    lesson.card_payments.where(status: "released", settled_at: Payments::PlaceHold.deadline(lesson)..)
+          .where.not(held_at: nil).order(:settled_at).last
+  end
+
+  def waiting? = status == "waiting"
+
+  # The lesson is still to come and still has no money held.
+  def unresolved?(now)
+    lesson.status == "confirmed" && lesson.starts_at > now && lesson.card_payments.none?(&:held?)
+  end
+end

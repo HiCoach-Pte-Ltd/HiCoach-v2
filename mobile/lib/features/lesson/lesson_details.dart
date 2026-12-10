@@ -511,14 +511,18 @@ class WeatherInfo {
   }
 }
 
-/// What a student can report about a lesson for the coach to answer, and where
-/// the answer is sent (`POST /api/v1/coach/lessons/:id/[path]/agree` or
+/// What the coach is asked about a lesson besides a request, and where the
+/// answer is sent (`POST /api/v1/coach/lessons/:id/[path]/agree` or
 /// `/decline`).
 enum StudentReportKind {
   weather('weather_report'),
 
   /// The coach didn't show up.
-  noShow('no_show_report');
+  noShow('no_show_report'),
+
+  /// The student's card hold was lost close to the lesson: agreeing teaches
+  /// it, declining calls it off.
+  lostHold('lost_hold');
 
   const StudentReportKind(this.path);
   final String path;
@@ -753,6 +757,9 @@ class LessonDetails {
         ? jsonOptMap(json, 'no_show')
         : null;
     // Newer than the rest: a backend from before it sends none.
+    final lostHold = json.containsKey('lost_hold')
+        ? jsonOptMap(json, 'lost_hold')
+        : null;
     final disagreement = json.containsKey('disagreement')
         ? jsonOptMap(json, 'disagreement')
         : null;
@@ -800,6 +807,8 @@ class LessonDetails {
       weather: weather == null ? null : WeatherInfo.fromJson(weather),
       studentReport: noShow != null
           ? StudentReportInfo.fromJson(StudentReportKind.noShow, noShow)
+          : lostHold != null
+          ? StudentReportInfo.fromJson(StudentReportKind.lostHold, lostHold)
           : studentWeather != null
           ? StudentReportInfo.fromJson(
               StudentReportKind.weather,

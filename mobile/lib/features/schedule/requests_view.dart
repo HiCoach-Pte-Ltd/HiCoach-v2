@@ -16,6 +16,7 @@ import '../../core/widgets/package_progress.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
 import '../lesson/disagreement.dart';
+import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart';
 import 'schedule_controller.dart';
 import 'schedule_models.dart';
@@ -194,7 +195,9 @@ class _RequestCard extends StatelessWidget {
       builder: (context, pressed) => Semantics(
         container: true,
         button: request.kind != CoachRequestKind.series,
-        label: '$_ariaKind from ${lesson.learnerName}',
+        label: report?.kind == StudentReportKind.lostHold
+            ? '$_ariaKind, ${lesson.learnerName}'
+            : '$_ariaKind from ${lesson.learnerName}',
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(
@@ -373,7 +376,7 @@ class _RequestCard extends StatelessWidget {
                             ? null
                             : () => onAnswer(true),
                         label: report != null
-                            ? 'Agree'
+                            ? report.kind.agreeLabel
                             : series == null
                             ? 'Accept'
                             : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',

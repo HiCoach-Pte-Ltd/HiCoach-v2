@@ -29,6 +29,7 @@ module Coach
         weather: weather,
         student_weather: student_weather,
         no_show: no_show,
+        lost_hold: lost_hold,
         disagreement: disagreement,
         disagree: disagree,
         refund: refund,
@@ -259,6 +260,16 @@ module Coach
 
       { label: page.open_label, title: page.form_title, lines: page.form_lines, field: Disagreements::Page::FIELD,
         max_length: Disagreement::MAX_LENGTH }
+    end
+
+    # A hold lost close to the lesson, waiting for the coach to teach it or call it off (the lost_hold
+    # endpoints), or nil.
+    def lost_hold
+      record = @lesson.lost_hold
+      return unless record&.waiting? && record.unresolved?(@now)
+
+      { answer_by: iso(@lesson.starts_at), line: LessonDetailLines.lost_hold(@payment),
+        answer_by_line: LessonDetailLines.lost_hold_answer_by(@lesson) }
     end
 
     # The credit the coach can give back, or gave back, for a lesson they taught (CreditRefund); nil

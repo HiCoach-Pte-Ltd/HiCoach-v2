@@ -610,6 +610,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_040000) do
     t.index ["place_id"], name: "index_lessons_on_place_id"
   end
 
+  create_table "lost_holds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.uuid "card_payment_id", null: false
+    t.string "status", default: "waiting", null: false
+    t.datetime "answered_at"
+    t.uuid "answered_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["answered_by_id"], name: "index_lost_holds_on_answered_by_id"
+    t.index ["card_payment_id"], name: "index_lost_holds_on_card_payment_id"
+    t.index ["lesson_id"], name: "index_lost_holds_on_lesson_id", unique: true
+  end
+
   create_table "messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "conversation_id", null: false
     t.string "sent_by", null: false
@@ -912,6 +925,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_040000) do
     t.index ["requested_by_id"], name: "index_reschedule_requests_on_requested_by_id"
   end
 
+  create_table "route_request_counts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.date "month", null: false
+    t.integer "requests", default: 0, null: false
+    t.index ["month"], name: "index_route_request_counts_on_month", unique: true
+  end
+
   create_table "series_periods", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "recurring_series_id", null: false
     t.date "from_on", null: false
@@ -1000,6 +1019,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_040000) do
     t.index ["lesson_id"], name: "index_student_weather_reports_on_lesson_id", unique: true
     t.index ["reported_by_id"], name: "index_student_weather_reports_on_reported_by_id"
     t.index ["status"], name: "index_student_weather_reports_on_status"
+  end
+
+  create_table "travel_looks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.date "month", null: false
+    t.string "period", null: false
+    t.datetime "looked_at", null: false
+    t.index ["coach_profile_id", "month"], name: "index_travel_looks_on_coach_profile_id_and_month", unique: true
   end
 
   create_table "trip_starts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1191,6 +1218,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_040000) do
   add_foreign_key "lessons", "recurring_series", column: "make_up_series_id"
   add_foreign_key "lessons", "sports"
   add_foreign_key "lessons", "users", column: "payer_id"
+  add_foreign_key "lost_holds", "card_payments"
+  add_foreign_key "lost_holds", "lessons"
+  add_foreign_key "lost_holds", "users", column: "answered_by_id"
   add_foreign_key "messages", "conversations"
   add_foreign_key "messages", "lesson_links", on_delete: :nullify
   add_foreign_key "messages", "users", column: "sender_id"
@@ -1254,6 +1284,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_040000) do
   add_foreign_key "student_weather_reports", "lessons"
   add_foreign_key "student_weather_reports", "users", column: "answered_by_id"
   add_foreign_key "student_weather_reports", "users", column: "reported_by_id"
+  add_foreign_key "travel_looks", "coach_profiles"
   add_foreign_key "trip_starts", "coach_profiles"
   add_foreign_key "trip_starts", "places"
   add_foreign_key "unpaid_charges", "lessons"

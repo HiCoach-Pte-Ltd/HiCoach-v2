@@ -52,6 +52,11 @@
     <a class="web-button" href="<%= @approve_path %>">Approve the payment</a>
   <% end %>
 
+  <% if @page.lost_hold_line %>
+    <p class="web-error" role="alert"><%= @page.lost_hold_line %></p>
+    <a class="web-button" href="<%= @approve_path %>">Fix the payment</a>
+  <% end %>
+
   <% if @page.approve_booking_line %>
     <p class="web-error" role="alert"><%= @page.approve_booking_line %></p>
     <a class="web-button" href="<%= @approve_path %>">Approve the payment</a>

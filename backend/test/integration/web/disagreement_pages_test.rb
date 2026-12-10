@@ -68,7 +68,7 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
       get "/home"
       assert_not_includes page_text, "Daniel disagrees about this lesson."
     end
-    assert_equal "We stopped at 12.", lesson.disagreement.reply
+    assert_equal "We stopped at 12.", lesson.disagreement.reload.reply
   end
 
   test "someone else's lesson is not found" do

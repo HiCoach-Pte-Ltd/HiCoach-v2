@@ -12,6 +12,9 @@
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
 #   told once (lesson_needs_approval). The one lesson left alone is one whose payer was
 #   never set up to pay by card: it was booked before payments were turned on.
+# - A lesson that had its hold and lost it after that deadline isn't cancelled (Joshua, 11 Dec 2026):
+#   a new hold is tried, and if it can't be placed the coach chooses whether to teach it
+#   (Payments::AskCoach, LostHold). A card that was declined isn't tried again every run, only a new one.
 # - Holds left on lessons that are cancelled or declined and not charged for it are released
 #   (Payments::ReleaseHold), and so is a hold left by a lesson link's confirmation that didn't go
 #   through, or a payment still waiting on a lesson that has ended. A booking waiting for the coach
@@ -35,6 +38,7 @@ class CardHoldsJob < ApplicationJob
     now = Time.current
     renew(now)
     place(now)
+    forget_settled(now)
     release(now)
     JobRun.finished!(RUN_NAME, at: Time.current)
   end
@@ -66,10 +70,13 @@ class CardHoldsJob < ApplicationJob
     due.includes(:payer).find_each do |lesson|
       next unless Payments::PlaceHold.due?(lesson, now) && lesson.payer.airwallex_customer_id
 
-      payment = try_hold(lesson, now)
+      lost = LostHold.payment_for(lesson)
+      payment = try_hold(lesson, now, lost)
       next if payment&.held?
 
-      if payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
+      if lost
+        Payments::AskCoach.new(lesson, lost).call
+      elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
         Payments::HoldFailed.new(lesson, now: now).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
@@ -90,10 +97,36 @@ class CardHoldsJob < ApplicationJob
 
   # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached (PlaceHold
   # records why).
-  def try_hold(lesson, now)
+  def try_hold(lesson, now, lost)
+    return if lost && !worth_trying?(lesson, lost, now)
+
     Payments::PlaceHold.new(lesson, now: now).call
   rescue Payments::Unavailable
     nil
+  end
+
+  # After a hold is lost, each card is tried until it is declined. A payment still waiting on a card
+  # the payer has replaced is let go first, so the new card is the one tried.
+  def worth_trying?(lesson, lost, now)
+    card = lesson.payer.payment_cards.active.first
+    lesson.card_payments.open.where.not(payment_card_id: card&.id).find_each { Payments::ReleaseHold.new(_1, now: now).call }
+    lesson.card_payments.where(status: "failed", payment_card: card, created_at: lost.settled_at..).none?
+  end
+
+  # A question the coach needn't answer any more: the money is held again, the lesson was moved or
+  # cancelled, or credit pays for it. Losing a hold again then asks afresh. One whose lesson has
+  # started stays, so a lesson with no card left to charge is recorded as unpaid (CardChargesJob).
+  # An answered one goes only when its lesson was moved, so the old answer isn't shown on the new time.
+  def forget_settled(now)
+    LostHold.where(status: "teaching").joins(:lesson).merge(Lesson.where(status: "confirmed", starts_at: now..)).find_each do |record|
+      record.destroy! unless LostHold.payment_for(record.lesson)
+    end
+    LostHold.waiting.includes(:lesson).find_each do |record|
+      lesson = record.lesson
+      next if lesson.status == "confirmed" && lesson.starts_at <= now
+
+      record.destroy! unless record.unresolved?(now) && Payments::PlaceHold.due?(lesson, now) && LostHold.payment_for(lesson)
+    end
   end
 
   def release(now)

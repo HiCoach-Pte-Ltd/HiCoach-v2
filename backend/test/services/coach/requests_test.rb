@@ -257,7 +257,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
     # 19: one more since a booking can offer several times (BookingTime, read once for all).
     # 21 with students' weather reports and no-show reports: one more query each for the whole list.
-    assert_operator count, :<=, 21
+    # 22 with lost card holds: one more. 23 with students' disagreements: one more.
+    assert_operator count, :<=, 23
   end
 
   test "another series request adds no query" do
