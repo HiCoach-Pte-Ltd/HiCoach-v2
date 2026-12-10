@@ -10,10 +10,11 @@ module GroupClasses
   #   cancel_choices  what Cancel asks, each {scope, label, reasons}: "this_class", and for a
   #                   weekly class "all_later" too; empty when it can't be cancelled. reasons are
   #                   the ones the coach picks from for that scope, each {reason, label,
-  #                   penalty_line}: "weather" (one class only, from 2 hours before it starts) and
-  #                   "other", which needs a typed note. penalty_line says what the reason does to
-  #                   the coach's penalty points, or is null. reasons is empty when nobody is in
-  #                   the classes: no reason is asked for
+  #                   penalty_line, details}: "weather" (one class only, from 2 hours before it
+  #                   starts) and "other", the coach not being able to make it. penalty_line says
+  #                   what the reason does to the coach's penalty points, or is null. details are
+  #                   the whys the coach can add, each {detail, label}; weather has none. reasons
+  #                   is empty when nobody is in the classes: no reason is asked for
   #   cancel_line     under the choices: who is told and that nobody is charged
   #   cancelled_line  why a cancelled class isn't happening, else null
   #   calendar_file_url  "Add to calendar" (LessonCalendarFile): this one class's calendar file, else null
@@ -69,7 +70,8 @@ module GroupClasses
       reasons = Cancel.reasons_for(group_class, scope: scope, joined: joined.values.sum, now: now)
       { scope: scope, label: label,
         reasons: reasons.map do |reason|
-          { reason: reason, label: Cancel::LABELS.fetch(reason), penalty_line: Cancel.penalty_line(classes, joined, reason: reason, now: now) }
+          { reason: reason, label: Cancel::LABELS.fetch(reason), penalty_line: Cancel.penalty_line(classes, joined, reason: reason, now: now),
+            details: Cancel.details_for(reason).map { |detail, words| { detail: detail, label: words } } }
         end }
     end
 
@@ -89,7 +91,7 @@ module GroupClasses
       when "too_few" then too_few_line(group_class)
       when "weather" then "You cancelled this class for the weather. The students were told, and nobody was charged."
       else
-        why = " Your reason: \"#{group_class.cancelled_note}\"." if group_class.cancelled_note
+        why = " Your reason: #{group_class.cancelled_why}." if group_class.cancelled_why
         "You cancelled this class. The students were told, and nobody was charged.#{point}#{why}"
       end
     end

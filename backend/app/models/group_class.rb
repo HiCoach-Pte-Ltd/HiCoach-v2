@@ -19,7 +19,7 @@ class GroupClass < ApplicationRecord
   # open: can be joined until it starts. taken: another booking took its time before anyone joined.
   # cancelled: it isn't happening, for one of CANCEL_REASONS.
   STATUSES = %w[open taken cancelled].freeze
-  # coach: the coach cancelled it (cancelled_note says why). weather: the coach cancelled it for the
+  # coach: the coach cancelled it (cancelled_why says why). weather: the coach cancelled it for the
   # weather. holiday: the coach set a holiday over it. too_few: fewer students than it needs were in
   # it at one of its two checks (GroupClasses::MinimumCheck).
   CANCEL_REASONS = %w[coach weather holiday too_few].freeze
@@ -46,6 +46,7 @@ class GroupClass < ApplicationRecord
   validates :min_students, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validates :status, inclusion: { in: STATUSES }
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
+  validates :cancelled_detail, inclusion: { in: Cancellation::DETAILS }, allow_nil: true
   validate :minimum_fits, :ends_after_it_starts
 
   # Its history, for the admin panel (LessonEvent): made, and cancelled.
@@ -54,11 +55,17 @@ class GroupClass < ApplicationRecord
   after_update do
     if saved_change_to_status? && status == "cancelled"
       LessonEvent.record!(self, "cancelled", at: cancelled_at || Time.current, user: (coach_profile.user if cancelled_reason.in?(%w[coach weather holiday])),
-                                             data: { reason: cancelled_reason }.compact)
+                                             data: { reason: cancelled_reason, detail: cancelled_detail }.compact)
     end
   end
 
   def weekly? = group_class_series_id.present?
+
+  # Why the coach cancelled it, as the students read it: "Sick", or the words typed for a class
+  # cancelled before 11 Dec 2026, in quotes. nil when the coach gave no why.
+  def cancelled_why
+    Copy.cancel_detail("coach", cancelled_detail) || (%("#{cancelled_note}") if cancelled_note)
+  end
 
   # Open and not started: it can still be joined, left or cancelled.
   def to_come?(now) = status == "open" && starts_at > now

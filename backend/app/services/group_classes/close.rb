@@ -6,27 +6,31 @@ module GroupClasses
   # so a cancelled class still says who was in it. Run it inside the coach's lock.
   module Close
     # every_week: the classes are every class still to come of a weekly class the coach cancelled.
-    # note: the coach's typed reason, kept on each class and sent to the students.
+    # detail: why the coach can't make it (Cancellation::DETAILS), and note: the coach's own words;
+    # both optional, kept on each class and sent to the students.
     # Returns the names of the payers told, in the order they joined.
-    def self.call(classes, reason:, now:, every_week: false, note: nil)
+    def self.call(classes, reason:, now:, every_week: false, note: nil, detail: nil)
       classes = classes.select { _1.status == "open" }.sort_by(&:starts_at)
       return [] if classes.empty?
 
       places = GroupClassPlace.confirmed.where(group_class_id: classes.map(&:id)).includes(:learner, :payer)
                               .order(:created_at, :id).to_a
-      classes.each { _1.update!(status: "cancelled", cancelled_reason: reason, cancelled_note: note, cancelled_at: now) }
+      classes.each do |group_class|
+        group_class.update!(status: "cancelled", cancelled_reason: reason, cancelled_detail: detail, cancelled_note: note, cancelled_at: now)
+      end
       places.group_by(&:payer).map do |payer, mine|
-        tell(payer, mine, classes, reason: reason, every_week: every_week, note: note)
+        tell(payer, mine, classes, reason: reason, every_week: every_week, note: note, detail: detail)
         payer.name
       end
     end
 
-    def self.tell(payer, places, classes, reason:, every_week:, note:)
+    def self.tell(payer, places, classes, reason:, every_week:, note:, detail:)
       mine = classes.select { |c| places.any? { _1.group_class_id == c.id } }
       data = { group_class_id: mine.first.id, title: mine.first.shown_title, reason: reason, every_week: every_week,
                starts_at: mine.map { _1.starts_at.in_time_zone.iso8601 },
                learner_names: places.map { _1.learner.name }.uniq }
       data[:note] = note if note
+      data[:detail] = detail if detail
       Notify.record(user: payer, kind: "class_cancelled", data: data)
     end
 

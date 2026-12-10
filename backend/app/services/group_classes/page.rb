@@ -7,7 +7,7 @@ module GroupClasses
   #   full       every place is taken
   #   started    it has started (or ended) and this account isn't in it
   #   taken      another booking took the time before anyone joined: the coach's booking page
-  #   cancelled  the coach cancelled it (for the weather, or with a typed reason, which is
+  #   cancelled  the coach cancelled it (for the weather, or with why they can't make it, which is
   #              shown), the coach's holiday did, or too few students were in it at one of its
   #              two checks
   # A weekly class's link (spec, "Weekly classes") shows its next class to come: the student joins
@@ -204,7 +204,7 @@ module GroupClasses
       when "holiday" then "#{coach_first_name} is away then. Nobody is charged. #{ask}"
       when "weather" then "It was cancelled for the weather. Nobody is charged. #{ask}"
       else
-        why = "#{coach_first_name}'s reason: \"#{@group_class.cancelled_note}\". " if @group_class.cancelled_note
+        why = "#{coach_first_name}'s reason: #{@group_class.cancelled_why}. " if @group_class.cancelled_why
         "#{why}Nobody is charged. #{ask}"
       end
     end

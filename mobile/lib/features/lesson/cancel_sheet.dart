@@ -9,8 +9,8 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
-import '../../core/widgets/pressable.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/why_picker.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'cancellation_preview.dart';
@@ -238,39 +238,13 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                         ],
                       ),
                     if (details.isNotEmpty)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: HiCoachShape.space8,
-                        children: [
-                          Text(
-                            'Why? (optional)',
-                            style: HiCoachText.label.copyWith(color: c.ink),
-                          ),
-                          Wrap(
-                            spacing: HiCoachShape.space8,
-                            runSpacing: HiCoachShape.space8,
-                            children: [
-                              for (final MapEntry(:key, :value)
-                                  in details.entries)
-                                _DetailChip(
-                                  key: ValueKey('cancel-detail-$key'),
-                                  label: value,
-                                  chosen: _detail == key,
-                                  onTap: _sending
-                                      ? null
-                                      : () => setState(
-                                          () => _detail = _detail == key
-                                              ? null
-                                              : key,
-                                        ),
-                                ),
-                            ],
-                          ),
-                          Text(
-                            'Your student and HiCoach see this.',
-                            style: HiCoachText.caption.copyWith(color: c.grey),
-                          ),
-                        ],
+                      HcWhyPicker(
+                        whys: details,
+                        chosen: _detail,
+                        caption: 'Your student and HiCoach see this.',
+                        onChanged: _sending
+                            ? null
+                            : (why) => setState(() => _detail = why),
                       ),
                     _WhatHappens(
                       preview: preview,
@@ -311,68 +285,6 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
               ],
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One why to pick: a pill, with a tick and semibold words when chosen
-/// (never colour alone). Tapping a chosen one unpicks it.
-class _DetailChip extends StatelessWidget {
-  const _DetailChip({
-    super.key,
-    required this.label,
-    required this.chosen,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool chosen;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return HcPressable(
-      onTap: onTap,
-      builder: (context, pressed) => Semantics(
-        button: true,
-        selected: chosen,
-        excludeSemantics: true,
-        label: label,
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(
-            horizontal: HiCoachShape.space12,
-            vertical: HiCoachShape.space8,
-          ),
-          decoration: BoxDecoration(
-            color: chosen || pressed ? c.emerald50 : c.paper,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: chosen ? c.emerald700 : c.line,
-              width: chosen ? 1.5 : 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: HiCoachShape.space4,
-            children: [
-              if (chosen)
-                Icon(Symbols.check_rounded, size: 16, color: c.emerald700),
-              // A long why wraps on a narrow phone rather than overflowing.
-              Flexible(
-                child: Text(
-                  label,
-                  style:
-                      (chosen ? HiCoachText.bodyStrong : HiCoachText.bodyText)
-                          .copyWith(color: c.ink),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

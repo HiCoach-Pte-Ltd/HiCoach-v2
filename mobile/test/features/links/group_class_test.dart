@@ -48,8 +48,20 @@ const lateLine =
 const weatherLine = "No penalty point: weather cancellations don't count.";
 const toldLine = 'Its 2 students are told, and nobody is charged.';
 
+/// The coach's own reason, with its whys.
+const cantMakeIt = {
+  'reason': 'other',
+  'label': "I'm not able to make it",
+  'penalty_line': null,
+  'details': [
+    {'detail': 'unwell', 'label': 'Sick'},
+    {'detail': 'family_emergency', 'label': 'Family emergency'},
+    {'detail': 'cant_make_it', 'label': 'No longer able to make it'},
+  ],
+};
+
 /// The example with two students in it, less than 2 hours before it starts:
-/// cancelling asks why, and Other gets a penalty point.
+/// cancelling asks why, and the coach's own reason gets a penalty point.
 Map<String, dynamic> classWithStudents() {
   final j = classExample();
   (j['group_class'] as Map<String, dynamic>)
@@ -63,8 +75,9 @@ Map<String, dynamic> classWithStudents() {
             'reason': 'weather',
             'label': 'Weather',
             'penalty_line': weatherLine,
+            'details': <Map<String, dynamic>>[],
           },
-          {'reason': 'other', 'label': 'Other', 'penalty_line': lateLine},
+          {...cantMakeIt, 'penalty_line': lateLine},
         ],
       },
     ];
@@ -181,8 +194,13 @@ void main() {
     final details = GroupClassDetails.fromJson(classWithStudents());
     final reasons = details.cancelChoices.single.reasons;
     expect(reasons.map((r) => r.reason), ['weather', 'other']);
-    expect(reasons.map((r) => r.needsNote), [false, true]);
     expect(reasons.first.label, 'Weather');
+    expect(reasons.first.details, isEmpty);
+    expect(reasons.last.details, {
+      'unwell': 'Sick',
+      'family_emergency': 'Family emergency',
+      'cant_make_it': 'No longer able to make it',
+    });
     expect(reasons.last.penaltyLine, lateLine);
     // A server from before reasons sends none.
     expect(
@@ -587,7 +605,9 @@ void main() {
       expect(find.text('Share the link'), findsNothing);
     });
 
-    testPhone('a class with students asks why; Other needs a note', (t) async {
+    testPhone('a class with students asks why, with an optional detail', (
+      t,
+    ) async {
       const said =
           'Class cancelled. Marcus Tan and Priya Lim have been told. You got '
           '1 penalty point.';
@@ -605,35 +625,34 @@ void main() {
       await tapText(t, 'Cancel class');
       expect(find.text('Why are you cancelling?'), findsOneWidget);
       expect(find.text('Cancel this class?'), findsNothing);
-      // Other is chosen to start with: its penalty point is said first.
+      // The coach's own reason is chosen to start with: its penalty point is
+      // said first, and the class can be cancelled with no why.
       expect(find.text(toldLine), findsOneWidget);
       expect(find.text(lateLine), findsOneWidget);
       expect(find.text('Your students and HiCoach see this.'), findsOneWidget);
-      expect(t.widget<OutlinedButton>(cancel).onPressed, isNull);
-
-      await t.tap(find.text('Weather'));
-      await t.pumpAndSettle();
-      expect(find.text(weatherLine), findsOneWidget);
-      expect(find.text(lateLine), findsNothing);
       expect(find.byType(TextField), findsNothing);
       expect(t.widget<OutlinedButton>(cancel).onPressed, isNotNull);
 
-      await t.tap(find.text('Other'));
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField), ' The court is closed ');
-      await t.pumpAndSettle();
+      await tapText(t, 'Weather');
+      expect(find.text(weatherLine), findsOneWidget);
+      expect(find.text(lateLine), findsNothing);
+      expect(find.text('Why? (optional)'), findsNothing);
+      expect(t.widget<OutlinedButton>(cancel).onPressed, isNotNull);
+
+      await tapText(t, "I'm not able to make it");
+      await tapText(t, 'Sick');
       await t.ensureVisible(cancel);
       await t.tap(cancel);
       await t.pumpAndSettle();
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
         'scope': 'this_class',
         'reason': 'other',
-        'note': 'The court is closed',
+        'detail': 'unwell',
       });
       expect(find.text(said), findsOneWidget);
     });
 
-    testPhone('weather sends no note', (t) async {
+    testPhone('weather sends no why, even after one was picked', (t) async {
       final app = await open(
         t,
         classApp(
@@ -645,8 +664,8 @@ void main() {
         Routes.groupClass(classId),
       );
       await tapText(t, 'Cancel class');
-      await t.tap(find.text('Weather'));
-      await t.pumpAndSettle();
+      await tapText(t, 'Family emergency');
+      await tapText(t, 'Weather');
       await t.tap(find.widgetWithText(OutlinedButton, 'Cancel class').last);
       await t.pumpAndSettle();
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
@@ -657,17 +676,16 @@ void main() {
 
     testPhone('a weekly class with students asks which, then why', (t) async {
       final details = weeklyExample();
-      const other = {'reason': 'other', 'label': 'Other', 'penalty_line': null};
       (details['group_class'] as Map<String, dynamic>)['cancel_choices'] = [
         {
           'scope': 'this_class',
           'label': 'Just this class (Wed 16 Dec)',
-          'reasons': [other],
+          'reasons': [cantMakeIt],
         },
         {
           'scope': 'all_later',
           'label': 'This and all future classes',
-          'reasons': [other],
+          'reasons': [cantMakeIt],
         },
       ];
       final app = await open(
@@ -688,13 +706,10 @@ void main() {
         findsOneWidget,
       );
       expect(app.requestsTo('POST', '$classesPath/$classId/cancel'), isEmpty);
-      await t.enterText(find.byType(TextField), 'Moving away');
-      await t.pumpAndSettle();
       await tapText(t, 'Cancel classes');
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
         'scope': 'all_later',
         'reason': 'other',
-        'note': 'Moving away',
       });
     });
 
