@@ -194,8 +194,13 @@ void main() {
     final details = GroupClassDetails.fromJson(classWithStudents());
     final reasons = details.cancelChoices.single.reasons;
     expect(reasons.map((r) => r.reason), ['weather', 'other']);
-    expect(reasons.map((r) => r.needsNote), [false, true]);
     expect(reasons.first.label, 'Weather');
+    expect(reasons.first.details, isEmpty);
+    expect(reasons.last.details, {
+      'unwell': 'Sick',
+      'family_emergency': 'Family emergency',
+      'cant_make_it': 'No longer able to make it',
+    });
     expect(reasons.last.penaltyLine, lateLine);
     // A server from before reasons sends none.
     expect(
