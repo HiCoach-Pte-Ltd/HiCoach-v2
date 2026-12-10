@@ -3,7 +3,7 @@ module Student
   # "Rescheduling" and "Student side, 8 Dec 2026"). A lesson of a weekly series first asks what to
   # move (this lesson only, until a date, or this and all later lessons); "until a date" then asks
   # the date. Then the coach's free times, as long as the lesson and not sooner than the coach's
-  # minimum notice:
+  # minimum notice, leaving the coach's travel time around other lessons:
   # - one lesson: every day up to the last the coach's own picker shows; the student ticks one or
   #   more and the coach accepts one;
   # - a change to the weekly lesson: the days within 6 days of this week's usual one (a change moves
@@ -130,7 +130,7 @@ module Student
       diary = Coach::FreeSlots::Diary.new(@coach, from: today, to: last)
       (today..last).filter_map do |date|
         slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: @lesson.duration_minutes, now: @now,
-                                             ignore_lesson: @lesson, diary: diary).call[:slots]
+                                             ignore_lesson: @lesson, diary: diary, travel_minutes: @coach.travel_minutes).call[:slots]
         day(date, slots.select { _1[:state] == "free" }.map { [ Time.iso8601(_1[:starts_at]), nil ] })
       end
     end
@@ -141,7 +141,8 @@ module Student
       first = [ today, usual_on - (Coach::RescheduleOptions::DAYS - 1) ].max
       last = [ Coach::RescheduleOptions.last_date(@now), usual_on + (Coach::RescheduleOptions::DAYS - 1) ].min
       picker_days = first.step(last, Coach::RescheduleOptions::DAYS).flat_map do |from|
-        Coach::SeriesChangeOptions.new(@coach, @lesson, scope: @scope, until_on: @until_on, from: from, now: @now).call[:days]
+        Coach::SeriesChangeOptions.new(@coach, @lesson, scope: @scope, until_on: @until_on, from: from, now: @now,
+                                        travel_minutes: @coach.travel_minutes).call[:days]
       end
       picker_days.filter_map do |picker_day|
         date = Date.iso8601(picker_day[:date])

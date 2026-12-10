@@ -40,6 +40,24 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with travel time, only times that leave the gap are offered and taken; the coach's own picker still has them" do
+    coach.update!(travel_minutes: 15)
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{page}/move", params: { scope: "this_lesson" }
+      # 9:00 am on Sun 13 Dec is between Priya's lesson and Alex's.
+      assert_not_includes response.body, %(value="2026-12-13T09:00:00+08:00")
+      assert_includes response.body, %(value="2026-12-16T07:00:00+08:00")
+      # The hour before the lesson itself is fine: moving it frees its time.
+      assert_includes response.body, %(value="2026-12-19T10:00:00+08:00")
+
+      post "#{page}/move", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+      assert_redirected_to "#{page}/move"
+      assert_equal 0, RescheduleRequest.where(lesson: lesson).count
+    end
+    assert Coach::RescheduleOptions.offered?(coach, lesson, t("2026-12-13 09:00"), now: t("2026-12-12 08:45"))
+  end
+
   test "a coach who takes one time shows round buttons, and says so" do
     coach.update!(reschedule_times_limit: 1)
     at_sample_time do

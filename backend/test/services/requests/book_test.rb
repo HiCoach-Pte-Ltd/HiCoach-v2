@@ -82,6 +82,36 @@ module Requests
       assert_empty Lesson.where(payer: users(:marcus), status: "waiting_for_coach")
     end
 
+    # Sun 13 Dec: Priya has 8:00 to 9:00 am and Alex 10:00 to 11:00 am.
+    test "the coach's travel time shortens the hours next to a lesson, priced for their minutes" do
+      coach.update!(travel_minutes: 15)
+      lesson = book([ t("2026-12-13 07:00"), t("2026-12-13 07:45") ]).lessons.sole
+      assert_equal [ t("2026-12-13 07:00"), t("2026-12-13 07:45"), 45, 6000 ],
+                   [ lesson.starts_at, lesson.ends_at, lesson.duration_minutes, lesson.price_cents ]
+      assert_equal 30, book([ t("2026-12-13 09:15"), t("2026-12-13 09:45") ]).lessons.sole.duration_minutes
+    end
+
+    test "a shortened time is refused when the page that offered it is out of date" do
+      coach.update!(travel_minutes: 15)
+      [ t("2026-12-13 07:00"), [ t("2026-12-13 09:15"), t("2026-12-13 10:00") ], [ t("2026-12-13 07:00"), t("2026-12-13 07:30") ] ].each do |time|
+        assert_equal "slot_not_offered", refusal(time).code, time.to_s
+      end
+      coach.update!(travel_minutes: 30)
+      assert_equal "slot_not_offered", refusal([ t("2026-12-13 09:30"), t("2026-12-13 09:30") ]).code
+    end
+
+    # Sat 19 Dec: Chloe has 11:00 am, Marcus 7:00 am.
+    test "a shortened time joins the hour it touches, and can repeat every week" do
+      coach.update!(travel_minutes: 15)
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-19 07:00"), ends_at: t("2026-12-19 08:00"))
+      times = [ t("2026-12-19 09:00"), [ t("2026-12-19 08:15"), t("2026-12-19 09:00") ] ]
+      lesson = book(*times).lessons.sole
+      assert_equal [ t("2026-12-19 08:15"), t("2026-12-19 10:00") ], [ lesson.starts_at, lesson.ends_at ]
+
+      series = book(*times, by: :alex, repeat: "1").series.sole
+      assert_equal [ 495, 105 ], [ series.start_minute, series.duration_minutes ]
+    end
+
     test "the coach's minimum notice" do
       coach.update!(minimum_notice_hours: 24)
       assert_equal "slot_not_offered", refusal(t("2026-12-13 07:00")).code

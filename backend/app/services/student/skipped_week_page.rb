@@ -60,7 +60,7 @@ module Student
     # The suggested times, nearest first: at most 3 on the skipped day, then the same time on other days.
     def suggestions
       @suggestions ||= Suggestions::OtherTimes.new(@coach, starts_at: @week.starts_at, ends_at: @week.ends_at, dates: dates,
-                                                           now: @now, diary: diary).call
+                                                           now: @now, diary: diary, travel_minutes: @coach.travel_minutes).call
                                               .select { _1.starts_at >= earliest }
                                               .map { Slot.new(label: Copy.day_time(_1.starts_at), value: _1.starts_at.in_time_zone.iso8601, note: nil) }
     end
@@ -70,7 +70,8 @@ module Student
     # Every day with a free time, earliest first.
     def days
       @days ||= dates.filter_map do |date|
-        slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: @series.duration_minutes, now: @now, diary: diary).call[:slots]
+        slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: @series.duration_minutes, now: @now, diary: diary,
+                                             travel_minutes: @coach.travel_minutes).call[:slots]
         times = slots.select { _1[:state] == "free" }.map { Time.iso8601(_1[:starts_at]).in_time_zone }.select { _1 >= earliest }
         next if times.empty?
 

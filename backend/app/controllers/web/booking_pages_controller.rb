@@ -28,8 +28,8 @@ module Web
       render json: { error: { code: e.code, message: e.message } }, status: :unprocessable_entity
     end
 
-    # POST /:slug/book {times: [ISO 8601], sport_id, repeat, learner_id, child_name, child_birth_year,
-    # location_name, place_ticket, place_charge_cents, place_session, location_detail, court_booker, note}
+    # POST /:slug/book {times: [ISO 8601 start, or "start/end" for one under an hour], sport_id, repeat,
+    # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, court_booker, note}
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
@@ -67,10 +67,13 @@ module Web
       not_found
     end
 
-    # The times ticked: a Time for each, nil for one that can't be read.
+    # The times ticked: a Time for each, [start, end] for one under an hour, nil for one that can't be read.
     def times_param
       Array(params[:times]).first(50).map do |value|
-        Time.zone.iso8601(value) if value.is_a?(String)
+        next unless value.is_a?(String)
+
+        from, to = value.split("/", 2).map { Time.zone.iso8601(_1) }
+        to ? [ from, to ] : from
       rescue ArgumentError
         nil
       end

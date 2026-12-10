@@ -86,7 +86,7 @@ module Coach
         travel: if c.travel_minutes.zero?
                   "Students can book lessons back to back."
                 else
-                  "Students can't book the #{c.travel_minutes} minutes after a lesson, so you have time to travel."
+                  "Students can't book the #{c.travel_minutes} minutes before or after a lesson, so you have time to travel."
                 end,
         weather_step: weather_step_line,
         reschedule_times: reschedule_line,

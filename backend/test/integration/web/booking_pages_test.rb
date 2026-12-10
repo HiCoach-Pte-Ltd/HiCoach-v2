@@ -127,6 +127,24 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a coach with travel time: the times next to a lesson are shorter, say so, and book their minutes" do
+    coach.update!(travel_minutes: 15)
+    at_sample_time do
+      get PAGE
+      assert_includes response.body, %(9:15 am <span class="web-slot-length">30 min</span>)
+      assert_includes response.body, "Times marked in minutes are shorter, because Daniel travels between lessons. You pay only for the minutes."
+
+      sign_in_as_lisa
+      get PAGE
+      value = "2026-12-13T09:15:00+08:00/2026-12-13T09:45:00+08:00"
+      assert_includes response.body, %(name="times[]" value="#{value}")
+      post "#{PAGE}/book", params: { times: [ value ], learner_id: learners(:chloe).id }
+      lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+      assert_redirected_to "/home/lessons/#{lesson.id}"
+      assert_equal [ t("2026-12-13 09:15"), t("2026-12-13 09:45"), 4000 ], [ lesson.starts_at, lesson.ends_at, lesson.price_cents ]
+    end
+  end
+
   test "repeat every week asks for a weekly lesson, listed on Your lessons" do
     at_sample_time do
       sign_in_as_lisa
