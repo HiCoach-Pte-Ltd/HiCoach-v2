@@ -6,5 +6,7 @@ class RefreshRainJob < ApplicationJob
 
   def perform
     Rain::Refresh.new(now: Time.current).call
+  ensure
+    Rain.loaded!
   end
 end

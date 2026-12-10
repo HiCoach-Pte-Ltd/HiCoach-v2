@@ -5,7 +5,8 @@ module Rain
   #
   # - While a lesson starts within the next hour or so, NEA's newest rain reading is added to the
   #   ones kept. With less than most of the last hour kept (the first run for a while), the day's
-  #   readings so far are read once to fill it in. Readings older than 2 hours are dropped.
+  #   readings so far are read once to fill it in. Readings older than 2 hours are dropped, except
+  #   those from the hour before a lesson still under way, whose card keeps showing them.
   # - OpenWeather is asked for each lesson place's chance of rain, again every 3 hours. A place
   #   whose position has been cleared (Google allows 30 days) gets it back from Google first.
   #
@@ -51,10 +52,12 @@ module Rain
     def readings(lessons)
       return unless Rain.nea && self.class.readings_due?(lessons, @now)
 
+      # lessons are in start order, and the ones under way are among them.
+      keep_from = [ @now - KEEP_READINGS, lessons.first.starts_at - CHECK_AHEAD ].min
       feed = WeatherFeed.find_or_initialize_by(name: WeatherFeed::RAIN)
       kept = merge(feed.payload, Rain.nea.rainfall)
       kept = merge(kept, Rain.nea.rainfall(date: @now.in_time_zone.to_date)) if thin?(kept)
-      kept["readings"] = kept["readings"].select { time(_1["at"]) > @now - KEEP_READINGS }.sort_by { time(_1["at"]) }
+      kept["readings"] = kept["readings"].select { time(_1["at"]) > keep_from }.sort_by { time(_1["at"]) }
       feed.update!(payload: kept, fetched_at: @now)
     rescue Unavailable => e
       Rails.logger.warn("Rain: rain readings not refreshed: #{e.message}")

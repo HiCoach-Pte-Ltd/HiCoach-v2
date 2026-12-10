@@ -24,7 +24,8 @@ module Rain
   # The chance of rain shows from 24 hours before the lesson starts, and OpenWeather is asked about
   # a place only from then (Decided, 8 Dec 2026).
   FORECAST_AHEAD = 24.hours
-  # The rain check shows from 1 hour before the start until the start, and looks back 1 hour.
+  # The rain check shows from 1 hour before the start and looks back 1 hour; from the start until the
+  # lesson ends it stays as it was at the start.
   CHECK_AHEAD = 1.hour
   # Rain counts when it fell at a station within 2 km of the place; with no station that close, at
   # the nearest one.
@@ -35,6 +36,10 @@ module Rain
   CLASS_STATUS = "open".freeze
 
   EARTH_KM = 6371.0
+
+  LOADING_KEY = "rain/loading".freeze
+  # A run a card asked for that isn't done by then isn't waited for any longer.
+  LOADING_LIFE = 30.seconds
 
   class << self
     attr_writer :forecaster, :nea
@@ -54,6 +59,11 @@ module Rain
   end
 
   def self.on? = !forecaster.nil? || !nea.nil?
+
+  # Whether a run a card asked for is still under way, so the app loads Home again by itself.
+  def self.loading? = Rails.cache.exist?(LOADING_KEY)
+  def self.loading! = Rails.cache.write(LOADING_KEY, true, expires_in: LOADING_LIFE)
+  def self.loaded! = Rails.cache.delete(LOADING_KEY)
 
   # The distance between two map positions in km, as the crow flies.
   def self.km_between(latitude, longitude, other_latitude, other_longitude)

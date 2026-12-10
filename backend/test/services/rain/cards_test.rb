@@ -92,13 +92,35 @@ class RainCardsTest < ActiveSupport::TestCase
     assert card("2026-12-12 08:45")[:check][:rained], "S3 is about 4 km away, and the nearest"
   end
 
-  test "the rain check shows only from an hour before the start until the start" do
+  test "the rain check shows from an hour before the start" do
     rain({ "S1" => NEAR }, "07:50" => { "S1" => 1.0 }, "08:45" => {})
     forecast("08:00" => 60)
     assert_nil card("2026-12-12 07:59")[:check]
     assert card("2026-12-12 08:00")[:check][:rained]
     assert_not card("2026-12-12 08:55")[:check][:rained], "the rain at 7:50 am is more than an hour ago"
-    assert_nil card("2026-12-12 09:00")[:check], "the lesson has started"
+  end
+
+  test "from the start until the lesson ends, the rain check stays as it was at the start" do
+    rain({ "S1" => NEAR }, "08:10" => { "S1" => 1.0 }, "08:50" => {})
+    forecast("08:00" => 60)
+    [ "09:00", "09:59" ].each do |at|
+      card = card("2026-12-12 #{at}")
+      assert_equal "60% · rain in the hour before", card[:card_line]
+      assert_equal({ rained: true, line: "Rain near Farrer Park Tennis Centre in the hour before the start", ask: nil }, card[:check])
+    end
+    assert_nil card("2026-12-12 10:00"), "the lesson has ended"
+  end
+
+  test "rain that falls after the start doesn't change the rain check" do
+    rain({ "S1" => NEAR }, "08:50" => {}, "09:20" => { "S1" => 3.0 })
+    card = card("2026-12-12 09:30")
+    assert_equal "No rain in the hour before", card[:card_line]
+    assert_equal "No rain near Farrer Park Tennis Centre in the hour before the start", card[:check][:line]
+  end
+
+  test "a lesson that started with no fresh reading has no rain check" do
+    rain({ "S1" => NEAR }, "08:45" => {}, "09:20" => {})
+    assert_nil card("2026-12-12 09:30")
   end
 
   test "readings that stopped arriving more than 15 minutes ago say nothing" do
@@ -144,6 +166,21 @@ class RainCardsTest < ActiveSupport::TestCase
       rain({ "S1" => NEAR }, { "07:55" => {} }, "2026-12-12 07:55")
       assert_no_enqueued_jobs { card("2026-12-12 08:00") }
     end
+  end
+
+  test "Home is told a run is under way from when a card asks for it until the job is done" do
+    cache, Rails.cache = Rails.cache, ActiveSupport::Cache::MemoryStore.new
+    with_rain do
+      assert_not Rain.loading?
+      card("2026-12-12 08:00")
+      assert Rain.loading?
+      RefreshRainJob.perform_now
+      assert_not Rain.loading?
+      card("2026-12-12 08:00")
+      assert_not Rain.loading?, "no second run is asked for within 2 minutes"
+    end
+  ensure
+    Rails.cache = cache
   end
 
   test "rain readings that stopped being added in the hour before a lesson ask for a run now" do

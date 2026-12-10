@@ -12,9 +12,10 @@ module Rain
   # - card_line: the card's one line, the chance and the rain check together, "60% · no rain in the
   #   last hour" (Copy.rain_card_line). NEA's forecast in words is no longer shown (Joshua, 9 Dec
   #   2026: only whether it will rain).
-  # - check: from 1 hour before the start until the start, whether rain fell in the last hour at a
-  #   station within 2 km of the place (or at the nearest station), with the message the coach can
-  #   send the student when it did.
+  # - check: from 1 hour before the start, whether rain fell in the last hour at a station within 2 km
+  #   of the place (or at the nearest station), with the message the coach can send the student when
+  #   it did. From the start until the lesson ends it stays as it was at the start, with no message
+  #   (Decided, Joshua, 10 Dec 2026).
   #
   # A lesson with nothing to say (no picked place, too far ahead, nothing kept) isn't in the answer.
   #
@@ -23,7 +24,7 @@ module Rain
   #
   # When what is kept has fallen behind (a test server that sleeps runs no jobs while asleep),
   # building a card asks RefreshRainJob to run now, at most once every 2 minutes; the card shows
-  # the result the next time it is loaded.
+  # the result the next time it is loaded, which Home does by itself (Rain.loading?).
   class Cards
     BLOCK = 3.hours
     # What was kept longer ago than this says nothing: the job stopped, or the source did.
@@ -68,7 +69,8 @@ module Rain
       check = check(lesson, place)
       return nil unless chance || check
 
-      { chance: chance, line: Copy.rain_line(chance), card_line: Copy.rain_card_line(chance, check&.fetch(:rained)), check: check }
+      { chance: chance, line: Copy.rain_line(chance),
+        card_line: Copy.rain_card_line(chance, check&.fetch(:rained), started: started?(lesson)), check: check }
     end
 
     def chance(lesson)
@@ -82,16 +84,21 @@ module Rain
     end
 
     def check(lesson, place)
-      return nil unless @now >= lesson.starts_at - CHECK_AHEAD && @now < lesson.starts_at && positioned?(place)
+      return nil unless @now >= lesson.starts_at - CHECK_AHEAD && positioned?(place)
 
+      at = [ @now, lesson.starts_at ].min
       rain = feeds[WeatherFeed::RAIN]&.payload
-      readings = Array(rain && rain["readings"]).select { time(_1["at"]) > @now - CHECK_AHEAD }
-      return nil unless readings.any? { time(_1["at"]) > @now - READING_LIFE }
+      readings = Array(rain && rain["readings"]).select { time(_1["at"]) > at - CHECK_AHEAD && time(_1["at"]) <= at }
+      return nil unless readings.any? { time(_1["at"]) > at - READING_LIFE }
 
       stations = near_stations(rain["stations"] || {}, place)
       rained = readings.any? { |reading| stations.any? { (reading["wet"] || {})[_1].to_f.positive? } }
-      { rained: rained, line: Copy.rain_check_line(lesson.location_name, rained), ask: (ask(lesson) if rained) }
+      started = started?(lesson)
+      { rained: rained, line: Copy.rain_check_line(lesson.location_name, rained, started: started),
+        ask: (ask(lesson) if rained && !started) }
     end
+
+    def started?(lesson) = @now >= lesson.starts_at
 
     # The message the coach can send, shown to them first. A lesson link nobody has confirmed yet
     # has no student to ask, and neither has a group class (it has several).
@@ -126,7 +133,10 @@ module Rain
     end
 
     def nudge
-      RefreshRainJob.perform_later if Rails.cache.write(NUDGE_KEY, true, expires_in: NUDGE_EVERY, unless_exist: true)
+      return unless Rails.cache.write(NUDGE_KEY, true, expires_in: NUDGE_EVERY, unless_exist: true)
+
+      Rain.loading!
+      RefreshRainJob.perform_later
     end
 
     def time(text) = Time.zone.iso8601(text)

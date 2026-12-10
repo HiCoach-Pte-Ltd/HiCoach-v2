@@ -117,6 +117,19 @@ class RainRefreshTest < ActiveSupport::TestCase
     end
   end
 
+  test "the readings from the hour before a lesson still under way are kept for its card" do
+    with_rain do |_forecaster, nea|
+      place = place_marcus
+      lessons(:marcus_today).update_columns(starts_at: t("2026-12-12 06:30"))
+      GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-12 10:30"),
+                         ends_at: t("2026-12-12 12:00"), location_name: "Farrer Park Tennis Centre", place: place,
+                         capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+      nea.day = { "stations" => {}, "readings" => morning_readings }
+      refresh("2026-12-12 09:55")
+      assert_equal t("2026-12-12 06:00"), Time.zone.iso8601(feed("nea_rain").payload["readings"].first["at"])
+    end
+  end
+
   test "rain readings are asked for only while a lesson starts within the next hour or so" do
     with_rain do |_forecaster, nea|
       place_marcus
