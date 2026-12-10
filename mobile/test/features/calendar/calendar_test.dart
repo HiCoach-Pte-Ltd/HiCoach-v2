@@ -183,6 +183,22 @@ void main() {
     expect(find.text('Connected as $_main'), findsOneWidget);
   });
 
+  testPhone('connecting again after disconnecting shows the calendar', (
+    t,
+  ) async {
+    final app = _app(_calendar(), after: _calendar(connected: false));
+    await _open(t, app);
+    await _openAppLink(t, app, 'settings/calendar?calendar=connected');
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect-sure')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('calendar-connect')), findsOneWidget);
+
+    await _openAppLink(t, app, 'settings/calendar?calendar=connected');
+    expect(find.text('Connected as $_main'), findsOneWidget);
+  });
+
   testPhone('an address from outside the app opens no other screen', (t) async {
     final app = _app(_calendar());
     await _open(t, app);

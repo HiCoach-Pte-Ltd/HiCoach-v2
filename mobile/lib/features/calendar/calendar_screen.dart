@@ -34,13 +34,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.result != null && ref.exists(calendarProvider)) _readAgain();
+    if (widget.result != null && ref.read(calendarProvider.exists)) {
+      _readAgain();
+    }
   }
 
   @override
   void didUpdateWidget(CalendarScreen old) {
     super.didUpdateWidget(old);
-    if (widget.result != null && widget.result != old.result) _readAgain();
+    // Also when the result is the same word as last time: connecting again
+    // after disconnecting.
+    if (widget.result != null) _readAgain();
   }
 
   /// Back from Google in the phone app, what was read before the coach left
