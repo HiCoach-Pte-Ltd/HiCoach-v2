@@ -21,6 +21,9 @@ class FakeSharing implements Sharing {
   final opened = <Uri>[];
   final shared = <String>[];
 
+  /// The names of the files given to the person, with their contents.
+  final saved = <String, List<int>>{};
+
   @override
   Future<void> copy(String text) async => copied.add(text);
 
@@ -32,6 +35,14 @@ class FakeSharing implements Sharing {
 
   @override
   Future<void> share(String text, {String? subject}) async => shared.add(text);
+
+  @override
+  Future<void> saveFile(
+    List<int> bytes, {
+    required String name,
+    required String type,
+    required Object origin,
+  }) async => saved[name] = bytes;
 }
 
 class FakeContacts implements ContactsPicker {

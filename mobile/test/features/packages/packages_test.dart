@@ -70,6 +70,9 @@ const _students = {
 
 /// Records what the app asked to copy, open or share.
 class _FakeSharing implements Sharing {
+  @override
+  dynamic noSuchMethod(Invocation _) => throw UnimplementedError();
+
   final copied = <String>[];
   final opened = <Uri>[];
   final shared = <String>[];

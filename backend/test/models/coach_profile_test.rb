@@ -54,4 +54,15 @@ class CoachProfileTest < ActiveSupport::TestCase
   test "slug is lowercase letters, digits and hyphens" do
     assert_not CoachProfile.new(user: users(:daniel), slug: "Daniel Reyes!").valid?
   end
+
+  test "each place the coach's trips start from is kept, with the time it was set" do
+    coach = coach_profiles(:daniel)
+    home, office = %w[home office].map { Place.create!(google_place_id: "ChIJ#{_1}0000", address: _1) }
+    travel_to(t("2026-12-01 09:00")) { coach.update!(trips_start_place: home) }
+    travel_to(t("2026-12-10 09:00")) { coach.update!(trips_start_place: office) }
+    travel_to(t("2026-12-11 09:00")) { coach.update!(travel_minutes: 30, trips_start_place: office) }
+    travel_to(t("2026-12-12 09:00")) { coach.update!(trips_start_place: nil) }
+    assert_equal [ [ home.id, t("2026-12-01 09:00") ], [ office.id, t("2026-12-10 09:00") ], [ nil, t("2026-12-12 09:00") ] ],
+                 coach.trip_starts.order(:started_at).pluck(:place_id, :started_at)
+  end
 end

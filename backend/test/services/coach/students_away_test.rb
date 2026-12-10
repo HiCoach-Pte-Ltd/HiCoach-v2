@@ -91,9 +91,9 @@ module Coach
       lesson("2026-12-14 10:00")
       page = away
       assert_equal({ line: "S$76.12", lessons: "1 lesson" }, week(page, "2026-12-07")[:detail][:still_on], "only what is to come")
-      assert_equal({ label: "Take the rest of this week off", from: "2026-12-12", to: "2026-12-13" }, week(page, "2026-12-07")[:detail][:take_off])
-      assert_equal({ label: "Take this week off", from: "2026-12-14", to: "2026-12-20" }, week(page, "2026-12-14")[:detail][:take_off])
-      assert_equal({ label: "Take this day off", from: "2026-12-14", to: "2026-12-14" }, day(page, "2026-12-14")[:detail][:take_off])
+      assert_equal({ label: "Take time off", from: "2026-12-12", to: "2026-12-13" }, week(page, "2026-12-07")[:detail][:take_off])
+      assert_equal({ label: "Take time off", from: "2026-12-14", to: "2026-12-20" }, week(page, "2026-12-14")[:detail][:take_off])
+      assert_equal({ label: "Take time off", from: "2026-12-14", to: "2026-12-14" }, day(page, "2026-12-14")[:detail][:take_off])
       assert_nil day(page, "2026-12-11")[:detail][:take_off]
       assert_nil week(page, "2026-11-30")[:detail][:take_off]
     end
