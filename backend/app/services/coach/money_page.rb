@@ -1,0 +1,104 @@
+module Coach
+  # The Money side of the "Earnings" screen (docs/requirements.md, "The Earnings screen"), over the
+  # period the coach picks (InsightsPeriod). Every amount is what the coach receives, after HiCoach's
+  # fee; the app works nothing out.
+  class MoneyPage
+    def initialize(coach_profile, period: nil, now: Time.current)
+      @coach = coach_profile
+      @now = now.in_time_zone
+      @taught = TaughtTime.new(coach_profile, now: @now)
+      first_earned_on = coach_profile.coach_earnings.minimum(:earned_at)&.in_time_zone&.to_date
+      @period = InsightsPeriod.new(period, first_on: [ first_earned_on, @taught.first_on ].compact.min, today: @now.to_date)
+    end
+
+    def call
+      { period: @period.key, title: @period.title,
+        earlier: link(@period.earlier), later: link(@period.later), choices: @period.choices.map { link(_1) },
+        headline: headline, figures: figures,
+        trend: EarningsTrend.new(@coach, months: @period.months, now: @now).call,
+        average: average, lost: lost,
+        top_students: TopStudents.new(@coach, range: @period.range, now: @now).call,
+        next_month: (NextMonth.new(@coach, now: @now).call if @period.now?) }
+    end
+
+    private
+
+    def link(key_and_title) = key_and_title && { key: key_and_title.first, label: key_and_title.last }
+
+    # {label, line, more_line}: "Month to date", "S$1,084.60", "S$1,312.40 more expected". more_line is
+    # nil for a period that is over and when nothing is booked.
+    def headline
+      more = @period.now? ? ExpectedEarnings.new(@coach, now: @now).cents(month_range(@now.to_date)) : 0
+      { label: @period.month? && @period.now? ? "Month to date" : "Earned #{@period.words}",
+        line: Copy.signed_money(earned(@period.range)),
+        more_line: ("#{Copy.money(more)} more expected#{' this month' unless @period.month?}" if more.positive?) }
+    end
+
+    # The figures under it, [{value "64%", label "of open hours taken"}]. The first is left out for a
+    # coach with no open hours in the period.
+    def figures
+      percent = OpenHours.new(@coach, taught: @taught, now: @now).percent(@period.from, @period.to)
+      minutes = @taught.minutes(@period.range)
+      count = @taught.count(@period.range)
+      [ ({ value: "#{percent}%", label: "of open hours taken" } if percent),
+        { value: TaughtTime.hours(minutes), label: minutes == 60 ? "hour taught" : "hours taught" },
+        { value: count.to_s, label: count == 1 ? "lesson given" : "lessons given" } ].compact
+    end
+
+    # The average month: {columns: ["Last 3", "Last 12"], rows: [{label, values}]}, whatever period is
+    # shown, over the last 3 and 12 months that are over; nil before one is.
+    def average
+      months = @period.full_months
+      return if months.empty?
+
+      spans = [ months.last(3), months.last(12) ].uniq
+      { columns: spans.map { |span| span == months ? all_of(span) : "Last #{span.size}" },
+        rows: [ average_row("Earned", spans, ->(range) { earned(range) }) { Copy.signed_money((_1 / 100.0).round * 100) },
+                average_row("Hours taught", spans, ->(range) { @taught.minutes(range) }) { TaughtTime.hours(_1) },
+                average_row("Lessons", spans, ->(range) { @taught.count(range) }) { _1.round.to_s } ] }
+    end
+
+    def all_of(months) = months.one? ? months.first.strftime("%B") : "All #{months.size}"
+
+    def average_row(label, spans, figure)
+      { label: label, values: spans.map { |span| yield(span.sum { figure[month_range(_1)] }.to_f / span.size) } }
+    end
+
+    # What was lost: the period's total and reasons, the lessons behind them, and the same months as
+    # the trend, so each reason can be seen month by month. reasons has every reason with something
+    # lost in those months or the period.
+    def lost
+      months = @period.months
+      from = [ @period.from, months.first ].min
+      to = [ @period.to + 1, months.last >> 1 ].max
+      all = LostLessons.new(@coach, range: from.in_time_zone...to.in_time_zone).call
+      here = all.select { @period.range.cover?(_1.starts_at) }
+      total = here.sum(&:cents)
+      { title: total.zero? ? "Nothing lost #{@period.words}" : "Lost #{@period.words}: #{Copy.money(total)}",
+        months: lost_months(months, all), reasons: lost_reasons(all, here), lessons: here.map { lost_lesson(_1) } }
+    end
+
+    def lost_months(months, all)
+      by_month = all.group_by { _1.starts_at.to_date.beginning_of_month }
+      months.map do |month|
+        list = by_month.fetch(month, [])
+        { label: month.strftime("%b"), long_label: month.strftime("%B %Y"), cents: list.sum(&:cents),
+          by_reason: list.group_by(&:reason).transform_values { |lost| lost.sum(&:cents) } }
+      end
+    end
+
+    def lost_reasons(all, here)
+      LostLessons::REASONS.select { |key, _| all.any? { _1.reason == key } }.map do |key, label|
+        { key: key, label: label, line: Copy.money(here.select { _1.reason == key }.sum(&:cents)) }
+      end
+    end
+
+    def lost_lesson(lost)
+      { lesson_id: lost.lesson_id, when: "#{Copy.day(lost.starts_at)}, #{Copy.time(lost.starts_at)}", learner_name: lost.learner_name,
+        reason: LostLessons::REASONS.fetch(lost.reason), line: Copy.money(lost.cents) }
+    end
+
+    def earned(range) = @coach.coach_earnings.where(earned_at: range).sum(:amount_cents)
+    def month_range(date) = date.beginning_of_month.in_time_zone...(date.beginning_of_month >> 1).in_time_zone
+  end
+end

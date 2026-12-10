@@ -23,6 +23,7 @@ import '../features/holiday/holiday_review_screen.dart';
 import '../features/holiday/holidays_screen.dart';
 import '../features/student_holiday/student_holiday_screens.dart';
 import '../features/home/home_screen.dart';
+import '../features/insights/earnings_screen.dart';
 import '../features/lesson/lesson_screen.dart';
 import '../features/lesson/reschedule_screen.dart';
 import '../features/lesson/series_scope_sheet.dart';
@@ -122,6 +123,12 @@ abstract final class Routes {
   /// New lesson, sent into a chat as a card.
   static String chatLesson(String id) => '/messages/chat/$id/lesson';
   static const wallet = '/wallet';
+
+  /// "Earnings", from Home's money.
+  static const earnings = '/earnings';
+
+  /// "Earnings", open at the top students.
+  static const earningsStudents = '/earnings?show=students';
 
   /// Set a holiday: pick the dates, review, done. Open each with `push`; "Back
   /// to schedule" leaves all three.
@@ -475,6 +482,12 @@ GoRouter buildRouter({
         ),
       ),
       GoRoute(path: Routes.wallet, builder: (_, _) => const WalletScreen()),
+      GoRoute(
+        path: Routes.earnings,
+        builder: (_, state) => EarningsScreen(
+          showStudents: state.uri.queryParameters['show'] == 'students',
+        ),
+      ),
     ],
   );
 }

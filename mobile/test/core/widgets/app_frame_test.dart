@@ -100,6 +100,7 @@ void main() {
 
   test('screens belong to a menu item', () {
     expect(menuIndexFor(Uri.parse(Routes.home)), 0);
+    expect(menuIndexFor(Uri.parse(Routes.earnings)), 0);
     expect(menuIndexFor(Uri.parse('/lessons/abc')), 1);
     expect(menuIndexFor(Uri.parse('/holidays/x/dates')), 1);
     expect(menuIndexFor(Uri.parse(Routes.holiday)), 1);

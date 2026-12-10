@@ -362,6 +362,9 @@ module Copy
     rest.zero? ? text : "#{text}.#{format('%02d', rest)}"
   end
 
+  # "S$80", and "-S$80" when a chargeback took an amount below zero.
+  def self.signed_money(cents) = cents.negative? ? "-#{money(-cents)}" : money(cents)
+
   # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):
   # 60 -> "1 h of credit", 45 -> "45 min of credit", 90 -> "1 h 30 min of credit".
   def self.credits(minutes)

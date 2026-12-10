@@ -15,9 +15,9 @@ import 'side_menu.dart';
 
 /// Lays out every screen for the window (docs/requirements.md, "Coach in the
 /// browser"). A window at least [wideLayoutMinWidth] wide, once signed in,
-/// gets the side menu: the tab screens fill the rest of the window and other
-/// screens sit beside the menu at [wideReadingWidth]. Narrower windows, and
-/// sign-in, keep the phone layout ([PhoneFrame] in the browser).
+/// gets the side menu: the tab screens and Earnings fill the rest of the
+/// window and other screens sit beside the menu at [wideReadingWidth]. Narrower
+/// windows, and sign-in, keep the phone layout ([PhoneFrame] in the browser).
 class AppFrame extends ConsumerStatefulWidget {
   const AppFrame({super.key, required this.child, this.phoneFrame = kIsWeb});
 
@@ -133,7 +133,7 @@ const _tabPaths = [
 ];
 
 /// Which menu item a screen belongs to: lessons and holidays to Schedule, a
-/// student's page to Students,
+/// student's page to Students, Earnings to Home,
 /// coming-later pages to the tab they were opened from.
 int? menuIndexFor(Uri uri) {
   final path = uri.path;
@@ -142,6 +142,7 @@ int? menuIndexFor(Uri uri) {
   if (path.startsWith('/lessons') || path.startsWith('/holiday')) {
     return 1;
   }
+  if (path == Routes.earnings) return 0;
   if (path.startsWith('${Routes.students}/')) return 2;
   if (path.startsWith('${Routes.messages}/')) return 3;
   final from = int.tryParse(uri.queryParameters['tab'] ?? '');
@@ -165,9 +166,10 @@ class _WideShell extends ConsumerWidget {
     final c = context.colors;
     final media = MediaQuery.of(context);
     final current = menuIndexFor(uri);
-    final isTab = _tabPaths.contains(uri.path);
+    // Earnings has two columns, as Home does.
+    final fills = _tabPaths.contains(uri.path) || uri.path == Routes.earnings;
     final mainWidth = media.size.width - HcSideMenu.width;
-    final width = isTab
+    final width = fills
         ? mainWidth
         : (mainWidth < wideReadingWidth ? mainWidth : wideReadingWidth);
     return ColoredBox(
@@ -205,7 +207,7 @@ class _WideShell extends ConsumerWidget {
                       size: Size(width, media.size.height),
                       padding: media.padding.copyWith(left: 0),
                     ),
-                    child: isTab
+                    child: fills
                         ? child
                         : DecoratedBox(
                             decoration: BoxDecoration(
