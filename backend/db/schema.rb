@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_030000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -578,6 +578,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_190000) do
     t.index ["sport_id"], name: "index_lessons_on_sport_id"
     t.index ["status"], name: "index_lessons_on_status"
     t.index ["place_id"], name: "index_lessons_on_place_id"
+  end
+
+  create_table "lost_holds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.uuid "card_payment_id", null: false
+    t.string "status", default: "waiting", null: false
+    t.datetime "answered_at"
+    t.uuid "answered_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["answered_by_id"], name: "index_lost_holds_on_answered_by_id"
+    t.index ["card_payment_id"], name: "index_lost_holds_on_card_payment_id"
+    t.index ["lesson_id"], name: "index_lost_holds_on_lesson_id", unique: true
   end
 
   create_table "messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1148,6 +1161,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_190000) do
   add_foreign_key "lessons", "recurring_series", column: "make_up_series_id"
   add_foreign_key "lessons", "sports"
   add_foreign_key "lessons", "users", column: "payer_id"
+  add_foreign_key "lost_holds", "card_payments"
+  add_foreign_key "lost_holds", "lessons"
+  add_foreign_key "lost_holds", "users", column: "answered_by_id"
   add_foreign_key "messages", "conversations"
   add_foreign_key "messages", "lesson_links", on_delete: :nullify
   add_foreign_key "messages", "users", column: "sender_id"

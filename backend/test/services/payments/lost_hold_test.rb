@@ -1,0 +1,172 @@
+require "test_helper"
+
+# Sarah's lesson with Daniel on Tue 15 Dec, 10 am, had its S$80 held. Her bank drops the hold the
+# afternoon before, after the deadline (Mon 14 Dec, 10 am), and the card is declined.
+class PaymentsLostHoldTest < ActiveJob::TestCase
+  def sarah = users(:sarah_koh)
+  def daniel = coach_profiles(:daniel)
+  def booked = @booked ||= create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+  def holds_at(time) = travel_to(t(time)) { CardHoldsJob.perform_now }
+  def charges_at(time) = travel_to(t(time)) { CardChargesJob.perform_now }
+  def waiting_at(time) = travel_to(t(time)) { Coach::Requests.waiting_lost_holds(daniel).count }
+
+  def drop_hold(fake, at:)
+    payment = booked.card_payments.find_by!(status: "held")
+    fake.intent_becomes(payment.intent_id, "CANCELLED")
+    Payments::Sync.new(payment, now: t(at)).call
+  end
+
+  def lose_hold(fake, at: "2026-12-14 15:00")
+    give_card(sarah)
+    booked
+    holds_at("2026-12-12 08:45")
+    drop_hold(fake, at: at)
+    fake.decline_with = "issuer_declined"
+    travel_to(t(at) + 5.minutes) { CardHoldsJob.perform_now }
+  end
+
+  def answer(teach, at: "2026-12-14 16:00")
+    travel_to(t(at)) { Payments::AnswerLostHold.new(booked, teach: teach, by: daniel.user, now: Time.current).call }
+  end
+
+  test "the lesson stays, both are told once, and the declined card isn't tried every run" do
+    with_payments do |fake|
+      lose_hold(fake)
+      holds_at("2026-12-14 15:10")
+      assert_equal "confirmed", booked.reload.status
+      assert booked.lost_hold.waiting?
+      assert_equal %w[failed released], booked.card_payments.pluck(:status).sort
+      told = Notification.where(kind: "lesson_hold_lost", lesson: booked)
+      assert_equal [ sarah, daniel.user ].map(&:id).sort, told.map(&:user_id).sort
+      assert_equal 8000, told.first.data["amount_cents"]
+      assert_equal 1, waiting_at("2026-12-14 15:10")
+    end
+  end
+
+  test "a hold lost before the deadline still cancels the lesson when the card is declined" do
+    with_payments do |fake|
+      lose_hold(fake, at: "2026-12-14 09:00")
+      assert_equal [ "cancelled", "failed_hold" ], [ booked.reload.status, booked.cancellation.reason ]
+      assert_nil booked.lost_hold
+    end
+  end
+
+  test "a hold dropped after the deadline that can be placed again asks nobody" do
+    give_card(sarah)
+    booked
+    with_payments do |fake|
+      holds_at("2026-12-12 08:45")
+      drop_hold(fake, at: "2026-12-14 15:00")
+      holds_at("2026-12-14 15:05")
+      assert_equal %w[held released], booked.card_payments.pluck(:status).sort
+      assert_nil booked.reload.lost_hold
+    end
+  end
+
+  test "a new card is held within a run, and the coach no longer has to choose" do
+    with_payments do |fake|
+      lose_hold(fake)
+      fake.decline_with = nil
+      sarah.payment_cards.active.each { _1.update!(status: "replaced") }
+      give_card(sarah)
+      holds_at("2026-12-14 15:30")
+      assert_equal 1, booked.card_payments.where(status: "held").count
+      assert_equal 0, waiting_at("2026-12-14 15:30")
+      assert_nil booked.reload.lost_hold
+      assert_raises(Requests::Refused) { answer(false) }
+      assert_equal "confirmed", booked.reload.status
+
+      # Losing that one too asks again.
+      drop_hold(fake, at: "2026-12-14 18:00")
+      fake.decline_with = "issuer_declined"
+      holds_at("2026-12-14 18:05")
+      assert booked.reload.lost_hold.waiting?
+      assert_equal 4, Notification.where(kind: "lesson_hold_lost", lesson: booked).count
+    end
+  end
+
+  test "called off: cancelled as a failed hold, free, with no penalty point, and only the payer is told" do
+    with_payments do |fake|
+      lose_hold(fake)
+      assert_no_difference(-> { PenaltyPoint.count }) { answer(false) }
+      cancellation = booked.reload.cancellation
+      assert_equal [ "cancelled", "failed_hold", daniel.user, false ],
+                   [ booked.status, cancellation.reason, cancellation.cancelled_by, cancellation.charged? ]
+      note = Notification.where(kind: "lesson_hold_failed", lesson: booked).sole
+      assert_equal [ sarah, true ], [ note.user, note.data["card_failed"] ]
+      charges_at("2026-12-15 11:05")
+      assert_nil booked.unpaid_charge
+      refused = assert_raises(Requests::Refused) { answer(true, at: "2026-12-14 17:00") }
+      assert_equal "not_waiting", refused.code
+    end
+  end
+
+  test "taught: the card is tried again at the end and the coach is paid" do
+    with_payments do |fake|
+      lose_hold(fake)
+      answer(true)
+      assert_equal 0, waiting_at("2026-12-14 16:05")
+      holds_at("2026-12-14 20:00")
+      assert_equal "confirmed", booked.reload.status
+      fake.decline_with = nil
+      charges_at("2026-12-15 11:05")
+      assert_equal "completed", booked.reload.status
+      assert_equal 1, fake.captured.size
+      assert_equal 1, CoachEarning.where(lesson: booked).count
+    end
+  end
+
+  test "no answer: the lesson stays on, can't be called off once it starts, and is unpaid if the card fails" do
+    with_payments do |fake|
+      lose_hold(fake)
+      holds_at("2026-12-15 10:05")
+      assert_raises(Requests::Refused) { answer(false, at: "2026-12-15 10:05") }
+      charges_at("2026-12-15 11:05")
+      assert_equal "completed", booked.reload.status
+      assert_equal [ sarah, 8000, "issuer_declined" ], booked.unpaid_charge.then { [ _1.payer, _1.amount_cents, _1.reason ] }
+    end
+  end
+
+  test "with no card left to try, the lesson taught is still owed for" do
+    with_payments do |fake|
+      lose_hold(fake)
+      sarah.payment_cards.active.each { _1.update!(status: "disabled") }
+      answer(true)
+      charges_at("2026-12-15 11:05")
+      assert_equal [ "completed", "declined" ], [ booked.reload.status, booked.unpaid_charge.reason ]
+    end
+  end
+
+  test "a student who cancels late with no hold owes the lesson, recorded once" do
+    with_payments do |fake|
+      lose_hold(fake)
+      travel_to(t("2026-12-14 16:00")) do
+        Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", note: nil, now: Time.current).call
+      end
+      charges_at("2026-12-14 16:05")
+      charges_at("2026-12-14 16:10")
+      assert_equal [ "cancelled", 8000 ], [ booked.reload.status, booked.unpaid_charge.amount_cents ]
+      assert_equal 1, Notification.where(kind: "lesson_unpaid", lesson: booked).count
+    end
+  end
+
+  test "the third failed hold of a weekly lesson ends it when the coach calls it off" do
+    series = recurring_series(:ravi_mondays)
+    ravi = series.payer
+    give_card(ravi)
+    weeks = %w[2027-02-01 2027-02-08 2027-02-15].map do |date|
+      create_confirmed(learner: :ravi_nair, starts_at: t("#{date} 19:00"), ends_at: t("#{date} 20:00"),
+                       recurring_series: series, series_usual_starts_at: t("#{date} 19:00"))
+    end
+    weeks.first(2).each { Payments::HoldFailed.new(_1, now: t("2027-01-30 09:00")).call }
+    @booked = weeks.last
+    with_payments do |fake|
+      holds_at("2027-02-13 09:00")
+      drop_hold(fake, at: "2027-02-15 09:00")
+      fake.decline_with = "issuer_declined"
+      holds_at("2027-02-15 09:05")
+      answer(false, at: "2027-02-15 10:00")
+      assert_equal "cancelled", series.reload.status
+    end
+  end
+end
