@@ -73,6 +73,19 @@ class Coach::StudentHistoryTest < ActiveSupport::TestCase
     assert_nil second[:next_page]
   end
 
+  test "cancelled lessons stay in the order of their dates, whichever was cancelled first" do
+    travel_to t("2026-12-10 12:00") do
+      taught = lesson("2026-12-08 16:00")
+      on_12th, on_26th, on_19th = %w[12 26 19].map { lesson("2026-12-#{_1} 09:00", status: "confirmed") }
+      [ on_19th, on_12th, on_26th ].each do |booked|
+        travel 1.hour
+        booked.update!(status: "cancelled")
+        cancel(booked, "student")
+      end
+      assert_equal [ on_26th, on_19th, on_12th, taught ].map(&:id), history(ethan)[:lessons].map { _1[:id] }
+    end
+  end
+
   test "only this student's finished lessons" do
     mine = lesson("2026-12-08 16:00")
     lesson("2026-12-20 16:00", status: "confirmed")
