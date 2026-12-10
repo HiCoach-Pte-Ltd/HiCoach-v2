@@ -321,9 +321,9 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
   test "the 8 pm check is given once: a class with enough at it, or made after it, runs when checked again later" do
     enough = travel_to(now) { make_class }
     %i[marcus priya].each { join(enough, _1) }
-    made_late = travel_to(t("2026-12-15 21:00")) { make_class(starts_at: "2026-12-16T10:00:00+08:00", title: "Open clinic") }
 
     assert_empty GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:00"))
+    made_late = travel_to(t("2026-12-15 21:00")) { make_class(starts_at: "2026-12-16T10:00:00+08:00", title: "Open clinic") }
     leave(enough, :priya, learners(:priya), at: t("2026-12-15 21:30"))
     assert_empty GroupClasses::MinimumCheck.call(now: t("2026-12-15 21:35"))
     assert_equal %w[open open], [ enough, made_late ].map { _1.reload.status }
