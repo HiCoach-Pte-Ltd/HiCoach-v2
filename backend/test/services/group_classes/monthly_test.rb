@@ -79,9 +79,10 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       run_job(t("2026-12-16 08:55"))
       assert_empty earned
       run_job(t("2026-12-16 09:00"))
+      assert_equal [ 3403 ], earned
       run_job(t("2026-12-30 09:05"))
       # S$108 less 3.6% (S$3.89), S$0.50 and S$1.50 for 3 hours is S$102.11.
-      assert_equal [ 3403, 3403, 3405 ], earned
+      assert_equal [ 3403, 3403, 3405 ], earned.sort
       assert_equal 1, fake.captured.size
     end
   end
