@@ -12,8 +12,8 @@
     <% end %>
   <% else %>
     <h1 class="web-title">Stop reminder emails?</h1>
-    <p class="web-intro">HiCoach only emails you when a lesson needs you: your bank wants to approve a payment,
-      a payment couldn't be held, or a lesson isn't paid for. It also emails you when your coach's price goes up.</p>
+    <p class="web-intro">HiCoach only emails you when a lesson or class needs you: your bank wants to approve a
+      payment, a payment couldn't be held, or it isn't paid for. It also emails you when your coach's price goes up.</p>
     <p class="web-error web-notice-error">If you stop these emails, you may miss important news: a lesson can be cancelled, or your
       coach's price can go up, without you hearing about it by email.</p>
     <%= form_with url: "/emails/stop/#{params[:token]}", method: :post, class: "web-form" do %>

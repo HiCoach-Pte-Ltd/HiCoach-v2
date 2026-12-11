@@ -1,0 +1,19 @@
+<%# Picking photos and PDFs inside a form: each is sent straight to the bucket as soon as it is picked, and
+    the form then sends only their ids (file_ids). form: Disagreements::Page#files_form; kept: uploads that
+    arrived before the form was shown again; needed: whether the form is for files only. The page
+    renders add_files_script after the form. %>
+<div id="files" data-path="<%= lesson_path %>/disagree/files" data-left="<%= form[:left] %>" data-max="<%= form[:max_bytes] %>" data-needed="<%= needed %>">
+  <p class="web-label" id="files-title"><%= needed ? "Your files" : "Photos or PDFs, if you have any" %></p>
+  <p class="web-hint" id="files-line"><%= form[:line] %></p>
+  <ul class="web-files web-files-picked" id="files-list" aria-live="polite">
+    <% kept.each do |file| %>
+      <li><span><%= file.name %></span><input type="hidden" name="file_ids[]" value="<%= file.id %>"><button type="button" class="web-link-button" aria-label="Remove <%= file.name %>">Remove</button></li>
+    <% end %>
+  </ul>
+  <p class="web-error" id="files-error" role="alert" hidden></p>
+  <label class="web-button web-button-secondary web-files-add" id="files-add" hidden>
+    <%= form[:label] %>
+    <input type="file" id="files-input" multiple accept="image/jpeg,image/png,application/pdf" aria-describedby="files-line">
+  </label>
+  <noscript><p class="web-hint">To add files, turn on JavaScript in your browser.</p></noscript>
+</div>

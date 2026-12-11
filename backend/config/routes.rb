@@ -119,7 +119,12 @@ Rails.application.routes.draw do
             post :decline
           end
           # Disagreeing about a lesson, or answering the student who did (spec, 11 Dec 2026).
-          resource :disagreement, only: :create, format: false
+          resource :disagreement, only: :create, format: false do
+            # The photos and PDFs added to it: an upload link, adding them to words already sent, and opening one.
+            post :files, action: :start_file
+            put :files, action: :add_files
+            get "files/:file_id", action: :file, as: :file
+          end
           # A lesson whose card hold was lost close to it: the coach teaches it or calls it off (11 Dec 2026).
           resource :lost_hold, only: [], format: false do
             post :agree
@@ -230,6 +235,7 @@ Rails.application.routes.draw do
       # The dispute log: lessons a student or coach disagrees about.
       resources :disagreements, only: :index do
         post :decide, on: :member
+        get "files/:file_id", on: :collection, action: :file, as: :file
       end
     end
   end
@@ -310,6 +316,10 @@ Rails.application.routes.draw do
     post "home/lessons/:id/no-show/take_back", to: "no_shows#take_back"
     get "home/lessons/:id/disagree", to: "disagreements#show", as: :student_disagree_page
     post "home/lessons/:id/disagree", to: "disagreements#create"
+    get "home/lessons/:id/disagree/files", to: "disagreements#files", as: :student_disagree_files_page
+    put "home/lessons/:id/disagree/files", to: "disagreements#add_files"
+    post "home/lessons/:id/disagree/files", to: "disagreements#start_file"
+    get "home/lessons/:id/disagree/files/:file_id", to: "disagreements#file", as: :student_disagree_file
     # Another time for a skipped week (spec, "Picking another time for a skipped week", 9 Dec 2026).
     get "home/weeks/:id", to: "skipped_weeks#show", as: :skipped_week_page
     post "home/weeks/:id", to: "skipped_weeks#create"
@@ -324,6 +334,10 @@ Rails.application.routes.draw do
     get "account/pay/:lesson_id", to: "payments#show", as: :payment_page
     post "account/pay/:lesson_id/setup", to: "payments#setup"
     post "account/pay/:lesson_id", to: "payments#create"
+    # The same for a student's place in a group class.
+    get "account/pay/class/:place_id", to: "payments#show", as: :class_payment_page
+    post "account/pay/class/:place_id/setup", to: "payments#setup"
+    post "account/pay/class/:place_id", to: "payments#create"
 
     # The student's chat with a coach, hicoach.app/chat/daniel-reyes.
     scope "chat/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do

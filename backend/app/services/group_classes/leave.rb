@@ -6,8 +6,8 @@ module GroupClasses
   #   this_class  that week only: they keep their place in every other week.
   #   every_week  the entire series: their place in every week still to come goes, and they are no
   #               longer a member, so later weeks are made without them.
-  # A one-off class is always this_class. Nothing is charged until payments are built; late-leaving
-  # charges are decided with them. The coach is told (class_left). A one-off class with nobody left
+  # A one-off class is always this_class. Nothing is charged, however late, until late cancelling is
+  # built (plan, G9); ClassPaymentsJob lets the card's hold go. The coach is told (class_left). A one-off class with nobody left
   # in it holds no time again. The student can join again while the class is open.
   # Refused: class_started (started, or not open), class_scope, class_no_place.
   class Leave

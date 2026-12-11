@@ -6,11 +6,13 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
+import 'disagreement_files.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
 import 'series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -18,8 +20,9 @@ import 'series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 /// The mark of a disagreement, on the lesson and in the requests.
 const disagreementIcon = Symbols.flag_rounded;
 
-/// What each side wrote about a lesson they disagree about, where it stands,
-/// and "Send your side" while the coach can still answer. Amber while the
+/// What each side wrote about a lesson they disagree about, with the photos and
+/// PDFs they sent, where it stands, and "Send your side" while the coach can
+/// still answer, or adding files to what they sent. Amber while the
 /// coach is asked for something, as a request is; quiet otherwise.
 class DisagreementSection extends StatelessWidget {
   const DisagreementSection({
@@ -74,6 +77,12 @@ class DisagreementSection extends StatelessWidget {
                       message.text,
                       style: HiCoachText.label.copyWith(color: c.ink),
                     ),
+                    for (final file in message.files)
+                      SentFileLink(
+                        lessonId: lessonId,
+                        id: file.id,
+                        label: file.label,
+                      ),
                   ],
                 ),
             ],
@@ -83,10 +92,51 @@ class DisagreementSection extends StatelessWidget {
           FilledButton(
             onPressed: () => showDisagreeSheet(context, lessonId, form),
             child: Text(form.label),
+          )
+        else if (disagreement.addFiles case final files?)
+          OutlinedButton(
+            onPressed: () => showLessonSheet<void>(
+              context,
+              (_) => _AddFilesSheet(lessonId: lessonId, form: files),
+            ),
+            child: Text(files.label),
           ),
       ],
     );
   }
+}
+
+/// Sends a form about the disagreement. The lesson then shows the answer, the
+/// requests, Home and Schedule are read again, the sheet closes and [done] is
+/// said. Answers what went wrong, or null.
+Future<String?> _sendAndClose(
+  BuildContext context,
+  String lessonId,
+  Future<Map<String, dynamic>> Function(ApiClient api) send, {
+  required String done,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final container = ProviderScope.containerOf(context);
+  final LessonDetails details;
+  try {
+    details = LessonDetails.fromJson(
+      await send(container.read(apiClientProvider)),
+    );
+  } on ApiError catch (e) {
+    return e.message;
+  } on FormatException {
+    return 'The server sent something the app does not understand.';
+  }
+  container.read(lessonDetailsProvider(lessonId).notifier).replace(details);
+  container
+    ..invalidate(requestsProvider)
+    ..invalidate(scheduleProvider)
+    ..invalidate(homeControllerProvider);
+  if (context.mounted) Navigator.of(context).pop();
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(done)));
+  return null;
 }
 
 /// The form: what sending does, the words, and Send. Once sent the lesson
@@ -113,8 +163,11 @@ class _DisagreeSheet extends ConsumerStatefulWidget {
 class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
   final _text = TextEditingController();
 
-  /// The words are on their way: Send is off until they land.
+  /// The words are on their way: Send is off until they land, and while a
+  /// file is still uploading.
   bool _sending = false;
+  bool _uploading = false;
+  List<ArrivedFile> _files = const [];
   String? _error;
 
   @override
@@ -133,40 +186,23 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
       _sending = true;
       _error = null;
     });
-    final messenger = ScaffoldMessenger.of(context);
-    final container = ProviderScope.containerOf(context);
-    try {
-      final json = await container
-          .read(apiClientProvider)
-          .post(
-            '/api/v1/coach/lessons/${widget.lessonId}/disagreement',
-            body: {'text': text},
-          );
-      final details = LessonDetails.fromJson(json);
-      container
-          .read(lessonDetailsProvider(widget.lessonId).notifier)
-          .replace(details);
-      container
-        ..invalidate(requestsProvider)
-        ..invalidate(scheduleProvider)
-        ..invalidate(homeControllerProvider);
-      if (mounted) Navigator.of(context).pop();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Sent. HiCoach looks into it.')),
-        );
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _sending = false);
+    final error = await _sendAndClose(
+      context,
+      widget.lessonId,
+      (api) => api.post(
+        '/api/v1/coach/lessons/${widget.lessonId}/disagreement',
+        body: {
+          'text': text,
+          if (_files.isNotEmpty) 'file_ids': [for (final f in _files) f.id],
+        },
+      ),
+      done: 'Sent. HiCoach looks into it.',
+    );
+    if (mounted) {
+      setState(() {
+        _sending = false;
+        _error = error;
+      });
     }
   }
 
@@ -204,6 +240,17 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
             ),
+            if (form.files case final files?)
+              AddFilesField(
+                lessonId: widget.lessonId,
+                form: files,
+                title: 'Photos or PDFs, if you have any',
+                enabled: !_sending,
+                onChanged: (files, {required uploading}) => setState(() {
+                  _files = files;
+                  _uploading = uploading;
+                }),
+              ),
             if (_error != null)
               Semantics(
                 liveRegion: true,
@@ -213,7 +260,110 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
                 ),
               ),
             FilledButton(
-              onPressed: _sending ? null : _send,
+              onPressed: _sending || _uploading ? null : _send,
+              child: Text(_sending ? 'Sending…' : 'Send'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(
+                'Go back',
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Adding photos and PDFs to what the coach has sent, until HiCoach decides.
+class _AddFilesSheet extends StatefulWidget {
+  const _AddFilesSheet({required this.lessonId, required this.form});
+
+  final String lessonId;
+  final AddFilesForm form;
+
+  @override
+  State<_AddFilesSheet> createState() => _AddFilesSheetState();
+}
+
+class _AddFilesSheetState extends State<_AddFilesSheet> {
+  List<ArrivedFile> _files = const [];
+  bool _uploading = false;
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _send() async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final error = await _sendAndClose(
+      context,
+      widget.lessonId,
+      (api) => api.put(
+        disagreementFilesPath(widget.lessonId),
+        body: {
+          'file_ids': [for (final f in _files) f.id],
+        },
+      ),
+      done: 'Added. HiCoach sees them too.',
+    );
+    if (mounted) {
+      setState(() {
+        _sending = false;
+        _error = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                widget.form.label,
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            AddFilesField(
+              lessonId: widget.lessonId,
+              form: widget.form,
+              title: 'Your files',
+              enabled: !_sending,
+              onChanged: (files, {required uploading}) => setState(() {
+                _files = files;
+                _uploading = uploading;
+              }),
+            ),
+            if (_error != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  style: HiCoachText.label.copyWith(color: c.danger),
+                ),
+              ),
+            FilledButton(
+              onPressed: _sending || _uploading || _files.isEmpty
+                  ? null
+                  : _send,
               child: Text(_sending ? 'Sending…' : 'Send'),
             ),
             TextButton(

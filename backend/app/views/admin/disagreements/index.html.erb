@@ -1,6 +1,7 @@
 <% content_for :title, "Disagreements" %>
 <h1 class="admin-title">Disagreements</h1>
-<p class="admin-hint">Lessons a student or a coach disagrees about. Each side writes once, and both read what you decide.
+<p class="admin-hint">Lessons a student or a coach disagrees about. Each side writes once, can add photos and PDFs
+  until you decide, and both read what you decide.
   The coach's pay for the lesson stays pending until then. For now you can only leave a lesson as it is: giving the
   money back, or charging the lesson after all, comes next.
   <% unless @approver %>Only staff named to approve payouts can decide.<% end %></p>
@@ -25,9 +26,11 @@
 
     <p><strong><%= disagreement.opened_by.name %></strong> <span class="admin-muted">(<%= disagreement.side %>) disagrees, <%= sg_time(disagreement.opened_at) %></span></p>
     <p class="admin-text"><%= disagreement.reason %></p>
+    <%= render "files", files: disagreement.files.select { _1.side == disagreement.side } %>
     <% if disagreement.replied_at %>
       <p><strong><%= disagreement.replied_by.name %></strong> <span class="admin-muted">(<%= disagreement.side == "coach" ? "student" : "coach" %>) answered, <%= sg_time(disagreement.replied_at) %></span></p>
       <p class="admin-text"><%= disagreement.reply %></p>
+      <%= render "files", files: disagreement.files.reject { _1.side == disagreement.side } %>
     <% else %>
       <p class="admin-muted">The <%= disagreement.side == "coach" ? "student" : "coach" %> hasn't answered yet.</p>
     <% end %>

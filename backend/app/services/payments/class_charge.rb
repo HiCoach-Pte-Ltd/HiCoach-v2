@@ -1,0 +1,13 @@
+module Payments
+  # Takes the money for one student's place in a group class once it has ended (spec, "Paying per
+  # class, the hold"): the price for the number who came, from the hold for the most it could cost.
+  # The rest of the hold goes back to the card. It records the coach's earning as a lesson's charge
+  # does (Charge).
+  class ClassCharge < Charge
+    private
+
+    # What an unpaid place owes was settled when the class ended.
+    def amount = @amount ||= @lesson.unpaid_charge&.amount_cents || GroupClasses::Price.final_cents(@lesson.group_class)
+    def hold_now = ClassHold.new(@lesson, now: @now, amount_cents: amount).call
+  end
+end

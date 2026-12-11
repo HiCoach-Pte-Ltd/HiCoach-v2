@@ -249,6 +249,20 @@ p.web-label { margin: 0; }
 /* What each side wrote about a lesson they disagree about (Disagreements::Page), as typed. */
 p.web-said-by { margin: var(--space-2) 0 0; font-size: 14px; font-weight: 600; }
 p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The photos and PDFs sent with those words, and the ones being picked (web/disagreements). */
+.web-files { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.web-files a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; overflow-wrap: anywhere; }
+.web-files-picked li {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.web-files-picked span { overflow-wrap: anywhere; }
+.web-files-picked + .web-error { margin-top: var(--space-3); }
+.web-form .web-files-add { position: relative; margin-top: var(--space-3); min-height: 48px; }
+.web-files-add[hidden] { display: none; }
+/* The browser's own file button is hidden but still takes the keyboard; the label shows where it is. */
+.web-files-add input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.web-files-add:focus-within { outline: 3px solid var(--emerald-700); outline-offset: 2px; }
 
 /* Asking to move a lesson (web/lesson_moves): the links on the lesson's page, then the coach's free times to tick. */
 .web-lesson-changes { display: flex; gap: var(--space-5); flex-wrap: wrap; }

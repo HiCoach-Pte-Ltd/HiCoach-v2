@@ -24,6 +24,12 @@ class FakeMediaPicker implements MediaPicker {
 
   @override
   Future<PickedVideo?> pickVideo() async => video;
+
+  @override
+  Future<PickedPhoto?> pickEvidencePhoto() async => null;
+
+  @override
+  Future<PickedPdf?> pickPdf() async => null;
 }
 
 /// A 300 by 200 PNG, as the picker would answer.

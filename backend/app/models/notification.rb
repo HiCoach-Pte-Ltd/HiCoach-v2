@@ -6,7 +6,7 @@ class Notification < ApplicationRecord
     reschedule_proposed reschedule_accepted reschedule_declined lesson_cancelled_by_coach coach_holiday
     cancellation_waived reschedule_withdrawn weather_reported weather_waived reschedule_lapsed
     coach_holiday_removed coach_holiday_changed link_confirmed link_taken class_joined class_taken
-    class_left class_cancelled class_too_few
+    class_left class_cancelled class_too_few class_place_lost class_needs_approval class_unpaid
     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings price_rise_kept lesson_hold_failed lesson_unpaid lesson_needs_approval
     lesson_hold_lost
     lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
@@ -15,7 +15,7 @@ class Notification < ApplicationRecord
     student_holiday_removed student_holiday_changed calendar_event_restored credit_extended lesson_changed_by_hicoach
     student_weather_reported weather_report_accepted weather_report_declined
     no_show_reported no_show_withdrawn no_show_accepted no_show_declined
-    lesson_disagreed lesson_disagreement_answered lesson_disagreement_decided
+    lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added lesson_disagreement_decided
   ].freeze
   CHANNELS = %w[in_app push email].freeze
 

@@ -1,0 +1,274 @@
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/media/bucket_upload.dart';
+import '../../core/media/media_picker.dart';
+import '../../core/models/json_fields.dart';
+import '../../core/sharing/sharing.dart';
+import 'lesson_details.dart';
+
+/// Where the coach's files for a lesson's disagreement go
+/// (docs/api/README.md, "Photos and PDFs on a disagreement").
+String disagreementFilesPath(String lessonId) =>
+    '/api/v1/coach/lessons/$lessonId/disagreement/files';
+
+/// A file that has arrived and waits to be sent with the form.
+typedef ArrivedFile = ({String id, String name});
+
+/// The photos and PDFs going with a form: each is uploaded as soon as it is
+/// picked, and listed with "Remove" until the form is sent. [onChanged] gives
+/// the form those that arrived, and whether one is still on its way.
+class AddFilesField extends ConsumerStatefulWidget {
+  const AddFilesField({
+    super.key,
+    required this.lessonId,
+    required this.form,
+    required this.title,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final String lessonId;
+  final AddFilesForm form;
+  final String title;
+
+  /// Off while the form itself is being sent.
+  final bool enabled;
+  final void Function(List<ArrivedFile> files, {required bool uploading})
+  onChanged;
+
+  @override
+  ConsumerState<AddFilesField> createState() => _AddFilesFieldState();
+}
+
+class _AddFilesFieldState extends ConsumerState<AddFilesField> {
+  final _files = <ArrivedFile>[];
+
+  /// The name of the file on its way.
+  String? _uploading;
+  String? _error;
+
+  /// Says the new state to the form as well.
+  void _set(VoidCallback change) {
+    if (!mounted) return;
+    setState(change);
+    widget.onChanged(List.of(_files), uploading: _uploading != null);
+  }
+
+  Future<void> _addPhoto() async {
+    final photo = await ref.read(mediaPickerProvider).pickEvidencePhoto();
+    if (photo == null) return;
+    // Photos have no name worth showing: "Photo 1", "Photo 2".
+    var number = 1;
+    while (_files.any((f) => f.name == 'Photo $number')) {
+      number++;
+    }
+    await _upload(
+      'Photo $number',
+      'image/jpeg',
+      () => compute(plainPhoto, photo.bytes),
+    );
+  }
+
+  Future<void> _addPdf() async {
+    final pdf = await ref.read(mediaPickerProvider).pickPdf();
+    if (pdf == null) return;
+    if (pdf.byteSize > widget.form.maxBytes) {
+      final megabytes = widget.form.maxBytes ~/ (1024 * 1024);
+      _set(() => _error = 'A file can be up to $megabytes MB.');
+      return;
+    }
+    await _upload(pdf.name, 'application/pdf', pdf.read);
+  }
+
+  Future<void> _upload(
+    String name,
+    String contentType,
+    Future<Uint8List?> Function() read,
+  ) async {
+    _set(() {
+      _uploading = name;
+      _error = null;
+    });
+    final api = ref.read(apiClientProvider);
+    final dio = ref.read(dioProvider);
+    final isWeb = ref.read(isWebProvider);
+    String? error;
+    try {
+      final bytes = await read();
+      if (bytes == null) {
+        error = "This photo can't be read. Pick a JPG or PNG.";
+        return;
+      }
+      final ticket = await api.post(
+        disagreementFilesPath(widget.lessonId),
+        body: {
+          'name': name,
+          'content_type': contentType,
+          'byte_size': bytes.length,
+        },
+      );
+      await sendToBucket(
+        dio,
+        ticket,
+        isWeb: isWeb,
+        byteSize: bytes.length,
+        open: () => Stream.value(bytes),
+      );
+      _files.add((id: jsonString(ticket, 'id'), name: name));
+    } on ApiError catch (e) {
+      error = e.message;
+    } on UploadFailed catch (e) {
+      error = e.message;
+    } on FormatException {
+      error = 'The server sent something the app does not understand.';
+    } finally {
+      _set(() {
+        _uploading = null;
+        _error = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final full = _files.length >= widget.form.left;
+    final open = widget.enabled && _uploading == null && !full;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space8,
+      children: [
+        Text(
+          widget.title,
+          style: HiCoachText.label.copyWith(
+            color: c.ink,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        Text(
+          widget.form.line,
+          style: HiCoachText.caption.copyWith(color: c.grey),
+        ),
+        for (final file in _files)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  file.name,
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
+              ),
+              TextButton(
+                onPressed: widget.enabled
+                    ? () => _set(() => _files.remove(file))
+                    : null,
+                child: Text('Remove', semanticsLabel: 'Remove ${file.name}'),
+              ),
+            ],
+          ),
+        if (_uploading case final name?)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              '$name, uploading',
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+          ),
+        if (_error case final error?)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error,
+              style: HiCoachText.label.copyWith(color: c.danger),
+            ),
+          ),
+        if (!full)
+          Row(
+            spacing: HiCoachShape.space8,
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: open ? _addPhoto : null,
+                  child: const Text('Add a photo'),
+                ),
+              ),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: open ? _addPdf : null,
+                  child: const Text('Add a PDF'),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// A photo or PDF one side sent: tapping opens it, through a link asked for
+/// then, since it only works for a few minutes.
+class SentFileLink extends ConsumerStatefulWidget {
+  const SentFileLink({
+    super.key,
+    required this.lessonId,
+    required this.id,
+    required this.label,
+  });
+
+  final String lessonId;
+  final String id;
+  final String label;
+
+  @override
+  ConsumerState<SentFileLink> createState() => _SentFileLinkState();
+}
+
+class _SentFileLinkState extends ConsumerState<SentFileLink> {
+  bool _opening = false;
+
+  Future<void> _open() async {
+    setState(() => _opening = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final sharing = ref.read(sharingProvider);
+    String? error;
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get('${disagreementFilesPath(widget.lessonId)}/${widget.id}');
+      if (!await sharing.open(Uri.parse(jsonString(json, 'url')))) {
+        error = "That file couldn't be opened.";
+      }
+    } on ApiError catch (e) {
+      error = e.message;
+    } on FormatException {
+      error = 'The server sent something the app does not understand.';
+    }
+    if (error != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+    }
+    if (mounted) setState(() => _opening = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: _opening ? null : _open,
+    style: TextButton.styleFrom(
+      padding: EdgeInsets.zero,
+      alignment: Alignment.centerLeft,
+    ),
+    icon: const Icon(Symbols.attach_file_rounded, size: 20),
+    label: Text(widget.label),
+  );
+}

@@ -172,10 +172,12 @@ gcloud services enable storage.googleapis.com iamcredentials.googleapis.com
 # the bucket: private, in Singapore
 gcloud storage buckets create gs://$BUCKET --location=$REGION   --uniform-bucket-level-access --public-access-prevention
 
-# let the coach app in a browser send files to it and show them (the phone apps don't need this;
-# Cloud Storage takes whole addresses only, so a pull request's preview site can't upload)
+# let the coach app in a browser, and the students' pages, send files to it and show them (the phone
+# apps don't need this; Cloud Storage takes whole addresses only, so a pull request's preview site
+# can't upload). The last address is the test backend's, WEB_BASE_URL in .github/workflows/staging.yml.
 cat > /tmp/cors.json <<'JSON'
-[{"origin": ["https://coach.hicoach.app", "https://hicoach-coach.web.app"],
+[{"origin": ["https://coach.hicoach.app", "https://hicoach-coach.web.app",
+              "https://hicoach-backend-staging-139369729295.asia-southeast1.run.app"],
   "method": ["PUT", "GET"],
   "responseHeader": ["Content-Type", "x-goog-content-length-range"],
   "maxAgeSeconds": 3600}]
@@ -192,6 +194,23 @@ echo "Done. In GitHub, add the variable STAGING_MEDIA_BUCKET = $BUCKET"
 If it says the bucket name is taken, change `BUCKET=` to another name (for example
 `hicoach-staging-media-2`) and paste it again. Then in GitHub add the variable `STAGING_MEDIA_BUCKET`
 with the bucket's name, as in step 3, and run **Actions → Staging → Run workflow**.
+
+**If the bucket was made before 11 Dec 2026**, students' pages can't send files to it yet (photos and PDFs on
+a disagreement). Open Cloud Shell and paste this once; change `BUCKET=` if yours has another name:
+
+```sh
+BUCKET=hicoach-staging-media
+cat > /tmp/cors.json <<'JSON'
+[{"origin": ["https://coach.hicoach.app", "https://hicoach-coach.web.app",
+              "https://hicoach-backend-staging-139369729295.asia-southeast1.run.app"],
+  "method": ["PUT", "GET"],
+  "responseHeader": ["Content-Type", "x-goog-content-length-range"],
+  "maxAgeSeconds": 3600}]
+JSON
+gcloud storage buckets update gs://$BUCKET --cors-file=/tmp/cors.json
+```
+
+Production's bucket needs the same, with the website's address.
 
 ### 6. The OpenWeather key (for the chance of rain on lesson cards)
 

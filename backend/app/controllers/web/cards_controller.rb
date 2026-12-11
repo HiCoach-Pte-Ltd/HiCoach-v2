@@ -25,7 +25,7 @@ module Web
       @return_to = safe_return_path(params[:return_to])
       @card = current_user&.payment_cards&.active&.first
       @expired = @card&.expired?(Time.current.in_time_zone("Asia/Singapore").to_date)
-      @owed = current_user ? UnpaidCharge.owing.where(payer: current_user).includes(:lesson).order(:created_at).to_a : []
+      @owed = current_user ? UnpaidCharge.owing.where(payer: current_user).includes(:lesson, group_class_place: :group_class).order(:created_at).to_a : []
     end
 
     # POST /account/card/setup: what Airwallex's card form needs to start.
@@ -51,8 +51,8 @@ module Web
       back = card_page_path(return_to: safe_return_path(params[:return_to]))
       charges = Payments::Unpaid.pay(current_user, now: Time.current)
       # The bank wants to approve the payment with the student: that happens on its own page.
-      waiting = charges.reject(&:paid?).find { _1.lesson.card_payments.exists?(status: "needs_action") }
-      return redirect_to(payment_page_path(waiting.lesson_id, return_to: "/account/card")) if waiting
+      waiting = charges.reject(&:paid?).find { _1.subject.card_payments.exists?(status: "needs_action") }
+      return redirect_to(approval_path(waiting.subject, return_to: "/account/card")) if waiting
 
       if charges.all?(&:paid?)
         flash[:card_paid] = "Paid. Thank you." if charges.any?

@@ -1,7 +1,8 @@
 module GroupClasses
   # Cancels group classes for one reason (GroupClass::CANCEL_REASONS) and tells each payer with a
   # place in them once (class_cancelled), whatever the number of classes or of their children in
-  # them. Nobody is charged (spec, "Group classes", answers of 8 Dec 2026). A cancelled class holds
+  # them. Nobody is charged (spec, "Group classes", answers of 8 Dec 2026): ClassPaymentsJob lets the
+  # cards' holds go. A cancelled class holds
   # no time: for a week of a weekly class the time is free that week. The students keep their rows,
   # so a cancelled class still says who was in it. Run it inside the coach's lock.
   module Close

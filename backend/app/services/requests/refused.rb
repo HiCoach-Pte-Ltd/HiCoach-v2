@@ -14,7 +14,7 @@ module Requests
                              package_fixed
                              child_name child_birth_year child_twice
                              bank_unknown bank_account_number bank_account_name bank_account_refused
-                             calendar_pick disagree_text].freeze
+                             calendar_pick disagree_text file_type file_size file_count].freeze
 
     attr_reader :code
 

@@ -119,7 +119,7 @@ module Admin
 
       def cards = @cards ||= user.payment_cards.order(created_at: :desc)
 
-      def owed = @owed ||= UnpaidCharge.owing.where(payer: user).includes(:lesson).order(:created_at)
+      def owed = @owed ||= UnpaidCharge.owing.where(payer: user).includes(:lesson, group_class_place: :group_class).order(:created_at)
 
       def chats = @chats ||= Conversation.where(person: user).includes(coach_profile: :user).order(Arel.sql("last_message_at DESC NULLS LAST"))
 

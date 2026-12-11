@@ -19,9 +19,12 @@ module Web
     def join
       return redirect_to(page_path) unless current_user
 
-      GroupClasses::Join.new(@group_class, current_user, now: Time.current, myself: params[:myself],
-                                                         child_names: params[:child_names],
-                                                         child_birth_years: params[:child_birth_years]).call
+      result = GroupClasses::Join.new(@group_class, current_user, now: Time.current, myself: params[:myself],
+                                                                  child_names: params[:child_names],
+                                                                  child_birth_years: params[:child_birth_years]).call
+      # The bank wants to approve the hold with the student: that page, which then finishes joining.
+      return redirect_to(class_payment_page_path(result.place.id, return_to: page_path)) if result.status == :needs_approval
+
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:join_error] = e.message

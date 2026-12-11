@@ -2,12 +2,14 @@ module Disagreements
   # What one side sees of a disagreement about a lesson, on the student's lesson page and on the
   # coach's lesson screen, and the form they write in. Every sentence is written here.
   class Page
-    Message = Data.define(:label, :text)
+    # files: what that side added, each { id, label } (Files.named).
+    Message = Data.define(:label, :text, :files)
 
     TITLE = "Disagreement".freeze
     FORM_TITLE = "Disagree about this lesson".freeze
     ANSWER_TITLE = "Your side".freeze
     FIELD = "What happened?".freeze
+    FILES_LABEL = "Add photos or PDFs".freeze
 
     # side: "student" or "coach"; viewer: the login looking.
     def initialize(lesson, side:, viewer:, now:)
@@ -24,9 +26,9 @@ module Disagreements
 
     # Who wrote what, and HiCoach's decision, oldest first.
     def messages
-      [ message(@disagreement.opened_by, @disagreement.reason),
-        (message(@disagreement.replied_by, @disagreement.reply) if @disagreement.replied_at),
-        (Message.new(label: "HiCoach wrote", text: @disagreement.decision) if @disagreement.decided?) ].compact
+      [ message(@disagreement.opened_by, @disagreement.reason, @disagreement.side),
+        (message(@disagreement.replied_by, @disagreement.reply, Disagreement::SIDES.without(@disagreement.side).first) if @disagreement.replied_at),
+        (Message.new(label: "HiCoach wrote", text: @disagreement.decision, files: []) if @disagreement.decided?) ].compact
     end
 
     # Where it stands: "Lisa disagrees about this lesson. Send your side, then HiCoach decides. Your
@@ -51,13 +53,39 @@ module Disagreements
       end
     end
 
+    # Adding files: with the words, or to the words this side has sent, until HiCoach decides. nil when
+    # it can't add any. { label, line, left, max_bytes }, the same on the web and in the app.
+    def files_form
+      return unless writable? || Disagreements.files_addable?(@lesson, side: @side)
+
+      left = DisagreementFile::MAX_EACH_SIDE - sent_files(@side).size
+      return unless left.positive?
+
+      { label: FILES_LABEL, line: files_line(left), left: left, max_bytes: DisagreementFile::MAX_BYTES }
+    end
+
+    # After files are added to words already sent.
+    def files_added_line = "Added. #{other_name} is told."
+
     # After the words are sent.
     def sent_line = "Sent. #{other_name} is told, and HiCoach looks into it."
 
     private
 
-    def message(person, text)
-      Message.new(label: "#{person.id == @viewer.id ? 'You' : Copy.first_name(person.name)} wrote", text: text)
+    def message(person, text, side)
+      Message.new(label: "#{person.id == @viewer.id ? 'You' : Copy.first_name(person.name)} wrote", text: text,
+                  files: Files.named(sent_files(side)))
+    end
+
+    def sent_files(side) = @disagreement ? @disagreement.files.select { _1.side == side } : []
+
+    # "Screenshots work too. Up to 5 files, 10 MB each. Daniel can open them. Once sent, you can't
+    # take them back. You can add more until HiCoach decides."
+    def files_line(left)
+      [ "Screenshots work too.",
+        (writable? ? "Up to #{left} files, 10 MB each." : "You can add #{left} more, 10 MB each."),
+        "#{other_name} can open them. Once sent, you can't take them back.",
+        ("You can add more until HiCoach decides." if writable?) ].compact.join(" ")
     end
 
     def standing
