@@ -8,25 +8,18 @@
 #   in line for the rest.
 # - left: they left the list.
 # - missed: a place opened and their payment couldn't be taken care of, so it went to the next in line.
-# - closed: the class was cancelled.
+# - closed: the class was cancelled, or the coach hid it from them (GroupClasses::Hiding).
 class GroupClassWait < ApplicationRecord
+  include ForClassOrWeekly
+
   STATUSES = %w[waiting given left missed closed].freeze
 
-  belongs_to :group_class, optional: true
-  belongs_to :group_class_series, optional: true
-  belongs_to :learner
   belongs_to :payer, class_name: "User"
 
   validates :status, inclusion: { in: STATUSES }
-  validate { errors.add(:base, "is for a class or a weekly class") unless [ group_class_id, group_class_series_id ].one? }
 
   scope :waiting, -> { where(status: "waiting") }
   scope :in_line, -> { order(:created_at, :id) }
-
-  # The list a class belongs to: a week of a weekly class shares the weekly class's.
-  def self.for_class(group_class)
-    where(group_class.weekly? ? { group_class_series_id: group_class.group_class_series_id } : { group_class_id: group_class.id })
-  end
 
   # Takes these waits off the list. A wait that has ended keeps its first ending.
   def self.finish!(status, now:) = waiting.update_all(status: status, ended_at: now, updated_at: now)

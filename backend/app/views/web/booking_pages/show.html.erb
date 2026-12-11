@@ -2,6 +2,9 @@
 <% state = @page.state %>
 
 <section class="web-card">
+  <% if flash[:class_gone] %>
+    <p class="web-notice" role="status"><%= flash[:class_gone] %></p>
+  <% end %>
   <div class="web-center">
     <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name, large: true %>
     <h1 class="web-title"><%= @page.coach_name %></h1>
@@ -16,6 +19,19 @@
 
   <% if flash[:book_error] %>
     <p class="web-error web-notice-error" role="alert"><%= flash[:book_error] %></p>
+  <% end %>
+
+  <% if @page.classes.any? %>
+    <section class="web-classes">
+      <h2 class="web-subtitle">Group classes</h2>
+      <%= render "classes", classes: @page.classes.first(Student::BookingPage::CLASSES_SHOWN) %>
+      <% if (more = @page.classes.drop(Student::BookingPage::CLASSES_SHOWN)).any? %>
+        <details class="web-more">
+          <summary>Show <%= pluralize(more.size, "more class", plural: "more classes") %></summary>
+          <%= render "classes", classes: more %>
+        </details>
+      <% end %>
+    </section>
   <% end %>
 
   <% if state == :own %>

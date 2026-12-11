@@ -44,6 +44,11 @@ module Student
       :open
     end
 
+    # The coach's classes anyone can join, the first few open on the page and the rest behind a line.
+    CLASSES_SHOWN = 3
+
+    def classes = @classes ||= GroupClasses::Listed.call(@coach, @user, now: @now)
+
     def own_line = "This is your booking page. Students pick a time here; you answer in the coach app."
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")

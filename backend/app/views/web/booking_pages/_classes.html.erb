@@ -1,0 +1,14 @@
+<ul class="web-items">
+  <% classes.each do |item| %>
+    <li>
+      <a class="web-item" href="<%= item.path %>">
+        <span class="web-item-when"><%= item.when_line %></span>
+        <span class="web-item-title"><%= item.title %></span>
+        <span class="web-item-detail"><%= item.location_name %></span>
+        <span class="web-item-state"><%= item.places_line %></span>
+        <span class="web-item-detail"><%= item.price_line %></span>
+        <% if item.first_line %><span class="web-item-detail"><%= item.first_line %></span><% end %>
+      </a>
+    </li>
+  <% end %>
+</ul>

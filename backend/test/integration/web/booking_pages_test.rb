@@ -29,6 +29,21 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, %(name="times[]")
   end
 
+  test "the classes anyone can join are above the free times, three of them and the rest behind a line" do
+    starts = %w[2026-12-14 2026-12-15 2026-12-16 2026-12-17 2026-12-18]
+    starts.each_with_index do |day, i|
+      params = { starts_at: "#{day}T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+                 title: "Clinic #{i + 1}", listed: i < 4, rates: [ { students: 1, hourly_rate_cents: 9000 }, { students: 2, hourly_rate_cents: 6000 } ] }
+      GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+    end
+    at_sample_time { get PAGE }
+    body = response.body
+    [ "Group classes", "Clinic 4", "2 of 2 places left", "Each student pays S$90 with 1 in the class or S$60 with 2.", "Show 1 more class" ]
+      .each { assert_includes body, _1 }
+    assert_not_includes body, "Clinic 5"
+    assert_operator body.index("Clinic 1"), :<, body.index("Free times")
+  end
+
   test "signed in, the page lists the times to tick and who the lesson is for" do
     at_sample_time do
       sign_in_as_lisa

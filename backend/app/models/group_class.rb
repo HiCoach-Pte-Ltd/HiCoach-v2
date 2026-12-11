@@ -8,6 +8,8 @@
 # weather_step_minutes is kept the same way: how time played is rounded up when weather stops it.
 # weather_stopped_at, weather_played_minutes: when weather stopped it partway, and the minutes that
 # count as played (GroupClasses::WeatherStop); the students pay for those only.
+# listed: anyone can find it, on the coach's booking page (GroupClasses::Listed); otherwise only people
+# with the link. Read it with anyone?: a week of a weekly class goes by the weekly class's.
 # settled_at: when its students were charged, after it ended (GroupClasses::Settle).
 class GroupClass < ApplicationRecord
   include LinkCode
@@ -68,6 +70,9 @@ class GroupClass < ApplicationRecord
   end
 
   def weekly? = group_class_series_id.present?
+
+  # Anyone can find it, not only people with the link.
+  def anyone? = (group_class_series || self).listed
 
   # Why the coach cancelled it, as the students read it: "Sick", or the words typed for a class
   # cancelled before 11 Dec 2026, in quotes. nil when the coach gave no why.
