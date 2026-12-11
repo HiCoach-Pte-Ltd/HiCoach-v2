@@ -1,0 +1,20 @@
+# The emails about a one-time code (EmailCodes): the one that carries it, and the one that says a
+# password was set with it. Neither has a link: the code is typed into the app or the page the
+# person asked from.
+class CodeMailer < ApplicationMailer
+  # purpose: one of EmailCodes::PURPOSES ({subject:, line:}). Deliver it now, never later: a queued
+  # email would keep the code in the queue's table and its log.
+  def code(email, name, code, purpose)
+    @name = name
+    @code = code
+    @line = purpose.fetch(:line)
+    @minutes = EmailCodes::LASTS.in_minutes.to_i
+    mail(to: email, subject: purpose.fetch(:subject))
+  end
+
+  # After a forgotten-password reset (Identity::PasswordReset), to the account's address.
+  def password_changed(user)
+    @name = Copy.first_name(user.name)
+    mail(to: user.email, subject: "Your HiCoach password was changed")
+  end
+end

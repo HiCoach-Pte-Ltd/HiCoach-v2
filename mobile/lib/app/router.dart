@@ -12,6 +12,7 @@ import '../features/student_side/student_models.dart' show CardState;
 import '../features/student_side/student_move_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/auth/email_sign_in_screen.dart';
+import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
@@ -60,6 +61,7 @@ abstract final class Routes {
   static const starting = '/starting';
   static const signIn = '/sign-in';
   static const signInEmail = '/sign-in/email';
+  static const signInForgot = '/sign-in/forgot';
 
   /// Takes a [GooglePasswordNeeded] as `extra`.
   static const signInGooglePassword = '/sign-in/google-password';
@@ -265,6 +267,7 @@ const _beforeHome = {
   Routes.starting,
   Routes.signIn,
   Routes.signInEmail,
+  Routes.signInForgot,
   Routes.signInGooglePassword,
   Routes.yourNumber,
   Routes.welcome,
@@ -336,6 +339,13 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.signInEmail,
         builder: (_, _) => const EmailSignInScreen(),
+      ),
+      GoRoute(
+        path: Routes.signInForgot,
+        // The email typed on the sign-in screen, when there is one.
+        builder: (_, state) => ForgotPasswordScreen(
+          email: state.extra is String ? state.extra! as String : '',
+        ),
       ),
       GoRoute(
         path: Routes.signInGooglePassword,
@@ -636,6 +646,7 @@ String? _redirect(SessionState session, String path) {
     SignedOut() =>
       path == Routes.signIn ||
               path == Routes.signInEmail ||
+              path == Routes.signInForgot ||
               path == Routes.signInGooglePassword
           ? null
           : Routes.signIn,

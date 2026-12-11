@@ -44,6 +44,13 @@ module Api
         render json: { error: { code: code, message: message } }, status: status
       end
 
+      # The answer to every sign-in: a new token and the user.
+      def render_signed_in(user)
+        token, payload = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil)
+        user.on_jwt_dispatch(token, payload)
+        render json: { token: token, user: user_json(user) }, status: :created
+      end
+
       def user_json(user)
         { id: user.id, name: user.name, roles: user.roles, sides: ::Identity::Sides.of(user), whatsapp_number: user.whatsapp_number }
       end

@@ -1,0 +1,46 @@
+module Web
+  # Forgotten password on the student pages (Identity::PasswordReset): hicoach.app/auth/forgot asks
+  # for the email, hicoach.app/auth/reset for the emailed code and a new password, which signs the
+  # person in. The email waits in the session cookie between the two pages.
+  class PasswordResetsController < BaseController
+    include PasswordResetLimits
+
+    helper_method :return_path
+
+    # GET /auth/forgot
+    def new; end
+
+    # POST /auth/forgot {email, return_to}. The same answer for every email.
+    def create
+      ::Identity::PasswordReset.ask(text(:email))
+      session[:reset_email] = text(:email).strip.first(254)
+      redirect_to reset_password_page_path(return_to: return_path), status: :see_other
+    end
+
+    # GET /auth/reset
+    def edit
+      redirect_to forgot_password_page_path(return_to: return_path) if session[:reset_email].blank?
+    end
+
+    # POST /auth/reset {code, password, return_to}
+    def finish
+      sign_in ::Identity::PasswordReset.finish(email: session[:reset_email].to_s, code: text(:code), password: text(:password))
+      redirect_to return_path, status: :see_other
+    rescue ::Identity::PasswordReset::Refused => e
+      refuse(e.message)
+    end
+
+    private
+
+    def return_path = safe_return_path(params[:return_to]) || "/"
+
+    def too_many_tries(message) = refuse(message)
+
+    # Back to the page the form was on, with the reason.
+    def refuse(message)
+      flash[:reset_error] = message
+      page = action_name == "create" ? forgot_password_page_path(return_to: return_path) : reset_password_page_path(return_to: return_path)
+      redirect_to page, status: :see_other
+    end
+  end
+end

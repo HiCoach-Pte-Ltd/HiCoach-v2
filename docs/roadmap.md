@@ -23,7 +23,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 
 | Piece | State | What is left |
 | --- | --- | --- |
-| Slice 1: foundations, sign-in, Home, Schedule | Built | Forgotten password (see To build) |
+| Slice 1: foundations, sign-in, Home, Schedule | Built. Forgotten password built 12 Dec, in the app and on hicoach.app; tried on a computer with a mail server that delivers nowhere. When it goes live, everyone signed in to hicoach.app with a password is signed out once and signs in again (Google and Apple accounts stay in): hicoach.app's sign-in now ends when the password changes, and a sign-in from before can't show that it hasn't | A real email through Amazon SES has not been tried |
 | Slice 2: coach journeys | Built | One button (see To build) |
 | Slice 3: lesson links and the student's page | Built | Nothing |
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
@@ -85,7 +85,6 @@ Smaller, found while building:
 
 ### To build: the rest, by slice
 
-- **Slice 1:** forgotten password, for people who sign in with an email address.
 - **Slice 2:** after a coach removes or changes a holiday, a button beside each lesson that stays cancelled,
   to send that student a lesson link (decided 7 Dec 2026; it waited for lesson links, which are built).
 - **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
@@ -124,6 +123,8 @@ Smaller, found while building:
   came from, so Home stays lit when New lesson is opened from Home; a tester read that as a mistake (issue
   #263). Recommended: light none, since New lesson and Invite belong to no tab.
 - The points still marked Recommended in open decisions 32, 33 and 34 stand until he changes one.
+- Forgotten password and `docs/data-retention.md` (approved, so not edited). Its row "Password reset codes: until used or 15 minutes, deleted daily" is what is built. Two things it doesn't say: the row is also kept for a typed address that has no account (15 minutes, then the daily clear), and the security log of sign-ins and password changes it expects for 1 year doesn't exist in v2 yet, so a reset leaves no record but the email. Should the policy say the first, and when is the log built?
+- Which address should HiCoach's emails give for help? The "Your HiCoach password was changed" email names none, because no HiCoach email has one yet (the website uses hello@hicoach.app).
 
 ### Decisions made for Joshua
 
@@ -146,12 +147,29 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - 12 Dec 2026: a password is carried only when it is a bcrypt hash; anything else is dropped and counted.
 - 12 Dec 2026: while the import runs, every record save, queued job, email, web request and live message in that process is refused. The checks sit in v2's own code and do nothing at any other time. They cover the import itself, not v2's job workers, which stay off until the go or no-go check has passed (plan, piece 13).
 - 12 Dec 2026: the import's report and errors never quote a row, and the SQL log is off during a run.
+- Forgotten password, 12 Dec 2026 (each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "Forgotten password"):
+  - After the new password is set, the person is signed in; they are not sent back to sign in.
+  - The code is 8 digits (6 would let someone guessing against every account at once get into one about every 20 days), lasts 15 minutes, works once, and a new one replaces the one before. The fifth wrong try burns it.
+  - Limits: 5 codes a day for one email, 20 asks and 30 tries an hour from one connection, counted across the app and hicoach.app together. An IPv6 /64 is one connection.
+  - Anyone who knows a person's email can use up that person's 5 codes for the day. This is kept: a way to unlock it that only an account's owner could use would show which emails have accounts.
+  - An account made with Google or Apple is sent nothing and can't be given a password this way.
+  - The new password is at least 8 characters and at most 72 bytes. A password set before, or moved from v1, keeps working as it is.
+  - Setting a new password signs the account out everywhere else, on hicoach.app too. For hicoach.app this is new: its sign-in now ends when the password changes.
+  - Asking and trying look the same for every email. For that, an address that was asked about is kept for 15 minutes, also when it has no account. Rows that ran out are deleted once a day.
+  - After a reset the account's address gets a second email, "Your HiCoach password was changed". It names no support address, because no HiCoach email has one yet; it tells the person to set a new password with "Forgot password?" if it wasn't them.
+  - The code's email says "HiCoach will never ask you for this code".
 
 ### Not tried for real yet
 
 - The import from v1 has only run on a made-up v1 database. No copy of the real one has been read, and no
   real v1 password has been tried in v2.
 - Anything on a real phone: no try of a Codemagic build of v2 is recorded.
+- Forgotten password has sent its email only to a mail server on the developer's machine that delivers
+  nowhere. No real email has gone out through Amazon SES.
+- Forgotten password's limits for one connection count by the address Rails takes to be the person's
+  (`request.remote_ip`). That has to be the real person's address behind Google's front end on Cloud Run.
+  Check it on the test site before launch, and again if a load balancer or a Firebase Hosting rewrite is
+  ever put in front.
 - In Airwallex's test system, saving a card and holding it for a lesson have worked (pull request #186). Still to
   try: the charge at a lesson's end, buying a package, a refund and its fee, a payout, and Airwallex's
   messages to HiCoach.
