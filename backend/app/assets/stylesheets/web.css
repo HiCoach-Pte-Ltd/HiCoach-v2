@@ -326,12 +326,12 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
    row; then each day's starts under Morning, Afternoon and Evening. */
 .web-book-heading { margin-top: var(--space-6); scroll-margin-top: var(--space-4); }
 .web-lengths {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1);
+  display: grid; grid-template-columns: repeat(4, auto); gap: var(--space-1);
   margin-top: var(--space-2); padding: var(--space-1); border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper);
 }
 .web-length {
   display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-1);
-  border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; line-height: 18px; text-align: center; color: var(--ink); text-decoration: none;
+  border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; line-height: 18px; text-align: center; white-space: nowrap; color: var(--ink); text-decoration: none;
 }
 .web-length:hover { background: var(--paper-2); }
 .web-length[aria-current="true"] { background: var(--emerald-500); color: var(--ink); }
@@ -353,7 +353,7 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-book-part { margin: var(--space-3) 0 var(--space-2); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--grey); }
 .web-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-2); }
 .web-start {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-2); min-height: 44px; padding: var(--space-1) var(--space-2);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-1); min-height: 44px; padding: var(--space-1); white-space: nowrap;
   border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer;
 }
 .web-start input { accent-color: var(--emerald-700); margin: 0; }
