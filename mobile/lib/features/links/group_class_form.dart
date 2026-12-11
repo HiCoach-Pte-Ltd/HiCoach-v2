@@ -67,6 +67,10 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   int _start = 9 * 60;
   int _length = 60;
 
+  /// The coach has changed the date, time or length, so the next free time
+  /// no longer moves it.
+  bool _timePicked = false;
+
   /// The class runs every week, until [_endsOn] when the coach set one.
   bool _repeats = false;
   DateTime? _endsOn;
@@ -90,6 +94,19 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     super.initState();
     _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
     _loadDefaults();
+    _runCheck();
+    _startAtNextFree();
+  }
+
+  /// Moves the time to the coach's next free one (issue #261), unless the
+  /// coach has picked a time first.
+  Future<void> _startAtNextFree() async {
+    final next = await nextFreeTime(ref.read(apiClientProvider), _length);
+    if (next == null || !mounted || _timePicked || _sending) return;
+    setState(() {
+      _date = next.$1;
+      _start = next.$2;
+    });
     _runCheck();
   }
 
@@ -196,8 +213,13 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     }
   }
 
-  void _setTime(void Function() change) {
-    setState(change);
+  /// [picksTime]: false for a change that leaves the date and time to the
+  /// next free time (Repeats, clearing the end date).
+  void _setTime(void Function() change, {bool picksTime = true}) {
+    setState(() {
+      change();
+      if (picksTime) _timePicked = true;
+    });
     _runCheck();
   }
 
@@ -395,7 +417,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: _repeats,
-        onChanged: (v) => _setTime(() => _repeats = v),
+        onChanged: (v) => _setTime(() => _repeats = v, picksTime: false),
         title: Text(
           'Repeats',
           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
@@ -426,7 +448,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
-              onPressed: () => _setTime(() => _endsOn = null),
+              onPressed: () => _setTime(() => _endsOn = null, picksTime: false),
               child: const Text('Remove the end date'),
             ),
           ),

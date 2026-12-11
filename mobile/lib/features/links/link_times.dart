@@ -1,3 +1,5 @@
+import '../../core/api/api_client.dart';
+import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 
 /// The lengths a lesson link can have: 30 minutes to 3 hours.
@@ -34,3 +36,24 @@ const weekdayPlurals = [
 /// "8:00 am" for minutes after midnight.
 String clock(int minutes) =>
     SgFormat.time(DateTime.utc(2000, 1, 1, minutes ~/ 60, minutes % 60));
+
+/// Where a new lesson or class starts: the coach's next free time inside
+/// their weekly hours (`GET /api/v1/coach/lesson_links/next_free`), as a
+/// Singapore date (midnight UTC) and minutes after midnight. Null when the
+/// API has none or can't be read: the form keeps 9:00 am tomorrow.
+Future<(DateTime, int)?> nextFreeTime(ApiClient api, int length) async {
+  try {
+    final json = await api.get(
+      '/api/v1/coach/lesson_links/next_free',
+      query: {'duration_minutes': '$length'},
+    );
+    final at = json['starts_at'];
+    if (at is! String) return null;
+    final sg = SgFormat.toSingapore(DateTime.parse(at));
+    return (DateTime.utc(sg.year, sg.month, sg.day), sg.hour * 60 + sg.minute);
+  } on ApiError {
+    return null;
+  } on FormatException {
+    return null;
+  }
+}

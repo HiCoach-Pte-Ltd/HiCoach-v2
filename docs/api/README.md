@@ -859,6 +859,10 @@ Query: `page` (2 and on). `200` `{"lessons", "next_page"}`, as `history` above. 
 
 Body: `{"text": "Backhand is getting stronger."}`. Saves the coach's private note about the learner, at most 2,000 characters after trimming; blank text removes it. `200` `{"note": {"text", "saved_on"}}`, or `{"note": null}` when removed. Errors: `400 bad_request` without a `text` (the note is kept), `404 not_found` as above, `422 note_too_long`.
 
+### GET /api/v1/coach/lesson_links/next_free
+
+Where New lesson's time (and a new group class's) starts. Query: `duration_minutes` (one of the lesson lengths; anything else counts as 60). `200` `{"starts_at"}`: the coach's next free hour from now, inside their weekly hours, as the reschedule picker's free slots (not a holiday, no confirmed lesson, lesson link waiting for the student, class or series hold, and not busy in Google Calendar), looking 28 days ahead; ISO 8601, or `null` when nothing is free then or the coach has no weekly hours (the app then starts at 9:00 am tomorrow).
+
 ### GET /api/v1/coach/lesson_links/check
 
 What New lesson shows about a time before the link is sent; changes nothing. Query: `starts_at` (ISO 8601), `duration_minutes`, `repeats` (`true` for a weekly series), `sport_id` (only when the coach teaches more than one sport), `hourly_rate_cents` (only for a rate the coach sets for this link), and the place the form has so far, for the distance charge: `place_chosen_by` and `place_id` (the saved place's `id`, when one is picked). Errors: `422 link_time`, `422 link_length`, `422 link_sport`, `422 link_rate`.
