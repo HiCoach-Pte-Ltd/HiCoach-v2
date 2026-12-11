@@ -1646,9 +1646,40 @@ Details (Recommended: Claude's choices, for Joshua to change):
 - Once a start is picked, the starts that would overlap it can't be picked too. Two lessons in one request never overlap.
 - One request can still ask for up to 12 lessons.
 - A student who moves a lesson, or picks another time for a skipped week, gets starts on the hour and the half hour too.
-- A time that isn't listed (Joshua asked, 11 Dec 2026: "what if they want to ask for a custom time?"): under the start times, "Need a different time?" with "Message Daniel", which opens the chat. The coach can then send a lesson link for any hour or half hour, outside their weekly hours too, and the student confirms it. The other way, a form that sends the coach a request for a time the page doesn't list, isn't drawn; Joshua can ask for it.
 
 Open: how this fits with the coach's travel time. Today a 1-hour time beside a lesson is shortened ("2:15 pm, 45 min") and costs less, down to 30 minutes (see "Smart scheduling with travel time"). Once the student has picked a length, a shorter lesson isn't what they asked for. Recommended: lessons keep the length picked, and the first start after the travel gap is offered as well (2:15 pm after a lesson that ends at 2:00 pm, with 15 minutes of travel), so the coach loses no more than the gap itself. A space of 30 minutes or more can still be booked, as a 30 min lesson.
+
+### A custom time, 11 Dec 2026
+
+Joshua's answer to "what if they want to ask for a custom time?". It replaces "Need a different time? Message Daniel", which was drawn the same day. Not built yet: it is built with booking by length, for hicoach.app and the phone app together.
+
+- Custom time (Decided, Joshua, 11 Dec 2026: "it can be like a custom lesson, where they can select their own timing as long as it doesnt clash with already booked lessons and also as long as it doesnt clash with the coach's schedule in the calendar"): a "Custom time" button under the start times opens a screen with the day, the start and the end. It says at once whether the coach is free, and a time that clashes can't be sent.
+- Outside the coach's weekly hours is allowed (Decided, Joshua, 11 Dec 2026). A coach can turn custom times off with a switch in their settings (Decided, Joshua, 11 Dec 2026).
+- The coach still accepts or declines, as for any booking on the page.
+
+Details (Recommended: Claude's choices, shown to Joshua; he can change them):
+
+- Starts and ends go in 15-minute steps, and the lesson is 30 minutes to 2 hours long.
+- The coach's travel time, holidays and minimum notice still apply, and the page still goes up to 4 weeks ahead.
+- The wording: "Daniel has nothing on then.", or "Daniel isn't free 6:00 to 7:00 pm." with "Next" off until the time changes. It never says why the coach isn't free, or who has the time.
+- The coach's request says "Outside your weekly hours" when it is.
+- The switch starts on. When it is off, the button isn't shown.
+- With no Google Calendar connected, only lessons, classes and holidays in HiCoach can be checked; the coach sees the request and can decline it.
+
+### Simpler booking screens, 11 Dec 2026
+
+Joshua: "I feel like the screens are too messy and crowded. Too much words". The booking screens were redrawn with fewer words (Decided, Joshua, 11 Dec 2026, after seeing them):
+
+- Choosing a time: "Length", the days, then "Morning" and "Evening". A start inside the coach's hours that is taken is shown crossed out, so the student sees that it exists and can't be had. The sentences about picking several times and about cancelling are gone from this screen; several times can still be picked.
+- The details: "Place", "Court booking" and "Note" are three short rows that show what is set ("Agree with Daniel", "Not sure yet", "Add") and open when tapped. One line says what happens to the money: "S$80 is held on your card, not taken. Free to cancel until 24 hours before."
+
+Details (Recommended: Claude's choices, for Joshua to change):
+
+- Tapping a crossed-out time says "Daniel isn't free 6:00 to 7:00 pm.", as on the custom time, never why or who.
+- What the rows open is what the first drawing had: "Place" searches for a court, condo or address, or is left to agree with the coach; "Court booking" asks who books the court (not sure yet, the student, the coach); "Note" is a message for the coach of up to 300 characters.
+- The part about the card shows only when the price is held at booking: a lesson in the next 6 days that credit doesn't cover. Otherwise the line is only "Free to cancel until 24 hours before."
+
+Open: whether the other student screens get the same style. Joshua hasn't answered yet.
 
 ## Data migration
 
@@ -1771,3 +1802,4 @@ Updated 11 Dec 2026. Each item is Joshua's to decide; the slice that builds it c
 | 31 | Answered 11 Dec 2026: the fee is 3.6% + S$1 on a payment, and 3.6% + S$0.50 + S$0.50 for each hour on a package, so an hour paid by card leaves HiCoach the same whichever way the student pays. A package's price can't be under its own fee. The fee and what the coach receives show wherever a coach types a price, with a suggested price | Fees and payments |
 | 32 | Student screens in the phone app: the Recommended details (how the app tells a coach from a student, "Start coaching on HiCoach" in Account, Airwallex's own screen for the card number after a trial on real phones, and sending students who sign in at coach.hicoach.app to hicoach.app at cutover) stand until Joshua changes one | Student screens in the phone app, 11 Dec 2026 |
 | 33 | Booking by length: what happens beside a lesson when the coach has travel time. Today the time is shortened and costs less; Recommended: lessons keep the length picked, and the first start after the travel gap is offered as well. The other Recommended details stand until Joshua changes one | The length of a booked lesson, 11 Dec 2026 |
+| 34 | Custom time and the simpler booking screens: the Recommended details (15-minute steps, what still applies, the switch starting on, what a crossed-out time says, what the three rows open) stand until Joshua changes one. Whether the other student screens are made simpler the same way is for Joshua to answer | A custom time, and Simpler booking screens, 11 Dec 2026 |
