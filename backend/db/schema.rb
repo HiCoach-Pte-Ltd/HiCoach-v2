@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_050000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_060000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -364,6 +364,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_050000) do
     t.index ["credit_batch_id", "lesson_id"], name: "index_credit_uses_on_batch_and_lesson", unique: true
     t.index ["credit_batch_id"], name: "index_credit_uses_on_credit_batch_id"
     t.index ["lesson_id"], name: "index_credit_uses_on_lesson_id"
+  end
+
+  create_table "disagreement_files", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.uuid "disagreement_id"
+    t.uuid "uploaded_by_id", null: false
+    t.string "side", null: false
+    t.string "key", null: false
+    t.string "name", null: false
+    t.string "content_type", null: false
+    t.datetime "attached_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["attached_at"], name: "index_disagreement_files_on_attached_at"
+    t.index ["disagreement_id"], name: "index_disagreement_files_on_disagreement_id"
+    t.index ["key"], name: "index_disagreement_files_on_key", unique: true
+    t.index ["lesson_id"], name: "index_disagreement_files_on_lesson_id"
+    t.index ["uploaded_by_id"], name: "index_disagreement_files_on_uploaded_by_id"
   end
 
   create_table "disagreements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1191,6 +1209,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_050000) do
   add_foreign_key "credit_refunds", "users", column: "waived_by_id"
   add_foreign_key "credit_uses", "credit_batches"
   add_foreign_key "credit_uses", "lessons"
+  add_foreign_key "disagreement_files", "disagreements"
+  add_foreign_key "disagreement_files", "lessons"
+  add_foreign_key "disagreement_files", "users", column: "uploaded_by_id"
   add_foreign_key "disagreements", "lessons"
   add_foreign_key "disagreements", "users", column: "decided_by_id"
   add_foreign_key "disagreements", "users", column: "opened_by_id"

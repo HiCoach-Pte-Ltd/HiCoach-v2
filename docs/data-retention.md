@@ -36,6 +36,7 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Payments, refunds, HiCoach fees, earnings, wallet entries, withdrawals and payouts, promo code use, invoices | 7 years from the transaction | Anonymised: the amounts stay for HiCoach's own totals, the link to the person is removed | Companies Act s 199, IRAS, GST (5 years from the later of the financial year and the Year of Assessment) |
 | Lessons, series, cancellations, waivers, penalty points, credit and package records | 7 years from the lesson (or the package's last use) | Anonymised with the money records they explain | They are the supporting documents for the money records; penalty points stop counting after 14 days but the record stays with its lesson |
 | Disagreements about a lesson: what each side wrote and HiCoach's decision | With the lesson: 7 years | Anonymised with it | They explain why a lesson was charged, or wasn't |
+| Photos and PDFs sent with a disagreement | 2 years from when they were sent (Joshua, 11 Dec 2026); an upload never sent with one: 1 day | Deleted (`ClearDisagreementFilesJob`, daily) | Same as chat text: card disputes can be raised for up to about 18 months. Photos may show children, so they aren't kept for the lesson's 7 years |
 | Monthly totals per coach (best month, insights) | As long as the coach's account exists | Deleted with the account | Small; replace reading history |
 | Active accounts: profile, WhatsApp number, coach profile, weekly hours, students, settings | While the account is open | See "Closed accounts" | Needed to run the service |
 | Chat messages (text) | 2 years from the message | Deleted | Covers disputes and contests; card disputes can be raised for up to about 18 months |
@@ -63,7 +64,7 @@ When someone closes their account (a coach can't while a student still holds pac
    tokens, sign-in tokens and the password; remove the person from search and from other people's lists.
 2. **Kept, then anonymised:** the name and email on money records and the lessons they explain stay until
    those records' 7 years end, because the law needs them. They are not used for anything else.
-3. **Chat text** follows its own 2-year rule.
+3. **Chat text**, and the **photos and PDFs sent with a disagreement**, follow their own 2-year rule.
 
 **Inactive accounts:** an account with no sign-in for 3 years, no money in its wallet and no unexpired
 credits is sent an email; if there is still no sign-in 30 days later, it is closed as above.

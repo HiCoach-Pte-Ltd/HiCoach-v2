@@ -250,7 +250,8 @@ module Coach
       page = disagreement_page
       return unless page.any?
 
-      { title: Disagreements::Page::TITLE, line: page.line, messages: page.messages.map(&:to_h) }
+      { title: Disagreements::Page::TITLE, line: page.line, messages: page.messages.map(&:to_h),
+        add_files: (page.files_form unless page.writable?) }
     end
 
     # The form the coach writes in, while they can disagree or answer the student; nil otherwise.
@@ -259,7 +260,7 @@ module Coach
       return unless page.writable?
 
       { label: page.open_label, title: page.form_title, lines: page.form_lines, field: Disagreements::Page::FIELD,
-        max_length: Disagreement::MAX_LENGTH }
+        max_length: Disagreement::MAX_LENGTH, files: page.files_form }
     end
 
     # A hold lost close to the lesson, waiting for the coach to teach it or call it off (the lost_hold

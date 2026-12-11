@@ -8,7 +8,7 @@ module Admin
 
     # GET /disagreements
     def index
-      all = Disagreement.includes(:opened_by, :replied_by, :decided_by,
+      all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
                                   lesson: [ :learner, :payer, :cancellation, :card_payments, { coach_profile: :user } ])
       @open = all.undecided.order(:opened_at)
       @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(DECIDED_SHOWN)
@@ -17,6 +17,15 @@ module Admin
       lessons = @open.map(&:lesson)
       @chats = Conversation.where(coach_profile_id: lessons.map(&:coach_profile_id), person_id: lessons.map(&:payer_id))
                            .index_by { [ _1.coach_profile_id, _1.person_id ] }
+    end
+
+    # GET /disagreements/files/:file_id: opens a photo or PDF either side sent.
+    def file
+      file = DisagreementFile.where.not(disagreement_id: nil).find(params[:file_id])
+      redirect_to Disagreements::Files.link!(file), allow_other_host: true
+    rescue Requests::Refused, MediaStore::Unavailable => e
+      Rails.error.report(e, handled: true)
+      redirect_to admin_disagreements_path, alert: "That file can't be opened right now. Try again soon."
     end
 
     # POST /disagreements/:id/decide {decision}

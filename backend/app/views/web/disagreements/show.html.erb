@@ -7,6 +7,7 @@
     <% @page.messages.each do |message| %>
       <p class="web-said-by"><%= message.label %></p>
       <p class="web-said"><%= message.text %></p>
+      <%= render "web/disagreements/sent_files", files: message.files, lesson_id: params[:id] %>
     <% end %>
   <% end %>
   <% @page.form_lines.each do |line| %>
@@ -20,6 +21,8 @@
       <span class="web-label"><%= Disagreements::Page::FIELD %></span>
       <textarea name="text" rows="5" maxlength="<%= Disagreement::MAX_LENGTH %>" required><%= @text %></textarea>
     </label>
+    <%= render "web/disagreements/add_files", form: @page.files_form, kept: @kept || [], needed: false %>
     <button type="submit" class="web-button">Send</button>
   <% end %>
 </section>
+<%= render "web/disagreements/add_files_script" %>

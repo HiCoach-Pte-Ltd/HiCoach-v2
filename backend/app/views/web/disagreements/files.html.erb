@@ -1,0 +1,11 @@
+<% content_for :title, "#{Disagreements::Page::FILES_LABEL} · HiCoach" %>
+
+<p class="web-back"><a href="<%= lesson_path %>">Back to the lesson</a></p>
+<section class="web-card">
+  <h1 class="web-title"><%= Disagreements::Page::FILES_LABEL %></h1>
+  <%= form_with url: "#{lesson_path}/disagree/files", method: :put, class: "web-form" do %>
+    <%= render "web/disagreements/add_files", form: @page.files_form, kept: [], needed: true %>
+    <button type="submit" class="web-button">Send</button>
+  <% end %>
+</section>
+<%= render "web/disagreements/add_files_script" %>

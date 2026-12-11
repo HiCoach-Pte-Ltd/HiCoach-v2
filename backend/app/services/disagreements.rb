@@ -1,6 +1,7 @@
 # Disagreeing about a lesson (spec, "Weather reports, coach no-show and contests", Joshua, 10 and 11
 # Dec 2026): the student's family or the coach says why (Write), the other side can answer once
-# (Write again), and HiCoach's staff decide (Decide). Page has every sentence each side sees.
+# (Write again), and HiCoach's staff decide (Decide). Files are the photos and PDFs each side adds.
+# Page has every sentence each side sees.
 module Disagreements
   # The contest window: this long after the lesson's end time.
   HOURS = Coach::Wallet::CONTEST_HOURS
@@ -32,6 +33,18 @@ module Disagreements
   # Whether this side can write now: to disagree, or to answer the other side.
   def self.writable?(lesson, side:, now:)
     lesson.disagreement ? lesson.disagreement.waits_for?(side) : open?(lesson, side: side, now: now)
+  end
+
+  # Whether this side can add files to the words it sent: until HiCoach decides.
+  def self.files_addable?(lesson, side:)
+    disagreement = lesson.disagreement
+    !disagreement.nil? && !disagreement.decided? && disagreement.written_by?(side)
+  end
+
+  # Tells the other side of what this one (side, by) did.
+  def self.tell_other_side(lesson, side:, by:, kind:)
+    told = side == "coach" ? StudentHolidays.told(lesson.learner) : [ lesson.coach_profile.user ]
+    told.each { Notify.record(user: _1, kind: kind, lesson: lesson, data: { by: by.name }) }
   end
 
   def self.report_waiting?(lesson)

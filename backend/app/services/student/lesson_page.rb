@@ -185,6 +185,11 @@ module Student
       "/home/lessons/#{@lesson.id}/disagree" if disagreement.writable?
     end
 
+    # The address of the page for adding photos and PDFs to words already sent; nil when none can be.
+    def add_files_path
+      "/home/lessons/#{@lesson.id}/disagree/files" if !disagreement.writable? && disagreement.files_form
+    end
+
     # Label and value pairs.
     def rows
       [

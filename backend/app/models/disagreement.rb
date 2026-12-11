@@ -13,6 +13,9 @@ class Disagreement < ApplicationRecord
   belongs_to :opened_by, class_name: "User"
   belongs_to :replied_by, class_name: "User", optional: true
   belongs_to :decided_by, class_name: "User", optional: true
+  # What each side added to show what happened, in the order it was sent.
+  has_many :files, -> { order(:attached_at, :created_at, :id) }, class_name: "DisagreementFile", dependent: :destroy,
+                                                                 inverse_of: :disagreement
 
   validates :side, inclusion: { in: SIDES }
   validates :opened_at, presence: true
@@ -29,4 +32,7 @@ class Disagreement < ApplicationRecord
 
   # Whether this side ("student" or "coach") can still send theirs.
   def waits_for?(asked) = !decided? && replied_at.nil? && side != asked
+
+  # Whether this side has sent its words.
+  def written_by?(asked) = side == asked || replied_at.present?
 end
