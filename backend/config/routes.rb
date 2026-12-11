@@ -348,6 +348,7 @@ Rails.application.routes.draw do
     get "home/requests/:id", to: "home#weekly_request", as: :student_weekly_request_page
     post "home/requests/:id/take_back", to: "home#take_back_weekly"
     # The card a student or parent pays with (only while payments are on).
+    post "account/packages/:id/auto_renew_off", to: "package_renewals#off"
     get "account/card", to: "cards#show", as: :card_page
     post "account/card/setup", to: "cards#setup"
     post "account/card", to: "cards#create"

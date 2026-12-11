@@ -95,10 +95,18 @@ module Credits
         if use then use.update!(minutes: use.minutes + part)
         else uses << CreditUse.create!(credit_batch: batch, lesson: @lesson, minutes: part, status: "reserved")
         end
+        renew_soon(batch) if batch.left_minutes - part <= Packages::Renew::NOTICE_MINUTES
         taken += part
         break if taken == minutes
       end
       taken
+    end
+
+    # A package nearly used up is told about, or renewed, once this is saved (Packages::Renew).
+    def renew_soon(batch)
+      return if batch.package_purchase_id.nil?
+
+      ActiveRecord.after_all_transactions_commit { RenewPackageJob.perform_later(batch.package_purchase_id) }
     end
 
     # Gives `minutes` back, to the batch that expires last first. Returns the minutes given back.

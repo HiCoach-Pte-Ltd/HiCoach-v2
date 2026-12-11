@@ -11,7 +11,9 @@ module Student
     Item = Data.define(:title, :when_line, :detail, :path)
     # One of the student's coaches: where to book and to message them, and the credit the student
     # has with them, a line for each sport ("3 h of tennis credit, expires 1 Oct").
-    CoachCard = Data.define(:name, :first_name, :photo_url, :booking_path, :chat_path, :credit_lines)
+    CoachCard = Data.define(:name, :first_name, :photo_url, :booking_path, :chat_path, :credit_lines, :renewals)
+    # A package of theirs that renews by itself, and where turning that off is sent.
+    Renewal = Data.define(:line, :off_path)
 
     def initialize(user, now:)
       @user = user
@@ -53,7 +55,8 @@ module Student
       @coaches ||= coach_profiles.map do |coach|
         name = coach.user.name
         CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-                      booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: credit_lines(coach))
+                      booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: credit_lines(coach),
+                      renewals: renewals(coach))
       end
     end
 
@@ -247,6 +250,15 @@ module Student
       sports.filter_map do |sport|
         balance = Credits.balance(payer_id: @user.id, coach_profile_id: coach.id, sport_id: sport.id, now: @now)
         Credits.line(balance, sport_name: sport.name, now: @now)
+      end
+    end
+
+    # Their packages with this coach that renew by itself (Packages::Renew).
+    def renewals(coach)
+      PackagePurchase.paid.where(payer_id: @user.id, coach_profile_id: coach.id, auto_renew: true, renewed_at: nil)
+                     .includes(:sport).order(:paid_at).map do |purchase|
+        Renewal.new(line: "Your #{Copy.package_title(purchase.hours, purchase.sport.name)} renews automatically.",
+                    off_path: "/account/packages/#{purchase.id}/auto_renew_off")
       end
     end
 

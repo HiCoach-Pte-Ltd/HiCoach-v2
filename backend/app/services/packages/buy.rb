@@ -27,10 +27,12 @@ module Packages
     # within seconds); after that it is given up.
     GIVE_UP_AFTER = 2.days
 
-    def initialize(link, user, now:)
+    # auto_renew: the student left "Renew automatically" checked (Renew).
+    def initialize(link, user, now:, auto_renew: true)
       @link = link
       @user = user
       @now = now
+      @auto_renew = auto_renew
     end
 
     # Returns the PackagePurchase, paid. Raises Requests::Refused (package_link_closed,
@@ -133,7 +135,8 @@ module Packages
       intent.consent_id.present? && purchase.payer.payment_cards.active.exists?(consent_id: intent.consent_id)
     end
 
-    # The purchase is paid: the credit, the coach's money when it is paid upfront, and the coach told.
+    # The purchase is paid: the credit, the coach's money when it is paid upfront, and the coach told;
+    # for a renewal, the student too.
     def self.grant(purchase, charged_cents:, now:)
       payer = purchase.payer
       purchase.update!(status: "paid", paid_at: now, charged_cents: charged_cents)
@@ -146,6 +149,11 @@ module Packages
       Notify.record(user: purchase.coach_profile.user, kind: "package_bought",
                     data: { payer_name: payer.name, hours: purchase.hours, sport_name: purchase.sport.name,
                             price_cents: purchase.price_cents, payout: purchase.payout })
+      if purchase.renewed_from
+        Notify.record(user: payer, kind: "package_renewed",
+                      data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours,
+                              sport_name: purchase.sport.name, price_cents: purchase.charged_cents })
+      end
       purchase
     end
 
@@ -181,7 +189,8 @@ module Packages
     def snapshot
       package = @link.package
       { package: package, package_link: @link, coach_profile: @link.coach_profile, sport: package.sport, payer: @user,
-        hours: package.hours, price_cents: package.price_cents, expiry_weeks: package.expiry_weeks, payout: package.payout }
+        hours: package.hours, price_cents: package.price_cents, expiry_weeks: package.expiry_weeks, payout: package.payout,
+        auto_renew: @auto_renew }
     end
 
     def finish_hold(purchase, hold)

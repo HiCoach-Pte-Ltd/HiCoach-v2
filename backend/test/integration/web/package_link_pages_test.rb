@@ -117,6 +117,67 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Renew automatically is checked; Lisa can uncheck it when she buys, and turn it off later on her home page" do
+    give_card(lisa)
+    with_payments do
+      at_sample_time do
+        sign_in
+        get path
+        assert_select "input[type=checkbox][name=auto_renew][checked]"
+        assert_includes response.body, "We tell you when you have 1 hour left."
+
+        post "#{path}/buy", params: { auto_renew: "0" }
+        assert_not purchases.sole.auto_renew
+
+        # A second package, bought with the box left checked.
+        @link = PackageLink.create!(coach_profile: coach, package: @link.package)
+        post "#{path}/buy", params: { auto_renew: "1" }
+        renewing = purchases.sole
+        assert renewing.auto_renew
+
+        get "/home"
+        assert_includes response.body, "Your 10 hours of tennis renews automatically."
+        post "/account/packages/#{renewing.id}/auto_renew_off"
+        assert_redirected_to "/home"
+        assert_not renewing.reload.auto_renew
+        follow_redirect!
+        assert_includes response.body, "Your 10 hours of tennis won&#39;t renew automatically."
+        assert_not_includes response.body, "renews automatically."
+      end
+    end
+  end
+
+  test "an unchecked box is kept when the bank asks Lisa to approve the payment" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in
+        post "#{path}/buy", params: { auto_renew: "0" }
+        get path
+        assert_select "#pay-start[data-auto-renew='0']"
+        post "#{path}/setup", params: { auto_renew: "0" }, as: :json
+        assert_not PackagePurchase.find_by!(intent_id: response.parsed_body["intent_id"]).auto_renew
+      end
+    end
+  end
+
+  test "only the student who bought a package can turn its renewal off" do
+    give_card(lisa)
+    with_payments do
+      at_sample_time do
+        sign_in
+        post "#{path}/buy"
+        purchase = purchases.sole
+        delete "/auth"
+        sign_in(sarah)
+        post "/account/packages/#{purchase.id}/auto_renew_off"
+        assert_response :not_found
+        assert purchase.reload.auto_renew
+      end
+    end
+  end
+
   test "a Paid upfront package puts the price less the fee in the coach's wallet when it is bought" do
     @package.update!(payout: "upfront")
     give_card(lisa)
