@@ -142,6 +142,10 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
    (the script shared with the student pages names them web-place-option). */
 .admin-stack-form { display: flex; flex-direction: column; gap: var(--space-5); align-items: flex-start; }
 .admin-stack-form .admin-inline-form { margin: 0; }
+/* A long list or a text box stays inside the card on a phone. */
+.admin-stack-form > .admin-field { max-width: 100%; }
+.admin-stack-form > .admin-field:has(textarea) { width: min(100%, 560px); }
+.admin-stack-form > .admin-field textarea { min-width: 0; }
 .admin-field input[type="date"], .admin-field input[type="time"] { min-width: 0; }
 .admin-field input[type="radio"] { min-width: 0; min-height: 0; margin: 0 var(--space-2) 0 0; accent-color: var(--emerald-700); }
 .admin-field select {
