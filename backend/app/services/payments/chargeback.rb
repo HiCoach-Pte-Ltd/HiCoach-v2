@@ -44,10 +44,10 @@ module Payments
       payment = CardPayment.find_by(intent_id: found.intent_id, status: "charged") if found.intent_id.present?
       return unless payment
 
-      coach = payment.lesson.coach_profile
+      coach = payment.occasion.coach_profile
       CoachLock.with(coach) do
         dispute = record(found, payment)
-        settle(dispute, payment.lesson, coach)
+        settle(dispute, payment, coach)
         dispute
       end
     end
@@ -69,17 +69,18 @@ module Payments
     end
 
     # Makes the wallet's entries for this dispute add up to what it takes now.
-    def settle(dispute, lesson, coach)
+    def settle(dispute, payment, coach)
       change = (dispute.money_taken? ? -dispute.amount_cents : 0) - dispute.coach_earnings.sum(:amount_cents)
       return if change.zero?
 
       taken = change.negative?
-      CoachEarning.create!(coach_profile: coach, lesson: lesson, card_dispute: dispute, earned_at: @now,
+      CoachEarning.create!(coach_profile: coach, lesson: payment.lesson, group_class_place: payment.group_class_place,
+                           card_dispute: dispute, earned_at: @now,
                            source: taken ? "chargeback" : "chargeback_returned", amount_cents: change)
       self.class.recover(coach, @now) if taken
-      Notify.record(user: coach.user, kind: taken ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: lesson,
-                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
-                            amount_cents: change.abs, student_name: lesson.learner.name })
+      Notify.record(user: coach.user, kind: taken ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: payment.lesson,
+                    data: { starts_at: payment.occasion.starts_at.in_time_zone.iso8601, ends_at: payment.occasion.ends_at.in_time_zone.iso8601,
+                            amount_cents: change.abs, student_name: payment.learner.name })
     end
   end
 end

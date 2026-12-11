@@ -26,6 +26,10 @@ development:
     class: CardHoldsJob
     queue: default
     schedule: "2-59/5 * * * *"
+  class_payments:
+    class: ClassPaymentsJob
+    queue: default
+    schedule: "*/5 * * * *"
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default
@@ -84,6 +88,10 @@ production:
     class: CardHoldsJob
     queue: default
     schedule: "2-59/5 * * * *"
+  class_payments:
+    class: ClassPaymentsJob
+    queue: default
+    schedule: "*/5 * * * *"
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default

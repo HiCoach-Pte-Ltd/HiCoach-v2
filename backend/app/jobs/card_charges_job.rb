@@ -60,7 +60,7 @@ class CardChargesJob < ApplicationJob
 
   def charge_cancellations_without_a_hold(now)
     Lesson.where(status: "cancelled").joins(:lost_hold).where.missing(:unpaid_charge).includes(:cancellation)
-          .where.not(id: CardPayment.where(status: %w[held charged]).select(:lesson_id)).find_each do |lesson|
+          .where.not(id: CardPayment.where(status: %w[held charged]).for_lessons.select(:lesson_id)).find_each do |lesson|
       next unless lesson.cancellation&.charged?
 
       owe(lesson, Payments::Charge.new(lesson, now: now).call, now)

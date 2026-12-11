@@ -1,6 +1,5 @@
 module GroupClasses
-  # A student joins a group class on its page (spec, "Group classes", answers of 8 Dec 2026). Until
-  # payments are built (slice 4) nothing is paid.
+  # A student joins a group class on its page (spec, "Group classes", answers of 8 Dec 2026).
   #
   # - Anyone with the link can join while there is space. The account joins for itself, for one or
   #   more children (a parent takes a place for each child who joins), or both; each learner has one
@@ -15,10 +14,28 @@ module GroupClasses
   #   come, and each learner becomes a member with a place in every week's class made so far and
   #   still to start (ExtendWeekly gives members their places in the weeks made later). Its time is
   #   held already, so it never closes as taken.
+  #
+  # While payments are on (spec, "Paying per class, the hold"), joining needs a saved card, and an
+  # account that owes for something it had can't join. For a class within 6 days each learner's place
+  # is "paying" until the card is held for it (Payments::ClassHold), outside the coach's lock because
+  # Airwallex can take seconds; they all join together once every one is held, and nobody does when
+  # one is declined. When the bank wants to approve a payment the account does that on its own page
+  # (Payments::ClassApproval), which then finishes the joining (finish). A place doesn't count until
+  # it is joined, so the class can fill up meanwhile: the money is then let go. A later class, and a
+  # weekly class's later weeks, are held by ClassPaymentsJob.
   class Join
     NAME_MAX = LessonLinks::Confirm::NAME_MAX
 
-    Result = Data.define(:status, :learners)
+    Result = Data.define(:status, :learners, :place) do
+      def initialize(status:, learners: [], place: nil) = super
+    end
+
+    # Joins everyone this account is paying for in the class, once every one of them is held. Nil
+    # while one isn't. Refused as joining is (class_closed, class_full); the money is let go.
+    def self.finish(group_class, user, now:) = new(group_class, user, now: now).finish
+
+    # Gives up what this account started and didn't finish: no place, and the holds are let go.
+    def self.let_go(group_class, user, now:) = new(group_class, user, now: now).let_go
 
     # child_birth_years: the birth year typed beside each name, in the same order.
     def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [])
@@ -34,28 +51,109 @@ module GroupClasses
       @series = group_class.group_class_series
     end
 
-    # Result status :joined (learners: those who took a place now) or :taken. Raises Requests::Refused
-    # (class_closed, account_stopped, class_who, class_name, class_full, child_birth_year).
+    # Result status :joined (learners: those who took a place now), :taken, or :needs_approval
+    # (place: the one whose payment the bank wants to approve). Raises Requests::Refused
+    # (class_closed, account_stopped, payment_owed, card_needed, class_who, class_name, class_full,
+    # child_birth_year, card_declined, card_hold_unavailable).
     def call
-      CoachLock.with(@coach) do
-        @class.reload
-        refuse("class_closed") unless Page.open?(@class, @now)
-        refuse("account_stopped") if BookingStop.stopped?(@user)
-        refuse("class_who") unless @myself || @child_names.any?
-        refuse("class_name") if @child_names.any? { _1.length > NAME_MAX }
-        in_class = @class.places.confirmed.pluck(:learner_id)
-        next taken if in_class.empty? && !@series && !free?
+      result = CoachLock.with(@coach) { start }
+      result.status == :paying ? pay : result
+    end
 
-        fresh = wanted_learners.reject { in_class.include?(_1.id) }
-        refuse("class_full") if fresh.size > @class.capacity - in_class.size
-        fresh.each { take_place(_1) }
-        hold_time if in_class.empty? && !@series
-        tell_coach(fresh, in_class.size + fresh.size) if fresh.any?
-        Result.new(status: :joined, learners: fresh)
+    def finish
+      result = CoachLock.with(@coach) do
+        @class.reload
+        places = paying.includes(:learner).order(:created_at, :id).to_a
+        next Result.new(status: :joined) if places.empty?
+        next unless places.all?(&:held?)
+        refuse("class_closed") unless Page.open?(@class, @now)
+
+        joined = @class.joined
+        next taken if joined.zero? && !@series && !free?
+        refuse("class_full") if places.size > @class.capacity - joined
+
+        join(places.map(&:learner), joined)
+      end
+      let_go if result&.status == :taken
+      result
+    rescue Requests::Refused
+      let_go
+      raise
+    end
+
+    def let_go
+      ids = paying.ids
+      # In one statement, so a place that has just been joined is never taken back.
+      GroupClassPlace.paying.where(id: ids).update_all(status: "cancelled", updated_at: @now)
+      CardPayment.open.joins(:group_class_place).where(group_class_places: { id: ids, status: "cancelled" }).find_each do |payment|
+        Payments::ReleaseHold.new(payment, now: @now).call
+      rescue Payments::Unavailable
+        # ClassPaymentsJob lets it go.
+        nil
       end
     end
 
     private
+
+    # Inside the coach's lock: joins at once, or marks the places as being paid for.
+    def start
+      @class.reload
+      check
+      in_class = @class.places.confirmed.pluck(:learner_id)
+      return taken if in_class.empty? && !@series && !free?
+
+      fresh = wanted_learners.reject { in_class.include?(_1.id) }
+      refuse("class_full") if fresh.size > @class.capacity - in_class.size
+      return join(fresh, in_class.size) unless fresh.any? && Payments::ClassHold.due?(@class, @now)
+
+      # Someone in an earlier try that wasn't finished, and not in this one.
+      paying.where.not(learner: fresh).update_all(status: "cancelled", updated_at: @now)
+      fresh.each { @class.places.find_or_initialize_by(learner: _1).update!(payer: @user, status: "paying", updated_at: @now) }
+      Result.new(status: :paying)
+    end
+
+    def check
+      refuse("class_closed") unless Page.open?(@class, @now)
+      refuse("account_stopped") if BookingStop.stopped?(@user)
+      refuse("payment_owed", "class_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
+      refuse("card_needed", "class_card_needed") if Payments.on? && !@user.usable_card(@now.in_time_zone.to_date)
+      refuse("class_who") unless @myself || @child_names.any?
+      refuse("class_name") if @child_names.any? { _1.length > NAME_MAX }
+    end
+
+    # The places this account is paying for in this class.
+    def paying = @class.places.paying.where(payer: @user)
+
+    # Holds the card for each place, then joins.
+    def pay
+      waiting = nil
+      paying.order(:created_at, :id).each do |place|
+        payment = Payments::ClassHold.new(place, now: @now).call
+        # No payment: the login isn't a customer at Airwallex yet, which adding a card makes it.
+        refuse("card_needed", "class_card_needed") if payment.nil?
+        next if payment.held?
+
+        refuse("card_declined", "class_card_declined") unless payment.status == "needs_action"
+        waiting ||= place
+      end
+      return Result.new(status: :needs_approval, place: waiting) if waiting
+
+      finish || refuse("card_hold_unavailable")
+    rescue Payments::Unavailable
+      let_go
+      refuse("card_hold_unavailable")
+    rescue Requests::Refused
+      let_go
+      raise
+    end
+
+    # Inside the coach's lock: these learners take their places, beside the ones already in it.
+    def join(learners, others)
+      learners.each { take_place(_1) }
+      hold_time if others.zero? && !@series
+      tell_coach(learners, others + learners.size) if learners.any?
+      Result.new(status: :joined, learners: learners)
+    end
 
     def free?
       Requests::TimeCheck.refuse_unless_free!(@coach, @class.starts_at, @class.ends_at, except_class: @class)
@@ -67,7 +165,7 @@ module GroupClasses
     def taken
       @class.update!(status: "taken")
       Notify.record(user: @coach.user, kind: "class_taken", data: class_data)
-      Result.new(status: :taken, learners: [])
+      Result.new(status: :taken)
     end
 
     # The account's own learner, then each child named.
@@ -106,8 +204,9 @@ module GroupClasses
       { group_class_id: @class.id, title: @class.shown_title, starts_at: @class.starts_at.in_time_zone.iso8601 }
     end
 
-    def refuse(code)
-      raise Requests::Refused.new(code, Copy.refusal(code))
+    # sentence: the Copy for it, when it isn't the code's own.
+    def refuse(code, sentence = code)
+      raise Requests::Refused.new(code, Copy.refusal(sentence))
     end
   end
 end
