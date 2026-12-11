@@ -912,6 +912,32 @@ void main() {
     expect(find.text('Great, see you at 11.'), findsOneWidget);
   });
 
+  // Issue 255: a person found by typing opened nothing when tapped.
+  testPhone('a person found by typing opens their chat when tapped', (t) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/people'): (_) => jsonReply(200, {
+          'people': [
+            {
+              'id': 'p-lisa',
+              'name': 'Lisa Moh',
+              'line': 'Parent of Chloe',
+              'conversation_id': _lisa,
+            },
+          ],
+        }),
+      },
+    );
+    await openMessages(t, app);
+    await t.tap(find.byKey(const ValueKey('messages-new')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'lisa');
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('person-p-lisa')));
+    await t.pumpAndSettle();
+    expect(find.text('Great, see you at 11.'), findsOneWidget);
+  });
+
   testPhone("Home's answer sets the tab's number, and so does coming back", (
     t,
   ) async {
