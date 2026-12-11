@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' show RouteInformation;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
@@ -64,4 +67,44 @@ void main() {
       expect(app.container.read(routerProvider).state.uri.path, Routes.home);
     },
   );
+
+  testWidgets('the code screen handed back by the browser without its '
+      'pending sign-in shows Sign in', (t) async {
+    final app = TestApp(reply: (o) => _meAs(o, ['coach']));
+    await app.pump(t);
+    unawaited(
+      app.container
+          .read(routerProvider)
+          .push(
+            Routes.signInCode,
+            extra: const EmailCodeNeeded(
+              provider: 'google',
+              confirmation: 'sealed-note',
+              rules: (
+                sentTo: 't•••@o•••.example',
+                codeDigits: 8,
+                codeLastsMinutes: 15,
+              ),
+            ),
+          ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Enter your code'), findsOneWidget);
+
+    await _handedBackByTheBrowser(t, app);
+    expect(t.takeException(), isNull);
+    expect(find.text('Enter your code'), findsNothing);
+    expect(find.text('Continue with Google'), findsOneWidget);
+  });
+}
+
+// The browser hands a pushed screen back without what travelled beside it
+// (going forward again after Back, or a window resize).
+Future<void> _handedBackByTheBrowser(WidgetTester t, TestApp app) async {
+  final router = app.container.read(routerProvider);
+  final now = router.routeInformationProvider.value;
+  await router.routeInformationProvider.didPushRouteInformation(
+    RouteInformation(uri: now.uri, state: now.state),
+  );
+  await t.pumpAndSettle();
 }

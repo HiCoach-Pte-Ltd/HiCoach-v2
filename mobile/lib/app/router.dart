@@ -363,12 +363,16 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.signInCode,
-        // Without the pending sign-in (e.g. a restored route) there is no
-        // code to type: show Sign in.
+        // Without the pending sign-in there is no code to type: show Sign
+        // in. The builder checks too: a browser hands this screen back
+        // without it (Forward after Back, a window resize) and skips the
+        // redirect.
         redirect: (_, state) =>
             state.extra is EmailCodeNeeded ? null : Routes.signIn,
-        builder: (_, state) =>
-            SignInCodeScreen(pending: state.extra! as EmailCodeNeeded),
+        builder: (_, state) => switch (state.extra) {
+          final EmailCodeNeeded pending => SignInCodeScreen(pending: pending),
+          _ => const SignInScreen(),
+        },
       ),
       GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
       GoRoute(
