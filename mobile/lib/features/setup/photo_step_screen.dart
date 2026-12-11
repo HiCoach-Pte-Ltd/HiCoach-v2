@@ -128,7 +128,6 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     final notifier = ref.read(mediaProvider.notifier);
     final both = media?.photoUrl != null && media?.videoUrl != null;
     return SetupStepScaffold(
-      stepNumber: 3,
       title: 'Photo and showcase video',
       line: 'What students see first when they choose a coach.',
       action: media == null || !both

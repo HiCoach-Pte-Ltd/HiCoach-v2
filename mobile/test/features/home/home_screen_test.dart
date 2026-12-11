@@ -1016,7 +1016,8 @@ void main() {
       await appWith(dayOne()).pump(t);
       await t.tap(find.text('Photo and showcase video'));
       await t.pumpAndSettle();
-      expect(find.text('Step 3 of 6'), findsOneWidget);
+      expect(find.text('Photo and showcase video'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
     });
 
     testPhone('with no weekly hours, Today asks for them', (t) async {
@@ -1025,7 +1026,8 @@ void main() {
       expect(find.text('Fill your week'), findsNothing);
       await t.tap(find.text('Set your hours'));
       await t.pumpAndSettle();
-      expect(find.text('Step 5 of 6'), findsOneWidget);
+      expect(find.text('Weekly hours'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
     });
   });
 
