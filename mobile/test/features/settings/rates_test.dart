@@ -5,7 +5,13 @@ import 'package:hi_coach/features/settings/price_models.dart';
 import 'package:hi_coach/features/settings/rates_screen.dart'
     show classRatesLine;
 import 'package:material_ui/material_ui.dart'
-    show DropdownButtonFormField, FilledButton, Size, TextField, ValueKey;
+    show
+        DropdownButtonFormField,
+        FilledButton,
+        Size,
+        TextButton,
+        TextField,
+        ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -14,6 +20,7 @@ import '../../support/parse_example.dart';
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
 
 const _tennis = '6f1d2c3a-0c55-4a8e-9d1e-2b7c5a9e1f01';
+const _pickleball = '9a7c4e21-3b6d-4f0a-8e5c-1d2b3c4d5e02';
 const _chloe = '4c2a8e60-1f3b-4d5c-9e7a-0b2c4d6e8f13';
 const _classRatesPath = '/api/v1/coach/sports/$_tennis/class_rates';
 const _rise = '8d3f1b72-5e6a-4c7b-9d8e-1f2a3b4c5d60';
@@ -64,7 +71,7 @@ TestApp ratesApp({
   },
 );
 
-/// Opens Settings' Rates over Home.
+/// Opens Settings' Sports and rates over Home.
 Future<void> openRates(WidgetTester t, TestApp app) async {
   await app.pump(t);
   app.container.read(routerProvider).push(Routes.settingsRates);
@@ -95,7 +102,7 @@ Future<void> askNinety(WidgetTester t, TestApp app) async {
   await t.pumpAndSettle();
 }
 
-/// The tennis class rates, from Settings' Rates.
+/// The tennis class rates, from Settings' Sports and rates.
 Future<void> openClassRates(WidgetTester t, TestApp app) async {
   await openRates(t, app);
   await t.tap(find.byKey(const ValueKey('class-rates-$_tennis')));
@@ -138,9 +145,14 @@ void main() {
     expect(rises.single.series, ['Ravi, Mondays at 7:00 pm']);
   });
 
-  testPhone('Rates shows each sport and the planned rises', (t) async {
+  testPhone('one page has each sport with its rates, adding a sport, and the '
+      'planned rises', (t) async {
     final app = ratesApp();
     await openRates(t, app);
+    expect(find.text('Sports and rates'), findsOneWidget);
+    expect(find.text('Tennis'), findsNWidgets(2)); // The sport, and its rise.
+    expect(find.text('Pickleball'), findsOneWidget);
+    expect(find.text('Add another sport'), findsOneWidget);
     expect(find.text('S\$80 an hour'), findsOneWidget);
     expect(find.text('Rate not set yet'), findsOneWidget);
     expect(
@@ -148,6 +160,66 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Ravi, Mondays at 7:00 pm'), findsOneWidget);
+  });
+
+  testPhone('a sport is added here, and one without a rate opens the Rate '
+      'step', (t) async {
+    final app = ratesApp(
+      replies: {
+        ('POST', '/api/v1/coach/sports'): (_) =>
+            jsonReply(201, readExample('coach_sports')),
+      },
+    );
+    await openRates(t, app);
+    await t.tap(find.text('Badminton'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Padel');
+    await t.tap(find.text('Add'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '/api/v1/coach/sports').map((r) => r.data), [
+      {'sport_id': '7e2f9a31-4c5d-4e6f-8a9b-0c1d2e3f4a30'},
+      {'name': 'Padel'},
+    ]);
+
+    await t.tap(find.byKey(const ValueKey('rate-$_pickleball')));
+    await t.pumpAndSettle();
+    expect(find.text('Your rate'), findsOneWidget);
+  });
+
+  testPhone('a sport is removed here once the coach says so; a refusal shows '
+      'under that sport', (t) async {
+    var refuse = true;
+    final app = ratesApp(
+      replies: {
+        ('DELETE', '/api/v1/coach/sports/$_tennis'): (_) {
+          if (refuse) return errorReply(409, 'sport_in_use');
+          final json = readExample('coach_sports')! as Map<String, dynamic>;
+          (json['sports'] as List).removeAt(0);
+          return jsonReply(200, json);
+        },
+      },
+    );
+    await openRates(t, app);
+    Future<void> stop() async {
+      await t.tap(find.byTooltip('Stop teaching Tennis'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Tennis'));
+      await t.pumpAndSettle();
+    }
+
+    await stop();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('sport-$_tennis')),
+        matching: find.text('test message for sport_in_use'),
+      ),
+      findsOneWidget,
+    );
+
+    refuse = false;
+    await stop();
+    expect(find.byKey(const ValueKey('sport-$_tennis')), findsNothing);
+    expect(find.byKey(const ValueKey('sport-$_pickleball')), findsOneWidget);
   });
 
   testPhone('the price sheet starts with the rate now, and refuses it', (
@@ -229,7 +301,7 @@ void main() {
         'starts_on': '2026-12-27',
       },
     );
-    // Back on Rates, with what changed.
+    // Back on Sports and rates, with what changed.
     expect(
       find.text('Tennis is now S\$90 an hour for new bookings.'),
       findsOneWidget,
@@ -283,7 +355,7 @@ void main() {
       app.requestsTo('DELETE', '/api/v1/coach/price_changes/$_rise'),
       hasLength(1),
     );
-    expect(find.text('No rises planned.'), findsOneWidget);
+    expect(find.text('Planned rises'), findsNothing);
   });
 
   group('group class rates', () {
@@ -354,8 +426,8 @@ void main() {
           {'students': 4, 'hourly_rate_cents': 5550},
         ],
       });
-      // Back on Rates.
-      expect(find.text('Planned rises'), findsOneWidget);
+      // Back on Sports and rates.
+      expect(find.text('Add another sport'), findsOneWidget);
     });
 
     testPhone('start with one empty box, from an older server too', (t) async {

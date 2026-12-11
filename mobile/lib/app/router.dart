@@ -90,7 +90,7 @@ abstract final class Routes {
   /// "Your profile and settings". Open it with `push` from Home's photo.
   static const settings = '/settings';
 
-  /// Settings' Rates, and the price sheet for one of the coach's sports.
+  /// Settings' Sports and rates, and the price sheet for one of the sports.
   /// Open them with `push`; the price sheet pops with what changed.
   static const settingsRates = '/settings/rates';
 
