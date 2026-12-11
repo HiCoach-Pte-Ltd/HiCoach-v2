@@ -78,6 +78,21 @@ void main() {
     expect(find.textContaining('Wed 16 Dec, 7:00 am'), findsWidgets);
   });
 
+  testPhone('a lesson link for a new student says "The student", not "New"', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      change: (j) => (j['lesson'] as Map<String, dynamic>)
+        ..['learner_name'] = 'New student'
+        ..['payer_name'] = null,
+    );
+    expect(find.text('The student books the court'), findsOneWidget);
+    expect(find.text('The student sees this'), findsOneWidget);
+    expect(find.text('Note for the student'), findsOneWidget);
+    expect(find.textContaining('New books'), findsNothing);
+  });
+
   testPhone("Chloe's lesson, as the Lesson-details board", (t) async {
     await pumpLesson(t);
     for (final s in [

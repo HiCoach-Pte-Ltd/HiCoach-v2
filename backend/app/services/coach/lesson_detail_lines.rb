@@ -129,7 +129,7 @@ module Coach
 
     # "Lisa picks one of the 3 times you offered." (the times themselves are in reschedule.times)
     def self.offered_line(request, payment)
-      "#{payment.payer_first_name} picks one of the #{request.times.size} times you offered."
+      Copy.sentences("#{payment.payer_first_name} picks one of the #{request.times.size} times you offered.")
     end
     private_class_method :offered_line
 
@@ -151,7 +151,7 @@ module Coach
         elsif payment.card_cents.positive? then "the card hold moves with it"
         end
       either = "If #{payer} declines or doesn't answer in time, the lesson goes ahead as booked."
-      [ stands, moves ? "#{either} If #{payer} accepts, #{moves}." : either ]
+      [ stands, moves ? "#{either} If #{payer} accepts, #{moves}." : either ].map { Copy.sentences(_1) }
     end
     private_class_method :waiting_lines
 

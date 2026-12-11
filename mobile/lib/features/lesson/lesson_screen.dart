@@ -180,7 +180,17 @@ class _Failed extends StatelessWidget {
   }
 }
 
-String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
+/// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
+/// not a name: it reads "the student" (issue #258), so a line that starts
+/// with it goes through [_sentence].
+String _firstName(String name) => name == 'New student'
+    ? 'the student'
+    : name.trim().split(RegExp(r'\s+')).first;
+
+/// [text] with a capital first letter: "the student books the court" reads
+/// "The student books the court".
+String _sentence(String text) =>
+    text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
 
 /// Who a link's message is for, by first name: the payer, or null for a new
 /// student (no payer yet).
@@ -831,7 +841,7 @@ class _Facts extends StatelessWidget {
 
   /// "James cancelled at 8:30 am today".
   String _cancelledLine(CancellationInfo c) {
-    if (c.noShow) return "$student reported that you didn't show up";
+    if (c.noShow) return _sentence("$student reported that you didn't show up");
     final at = SgFormat.toSingapore(c.cancelledAt);
     final today = SgFormat.toSingapore(now);
     final day = DateTime.utc(at.year, at.month, at.day);
@@ -846,7 +856,7 @@ class _Facts extends StatelessWidget {
       _ => 'on ${SgFormat.day(at)}',
     };
     final who = switch (c.cancelledBy) {
-      'student' => '$student cancelled',
+      'student' => _sentence('$student cancelled'),
       'coach' => 'You cancelled',
       _ => 'Cancelled',
     };
@@ -862,7 +872,7 @@ class _Facts extends StatelessWidget {
         ? 'Moved from ${_dayAndTime(details.originalStartsAt!)}'
         : null;
     final booker = switch (details.courtBooker) {
-      CourtBooker.student => '$student books the court',
+      CourtBooker.student => _sentence('$student books the court'),
       CourtBooker.coach => 'You book the court',
       null => null,
     };
@@ -1034,14 +1044,14 @@ class _Notes extends StatelessWidget {
               ? 'Note for $student'
               : 'Previous note for $student',
           who2: notes.forStudentFrom == null
-              ? '$student sees this'
+              ? _sentence('$student sees this')
               : '${notes.forStudentFrom} · $student sees this',
           text: notes.forStudent!,
         ),
       if (notes.fromStudent != null)
         _NoteRow(
           icon: Symbols.chat_bubble_rounded,
-          who: "$student's note",
+          who: _sentence("$student's note"),
           who2: 'From $student',
           text: notes.fromStudent!,
         ),
