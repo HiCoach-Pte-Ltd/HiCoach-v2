@@ -273,6 +273,30 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_raises(Payments::Unavailable) { @gateway.delete_recipient("../transfers") }
   end
 
+  test "a refund goes back to the payment it came from, made once for its request" do
+    @replies.push(signed_in, reply(201, id: "rfd_1", status: "RECEIVED", request_id: "req-1"))
+    refund = @gateway.create_refund("int_1", amount_cents: 3999, request_id: "req-1")
+    assert_equal [ "rfd_1", "sent", "RECEIVED", nil ], [ refund.id, refund.status, refund.state, refund.failure_reason ]
+    assert_equal "/api/v1/pa/refunds/create", @requests.last.path
+    assert_equal({ "request_id" => "req-1", "payment_intent_id" => "int_1", "amount" => 39.99 }, sent(1))
+
+    @replies.push(reply(400, code: "amount_above_limit"), reply(500, code: "internal_error"))
+    assert_raises(Payments::RefundRefused) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
+    assert_raises(Payments::Unavailable) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
+  end
+
+  test "a refund is read as sent, done or failed, and found by its request" do
+    @replies.push(signed_in, reply(200, id: "rfd_1", status: "ACCEPTED"), reply(200, id: "rfd_1", status: "SETTLED"),
+                  reply(200, id: "rfd_1", status: "FAILED", failure_details: { code: "provider_declined", message: "Too old" }),
+                  reply(200, items: [ { id: "rfd_9", status: "RECEIVED", request_id: "req-9" } ]), reply(200, items: []))
+    assert_equal %w[done done], Array.new(2) { @gateway.refund("rfd_1").status }
+    assert_equal [ "failed", "provider_declined: Too old" ], @gateway.refund("rfd_1").then { [ _1.status, _1.failure_reason ] }
+    assert_equal "rfd_9", @gateway.find_refund("int_1", "req-9").id
+    assert_equal "/api/v1/pa/refunds?payment_intent_id=int_1&page_size=100", @requests.last.path
+    assert_nil @gateway.find_refund("int_1", "req-10")
+    assert_raises(Payments::Unavailable) { @gateway.refund("../accounts") }
+  end
+
   test "a payout is a local transfer in Singapore dollars to a saved bank account, made once for its request" do
     @replies.push(signed_in, reply(201, id: "tfr-1", status: "SCHEDULED", request_id: "req-1"))
     transfer = @gateway.send_payout(recipient_id: "ben-1", amount_cents: 140_972, request_id: "req-1", reference: "HiCoach payout")

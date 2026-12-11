@@ -34,7 +34,7 @@ module Disagreements
     # Where it stands: "Lisa disagrees about this lesson. Send your side, then HiCoach decides. Your
     # pay for it waits until then."
     def line
-      return "HiCoach looked into it and the lesson stays as it is." if @disagreement.decided?
+      return decided_line if @disagreement.decided?
 
       [ standing, ("Your pay for it waits until then." if @side == "coach" && pay_waits?) ].compact.join(" ")
     end
@@ -71,6 +71,47 @@ module Disagreements
     def sent_line = "Sent. #{other_name} is told, and HiCoach looks into it."
 
     private
+
+    def decided_line
+      case @disagreement.outcome
+      when "refunded" then [ "HiCoach looked into it.", *(@side == "coach" ? given_back_for_coach : given_back_for_student) ].join(" ")
+      when "charged"
+        paid = " You're paid once #{payer_name}'s payment goes through." if @side == "coach"
+        "HiCoach looked into it and decided the lesson went ahead, so it is charged in full.#{paid}"
+      else "HiCoach looked into it and the lesson stays as it is."
+      end
+    end
+
+    # "S$80 goes back to your card. Your bank can take some days to show it."
+    def given_back_for_student
+      yours = @lesson.payer_id == @viewer.id
+      cents, credit, taken = @disagreement.values_at(:refunded_cents, :refunded_credit_minutes, :credit_taken_back_minutes)
+      [ ("#{Copy.money(cents)} goes back to #{yours ? 'your' : "#{payer_name}'s"} card. The bank can take some days to show it." if cents.positive?),
+        ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for this lesson any more." if let_go?),
+        ("#{Copy.credits(credit)} comes back to book with #{other_name} again." if credit.positive?),
+        ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
+    end
+
+    # "S$80 goes back to Lisa's card and comes off your wallet."
+    def given_back_for_coach
+      cents, credit, taken = @disagreement.values_at(:refunded_cents, :refunded_credit_minutes, :credit_taken_back_minutes)
+      [ ("#{Copy.money(cents)} goes back to #{payer_name}'s card and comes off your wallet." if cents.positive?),
+        (let_go_for_coach if let_go?),
+        ("#{payer_name} gets #{Copy.credits(credit)} back to book with you again. You keep what you were paid for it, " \
+         "so the new lesson pays nothing more." if credit.positive?),
+        ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
+    end
+
+    # An unpaid lesson HiCoach let go.
+    def let_go? = @lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY
+
+    def let_go_for_coach
+      off = -CoachEarning.where(lesson_id: @lesson.id, source: "refund").sum(:amount_cents)
+      owed = "#{payer_name} no longer owes #{Copy.money(@lesson.unpaid_charge.amount_cents)} for this lesson, so it pays you nothing."
+      off.positive? ? "#{owed} The #{Copy.money(off)} HiCoach paid you comes off your wallet." : owed
+    end
+
+    def payer_name = Copy.first_name(@lesson.payer.name)
 
     def message(person, text, side)
       Message.new(label: "#{person.id == @viewer.id ? 'You' : Copy.first_name(person.name)} wrote", text: text,

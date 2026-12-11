@@ -112,6 +112,9 @@ class Lesson < ApplicationRecord
 
   def several_times? = booking_times.size > 1
 
+  # HiCoach decided a disagreement about it for the student: what went back is what it decided.
+  def refunded_by_hicoach? = disagreement&.refunded? || false
+
   # The usual start of the skipped week this lesson makes up, or nil.
   def make_up? = make_up_series_id.present?
 

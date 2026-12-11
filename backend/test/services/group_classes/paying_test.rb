@@ -259,13 +259,13 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
-  test "leaving before it starts, and the coach cancelling, let the holds go and charge nobody" do
+  test "leaving while it is free, and the coach cancelling, let the holds go and charge nobody" do
     left = make_class
     cancelled = make_class(starts_at: "2026-12-16T11:00:00+08:00")
     give_card(users(:marcus))
     with_payments do |fake|
       [ left, cancelled ].each { join(_1, :marcus) }
-      GroupClasses::Leave.new(left, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: t("2026-12-16 07:00")).call
+      GroupClasses::Leave.new(left, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: t("2026-12-15 07:00")).call
       GroupClasses::Cancel.new(coach, cancelled, scope: "this_class", reason: "other", now: t("2026-12-15 07:00")).call
       run_job(t("2026-12-16 07:05"))
       assert_empty fake.held

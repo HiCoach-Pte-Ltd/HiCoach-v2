@@ -44,16 +44,49 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     sign_in_approver
     disagreement
     assert_includes page, "Leave it as it is"
-    post decide_admin_disagreement_path(disagreement), params: { decision: " " }
+    post decide_admin_disagreement_path(disagreement), params: { decision: "Because." }
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "Pick a decision."
+    post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: " " }
     follow_redirect!
     assert_includes CGI.unescapeHTML(response.body), "Type why, in up to 1,000 characters."
 
-    post decide_admin_disagreement_path(disagreement), params: { decision: "The chat shows the lesson ran to 12." }
+    post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "The chat shows the lesson ran to 12." }
     follow_redirect!
     text = CGI.unescapeHTML(response.body)
     [ "Decided: the lesson stays as it is. Both sides are told.", "No open disagreements.", "The chat shows the lesson ran to 12." ]
       .each { assert_includes text, _1 }
     assert_equal "unchanged", disagreement.reload.outcome
+  end
+
+  test "money goes back to Lisa's card, and a refund that fails can be sent again" do
+    give_card(users(:lisa))
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments do |fake|
+      travel_to(t("2026-12-12 08:45")) { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      travel_to(t("2026-12-12 12:01")) { CardChargesJob.perform_now }
+      disagreement
+      travel_to t("2026-12-12 13:00")
+      sign_in_approver
+      assert_includes page, "Give back 30 min: S$40 to Lisa's card"
+      post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "Both photos show 11:30." }
+      follow_redirect!
+      text = CGI.unescapeHTML(response.body)
+      [ "Decided: it goes back to the student. Both sides are told.", "Gave back 30 min: S$40 to the card (not with Airwallex yet)" ]
+        .each { assert_includes text, _1 }
+
+      fake.refuse_refund = true
+      CardRefundsJob.perform_now
+      text = page
+      [ "Disagreements (1)", "Refunds that didn't go through", "S$40 to Lisa Moh's card", "Send it again" ].each { assert_includes text, _1 }
+      fake.refuse_refund = false
+      post refund_again_admin_disagreement_path(disagreement)
+      follow_redirect!
+      assert_includes CGI.unescapeHTML(response.body), "S$40 is being sent back to the card again."
+      CardRefundsJob.perform_now
+      assert_equal 4000, fake.refunds.values.sole[:amount_cents]
+      assert_not_includes page, "Refunds that didn't go through"
+    end
   end
 
   test "staff open the photos and PDFs each side sent" do
@@ -76,7 +109,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
 
   test "other staff can't decide" do
     sign_in_staff
-    post decide_admin_disagreement_path(disagreement), params: { decision: "No." }
+    post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "No." }
     follow_redirect!
     assert_includes CGI.unescapeHTML(response.body), "Only staff named to approve payouts can decide"
     assert_not disagreement.reload.decided?

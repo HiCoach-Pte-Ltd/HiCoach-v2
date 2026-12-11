@@ -47,8 +47,10 @@ class Cancellation < ApplicationRecord
     inside_window && %w[student student_holiday].include?(reason)
   end
 
-  # The credit the rules give back before any waiver (Waivable).
+  # The credit the rules give back before any waiver (Waivable); none once HiCoach decided what goes back.
   def rules_credit_back_minutes
+    return 0 if lesson.refunded_by_hicoach?
+
     Cancellations::Rules.credit_back_minutes(reason: reason, lesson_minutes: lesson.duration_minutes,
                                              free: Cancellations::Rules.free?(lesson))
   end

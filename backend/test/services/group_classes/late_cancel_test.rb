@@ -211,7 +211,7 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
       group_class = make_class
       %i[marcus priya].each { join(group_class, _1) }
       %i[marcus priya].each { leave(group_class, _1, at: t("2026-12-15 12:00")) }
-      GroupClasses::MinimumCheck.new(now: t("2026-12-15 20:00")).call
+      GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:00"))
       assert_equal "open", group_class.reload.status
       assert_empty asked(group_class, at: t("2026-12-15 20:00")), "there are no others"
       run_job(t("2026-12-16 09:00"))

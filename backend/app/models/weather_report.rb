@@ -26,9 +26,9 @@ class WeatherReport < ApplicationRecord
   after_save { Credits::Settle.new(lesson, now: Time.current).call }
 
   # The credit the rules give back before any waiver (Waivable): the time not played. A free lesson
-  # gives nothing back (spec, 7 Dec 2026).
+  # gives nothing back (spec, 7 Dec 2026), nor does one HiCoach decided what goes back for.
   def rules_credit_back_minutes
-    Cancellations::Rules.free?(lesson) ? 0 : unplayed_minutes
+    Cancellations::Rules.free?(lesson) || lesson.refunded_by_hicoach? ? 0 : unplayed_minutes
   end
 
   # Nothing to waive on a free lesson.

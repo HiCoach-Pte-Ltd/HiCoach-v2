@@ -118,6 +118,23 @@ module Payments
       nil
     end
 
+    # Sends money back to the card it was taken from: all of the payment or part of it.
+    def create_refund(intent_id, amount_cents:, request_id:)
+      refund_from(post("/api/v1/pa/refunds/create", request_id: request_id, payment_intent_id: intent_id, amount: amount_cents / 100.0))
+    rescue Unavailable => e
+      raise unless e.status == 400
+
+      raise RefundRefused, e.message
+    end
+
+    def refund(id) = refund_from(get("/api/v1/pa/refunds/#{path_part(id)}"))
+
+    def find_refund(intent_id, request_id)
+      found = get("/api/v1/pa/refunds?payment_intent_id=#{path_part(intent_id)}&page_size=100")
+      item = Array(found.is_a?(Hash) ? found["items"] : nil).find { _1["request_id"] == request_id }
+      item && refund_from(item)
+    end
+
     def dispute(id)
       answer = get("/api/v1/pa/payment_disputes/#{path_part(id)}")
       reason = answer["reason"].is_a?(Hash) ? answer["reason"] : {}
@@ -189,6 +206,12 @@ module Payments
       reason = answer["failure_reason"]
       reason = reason.values.join(": ") if reason.is_a?(Hash)
       Transfer.of(id: answer.fetch("id"), state: answer["status"], failure_reason: reason.to_s.first(200).presence)
+    end
+
+    def refund_from(answer)
+      details = answer["failure_details"]
+      reason = details.values_at("code", "message").compact.join(": ") if details.is_a?(Hash)
+      Refund.of(id: answer.fetch("id"), state: answer["status"], failure_reason: reason.to_s.first(200).presence)
     end
 
     # Where a card was issued, as Airwallex's two-letter code; nil when it gives none.
