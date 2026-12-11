@@ -53,19 +53,16 @@ module Cancellations
       end
     end
 
-    # A weather cancellation spends what was reserved, so the coach is paid, then gives the lesson's
-    # length back as new credit. With credit in it, the line says the credit pays (it is only reserved
-    # until then) and, when the same hours come back, that the payer's credit doesn't change
-    # (Joshua, 11 Dec 2026: "is used" read as if the credit had already gone).
+    # A weather cancellation spends what was reserved, so the coach is paid, and gives the lesson's
+    # length back as new credit. The line says only what reaches the payer (Joshua, 11 Dec 2026):
+    # "Lisa gets 1 h of credit back for this weather cancellation.", with any card charge first.
     def weather_line
-      back = Copy.credits(@decision.credit_back_minutes)
-      return "#{charge_clause} and gets #{back} to book with you again." if @payment.credit_minutes.zero?
-
-      credits = "#{@payer}'s #{Copy.credits(@payment.credit_minutes)}"
+      credit = Copy.credits(@decision.credit_back_minutes)
       card = @payment.no_trip_card_cents
-      paid = card.zero? ? "#{credits} pays for the lesson" : "#{credits} and #{Copy.money(card)} from the card pay for the lesson"
-      same = (", so #{@payer}'s credit doesn't change" if card.zero? && @decision.credit_back_minutes == @payment.credit_minutes)
-      "#{paid}, so you're paid for it. #{@payer} gets #{back} back to book with you again#{same}."
+      if card.zero? then "#{@payer} gets #{credit} back for this weather cancellation."
+      elsif @payment.credit_minutes.zero? then "#{@payer} is charged #{Copy.money(card)} and gets #{credit} for this weather cancellation."
+      else "#{@payer}'s card is charged #{Copy.money(card)}, and #{@payer} gets #{credit} for this weather cancellation."
+      end
     end
 
     # Whether a waiver could still give something back (Waivers.max_minutes, as Waivable uses).
@@ -85,12 +82,9 @@ module Cancellations
       parts.join(" ")
     end
 
+    # Weather gives no penalty point and says nothing about it (Joshua, 11 Dec 2026).
     def penalty_line
-      if @decision.penalty_reason
-        "You get 1 penalty point, because the lesson is less than 24 hours away."
-      elsif @decision.reason == "weather" && @decision.within_24_hours
-        "No penalty point: weather cancellations don't count."
-      end
+      "You get 1 penalty point, because the lesson is less than 24 hours away." if @decision.penalty_reason
     end
   end
 end

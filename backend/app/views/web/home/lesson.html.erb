@@ -120,7 +120,7 @@
   <% if @page.move_path || @page.cancel_path || @page.weather_path || @page.no_show_path || @page.disagree_path %>
     <p class="web-lesson-changes">
       <% if @page.weather_path %>
-        <a class="web-change-link" href="<%= @page.weather_path %>">Report weather</a>
+        <a class="web-change-link" href="<%= @page.weather_path %>">Weather cancellation</a>
       <% end %>
       <% if @page.no_show_path %>
         <a class="web-change-link" href="<%= @page.no_show_path %>">My coach didn't show up</a>

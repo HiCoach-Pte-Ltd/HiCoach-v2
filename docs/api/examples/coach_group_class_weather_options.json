@@ -6,7 +6,7 @@
       "label": "8:00 am",
       "played_minutes": 0,
       "unplayed_minutes": 60,
-      "button": "Report weather at 8:00 am",
+      "button": "Weather stopped play at 8:00 am",
       "lines": ["Nothing was played, so nobody is charged.", "You earn nothing for this class."]
     },
     {
@@ -14,7 +14,7 @@
       "label": "8:05 am",
       "played_minutes": 15,
       "unplayed_minutes": 45,
-      "button": "Report weather at 8:05 am",
+      "button": "Weather stopped play at 8:05 am",
       "lines": [
         "15 min counts as played. Each student pays S$12.50 instead of S$50.",
         "You earn S$33.15 instead of S$141.60.",
@@ -26,7 +26,7 @@
       "label": "8:10 am",
       "played_minutes": 15,
       "unplayed_minutes": 45,
-      "button": "Report weather at 8:10 am",
+      "button": "Weather stopped play at 8:10 am",
       "lines": [
         "15 min counts as played. Each student pays S$12.50 instead of S$50.",
         "You earn S$33.15 instead of S$141.60.",
@@ -38,7 +38,7 @@
       "label": "8:15 am",
       "played_minutes": 15,
       "unplayed_minutes": 45,
-      "button": "Report weather at 8:15 am",
+      "button": "Weather stopped play at 8:15 am",
       "lines": [
         "15 min counts as played. Each student pays S$12.50 instead of S$50.",
         "You earn S$33.15 instead of S$141.60.",
@@ -50,7 +50,7 @@
       "label": "8:20 am",
       "played_minutes": 30,
       "unplayed_minutes": 30,
-      "button": "Report weather at 8:20 am",
+      "button": "Weather stopped play at 8:20 am",
       "lines": [
         "30 min counts as played. Each student pays S$25 instead of S$50.",
         "You earn S$69.30 instead of S$141.60.",

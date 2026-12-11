@@ -94,7 +94,7 @@ module Api
           render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
         end
 
-        # GET /api/v1/coach/group_classes/:id/weather_options: the "Report weather" sheet.
+        # GET /api/v1/coach/group_classes/:id/weather_options: the "When did weather stop play?" sheet.
         def weather_options
           render json: ::GroupClasses::WeatherStop.new(group_class, now: Time.current).options
         end

@@ -37,8 +37,7 @@ module Cancellations
     end
 
     test "Weather, Priya on Sun 13 Dec 8:00 am" do
-      assert_equal [ "Priya is charged S$80 and gets 1 h of credit to book with you again.",
-                     "No penalty point: weather cancellations don't count.",
+      assert_equal [ "Priya is charged S$80 and gets 1 h of credit for this weather cancellation.",
                      "The lesson leaves your Google Calendar and Priya's." ], outcome_lines(:priya_next_sunday, "coach_weather")
     end
 
@@ -69,7 +68,7 @@ module Cancellations
     end
 
     test "weather more than 24 hours away has no penalty line" do
-      assert_equal [ "Sarah is charged S$80 and gets 1 h of credit to book with you again.",
+      assert_equal [ "Sarah is charged S$80 and gets 1 h of credit for this weather cancellation.",
                      "The lesson leaves your Google Calendar and Sarah's." ], outcome_lines(:sarah_chen_dec_17, "coach_weather")
     end
 
@@ -83,9 +82,8 @@ module Cancellations
       create_confirmed(learner: :priya, starts_at: t("2026-12-13 12:00"), ends_at: t("2026-12-13 13:30"), reserved_credit_minutes: 60)
     end
 
-    test "weather on a lesson paid with credits: the credit pays the coach and the same credit comes back" do
-      assert_equal "Lisa's 1 h of credit pays for the lesson, so you're paid for it. " \
-                   "Lisa gets 1 h of credit back to book with you again, so Lisa's credit doesn't change.",
+    test "weather on a lesson paid with credits: the credit comes back" do
+      assert_equal "Lisa gets 1 h of credit back for this weather cancellation.",
                    outcome_lines(:chloe_dec_19, "coach_weather").first
     end
 
@@ -97,8 +95,7 @@ module Cancellations
     end
 
     test "weather on a lesson paid part with credit, part by card" do
-      assert_equal "Priya's 1 h of credit and S$40 from the card pay for the lesson, so you're paid for it. " \
-                   "Priya gets 1 h 30 min of credit back to book with you again.",
+      assert_equal "Priya's card is charged S$40, and Priya gets 1 h 30 min of credit for this weather cancellation.",
                    lines_for(part_credit_lesson, "coach_weather").first
     end
 
@@ -118,7 +115,7 @@ module Cancellations
 
     test "a free lesson, weather: not charged and no credit comes back" do
       assert_equal [ "Priya isn't charged." ], lines_for(free_lesson, "coach_weather")
-      assert_equal [ "Priya isn't charged.", "No penalty point: weather cancellations don't count." ],
+      assert_equal [ "Priya isn't charged." ],
                    lines_for(free_lesson(starts_at: t("2026-12-12 18:00")), "coach_weather")
     end
 
@@ -140,9 +137,8 @@ module Cancellations
       create_confirmed(learner: :marcus, starts_at: t("2026-12-13 12:00"), ends_at: t("2026-12-13 13:30"), reserved_credit_minutes: 90)
     end
 
-    test "more than an hour of credit keeps a singular verb: weather" do
-      assert_equal "Marcus's 1 h 30 min of credit pays for the lesson, so you're paid for it. " \
-                   "Marcus gets 1 h 30 min of credit back to book with you again, so Marcus's credit doesn't change.",
+    test "more than an hour of credit comes back whole: weather" do
+      assert_equal "Marcus gets 1 h 30 min of credit back for this weather cancellation.",
                    lines_for(ninety_minutes_of_credits, "coach_weather").first
     end
 

@@ -337,7 +337,7 @@ class _Body extends StatelessWidget {
             if (details.canReportWeather)
               OutlinedButton(
                 onPressed: sending ? null : onReportWeather,
-                child: const Text('Report weather'),
+                child: const Text('Weather cancellation'),
               ),
             if (details.lateCancels.isNotEmpty)
               LinkSection(

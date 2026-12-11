@@ -33,7 +33,7 @@ module Student
       end
     end
 
-    def button = before_start? ? "Ask to cancel" : "Report weather"
+    def button = before_start? ? "Ask to cancel" : "Weather stopped play"
     def keep_label = "Back to the lesson"
 
     # After the report is made.

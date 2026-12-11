@@ -19,10 +19,10 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "before 1.5 hours ahead there is no Report weather" do
+  test "before 1.5 hours ahead there is no Weather cancellation" do
     as_lisa("2026-12-12 09:29") do
       get lesson_path
-      assert_not_includes response.body, "Report weather"
+      assert_not_includes response.body, "Weather cancellation"
       get "#{lesson_path}/weather"
       assert_redirected_to lesson_path
     end
@@ -31,7 +31,7 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
   test "before the start, Lisa asks Daniel to cancel for the weather" do
     as_lisa("2026-12-12 10:00") do
       get lesson_path
-      assert_includes response.body, %(href="#{lesson_path}/weather">Report weather)
+      assert_includes response.body, %(href="#{lesson_path}/weather">Weather cancellation)
       get "#{lesson_path}/weather"
       assert_response :ok
       assert_includes response.body, "Ask Daniel to cancel for the weather?"
@@ -47,7 +47,7 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Daniel has your weather report. You&#39;ll be told when Daniel answers."
       assert_includes response.body, "You asked Daniel to cancel for the weather. Daniel can agree or say no until 1:00 pm. " \
                                      "If Daniel doesn&#39;t answer by then, the report is accepted."
-      assert_not_includes response.body, "Report weather"
+      assert_not_includes response.body, "Weather cancellation"
     end
     assert_equal "waiting", lesson.student_weather_report.status
   end
