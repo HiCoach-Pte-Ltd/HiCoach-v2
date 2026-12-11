@@ -24,9 +24,51 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Free to cancel until 24 hours before the lesson. After that you pay for the lesson in full."
     assert_includes response.body, "Rescheduling is always free, if Daniel accepts the new time."
     assert_includes response.body, "Sun 13 Dec"
-    assert_includes response.body, %(<span class="web-slot web-slot-shown">9:00 am</span>)
+    assert_includes response.body, %(<span class="web-start web-start-shown">9:00 am</span>)
+    assert_includes response.body, %(<s>8:00 am</s>)
     assert_includes response.body, "Sign in to book"
     assert_not_includes response.body, %(name="times[]")
+  end
+
+  # Spec, "The length of a booked lesson" and "Simpler booking screens", 11 Dec 2026.
+  test "the length comes first, opens on 1 h, and shows the price of a lesson that long" do
+    at_sample_time { get PAGE }
+    assert_includes response.body, %(<p class="web-label" id="book-length">Length</p>)
+    assert_includes response.body, %(<a class="web-length" href="/daniel-reyes?length=60#book" aria-current="true">1 h</a>)
+    assert_includes response.body, %(<p class="web-book-price">1 h, S$80</p>)
+    %w[30\ min 1\ h\ 30\ min 2\ h].each { assert_includes response.body, ">#{_1}</a>" }
+
+    at_sample_time { get "#{PAGE}?length=90" }
+    assert_includes response.body, %(href="/daniel-reyes?length=90#book" aria-current="true">1 h 30 min</a>)
+    assert_includes response.body, %(<p class="web-book-price">1 h 30 min, S$120</p>)
+    # Sun 13 Dec: Alex has 10:00 am, so 1 h 30 min from 9:00 is crossed out, and says when Daniel isn't free.
+    assert_includes response.body, %(data-taken="Daniel isn&#39;t free 9:00 to 10:30 am.")
+    assert_includes response.body, %(aria-label="9:00 am, not free")
+
+    at_sample_time { get "#{PAGE}?length=45" }
+    assert_includes response.body, %(<p class="web-book-price">1 h, S$80</p>), "a length that isn't offered opens on 1 h"
+  end
+
+  test "with no free start for the length, the page says so and offers another length" do
+    CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2026, 12, 12), ends_on: Date.new(2027, 1, 9), set_at: t("2026-12-12 08:00"))
+    at_sample_time { get "#{PAGE}?length=120" }
+    assert_includes response.body, "Daniel has no free 2 h times before Sun 10 Jan. Pick another length, or message Daniel to find a time."
+    assert_includes response.body, ">30 min</a>"
+    assert_not_includes response.body, "data-book-days"
+  end
+
+  test "the days of the next 4 weeks, those with no free start not to be picked; starts under Morning, Afternoon and Evening" do
+    at_sample_time { get PAGE }
+    body = response.body
+    assert_includes body, %(data-open="day-2026-12-12")
+    assert_includes body, %(aria-label="Fri 18 Dec, no times" disabled)
+    assert_includes body, %(aria-label="Fri 25 Dec, no times" disabled), "Daniel's holiday"
+    assert_includes body, %(data-day="day-2027-01-09")
+    assert_not_includes body, %(data-day="day-2027-01-10")
+    assert_includes body, %(<p class="web-book-part">Morning</p>)
+    assert_includes body, %(<p class="web-book-part">Evening</p>)
+    # Saturday's 4:00 pm is before 5 pm.
+    assert_operator body.index(%(<p class="web-book-part">Afternoon</p>)), :<, body.index("4:00 pm")
   end
 
   test "the classes anyone can join are above the free times, three of them and the rest behind a line" do
@@ -50,8 +92,10 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     assert_response :ok
-    assert_includes response.body, "Pick one or more times. Times next to each other make one longer lesson."
+    assert_includes response.body, %(<input type="hidden" name="length" value="60">)
     assert_includes response.body, %(type="checkbox" name="times[]" value="2026-12-13T09:00:00+08:00")
+    assert_includes response.body, %(data-span="Sun 13 Dec, 9:00 to 10:00 am")
+    assert_includes response.body, %(value="2026-12-16T07:30:00+08:00"), "on the half hour too"
     assert_includes response.body, %(value="2026-12-16T07:00:00+08:00")
     # Priya's lesson, Daniel's holiday, a time already past, and past the 4 weeks.
     assert_not_includes response.body, %(value="2026-12-13T08:00:00+08:00")
@@ -185,32 +229,47 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "several times make several requests, and two in a row one longer lesson" do
+  test "several starts make several lessons of the length picked, even one that starts as another ends" do
     at_sample_time do
       sign_in_as_lisa
-      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T07:00:00+08:00", "2026-12-16T08:00:00+08:00" ],
-                                     learner_id: "" }
+      post "#{PAGE}/book", params: { length: "90", times: [ "2026-12-16T07:00:00+08:00", "2026-12-16T08:30:00+08:00" ], learner_id: "" }
       assert_redirected_to "/home"
       lessons = Lesson.where(payer: lisa, status: "waiting_for_coach").order(:starts_at)
-      assert_equal [ 60, 120 ], lessons.map(&:duration_minutes)
+      assert_equal [ [ t("2026-12-16 07:00"), 90, 12_000 ], [ t("2026-12-16 08:30"), 90, 12_000 ] ],
+                   lessons.map { [ _1.starts_at, _1.duration_minutes, _1.price_cents ] }
       assert_equal [ "Lisa Moh" ], lessons.map { _1.learner.name }.uniq
       follow_redirect!
       assert_includes response.body, "Daniel has your 2 requests. You&#39;ll be told when Daniel answers."
     end
   end
 
-  test "a coach with travel time: the times next to a lesson are shorter, say so, and book their minutes" do
+  test "starts that overlap, or a length that isn't offered, go back to the page at the length picked" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { length: "120", times: [ "2026-12-16T07:00:00+08:00", "2026-12-16T08:00:00+08:00" ] }
+      assert_redirected_to "#{PAGE}?length=120"
+      follow_redirect!
+      assert_includes response.body, "Two of the times you picked overlap. Pick times that don&#39;t."
+      post "#{PAGE}/book", params: { length: "45", times: [ "2026-12-16T07:00:00+08:00" ] }
+      assert_redirected_to PAGE
+      follow_redirect!
+      assert_includes response.body, "Pick how long the lesson is: 30 min, 1 h, 1 h 30 min or 2 h."
+    end
+    assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach")
+  end
+
+  # Sun 13 Dec: Priya 8:00 to 9:00 am, Alex 10:00 to 11:00 am; Daniel travels 15 minutes.
+  test "a coach with travel time: beside a lesson the first start after the gap, and the lesson keeps its length" do
     coach.update!(travel_minutes: 15)
     at_sample_time do
       get PAGE
-      assert_includes response.body, %(9:15 am <span class="web-slot-length">30 min</span>)
-      assert_includes response.body, "Times marked in minutes are shorter, because Daniel travels between lessons. You pay only for the minutes."
+      assert_not_includes response.body, ">9:15 am<", "1 h from 9:15 runs into the gap before Alex's lesson"
+      assert_includes response.body, %(data-taken="Daniel isn&#39;t free 9:00 to 10:00 am.")
 
       sign_in_as_lisa
-      get PAGE
-      value = "2026-12-13T09:15:00+08:00/2026-12-13T09:45:00+08:00"
-      assert_includes response.body, %(name="times[]" value="#{value}")
-      post "#{PAGE}/book", params: { times: [ value ], learner_id: learners(:chloe).id }
+      get "#{PAGE}?length=30"
+      assert_includes response.body, %(name="times[]" value="2026-12-13T09:15:00+08:00")
+      post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:15:00+08:00" ], learner_id: learners(:chloe).id }
       lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
       assert_redirected_to "/home/lessons/#{lesson.id}"
       assert_equal [ t("2026-12-13 09:15"), t("2026-12-13 09:45"), 4000 ], [ lesson.starts_at, lesson.ends_at, lesson.price_cents ]
@@ -220,13 +279,13 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   test "repeat every week asks for a weekly lesson, listed on Your lessons" do
     at_sample_time do
       sign_in_as_lisa
-      post "#{PAGE}/book", params: { times: [ "2026-12-16T07:00:00+08:00" ], repeat: "1", learner_id: learners(:chloe).id }
+      post "#{PAGE}/book", params: { length: "90", times: [ "2026-12-16T07:30:00+08:00" ], repeat: "1", learner_id: learners(:chloe).id }
       assert_redirected_to "/home"
       series = RecurringSeries.find_by!(payer: lisa, status: "waiting_for_coach")
-      assert_equal [ 3, 420, 60, learners(:chloe) ], [ series.weekday, series.start_minute, series.duration_minutes, series.learner ]
+      assert_equal [ 3, 450, 90, learners(:chloe) ], [ series.weekday, series.start_minute, series.duration_minutes, series.learner ]
       follow_redirect!
       assert_includes response.body, "Daniel has your weekly request. You&#39;ll be told when Daniel answers."
-      assert_includes response.body, "Wednesdays at 7:00 am, from Wed 16 Dec"
+      assert_includes response.body, "Wednesdays at 7:30 am, from Wed 16 Dec"
       assert_includes response.body, "Tennis lesson with Daniel, for Chloe"
     end
   end

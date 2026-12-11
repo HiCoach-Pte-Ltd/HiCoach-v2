@@ -58,6 +58,15 @@ module Reschedules
       assert ask(t("2026-12-13 09:00")).persisted?
     end
 
+    # Spec, "The length of a booked lesson, 11 Dec 2026": the lesson keeps its own length.
+    test "a student can move a lesson to a start on the half hour; the coach's own picker keeps the hour" do
+      assert_equal "slot_not_offered", refusal(t("2026-12-16 07:15")).code
+      r = ask(t("2026-12-16 07:30"))
+      assert_equal [ t("2026-12-16 07:30"), t("2026-12-16 08:30") ], [ r.new_starts_at, r.new_ends_at ]
+      assert_not Coach::RescheduleOptions.offered?(coach, lesson, t("2026-12-16 07:30"), now: now)
+      assert Coach::RescheduleOptions.offered?(coach, lesson, t("2026-12-16 07:00"), now: now)
+    end
+
     test "refused while a request waits, for a lesson that isn't booked or has started, and for a long note" do
       assert_equal "reason_needed", refusal(t("2026-12-13 09:00"), note: "a" * 301).code
       ask(t("2026-12-13 09:00"))

@@ -1,9 +1,9 @@
 module Requests
   # A student, or a parent, asks for lessons from the coach's booking page (spec, "Booking a
-  # lesson" and "Student side, 8 Dec 2026": booking from the coach's booking page). They pick one
-  # or more of the coach's free 1-hour times (shorter next to a lesson, when the coach has travel
-  # time: Book.open_hours); times next to each other make one longer lesson. Each
-  # lesson asked for waits for the coach (waiting_for_coach, created_via student_booking), who
+  # lesson", "Student side, 8 Dec 2026" and "The length of a booked lesson, 11 Dec 2026"). They pick
+  # the length (LENGTHS; 1 h when none is sent) and then one or more starts the page offers
+  # (Book.starts): each becomes its own lesson of that length, even when one starts as another ends,
+  # and two never overlap. Each lesson asked for waits for the coach (waiting_for_coach, created_via student_booking), who
   # accepts or declines each on its own (AcceptBooking, DeclineBooking). With "Repeat every week"
   # each becomes a weekly series request instead (AcceptSeries), which has no lesson until the
   # coach accepts. A request doesn't hold its time: others can ask for it until the coach accepts
@@ -39,14 +39,17 @@ module Requests
   # Refused (Requests::Refused): book_class_size (a size the coach has no rate for in the sport),
   # book_class_place, book_own_page, book_closed (the coach has no rate or no weekly
   # hours yet), book_sport, text_too_long, book_court, book_who, payment_owed, card_needed,
-  # book_times (none, too many, or one that can't be read), book_too_long (more than 3 hours in a
-  # row), slot_not_offered (a time that isn't free, is past the 4 weeks, or is sooner than the
-  # coach's minimum notice), book_asked_already (a request of theirs already waits for that time),
+  # book_times (none, more than 12, or one that can't be read), book_length (not one of LENGTHS),
+  # book_overlap (two starts picked whose lessons overlap), slot_not_offered (a start the page
+  # doesn't offer now: taken, too close to a lesson for the travel time, past the 4 weeks, or sooner
+  # than the coach's minimum notice), book_asked_already (a request of theirs already waits for that time),
   # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
   # place_pick, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed.
   class Book
     HORIZON_DAYS = 28
-    MAX_HOURS = 3
+    # The lengths a student picks from, in minutes (Joshua, 11 Dec 2026); the page opens on 1 h.
+    LENGTHS = [ 30, 60, 90, 120 ].freeze
+    DEFAULT_LENGTH = 60
     MAX_TIMES = 12
     PLACE_MAX = LessonLinks::Form::PLACE_MAX
     NOTE_MAX = 300
@@ -76,13 +79,17 @@ module Requests
     # The class sizes a student can ask for in one of the coach's sports: those with a usual rate.
     def self.class_sizes(coach_sport) = (GroupClasses::UsualRates.for(coach_sport)&.sizes || []) - [ 1 ]
 
-    # The times a student can ask for on the date, as [starts_at, ends_at]: the coach's free hours,
-    # shortened by the coach's travel time, not sooner than the minimum notice. The page shows these
-    # and a request is checked against them. diary: a Coach::FreeSlots::Diary covering the date.
-    def self.open_hours(coach_profile, date, now:, diary:)
-      Coach::FreeSlots.new(coach_profile, date: date, length_minutes: 60, now: now, diary: diary, travel_minutes: coach_profile.travel_minutes)
-                      .hours_to_book.select { |starts_at, _| starts_at >= earliest(coach_profile, now) }
+    # The starts the page shows on the date for a lesson of that length, as [starts_at, ends_at,
+    # free] (Coach::FreeSlots#starts_to_book, with the coach's travel time), not sooner than the
+    # minimum notice. Only a free one can be asked for. diary: a Coach::FreeSlots::Diary covering the date.
+    def self.starts(coach_profile, date, length:, now:, diary:)
+      Coach::FreeSlots.new(coach_profile, date: date, length_minutes: length, now: now, diary: diary, travel_minutes: coach_profile.travel_minutes)
+                      .starts_to_book.select { |starts_at, _, _| starts_at >= earliest(coach_profile, now) }
     end
+
+    # What one lesson of that length costs in the sport, in cents: the hourly rate for its minutes
+    # (S$120 for 1 h 30 min at S$80 an hour).
+    def self.price_cents(coach_sport, length) = Lesson.price_cents_for(coach_sport.hourly_rate_cents, length)
 
     # What the form sends as learner_id for a child named on the form (child_name, child_birth_year).
     NEW_CHILD = "new".freeze
@@ -90,18 +97,19 @@ module Requests
     # The login's children, by name (Children.of).
     def self.children_of(user) = Children.of(user)
 
-    # times: the times picked: a Time for an hour from it, [starts_at, ends_at] for a shorter one, nil
-    # for any that couldn't be read. learner_id: one of the login's children, blank for the person themself, or NEW_CHILD with the child's name and
+    # times: the starts picked, as Times (nil for any that couldn't be read). length: the minutes,
+    # one of LENGTHS as a number or a string; blank for 1 h. learner_id: one of the login's children, blank for the person themself, or NEW_CHILD with the child's name and
     # birth year (Children.find_or_add: child_name, child_birth_year). place_ticket: the suggestion
     # picked for the place, with place_charge_cents, the distance charge the page showed for it;
     # location_detail: the optional "Court or meeting point" line. class_size: the most students, to start
     # a group class; blank for a lesson.
-    def initialize(user, coach_profile, times:, now:, sport_id: nil, repeat: false, learner_id: nil,
+    def initialize(user, coach_profile, times:, now:, length: nil, sport_id: nil, repeat: false, learner_id: nil,
                    child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, note: nil,
                    place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil)
       @user = user
       @coach = coach_profile
       @times = Array(times)
+      @length = length.to_s.presence || DEFAULT_LENGTH.to_s
       @now = now
       @sport_id = sport_id
       @repeat = ActiveModel::Type::Boolean.new.cast(repeat) || false
@@ -186,30 +194,26 @@ module Requests
         **(@pick&.quote || Surcharges.none(:no_place)).columns }
     end
 
-    # [[starts_at, ends_at]] for each lesson asked for: the times, with those next to each other on
-    # the same day joined into one, earliest first. Every one must be free as a whole, and still as
-    # long as the page showed it.
+    # [[starts_at, ends_at]] for each lesson asked for, earliest first: a lesson of the length from
+    # each start picked. The same start twice is one lesson; two that overlap are refused, and every
+    # one must be a free start the page offers now.
     def runs!
+      length = LENGTHS.find { _1.to_s == @length } || refuse("book_length")
       refuse("book_times") if @times.empty? || @times.size > MAX_TIMES || @times.any?(&:nil?)
 
-      times = @times.map { |from, to| [ from.in_time_zone, (to || from + 1.hour).in_time_zone ] }.uniq.sort
-      runs = times.slice_when { |(from, to), (next_from, _)| next_from != to || next_from.to_date != from.to_date }.map { [ _1.first.first, _1.last.last ] }
-      refuse("book_too_long") if runs.any? { |from, to| to - from > MAX_HOURS.hours }
-      refuse("slot_not_offered") unless times.all? { |from, to| offered?(from, to) } && runs.all? { |from, to| free?(from, to) }
+      runs = @times.map(&:in_time_zone).uniq.sort.map { [ _1, _1 + length.minutes ] }
+      refuse("book_overlap") if runs.each_cons(2).any? { |(_, ends_at), (next_at, _)| next_at < ends_at }
+      refuse("slot_not_offered") unless runs.all? { |starts_at, _| offered?(starts_at, length) }
       runs
     end
 
-    # Whether the page offers exactly this time now.
-    def offered?(starts_at, ends_at)
+    # Whether the page offers this start, free, for a lesson of that length now.
+    def offered?(starts_at, length)
       date = starts_at.to_date
       return false unless (@now.in_time_zone.to_date..self.class.last_date(@now)).cover?(date)
 
-      @open_hours ||= Hash.new { |hours, on| hours[on] = self.class.open_hours(@coach, on, now: @now, diary: diary) }
-      @open_hours[date].include?([ starts_at, ends_at ])
-    end
-
-    def free?(starts_at, ends_at)
-      Coach::FreeSlots.new(@coach, date: starts_at.to_date, length_minutes: 60, now: @now, diary: diary).free?(starts_at, ends_at)
+      @starts ||= Hash.new { |all, on| all[on] = self.class.starts(@coach, on, length: length, now: @now, diary: diary) }
+      @starts[date].any? { |at, _, free| free && at == starts_at }
     end
 
     def diary

@@ -71,7 +71,7 @@ module Student
     def days
       @days ||= dates.filter_map do |date|
         slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: @series.duration_minutes, now: @now, diary: diary,
-                                             travel_minutes: @coach.travel_minutes).call[:slots]
+                                             travel_minutes: @coach.travel_minutes, step_minutes: Coach::FreeSlots::STUDENT_STEP).call[:slots]
         times = slots.select { _1[:state] == "free" }.map { Time.iso8601(_1[:starts_at]).in_time_zone }.select { _1 >= earliest }
         next if times.empty?
 

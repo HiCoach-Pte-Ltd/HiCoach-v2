@@ -45,9 +45,9 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
   test "students can't book the coach's travel time around it, in a week that is made or not" do
     make_weekly
     [ Date.new(2026, 12, 23), Date.new(2027, 3, 10) ].each do |wednesday|
-      hours = Coach::FreeSlots.new(coach, date: wednesday, length_minutes: 60, now: now, travel_minutes: 15).hours_to_book
-      assert_equal [ t("#{wednesday} 07:00"), t("#{wednesday} 07:45") ], hours.first
-      assert_equal t("#{wednesday} 17:00"), hours.second.first, "nothing before 10:00 am is left after the class"
+      free = ->(length) { Coach::FreeSlots.new(coach, date: wednesday, length_minutes: length, now: now, travel_minutes: 15).starts_to_book.select(&:last).map(&:first) }
+      assert_equal [ t("#{wednesday} 07:00"), t("#{wednesday} 17:00") ], free.call(30).first(2), "30 min from 7:00 leaves 15 minutes before 8:00"
+      assert_equal t("#{wednesday} 17:00"), free.call(60).first, "1 h fits nowhere in the morning, and nothing after the class before 10:00 am"
     end
   end
 

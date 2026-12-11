@@ -162,3 +162,10 @@ goes back to Joshua, with the website's page as the way out.
   button for each free time, and the family's own request with "Take back request"; the cancel sheet (what
   it costs first) and the move screen, each with the weekly lesson's choices. Home and Lessons are read
   again after each change. Next: A5, the card, after the Codemagic test build.
+- 12 Dec 2026: A6's first half, on the server and hicoach.app: booking by length (`Requests::Book` with
+  `length`, `Requests::Book.starts`, `Coach::FreeSlots#starts_to_book`), starts on the hour and the half
+  hour, the first start after the travel gap, each start its own lesson, and the booking page's simpler
+  layout (Length, the days, Morning, Afternoon and Evening, taken starts crossed out). Moving a lesson and
+  another time for a skipped week start on the half hour too, on the website and in
+  `GET /api/v1/student/lessons/:id/move`. Not yet: the custom time, the booking page's details step, a
+  booking API for the app, and the app's booking screens.

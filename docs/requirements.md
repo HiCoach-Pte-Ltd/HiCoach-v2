@@ -253,12 +253,12 @@ Example with 15 minutes of travel time:
 
 Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 
-How it works in v2 (built 11 Dec 2026; Joshua approved the shortest time and the pro rata price, the rest is Recommended). When booking by length is built, shortened times and their lower price go away: a lesson keeps the length the student picked (Decided, Joshua, 11 Dec 2026; see "The length of a booked lesson, 11 Dec 2026"). The gap itself stays.
+How it works in v2 (built 11 Dec 2026; Joshua approved the shortest time and the pro rata price, the rest is Recommended). Since booking by length was built (12 Dec 2026, on the server and hicoach.app), shortened times and their lower price are gone: a lesson keeps the length the student picked (Decided, Joshua, 11 Dec 2026; see "The length of a booked lesson, 11 Dec 2026"). The gap itself stays. The three lines marked "Replaced" below are how it worked until then.
 
 - The gap is kept both before and after every booked lesson, group class and weekly time, as in the example. A busy time in the coach's Google Calendar has no gap around it.
-- The booking page marks a shortened time with its length ("2:15 pm, 45 min") and says why once: "Times marked in minutes are shorter, because Daniel travels between lessons. You pay only for the minutes."
-- The shortest time offered is 30 minutes. Less than that between two gaps isn't offered.
-- If a shown time has become shorter by the time the student asks for it, nothing is booked and the student is asked to pick another.
+- Replaced 12 Dec 2026: the booking page marked a shortened time with its length ("2:15 pm, 45 min") and said why once: "Times marked in minutes are shorter, because Daniel travels between lessons. You pay only for the minutes."
+- Replaced 12 Dec 2026: the shortest time offered was 30 minutes. Less than that between two gaps wasn't offered.
+- Replaced 12 Dec 2026: if a shown time had become shorter by the time the student asked for it, nothing was booked and the student was asked to pick another. Now a start that is no longer free is refused the same way ("That time isn't free any more. Pick another time.").
 - A student who moves a lesson, or picks another time for a skipped week, keeps the lesson's length and sees only times that leave the gap. The lesson being moved leaves no gap of its own.
 - The coach's own choices (moving a lesson, lesson links, accepting a request) ignore the gap: a coach may put lessons back to back.
 
@@ -1529,8 +1529,8 @@ Booking from the coach's booking page (piece 3; Joshua's answers of 9 Dec 2026):
 
 Details of the booking page (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
-- The page lists the coach's free 1-hour times day by day, starting on the hour inside the coach's weekly hours, leaving out times sooner than the coach's minimum notice. It also shows the coach's sport and hourly rate, and the cancellation rule in the wording of the plan review, with "After that you pay for the lesson in full" in place of an amount, because a 2-hour lesson costs twice the hourly rate.
-- Times next to each other make one longer lesson, up to 3 hours (the longest a lesson link allows). One request can ask for up to 12 times. This line and the 1-hour times above are how hicoach.app works until "The length of a booked lesson, 11 Dec 2026" is built.
+- The page lists the coach's free times day by day (since 12 Dec 2026, starts for the length picked, on the hour and the half hour: see "The length of a booked lesson, 11 Dec 2026"), inside the coach's weekly hours, leaving out times sooner than the coach's minimum notice. It also shows the coach's sport and hourly rate, and the cancellation rule in the wording of the plan review, with "After that you pay for the lesson in full" in place of an amount, because a 2-hour lesson costs twice the hourly rate.
+- Replaced 12 Dec 2026 by "The length of a booked lesson, 11 Dec 2026": times next to each other made one longer lesson, up to 3 hours, and the times were 1 hour on the hour. One request can still ask for up to 12 lessons.
 - A coach with more than one sport: the student picks the sport, and the lesson takes that sport's rate. A coach with no rate or no weekly hours yet isn't taking bookings on the page; it says so and offers "Message Daniel".
 - The form also has: "Repeat every week"; who the lesson is for, when the login already pays for a child's lessons (adding a child comes with piece 4); who books the court (the student, the coach, or not sure yet); and a note for the coach of up to 300 characters.
 - Under the form: "Your lesson is booked once Daniel accepts. If someone else is booked for a time first, we'll tell you and you can pick another time."
@@ -1724,7 +1724,7 @@ Details (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
 ### The length of a booked lesson, 11 Dec 2026
 
-Joshua asked how a student books 1.5 or 2 hours. Until now 2 hours meant picking two times next to each other, and 1.5 hours couldn't be booked by a student at all, though a coach could make such a lesson and send its link. Not built yet: it changes hicoach.app's booking page and the phone app together.
+Joshua asked how a student books 1.5 or 2 hours. Until now 2 hours meant picking two times next to each other, and 1.5 hours couldn't be booked by a student at all, though a coach could make such a lesson and send its link. Built on the server and hicoach.app's booking page 12 Dec 2026 (the phone app's booking screens and the custom time come next, with piece A6 of the student app plan); moving a lesson and another time for a skipped week got half-hour starts the same day, on the website and in the API the app's move screen uses.
 
 - Length first (Decided, Joshua, 11 Dec 2026): the student picks how long the lesson is, 30 min, 1 h, 1 h 30 min or 2 h, and then a start time. Joshua chose these four the same day, because "sometimes a user might only want to do a 30 min lesson"; the first drawing had 1 h to 3 h. A coach can still make a lesson of up to 3 hours with a lesson link. This replaces "picking two slots next to each other makes one 2-hour lesson".
 - Half-hour starts (Decided, Joshua, 11 Dec 2026, who asked for lessons that start at 10:30): start times are on the hour and the half hour. A start is offered only when the whole lesson fits in the coach's free time. Example: if Daniel is free from 10:30 am to 12:00 pm, a lesson of 1 h 30 min can start at 10:30 am, and one of 2 h can't.
@@ -1743,6 +1743,15 @@ Travel time (Decided, Joshua, 11 Dec 2026: "Yes, keep the length"):
 - A lesson always keeps the length the student picked. A time beside another lesson is no longer shortened and sold for less, so this replaces "2:15 pm, 45 min" and the pro rata price in "Smart scheduling with travel time".
 - The first start after the travel gap is offered as well as the hours and half hours. Example: Daniel's lesson ends at 2:00 pm and the travel time is 15 minutes. Someone who picks 1 h is offered 2:15 to 3:15 pm, if Daniel is free.
 - A start whose whole lesson, with the travel time after it, doesn't fit before the next lesson can't be picked. If Daniel is free only from 2:15 to 2:45 pm, 1 h can't be booked there, and 30 min can.
+
+How it was built where the points above are silent (Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
+
+- A start sooner than the coach's minimum notice isn't shown at all; only a start the coach can't have (a lesson, a class, a weekly time, a holiday, Google Calendar busy time, or too close to a lesson for the travel time) is shown crossed out, all with the same sentence.
+- The first start after the travel gap is added only when the coach has travel time. With none, the starts stay on the hour and the half hour.
+- The price of one lesson of the length shows under "Length" ("1 h 30 min, S$120"; one line for each sport when the coach teaches several). No total is shown for several lessons.
+- A request sent with no length is for 1 h, as the page opens on 1 h. The same start sent twice is one lesson.
+- A group class asked for on the booking page takes the length picked too.
+- Moving a weekly lesson ("Until a date" and "This and all later lessons") also gets half-hour starts. The coach's own pickers stay on the hour.
 
 ### A custom time, 11 Dec 2026
 
@@ -1773,6 +1782,15 @@ Details (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 - Tapping a crossed-out time says "Daniel isn't free 6:00 to 7:00 pm.", as on the custom time, never why or who.
 - What the rows open is what the first drawing had: "Place" searches for a court, condo or address, or is left to agree with the coach; "Court booking" asks who books the court (not sure yet, the student, the coach); "Note" is a message for the coach of up to 300 characters.
 - The part about the card shows only when the price is held at booking: a lesson in the next 6 days that credit doesn't cover. Otherwise the line is only "Free to cancel until 24 hours before."
+
+On hicoach.app (built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
+
+- The page is one page, as before: "Length" as four buttons, then the days, then the day's starts, then the form. Changing the length opens the page again at that length, which clears the starts picked.
+- The days are the next 4 weeks, seven to a row starting today; a day with no free start can't be tapped. The page opens on the first day with a free start. Without JavaScript every day with a free start is listed.
+- The starts are under "Morning" (before 12 pm), "Afternoon" (12 to 5 pm) and "Evening" (from 5 pm), the parts "Lost to weather, by time of day" uses. The drawing has only Morning and Evening because Daniel's sample hours have no afternoon.
+- The starts picked are listed under the starts ("Wed 16 Dec, 7:30 to 8:30 pm").
+- The cancellation rule moved from above the times to just above "Ask Daniel". The sentence about picking several times is gone.
+- Not built yet on hicoach.app: the details step's three rows ("Place", "Court booking", "Note") and its one money line. The form keeps its fields and its sentences about the hold.
 
 ### Simpler student screens, 11 Dec 2026
 

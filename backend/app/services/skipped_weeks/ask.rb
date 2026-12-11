@@ -85,7 +85,7 @@ module SkippedWeeks
 
       @diary ||= Coach::FreeSlots::Diary.new(@coach, from: @now.in_time_zone.to_date, to: self.class.last_date(@now))
       slots = Coach::FreeSlots.new(@coach, date: starts_at.to_date, length_minutes: @series.duration_minutes, now: @now, diary: @diary,
-                                          travel_minutes: @coach.travel_minutes)
+                                          travel_minutes: @coach.travel_minutes, step_minutes: Coach::FreeSlots::STUDENT_STEP)
                               .call[:slots]
       slots.any? { _1[:state] == "free" && Time.iso8601(_1[:starts_at]) == starts_at }
     end
