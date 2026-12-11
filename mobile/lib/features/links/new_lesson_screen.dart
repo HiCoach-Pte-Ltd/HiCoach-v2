@@ -21,6 +21,8 @@ import '../packages/send_package_form.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
+import '../setup/setup_controller.dart';
+import '../setup/setup_models.dart' show CoachSport, CoachSports;
 import 'group_class_form.dart';
 import 'link_form_widgets.dart';
 import 'link_models.dart';
@@ -42,6 +44,7 @@ const _weekdays = [
 /// this link only (spec, 8 Dec 2026). "Group class" at the top swaps the form
 /// for [GroupClassForm]: one link that many students join. "Package" swaps
 /// it for [SendPackageForm]: one of the coach's packages, sent as a link.
+/// A coach of several sports picks the sport at the top of the form.
 ///
 /// Opened from a chat ([chatId]) it sends the lesson into that chat as a card
 /// for the person in it (docs/requirements.md, "Chat, 8 Dec 2026"): the
@@ -79,10 +82,17 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   final _private = TextEditingController();
   final _rate = TextEditingController();
 
+  /// The coach's sports; empty until they are read.
+  List<CoachSport> _sports = const [];
+
+  /// The sport picked, for a coach of several. Null with one sport: the API
+  /// then needs no telling.
+  String? _sportId;
+
   Timer? _searchTimer;
   Timer? _rateTimer;
 
-  /// The coach's rate for the sport, from the first check.
+  /// The coach's rate for the sport, from its first check.
   int? _usualRate;
   bool _rateEdited = false;
   String? _rateError;
@@ -144,6 +154,46 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }, fireImmediately: true);
     }
     _place.addListener(_placeChanged);
+    ref.listenManual(
+      sportsProvider,
+      (_, next) => _sportsRead(next),
+      fireImmediately: true,
+    );
+  }
+
+  /// The first check waits for the sports, since it needs to say which. When
+  /// they can't be read it goes without, which is all a coach of one needs.
+  void _sportsRead(AsyncValue<CoachSports> read) {
+    if (!read.hasValue && !read.hasError) return;
+    final sports = read.value?.sports ?? const [];
+    final had = _sportId;
+    setState(() {
+      _sports = sports;
+      if (sports.length < 2) {
+        _sportId = null;
+      } else if (!sports.any((s) => s.sportId == had)) {
+        _sportId = sports
+            .firstWhere(
+              (s) => s.hourlyRateCents != null,
+              orElse: () => sports.first,
+            )
+            .sportId;
+      }
+    });
+    if (_check == null || _sportId != had) _runCheck();
+  }
+
+  /// The next check brings the sport's own rate. A rate typed for this link
+  /// stays.
+  void _pickSport(String sportId) {
+    if (sportId == _sportId) return;
+    if (_customRate == null) {
+      _rateEdited = false;
+      _rateError = null;
+      _rate.clear();
+    }
+    _usualRate = null;
+    _sportId = sportId;
     _runCheck();
   }
 
@@ -287,6 +337,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               'starts_at': sgStartsAt(_date, _start),
               'duration_minutes': '$_length',
               'repeats': '$_repeats',
+              'sport_id': ?_sportId,
               if (_customRate != null) 'hourly_rate_cents': '$_customRate',
               'place_chosen_by': _studentChoosesPlace ? 'student' : 'coach',
               'place_id': ?place,
@@ -359,6 +410,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       'student': chosen == null
           ? {'new': true, 'for_child': _forChild}
           : {'learner_id': chosen.learnerId, 'payer_id': chosen.payerId},
+      'sport_id': ?_sportId,
       'starts_at': sgStartsAt(_date, _start),
       'duration_minutes': _length,
       'repeats': _repeats,
@@ -488,6 +540,16 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     );
   }
 
+  /// Which sport it is for, on both forms. Nothing for a coach of one.
+  Widget? get _sportChoice => _sportId == null
+      ? null
+      : LinkDropdown<String>(
+          label: 'Sport',
+          value: _sportId!,
+          items: {for (final s in _sports) s.sportId: s.name},
+          onChanged: _pickSport,
+        );
+
   Widget _lessonForm(BuildContext context) {
     final c = context.colors;
     final check = _check?.value;
@@ -505,6 +567,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             style: HiCoachText.title1.copyWith(color: c.ink),
           ),
         ),
+        ?_sportChoice,
         LinkSection(title: 'Student', children: [_studentPicker(context)]),
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
@@ -748,6 +811,12 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   List<Widget> _titleAndNotes(BuildContext context) {
     final c = context.colors;
+    final sport =
+        _sports
+            .where((s) => _sportId == null || s.sportId == _sportId)
+            .firstOrNull
+            ?.name ??
+        'Tennis';
     return [
       HcTextField(
         label: 'Title',
@@ -756,7 +825,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         textCapitalization: TextCapitalization.sentences,
       ),
       Text(
-        'Shows in both calendars. Leave it empty for "Tennis lesson".',
+        'Shows in both calendars. Leave it empty for "$sport lesson".',
         style: HiCoachText.caption.copyWith(color: c.grey),
       ),
       HcTextField(
