@@ -331,6 +331,7 @@ Rails.application.routes.draw do
     post "auth/code", to: "sign_in_codes#create"
     get "auth/confirm", to: "sign_in_codes#edit", as: :sign_in_code_page
     post "auth/confirm", to: "sign_in_codes#finish"
+    delete "auth/confirm", to: "sign_in_codes#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page

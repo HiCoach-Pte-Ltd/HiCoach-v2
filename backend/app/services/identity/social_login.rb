@@ -14,8 +14,10 @@ module Identity
   # which account a login that v2 has verified may belong to.
   module SocialLogin
     GMAIL_DOMAINS = %w[gmail.com googlemail.com].freeze
+    # The last sentence is the way on for someone new whose Google or Apple account v1 held for others.
     NO_ONE_ACCOUNT = "HiCoach can't match this sign-in to one account. Sign in with your email and password. " \
-                     "\"Forgot password?\" sets a new one.".freeze
+                     "\"Forgot password?\" sets a new one. New to HiCoach? Start with a different Google or " \
+                     "Apple account.".freeze
 
     # The email belongs to an account that has a password, and Google does not vouch for the inbox.
     class PasswordNeeded < StandardError
@@ -89,6 +91,10 @@ module Identity
       raise SignInAnotherWay, NO_ONE_ACCOUNT unless kept.one? && kept.first[uid_column].nil?
 
       raise SignInCode::Needed, SignInCode.seal(provider, uid, kept.first)
+    rescue ActiveRecord::RecordNotUnique
+      # Two sign-ins took the same uid or email in the same moment and the database let one through.
+      # This one is refused as a sign-in that didn't work; tried again, it gets the settled answer.
+      raise InvalidToken, "the id or the email was taken in the same moment"
     end
     private_class_method :resolve
   end

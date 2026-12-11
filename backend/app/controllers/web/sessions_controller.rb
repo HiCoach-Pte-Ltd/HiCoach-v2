@@ -4,6 +4,8 @@ module Web
   # Google or Apple token here and reloads; the email form posts and comes back.
   class SessionsController < BaseController
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create google apple]
+    # A sign-in that was waiting for an emailed code (SignInCodesController) ends when another starts.
+    before_action -> { session.delete(:sign_in_confirmation) }, only: %i[create google apple]
 
     # POST /auth/password {email, password, return_to}
     def create

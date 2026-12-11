@@ -13,7 +13,8 @@ module Identity
     LASTS = 30.minutes
     APPLE_RELAY = "@privaterelay.appleid.com".freeze
     WRONG_CODE = "That code is not right or has run out. Ask for a new one.".freeze
-    START_AGAIN = "That took too long. Sign in with Google or Apple again.".freeze
+    # The sign-in can't be finished: it is over 30 minutes old, or what it was waiting on has changed.
+    START_AGAIN = "That sign-in has ended. Sign in with Google or Apple again.".freeze
 
     # The sign-in is not finished: a code from the account's email is needed first.
     class Needed < StandardError
@@ -48,14 +49,21 @@ module Identity
       sealer.encrypt_and_sign([ provider, uid, user.id ], expires_in: LASTS)
     end
 
-    # The sign-in a note stands for, or nil: not one of ours, run out, or the account no longer has
-    # that uid kept for it.
+    # The sign-in a note stands for, or nil: not one of ours, run out, or no longer waiting.
     def self.open(confirmation)
       provider, uid, user_id = sealer.decrypt_and_verify(confirmation.to_s)
       user = User.find_by(id: user_id)
-      Pending.new(provider, uid, user) if user && user[:"v1_#{provider}_uid"] == uid
+      Pending.new(provider, uid, user) if user && waiting?(user, provider, uid)
     rescue ActiveSupport::MessageEncryptor::InvalidMessage
       nil
+    end
+
+    # Whether a sign-in can still be finished: the account still has that uid kept for it and no uid
+    # of this provider, and no account has the uid. Once the uid is linked a note is worth nothing:
+    # the uid opens the account on its own, and a note never does.
+    def self.waiting?(user, provider, uid)
+      column = :"#{provider}_uid"
+      user[:"v1_#{provider}_uid"] == uid && user[column].nil? && !User.exists?(column => uid)
     end
 
     # Emails a code to the account's address, from a job (EmailCodes.send_to talks to the mail server).
@@ -83,24 +91,27 @@ module Identity
       "#{name.first}•••@#{domain.first}•••#{domain[/\.[^.]+\z/]}"
     end
 
-    # Links the uid and returns the user, or raises Refused. Sent twice, the second answers as the
-    # first did: the uid is linked by then, and it opens the account on its own.
+    # Links the uid and returns the user, or raises Refused. Nobody is signed in without a code
+    # redeemed in this very call. Sent again after it worked, it is refused: the sign-in has ended.
     def self.finish(pending, code:)
-      column = pending.uid_column
-      user = User.transaction do
-        user = User.lock.find(pending.user.id)
-        holder = User.find_by(column => pending.uid)
-        next user if holder == user
-        # Another account has this uid by now, or this account has another: never overwritten. The
-        # database's unique index is the last word if two requests race.
-        next if holder || user[column].present?
-        next unless EmailCodes.redeem(user.email, code.strip, purpose: pending.purpose)
+      outcome = User.transaction do
+        user = User.lock.find_by(id: pending.user.id)
+        # Asked again under the lock: another request may have linked something since the note was read.
+        next :ended unless user && waiting?(user, pending.provider, pending.uid)
+        # Not raised from in here: a wrong try has to stay counted (EmailCodes).
+        next :wrong unless EmailCodes.redeem(user.email, code.strip, purpose: pending.purpose)
 
         # Not `update!`: a moved account that breaks some newer rule can still sign in.
-        user.update_columns(column => pending.uid, updated_at: Time.current)
+        user.update_columns(pending.uid_column => pending.uid, updated_at: Time.current)
         user
       end
-      user or raise Refused.new("invalid_code", WRONG_CODE)
+      raise Refused.new("sign_in_again", START_AGAIN) if outcome == :ended
+      raise Refused.new("invalid_code", WRONG_CODE) if outcome == :wrong
+
+      outcome
+    rescue ActiveRecord::RecordNotUnique
+      # Another account took the uid in the same moment: the database's unique index has the last word.
+      raise Refused.new("sign_in_again", START_AGAIN)
     end
 
     def self.sealer

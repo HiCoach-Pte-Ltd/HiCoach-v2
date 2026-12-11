@@ -7,6 +7,7 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   TOM = "tom@oldclub.example".freeze
+  ENDED = "That sign-in has ended. Sign in with Google or Apple again.".freeze
 
   setup do
     ActionMailer::Base.deliveries.clear
@@ -66,11 +67,16 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
     assert_select "h1", "Enter the code from your email"
     assert_select "p[role=status]", /Your Google account is linked to a HiCoach account under another email address.\s+A code is on its way to t•••@o•••.example.\s+The code lasts 15 minutes./
     assert_select "p.web-hint", /You do this once. After that, Google signs you in straight away.\s+Can't open that inbox\? Go back and sign in with your email and password./
-    assert_select "p.web-back a[href='/home']", "Back"
-    assert_select "form[action='/auth/confirm'] input[name=code][required][autocomplete=one-time-code][inputmode=numeric][maxlength='8'][aria-describedby=code-rule]"
+    # For someone new whose Google account v1 held for another person: the way on, in words.
+    assert_select "p.web-hint", /New to HiCoach, and that address isn't yours\?\s+Go back and start with a different Google or Apple account./
+    # Back is a button: it also drops the waiting sign-in from this browser.
+    assert_select "form.web-back[action='/auth/confirm'] input[name=_method][value=delete]", count: 1
+    assert_select "form.web-back input[name=return_to][value='/home']", count: 1
+    assert_select "form.web-back button[type=submit]", "Back"
+    assert_select "form.web-form[action='/auth/confirm'] input[name=code][required][autocomplete=one-time-code][inputmode=numeric][maxlength='8'][aria-describedby=code-rule]"
     assert_select "#code-rule", "8 digits."
-    assert_select "form[action='/auth/confirm'] button[type=submit]", "Sign in"
-    assert_select "form[action='/auth/confirm'] input[name=return_to][value='/home']", count: 1
+    assert_select "form.web-form[action='/auth/confirm'] button[type=submit]", "Sign in"
+    assert_select "form.web-form[action='/auth/confirm'] input[name=return_to][value='/home']", count: 1
     refute_includes response.body, TOM
     refute_includes response.body, "oldclub"
     refute signed_in_as_tom?
@@ -140,9 +146,100 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
       finish(code)
       assert_redirected_to "/home"
       follow_redirect!
-      assert_select "p#sign-in-error[role=alert]", "That took too long. Sign in with Google or Apple again."
+      assert_select "p#sign-in-error[role=alert]", ENDED
       assert_nil @tom.reload.google_uid
     end
+  end
+
+  # The sign-in waits in this browser's cookie. On a shared computer the next person must find it useless.
+  def assert_nothing_waiting
+    get "/auth/confirm", params: { return_to: "/home" }
+    assert_redirected_to "/home"
+    assert_no_emails { ask }
+    assert_redirected_to "/home"
+  end
+
+  # Tom finishes the same Google sign-in in the app, on his phone.
+  def tom_finishes_on_his_phone
+    phone = open_session
+    Identity::GoogleToken.stub(:verify, { uid: "g-tom", email: "tom.lee@newmail.example", name: "Tom", hd: nil }) do
+      phone.post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json
+    end
+    note = phone.response.parsed_body.dig("error", "confirmation")
+    perform_enqueued_jobs { phone.post "/api/v1/sign_in_codes", params: { confirmation: note }, as: :json }
+    emailed_code.tap do |code|
+      phone.post "/api/v1/sign_in_codes/finish", params: { confirmation: note, code: code }, as: :json
+      assert_equal 201, phone.response.status
+    end
+  end
+
+  test "a sign-in left on a shared computer opens nothing once Tom has finished elsewhere: no code, a wrong code or the code that worked" do
+    [ "", "00000000", :the_code_that_worked ].each do |tried|
+      @tom.update_columns(google_uid: nil)
+      tom_asks # at the library, where he gives up
+      code = tom_finishes_on_his_phone
+
+      # The next person at the library.
+      finish(tried == :the_code_that_worked ? code : tried)
+      assert_redirected_to "/home"
+      follow_redirect!
+      assert_select "p#sign-in-error[role=alert]", ENDED
+      refute_includes response.body, "Signed in as"
+      refute signed_in_as_tom?
+      assert_nothing_waiting
+    end
+  end
+
+  test "once Tom has finished elsewhere the page left open no longer shows, and shows no part of his address" do
+    tom_asks
+    tom_finishes_on_his_phone
+
+    get "/auth/confirm", params: { return_to: "/home" }
+    assert_redirected_to "/home"
+    follow_redirect!
+    refute_includes response.body, "t•••@o•••"
+    assert_select "p#sign-in-error[role=alert]", ENDED
+    assert_nothing_waiting
+  end
+
+  test "Back drops the waiting sign-in: the page and the code are then no use in this browser" do
+    tom_asks
+    code = emailed_code
+    delete "/auth/confirm", params: { return_to: "/home" }
+    assert_redirected_to "/home"
+    assert_nil flash[:sign_in_error]
+
+    assert_nothing_waiting
+    finish(code)
+    assert_redirected_to "/home"
+    refute signed_in_as_tom?
+    assert_nil @tom.reload.google_uid
+  end
+
+  test "starting another sign-in drops the waiting one, whatever comes of it" do
+    wrong_password = -> { post "/auth/password", params: { email: TOM, password: "not-it", return_to: "/home" } }
+    refused_google = -> { Identity::GoogleToken.stub(:verify, ->(*) { raise Identity::InvalidToken }) { post "/auth/google", params: { credential: "x" }, as: :json } }
+    refused_apple = -> { Identity::AppleToken.stub(:verify, ->(*) { raise Identity::InvalidToken }) { post "/auth/apple", params: { id_token: "x" }, as: :json } }
+    [ wrong_password, refused_google, refused_apple ].each do |another|
+      tom_asks
+      another.call
+      assert_nothing_waiting
+    end
+  end
+
+  test "signing in another way drops the waiting sign-in too" do
+    tom_asks
+    post "/auth/password", params: { email: TOM, password: "from-v1-password", return_to: "/home" }
+    assert signed_in_as_tom?
+    assert_nothing_waiting
+    assert_nil @tom.reload.google_uid
+  end
+
+  test "after the code has signed Tom in, nothing is left waiting in the browser" do
+    tom_asks
+    finish(emailed_code)
+    assert signed_in_as_tom?
+    assert_nothing_waiting
   end
 
   test "a list where the code should be is refused" do
@@ -160,7 +257,8 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
 
   test "a sign-in that can't be matched to one account says so on the sign-in form, for Google and for Apple" do
     User.create!(email: "chloe@oldclub.example", name: "Chloe Moh", v1_google_uid: "g-tom", v1_apple_uid: "a-tom")
-    message = "HiCoach can't match this sign-in to one account. Sign in with your email and password. \"Forgot password?\" sets a new one."
+    message = "HiCoach can't match this sign-in to one account. Sign in with your email and password. \"Forgot password?\" sets a new one. " \
+              "New to HiCoach? Start with a different Google or Apple account."
 
     assert_no_difference("User.count") { google(uid: "g-tom", email: "tom.lee@newmail.example") }
     assert_equal [ 422, message ], [ response.status, response.parsed_body["error"] ]

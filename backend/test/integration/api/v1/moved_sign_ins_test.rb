@@ -8,6 +8,7 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   TOM = "tom@oldclub.example".freeze
+  ENDED = "That sign-in has ended. Sign in with Google or Apple again.".freeze
 
   setup do
     ActionMailer::Base.deliveries.clear
@@ -257,19 +258,114 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
     assert_signed_in_as @tom
   end
 
-  test "the same code sent twice: both are signed in, and the code is gone" do
+  # Nobody is signed in without a code redeemed in that very request.
+  def assert_ended
+    assert_equal [ 422, "sign_in_again" ], [ response.status, error_code ]
+    assert_equal ENDED, response.parsed_body.dig("error", "message")
+    assert_nil response.parsed_body["token"]
+    assert_nil response.parsed_body["user"]
+  end
+
+  test "the right code sent a second time signs nobody in: the sign-in has ended, and the code is gone" do
     note = tom_asks
     code = emailed_code
-    2.times do
-      finish(note, code)
-      assert_signed_in_as @tom
-    end
+    finish(note, code)
+    assert_signed_in_as @tom
     assert_equal 0, EmailCode.count
+
+    finish(note, code)
+    assert_ended
 
     # Gone for anyone else: another sign-in for the same account can't use it.
     @tom.update_column(:google_uid, nil)
     finish(note, code)
     assert_equal [ 422, "invalid_code" ], [ response.status, error_code ]
+  end
+
+  test "once the id is linked, a note left behind elsewhere opens nothing: not with no code, a wrong code or the code that worked" do
+    google(uid: "g-tom", email: "tom.lee@newmail.example")
+    left_behind = confirmation # on another phone or browser
+    note = tom_asks
+    code = emailed_code
+    finish(note, code)
+    assert_signed_in_as @tom
+
+    [ "", "99999999", code ].each do |tried|
+      finish(left_behind, tried)
+      assert_ended
+    end
+    assert_no_emails { ask(left_behind) }
+    assert_ended
+  end
+
+  test "a note is worth nothing once the account no longer has that id kept for it, even with the right code" do
+    note = tom_asks
+    code = emailed_code
+    @tom.update_columns(v1_google_uid: "g-someone-else")
+
+    finish(note, code)
+    assert_ended
+    assert_nil @tom.reload.google_uid
+    assert_no_emails { ask(note) }
+    assert_ended
+  end
+
+  test "an account that links another Google id after the code was asked for keeps it, even with the right code" do
+    note = tom_asks
+    code = emailed_code
+    @tom.update_columns(google_uid: "g-linked-in-v2")
+
+    finish(note, code)
+    assert_ended
+    assert_equal "g-linked-in-v2", @tom.reload.google_uid
+  end
+
+  # What changes between reading the note and linking: the same checks are made again as the id is linked.
+  test "a change in the moment between the note being read and the id being linked is refused the same way" do
+    note = tom_asks
+    code = emailed_code
+    waiting = Identity::SignInCode.open(note)
+
+    @tom.update_columns(google_uid: "g-linked-in-v2")
+    refused = assert_raises(Identity::SignInCode::Refused) { Identity::SignInCode.finish(waiting, code: code) }
+    assert_equal [ "sign_in_again", ENDED ], [ refused.code, refused.message ]
+    assert_equal "g-linked-in-v2", @tom.reload.google_uid
+
+    @tom.update_columns(google_uid: nil)
+    users(:lisa).update_columns(google_uid: "g-tom")
+    assert_raises(Identity::SignInCode::Refused) { Identity::SignInCode.finish(waiting, code: code) }
+    assert_nil @tom.reload.google_uid
+
+    users(:lisa).update_columns(google_uid: nil)
+    @tom.update_columns(v1_google_uid: nil)
+    assert_raises(Identity::SignInCode::Refused) { Identity::SignInCode.finish(waiting, code: code) }
+    assert_nil @tom.reload.google_uid
+
+    # Linked by this very sign-in a moment ago: the second of two requests at once.
+    @tom.update_columns(v1_google_uid: "g-tom")
+    assert_equal @tom, Identity::SignInCode.finish(waiting, code: code)
+    [ "", code ].each do |tried|
+      refused = assert_raises(Identity::SignInCode::Refused) { Identity::SignInCode.finish(waiting, code: tried) }
+      assert_equal "sign_in_again", refused.code
+    end
+  end
+
+  test "two accounts taking the same id in the same moment: the database lets one through, the other is refused cleanly" do
+    note = tom_asks
+    lisa = users(:lisa)
+    # Lisa's request links the id after Tom's has looked and before it writes.
+    just_then = ->(*) { lisa.update_columns(google_uid: "g-tom") || true }
+    EmailCodes.stub(:redeem, just_then) { finish(note, "12345678") }
+    assert_ended
+    assert_nil @tom.reload.google_uid
+
+    # The same at the sign-in itself: the look for the id finds nobody, and the id is then someone's.
+    lisa.update_columns(google_uid: "g-tom")
+    look = User.method(:find_by)
+    missed = ->(*args, **named) { (args.first || named).key?(:google_uid) ? nil : look.call(*args, **named) }
+    User.stub(:find_by, missed) { google(uid: "g-tom", email: TOM) }
+    assert_equal [ 401, "invalid_token" ], [ response.status, error_code ]
+    assert_nil @tom.reload.google_uid
   end
 
   test "the same sign-in sent twice asks nothing twice: each answer is the same, and nothing is emailed" do
@@ -292,7 +388,7 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
     travel(31.minutes) do
       assert_no_emails { ask(note) }
       assert_equal [ 422, "sign_in_again" ], [ response.status, error_code ]
-      assert_equal "That took too long. Sign in with Google or Apple again.", response.parsed_body.dig("error", "message")
+      assert_equal ENDED, response.parsed_body.dig("error", "message")
       finish(note, "12345678")
       assert_equal [ 422, "sign_in_again" ], [ response.status, error_code ]
     end
@@ -376,8 +472,12 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
     code = emailed_code
     users(:lisa).update_columns(google_uid: "g-tom")
     finish(note, code)
-    assert_equal [ 422, "invalid_code" ], [ response.status, error_code ]
+    # Its own sentence, which says nothing about the other account.
+    assert_ended
     assert_nil @tom.reload.google_uid
+    # And no more codes go out for a sign-in that can't be finished.
+    assert_no_emails { ask(note) }
+    assert_ended
   end
 
   test "an account that already has another Google id linked is not given a second one" do
@@ -397,8 +497,8 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
     chloe = User.create!(email: "chloe@oldclub.example", name: "Chloe Moh", v1_google_uid: "g-tom")
     assert_no_difference("User.count") { google(uid: "g-tom", email: "tom.lee@newmail.example") }
     assert_equal [ 409, "sign_in_another_way" ], [ response.status, error_code ]
-    assert_equal "HiCoach can't match this sign-in to one account. Sign in with your email and password. \"Forgot password?\" sets a new one.",
-                 response.parsed_body.dig("error", "message")
+    assert_equal "HiCoach can't match this sign-in to one account. Sign in with your email and password. \"Forgot password?\" sets a new one. " \
+                 "New to HiCoach? Start with a different Google or Apple account.", response.parsed_body.dig("error", "message")
     assert_nil response.parsed_body.dig("error", "confirmation")
     assert_no_enqueued_jobs
     assert_equal [ nil, nil ], [ @tom.reload.google_uid, chloe.reload.google_uid ]
