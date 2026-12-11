@@ -138,7 +138,8 @@ P=$(gcloud secrets versions access latest --secret=staging-database-password --p
    the backend, prepares the database, loads the sample week and publishes the coach app.
 
 Then open coach.hicoach.app (or hicoach-coach.web.app until the certificate is ready) and sign in with
-email as daniel@example.sg and the password you chose.
+email as daniel@example.sg and the password you chose. For the student side, sign in as
+lisa.moh@example.sg with the same password.
 
 ### 4. Sign-in on the student pages (when you want to test lesson links as a new student)
 

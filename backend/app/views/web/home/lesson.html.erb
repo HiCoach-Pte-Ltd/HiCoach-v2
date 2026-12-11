@@ -49,9 +49,8 @@
     <p class="web-hint"><%= @page.make_up_line %></p>
   <% end %>
 
-  <% if @approve_by %>
-    <p class="web-error" role="alert">Your bank wants to approve the payment for this lesson. Approve it by
-      <%= Copy.day_time(@approve_by) %>, or the lesson is cancelled.</p>
+  <% if (line = @page.approve_line) %>
+    <p class="web-error" role="alert"><%= line %></p>
     <a class="web-button" href="<%= @approve_path %>">Approve the payment</a>
   <% end %>
 

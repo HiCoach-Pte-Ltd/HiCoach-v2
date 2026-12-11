@@ -17,14 +17,46 @@ module Student
 
     # The line, or nil when there is nothing to say: payments are off and nothing was recorded.
     def call
-      return monthly if !lesson? && @subject.monthly
+      return monthly if monthly?
 
       parts = [ credit_used, *card, *owed ].compact
       parts << credit_back if credit_back
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
     end
 
+    # What it cost, for the app's History: "1 h of credit", "30 min of credit, S$40", "S$80, S$40 back",
+    # "Cancelled", "Cancelled, S$80". The lesson's page has the whole line (call).
+    def short
+      [ ("cancelled" if cancelled?), *(monthly? ? "paid monthly" : short_parts) ].compact.join(", ").upcase_first.presence
+    end
+
     private
+
+    def monthly? = !lesson? && @subject.monthly
+
+    def short_parts
+      parts = [ ("#{Copy.duration(credit_minutes)} of credit" if credit_minutes), *short_card, ("#{Copy.credits(minutes_back)} back" if minutes_back) ].compact
+      return parts if parts.any?
+      return [] unless to_pay?
+
+      if lesson? && Cancellations::Rules.free?(@subject) then [ "free" ]
+      elsif still_to_charge? then [ "not charged yet" ]
+      else []
+      end
+    end
+
+    # What the card paid and what went back to it, or what is owed.
+    def short_card
+      unpaid = @subject.unpaid_charge
+      if charged
+        back = charged.card_refunds.sum(&:amount_cents) + charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+        [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?) ]
+      elsif unpaid.nil? then []
+      elsif !unpaid.paid? then [ "#{Copy.money(unpaid.amount_cents)} to pay" ]
+      elsif unpaid.paid_to == UnpaidCharge::NOBODY then [ "nothing to pay" ]
+      else [ Copy.money(unpaid.amount_cents) ]
+      end
+    end
 
     def lesson? = @subject.is_a?(Lesson)
     def yours? = @subject.payer_id == @user.id
@@ -59,10 +91,16 @@ module Student
     end
 
     # A lesson still to be charged may yet take more credit, so its credit is said once it has ended.
-    def credit_used
+    def credit_minutes
       return unless lesson? && to_pay? && @subject.status != "confirmed" && @subject.reserved_credit_minutes.positive?
 
-      minutes = Copy.duration([ @subject.reserved_credit_minutes, @subject.duration_minutes ].min)
+      [ @subject.reserved_credit_minutes, @subject.duration_minutes ].min
+    end
+
+    def credit_used
+      return unless credit_minutes
+
+      minutes = Copy.duration(credit_minutes)
       yours? ? "#{minutes} of credit used" : "#{minutes} of #{payer_name}'s credit used"
     end
 
@@ -94,12 +132,9 @@ module Student
     end
 
     # Credit given back for this lesson: by the rules for weather, by the coach, or by HiCoach.
-    def credit_back
-      return unless lesson?
+    def minutes_back = (@subject.credit_batches.sum(&:minutes).nonzero? if lesson?)
 
-      minutes = @subject.credit_batches.sum(&:minutes)
-      "#{Copy.credits(minutes)} came back" if minutes.positive?
-    end
+    def credit_back = ("#{Copy.credits(minutes_back)} came back" if minutes_back)
 
     def nothing_recorded
       if !to_pay? then "Nothing charged"

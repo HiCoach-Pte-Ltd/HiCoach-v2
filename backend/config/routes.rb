@@ -27,6 +27,10 @@ Rails.application.routes.draw do
       resources :places, only: %i[index create], format: false
       namespace :student do
         resource :profile, only: :create, format: false
+        resource :home, only: :show, format: false
+        resources :lessons, only: %i[index show], format: false do
+          get :history, on: :collection
+        end
       end
       namespace :coach do
         resource :profile, only: :create, format: false

@@ -100,6 +100,13 @@ module Student
       "/home/lessons/#{@lesson.id}/take_back" if Requests::TakeBack.open?(@lesson, @user)
     end
 
+    # A hold waiting for the student's bank: approve it in time or the lesson is cancelled (Payments::Approval).
+    # nil with nothing to approve.
+    def approve_line
+      by = Payments::Approval.new(@lesson, @user, now: @now).approve_by
+      "Your bank wants to approve the payment for this lesson. Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." if by
+    end
+
     # A booking whose hold the bank wants to approve with the person: the line above "Approve the
     # payment", or nil.
     def approve_booking_line
@@ -228,10 +235,16 @@ module Student
       "#{other_payer ? "#{Copy.first_name(other_payer.name)}'s" : 'Your'} note for #{coach_first_name}"
     end
 
-    private
-
     # How a past lesson was paid (PaymentLine); nil for one still to come.
     def payment_line = @payment_line ||= (PaymentLine.new(@lesson, @user).call if past?)
+
+    # The other parent, who pays for this lesson, when the login doesn't; else nil.
+    def other_payer = Family.payer_for(@user, @lesson)
+
+    def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)
+    def repeats_line = "Every #{Copy.weekday_plural(@lesson.recurring_series.weekday).delete_suffix('s')}"
+
+    private
 
     # Who cancelled, and whether it was charged. Other reasons (weather, a holiday, a failed hold) get
     # their own wording with the pieces that build them.
@@ -308,17 +321,10 @@ module Student
       "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the lesson isn't booked."
     end
 
-    # The other parent, who pays for this lesson, when the login doesn't; else nil.
-    def other_payer = Family.payer_for(@user, @lesson)
-
     # "You", or the other parent's first name.
     def who_did(person)
       person.nil? || person.id == @user.id ? "You" : Copy.first_name(person.name)
     end
-
-    def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)
-
-    def repeats_line = "Every #{Copy.weekday_plural(@lesson.recurring_series.weekday).delete_suffix('s')}"
 
     def court_line
       case @lesson.court_booker
