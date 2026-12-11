@@ -18,15 +18,15 @@ module Web
 
     # POST /auth/google {credential}: the ID token from Sign in with Google.
     def google
-      claims = Identity::GoogleToken.verify(params.require(:credential))
-      social_sign_in { Identity::SocialLogin.google(claims) }
+      token = params.require(:credential)
+      social_sign_in { Identity::SocialLogin.google(Identity::GoogleToken.verify(token)) }
     end
 
     # POST /auth/apple {id_token, name}: the token from Sign in with Apple, and the name Apple gives
     # on the first sign-in only.
     def apple
-      claims = Identity::AppleToken.verify(params.require(:id_token))
-      social_sign_in { Identity::SocialLogin.apple(claims, name: params[:name]) }
+      token = params.require(:id_token)
+      social_sign_in { Identity::SocialLogin.apple(Identity::AppleToken.verify(token), name: params[:name]) }
     end
 
     # GET /auth/apple: the return address Apple needs registered; the popup answers the page itself.

@@ -171,6 +171,17 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/home"
   end
 
+  test "the Google token the page sends is kept out of the log" do
+    log = StringIO.new
+    logger = ActiveSupport::Logger.new(log, level: :debug)
+    Rails.logger.broadcast_to(logger)
+    post "/auth/google", params: { credential: "not-a-token-but-private" }, as: :json
+    Rails.logger.stop_broadcasting_to(logger)
+
+    assert_includes log.string, "Web::SessionsController#google", "the log was being read"
+    refute_includes log.string, "not-a-token-but-private"
+  end
+
   test "the app and hicoach.app share the count of codes for one account" do
     store = ActiveSupport::Cache::MemoryStore.new
     ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do

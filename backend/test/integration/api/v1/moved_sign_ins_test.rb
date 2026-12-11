@@ -483,5 +483,8 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
 
     assert_includes log.string, "Performed SignInCodeJob", "the log was being read"
     refute_match(/(?<![\w.:-])#{code}(?![\w-])/, log.string)
+    # Nor the sign-in's note, which could ask for more codes for half an hour.
+    assert_includes log.string, '"confirmation" => "[FILTERED]"'
+    refute_includes log.string, note
   end
 end

@@ -7,6 +7,9 @@ Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
   # Apple's web sign-in callback (Android): authorization code and the first-sign-in name blob.
   :code, /\Auser\z/,
+  # hicoach.app's Google sign-in sends the ID token as `credential`; `confirmation` is the sealed note
+  # of a sign-in that waits for an emailed code (Identity::SignInCode).
+  :credential, :confirmation,
   # The live connection's ticket (wss://.../cable?ticket=...).
   :ticket,
   # A coach's bank account (it goes to Airwallex and is kept nowhere in HiCoach).
