@@ -55,9 +55,8 @@ module GroupClasses
         prerequisite: group_class.prerequisite, status: group_class.status,
         repeats_line: group_class.group_class_series&.repeats_line,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
-        joined_line: group_class.joined_line(joined), lines: lines(group_class, joined).compact,
-        rates: group_class.rate_card.rows(from: group_class.min_students, up_to: group_class.capacity,
-                                          minutes: group_class.duration_minutes),
+        joined_line: group_class.joined_line(joined), lines: [ *started_lines(group_class), *lines(group_class, joined), starter_note(group_class) ].compact,
+        rates: Price.rows(group_class),
         monthly_line: monthly_line(group_class), students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now) },
         waiting_line: waiting_line(group_class, waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
@@ -129,11 +128,36 @@ module GroupClasses
       case group_class.cancelled_reason
       when "holiday" then "Cancelled for your holiday. The students were told, and nobody was charged.#{back}#{point}"
       when "too_few" then "#{too_few_line(group_class)}#{back}"
+      when "starter" then starter_line(group_class)
       when "weather" then "You cancelled this class for the weather. The students were told, and nobody was charged.#{back}"
       else
         why = " Your reason: #{group_class.cancelled_why}." if group_class.cancelled_why
         "You cancelled this class. The students were told, and nobody was charged.#{back}#{point}#{why}"
       end
+    end
+
+    # "Priya, who started this class, cancelled it. The other students were told, and nobody else pays."
+    def self.starter_line(group_class)
+      name = Copy.first_name(group_class.started_by.name)
+      late = group_class.places.late.find_by(learner_id: group_class.started_by_id)
+      "#{name}, who started this class, cancelled it. " +
+        (late ? "It was late, so #{Copy.money(late.late_charge_cents)} is charged for #{name}'s place. Nobody else pays." : "Nobody was charged.")
+    end
+
+    # For a class a student started (GroupClasses::FromRequest): who, who books the court, and the distance charge in the prices.
+    def self.started_lines(group_class)
+      return [] unless group_class.started_by
+
+      name = Copy.first_name(group_class.started_by.name)
+      court = { "student" => "#{name} books the court.", "coach" => "You book the court." }[group_class.request&.court_booker]
+      [ "#{name} started this class. If #{name} cancels it, it's cancelled for everyone.", court,
+        ("The prices include your #{Copy.money(group_class.surcharge_cents)} distance charge, split among the students." if group_class.surcharge_cents.positive?) ]
+    end
+
+    # What they wrote when they asked. The app runs the lines together, so it comes last.
+    def self.starter_note(group_class)
+      note = group_class.request&.student_note_for_coach.presence if group_class.started_by
+      "#{Copy.first_name(group_class.started_by.name)}'s note: #{note}" if note
     end
 
     # What a cancelled class means for the students in it who pay monthly, or nil when nobody does.
@@ -180,6 +204,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :student, :waiting_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :monthly_line, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line
+    private_class_method :student, :waiting_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :monthly_line, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
   end
 end

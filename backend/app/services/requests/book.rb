@@ -30,7 +30,14 @@ module Requests
   # doesn't work it is typed as before and has no charge. With no place, the place is agreed with
   # the coach, whose change of place then sets the charge (Lessons::EditDetails).
   #
-  # Refused (Requests::Refused): book_own_page, book_closed (the coach has no rate or no weekly
+  # A group class (class_size; spec, "A student starts a class", Joshua, 8 and 11 Dec 2026): each lesson or
+  # weekly request asked for is for a class of up to that many students instead, at the coach's usual
+  # rates by class size (GroupClasses::UsualRates), and becomes one once the coach accepts
+  # (GroupClasses::FromRequest). It needs a place, so friends know where to go. The distance charge is
+  # split among the students, and the hold is for the most a place can cost.
+  #
+  # Refused (Requests::Refused): book_class_size (a size the coach has no rate for in the sport),
+  # book_class_place, book_own_page, book_closed (the coach has no rate or no weekly
   # hours yet), book_sport, text_too_long, book_court, book_who, payment_owed, card_needed,
   # book_times (none, too many, or one that can't be read), book_too_long (more than 3 hours in a
   # row), slot_not_offered (a time that isn't free, is past the 4 weeks, or is sooner than the
@@ -66,6 +73,9 @@ module Requests
       coach_sports(coach_profile).any? && coach_profile.weekly_availabilities.exists?
     end
 
+    # The class sizes a student can ask for in one of the coach's sports: those with a usual rate.
+    def self.class_sizes(coach_sport) = (GroupClasses::UsualRates.for(coach_sport)&.sizes || []) - [ 1 ]
+
     # The times a student can ask for on the date, as [starts_at, ends_at]: the coach's free hours,
     # shortened by the coach's travel time, not sooner than the minimum notice. The page shows these
     # and a request is checked against them. diary: a Coach::FreeSlots::Diary covering the date.
@@ -84,10 +94,11 @@ module Requests
     # for any that couldn't be read. learner_id: one of the login's children, blank for the person themself, or NEW_CHILD with the child's name and
     # birth year (Children.find_or_add: child_name, child_birth_year). place_ticket: the suggestion
     # picked for the place, with place_charge_cents, the distance charge the page showed for it;
-    # location_detail: the optional "Court or meeting point" line.
+    # location_detail: the optional "Court or meeting point" line. class_size: the most students, to start
+    # a group class; blank for a lesson.
     def initialize(user, coach_profile, times:, now:, sport_id: nil, repeat: false, learner_id: nil,
                    child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, note: nil,
-                   place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil)
+                   place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil)
       @user = user
       @coach = coach_profile
       @times = Array(times)
@@ -104,6 +115,7 @@ module Requests
       @location_detail = location_detail.to_s.squish.presence
       @court_booker = court_booker.to_s.presence
       @note = note.to_s.strip.presence
+      @class_size = class_size.to_s.presence
     end
 
     def call
@@ -116,8 +128,10 @@ module Requests
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "book_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+      @class_rates = class_rates!(coach_sport)
       # Before the coach's lock: reading the place can mean asking Google.
       @pick = pick!
+      refuse("book_class_place") if @class_size && @location_name.nil?
       # So is reading the coach's Google Calendar again: a time they made busy a minute ago is refused.
       GoogleCalendar::BusyNow.read(@coach.user, now: @now)
 
@@ -139,6 +153,14 @@ module Requests
     # Holds the price of each lesson that starts within 6 days (BookingHolds); the first lesson whose
     # hold the bank wants to approve with the person, or nil.
     def hold(lessons) = BookingHolds.place!(lessons, coach: @coach, now: @now)
+
+    # The coach's rates up to the class size asked for, as kept on the request; {} for a lesson.
+    def class_rates!(coach_sport)
+      return {} unless @class_size
+
+      size = self.class.class_sizes(coach_sport).find { _1.to_s == @class_size } || refuse("book_class_size")
+      GroupClasses::UsualRates.for(coach_sport).up_to(size).to_h
+    end
 
     # The place picked from the suggestions, with the coach's distance charge for it; nil for a
     # place that is typed (only while place search isn't working) or left to be agreed.
@@ -218,7 +240,7 @@ module Requests
     def make_lesson(coach_sport, learner, starts_at, ends_at)
       Lesson.create!(coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
                      starts_at: starts_at, ends_at: ends_at, court_booker: @court_booker,
-                     student_note_for_coach: @note, status: "waiting_for_coach", created_via: "student_booking",
+                     student_note_for_coach: @note, status: "waiting_for_coach", created_via: "student_booking", class_rates: @class_rates,
                      rate_cents: coach_sport.hourly_rate_cents, created_at: @now, **@coach.booked_settings, **place_columns)
     end
 
@@ -227,7 +249,7 @@ module Requests
                               weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
                               duration_minutes: ((ends_at - starts_at) / 60).round, starts_on: starts_at.to_date,
                               court_booker: @court_booker, student_note_for_coach: @note,
-                              status: "waiting_for_coach", rate_cents: coach_sport.hourly_rate_cents, created_at: @now,
+                              status: "waiting_for_coach", class_rates: @class_rates, rate_cents: coach_sport.hourly_rate_cents, created_at: @now,
                               **@coach.booked_settings, **place_columns)
     end
 

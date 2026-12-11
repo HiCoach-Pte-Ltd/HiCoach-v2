@@ -5,6 +5,8 @@ module GroupClasses
   # lesson, another class, a series' hold or a coach holiday) is skipped: it has no row and holds
   # nothing (spec, "Weekly classes", Recommended). Every member has a place in each week made,
   # except a member who is on holiday that day.
+  # A class a student started has no week while they are away, after its first (StudentHolidays): they
+  # cancel it for everyone (GiveUp).
   # A class students can pay for by the month has every week of that month made before it begins,
   # so the payment on the 1st knows its classes (Monthly).
   # Weeks already started are left alone. Idempotent; never a second class for a week.
@@ -40,6 +42,7 @@ module GroupClasses
       starts_at = @series.starts_at_on(date)
       ends_at = starts_at + @series.duration_minutes.minutes
       return if starts_at <= @now || @series.group_classes.exists?(starts_at: starts_at) || !free?(starts_at, ends_at)
+      return if starter_away?(date)
 
       week = GroupClass.create!(
         coach_profile: @coach, sport_id: @series.sport_id, group_class_series: @series, starts_at: starts_at, ends_at: ends_at,
@@ -48,13 +51,18 @@ module GroupClasses
         rates: @series.rates, title: @series.title, description: @series.description, prerequisite: @series.prerequisite,
         cancellation_window_hours: @series.cancellation_window_hours,
         cancellation_night_before_minute: @series.cancellation_night_before_minute,
-        weather_step_minutes: @series.weather_step_minutes
+        weather_step_minutes: @series.weather_step_minutes, started_by_id: @series.started_by_id,
+        surcharge_cents: @series.surcharge_cents, surcharge_km: @series.surcharge_km, surcharge_when_no_trip: @series.surcharge_when_no_trip
       )
       # A member who is away that day (StudentHolidays) has no place in that week, and keeps the later ones.
       away = StudentHolidays.away_ids(members.map(&:learner_id), @coach, date)
       members.select { _1.there_on?(date) && !away.include?(_1.learner_id) }
              .each { week.places.create!(learner_id: _1.learner_id, payer_id: _1.payer_id, status: "confirmed") }
       week
+    end
+
+    def starter_away?(date)
+      @series.started_by_id && date > @series.starts_on && StudentHolidays.away_ids([ @series.started_by_id ], @coach, date).any?
     end
 
     def free?(starts_at, ends_at)

@@ -274,7 +274,7 @@ Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead o
 - A tier is reached at its exact distance: 5.0 km reaches a 5 km tier and 4.9 km doesn't. Nothing is rounded.
 - What is kept: Google's terms allow its content to be stored only where they say so, and they don't say so for a distance (Routes API policies, read 9 Dec 2026). So a lesson keeps the charge and the distance that charge starts at ("5 km or more"), not Google's distance. Google's answer is remembered for 10 minutes only, so the New lesson form and the save that follows ask once.
 - Where it applies now: a lesson or weekly lesson the coach makes on New lesson with a place picked from the suggestions, and a lesson whose place the coach changes in "Edit details". A weekly lesson has the charge on every week, as each week is a trip. Since 9 Dec 2026 it also applies to a place the student picks on a lesson link or on the coach's booking page (see the two blocks below).
-- Where it doesn't: group classes have none. Lessons booked before this was built have none.
+- Where it doesn't: a group class the coach makes has none. One a student starts has it, split among the students (Decided, Joshua, 11 Dec 2026; see "A student starts a class"). Lessons booked before this was built have none.
 - No charge when there is nothing to measure: the coach has set no tiers, where their trips start isn't picked from the suggestions, or the place was only typed. Settings and the New lesson form say which.
 - When Google can't measure the distance: a new lesson is made with no distance charge, and the form says so before the link is sent ("Try again in a minute to include it"), just as a place can be typed while place search is down. A change of place on a lesson already made is refused until the distance can be measured, so a charge is never dropped or missed by accident.
 - The coach's choice for a lesson with no trip is fixed at booking, with the tiers.
@@ -848,7 +848,20 @@ Joshua's answers of 8 Dec 2026 (Decided unless marked):
   - The sizes a student can choose are the sizes the coach has a rate for in that sport (Decided, Joshua, 8 Dec 2026), so the coach's usual rates by class size are kept in Settings. A coach with a rate for one student only offers one-to-one lessons.
   - The coach accepts the booking as they accept any booking request, seeing the class size asked for; friends who then join through the link are confirmed without the coach accepting each one (Decided, Joshua, 8 Dec 2026).
   - Each student pays the rate for the number who have joined, as in a class the coach creates; with nobody else joined, the student pays the one-student rate (Decided, Joshua, 8 Dec 2026).
-  - Built with the booking page where students pick a time (slice 7).
+  - The distance charge is split among the group (Decided, Joshua, 11 Dec 2026). With a S$30 charge, two students pay S$15 each on top of their rate, and one student alone pays all S$30.
+  - When the student who started the class cancels, the class is cancelled for everyone (Decided, Joshua, 11 Dec 2026). Their friends are told and pay nothing. The student who started it pays nothing in time, and for their own place only when they cancel late. For a weekly class they choose "Just this class" or "The entire series", and that is what is cancelled for everyone.
+  - Built on 11 Dec 2026. Details settled while building (Recommended):
+    - The booking page asks "How many students?" when the coach has rates for classes: "Just one student", or "A group class of up to 2", up to the largest. It says what an hour costs each student by class size.
+    - A group class needs a place when it is asked for, so friends know where to go. A lesson's place can still be agreed later.
+    - The link to share comes once the coach accepts. Until then there is no class to join.
+    - The class needs one student, so it always goes ahead, and only people with the link can find it.
+    - While the coach decides, the most a place can cost is held on the student's card, as for any place in a class. Lesson credit isn't used, because classes are paid by card.
+    - Each student's part of the distance charge is rounded up to the cent. It counts as part of the price, so weather that stops a class partway lowers it with the rest.
+    - The student who started the class and cancels it late pays for their place by how many were in it, without their part of the distance charge, because nobody travels. With "Charge it even when no trip happens" on, their part is included.
+    - That late charge is taken at once, because nobody can take the place in a cancelled class. A friend who had cancelled late before then pays nothing after all.
+    - A holiday of the student who started it cancels the classes in it for everyone, as if they had cancelled each one, and a weekly class makes no new week in their holiday.
+    - If their card is declined, only their own place is lost, and the class goes on for the others.
+    - The coach's class screen says who started the class, who books the court and the student's note.
 - Parents: a parent joins for a child, as with lesson links. A parent with two children can take one place or two, one for each child who joins.
 - The coach's time: a group class holds its time only once at least one student has confirmed. Until then other students can still book that time, as with a lesson link; if someone does, the class link says the time has been taken (Recommended, the lesson link rule).
 - Where payments are off (a site with no Airwallex keys), students join without paying, as with lesson links. Paying is under "Paying for a class" below.

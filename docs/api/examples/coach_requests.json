@@ -27,6 +27,7 @@
       "change": null,
       "times": null,
       "make_up_line": null,
+      "class_lines": [],
       "also_requested_by": [
         "Priya Lim"
       ]
@@ -64,6 +65,7 @@
       "change": null,
       "times": null,
       "make_up_line": null,
+      "class_lines": [],
       "also_requested_by": []
     },
     {
@@ -93,6 +95,7 @@
       "change": null,
       "times": null,
       "make_up_line": null,
+      "class_lines": [],
       "also_requested_by": [
         "James Wu"
       ]
@@ -128,6 +131,7 @@
       "change": null,
       "times": null,
       "make_up_line": null,
+      "class_lines": [],
       "also_requested_by": []
     }
   ],

@@ -274,6 +274,14 @@ class _RequestCard extends StatelessWidget {
                 ),
               if (request.makeUpLine case final line?)
                 _Line(icon: Symbols.event_repeat_rounded, text: line),
+              for (final (i, line) in request.classLines.indexed)
+                if (i == 0)
+                  _Line(icon: Symbols.groups_rounded, text: line)
+                else
+                  Text(
+                    line,
+                    style: HiCoachText.caption.copyWith(color: c.grey),
+                  ),
               if (place != null)
                 _Line(icon: Symbols.location_on_rounded, text: place),
               if (report != null) ...[

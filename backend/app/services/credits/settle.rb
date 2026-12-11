@@ -72,7 +72,8 @@ module Credits
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
-      wanted = Cancellations::Rules.free?(@lesson) ? 0 : @lesson.duration_minutes
+      # A booking that asks for a group class takes none: classes are paid by card.
+      wanted = Cancellations::Rules.free?(@lesson) || @lesson.for_class? ? 0 : @lesson.duration_minutes
       held = uses.sum(&:minutes)
       held -= let_go(held - wanted) if held > wanted
       held += take(wanted - held) if held < wanted

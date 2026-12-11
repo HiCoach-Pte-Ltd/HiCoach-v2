@@ -78,6 +78,7 @@ module Web
       return not_found unless series
 
       @page = ::Student::WeeklyRequestPage.new(series, current_user)
+      redirect_to @page.class_path if @page.class_path
     end
 
     # POST /home/requests/:id/take_back
