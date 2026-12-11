@@ -44,7 +44,7 @@ class CoachHomeApiTest < ActionDispatch::IntegrationTest
     body = response.parsed_body
     assert_not body["money"].key?("this_week_cents")
     assert_equal({ "name" => "December", "earned_cents" => 159_852, "booked_cents" => 38_060, "best_month_cents" => 468_336 }, body["month"])
-    assert_equal 147_568, body.dig("money", "wallet_cents")
+    assert_equal [ 139_956, 7_612, true ], body["money"].values_at("wallet_cents", "pending_cents", "can_withdraw")
     assert_equal 4, body["requests_waiting"]
     assert_equal [ [ "Alex Tan", 30_448 ], [ "Priya Lim", 30_448 ], [ "Chloe", 22_836 ], [ "James Wong", 22_836 ], [ "Marcus Tan", 22_836 ] ],
                  body.dig("students", "top").map(&:values)

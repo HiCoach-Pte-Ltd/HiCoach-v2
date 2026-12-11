@@ -131,7 +131,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   test "there is no weekly figure" do
     assert_not summary[:money].key?(:this_week_cents)
     assert_not summary[:month].key?(:so_far_cents)
-    assert_equal %i[wallet_cents withdraw_by paid_on], summary[:money].keys
+    assert_equal %i[wallet_cents pending_cents can_withdraw withdraw_by paid_on], summary[:money].keys
     assert_equal %i[name earned_cents booked_cents best_month_cents], summary[:month].keys
   end
 
@@ -165,8 +165,18 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_equal "2026-12-19T23:59:00+08:00", summary(at: t("2026-12-13 09:00")).dig(:money, :withdraw_by)
   end
 
-  test "the wallet is what was earned minus what was withdrawn" do
-    assert_equal 147_568, summary.dig(:money, :wallet_cents)
+  test "the wallet is the Wallet tab's available amount, with its pending amount beside it" do
+    wallet = Coach::Wallet.new(coach, now: now).call
+    money = summary[:money]
+    assert_equal [ wallet[:available_cents], wallet[:pending_cents] ], money.values_at(:wallet_cents, :pending_cents)
+    assert_equal [ 139_956, 7_612 ], money.values_at(:wallet_cents, :pending_cents)
+    assert money[:can_withdraw]
+  end
+
+  test "after withdrawing everything, Home has nothing to withdraw but still shows what is pending" do
+    Coach::Withdraw.new(coach, now: now).call
+    money = summary[:money]
+    assert_equal [ 0, 7_612, false ], money.values_at(:wallet_cents, :pending_cents, :can_withdraw)
   end
 
   test "the month block for the sample Saturday" do
@@ -199,7 +209,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_nil s.dig(:month, :earned_cents)
     assert_nil s.dig(:month, :best_month_cents)
     assert_equal 0, s.dig(:month, :booked_cents)
-    assert_equal 0, s.dig(:money, :wallet_cents)
+    assert_equal [ 0, 0, false ], s[:money].values_at(:wallet_cents, :pending_cents, :can_withdraw)
     assert_equal [], s.dig(:today, :lessons)
     assert_equal 0, s[:requests_waiting]
     assert_not s[:calendar_connected]

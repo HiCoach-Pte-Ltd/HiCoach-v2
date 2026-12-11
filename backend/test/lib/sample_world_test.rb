@@ -37,7 +37,7 @@ class SampleWorldTest < ActiveSupport::TestCase
   test "the sample week, moved to a given Saturday, matches the designs" do
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     home = Coach::HomeSummary.new(daniel, now: t("2026-12-12 08:45")).call
-    assert_equal 147_568, home.dig(:money, :wallet_cents)
+    assert_equal [ 139_956, 7_612 ], home[:money].values_at(:wallet_cents, :pending_cents)
     assert_equal 4, home[:requests_waiting]
     assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336 }, home[:month])
   end
@@ -68,7 +68,7 @@ class SampleWorldTest < ActiveSupport::TestCase
     anchor = Date.new(2027, 3, 6)
     SampleWorld.load!(anchor_saturday: anchor)
     home = Coach::HomeSummary.new(daniel, now: now_for(anchor)).call
-    assert_equal 147_568, home.dig(:money, :wallet_cents)
+    assert_equal [ 139_956, 7_612 ], home[:money].values_at(:wallet_cents, :pending_cents)
     assert_equal 4, home[:requests_waiting]
     assert_equal "March", home.dig(:month, :name)
     assert_equal Date.new(2027, 3, 6), home.dig(:today, :date).then { Date.iso8601(_1) }
