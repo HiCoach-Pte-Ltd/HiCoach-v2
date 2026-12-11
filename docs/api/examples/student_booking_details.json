@@ -1,0 +1,14 @@
+{
+  "money_line": "S$80 is held on your card, not taken. Free to cancel until 24 hours before.",
+  "title": "Wed 16 Dec, 7:00 am",
+  "line": "1 h of tennis with Daniel, S$80",
+  "weekly": {
+    "question": "Make this a weekly lesson?",
+    "lines": [
+      "Every Wednesday, 7:00 to 8:00 am, with Daniel, at S$80 a lesson.",
+      "Each lesson is free to cancel until 24 hours before."
+    ],
+    "yes_label": "Repeat every week",
+    "no_label": "Just this lesson"
+  }
+}

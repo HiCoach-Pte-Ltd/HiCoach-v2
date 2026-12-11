@@ -4,7 +4,7 @@
     time" reloads the page with the time, and "Next" is checked again by the booking page. %>
 <div class="web-custom-picks">
   <div class="web-field">
-    <label class="web-label" for="custom-day">Day</label>
+    <label class="web-label" for="custom-day"><%= custom.day_label %></label>
     <select id="custom-day" name="day" data-custom-pick>
       <% custom.days.each do |choice| %>
         <option value="<%= choice.value %>" <%= "selected" if choice.current %>><%= choice.label %></option>
@@ -12,7 +12,7 @@
     </select>
   </div>
   <div class="web-field">
-    <label class="web-label" for="custom-starts">Starts</label>
+    <label class="web-label" for="custom-starts"><%= custom.starts_label %></label>
     <select id="custom-starts" name="starts" data-custom-pick>
       <% custom.starts.each do |choice| %>
         <option value="<%= choice.value %>" <%= "selected" if choice.current %>><%= choice.label %></option>
@@ -20,7 +20,7 @@
     </select>
   </div>
   <div class="web-field">
-    <label class="web-label" for="custom-ends">Ends</label>
+    <label class="web-label" for="custom-ends"><%= custom.ends_label %></label>
     <select id="custom-ends" name="minutes" data-custom-pick data-part="ends">
       <% custom.ends.each do |choice| %>
         <option value="<%= choice.value %>" <%= "selected" if choice.current %>><%= choice.label %></option>

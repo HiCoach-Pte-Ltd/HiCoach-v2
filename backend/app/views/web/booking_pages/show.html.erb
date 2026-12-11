@@ -90,7 +90,7 @@
         <% end %>
         <% if (choices = @page.class_choices).any? %>
           <div class="web-field">
-            <label class="web-label" for="book-class-size">How many students?</label>
+            <label class="web-label" for="book-class-size"><%= @page.class_label %></label>
             <select id="book-class-size" name="class_size" aria-describedby="book-class-lines">
               <% choices.each do |value, label| %>
                 <option value="<%= value %>"><%= label %></option>
@@ -105,7 +105,7 @@
           </div>
         <% end %>
         <fieldset class="web-day">
-          <legend>Who is it for?</legend>
+          <legend><%= @page.who_label %></legend>
           <% @page.people.each_with_index do |(id, name), i| %>
             <label class="web-check"><input type="radio" name="learner_id" value="<%= id %>" <%= "checked" if i.zero? %>> <span><%= name %></span></label>
           <% end %>
@@ -113,12 +113,12 @@
         <%# Shown only once "A new child" is picked; without JavaScript always, with its hint. %>
         <div class="web-book-child" data-book-child>
           <label class="web-field">
-            <span class="web-label">New child's name</span>
+            <span class="web-label"><%= @page.child_name_label %></span>
             <input type="text" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off">
             <span class="web-hint">Only if you chose "A new child".</span>
           </label>
           <label class="web-field">
-            <span class="web-label">New child's birth year</span>
+            <span class="web-label"><%= @page.child_year_label %></span>
             <select name="child_birth_year">
               <option value="">Choose a year</option>
               <% @page.birth_years.each do |year| %>
@@ -159,9 +159,9 @@
                 <span class="web-hint"><%= @page.place_charge_hint %></span>
               <% end %>
               <label class="web-field">
-                <span class="web-label">Court or meeting point (optional)</span>
+                <span class="web-label"><%= @page.detail_label %></span>
                 <input type="text" name="location_detail" maxlength="<%= @page.detail_max %>" autocomplete="off"
-                       placeholder="For example, Court 3, or the lobby of Block B">
+                       placeholder="<%= @page.detail_placeholder %>">
               </label>
             </div>
           </details>
@@ -172,7 +172,7 @@
               <%= render "pick_chevron" %>
             </summary>
             <fieldset class="web-day web-pick-body">
-              <legend>Who books the court?</legend>
+              <legend><%= @page.court_question %></legend>
               <% @page.court_choices.each_with_index do |(value, label), i| %>
                 <label class="web-check"><input type="radio" name="court_booker" value="<%= value %>" <%= "checked" if i.zero? %>> <span><%= label %></span></label>
               <% end %>

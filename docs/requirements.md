@@ -1814,6 +1814,13 @@ The money line where the points above are silent (Recommended: Claude's choice, 
 - A coach whose free cancelling ends the night before: "Free to cancel until 8 pm the night before."
 - With a group class picked, "Place" says "Needed for a class" until a place is set, and opens.
 
+The phone app's booking (the server's part built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
+
+- The same request sent twice, as a phone on a bad connection can: when every lesson or weekly request it asks for already waits for the coach exactly as asked (the same person, times, place, court, note and class), the app is answered as the first time, and nothing more is booked, held or told to the coach. A different request for a time already asked for is still refused, as on hicoach.app ("You've already asked for that time."). hicoach.app keeps refusing a second send.
+- Until the app's card screens are built (piece A5), someone with no card, or with a lesson unpaid, sees the website's sentence and a button that opens "Your card" on hicoach.app, which comes back to the coach's booking page. A bank that wants to approve the hold at booking opens hicoach.app's page for it the same way.
+- The details step's heading: one lesson is "Wed 16 Dec, 7:30 pm" with "1 h of tennis with Daniel, S$80", as drawn; several are "3 lessons" with "1 h of tennis with Daniel, S$80 each"; a group class says "a group class of up to 4" in place of the price.
+- The weekly question for several times: "Make these weekly lessons?", one line for each time ("Every Wednesday, 7:30 to 8:30 pm, with Daniel, at S$80 a lesson."), the cancelling line once, and "Just these lessons". A group class's lines leave out the price. A custom time isn't asked, as it is never weekly.
+
 ### Simpler student screens, 11 Dec 2026
 
 Joshua agreed the same day to the same style on the other student screens (Decided, 11 Dec 2026). Three rules: show only what is needed for the next tap; put what is optional behind a row that opens; keep explanations to one short line, and only about money or cancelling.

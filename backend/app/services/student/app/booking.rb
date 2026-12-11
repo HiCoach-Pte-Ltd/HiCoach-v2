@@ -1,0 +1,130 @@
+module Student
+  module App
+    # Booking in the app (piece A6): hicoach.app's booking page (BookingPage), its custom time
+    # (CustomTimePage) and its details step as JSON, with the drawings' words where the app's screens
+    # differ ("Repeat every week" and the weekly question). Every amount and sentence is written here
+    # or in those pages; the app shows them as given.
+    module Booking
+      REPEAT_LABEL = "Repeat every week".freeze
+      # The button and line that send a person to hicoach.app while the app has no card screens (A5).
+      CARD_BUTTONS = { card: "Add a card to book", owes: "Your card" }.freeze
+
+      # The booking screen for one coach at one length.
+      def self.screen(page)
+        { coach: coach(page), price_lines: page.price_lines, **state(page),
+          length_label: page.length_label,
+          lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
+          length_price_lines: page.length_price_lines,
+          days: page.days.map { day(_1) }, none_line: (page.none_line unless page.any_free?),
+          busy_label: BookingPage::BUSY_WORDS, busy_line: (page.busy_line if page.my_calendar?),
+          custom_label: (page.custom_label if page.custom_times?), max_times: page.max_times,
+          sports: page.choose_sport? ? page.sports.map { |id, label| { id: id, label: label } } : [],
+          class_label: (page.class_label if page.class_choices.any?),
+          class_choices: page.class_choices.map { |value, label| { value: value, label: label } },
+          class_lines: page.class_choices.any? ? [ *page.class_price_lines, page.class_line ] : [],
+          who_label: page.who_label, people: page.people.map { |id, name| { id: id, name: name } },
+          new_child: { name_label: page.child_name_label, name_max: page.child_name_max, year_label: page.child_year_label,
+                       years: page.birth_years },
+          repeat_label: REPEAT_LABEL,
+          rows: { place: page.place_row, court: page.court_row, note: page.note_row },
+          place: { unset: page.place_unset, needed: page.place_needed, label: page.place_label, hint: page.place_hint,
+                   search: page.place_search?, placeholder: page.place_placeholder, charge_hint: page.place_charge_hint,
+                   max: page.place_max, detail_label: page.detail_label, detail_placeholder: page.detail_placeholder,
+                   detail_max: page.detail_max },
+          court: { unset: page.court_unset, question: page.court_question,
+                   choices: page.court_choices.map { |value, label| { value: value, label: label } } },
+          note: { unset: page.note_unset, label: page.note_label, max: page.note_max },
+          money_line: page.money_line, button: page.button }
+      end
+
+      # The custom time: the three lists and what the time picked is.
+      def self.custom(page)
+        choices = ->(list) { list.map { { value: _1.value, label: _1.label, current: _1.current } } }
+        { title: page.title, with_line: page.with_line, day_label: page.day_label, starts_label: page.starts_label,
+          ends_label: page.ends_label, days: choices.(page.days), starts: choices.(page.starts), ends: choices.(page.ends),
+          time: page.time.params, answer: page.answer.to_s, free: page.free?, said_line: page.said_line, span: page.span,
+          price_lines: page.price_lines, next_label: page.next_label }
+      end
+
+      # The details step for the request as it stands: the money line, the heading, and the weekly
+      # question asked before sending when "Repeat every week" is off (null with it on, for a custom
+      # time, or while the request would be refused).
+      def self.details(page, book, repeat:, custom:, class_size:)
+        asked = book.asked
+        return { money_line: page.money_line(book.held_cents), title: nil, line: nil, weekly: nil } unless asked
+
+        runs = asked.runs
+        minutes = ((runs.first.last - runs.first.first) / 60).round
+        size = Requests::Book.class_sizes(asked.coach_sport).find { _1.to_s == class_size.to_s }
+        price = Copy.money(Requests::Book.price_cents(asked.coach_sport, minutes)) unless size
+        what = "#{Copy.duration(minutes)} of #{asked.coach_sport.sport.name.downcase} with #{page.coach_first_name}"
+        { money_line: page.money_line(book.held_cents),
+          title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
+          line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
+          weekly: (weekly(page, runs, price) unless repeat || custom) }
+      end
+
+      # What the app shows once the request is sent: the website's notice, what was made, the lesson's
+      # screen when it is one lesson, and the hold the bank wants approved (on hicoach.app until A5).
+      def self.sent(result, coach_profile, user, now:)
+        made = result.lessons + result.series
+        lesson = (LessonPage.new(result.lessons.first, user, now: now) if result.lessons.one?)
+        approve = result.approve&.then do |held|
+          { lesson_id: held.id, line: LessonPage.new(held, user, now: now).approve_booking_line,
+            web_url: WebAddress.url("account/pay/#{held.id}?#{{ return_to: "/home/lessons/#{held.id}" }.to_query}") }
+        end
+        { notice: BookingPage.sent_notice(coach_profile, made, weekly: result.series.any?),
+          lesson_ids: result.lessons.map(&:id), weekly_request_ids: result.series.map(&:id),
+          lesson: lesson && LessonScreen.new(lesson, user, now: now).call, approve: approve }
+      end
+
+      # hicoach.app's "Your card", which comes back to the coach's booking page.
+      def self.card_url(coach_profile) = WebAddress.url("account/card?return_to=/#{coach_profile.slug}")
+
+      # What a booking screen's state refuses with, for what can only be asked while the person can
+      # book (the custom time, the details step, the place): Book's own codes. Raises Requests::Refused.
+      REFUSALS = { closed: %w[book_closed book_closed], stopped: %w[account_stopped account_stopped],
+                   owes: %w[payment_owed book_payment_owed], card: %w[card_needed book_card_needed] }.freeze
+
+      def self.check_open!(page)
+        code, key = REFUSALS[page.state]
+        raise Requests::Refused.new(code, Copy.refusal(key)) if code
+      end
+
+      def self.coach(page)
+        coach = page.coach
+        { id: coach.id, slug: coach.slug, name: page.coach_name, first_name: page.coach_first_name, photo_url: page.coach_photo_url }
+      end
+
+      # state: open, closed, stopped, owes (a lesson unpaid) or card (no card yet). state_line says why
+      # the times can't be asked for; for owes and card, web_label and web_url open hicoach.app's card page.
+      def self.state(page)
+        state = page.state
+        line = { closed: page.closed_line, stopped: page.stopped_line, owes: page.owes_line, card: page.card_line }[state]
+        { state: state.to_s, state_line: line, web_label: CARD_BUTTONS[state],
+          web_url: (card_url(page.coach) if CARD_BUTTONS.key?(state)) }
+      end
+
+      def self.day(day)
+        { date: day.id.delete_prefix("day-"), name: day.name, number: day.number, label: day.label, free: day.free,
+          parts: day.parts.map do |part|
+            { name: part.name, starts: part.starts.map do |start|
+              { label: start.label, starts_at: start.value, ends_at: Time.zone.at(start.to).iso8601, free: start.free,
+                span: start.span, taken_line: start.taken_line, busy: start.busy }
+            end }
+          end }
+      end
+
+      # "Make this a weekly lesson?", naming each time and how to cancel (spec, "Student screens in the
+      # phone app": asked about a weekly lesson). price: what each lesson costs; nil for a group class.
+      def self.weekly(page, runs, price)
+        one = runs.one?
+        { question: one ? "Make this a weekly lesson?" : "Make these weekly lessons?",
+          lines: [ *runs.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." },
+                   "Each lesson is free to cancel until #{page.window_line}." ],
+          yes_label: REPEAT_LABEL, no_label: one ? "Just this lesson" : "Just these lessons" }
+      end
+      private_class_method :coach, :state, :day, :weekly
+    end
+  end
+end

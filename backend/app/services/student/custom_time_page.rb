@@ -41,6 +41,9 @@ module Student
     def back_label = "Back to the times"
     def next_label = "Next"
     def check_label = "Check this time"
+    def day_label = "Day"
+    def starts_label = "Starts"
+    def ends_label = "Ends"
     # This page with the time, where the booking page sends a time that can't be asked for.
     def time_path = "#{path}?#{@time.params.to_query}"
 
@@ -99,9 +102,10 @@ module Student
       end
     end
 
-    private
-
+    # Requests::CustomTime#check: :free, :taken, :too_soon or :too_far.
     def answer = @answer ||= @time.check(@coach, now: @now)
+
+    private
 
     def today = @now.in_time_zone.to_date
 

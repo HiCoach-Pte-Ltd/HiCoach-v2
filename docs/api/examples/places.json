@@ -1,7 +1,7 @@
 {
   "suggestions": [
-    { "google_place_id": "ChIJkallang01", "name": "Kallang Tennis Centre", "address": "52 Stadium Rd, Singapore" },
-    { "google_place_id": "ChIJkallang03", "name": "Kallang Squash Centre", "address": "8 Stadium Blvd, Singapore" }
+    { "google_place_id": "ChIJkallang01", "name": "Kallang Tennis Centre", "address": "52 Stadium Rd, Singapore", "ticket": "eyJfcmFpbHMiOnsiZGF0YSI6WyJDaElKa2FsbGFuZzAxIl19fQ==--5d1b3c" },
+    { "google_place_id": "ChIJkallang03", "name": "Kallang Squash Centre", "address": "8 Stadium Blvd, Singapore", "ticket": "eyJfcmFpbHMiOnsiZGF0YSI6WyJDaElKa2FsbGFuZzAzIl19fQ==--9a2f41" }
   ],
   "recent": [],
   "credit": "Google Maps",

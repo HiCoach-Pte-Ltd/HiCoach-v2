@@ -42,6 +42,14 @@ Rails.application.routes.draw do
             post "requests/:request_id/take_back", to: "lesson_changes#take_back_request"
           end
         end
+        # Booking a coach by their address, as on hicoach.app/daniel-reyes (Api::V1::Student::BookingsController).
+        resources :coaches, only: [], param: :slug, format: false do
+          resource :booking, only: %i[show create], format: false do
+            get :custom
+            get :details
+            post :place
+          end
+        end
       end
       namespace :coach do
         resource :profile, only: :create, format: false
