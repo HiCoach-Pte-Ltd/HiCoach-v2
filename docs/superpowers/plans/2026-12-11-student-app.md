@@ -49,7 +49,8 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
    keys (see "The card trial"). Then "Your card", paying what is owed, and approving a payment with
    the bank.
 6. **A6, booking.** The length first (30 min, 1 h, 1 h 30 min or 2 h), then start times on the hour and
-   the half hour (spec, "The length of a booked lesson, 11 Dec 2026"); for me or a child, every
+   the half hour (spec, "The length of a booked lesson, 11 Dec 2026"), or a custom time, with the
+   coach's switch to turn those off (spec, "A custom time, 11 Dec 2026"); for me or a child, every
    week, the place, the price, and the weekly request's page. It comes after the card, because
    booking needs a saved card while payments are on. The server work (`Coach::FreeSlots`,
    `Requests::Book`) and hicoach.app's booking page change together, as a pull request of their own
@@ -129,3 +130,7 @@ goes back to Joshua, with the website's page as the way out.
   redrawn to match; the app and website are unchanged.
 - 11 Dec 2026: from Joshua's comments on the canvas: "Who is it for?" on one line with an add-child
   icon, and a sixteenth screen that asks about a weekly lesson when "Repeat every week" is off.
+- 11 Dec 2026: the drawings merged (PR 241). Then Joshua asked for fewer words and for a custom time:
+  the booking screens redrawn simpler, and two screens added. Then the other 13 screens made
+  simpler the same way. Still open: the travel-time question, and whether hicoach.app's pages get the
+  shorter words too.
