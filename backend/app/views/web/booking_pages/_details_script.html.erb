@@ -1,0 +1,72 @@
+<%# The details step's small helpers. Each row says what is set as it changes, in the server's words
+    while nothing is (data-empty). The new child's fields show only once "A new child" is picked. A
+    field the browser finds missing opens its row. The money line is asked for again from the
+    server (GET /:slug/money) when the form changes; while that can't be had, it is the general line.
+    No money is worked out here. %>
+<script>
+  (function () {
+    var form = document.querySelector("[data-book-form]");
+    if (!form) return;
+
+    var place = form.querySelector("#book-place");
+    var note = form.querySelector("#book-note");
+    var child = form.querySelector("[data-book-child]");
+    var money = form.querySelector("[data-book-money-line]");
+
+    function say(row, text, empty) {
+      var value = form.querySelector('[data-book-row="' + row + '"]');
+      value.textContent = text || empty || value.getAttribute("data-empty");
+      value.classList.toggle("web-pick-set", Boolean(text));
+    }
+
+    function rows() {
+      say("place", place.value.trim(), place.required ? form.querySelector('[data-book-row="place"]').getAttribute("data-needed") : "");
+      var court = form.querySelector('input[name="court_booker"]:checked');
+      say("court", court && court.value ? court.nextElementSibling.textContent : "");
+      say("note", note.value.trim());
+      var who = form.querySelector('input[name="learner_id"]:checked');
+      child.hidden = !(who && who.value === "new");
+    }
+
+    var asked = 0;
+    var wait;
+    var sent = ["length", "times[]", "sport_id", "repeat", "class_size", "place_ticket", "place_charge_cents", "day", "starts", "minutes"];
+
+    function ask() {
+      var mine = ++asked;
+      var query = new URLSearchParams();
+      new FormData(form).forEach(function (value, name) { if (sent.indexOf(name) >= 0) query.append(name, value); });
+      fetch(form.getAttribute("data-money") + "?" + query.toString(), { credentials: "same-origin", headers: { "Accept": "text/html" } })
+        .then(function (response) {
+          if (!response.ok) throw new Error(String(response.status));
+          return response.text();
+        })
+        .then(function (html) {
+          if (mine !== asked) return; // a later change is being asked about
+          var fresh = document.createElement("div");
+          fresh.innerHTML = html;
+          var line = fresh.querySelector("[data-book-money-line]");
+          if (line) money.textContent = line.textContent;
+        })
+        .catch(function () { if (mine === asked) money.textContent = form.getAttribute("data-money-general"); });
+    }
+
+    function later() {
+      clearTimeout(wait);
+      wait = setTimeout(ask, 250);
+    }
+
+    form.addEventListener("input", rows);
+    form.addEventListener("change", function (event) {
+      rows();
+      if (sent.indexOf(event.target.name) >= 0) later();
+    });
+    form.addEventListener("invalid", function (event) {
+      var row = event.target.closest("details");
+      if (row) row.open = true;
+    }, true);
+    rows();
+    // Starts the browser kept ticked, or a custom time: the line for them at once.
+    ask();
+  })();
+</script>

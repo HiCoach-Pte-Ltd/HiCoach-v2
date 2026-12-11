@@ -367,6 +367,34 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-book-said { margin-top: var(--space-2); min-height: 16px; }
 .web-book-picked ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
 .web-book-picked[hidden] { display: none; }
+.web-book-child { display: flex; flex-direction: column; gap: var(--space-4); }
+.web-book-child[hidden] { display: none; }
+
+/* The details as three rows in one bordered group, as drawn: the name, then what is set in Grey (Ink
+   once something is), and a chevron that turns down while the row is open. A row is a native
+   <details>, so it opens with the keyboard and without JavaScript. */
+.web-picks { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); }
+.web-pick + .web-pick { border-top: 1px solid var(--line); }
+.web-pick summary {
+  display: flex; align-items: center; gap: var(--space-2); min-height: 52px; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  list-style: none; cursor: pointer; border-radius: var(--radius-lg);
+}
+.web-pick summary::-webkit-details-marker { display: none; }
+.web-pick summary:hover { background: var(--paper-2); }
+.web-pick-name { flex: none; font-weight: 600; }
+/* A long note or place is cut to one line here; it is all still in its box. */
+.web-pick-value {
+  flex: 1; min-width: 0; text-align: right; font-size: 14px; font-weight: 600; color: var(--grey);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.web-pick-set { color: var(--ink); }
+.web-pick-chevron { flex: none; color: var(--grey); }
+.web-pick[open] .web-pick-chevron { transform: rotate(90deg); }
+.web-pick-body { padding: 0 var(--space-4) var(--space-4); }
+.web-pick-body.web-field { gap: var(--space-2); }
+/* The one line about the money and cancelling, just above the button (spec, "Simpler booking screens"). */
+.web-book-money { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--grey); }
+.web-book-money + .web-button { margin-top: 0; }
 
 /* A custom time (spec, "A custom time, 11 Dec 2026"): "Custom time" sits under the starts as the
    secondary button, so the starts stay the first choice. Its page stacks Day, Starts and Ends, then
