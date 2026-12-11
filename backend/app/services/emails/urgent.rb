@@ -13,13 +13,14 @@ module Emails
   #                          for without being asked again, or passed them over
   #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #   package_renewal_declined   a package's auto-renew didn't go through, so it is bought again by hand
+  #   package_renewal_needs_approval   the bank wants the student to approve a package's renewal
   #
   # Only the person paying is emailed, never the coach, and not someone who stopped reminder emails
   # with the link at the foot of one. Once the phone app sends push, a person with the app can be
   # left out here.
   class Urgent
     KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid].freeze
-    PACKAGE_KINDS = %w[package_renewal_declined].freeze
+    PACKAGE_KINDS = %w[package_renewal_declined package_renewal_needs_approval].freeze
 
     # Queues the email for a notification that has just been recorded, when it is one of these.
     # A fault here never stops what recorded the notification.
@@ -49,7 +50,9 @@ module Emails
     end
 
     def self.message(notification)
-      return package_declined(notification.data) if PACKAGE_KINDS.include?(notification.kind)
+      if PACKAGE_KINDS.include?(notification.kind)
+        return notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
+      end
 
       (UrgentClass::KINDS.include?(notification.kind) ? UrgentClass : self).new(notification).message
     end
@@ -62,6 +65,16 @@ module Emails
                            "Nothing was charged, and it won't renew by itself again.",
                            "You can buy it again with another card." ],
                   button: "Buy it again", url: data.fetch("link_url"))
+    end
+
+    def self.package_approve(data)
+      package = Copy.package_title(data.fetch("hours"), data.fetch("sport_name"))
+      coach = Copy.first_name(data.fetch("coach_name"))
+      Message.new(subject: "Approve the payment to renew your package with #{coach}",
+                  lines: [ "Your bank wants you to approve #{Copy.money(data.fetch('price_cents'))} to renew your #{package} with #{coach}. " \
+                           "Nothing has been taken yet.",
+                           "Open the package, pay, and approve it with your bank." ],
+                  button: "Approve the payment", url: data.fetch("link_url"))
     end
 
     def initialize(notification)

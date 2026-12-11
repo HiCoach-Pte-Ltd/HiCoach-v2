@@ -12,9 +12,12 @@ module Packages
   #   when the coach has paused or deleted the package, changed its hours or raised its price (the
   #   student is asked first: a fresh link to buy it at the new price), or the student has no saved
   #   card, owes for a lesson or is stopped from booking.
-  # - A card that is declined, or whose bank wants to approve the payment with the student (who isn't
-  #   there), buys nothing: auto-renew is turned off and the student is emailed a link to buy it again
-  #   with another card (package_renewal_declined).
+  # - A card that is declined buys nothing: auto-renew is turned off and the student is emailed a link
+  #   to buy it again with another card (package_renewal_declined).
+  # - When the bank wants the student to approve the payment (3-D Secure), nothing is taken yet: the
+  #   student is emailed a link to the package, where they pay and their bank asks them to approve
+  #   (package_renewal_needs_approval). "Renew automatically" stays checked there, so the package
+  #   they buy renews in turn.
   #
   # Credits::Settle asks for this as soon as a lesson's reservation leaves a package with an hour or
   # less (RenewPackageJob); PackageCreditsJob runs it every hour too, in case that was missed.
@@ -111,7 +114,15 @@ module Packages
         Buy.settle(purchase, now: @now)
         return if purchase.reload.paid?
       end
+      return needs_approval(purchase) if hold.status == "needs_action"
+
       declined(purchase, hold.failure_code.presence || hold.status)
+    end
+
+    def needs_approval(purchase)
+      purchase.update!(status: "failed", failure_code: "needs_approval")
+      gateway.release(purchase.intent_id)
+      tell("package_renewal_needs_approval", price_cents: purchase.price_cents, link_url: fresh_link.url)
     end
 
     def declined(purchase, code)

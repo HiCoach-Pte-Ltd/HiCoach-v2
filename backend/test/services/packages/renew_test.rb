@@ -137,15 +137,24 @@ module Packages
       end
     end
 
-    test "a bank that wants to approve it with her is treated as declined, and the hold is let go" do
+    test "a bank that wants her to approve it takes nothing yet and emails her a link to approve it" do
       with_payments do |fake|
         first = buy(fake)
         fake.needs_action = true
         book(3, 3, 3, 1)
+        assert_emails(1) { perform_enqueued_jobs }
 
         assert_equal [ first.reload.renewal.intent_id ], fake.released
-        assert_equal 1, told("package_renewal_declined").count
-        assert_not first.auto_renew
+        assert_empty fake.captured
+        assert_empty told("package_renewal_declined")
+        approve = told("package_renewal_needs_approval").sole
+        link = PackageLink.where(payer: sarah).order(:created_at).last
+        assert_equal [ 95_500, link.url ], approve.data.values_at("price_cents", "link_url")
+        assert_equal "Approve the payment to renew your package with Daniel", ActionMailer::Base.deliveries.last.subject
+
+        # On the link she pays, her bank approves, and the package she buys renews in turn.
+        fake.needs_action = false
+        assert Buy.new(link, sarah, now: Time.current).call.auto_renew
       end
     end
 

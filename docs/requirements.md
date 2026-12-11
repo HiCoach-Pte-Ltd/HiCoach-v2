@@ -374,10 +374,10 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
   - A declined card: nothing is bought, auto-renew is turned off, and the student is emailed to buy again with another card. Lessons that no credit covers follow the usual rules.
   - A package the coach has deleted or paused doesn't renew, and the student is told (Decided, Joshua, 11 Dec 2026).
   - Built 11 Dec 2026, with these details (Recommended, for Joshua to confirm):
-    - The box "Renew automatically" is on the package link page, under the price. The student turns it off with "Turn off" next to "Your 10 hours of tennis renews automatically." on their home page. Packages bought before this was built don't renew: their buyers never saw the box.
+    - The box "Renew automatically" is on the package link page, under the price. The student turns it off with "Turn off" next to "Your 10 hours of tennis renews automatically." on their home page. Packages bought before this was built start with auto-renew off, because their buyers never saw the box; the student can turn it on with "Turn on" next to the package on their home page, which needs a saved card (Joshua, 11 Dec 2026). A package already used up renews as soon as it is turned on.
     - A renewal is tried once. Besides a price rise, a change to the package's hours also asks the student first. A student who owes for a lesson or is stopped from booking isn't charged; they are told it didn't renew. Wherever the student is asked first, they get a link to buy it.
-    - A bank that wants the student to approve the renewal (3-D Secure) is treated like a declined card, because the student isn't there to approve it.
-    - Only a declined renewal is emailed, with a "Buy it again" link. The other notices are in the app.
+    - When the bank wants the student to approve the renewal (3-D Secure), nothing is taken yet and the student is emailed "Approve the payment" with a link to the package. There they pay and their bank asks them to approve it, and the package they buy renews in turn (Joshua, 11 Dec 2026: they just need to approve it).
+    - Only a declined renewal and a renewal waiting for the bank's approval are emailed. The other notices are in the app (Joshua, 11 Dec 2026).
 
 ### Recurring lessons
 
