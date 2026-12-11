@@ -4,6 +4,8 @@
 # - confirmed: they have the place.
 # - paying: they asked to join a class within 6 days and their card isn't held yet, for example
 #   because their bank wants to approve it (GroupClasses::Join). It doesn't take up space.
+# - giving: it is being given to them from the waiting list while their card is held
+#   (GroupClasses::GivePlaces). It doesn't take up space either.
 # - cancelled: given up, or never had; cancelled_reason "card" when it was given up because the
 #   payment couldn't be held (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
 #
@@ -11,10 +13,12 @@
 # - late_charge_cents: what it costs, for the whole class. nil when it was given up in time.
 # - still_counts: whether the coach chose that the student still counts towards the class size, which
 #   sets what the others pay. nil until the coach chooses; the student counts meanwhile.
+#
+# free_until: a place from the waiting list can be given up free until then, however close the class is.
 class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
-  STATUSES = %w[confirmed paying cancelled].freeze
+  STATUSES = %w[confirmed paying giving cancelled].freeze
   CANCEL_REASONS = %w[card].freeze
 
   belongs_to :group_class
@@ -30,6 +34,7 @@ class GroupClassPlace < ApplicationRecord
 
   scope :confirmed, -> { where(status: "confirmed") }
   scope :paying, -> { where(status: "paying") }
+  scope :giving, -> { where(status: "giving") }
   scope :late, -> { where(status: "cancelled").where.not(late_charge_cents: nil) }
   # The places that are paid for, and those that set the class size (GroupClasses::Price).
   scope :paid_for, -> { confirmed.or(late) }
@@ -49,6 +54,8 @@ class GroupClassPlace < ApplicationRecord
     elsif before == "confirmed" then record_step("left")
     end
   end
+  # The first on the class's waiting list gets it.
+  after_update_commit { GroupClasses::WaitingList.place_opened(group_class) if saved_change_to_status? && status_before_last_save == "confirmed" }
   before_save do
     self.cancelled_reason = nil unless status == "cancelled"
     # Joined again: what leaving late cost is gone.

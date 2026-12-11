@@ -18,6 +18,8 @@ module GroupClasses
   #   cancel_line     under the choices: who is told and that nobody is charged
   #   late_cancels    each student who cancelled late and pays for their place (LateCancel.about), with
   #                   the coach's choice about them while there is one
+  #   waiting_list    who is in line for a place, first in line first, as students; waiting_line says
+  #                   how it works, or is null when nobody is. A weekly class has one list
   #   can_report_weather  whether the coach can say now that weather stopped it (WeatherStop)
   #   weather_line    what the students pay when weather stopped it partway, else null
   #   cancelled_line  why a cancelled class isn't happening, else null
@@ -42,6 +44,7 @@ module GroupClasses
       places = group_class.places.confirmed.includes(:learner, :payer).order(:created_at, :id).to_a
       joined = places.size
       late = LateCancel.list(group_class, now: now)
+      waiting = group_class.to_come?(now) ? WaitingList.waits(group_class).includes(:learner, :payer).in_line.to_a : []
       { id: group_class.id, title: group_class.shown_title, sport_name: group_class.sport.name,
         starts_at: group_class.starts_at.in_time_zone.iso8601, ends_at: group_class.ends_at.in_time_zone.iso8601,
         location_name: group_class.location_name, place: Places.shown(group_class), description: group_class.description,
@@ -51,16 +54,28 @@ module GroupClasses
         joined_line: group_class.joined_line(joined), lines: lines(group_class, joined).compact,
         rates: group_class.rate_card.rows(from: group_class.min_students, up_to: group_class.capacity,
                                           minutes: group_class.duration_minutes),
-        students: places.map do |place|
-          { learner_name: place.learner.name, learner_age: Copy.learner_age(place.learner, now),
-            payer_name: (place.payer.name if place.learner.user_id != place.payer_id) }
-        end,
+        students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now) },
+        waiting_line: waiting_line(group_class, waiting.size),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
-        cancel_line: cancel_line(joined + late.size), cancelled_line: cancelled_line(group_class),
+        cancel_line: cancel_line(joined + late.size, group_class.weekly? ? 0 : waiting.size), cancelled_line: cancelled_line(group_class),
         late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
         calendar_file_url: (LessonCalendarFile.url(group_class) if LessonCalendarFile.offered?(group_class, now: now)),
         link: Share.call(group_class) }
+    end
+
+    # who: a place in the class, or someone in line for one.
+    def self.student(who, now)
+      { learner_name: who.learner.name, learner_age: Copy.learner_age(who.learner, now),
+        payer_name: (who.payer.name if who.learner.user_id != who.payer_id) }
+    end
+
+    # "When a place opens, the first in line gets it, until 2 hours before the class."
+    def self.waiting_line(group_class, waiting)
+      return if waiting.zero?
+      return "When a place opens, the first in line gets it, until 2 hours before the class." unless group_class.weekly?
+
+      "When a place opens, for one week or for every week, the first in line gets it, until 2 hours before the class."
     end
 
     def self.cancel_choices(group_class, now)
@@ -83,11 +98,15 @@ module GroupClasses
     end
 
     # "Its 3 students are told, and nobody is charged.", or "Nobody has joined yet, so nobody is told."
-    # told: the students in it, and those who cancelled late, who then don't pay either.
-    def self.cancel_line(told)
+    # told: the students in it, and those who cancelled late, who then don't pay either. waiting: how
+    # many are on the list that ends with it ("The 2 on the waiting list are told too.").
+    def self.cancel_line(told, waiting)
       return "Nobody has joined yet, so nobody is told." if told.zero?
 
-      "#{told == 1 ? 'Its student is' : "Its #{told} students are"} told, and nobody is charged."
+      line = "#{told == 1 ? 'Its student is' : "Its #{told} students are"} told, and nobody is charged."
+      return line if waiting.zero?
+
+      "#{line} The #{waiting == 1 ? 'one' : waiting} on the waiting list #{waiting == 1 ? 'is' : 'are'} told too."
     end
 
     def self.cancelled_line(group_class)
@@ -140,6 +159,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :too_few_line
+    private_class_method :student, :waiting_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :too_few_line
   end
 end

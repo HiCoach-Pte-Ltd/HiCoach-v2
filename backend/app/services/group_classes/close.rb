@@ -4,7 +4,7 @@ module GroupClasses
   # them, and each who cancelled late and now pays nothing. Nobody is charged (spec, "Group classes", answers of 8 Dec 2026): ClassPaymentsJob lets the
   # cards' holds go. A cancelled class holds
   # no time: for a week of a weekly class the time is free that week. The students keep their rows,
-  # so a cancelled class still says who was in it. Run it inside the coach's lock.
+  # so a cancelled class still says who was in it. Its waiting list ends (WaitingList.close). Run it inside the coach's lock.
   module Close
     # every_week: the classes are every class still to come of a weekly class the coach cancelled.
     # detail: why the coach can't make it (Cancellation::DETAILS), and note: the coach's own words;
@@ -14,6 +14,7 @@ module GroupClasses
       classes = classes.select { _1.status == "open" }.sort_by(&:starts_at)
       return [] if classes.empty?
 
+      WaitingList.close(classes, reason: reason, every_week: every_week, now: now)
       places = GroupClassPlace.paid_for.where(group_class_id: classes.map(&:id)).includes(:learner, :payer)
                               .order(:created_at, :id).to_a
       classes.each do |group_class|

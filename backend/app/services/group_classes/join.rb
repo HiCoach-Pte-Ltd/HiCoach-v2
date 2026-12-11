@@ -11,10 +11,13 @@ module GroupClasses
   #   holiday or another class), the class closes as taken instead and the coach is told (class_taken).
   # - Each learner joins the coach's students, and the coach is told (class_joined).
   # - Someone who cancelled late pays nothing once their place is taken (LateCancel.free_taken).
+  # - A place that opens in a full class goes to its waiting list first: while someone in line is to
+  #   be given it, the class is still full for anyone else (WaitingList.ahead?).
   # - A weekly class (spec, "Weekly classes") is joined as a whole: group_class is its next class to
   #   come, and each learner becomes a member with a place in every week's class made so far and
-  #   still to start (ExtendWeekly gives members their places in the weeks made later). Its time is
-  #   held already, so it never closes as taken.
+  #   still to start (ExtendWeekly gives members their places in the weeks made later). So there must
+  #   be space every week, not only in the next class. Its time is held already, so it never closes
+  #   as taken.
   #
   # While payments are on (spec, "Paying per class, the hold"), joining needs a saved card, and an
   # account that owes for something it had can't join. For a class within 6 days each learner's place
@@ -69,11 +72,10 @@ module GroupClasses
         next unless places.all?(&:held?)
         refuse("class_closed") unless Page.open?(@class, @now)
 
-        joined = @class.joined
-        next taken if joined.zero? && !@series && !free?
-        refuse("class_full") if places.size > @class.capacity - joined
+        next taken if @class.joined.zero? && !@series && !free?
+        refuse("class_full") unless room?(places.map(&:learner_id))
 
-        join(places.map(&:learner), joined)
+        join(places.map(&:learner))
       end
       let_go if result&.status == :taken
       result
@@ -103,15 +105,33 @@ module GroupClasses
       in_class = @class.places.confirmed.pluck(:learner_id)
       return taken if in_class.empty? && !@series && !free?
 
-      fresh = wanted_learners.reject { in_class.include?(_1.id) }
-      refuse("class_full") if fresh.size > @class.capacity - in_class.size
-      return join(fresh, in_class.size) unless fresh.any? && Payments::ClassHold.due?(@class, @now)
+      # Someone in this week only, from the waiting list, can still join a weekly class.
+      there = @series ? in_class & members : in_class
+      wanted = wanted_learners.reject { there.include?(_1.id) }
+      refuse("class_full") unless room?(wanted.map(&:id), behind_the_line: true)
+      fresh = wanted.reject { in_class.include?(_1.id) }
+      return join(wanted) unless fresh.any? && Payments::ClassHold.due?(@class, @now)
 
       # Someone in an earlier try that wasn't finished, and not in this one.
       paying.where.not(learner: fresh).update_all(status: "cancelled", updated_at: @now)
       fresh.each { @class.places.find_or_initialize_by(learner: _1).update!(payer: @user, status: "paying", updated_at: @now) }
       Result.new(status: :paying)
     end
+
+    # Whether there is space for these learners, this week and, for those new to a weekly class, every
+    # week. behind_the_line: and nobody on the waiting list goes first.
+    def room?(learner_ids, behind_the_line: false)
+      return true if learner_ids.empty?
+
+      new_here = learner_ids - @class.places.confirmed.pluck(:learner_id)
+      new_ones = learner_ids - members
+      return false if new_here.size > WaitingList.spaces(@class) || (@series && new_ones.size > WaitingList.spaces_every_week(@series))
+
+      !(behind_the_line && WaitingList.ahead?(@class, @now, one_week: new_ones.empty?))
+    end
+
+    # Who has a place every week; nobody in a one-off class.
+    def members = @series ? @series.members.confirmed.pluck(:learner_id) : []
 
     def check
       refuse("class_closed") unless Page.open?(@class, @now)
@@ -148,12 +168,10 @@ module GroupClasses
       raise
     end
 
-    # Inside the coach's lock: these learners take their places, beside the ones already in it.
-    def join(learners, others)
-      learners.each { take_place(_1) }
-      LateCancel.free_taken(@class) if learners.any?
-      hold_time if others.zero? && !@series
-      tell_coach(learners, others + learners.size) if learners.any?
+    # Inside the coach's lock: these learners take their places.
+    def join(learners)
+      TakePlaces.call(learners, payer: @user, classes: classes_joined, now: @now, every_week: @series.present?) if learners.any?
+      tell_coach(learners, @class.joined) if learners.any?
       Result.new(status: :joined, learners: learners)
     end
 
@@ -176,24 +194,11 @@ module GroupClasses
       [ own, *@children.map { |name, year| Children.find_or_add(@user, name: name, birth_year: year, now: @now) } ].compact
     end
 
-    def take_place(learner)
-      classes_joined.each { _1.places.find_or_initialize_by(learner: learner).update!(payer: @user, status: "confirmed") }
-      @series&.members&.find_or_initialize_by(learner: learner)&.update!(payer: @user, status: "confirmed")
-      CoachStudent.find_or_create_by!(coach_profile: @coach, payer: @user, learner: learner) do |pair|
-        pair.joined_on = @now.in_time_zone.to_date
-      end
-      @user.update!(roles: @user.roles | [ learner.user_id == @user.id ? "student" : "parent" ])
-    end
-
     # The class itself, or every week of a weekly class that is open and still to start.
     def classes_joined
       return [ @class ] unless @series
 
       @classes_joined ||= @series.group_classes.where(status: "open").where("starts_at > ?", @now).order(:starts_at).to_a
-    end
-
-    def hold_time
-      Requests::DeclineCompeting.call(@coach, starts_at: @class.starts_at, ends_at: @class.ends_at, except: [], now: @now)
     end
 
     def tell_coach(learners, joined)

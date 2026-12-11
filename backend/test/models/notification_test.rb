@@ -7,7 +7,7 @@ class NotificationTest < ActiveSupport::TestCase
                     cancellation_waived reschedule_withdrawn weather_reported weather_waived reschedule_lapsed
                     coach_holiday_removed coach_holiday_changed link_confirmed link_taken class_joined class_taken
                     class_left class_cancelled class_too_few class_place_lost class_needs_approval class_unpaid
-                    class_late_charge class_place_taken class_weather_stopped
+                    class_late_charge class_place_taken class_weather_stopped class_place_given class_place_missed class_wait_ended
                     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings price_rise_kept lesson_hold_failed lesson_unpaid
                     lesson_needs_approval lesson_hold_lost lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
                     lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed

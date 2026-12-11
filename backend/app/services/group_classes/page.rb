@@ -4,7 +4,9 @@ module GroupClasses
   #   open       there is space and it hasn't started: the class and its prices; sign in, then join
   #   joined     this account has a place: who it is for, the form again while there is space, and
   #              a way to cancel each place until the class starts
-  #   full       every place is taken
+  #   waiting    this account is on its waiting list: who, and how many are ahead of them
+  #   full       every place is taken, or the next one to open goes to someone on the waiting list:
+  #              the way to join the list, until it closes
   #   started    it has started (or ended) and this account isn't in it
   #   taken      another booking took the time before anyone joined: the coach's booking page
   #   cancelled  the coach cancelled it (for the weather, or with why they can't make it, which is
@@ -17,6 +19,8 @@ module GroupClasses
   # Cancelling a place (spec, "Leaving and cancelling a class", 8 Dec 2026): a pop-up asks first. For
   # a weekly class it asks whether to cancel just this class or the entire series. A student in a
   # weekly class who cancelled this week's place still shows as joined: they have the later weeks.
+  # Someone with one week's place from the waiting list is in that week only; a later week of theirs
+  # has a page of its own (?week=2026-12-30), where they can cancel it.
   # Every sentence is written here; the view shows it as given.
   class Page
     # How many children's names the join form asks for at once.
@@ -29,12 +33,17 @@ module GroupClasses
 
     attr_reader :group_class, :coach
 
-    def initialize(group_class, user, now:)
+    # The page of one week of a weekly class.
+    def self.week_path(group_class) = "/g/#{group_class.shared_code}?week=#{group_class.starts_at.in_time_zone.to_date.iso8601}"
+
+    # one_week: the page shows a week of theirs other than the next class, so nobody joins from it.
+    def initialize(group_class, user, now:, one_week: false)
       @group_class = group_class
       @user = user
       @now = now
       @coach = group_class.coach_profile
       @series = group_class.group_class_series
+      @one_week = one_week
       @joined = group_class.joined
     end
 
@@ -52,6 +61,7 @@ module GroupClasses
       {
         open: "#{@group_class.shown_title} with #{coach_name}",
         joined: my_names.one? ? "Your place is booked" : "Your places are booked",
+        waiting: waiting_title,
         full: "This class is full",
         started: "This class has started",
         taken: "This time has been taken",
@@ -62,9 +72,9 @@ module GroupClasses
     # The sentence under the title, or nil.
     def intro
       {
-        joined: "#{coach_first_name} has been told. #{my_names.to_sentence} #{my_names.one? ? 'is' : 'are'} in " \
-                "#{@group_class.shown_title} #{joined_when}.#{" #{away_line}" if away_line}",
-        full: "Every place has been taken. Ask #{coach_first_name} if another class is coming up.",
+        joined: [ "#{coach_first_name} has been told.", joined_line, guest_line, away_line ].compact.join(" "),
+        waiting: "You're told when a place opens.",
+        full: full_intro,
         started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
@@ -95,13 +105,15 @@ module GroupClasses
     end
 
     # Under the prices while the class can be joined or left: until when cancelling is free, or that
-    # it no longer is. Nil while payments are off.
+    # it no longer is. Nil while payments are off, and once it is late in a full class: a place from
+    # the waiting list is free to cancel for an hour even then (wait_lines).
     def cancel_line
       return unless Payments.on? && self.class.open?(@group_class, @now)
       return "You can cancel a week for free until #{window_line} its class. After that you pay for that week's place." if @series
 
       closes_at = @group_class.cancellation_window_closes_at
       return "Free to cancel until #{Copy.day_time(closes_at)}. After that you pay for your place." if @now <= closes_at
+      return unless can_join? || state == :joined
 
       "#{LateCancel.why(@group_class)}, so if you join and then cancel, you pay for your place."
     end
@@ -125,7 +137,60 @@ module GroupClasses
     # What weather stopping the class partway means for this account's places, or nil.
     def weather_line = (WeatherStop.student_line(@group_class, my_places.size) if my_places.any?)
 
-    def details? = %i[open joined full].include?(state)
+    def details? = %i[open joined waiting full].include?(state)
+
+    # A place this account got from the waiting list late, which can still be given up free.
+    def given_lines
+      closes_at = @group_class.cancellation_window_closes_at
+      my_places.select { _1.free_until && _1.free_until >= @now && @now > closes_at }.map do |place|
+        "#{own?(place) ? 'Your' : "#{Copy.first_name(place.learner.name)}'s"} place came from the waiting list, so you can " \
+          "cancel it for free until #{Copy.day_time(place.free_until)}."
+      end
+    end
+
+    # The weeks of a weekly class this account has a place in without coming every week, other than
+    # the one shown: [line, path] pairs.
+    def other_weeks
+      return [] unless @user && @series
+
+      weeks = Family.places(@user).confirmed.joins(:group_class).where.not(group_class_id: @group_class.id)
+                    .where(group_classes: { group_class_series_id: @series.id, status: "open" })
+                    .where("group_classes.starts_at > ?", @now).where.not(learner_id: @series.members.confirmed.select(:learner_id))
+                    .includes(:learner, group_class: :group_class_series).order("group_classes.starts_at")
+      weeks.map do |place|
+        [ "#{own?(place) ? 'You have' : "#{place.learner.name} has"} a place on #{Copy.day(place.group_class.starts_at)}.",
+          self.class.week_path(place.group_class) ]
+      end
+    end
+
+    # One of this account's learners on the waiting list, where they stand, and the button that takes
+    # them off it.
+    MyWait = Data.define(:learner_id, :line, :button)
+
+    def my_wait_rows
+      line = my_waits.any? ? WaitingList.line(@group_class).map(&:learner_id) : []
+      my_waits.map do |wait|
+        MyWait.new(learner_id: wait.learner_id, line: stands(wait, line.index(wait.learner_id).to_i),
+                   button: own?(wait) ? "Leave the waiting list" : "Take #{Copy.first_name(wait.learner.name)} off the waiting list")
+      end
+    end
+
+    # Whether the waiting list can be joined: the class is full, and places are still given.
+    def can_wait?
+      !@one_week && self.class.open?(@group_class, @now) && !can_join? && WaitingList.open?(@group_class, @now)
+    end
+
+    # What joining the list means (spec, "The waiting list"): read before joining it.
+    def wait_lines
+      paid = Payments.on?
+      hours = WaitingList::CLOSES_BEFORE.in_hours.to_i
+      [ "If a place opens and you're next, you're in the class straight away#{" and it's charged to your card like any class" if paid}. " \
+        "We'll tell you when it happens. You can leave the list at any time.",
+        ("The list gives what opens: one week when someone gives up one week, or every week when someone leaves the class. " \
+         "After one week you stay in line for the rest." if @series),
+        "Places are given until #{hours} hours before #{@series ? 'each' : 'the'} class.",
+        ("Nothing is held on your card until you have a place. Then you can cancel it for free for at least an hour." if paid) ].compact
+    end
 
     # Label and value pairs for the class.
     def rows
@@ -206,15 +271,30 @@ module GroupClasses
       end
     end
 
-    # Whether the join form shows: open, with space, to anyone (signed in or not yet).
-    def can_join? = self.class.open?(@group_class, @now) && spaces_left.positive?
+    # Whether the join form shows: open, with space, to anyone (signed in or not yet). Not while
+    # a place that has opened is going to someone on the waiting list.
+    def can_join?
+      return @can_join if defined?(@can_join)
 
-    def spaces_left = @group_class.capacity - @joined
+      @can_join = !@one_week && self.class.open?(@group_class, @now) && spaces_left.positive? &&
+                  !WaitingList.ahead?(@group_class, @now, one_week: back_for_this_week?)
+    end
+
+    # In this class; for a weekly class in every week too, unless one of theirs only wants this week back.
+    def spaces_left
+      here = @group_class.capacity - @joined
+      return here if @series.nil? || back_for_this_week?
+
+      [ here, WaitingList.spaces_every_week(@series) ].min
+    end
 
     # Ticked to start with, unless the account's own learner is already in.
     def myself_ticked? = (my_places + my_members).none? { _1.learner.user_id == @user&.id }
 
-    def child_fields = [ spaces_left, CHILD_FIELDS ].min
+    # The same on the waiting list form: not when they are in the class or in line already.
+    def myself_waits? = ((@series ? my_members : my_places) + my_waits).none? { own?(_1) }
+
+    def child_fields = can_join? ? [ spaces_left, CHILD_FIELDS ].min : CHILD_FIELDS
     # Beside each child's name: a new child is added with a birth year (Children).
     def birth_years = Children.years(@now)
 
@@ -225,13 +305,61 @@ module GroupClasses
 
     private
 
+    def own?(record) = record.learner.user_id == @user&.id
+
+    # "1 person is", "2 people are".
+    def people(count) = count == 1 ? "1 person is" : "#{count} people are"
+
+    # This account's learners on the waiting list, its own first.
+    def my_waits
+      return [] unless @user
+
+      @my_waits ||= WaitingList.waits(@group_class).where(id: Family.waits(@user).select(:id)).includes(:learner)
+                               .sort_by { [ own?(_1) ? 0 : 1, _1.learner.name ] }
+    end
+
+    # "You're on the waiting list", or "Chloe Moh and Ethan Moh are on the waiting list".
+    def waiting_title
+      names = my_waits.map { _1.learner.name }
+      who = if my_waits.any? { own?(_1) } then "You're"
+      else "#{names.to_sentence} #{names.one? ? 'is' : 'are'}"
+      end
+      "#{who} on the waiting list"
+    end
+
+    # "You're next in line for a place every week.", or "2 people are ahead of Chloe Moh."
+    def stands(wait, ahead)
+      name = own?(wait) ? "you" : wait.learner.name
+      if ahead.positive? then "#{people(ahead)} ahead of #{name}."
+      else "#{own?(wait) ? "You're" : "#{name} is"} next in line#{' for a place every week' if @series}."
+      end
+    end
+
+    # A weekly class: one of theirs comes every week, but not to this one.
+    def back_for_this_week?
+      in_class = my_places.map(&:learner_id)
+      my_members.any? { !in_class.include?(_1.learner_id) }
+    end
+
+    # "Every place has been taken. 2 people are on the waiting list."
+    def full_intro
+      return "Every place has been taken. Ask #{coach_first_name} if another class is coming up." unless can_wait?
+
+      waiting = WaitingList.waits(@group_class).count
+      start = @series && @joined < @group_class.capacity ? "There is no place every week just now." : "Every place has been taken."
+      "#{start} #{waiting.zero? ? 'Nobody is on the waiting list yet.' : "#{people(waiting)} on the waiting list."}"
+    end
+
     # place: theirs in this class; nil for a member of a weekly class who cancelled this week.
     def my_learner(learner, place)
       own = learner.user_id == @user.id
       whose = own ? "your" : "#{Copy.first_name(learner.name)}'s"
       day = Copy.day(@group_class.starts_at)
       question, note, choices =
-        if @series.nil?
+        if @series && my_members.none? { _1.learner_id == learner.id }
+          # One week's place, from the waiting list.
+          [ "Cancel #{whose} place on #{day}?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
+        elsif @series.nil?
           [ "Cancel #{whose} place in this class?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif place
           [ "Do you want to cancel just this class, or the entire series?",
@@ -301,8 +429,26 @@ module GroupClasses
       return [ [ "When", Copy.day_time(@group_class.starts_at) ] ] unless @series
 
       [ [ "When", "Every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}" ],
-        [ "Next class", Copy.day(@group_class.starts_at) ],
+        [ @one_week ? "This class" : "Next class", Copy.day(@group_class.starts_at) ],
         ([ "Until", "#{Copy.day(@series.ends_on)} #{@series.ends_on.year}" ] if @series.ends_on) ].compact
+    end
+
+    # "Lisa Moh is in Beginners' clinic on Wed 16 Dec, 8:00 am."; for a weekly class, those who come
+    # every week. nil when nobody does.
+    def joined_line
+      names = @series ? my_members.map { _1.learner.name } : my_names
+      "#{names.to_sentence} #{names.one? ? 'is' : 'are'} in #{@group_class.shown_title} #{joined_when}." if names.any?
+    end
+
+    # Those with this week's place only, from the waiting list.
+    def guest_line
+      return unless @series
+
+      names = (my_places.map(&:learner) - my_members.map(&:learner)).map(&:name)
+      return if names.empty?
+
+      "#{names.to_sentence} #{names.one? ? 'has' : 'have'} a place in #{@group_class.shown_title} on " \
+        "#{Copy.day_time(@group_class.starts_at)}, for that week only."
     end
 
     # "on Wed 16 Dec, 8:00 am", or "every Wednesday, 8:00 am. The next class is on Wed 16 Dec" (the
@@ -311,7 +457,7 @@ module GroupClasses
       return "on #{Copy.day_time(@group_class.starts_at)}" unless @series
 
       every = "every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}"
-      my_places.any? ? "#{every}. The next class is on #{Copy.day(@group_class.starts_at)}" : every
+      (my_places.map(&:learner_id) & my_members.map(&:learner_id)).any? ? "#{every}. The next class is on #{Copy.day(@group_class.starts_at)}" : every
     end
 
     def find_state
@@ -319,8 +465,9 @@ module GroupClasses
       return :cancelled if @group_class.status == "cancelled"
       return :joined if my_places.any? || my_members.any?
       return :started unless @group_class.starts_at > @now
+      return :waiting if my_waits.any? && WaitingList.open?(@group_class, @now)
 
-      spaces_left.positive? ? :open : :full
+      can_join? ? :open : :full
     end
 
     # The account's own place first, then its children by name: the places it pays for, and those

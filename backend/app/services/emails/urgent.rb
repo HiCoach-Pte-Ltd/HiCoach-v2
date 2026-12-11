@@ -9,6 +9,8 @@ module Emails
   #   lesson_unpaid          the lesson went ahead and isn't paid for
   #   class_needs_approval, class_place_lost, class_unpaid   the same for a place in a group class
   #                          (UrgentClass)
+  #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
+  #                          for without being asked again, or passed them over
   #
   # Only the person paying is emailed, never the coach, and not someone who stopped reminder emails
   # with the link at the foot of one. Once the phone app sends push, a person with the app can be

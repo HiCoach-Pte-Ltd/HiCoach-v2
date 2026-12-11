@@ -1,15 +1,19 @@
 module Emails
   # The emailed reminders about a student's place in a group class (Urgent says who gets them).
   class UrgentClass
-    KINDS = %w[class_needs_approval class_place_lost class_unpaid].freeze
+    KINDS = %w[class_needs_approval class_place_lost class_unpaid class_place_given class_place_missed].freeze
 
-    def self.place(notification) = GroupClassPlace.find_by(id: notification.data["place_id"])
+    # The place it is about; or the place in line, for someone the waiting list passed over, or who
+    # has every week from now on but none of the weeks made so far. Either names who learns and pays.
+    def self.place(notification)
+      GroupClassPlace.find_by(id: notification.data["place_id"]) || GroupClassWait.find_by(id: notification.data["wait_id"])
+    end
 
     def initialize(notification)
       @notification = notification
       @data = notification.data
       @place = self.class.place(notification)
-      @class = @place.group_class
+      @class = @place.is_a?(GroupClassWait) ? GroupClass.find(@data.fetch("group_class_id")) : @place.group_class
     end
 
     def message
@@ -17,6 +21,8 @@ module Emails
       when "class_needs_approval" then needs_approval
       when "class_place_lost" then place_lost
       when "class_unpaid" then unpaid
+      when "class_place_given" then place_given
+      when "class_place_missed" then place_missed
       end
     end
 
@@ -47,6 +53,42 @@ module Emails
       lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
       lines << "Check your card, then join again if there is still space."
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,
+                  button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
+    end
+
+    # From the waiting list: they are in the class without being asked again.
+    def place_given
+      every_week = @data["every_week"]
+      runs = every_week ? "every #{@class.group_class_series.weekday_name} from #{day_time}" : "on #{day_time}"
+      lines = [ "A place opened, so #{who_is} in #{title} #{runs}." ]
+      if @data["amount_cents"]
+        lines << "It's charged to your card like any class, when the class ends: #{Copy.money(@data['amount_cents'])} at most#{' each week' if every_week}."
+      end
+      lines << "If it doesn't suit any more, cancel it on the class's page. That's free until #{Copy.day_time(free_until)}."
+      path = @class.weekly? && !every_week ? GroupClasses::Page.week_path(@class) : "/g/#{@class.shared_code}"
+      Message.new(subject: "#{who_is.upcase_first} in the class on #{day}", lines: lines, button: "See the class",
+                  url: WebAddress.url(path.delete_prefix("/")))
+    end
+
+    # "you're", or "Chloe is" for a parent.
+    def who_is = whose == "your" ? "you're" : "#{Copy.first_name(@place.learner.name)} is"
+
+    # An hour after they got it, or when free cancellation ends if that is later.
+    def free_until = [ Time.zone.parse(@data.fetch("free_until")), @class.cancellation_window_closes_at ].max
+
+    # Why a place that opened went to the next in line, by the notice's reason.
+    MISSED = {
+      "declined" => "Your card was declined",
+      "no_card" => "There's no card on your account that can be charged",
+      "owed" => "A lesson you've had isn't paid for yet",
+      "approval" => "Your bank wanted to approve the payment, and the class was too close to wait for that"
+    }.freeze
+
+    def place_missed
+      why = MISSED.fetch(@data.fetch("reason"))
+      Message.new(subject: "#{whose.upcase_first} place in the class on #{day} went to the next in line",
+                  lines: [ "A place opened in #{title} on #{day_time}. #{why}, so it went to the next in line. Nothing was charged.",
+                           "#{who_is.upcase_first} off the waiting list now. Check your card, then join the list again." ],
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
     end
 

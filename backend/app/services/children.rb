@@ -94,9 +94,13 @@ module Children
   def self.remove(user, child)
     refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
 
+    # They come off the waiting lists they are on.
+    waits = GroupClassWait.where(learner_id: child.id)
     if other_parents?(user, child)
+      waits.where(payer_id: user.id).delete_all
       child.guardian_links.where(parent_id: user.id).destroy_all
     else
+      waits.delete_all
       child.destroy!
     end
     child

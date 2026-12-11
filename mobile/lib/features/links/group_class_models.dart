@@ -195,6 +195,8 @@ class GroupClassDetails {
     required this.share,
     this.repeatsLine,
     this.students = const [],
+    this.waitingList = const [],
+    this.waitingLine,
     this.cancelChoices = const [],
     this.cancelLine,
     this.cancelledLine,
@@ -242,6 +244,12 @@ class GroupClassDetails {
 
   /// Who is in the class, in the order they joined.
   final List<ClassStudent> students;
+
+  /// Who is in line for a place in a full class, first in line first.
+  final List<ClassStudent> waitingList;
+
+  /// How the waiting list works, or null when nobody is on it.
+  final String? waitingLine;
 
   /// What "Cancel class" asks: one choice for a one-off class, two for a week
   /// of a weekly class; empty when the class can't be cancelled any more.
@@ -294,6 +302,13 @@ class GroupClassDetails {
           ? _text(j, 'repeats_line')
           : null,
       // Not sent by a server from before classes could be cancelled.
+      // Not sent by a server from before the waiting list.
+      waitingList: j.containsKey('waiting_list')
+          ? jsonList(j, 'waiting_list', ClassStudent.fromJson)
+          : const [],
+      waitingLine: j.containsKey('waiting_line')
+          ? _text(j, 'waiting_line')
+          : null,
       students: j.containsKey('students')
           ? jsonList(j, 'students', ClassStudent.fromJson)
           : const [],
