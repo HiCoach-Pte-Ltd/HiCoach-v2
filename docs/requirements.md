@@ -199,7 +199,7 @@ Unanswered and short-notice bookings:
   - Credits only (Joshua, 11 Dec 2026, replacing the same day's "saved card or credits"): the coach can do this only when the student's credits with this coach cover the whole lesson. The student's card is never held or charged this way. Anyone else gets a lesson link as before.
   - A lesson with a distance charge can't be confirmed this way, because the distance charge is always paid by card (see Distance surcharge). Recommended, for Joshua to confirm.
   - The student's say: the student is told at once. They can cancel it free for a while after being told, and their credits go back; after that, the coach's usual cancellation rules apply. Recommended detail, for Joshua to confirm: free for 24 hours after being told, and never after the lesson starts.
-  - Weekly lessons too: a coach can confirm a weekly series the same way. Open question for Joshua: what happens to the later weeks when the student's credits run out.
+  - Weekly lessons too: a coach can confirm a weekly series the same way. With package auto-renew on (see Lesson packages), the credits renew and the series goes on. Open question for Joshua: what happens to the later weeks when the credits run out and the package doesn't renew (auto-renew off, or the card declined).
 - Short-notice bookings stay on the app (Decided): a student can book any open slot, even one starting within the hour. For a booking made less than 1 hour before the lesson, the coach has until the start time to accept, and the alarm pop-up appears at once. If there is still no answer at the start time, the booking is cancelled automatically, the same way. The card is held at booking, as for any lesson less than 6 days away. Each coach can set a minimum booking notice if they don't want last-minute requests; the default is none.
 
 Notifications (Decided): only at critical times.
@@ -366,6 +366,12 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 - A package can be bought through a payment link (Decided).
 - Buying a package is a money transaction, so the fee applies (Decided).
 - When the coach receives package money: see Payouts and earnings.
+- Auto-renew (Decided, Joshua, 11 Dec 2026): a package renews by itself unless the student unchecks it. The box is checked when they buy, and they can turn it off at any time afterwards.
+  - When: as soon as the student's last credit from the package is reserved for a lesson, so the next lesson already has credits and a weekly series goes on without a gap.
+  - What: the same package at its current price, charged to the student's saved card. A renewal is a purchase, so the fee applies. Only a student with a saved card gets auto-renew; a student who paid by PayNow and has no saved card doesn't. If the coach has raised the price since the last purchase, the student is asked first instead of being charged.
+  - Telling the student: when they have 1 hour of credit left, the student is told that the package will renew and for how much, with a way to turn it off. After a renewal they are told what was charged.
+  - A declined card: nothing is bought, auto-renew is turned off, and the student is emailed to buy again with another card. Lessons that no credit covers follow the usual rules.
+  - Recommended, for Joshua to confirm: a package the coach has deleted or paused doesn't renew, and the student is told.
 
 ### Recurring lessons
 
