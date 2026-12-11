@@ -81,13 +81,14 @@ class RainAsk {
 }
 
 /// Whether rain fell near the lesson's place in the last hour. Sent from
-/// 1 hour before the lesson starts until it starts.
+/// 1 hour before the lesson starts until it ends.
 class RainCheck {
   const RainCheck({required this.rained, required this.line, this.ask});
 
   final bool rained;
 
-  /// "Rain near Farrer Park Tennis Centre in the last hour".
+  /// "Rain near Farrer Park Tennis Centre in the last hour", or "No rain near
+  /// Farrer Park Tennis Centre as of 8:45 am".
   final String line;
 
   /// Null unless it rained.
@@ -115,7 +116,7 @@ class LessonRain {
   final String? line;
 
   /// The card's one line, the chance and the rain check together:
-  /// "60% · no rain in the last hour". Null from a server older than it.
+  /// "60% · no rain as of 8:45 am". Null from a server older than it.
   final String? cardLine;
   final RainCheck? check;
 

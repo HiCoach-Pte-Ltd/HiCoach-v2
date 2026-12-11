@@ -22,28 +22,21 @@ module Rain
     end
 
     class Nea
-      attr_accessor :down, :latest, :day
-      # The feeds asked for: :rainfall, [:rainfall, date].
+      attr_accessor :down, :day
+      # The days asked for.
       attr_reader :asked
 
       def initialize
         @down = false
         @asked = []
-        @latest = { "stations" => {}, "readings" => [] }
         @day = { "stations" => {}, "readings" => [] }
       end
 
-      def rainfall(date: nil)
-        answer(date ? [ :rainfall, date ] : :rainfall, date ? @day : @latest)
-      end
-
-      private
-
-      def answer(feed, payload)
+      def rainfall(date:)
         raise Unavailable, "NEA couldn't be reached (test)" if @down
 
-        @asked << feed
-        payload.deep_dup
+        @asked << date
+        @day.deep_dup
       end
     end
   end

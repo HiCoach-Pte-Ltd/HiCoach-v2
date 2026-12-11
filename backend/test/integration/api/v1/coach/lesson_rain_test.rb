@@ -14,7 +14,7 @@ class CoachLessonRainApiTest < ActionDispatch::IntegrationTest
                          blocks: [ { "at" => "2026-12-12T08:00:00+08:00", "chance" => 60 }, { "at" => "2026-12-12T11:00:00+08:00", "chance" => 35 } ])
     WeatherFeed.create!(name: "nea_rain", fetched_at: t("2026-12-12 08:45"), payload: {
       "stations" => { "S1" => [ 1.3135, 103.851 ] },
-      "readings" => [ { "at" => "2026-12-12T08:20:00+08:00", "wet" => { "S1" => 1.2 } }, { "at" => "2026-12-12T08:45:00+08:00", "wet" => {} } ]
+      "readings" => [ { "at" => "2026-12-12T08:20:00+08:00", "mm" => { "S1" => 1.2 } }, { "at" => "2026-12-12T08:45:00+08:00", "mm" => { "S1" => 0 } } ]
     })
   end
 
