@@ -260,17 +260,22 @@ module Student
     def renewals(coach)
       PackagePurchase.paid.where(payer_id: @user.id, coach_profile_id: coach.id, renewed_at: nil)
                      .includes(:sport, :package, :credit_batch).order(:paid_at)
-                     .select { Packages::Renew.switchable?(_1, now: @now) }.map do |purchase|
-        title = Copy.package_title(purchase.hours, purchase.sport.name)
-        path = "/account/packages/#{purchase.id}/auto_renew"
-        if purchase.auto_renew
-          Renewal.new(line: "Your #{title} renews automatically.", button: "Turn off", path: "#{path}_off", post: true)
-        elsif @user.usable_card(Credits.today(@now))
-          Renewal.new(line: "Your #{title} doesn't renew automatically.", button: "Turn on", path: "#{path}_on", post: true)
-        else
-          Renewal.new(line: "Your #{title} doesn't renew automatically.", button: "Add a card to turn it on",
-                      path: "/account/card", post: false)
-        end
+                     .select { Packages::Renew.switchable?(_1, now: @now) }
+                     .group_by { Copy.package_title(_1.hours, _1.sport.name) }.flat_map do |title, purchases|
+        # Two of the same package are told apart by when each was bought.
+        purchases.map { renewal(_1, purchases.size > 1 ? "#{title} bought #{Copy.day_time(_1.paid_at)}" : title) }
+      end
+    end
+
+    def renewal(purchase, title)
+      path = "/account/packages/#{purchase.id}/auto_renew"
+      if purchase.auto_renew
+        Renewal.new(line: "Your #{title} renews automatically.", button: "Turn off", path: "#{path}_off", post: true)
+      elsif @user.usable_card(Credits.today(@now))
+        Renewal.new(line: "Your #{title} doesn't renew automatically.", button: "Turn on", path: "#{path}_on", post: true)
+      else
+        Renewal.new(line: "Your #{title} doesn't renew automatically.", button: "Add a card to turn it on",
+                    path: "/account/card", post: false)
       end
     end
 

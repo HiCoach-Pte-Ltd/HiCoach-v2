@@ -131,14 +131,17 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         post "#{path}/buy", params: { auto_renew: "0" }
         assert_not purchases.sole.auto_renew
 
-        # A second package, bought with the box left checked.
+        # A second package an hour later, bought with the box left checked. The two are told apart
+        # by when each was bought.
+        travel 1.hour
         @link = PackageLink.create!(coach_profile: coach, package: @link.package)
         post "#{path}/buy", params: { auto_renew: "1" }
         renewing = purchases.sole
         assert renewing.auto_renew
 
         get "/home"
-        assert_includes response.body, "Your 10 hours of tennis renews automatically."
+        assert_includes response.body, "Your 10 hours of tennis bought Sat 12 Dec, 8:45 am doesn&#39;t renew automatically."
+        assert_includes response.body, "Your 10 hours of tennis bought Sat 12 Dec, 9:45 am renews automatically."
         post "/account/packages/#{renewing.id}/auto_renew_off"
         assert_redirected_to "/home"
         assert_not renewing.reload.auto_renew

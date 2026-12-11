@@ -234,6 +234,9 @@ p.web-label { margin: 0; }
 .web-history-older { margin-left: auto; }
 .web-coach-card { margin-top: var(--space-4); }
 .web-coach-card .web-coach { margin-bottom: var(--space-3); }
+/* A package's auto-renew line, with its switch underneath, lined up with the text. */
+.web-renewal { margin-top: var(--space-2); }
+.web-renewal .web-link-button { padding-left: 0; }
 .web-coach-actions { display: flex; gap: var(--space-3); }
 .web-coach-actions .web-button { margin-top: 0; flex: 1; text-align: center; }
 
