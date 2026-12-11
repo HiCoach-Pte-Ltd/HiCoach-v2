@@ -41,7 +41,11 @@ module Requests
         TimeCheck.refuse_unless_free!(@coach, @lesson.starts_at, @lesson.ends_at, except_lesson: @lesson)
 
         made = GroupClasses::FromRequest.one_off(@lesson, now: @now) if @lesson.for_class?
-        @lesson.update!(status: "confirmed") unless made
+        unless made
+          @lesson.update!(status: "confirmed")
+          # A class made from the request adds the student itself (GroupClasses::TakePlaces).
+          CoachStudent.join!(@coach, payer: @lesson.payer, learner: @lesson.learner, on: @now.in_time_zone.to_date)
+        end
         Notify.record(user: @lesson.payer, kind: "booking_accepted", lesson: @lesson,
                       data: { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
                               group_class_id: made&.made&.id }.compact)

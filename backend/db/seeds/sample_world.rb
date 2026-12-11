@@ -167,6 +167,7 @@ module SampleWorld
       create_series
       create_lessons
       create_requests_and_cancellations
+      create_students
       create_credit
       create_money
       create_chats
@@ -312,6 +313,17 @@ module SampleWorld
     # The credit behind the lessons paid with credit: each payer bought exactly the hours their
     # booked lessons take. Nothing is left, so the weeks a series adds later go on the card, and a
     # lesson cancelled free puts its hour back.
+    # Everyone with a booked lesson or an accepted series is one of the coach's students, as accepting
+    # their booking makes them (issue #251); a request waiting for an answer is not yet.
+    def create_students
+      booked = Lesson.where(coach_profile: @coach, status: %w[confirmed completed]).pluck(:payer_id, :learner_id, :starts_at)
+      booked += RecurringSeries.where(coach_profile: @coach, status: "active").pluck(:payer_id, :learner_id, :created_at)
+      booked.group_by { _1.first(2) }.each do |(payer_id, learner_id), rows|
+        CoachStudent.create!(coach_profile: @coach, payer_id: payer_id, learner_id: learner_id,
+                             joined_on: rows.map(&:last).min.in_time_zone.to_date)
+      end
+    end
+
     def create_credit
       bought = at(CREDIT_BOUGHT_AT)
       Lesson.where(coach_profile: @coach).where("reserved_credit_minutes > 0").group_by(&:payer).each do |payer, lessons|
