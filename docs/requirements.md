@@ -857,8 +857,16 @@ Built so far (8 Dec 2026), the server side of a one-off class for the coach (pla
 
 - A class starts on the hour or half hour and runs 30 minutes to 3 hours, as a lesson link does (Recommended). It can't be made for a time a confirmed lesson, a recurring class or a holiday takes; outside the coach's weekly hours or busy in Google Calendar only warns.
 - The title is up to 60 characters, the place up to 120, the description up to 600 and the prerequisite up to 300.
-- Until the usual-rates setting is built, a new class's form starts with the rates, size and minimum of the coach's last class in that sport, or with the sport's hourly rate for one student.
+- A new class's form starts with the coach's usual rates (below). Until the coach sets them it starts with the rates, size and minimum of their last class in that sport, or with the sport's hourly rate for one student.
 - The class's address is `hicoach.app/g/` and a code like a lesson link's. The ready-made message reads "Hi, I'm running a tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis Centre, for up to 4 students. See the details and join here: hicoach.app/g/K7QM4-XP2RD".
+
+The coach's usual rates by class size (built 11 Dec 2026; "Where they are set" above is Joshua's, the details below are Recommended, as built):
+
+- They are in Settings, under "Rates": a "Group classes" list with each sport, for example "Tennis, 2 to 4 students, S$50 to S$60 each", or "Not set yet". A sport without an hourly rate isn't listed until it has one.
+- The coach picks the most students they take, from 2 to 30, and types a rate for each size from 2 up to it. No size can be left out.
+- The one-student rate isn't typed there: it is the sport's hourly rate, so a new hourly rate is the new one-student rate at once. The coach can still give one class its own one-student rate when making it.
+- A new class starts with these rates and takes up to the largest size that has one. "Needs at least" starts as their last class's. Changing the usual rates doesn't change classes already made.
+- "Remove these rates" goes back to starting from the last class.
 
 Built next (8 Dec 2026), the link page where students join (`hicoach.app/g/CODE`):
 
@@ -1732,6 +1740,20 @@ What that changes in the drawings (Recommended: Claude's choices, for Joshua to 
 - Account shows each setting on one line, with what it is set to at the right.
 
 Open: whether hicoach.app's pages get the same shorter words. Until Joshua answers, the website keeps its wording and the app's is shorter, so for these screens "the same wording as hicoach.app" no longer holds; the rules stay the same.
+
+### A lesson the coach sends, 11 Dec 2026
+
+A coach can make a lesson, or a weekly lesson, for a student and send it, in the chat or as a link. The student accepts or declines it (Decided, Joshua, 11 Dec 2026). Until now the student could only confirm it or leave it, so the coach waited without an answer.
+
+Details (Joshua agreed the drawings and these rules the same day: "Yes, looks good"):
+
+- Where it shows in the app: on Home under "Waiting for you", in the Lessons tab in date order, and in the chat when the coach sent it there. All open the same page: "Accept this lesson?", with Accept and Decline, the place, who books the court, the price, when the card is held and charged, and the coach's note.
+- The page says "Others can still book this time until you accept", because a lesson the coach sent doesn't hold its time (Decided, 5 Dec 2026).
+- Accepting is what "Confirm lesson" does today: credit is used first, then the card, and a card is needed if there is something left to pay.
+- Declining asks once, "Decline this lesson?", and can't be undone. The link closes, and the coach is told in the app. Nothing is charged and nobody gets a penalty point. No reason is asked for; "Message" is there for a student who would like another time. The coach can send a new lesson.
+- A weekly lesson is accepted or declined as a whole, not week by week.
+- A lesson nobody answers still closes at its end time, as now.
+- The server and hicoach.app's link page get Decline first, then the app (piece A7 of the plan). The website's button then says "Accept" too, so both use the same words.
 
 ## Data migration
 

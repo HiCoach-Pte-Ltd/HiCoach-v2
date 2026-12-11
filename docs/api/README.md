@@ -109,6 +109,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `class_capacity` | A group class: `capacity` (or, when it isn't sent, the largest size in `rates`) isn't a whole number from 2 to 30 |
 | 422 | `class_minimum` | A group class: `min_students` isn't a whole number from 1 to `capacity` |
 | 422 | `class_rates` | A group class: `rates` is empty, has a row whose `students` isn't 1 to 30 or whose `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000), has a size twice, or has no rate for one of the sizes from `min_students` to `capacity` |
+| 422 | `usual_class_rates` | The usual rates by class size: `rates` isn't a list, doesn't start at 2 students, misses a size or has one twice, goes past 30, or has a rate outside S$1.04 to S$1,000 |
 | 422 | `class_monthly_price` | A weekly group class: `monthly_price_cents` isn't whole cents within what a month can cost (`GroupClasses::Monthly`): S$5.20 to S$5,000 for a 1-hour class |
 | 422 | `class_text` | A group class: the title is over 60 characters, the place over 120, the description over 600 or the prerequisite over 300 |
 | 422 | `price_applies_to` | A new rate's `applies_to` isn't `new_bookings`, `all_series` or `some_series` |
@@ -885,7 +886,7 @@ A class several students join through one link (spec, "Group classes", answers o
 
 ### GET /api/v1/coach/group_classes/defaults
 
-What a new class starts with. Query: `sport_id` (only when the coach teaches more than one sport; `422 link_sport`). `200` `{"sport_id", "capacity", "min_students", "rates": [{"students": 1, "hourly_rate_cents": 8000}]}`: the rates, size and minimum of the coach's last class in that sport, so the rates are typed once. With no class yet: `capacity` `null`, `min_students` 1 and one rate, the sport's hourly rate for one student (`409 rate_needed` when the sport has no rate yet).
+What a new class starts with. Query: `sport_id` (only when the coach teaches more than one sport; `422 link_sport`). `200` `{"sport_id", "capacity", "min_students", "rates": [{"students": 1, "hourly_rate_cents": 8000}]}`: the coach's usual rates by class size (`PUT /api/v1/coach/sports/:id/class_rates`, below) with the sport's hourly rate for one student, and `capacity` the largest size with a rate. A coach who hasn't set them gets the rates and size of their last class in that sport. `min_students` is that last class's, never more than `capacity`. With neither: `capacity` `null`, `min_students` 1 and one rate, the sport's hourly rate for one student (`409 rate_needed` when the sport has no rate yet).
 
 ### GET /api/v1/coach/group_classes/check
 
@@ -1043,7 +1044,7 @@ The weekly hours (design Setup-hours). `200`, example `docs/api/examples/coach_w
 
 ### GET /api/v1/coach/sports, POST /api/v1/coach/sports, PATCH /api/v1/coach/sports/:id, DELETE /api/v1/coach/sports/:id
 
-The sports the coach teaches (spec, "Multiple sports"). `200`, example `docs/api/examples/coach_sports.json`: `sports`, in the order added, each `{id (the coach's sport), sport_id, name, hourly_rate_cents, rate_label}` (`null` rate while it waits for the Rate step), and `choices`, HiCoach's other sports. POST `{"sport_id": "..."}` adds one from the list, or `{"name": "pickleball"}` one typed in: an existing sport of that name, whatever its case, or a new one that joins the list for every coach at once ("Pickleball"); `201`, already taught changes nothing (`422 sport_unknown`, `422 sport_name`). PATCH sets a new rate (below). DELETE stops teaching it and deletes its packages (`409 sport_in_use`, `409 sport_has_credit`). Each answers the same shape; an id that isn't one of the coach's sports is `404 not_found`.
+The sports the coach teaches (spec, "Multiple sports"). `200`, example `docs/api/examples/coach_sports.json`: `sports`, in the order added, each `{id (the coach's sport), sport_id, name, hourly_rate_cents, rate_label, class_rates}` (`null` rate while it waits for the Rate step; `class_rates` the usual rates by group class size, below, `[]` until they are set), and `choices`, HiCoach's other sports. POST `{"sport_id": "..."}` adds one from the list, or `{"name": "pickleball"}` one typed in: an existing sport of that name, whatever its case, or a new one that joins the list for every coach at once ("Pickleball"); `201`, already taught changes nothing (`422 sport_unknown`, `422 sport_name`). PATCH sets a new rate (below). DELETE stops teaching it and deletes its packages (`409 sport_in_use`, `409 sport_has_credit`). Each answers the same shape; an id that isn't one of the coach's sports is `404 not_found`.
 
 ### Price advice: GET /api/v1/coach/price_advice
 
@@ -1074,6 +1075,10 @@ The coach sends one of their packages as a link, `hicoach.app/p/` and a code (sp
 - DELETE: cancels a link nobody has bought through; it closes for good. `200`, the packages list as `GET /api/v1/coach/packages`. `404 not_found` for a link that isn't the coach's or is already cancelled, `409 package_link_bought`.
 
 When a student buys, the coach's wallet follows (spec, "Package money"): a "Paid upfront" package adds a `package_upfront` earning at once; a "Paid per lesson" package adds a `package_credit_used` earning as each lesson that used its credit ends, and a `package_credit_expired` earning for credit that expires unused. The coach is told with a `package_bought` notification.
+
+### PUT /api/v1/coach/sports/:id/class_rates
+
+The coach's usual rates by group class size for a sport (spec, "Group classes", "Where they are set"), which a new class starts with. Body `{"rates": [{"students": 2, "hourly_rate_cents": 6000}, {"students": 3, "hourly_rate_cents": 5000}]}`: what each student pays an hour, from 2 students up with no size missed, so the last row is the largest class; `[]` for none. One student pays the sport's hourly rate, so it isn't sent. Classes already made keep their rates. `200`, the sports as above. `422 usual_class_rates`, `409 rate_needed` while the sport has no hourly rate, `404 not_found`.
 
 ### New rates and price rises: GET /api/v1/coach/sports/:id/price_change, PATCH /api/v1/coach/sports/:id, GET /api/v1/coach/price_changes, DELETE /api/v1/coach/price_changes/:id
 

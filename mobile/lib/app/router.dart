@@ -40,6 +40,7 @@ import '../features/schedule/schedule_screen.dart';
 import '../features/packages/package_form_screen.dart';
 import '../features/packages/packages_screen.dart';
 import '../features/packages/send_package_form.dart';
+import '../features/settings/class_rates_screen.dart';
 import '../features/settings/price_change_screen.dart';
 import '../features/settings/rates_screen.dart';
 import '../features/calendar/calendar_screen.dart';
@@ -103,6 +104,10 @@ abstract final class Routes {
   /// "allow HiCoach" page, with `?calendar=` saying what happened.
   static const settingsCalendar = '/settings/calendar';
   static String priceChange(String sportId) => '/settings/rates/$sportId';
+
+  /// The usual rates by group class size, for one of the coach's sports.
+  static String classRates(String sportId) =>
+      '/settings/rates/$sportId/classes';
 
   /// The packages the coach offers, a new one, and one to change. Open
   /// them with `push`.
@@ -394,6 +399,11 @@ GoRouter buildRouter({
         path: '/settings/rates/:id',
         builder: (_, state) =>
             PriceChangeScreen(sportId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/settings/rates/:id/classes',
+        builder: (_, state) =>
+            ClassRatesScreen(sportId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: Routes.settingsPackages,
