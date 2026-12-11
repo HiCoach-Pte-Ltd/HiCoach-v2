@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -465,6 +465,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100000) do
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
     t.index ["opened_by_id"], name: "index_disagreements_on_opened_by_id"
     t.index ["replied_by_id"], name: "index_disagreements_on_replied_by_id"
+  end
+
+  create_table "email_codes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "purpose", null: false
+    t.string "email", null: false
+    t.string "code_digest", null: false
+    t.datetime "expires_at", null: false
+    t.integer "wrong_tries", default: 0, null: false
+    t.index ["expires_at"], name: "index_email_codes_on_expires_at"
+    t.index ["purpose", "email"], name: "index_email_codes_on_purpose_and_email", unique: true
   end
 
   create_table "group_class_hidings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

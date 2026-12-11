@@ -71,6 +71,19 @@ Caveats:
 
 Forgotten password (Decided, 6 Dec 2026; built before the v1 import): a person with an email-and-password account can reset the password by email from the Sign in screen.
 
+How it was built (12 Dec 2026), where the line above is silent. Each point is Recommended: Claude's choice, 12 Dec 2026, for Joshua to change:
+
+- Where: "Forgot password?" under the email sign-in form, in the app (the coach side and the student side share it) and on hicoach.app. The person enters their email, gets a code by email, and types the code with a new password.
+- After the new password is set the person is signed in. They have just shown the inbox is theirs, so asking for the new password again would add nothing.
+- The code is 6 digits, lasts 15 minutes and works once. A new code replaces the one before. The fifth wrong try burns it. HiCoach keeps only a scrambled form of the code, never the code.
+- The email holds the code, how long it lasts and "If you didn't ask for this, ignore this email". It has no link. Like every email, it is only sent where email sending is set up.
+- Nobody can learn who has an account. Asking for a code gets the same answer for every email, in the same time, and so does trying a code. Nothing is emailed to an address with no account.
+- An account made with Google or Apple has no password and is sent nothing. A reset can't give it one, because that would open a second way in to the account. The screen says so: "Signed up with Google or Apple? There is no password to set."
+- Limits: 5 codes a day for one email, 20 asks an hour from one connection, 30 tries an hour from one connection. Past a limit the person is told to try later.
+- The new password is 6 to 128 characters. That is the length the login library was already set to; v2 had no rule of its own. Recommended next: raise it to 8.
+- Setting a new password signs the account out everywhere else: every phone and browser signed in before has to sign in again.
+- An address that was asked about is kept for 15 minutes with its scrambled code, also when it has no account, so that a try looks the same either way. It is deleted after that, the next time anyone asks for a code.
+
 Email sending (Decided, 6 Dec 2026): Amazon SES, in the Singapore region (ap-southeast-1), for every email HiCoach sends (password reset codes, the 24-hour reminder, receipts). Rails sends through SES's SMTP interface. The hicoach.app domain is verified in SES with its DKIM records, and the account is moved out of SES's sandbox before launch. The SES SMTP username and password are kept in Secret Manager, never in the code.
 
 Data retention: see `docs/data-retention.md` (approved by Joshua, 11 Dec 2026; no accountant's or lawyer's review).

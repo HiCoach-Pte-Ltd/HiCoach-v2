@@ -1,0 +1,236 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
+import '../../core/widgets/hc_text_field.dart';
+
+/// Forgotten password, for people who sign in with an email: first the email,
+/// then the emailed code with a new password, which signs them in
+/// (docs/requirements.md, "Forgotten password"). The rules are the API's.
+class ForgotPasswordScreen extends ConsumerStatefulWidget {
+  const ForgotPasswordScreen({super.key, this.email = ''});
+
+  /// What was typed on the email sign-in screen, to start from.
+  final String email;
+
+  @override
+  ConsumerState<ForgotPasswordScreen> createState() =>
+      _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
+  late final _email = TextEditingController(text: widget.email);
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  /// What the API said when the code was asked for; null on the first step.
+  PasswordCodeRules? _asked;
+  bool _sentAgain = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  SessionController get _session =>
+      ref.read(sessionControllerProvider.notifier);
+
+  Future<void> _run(Future<void> Function() call) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _sentAgain = false;
+    });
+    String? error;
+    try {
+      await call();
+    } on ApiError catch (e) {
+      error = switch (e.code) {
+        'invalid_code' ||
+        'invalid_password' ||
+        'too_many_tries' ||
+        'network_error' => e.message,
+        _ => 'Something went wrong. Try again.',
+      };
+    } on Object {
+      error = 'Something went wrong. Try again.';
+    }
+    // After a new password the router has moved on and this screen is gone.
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+  }
+
+  Future<void> _ask({bool again = false}) => _run(() async {
+    final rules = await _session.askForPasswordCode(_email.text);
+    if (!mounted) return;
+    setState(() {
+      _asked = rules;
+      _sentAgain = again;
+      _code.clear();
+    });
+  });
+
+  Future<void> _finish() => _run(
+    () => _session.resetPassword(_email.text, _code.text, _password.text),
+  );
+
+  // shortcut: the phone's own back gesture leaves the whole screen from the
+  // second step, upgrade to a PopScope if people lose their place.
+  void _back() {
+    if (_asked == null) return context.pop();
+    setState(() {
+      _asked = null;
+      _error = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final asked = _asked;
+    return Scaffold(
+      appBar: AppBar(
+        leading: BackButton(onPressed: _back),
+        title: Text(asked == null ? 'Forgot password' : 'Set a new password'),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(HiCoachShape.margin),
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: asked == null ? _emailStep() : _codeStep(asked),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _emailStep() {
+    final ready = !_busy && _email.text.trim().isNotEmpty;
+    return [
+      Text(
+        'Enter the email you sign in with. HiCoach emails you a code to set '
+        'a new password.',
+        style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
+      ),
+      const SizedBox(height: HiCoachShape.space24),
+      HcTextField(
+        label: 'Email',
+        controller: _email,
+        enabled: !_busy,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.done,
+        autofillHints: const [AutofillHints.email],
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => ready ? _ask() : null,
+      ),
+      ..._messages(),
+      const SizedBox(height: HiCoachShape.space24),
+      FilledButton(
+        onPressed: ready ? _ask : null,
+        child: Text(_busy ? 'Sending…' : 'Email me a code'),
+      ),
+    ];
+  }
+
+  List<Widget> _codeStep(PasswordCodeRules asked) {
+    final c = context.colors;
+    final ready = !_busy && _code.text.isNotEmpty && _password.text.isNotEmpty;
+    return [
+      // Read out when the screen moves on from the email.
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          'If ${_email.text.trim()} has a HiCoach password, a code is on its '
+          'way to it. The code lasts ${asked.codeLastsMinutes} minutes.',
+          style: HiCoachText.bodyText.copyWith(color: c.ink),
+        ),
+      ),
+      const SizedBox(height: HiCoachShape.space8),
+      Text(
+        'Signed up with Google or Apple? There is no password to set. Go '
+        'back and continue with Google or Apple.',
+        style: HiCoachText.label.copyWith(color: c.grey),
+      ),
+      const SizedBox(height: HiCoachShape.space24),
+      HcTextField(
+        label: 'Code from the email',
+        controller: _code,
+        enabled: !_busy,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.next,
+        autofillHints: const [AutofillHints.oneTimeCode],
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onChanged: (_) => setState(() {}),
+      ),
+      const SizedBox(height: HiCoachShape.space16),
+      HcTextField(
+        label: 'New password',
+        controller: _password,
+        enabled: !_busy,
+        obscureText: true,
+        textInputAction: TextInputAction.done,
+        autofillHints: const [AutofillHints.newPassword],
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => ready ? _finish() : null,
+      ),
+      const SizedBox(height: HiCoachShape.space4),
+      Text(
+        '${asked.passwordMinLength} characters or more.',
+        style: HiCoachText.caption.copyWith(color: c.grey),
+      ),
+      ..._messages(),
+      const SizedBox(height: HiCoachShape.space24),
+      FilledButton(
+        onPressed: ready ? _finish : null,
+        child: Text(_busy ? 'Setting…' : 'Set password and sign in'),
+      ),
+      const SizedBox(height: HiCoachShape.space8),
+      TextButton(
+        onPressed: _busy ? null : () => _ask(again: true),
+        child: const Text('Send a new code'),
+      ),
+    ];
+  }
+
+  /// What went wrong, or that a new code was asked for: read out when it
+  /// appears.
+  List<Widget> _messages() {
+    final c = context.colors;
+    final text =
+        _error ??
+        (_sentAgain
+            ? 'Asked for a new code. It replaces the one before.'
+            : null);
+    if (text == null) return const [];
+    return [
+      const SizedBox(height: HiCoachShape.space12),
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          text,
+          style: HiCoachText.label.copyWith(
+            color: _error == null ? c.emerald700 : c.danger,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    ];
+  }
+}

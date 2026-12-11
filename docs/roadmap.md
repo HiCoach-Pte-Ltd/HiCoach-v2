@@ -23,7 +23,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 
 | Piece | State | What is left |
 | --- | --- | --- |
-| Slice 1: foundations, sign-in, Home, Schedule | Built | Forgotten password (see To build) |
+| Slice 1: foundations, sign-in, Home, Schedule | Built. Forgotten password built 12 Dec, in the app and on hicoach.app; tried on a computer with a mail server that delivers nowhere | A real email through Amazon SES has not been tried |
 | Slice 2: coach journeys | Built | One button (see To build) |
 | Slice 3: lesson links and the student's page | Built | Nothing |
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
@@ -81,7 +81,6 @@ Smaller, found while building:
 
 ### To build: the rest, by slice
 
-- **Slice 1:** forgotten password, for people who sign in with an email address.
 - **Slice 2:** after a coach removes or changes a holiday, a button beside each lesson that stays cancelled,
   to send that student a lesson link (decided 7 Dec 2026; it waited for lesson links, which are built).
 - **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
@@ -138,12 +137,23 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - 12 Dec 2026: a password is carried only when it is a bcrypt hash; anything else is dropped and counted.
 - 12 Dec 2026: while the import runs, every record save, queued job, email, web request and live message in that process is refused. The checks sit in v2's own code and do nothing at any other time. They cover the import itself, not v2's job workers, which stay off until the go or no-go check has passed (plan, piece 13).
 - 12 Dec 2026: the import's report and errors never quote a row, and the SQL log is off during a run.
+- Forgotten password, 12 Dec 2026 (each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "Forgotten password"):
+  - After the new password is set, the person is signed in; they are not sent back to sign in.
+  - The code is 6 digits, lasts 15 minutes, works once, and a new one replaces the one before. The fifth wrong try burns it.
+  - Limits: 5 codes a day for one email, 20 asks and 30 tries an hour from one connection.
+  - An account made with Google or Apple is sent nothing and can't be given a password this way.
+  - The new password is 6 to 128 characters, the login library's setting; v2 had no rule of its own. Recommended next: 8 at least.
+  - Setting a new password signs the account out everywhere else, on hicoach.app too. For hicoach.app this is new: its sign-in now ends when the password changes.
+  - Asking and trying look the same for every email. For that, an address that was asked about is kept for 15 minutes, also when it has no account.
+  - Not built, for Joshua to decide: an email that says "your password was changed", and a line in the code's email that HiCoach never asks for the code.
 
 ### Not tried for real yet
 
 - The import from v1 has only run on a made-up v1 database. No copy of the real one has been read, and no
   real v1 password has been tried in v2.
 - Anything on a real phone: no try of a Codemagic build of v2 is recorded.
+- Forgotten password has sent its email only to a mail server on the developer's machine that delivers
+  nowhere. No real email has gone out through Amazon SES.
 - In Airwallex's test system, saving a card and holding it for a lesson have worked (pull request #186). Still to
   try: the charge at a lesson's end, buying a package, a refund and its fee, a payout, and Airwallex's
   messages to HiCoach.

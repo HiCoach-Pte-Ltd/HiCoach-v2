@@ -114,6 +114,12 @@ p.web-label { margin: 0; }
 .web-apple svg { width: 15px; height: 18px; }
 .web-email summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
 .web-email .web-form { margin-top: var(--space-2); }
+/* "Forgot password?" under the email sign-in form, and the note on the page it leads to. */
+.web-forgot { align-self: center; min-height: 44px; display: inline-flex; align-items: center; padding: 0 var(--space-2); font-size: 14px; font-weight: 600; color: var(--emerald-700); }
+.web-forgot:hover, .web-forgot:active { color: var(--emerald-800); }
+.web-reset-hint { margin-top: var(--space-2); }
+/* A long email address breaks where it must, so a narrow phone doesn't scroll sideways. */
+.web-intro strong { overflow-wrap: anywhere; }
 
 /* The student's chat with a coach (web/chats). The coach's messages sit left, the reader's right. */
 .web-chat-head { padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }

@@ -46,6 +46,7 @@
         <input type="password" name="password" required autocomplete="current-password">
       </label>
       <button type="submit" class="web-button web-button-secondary">Sign in</button>
+      <a class="web-forgot" href="<%= forgot_password_page_path(return_to: return_to) %>">Forgot password?</a>
     <% end %>
   </details>
 </div>

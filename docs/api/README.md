@@ -29,6 +29,8 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
+| 422 | `invalid_code`, `invalid_password` | Forgotten password: the emailed code or the new password was refused (see `POST /api/v1/password_resets/finish`) |
+| 429 | `too_many_tries` | Forgotten password: too many asks or tries (see `POST /api/v1/password_resets`) |
 | 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint but `POST /coach/profile`); a coach sport that isn't the signed-in coach's; a lesson, series or reschedule request that is not the signed-in coach's (including the coach's own reschedule proposal, which the student answers), or an id that is no lesson, series or request |
 | 404 | `not_found` | `POST /api/v1/places`: Google knows no place with that id |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
@@ -179,6 +181,30 @@ Location: intent://callback?<those parameters, url-encoded>#Intent;package=com.a
 which makes Android open the app's callback screen. Only those five parameters are passed on, in that order, and absent ones are skipped; anything else is dropped. The values are url-encoded, so they cannot change the link. The logs hide `code`, `user` and `id_token`, and the redirect target.
 
 It does not verify anything, create a user or start a session. The app then signs in as on iOS with `POST /api/v1/sessions/apple`, which verifies the identity token.
+
+### POST /api/v1/password_resets
+
+Forgotten password, step one: asks for a code by email. No sign-in is needed.
+
+Body: `{"email": "..."}` (matched ignoring case and spaces)
+
+`202` `{"code_lasts_minutes": 15, "password_min_length": 6}`, the same for every email: one with an account, one without, and an account that only signs in with Google or Apple. Only an account that has a password is emailed a code (6 digits, good for 15 minutes, once; a new code replaces the one before). The email is sent a moment later, by a job, so the answer takes the same time either way. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made.
+
+`429 too_many_tries`, with a sentence to show: more than 5 asks for one email in a day (counted for every email alike), or more than 20 asks from one connection in an hour. The app and hicoach.app share the count.
+
+### POST /api/v1/password_resets/finish
+
+Forgotten password, step two: the emailed code and the new password. No sign-in is needed.
+
+Body: `{"email": "...", "code": "123456", "password": "..."}`
+
+`201` `{"token": "...", "user": {...}}`, as a sign-in answers: the password is set and the person is signed in. Every token the account had before stops working, and so does its sign-in on hicoach.app.
+
+- `422 invalid_password`: the password is shorter than 6 or longer than 128 characters. The code is not tried, so it still works.
+- `422 invalid_code`: the code is wrong, ran out, was used, was replaced by a newer one, or has had 5 wrong tries (the fifth burns it). The same answer when the email has no account or was sent no code.
+- `429 too_many_tries`: more than 30 tries from one connection in an hour.
+
+Show `error.message` for all three. The logs hide `email`, `code` and `password`.
 
 ### DELETE /api/v1/session
 

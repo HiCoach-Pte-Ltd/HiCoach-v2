@@ -1,0 +1,222 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+
+const _ask = '/api/v1/password_resets';
+const _finish = '/api/v1/password_resets/finish';
+const _rules = {'code_lasts_minutes': 15, 'password_min_length': 6};
+
+/// The API when all goes well: a code is "sent", and any code signs in.
+ResponseBody _ok(RequestOptions o) => switch (o.path) {
+  _ask => jsonReply(202, _rules),
+  _finish => jsonReply(201, sessionJson()),
+  _ => errorReply(404, 'not_found'),
+};
+
+/// Sign in, "Sign in with email", "Forgot password?" with [email] typed.
+Future<void> _open(WidgetTester t, {String email = ''}) async {
+  await t.tap(find.text('Sign in with email'));
+  await t.pumpAndSettle();
+  await t.enterText(find.byType(TextField).first, email);
+  await t.tap(find.text('Forgot password?'));
+  await t.pumpAndSettle();
+}
+
+Future<void> _askForCode(WidgetTester t) async {
+  // With large text the button is further down the page.
+  await t.ensureVisible(find.text('Email me a code'));
+  await t.tap(find.text('Email me a code'));
+  await t.pumpAndSettle();
+}
+
+Future<void> _fill(WidgetTester t, String code, String password) async {
+  await t.enterText(find.byType(TextField).at(0), code);
+  await t.enterText(find.byType(TextField).at(1), password);
+  await t.pump();
+}
+
+void main() {
+  testWidgets('the email typed at sign-in is carried over and asked about', (
+    t,
+  ) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    await _open(t, email: ' Mei@Example.com ');
+
+    expect(find.text('Forgot password'), findsOneWidget);
+    expect(find.text('Mei@Example.com'), findsOneWidget);
+    await _askForCode(t);
+
+    expect(app.requestsTo('POST', _ask).single.data, {
+      'email': 'Mei@Example.com',
+    });
+    expect(find.text('Set a new password'), findsOneWidget);
+    expect(
+      find.text(
+        'If Mei@Example.com has a HiCoach password, a code is on its way to '
+        'it. The code lasts 15 minutes.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('6 characters or more.'), findsOneWidget);
+  });
+
+  testWidgets('nothing is sent without an email, and the button waits while '
+      'the code is asked for', (t) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    await _open(t);
+    await t.tap(find.text('Email me a code'));
+    await t.pump();
+    expect(app.adapter.requests, isEmpty);
+
+    await t.enterText(find.byType(TextField), 'mei@example.com');
+    await t.pump();
+    final gate = Completer<void>();
+    app.adapter.hold = gate.future;
+    await t.tap(find.text('Email me a code'));
+    await t.pump();
+    final button = t.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Sending…'),
+    );
+    expect(button.onPressed, isNull);
+
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Set a new password'), findsOneWidget);
+  });
+
+  testWidgets('asking too often shows what the API says and stays', (t) async {
+    final app = TestApp(reply: (_) => errorReply(429, 'too_many_tries'));
+    await app.pump(t);
+    await _open(t, email: 'mei@example.com');
+    await _askForCode(t);
+
+    expect(find.text('test message for too_many_tries'), findsOneWidget);
+    expect(find.text('Forgot password'), findsOneWidget);
+    expect(find.text('Email me a code'), findsOneWidget);
+  });
+
+  testWidgets('a lost connection says so and keeps the form', (t) async {
+    final app = TestApp(reply: offline);
+    await app.pump(t);
+    await _open(t, email: 'mei@example.com');
+    await _askForCode(t);
+
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Email me a code'), findsOneWidget);
+  });
+
+  testWidgets('the code and a new password sign in and open Home', (t) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    await _open(t, email: 'mei@example.com');
+    await _askForCode(t);
+    await _fill(t, '123456', 'new-secret-pw');
+    await t.tap(find.text('Set password and sign in'));
+    await t.pumpAndSettle();
+
+    expect(app.requestsTo('POST', _finish).single.data, {
+      'email': 'mei@example.com',
+      'code': '123456',
+      'password': 'new-secret-pw',
+    });
+    expect(await app.tokens.read(), 'new-token');
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  for (final code in ['invalid_code', 'invalid_password', 'too_many_tries']) {
+    testWidgets('$code shows what the API says and keeps the form', (t) async {
+      final app = TestApp(
+        reply: (o) => o.path == _ask
+            ? jsonReply(202, _rules)
+            : errorReply(code == 'too_many_tries' ? 429 : 422, code),
+      );
+      await app.pump(t);
+      await _open(t, email: 'mei@example.com');
+      await _askForCode(t);
+      await _fill(t, '000000', 'new-secret-pw');
+      await t.tap(find.text('Set password and sign in'));
+      await t.pumpAndSettle();
+
+      expect(find.text('test message for $code'), findsOneWidget);
+      expect(find.text('Set a new password'), findsOneWidget);
+      expect(await app.tokens.read(), isNull);
+      expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
+    });
+  }
+
+  testWidgets('Send a new code asks again, says so and empties the code', (
+    t,
+  ) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    await _open(t, email: 'mei@example.com');
+    await _askForCode(t);
+    await _fill(t, '123', '');
+    await t.tap(find.text('Send a new code'));
+    await t.pumpAndSettle();
+
+    expect(app.requestsTo('POST', _ask), hasLength(2));
+    expect(
+      find.text('Asked for a new code. It replaces the one before.'),
+      findsOneWidget,
+    );
+    expect(find.text('123'), findsNothing);
+  });
+
+  testWidgets('back from the code goes to the email, then to sign-in', (
+    t,
+  ) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    await _open(t, email: 'mei@example.com');
+    await _askForCode(t);
+
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.text('Email me a code'), findsOneWidget);
+    expect(find.text('mei@example.com'), findsOneWidget);
+
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.text('Sign in with email'), findsOneWidget);
+  });
+
+  testWidgets('the fields ask for a number pad, the emailed code and a new '
+      'password, and the screen holds at twice the text size', (t) async {
+    final handle = t.ensureSemantics();
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    await _open(t, email: 'mei@example.com');
+    // A small phone with the text at twice its size, from here on.
+    await t.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pumpAndSettle();
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+    await _askForCode(t);
+
+    final fields = t.widgetList<TextField>(find.byType(TextField)).toList();
+    expect(fields[0].keyboardType, TextInputType.number);
+    expect(fields[0].autofillHints, [AutofillHints.oneTimeCode]);
+    expect(fields[1].obscureText, isTrue);
+    expect(fields[1].autofillHints, [AutofillHints.newPassword]);
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(t, meetsGuideline(textContrastGuideline));
+    expect(t.takeException(), isNull);
+    handle.dispose();
+  });
+}
