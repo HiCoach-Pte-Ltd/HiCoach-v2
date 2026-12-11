@@ -1685,7 +1685,7 @@ Joshua agreed the same day to the same style on the other student screens (Decid
 
 What that changes in the drawings (Recommended: Claude's choices, for Joshua to change):
 
-- A lesson is named by who it is for and the coach: "Chloe, with Daniel", or "You, with Daniel". The sport is added only for someone with lessons in more than one sport.
+- A lesson is named by the sport and the coach, with the student's name on the line below: "Tennis with Daniel", then "Chloe" (Decided, Joshua, 11 Dec 2026; the first version said "Chloe, with Daniel"). For Lisa's own lesson the name is "Lisa" (Recommended).
 - A lesson's page doesn't repeat the day, the length or the child below the top. "Price" says how it is paid: "1 h of credit", or "S$80".
 - A coach's request to move a lesson is asked as a question: "Move to Mon 14 Dec, 5:00 pm?", with "Daniel asked. If you don't answer by Mon 14 Dec, 4:00 pm, nothing changes."
 - History shows what each lesson cost at the right: "1 h of credit", "S$80" or "Cancelled". A late cancellation that was charged says "Cancelled, S$80".
