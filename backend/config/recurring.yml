@@ -30,6 +30,10 @@ development:
     class: ClearPlacePositionsJob
     queue: default
     schedule: "47 3 * * * Asia/Singapore"
+  clear_disagreement_files:
+    class: ClearDisagreementFilesJob
+    queue: default
+    schedule: "53 3 * * * Asia/Singapore"
   extend_series:
     class: ExtendSeriesJob
     queue: default
@@ -80,6 +84,10 @@ production:
     class: ClearPlacePositionsJob
     queue: default
     schedule: "47 3 * * * Asia/Singapore"
+  clear_disagreement_files:
+    class: ClearDisagreementFilesJob
+    queue: default
+    schedule: "53 3 * * * Asia/Singapore"
   extend_series:
     class: ExtendSeriesJob
     queue: default

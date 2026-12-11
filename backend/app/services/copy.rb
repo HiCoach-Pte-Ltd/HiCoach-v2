@@ -49,6 +49,11 @@ module Copy
     # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
     "cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the lesson are over.",
     "disagree_text" => "Say what happened, in up to 1,000 characters.",
+    # The photos and PDFs added to it (Disagreements::Files)
+    "cant_add_files" => "Files can't be added to this lesson now.",
+    "file_type" => "Pick a JPG or PNG photo, or a PDF.",
+    "file_size" => "A file can be up to 10 MB.",
+    "file_count" => "You can add up to 5 files.",
     "not_waivable" => "There's nothing to waive on that lesson: it wasn't charged, nothing is left to give back, or it ended more than 2 weeks ago.",
     "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",
     # invalid_date, for a holiday's dates

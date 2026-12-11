@@ -602,6 +602,7 @@ class DisagreementInfo {
     required this.title,
     required this.line,
     required this.messages,
+    this.addFiles,
   });
 
   final String title;
@@ -611,18 +612,75 @@ class DisagreementInfo {
   final String line;
 
   /// Who wrote what ("Lisa wrote", "HiCoach wrote"), oldest first.
-  final List<({String label, String text})> messages;
+  final List<DisagreementMessage> messages;
+
+  /// Adding photos and PDFs to what the coach has sent; null when none can be.
+  final AddFilesForm? addFiles;
 
   factory DisagreementInfo.fromJson(Map<String, dynamic> json) =>
       DisagreementInfo(
         title: jsonString(json, 'title'),
         line: jsonString(json, 'line'),
-        messages: jsonList(
-          json,
-          'messages',
-          (m) => (label: jsonString(m, 'label'), text: jsonString(m, 'text')),
-        ),
+        messages: jsonList(json, 'messages', DisagreementMessage.fromJson),
+        addFiles: AddFilesForm.maybe(json, 'add_files'),
       );
+}
+
+/// What one side wrote ("Lisa wrote"), with the photos and PDFs they sent.
+class DisagreementMessage {
+  const DisagreementMessage({
+    required this.label,
+    required this.text,
+    required this.files,
+  });
+
+  final String label;
+  final String text;
+
+  /// Each with what it is called: "Photo 1", or a PDF's own name.
+  final List<({String id, String label})> files;
+
+  factory DisagreementMessage.fromJson(Map<String, dynamic> json) =>
+      DisagreementMessage(
+        label: jsonString(json, 'label'),
+        text: jsonString(json, 'text'),
+        // Not sent by a backend from before 11 Dec 2026.
+        files: json.containsKey('files')
+            ? jsonList(
+                json,
+                'files',
+                (f) => (id: jsonString(f, 'id'), label: jsonString(f, 'label')),
+              )
+            : const [],
+      );
+}
+
+/// Adding photos and PDFs that show what happened: what the form says, and how
+/// many more the coach can add.
+class AddFilesForm {
+  const AddFilesForm({
+    required this.label,
+    required this.line,
+    required this.left,
+    required this.maxBytes,
+  });
+
+  final String label;
+  final String line;
+  final int left;
+  final int maxBytes;
+
+  /// Null when the coach can't add any, or the backend doesn't know of it yet.
+  static AddFilesForm? maybe(Map<String, dynamic> json, String key) {
+    final form = json.containsKey(key) ? jsonOptMap(json, key) : null;
+    if (form == null) return null;
+    return AddFilesForm(
+      label: jsonString(form, 'label'),
+      line: jsonString(form, 'line'),
+      left: jsonInt(form, 'left'),
+      maxBytes: jsonInt(form, 'max_bytes'),
+    );
+  }
 }
 
 /// What the form to disagree, or to answer the student, says.
@@ -633,6 +691,7 @@ class DisagreeForm {
     required this.lines,
     required this.field,
     required this.maxLength,
+    this.files,
   });
 
   /// The button that opens it: "Disagree", or "Send your side".
@@ -642,12 +701,16 @@ class DisagreeForm {
   final String field;
   final int maxLength;
 
+  /// The photos and PDFs that can go with the words.
+  final AddFilesForm? files;
+
   factory DisagreeForm.fromJson(Map<String, dynamic> json) => DisagreeForm(
     label: jsonString(json, 'label'),
     title: jsonString(json, 'title'),
     lines: jsonStrings(json, 'lines'),
     field: jsonString(json, 'field'),
     maxLength: jsonInt(json, 'max_length'),
+    files: AddFilesForm.maybe(json, 'files'),
   );
 }
 

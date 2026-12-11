@@ -1,0 +1,127 @@
+<%# Goes after the form that renders add_files, so its Send button is there. A photo is made again as a JPG,
+    smaller, without the place and time the phone saved inside it: the other side opens it. %>
+<script>
+  (function () {
+    var box = document.getElementById("files");
+    var list = document.getElementById("files-list");
+    var input = document.getElementById("files-input");
+    var add = document.getElementById("files-add");
+    var error = document.getElementById("files-error");
+    var form = box.closest("form");
+    var submit = form.querySelector('button[type="submit"]');
+    var submitLabel = submit.textContent;
+    var token = document.querySelector('meta[name="csrf-token"]');
+    var path = box.getAttribute("data-path");
+    var left = Number(box.getAttribute("data-left"));
+    var max = Number(box.getAttribute("data-max"));
+    var wrongType = "<%= j Copy.refusal("file_type") %>";
+    var tooBig = "<%= j Copy.refusal("file_size") %>";
+    var tooMany = "You can add up to " + left + (left === 1 ? " more file." : " files.");
+    var MOST_PIXELS = 4200000;
+    var sending = 0;
+
+    function say(text) { error.textContent = text || ""; error.hidden = !text; }
+
+    function show() {
+      add.hidden = sending > 0 || list.children.length >= left;
+      submit.disabled = sending > 0;
+      submit.textContent = sending > 0 ? "Uploading your files" : submitLabel;
+    }
+
+    // A photo as a JPG, or the PDF as it is.
+    function ready(file) {
+      if (file.type === "application/pdf") {
+        return file.size > max ? Promise.reject(new Error(tooBig)) : Promise.resolve({ blob: file, type: file.type });
+      }
+      if (file.type.indexOf("image/") !== 0) return Promise.reject(new Error(wrongType));
+      return new Promise(function (resolve, reject) {
+        var image = new Image();
+        var address = URL.createObjectURL(file);
+        image.onerror = function () { URL.revokeObjectURL(address); reject(new Error(wrongType)); };
+        image.onload = function () {
+          var scale = Math.min(1, Math.sqrt(MOST_PIXELS / (image.naturalWidth * image.naturalHeight)));
+          var canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          var pen = canvas.getContext("2d");
+          pen.fillStyle = "white";
+          pen.fillRect(0, 0, canvas.width, canvas.height);
+          pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(address);
+          canvas.toBlob(function (blob) {
+            if (blob) resolve({ blob: blob, type: "image/jpeg" }); else reject(new Error(wrongType));
+          }, "image/jpeg", 0.9);
+        };
+        image.src = address;
+      });
+    }
+
+    // The file's id, once it is in the bucket.
+    function upload(name, made) {
+      var sorry = name + " didn't upload. Try again.";
+      return fetch(path, { method: "POST", credentials: "same-origin",
+                           headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
+                                      "Content-Type": "application/json" },
+                           body: JSON.stringify({ name: name, content_type: made.type, byte_size: made.blob.size }) })
+        .then(function (r) {
+          return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || sorry); return j; },
+                               function () { throw new Error(sorry); });
+        }, function () { throw new Error(sorry); })
+        .then(function (ticket) {
+          return fetch(ticket.upload_url, { method: "PUT", headers: ticket.headers, body: made.blob })
+            .then(function (r) { if (!r.ok) throw new Error(sorry); return ticket.id; },
+                  function () { throw new Error(sorry); });
+        });
+    }
+
+    function take(file) {
+      var row = document.createElement("li");
+      var label = document.createElement("span");
+      label.textContent = file.name + ", uploading";
+      row.appendChild(label);
+      list.appendChild(row);
+      sending += 1;
+      show();
+      return ready(file).then(function (made) { return upload(file.name, made); }).then(function (id) {
+        var field = document.createElement("input");
+        field.type = "hidden";
+        field.name = "file_ids[]";
+        field.value = id;
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "web-link-button";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove " + file.name);
+        label.textContent = file.name;
+        row.appendChild(field);
+        row.appendChild(remove);
+      }).catch(function (e) {
+        list.removeChild(row);
+        say(e.message);
+      }).then(function () { sending -= 1; show(); });
+    }
+
+    input.addEventListener("change", function () {
+      var picked = Array.prototype.slice.call(input.files);
+      var room = left - list.children.length;
+      input.value = "";
+      say(picked.length > room ? tooMany : "");
+      // One at a time: a phone can't hold several large photos open at once.
+      picked.slice(0, room).reduce(function (before, file) { return before.then(function () { return take(file); }); }, Promise.resolve());
+    });
+
+    list.addEventListener("click", function (e) {
+      if (e.target.tagName !== "BUTTON") return;
+      list.removeChild(e.target.parentNode);
+      say("");
+      show();
+      input.focus();
+    });
+
+    form.addEventListener("submit", function (e) {
+      if (box.getAttribute("data-needed") === "true" && !list.children.length) { e.preventDefault(); say("Pick a photo or PDF first."); }
+    });
+
+    show();
+  })();
+</script>

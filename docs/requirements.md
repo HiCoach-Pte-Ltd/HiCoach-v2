@@ -1526,6 +1526,7 @@ Weather reports, coach no-show and contests (Joshua's answers of 10 Dec 2026, be
 - When HiCoach decides for the student (Decided, 11 Dec 2026): the S$80 goes back to Lisa's card and the coach's earning comes off his wallet. If a package credit paid, the credit goes back instead.
 - When HiCoach decides for the coach (Decided, 11 Dec 2026), for example Lisa wasn't charged because Daniel didn't answer by midnight but he was there: Lisa is told that HiCoach decided this, her card is charged S$80 and Daniel gets his pay. If the card is declined it becomes an unpaid lesson like any other.
 - Who sees what is written (Decided, 11 Dec 2026): the other side reads it and can reply once, and HiCoach decides with both sides. The form says the other side will see it.
+- Photos and PDFs that show what happened (Decided, 11 Dec 2026): Lisa and Daniel can each add photos, screenshots and PDFs to a disagreement, up to 5 files each side and 10 MB a file. No videos. The other side and HiCoach's staff can open them, and the form says so. More can be added after the words are sent, until HiCoach decides, and the other side is told each time. A file that was sent can't be taken back. Files are deleted 2 years after they were sent; the words stay with the lesson.
 
 Details of weather reports, no-shows and contests (Recommended: Claude's choices, for Joshua to change):
 
@@ -1545,6 +1546,8 @@ Details of weather reports, no-shows and contests (Recommended: Claude's choices
 - One disagreement per lesson, with one message from each side, up to 1,000 characters. It can't be changed or taken back. If both write at about the same time, the second is the reply. The reply has no deadline, but ends when HiCoach decides. HiCoach's decision is final for the lesson.
 - Nobody is emailed. Lisa sees a disagreement that waits for her side under "Waiting for you" on her home, and on the lesson's page. Daniel sees one on Requests and Home, last in the list and counted in the number, with "Open the lesson"; he writes his side on the lesson. It is not in the alarm-style pop-up, because the lesson is over and nothing runs out.
 - Only staff who approve payouts can decide, because a decision lets a coach's pay go. They type the reason, and both sides read it. They can decide before the other side has replied.
+- Files on a disagreement (built 11 Dec 2026): JPG, PNG and PDF. A photo is made again as a smaller JPG before it leaves the phone or browser, which removes the place and time saved inside it, because the other side opens it. A photo is listed as "Photo 1", a PDF by its own name. A side that hasn't written yet adds files with its words. The photos picked come from the phone's gallery; taking one with the camera from inside HiCoach isn't built.
+- A file opens through a link that works for 5 minutes, given only to the two sides of that lesson and HiCoach's staff. An upload that is never sent with the form is deleted after a day. Files aren't checked for viruses.
 - Built so far: the one decision "Leave it as it is", after which the coach's pay follows the normal 48 hours. The decisions that move money (back to the card or the credit, or charging the card after all) are the next piece.
 
 ## Data migration

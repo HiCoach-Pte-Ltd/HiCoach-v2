@@ -46,6 +46,69 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Asks where to send the file, as the page's script does, and "sends" it; its id.
+  def upload(name, content_type)
+    post "#{lesson_path}/disagree/files", params: { name: name, content_type: content_type, byte_size: 2_000 }, as: :json
+    assert_response :created
+    id = response.parsed_body.fetch("id")
+    MediaStore.current.put(DisagreementFile.find(id).key, byte_size: 2_000, content_type: content_type)
+    id
+  end
+
+  test "Lisa sends a photo with her words, adds a PDF later, and opens them" do
+    MediaStore.current = MediaStore::Fake.new
+    as_lisa("2026-12-12 12:30") do
+      get "#{lesson_path}/disagree"
+      assert_includes page_text, "Up to 5 files, 10 MB each. Daniel can open them. Once sent, you can't take them back."
+      photo = upload("IMG_1.jpg", "image/jpeg")
+      post "#{lesson_path}/disagree", params: { text: "Daniel left at 11:30.", file_ids: [ photo ] }
+      follow_redirect!
+      assert_includes response.body, %(href="#{lesson_path}/disagree/files/#{photo}" target="_blank" rel="noopener">Photo 1</a>)
+      assert_includes response.body, %(href="#{lesson_path}/disagree/files">Add photos or PDFs)
+
+      get "#{lesson_path}/disagree/files"
+      assert_includes page_text, "You can add 4 more, 10 MB each."
+      put "#{lesson_path}/disagree/files", params: { file_ids: [ upload("court-booking.pdf", "application/pdf") ] }
+      assert_redirected_to lesson_path
+      follow_redirect!
+      assert_includes page_text, "Added. Daniel is told."
+      assert_includes page_text, "court-booking.pdf"
+
+      get "#{lesson_path}/disagree/files/#{photo}"
+      assert_redirected_to "https://storage.example.test/#{DisagreementFile.find(photo).key}?expires_in=300"
+    end
+  end
+
+  test "words that can't be sent keep the files that arrived" do
+    as_lisa("2026-12-12 12:30") do
+      id = upload("court-booking.pdf", "application/pdf")
+      post "#{lesson_path}/disagree", params: { text: " ", file_ids: [ id ] }
+      assert_response :unprocessable_entity
+      assert_includes response.body, %(name="file_ids[]" value="#{id}")
+      assert_includes response.body, "court-booking.pdf"
+    end
+  end
+
+  test "a file that can't be taken says why, and there is no page for adding before she has written" do
+    as_lisa("2026-12-12 12:30") do
+      post "#{lesson_path}/disagree/files", params: { name: "a.docx", content_type: "application/msword", byte_size: 10 }, as: :json
+      assert_equal [ 422, "Pick a JPG or PNG photo, or a PDF." ], [ response.status, response.parsed_body["error"] ]
+      get "#{lesson_path}/disagree/files"
+      assert_redirected_to lesson_path
+    end
+  end
+
+  test "someone else can't open a file" do
+    id = nil
+    as_lisa("2026-12-12 12:30") do
+      id = upload("court-booking.pdf", "application/pdf")
+      post "#{lesson_path}/disagree", params: { text: "Daniel left at 11:30.", file_ids: [ id ] }
+    end
+    delete "/auth"
+    get "#{lesson_path}/disagree/files/#{id}"
+    assert_redirected_to "/home"
+  end
+
   test "nothing typed keeps the form open and says so" do
     as_lisa("2026-12-12 12:30") { post "#{lesson_path}/disagree", params: { text: " " } }
     assert_response :unprocessable_entity

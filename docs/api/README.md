@@ -51,7 +51,8 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `holiday_overlaps` | Setting a holiday (and its preview): one of the coach's holidays already shares a day with the dates. A second call for the same dates gets this and changes nothing |
 | 409 | `not_editable` | Editing a lesson's details: the lesson has ended, or isn't confirmed or a lesson link waiting for the student |
 | 409 | `rate_needed` | A lesson link (and its check), or a new group class's starting values, for a sport whose hourly rate isn't set yet: "Set your hourly rate for Tennis first." |
-| 409 | `media_missing` | Attaching a photo or video: the `key` isn't one this coach was given for that kind, or no file arrived at it |
+| 409 | `media_missing` | Attaching a photo or video: the `key` isn't one this coach was given for that kind, or no file arrived at it. Files on a disagreement: a `file_ids` entry isn't an upload of this coach's for that lesson, or it didn't arrive |
+| 409 | `cant_add_files` | Files on a disagreement: the coach can't write about the lesson now and hasn't written, hasn't sent their side yet (adding to it), or HiCoach has decided |
 | 409 | `not_planned` | Calling off a price rise that has started or was already called off |
 | 409 | `sport_in_use` | Removing a sport with lessons still to come, or a series waiting or active: "You have Tennis lessons still to come. Cancel them, or let them finish, first." |
 | 409 | `sport_has_credit` | Removing a sport a student still has credit for that hasn't expired |
@@ -116,6 +117,9 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `range_too_long` | The schedule range is more than 42 days |
 | 422 | `invalid_list` | `list` is not `upcoming`, `completed` or `cancelled` |
 | 422 | `disagree_text` | Disagreeing about a lesson: `text` is empty or longer than 1,000 characters |
+| 422 | `file_type` | Files on a disagreement: not a JPG, PNG or PDF |
+| 422 | `file_size` | Files on a disagreement: empty, or over 10 MB |
+| 422 | `file_count` | Files on a disagreement: more than 5 from the coach |
 | 429 | `slow_down` | Place search: more than 30 searches, or 30 saves, in a minute from one login |
 | 503 | `places_unavailable` | Place search: Google couldn't be reached, or the backend has no Google Maps key |
 | 503 | `media_unavailable` | Photo and video uploads: no bucket is set up, or Cloud Storage couldn't be reached |
@@ -584,8 +588,8 @@ Every sentence (`line`, `lines`, `label`, `button`) is written by the backend; t
 | `student_weather` | `null` unless a student's weather report waits for the coach's answer (spec, 10 Dec 2026); also `null` once the lesson is cancelled another way. Then `stopped_at` (`null` for a report made before the lesson started, which asks for a weather cancellation), `reported_by` (the name of whoever reported), `answer_by` (an hour after the lesson's end; unanswered by then, it is accepted), `line` ("Lisa reported that weather stopped play at 11:20 am: 30 min played. If you agree, Lisa gets 30 min of credit back."; before the start: "Lisa asks you to cancel for the weather. If you agree, the lesson is cancelled and Lisa gets 1 h of credit back, as when you cancel for weather.") and `answer_by_line` ("Answer by 1:00 pm. If you don't, it is accepted.") |
 | `no_show` | `null` unless a student's report that the coach didn't show up waits for the coach's answer (spec, 10 Dec 2026). Then `reported_at`, `reported_by` (a name), `answer_by` (the midnight that ends the lesson's day, or an hour after the lesson's end when that is later; unanswered by then, the lesson is cancelled and nothing is charged), `line` ("Lisa reported at 11:12 am that you didn't show up. If you agree, the lesson is cancelled and Lisa isn't charged. You get no penalty point.") and `answer_by_line` ("Answer by midnight. If you don't, the lesson is cancelled and you aren't paid."). At most one of `student_weather` and `no_show` is set |
 | `lost_hold` | `null` unless the lesson lost its card hold after its deadline (normally 24 hours before it starts), it couldn't be held again, and the coach hasn't chosen yet (spec, "A hold lost close to the lesson", 11 Dec 2026). Then `answer_by` (the lesson's start; unanswered by then, the lesson stays on), `line` ("Lisa's card can't be held for this lesson any more (S$80). If you teach it, the card is tried again at the end, and you're paid once the money arrives. If you call it off, Lisa isn't charged and you get no penalty point.") and `answer_by_line` ("Answer by Sat 12 Dec, 11:00 am. If you don't, the lesson stays on.") |
-| `disagreement` | `null` unless one side disagrees about the lesson (spec, "Weather reports, coach no-show and contests", 11 Dec 2026). Then `title`, `line` (where it stands) and `messages`, oldest first: each `{"label": "Lisa wrote", "text": "..."}`, HiCoach's decision last. Shown as given |
-| `disagree` | `null` unless the coach can disagree, or answer the student who did. Then the form to show: `label` (its button, "Disagree" or "Send your side"), `title`, `lines`, `field` (the text box's label) and `max_length` |
+| `disagreement` | `null` unless one side disagrees about the lesson (spec, "Weather reports, coach no-show and contests", 11 Dec 2026). Then `title`, `line` (where it stands) and `messages`, oldest first: each `{"label": "Lisa wrote", "text": "...", "files": [{"id", "label"}]}`, HiCoach's decision last. Shown as given. `files` are the photos and PDFs that side sent ("Photo 1", "court-booking.pdf"). `add_files` is `null` unless the coach can add files to what they have sent: then `label` (its button), `line`, `left` (how many more) and `max_bytes` |
+| `disagree` | `null` unless the coach can disagree, or answer the student who did. Then the form to show: `label` (its button, "Disagree" or "Send your side"), `title`, `lines`, `field` (the text box's label), `max_length` and `files`, shaped as `add_files` above |
 | `refund` | The credit the coach can give back, or gave back, for a lesson that was taught ("Coach-issued credit refunds"). `null` for a lesson that has not ended, a free one, one with no payer, one whose card payment is still owed, one with a `cancellation` or a `weather` report (those give credit back through their own `waiver`), and once 2 weeks have passed since its end with nothing given. A lesson past its end counts as taught while it is still `confirmed` (it has not been charged yet, or payments are off). Then `waived_minutes`, `waived_at`, `waived_line` ("Given back Sat 12 Dec: Alex gets 30 min of credit."; all `null` until something is given) and `waiver`, shaped as `cancellation.waiver`, `null` once the 2 weeks are over: its `max_minutes` is the lesson's length, and the amount that gives the whole lesson back reads "Alex gets the whole lesson back as credit with you." |
 | `cancel` | `null` unless the lesson can be cancelled now (confirmed or waiting for the student, not started). `withdraw`: `true` for a lesson link the student has not accepted, which is taken back with no reason, no charge and no penalty point. `reasons`: the reasons the cancel sheet offers, in its order, for each scope the lesson has: `{"this_lesson": ["weather", "student_asked", "other"], "all_later": ["student_asked", "other"]}` (`all_later` only for a lesson of an active series). `weather` is offered for one lesson only, and only from 2 hours before it starts; a link being withdrawn has `[]` |
 | `link` | `null` unless the lesson is a lesson link waiting for the student. Then how to share it again (as `POST /api/v1/coach/lesson_links` answers: `url`, `shown`, `code`, `heading`, `message`), `waiting_line` ("Waiting for Lisa Moh to confirm"; "Waiting for the new student to confirm" for a new student) and `lines`: "Other students can still book this time until Lisa confirms." and "If Lisa hasn't confirmed by the end of the lesson, 9:00 am on Wed 16 Dec, the link closes." |
@@ -676,6 +680,18 @@ The coach chooses what happens to a lesson whose card hold was lost close to it 
 ### POST /api/v1/coach/lessons/:id/disagreement
 
 The coach disagrees about a lesson, or answers the student who did (`disagree` on the lesson details; spec, "Weather reports, coach no-show and contests", 11 Dec 2026). Body: `{"text": "We finished at 12."}`, up to 1,000 characters. The first side to write opens the disagreement and the other side's words are the reply, so the same call does both. Either side can open one until 48 hours after the lesson's end; the reply has no deadline but HiCoach's decision. While HiCoach hasn't decided, the coach's earnings from the lesson stay pending. Answers `200` with the lesson details. `409 cant_disagree`, `422 disagree_text`.
+
+`file_ids` is optional: the photos and PDFs uploaded for it, below. When one can't be taken nothing is sent.
+
+### Photos and PDFs on a disagreement: POST, PUT and GET /api/v1/coach/lessons/:id/disagreement/files
+
+Files that show what happened (spec, 11 Dec 2026): JPG, PNG or PDF, up to 10 MB each and 5 from each side. The student and HiCoach's staff can open them. Send a photo without its location data (the app makes it again as a JPG).
+
+- POST `files` `{"name": "court-booking.pdf", "content_type": "application/pdf", "byte_size": 204800}`: `201` `{"id", "upload_url", "headers", "expires_at"}`. PUT the file's bytes to `upload_url` with exactly those `headers` within 15 minutes, without the sign-in token. Then name the `id` in `file_ids`. An upload never named is deleted after a day.
+- PUT `files` `{"file_ids": ["..."]}`: adds them to the words the coach has sent, until HiCoach decides. The student is told. `200` with the lesson details.
+- GET `files/:file_id`: `200` `{"url": "..."}`, a link that shows the file for 5 minutes. Ask for it when the file is tapped. `404 not_found` for a file not sent on this lesson.
+
+Errors: `409 cant_add_files`, `409 media_missing`, `422 file_type`, `422 file_size`, `422 file_count`, `503 media_unavailable`.
 
 ### POST /api/v1/coach/lessons/:id/waiver
 
@@ -1178,6 +1194,7 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `no_show_declined` | The student, or both parents of a child | The coach says the lesson went ahead; with `answered` |
 | `lesson_disagreed` | The other side: the coach, or the student or both parents of a child | One side disagrees about a lesson |
 | `lesson_disagreement_answered` | The side that disagreed | The other side sends its reply |
+| `lesson_disagreement_files_added` | The other side | One side adds photos or PDFs to what it has sent |
 | `lesson_disagreement_decided` | Both sides | HiCoach decides |
 
 A reschedule request that lapses at its deadline tells the side that asked (`reschedule_lapsed`, decided 7 Dec 2026). One that lapses because its lesson was cancelled tells nobody on its own: the cancellation's notification covers it.

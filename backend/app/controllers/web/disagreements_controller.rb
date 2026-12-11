@@ -1,7 +1,9 @@
 module Web
   # The student, or a parent, disagrees about a lesson, or answers the coach who does (spec, "Weather
   # reports, coach no-show and contests", Joshua, 11 Dec 2026). Whoever can change the lesson can
-  # (Family); anyone else's lesson is "not found".
+  # (Family); anyone else's lesson is "not found". Photos and PDFs go with the words, or are added to
+  # them later (Disagreements::Files): the page's script asks for a link and sends each straight to the
+  # bucket.
   class DisagreementsController < BaseController
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
 
@@ -14,23 +16,79 @@ module Web
       redirect_to lesson_path unless @page.writable?
     end
 
-    # POST /home/lessons/:id/disagree {text}. Words that can't be sent as typed stay in the form.
+    # POST /home/lessons/:id/disagree {text, file_ids}. Words that can't be sent as typed stay in the
+    # form, with the files that arrived.
     def create
-      ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: params[:text], now: Time.current).call
+      ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: params[:text], file_ids: params[:file_ids],
+                                          now: Time.current).call
       flash[:notice] = page.sent_line
       redirect_to lesson_path
     rescue Requests::Refused => e
-      return back_with(e.message) unless e.code == "disagree_text"
+      return back_with(e.message) if e.code == "cant_disagree"
 
+      keep_form(e.message)
+    rescue MediaStore::Unavailable => e
+      Rails.error.report(e, handled: true)
+      keep_form(Copy.refusal("media_unavailable"))
+    end
+
+    # GET /home/lessons/:id/disagree/files: adding files to words already sent.
+    def files
       @page = page
-      @text = params[:text].to_s
-      @error = e.message
-      render :show, status: :unprocessable_entity
+      redirect_to lesson_path if @page.writable? || @page.files_form.nil?
+    end
+
+    # PUT /home/lessons/:id/disagree/files {file_ids}
+    def add_files
+      uploads.add!(params[:file_ids])
+      flash[:notice] = page.files_added_line
+      redirect_to lesson_path
+    rescue Requests::Refused => e
+      back_with(e.message)
+    rescue MediaStore::Unavailable => e
+      Rails.error.report(e, handled: true)
+      back_with(Copy.refusal("media_unavailable"))
+    end
+
+    # POST /home/lessons/:id/disagree/files {name, content_type, byte_size}, from the page's script:
+    # where to send the file.
+    def start_file
+      render json: uploads.start!(name: params[:name], content_type: params[:content_type], byte_size: params[:byte_size]), status: :created
+    rescue Requests::Refused => e
+      render json: { error: e.message }, status: e.http_status
+    rescue MediaStore::Unavailable => e
+      Rails.error.report(e, handled: true)
+      render json: { error: Copy.refusal("media_unavailable") }, status: :service_unavailable
+    end
+
+    # GET /home/lessons/:id/disagree/files/:file_id: opens a file either side sent.
+    def file
+      file = @lesson.disagreement&.files&.find_by(id: params[:file_id])
+      return not_found unless file
+
+      redirect_to ::Disagreements::Files.link!(file), allow_other_host: true
+    rescue Requests::Refused => e
+      back_with(e.message)
+    rescue MediaStore::Unavailable => e
+      Rails.error.report(e, handled: true)
+      back_with(Copy.refusal("media_unavailable"))
     end
 
     private
 
     def page = ::Disagreements::Page.new(@lesson, side: "student", viewer: current_user, now: Time.current)
+
+    def uploads = ::Disagreements::Files.new(@lesson, user: current_user, side: "student", now: Time.current)
+
+    def keep_form(message)
+      @page = page
+      return back_with(message) unless @page.writable?
+
+      @text = params[:text].to_s
+      @kept = uploads.uploads.where(id: Array(params[:file_ids]).map(&:to_s)).order(:created_at)
+      @error = message
+      render :show, status: :unprocessable_entity
+    end
 
     def back_with(message)
       flash[:error] = message

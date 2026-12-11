@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
@@ -37,6 +39,35 @@ class PickedVideo {
   final Stream<List<int>> Function() open;
 }
 
+/// A PDF the coach picked. [read] gives its bytes, once its size is known to
+/// be allowed.
+class PickedPdf {
+  const PickedPdf({
+    required this.name,
+    required this.byteSize,
+    required this.read,
+  });
+
+  final String name;
+  final int byteSize;
+  final Future<Uint8List> Function() read;
+}
+
+/// The photo as a plain JPEG the right way up, without what the phone saved
+/// inside it (such as the place it was taken): someone else will open it.
+/// Null when it can't be read as a photo.
+Uint8List? plainPhoto(Uint8List bytes) {
+  final img.Image? photo;
+  try {
+    photo = img.decodeImage(bytes);
+  } on Object {
+    return null;
+  }
+  if (photo == null) return null;
+  final upright = img.bakeOrientation(photo)..exif = img.ExifData();
+  return img.encodeJpg(upright, quality: 88);
+}
+
 /// Picks the coach's photo and showcase video from the phone's gallery or,
 /// in the browser, from the computer's files. Tests replace it.
 abstract class MediaPicker {
@@ -45,6 +76,13 @@ abstract class MediaPicker {
 
   /// Null when the coach closed the picker.
   Future<PickedVideo?> pickVideo();
+
+  /// A photo or screenshot that shows what happened in a lesson, wide enough
+  /// to read. Null when the coach closed the picker.
+  Future<PickedPhoto?> pickEvidencePhoto();
+
+  /// Null when the coach closed the picker.
+  Future<PickedPdf?> pickPdf();
 }
 
 final mediaPickerProvider = Provider<MediaPicker>((_) => PluginMediaPicker());
@@ -89,6 +127,39 @@ class PluginMediaPicker implements MediaPicker {
       contentType: videoContentType(file.name, file.mimeType),
       length: await _length(file),
       open: file.openRead,
+    );
+  }
+
+  @override
+  Future<PickedPhoto?> pickEvidencePhoto() async {
+    // Only the width is limited, so a long screenshot of a chat stays
+    // readable. Shrinking makes the phone send a JPEG (never HEIC).
+    final file = await _picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 2048,
+      imageQuality: 90,
+      requestFullMetadata: false,
+    );
+    return file == null ? null : PickedPhoto(await file.readAsBytes());
+  }
+
+  @override
+  Future<PickedPdf?> pickPdf() async {
+    final file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'PDF',
+          extensions: ['pdf'],
+          mimeTypes: ['application/pdf'],
+          uniformTypeIdentifiers: ['com.adobe.pdf'],
+        ),
+      ],
+    );
+    if (file == null) return null;
+    return PickedPdf(
+      name: file.name,
+      byteSize: await file.length(),
+      read: file.readAsBytes,
     );
   }
 

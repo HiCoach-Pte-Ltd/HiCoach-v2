@@ -14,7 +14,8 @@ class NotificationTest < ActiveSupport::TestCase
                     student_holiday_removed student_holiday_changed calendar_event_restored credit_extended lesson_changed_by_hicoach
                     student_weather_reported weather_report_accepted weather_report_declined
                     no_show_reported no_show_withdrawn no_show_accepted no_show_declined
-                    lesson_disagreed lesson_disagreement_answered lesson_disagreement_decided], Notification::KINDS
+                    lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added
+                    lesson_disagreement_decided], Notification::KINDS
   end
 
   test "defaults to in-app, unsent, unread, with empty data" do

@@ -87,7 +87,7 @@ class DisagreementsTest < ActiveSupport::TestCase
     write("student", "Daniel left at 11:30.")
     mine = page("student")
     assert_equal "Daniel is told and can send their side. Then HiCoach decides.", mine.line
-    assert_equal [ [ "You wrote", "Daniel left at 11:30." ] ], mine.messages.map(&:to_h).map(&:values)
+    assert_equal [ [ "You wrote", "Daniel left at 11:30.", [] ] ], mine.messages.map(&:to_h).map(&:values)
     assert_not mine.writable?
 
     his = page("coach")
@@ -135,7 +135,7 @@ class DisagreementsTest < ActiveSupport::TestCase
     assert_equal [ "unchanged", staff, t("2026-12-13 10:00") ], [ d.reload.outcome, d.decided_by, d.decided_at ]
     assert_equal [ daniel, lisa ].sort_by(&:id), told("lesson_disagreement_decided").map(&:first).sort_by(&:id)
     assert_equal "HiCoach looked into it and the lesson stays as it is.", page("student").line
-    assert_equal [ "HiCoach wrote", "The chat shows Daniel arrived at 11:05." ], page("coach").messages.last.to_h.values
+    assert_equal [ "HiCoach wrote", "The chat shows Daniel arrived at 11:05.", [] ], page("coach").messages.last.to_h.values
     assert_equal("cant_disagree", refusal { write("coach", "Thanks.", at: "2026-12-13 11:00") })
     assert_raises(Admin::Refused) { decide(d) }
   end

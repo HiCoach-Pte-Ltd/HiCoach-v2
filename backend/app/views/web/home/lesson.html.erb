@@ -36,9 +36,12 @@
       <% @page.disagreement.messages.each do |message| %>
         <p class="web-said-by"><%= message.label %></p>
         <p class="web-said"><%= message.text %></p>
+        <%= render "web/disagreements/sent_files", files: message.files, lesson_id: @page.lesson.id %>
       <% end %>
       <% if @page.disagree_path %>
         <a class="web-button" href="<%= @page.disagree_path %>"><%= @page.disagreement.open_label %></a>
+      <% elsif @page.add_files_path %>
+        <a class="web-change-link" href="<%= @page.add_files_path %>"><%= Disagreements::Page::FILES_LABEL %></a>
       <% end %>
     </div>
   <% end %>

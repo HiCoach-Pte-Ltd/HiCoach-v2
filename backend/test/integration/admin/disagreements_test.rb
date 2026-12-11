@@ -56,6 +56,24 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_equal "unchanged", disagreement.reload.outcome
   end
 
+  test "staff open the photos and PDFs each side sent" do
+    MediaStore.current = MediaStore::Fake.new
+    files = Disagreements::Files.new(lesson, user: users(:lisa), side: "student", now: t("2026-12-12 12:30"))
+    id, unsent = Array.new(2) { files.start!(name: "court-booking.pdf", content_type: "application/pdf", byte_size: 2_000)[:id] }
+    MediaStore.current.put(DisagreementFile.find(id).key, byte_size: 2_000, content_type: "application/pdf")
+    Disagreements::Write.new(lesson, user: users(:lisa), side: "student", text: "Daniel left at 11:30.", file_ids: [ id ],
+                                     now: t("2026-12-12 12:30")).call
+    get file_admin_disagreements_path(id)
+    assert_redirected_to admin_sign_in_path
+
+    sign_in_staff
+    assert_includes page, %(href="#{file_admin_disagreements_path(id)}">court-booking.pdf</a>)
+    get file_admin_disagreements_path(id)
+    assert_redirected_to "https://storage.example.test/#{DisagreementFile.find(id).key}?expires_in=300"
+    get file_admin_disagreements_path(unsent)
+    assert_response :not_found
+  end
+
   test "other staff can't decide" do
     sign_in_staff
     post decide_admin_disagreement_path(disagreement), params: { decision: "No." }
