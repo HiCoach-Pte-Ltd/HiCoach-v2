@@ -417,8 +417,8 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
 
   test "an email that is another account's goes by the rule for everyone: the kept id elsewhere changes nothing" do
     lisa = users(:lisa)
-    lisa.update_columns(email: "lisa.moh@gmail.com")
-    google(uid: "g-tom", email: "lisa.moh@gmail.com")
+    # Google vouches for the inbox: a Workspace account.
+    google(uid: "g-tom", email: lisa.email, hd: "example.sg")
     assert_signed_in_as lisa
     assert_equal [ "g-tom", nil ], [ lisa.reload.google_uid, @tom.reload.google_uid ]
 
