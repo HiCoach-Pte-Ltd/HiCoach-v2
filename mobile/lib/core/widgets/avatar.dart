@@ -45,13 +45,22 @@ class HcAvatar extends StatelessWidget {
         ),
         child: photoUrl == null
             ? fallback
-            : Image.network(
-                photoUrl!,
-                fit: BoxFit.cover,
-                // In a browser, a photo from another site that doesn't allow
-                // its bytes to be read is still shown, as a plain picture.
-                webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-                errorBuilder: (_, _, _) => fallback,
+            // The letter stays under the photo: in a browser a plain picture
+            // that fails to load reports nothing and draws nothing.
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  fallback,
+                  Image.network(
+                    photoUrl!,
+                    fit: BoxFit.cover,
+                    // In a browser, a photo from another site that doesn't
+                    // allow its bytes to be read is still shown, as a plain
+                    // picture.
+                    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ],
               ),
       ),
     );

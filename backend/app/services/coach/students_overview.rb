@@ -1,7 +1,7 @@
 module Coach
   # The Students tab (docs/superpowers/specs/2026-12-09-students-tab-design.md): one row for each
   # learner the coach has, with the lessons taught, what the coach earned from them after HiCoach's
-  # fee, the last lesson, and the credit left to book with. Every figure is worked out here; the app
+  # fee, the last lesson, the next one, and the credit left to book with. Every figure is worked out here; the app
   # only shows it.
   class StudentsOverview
     def initialize(coach_profile, now: Time.current)
@@ -34,6 +34,7 @@ module Coach
       @earned = StudentEarnings.new(@coach).by_learner
       @taught = taught_by_learner(pairs.keys)
       @latest_payer = latest_payer_by_learner(pairs.keys)
+      @next = next_by_learner(pairs.keys)
       @sports = Sport.where(id: CreditBatch.where(coach_profile_id: @coach.id).distinct.select(:sport_id)).pluck(:id, :name).to_h
       pairs
     end
@@ -49,7 +50,7 @@ module Coach
         payer_line: payer_line(learner, payers), payer_first_name: Copy.first_name(payer.name),
         lessons_taught: count, earned_cents: earned, earned: (Copy.money(earned) if earned.positive?),
         last_lesson_on: taught&.last&.in_time_zone&.to_date&.iso8601, last_lesson: (day(taught.last) if count.positive?),
-        next_lesson: (next_lesson(learner_id) if count.zero?),
+        next_lesson: @next[learner_id]&.then { Copy.day_time(_1.in_time_zone) },
         credit: payers.flat_map { credit_lines(_1) },
         joined_on: learner_pairs.map(&:joined_on).max }
     end
@@ -73,10 +74,10 @@ module Coach
             .order(:starts_at, :created_at).pluck(:learner_id, :payer_id).to_h
     end
 
-    def next_lesson(learner_id)
-      lesson = Lesson.where(coach_profile: @coach, learner_id: learner_id, status: Lesson::OPEN_STATUSES)
-                     .where("starts_at > ?", @now).order(:starts_at).first
-      Copy.day_time(lesson.starts_at.in_time_zone) if lesson
+    # { learner id => the start of their earliest lesson still to come, waiting or confirmed }
+    def next_by_learner(learner_ids)
+      Lesson.where(coach_profile: @coach, learner_id: learner_ids, status: Lesson::OPEN_STATUSES)
+            .where("starts_at > ?", @now).group(:learner_id).minimum(:starts_at)
     end
 
     # One line for each sport the payer has credit left in with the coach.

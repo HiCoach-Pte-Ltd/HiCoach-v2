@@ -837,7 +837,7 @@ The Students tab (`docs/superpowers/specs/2026-12-09-students-tab-design.md`): e
 - `learner_id`, `name`, `learner_age` (as on a lesson card); `payer_id`: who "Message" and "Package" are for, the payer of the learner's latest lesson with the coach; `payer_first_name`; `payer_line`: "Lisa Moh pays", "Lisa Moh and Tom Moh pay" with two parents, `null` when the student pays.
 - `lessons_taught`: lessons completed with the coach, from the start. `last_lesson_on` (`YYYY-MM-DD`) and `last_lesson` ("Tue 8 Dec", with the year when it isn't this year's) are the latest of those; `null` with none.
 - `earned_cents`: what the coach earned from the learner after HiCoach's fee, from the start, as Home's "Your students" counts it (`Coach::StudentEarnings`): lesson and cancellation charges, package money, a chargeback taking its amount off. `earned` ("S$1,120") is `null` unless it is above S$0.
-- `next_lesson` ("Sat 19 Dec, 9:00 am"): only for a learner with nothing taught yet, their earliest lesson still to come that is waiting or confirmed; otherwise `null`.
+- `next_lesson` ("Sat 19 Dec, 9:00 am"): the learner's earliest lesson still to come that is waiting or confirmed; `null` with none. (Until 12 Dec 2026 it was sent only for a learner with nothing taught yet.)
 - `credit`: one entry for each payer and sport with credit left, `{"line": "Lisa has 3 h of tennis credit left, expires 30 Nov 2027", "package_used": 0.7}`. `package_used` is the share of the package behind the soonest-expiring credit that is booked or used, `null` when that credit didn't come from a package.
 
 Order: learners with nothing taught first, the latest joined first; then the latest lesson first; then by name.

@@ -67,7 +67,8 @@ class StudentRow {
   /// "Tue 8 Dec", or null with nothing taught.
   final String? lastLesson;
 
-  /// "Sat 19 Dec, 9:00 am": only for a student with nothing taught yet.
+  /// "Sat 19 Dec, 9:00 am": the earliest lesson still to come; null with
+  /// none.
   final String? nextLesson;
 
   final List<StudentCredit> credit;

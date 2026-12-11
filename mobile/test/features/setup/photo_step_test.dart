@@ -298,6 +298,29 @@ void main() {
     expect(m.storagePuts, isEmpty);
   });
 
+  // Issue 252: the photo's refusal showed under the video, so by the photo
+  // nothing seemed to have happened.
+  testPhone('a refused photo upload shows the API message too', (t) async {
+    final m = MediaApp(
+      picker: FakeMediaPicker(photo: landscapePhoto()),
+      uploadsReply: (_) => errorReply(503, 'media_unavailable'),
+    );
+    await m.open(t);
+    await t.tap(find.text('Add a photo'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Use photo'));
+    await t.pumpAndSettle();
+    final message = find.text('test message for media_unavailable');
+    expect(message, findsOneWidget);
+    // By the photo, not down under the video where it was missed.
+    expect(
+      t.getTopLeft(message).dy,
+      lessThan(t.getTopLeft(find.text('Showcase video')).dy),
+    );
+    expect(m.storagePuts, isEmpty);
+    expect(find.text('Add a photo'), findsOneWidget);
+  });
+
   testPhone('with both added, Save and continue returns to the path', (
     t,
   ) async {

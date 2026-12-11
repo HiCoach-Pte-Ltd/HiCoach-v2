@@ -42,6 +42,8 @@ Details Claude filled in (Recommended, for Joshua to correct):
   left off.
 - **Last lesson:** the date of the last lesson taught. A student with none taught yet shows
   "No lessons yet" and, when one is booked, "Next lesson Sat 12 Dec".
+  Since 12 Dec 2026 (Recommended: Claude's choice, from issue #263) every student with a lesson
+  booked shows it, on a line under the figures: "Next lesson Sat 12 Dec, 11:00 am".
 - **Credit left:** credit belongs to the person who pays (spec, Charging and credits, rule 9), so
   the line names them: "Lisa has 3 h of tennis credit left, expires 30 Nov 2027", the sentence the
   lesson screen already uses. One line per sport with credit; none with no credit. When the credit

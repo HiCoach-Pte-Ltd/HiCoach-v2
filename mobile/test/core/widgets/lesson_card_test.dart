@@ -43,7 +43,10 @@ void main() {
     await t.pumpWidget(
       wrap(HcLessonCard(lesson: lesson({'private_note_from': 'Sat 5 Dec'}))),
     );
-    expect(find.text('Your previous note: Bring the ball machine'), findsOneWidget);
+    expect(
+      find.text('Your previous note: Bring the ball machine'),
+      findsOneWidget,
+    );
     expect(find.byIcon(Symbols.history_rounded), findsOneWidget);
     expect(find.byIcon(Symbols.lock_rounded), findsNothing);
   });

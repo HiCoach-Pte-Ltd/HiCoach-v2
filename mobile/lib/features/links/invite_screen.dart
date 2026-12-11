@@ -110,6 +110,11 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       ? context.pop()
       : context.go(Routes.forTab(widget.tabIndex));
 
+  /// The coach is putting it right: what Add student said no longer holds.
+  void _typed(String _) {
+    if (_addError != null) setState(() => _addError = null);
+  }
+
   Future<void> _add() async {
     final name = _name.text.trim();
     final mobile = _mobile.text.trim();
@@ -201,11 +206,13 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),
                   ),
-                  SizedBox(
-                    width: 64,
+                  // As wide as its word needs: in a fixed 64 "Done" broke
+                  // onto two lines.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 64),
                     child: TextButton(
                       onPressed: _leave,
-                      child: const Text('Done'),
+                      child: const Text('Done', softWrap: false),
                     ),
                   ),
                 ],
@@ -290,6 +297,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
               maxLength: 80,
               textCapitalization: TextCapitalization.words,
               autofillHints: const [AutofillHints.name],
+              onChanged: _typed,
             ),
             HcTextField(
               label: 'Mobile',
@@ -297,6 +305,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
               maxLength: 20,
               keyboardType: TextInputType.phone,
               autofillHints: const [AutofillHints.telephoneNumber],
+              onChanged: _typed,
               onSubmitted: (_) => _add(),
             ),
             Text(

@@ -11,7 +11,10 @@ void main() {
   test('parses the whole coach_home example', () {
     final s = HomeSummary.fromJson(example());
     expect(s.firstName, 'Daniel');
-    expect(s.photoUrl, 'https://hicoach.app/assets/img/people/daniel-reyes.webp');
+    expect(
+      s.photoUrl,
+      'https://hicoach.app/assets/img/people/daniel-reyes.webp',
+    );
     expect(s.date, DateTime.utc(2026, 12, 12));
     expect(s.lessons.map((l) => l.learnerName), ['Marcus Tan', 'Chloe']);
     expect(s.earnedCents, 159852);

@@ -14,6 +14,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
 import '../calendar/calendar_controller.dart';
+import '../payments/bank_account_controller.dart';
 import 'settings_controller.dart';
 import 'settings_models.dart';
 import 'settings_sheets.dart';
@@ -34,6 +35,8 @@ class SettingsScreen extends ConsumerWidget {
     final both = session is SignedIn && session.user.sides.length > 1;
     final number = session is SignedIn ? session.user.whatsappNumber : null;
     final calendar = ref.watch(calendarProvider).value;
+    // "DBS / POSB account ending 4321" once the coach has added one.
+    final bankLine = ref.watch(bankAccountProvider).value?.currentLine;
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -108,7 +111,7 @@ class SettingsScreen extends ConsumerWidget {
                         key: const ValueKey('settings-bank-account'),
                         icon: Symbols.account_balance_rounded,
                         title: 'Bank account',
-                        sub: 'Where your withdrawals are paid',
+                        sub: bankLine ?? 'Where your withdrawals are paid',
                         onTap: () => context.push(Routes.settingsBankAccount),
                       ),
                       HcListRow(

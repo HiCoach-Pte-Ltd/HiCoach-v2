@@ -64,6 +64,15 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
                  row(ethan).slice(:lessons_taught, :last_lesson, :last_lesson_on, :next_lesson))
   end
 
+  # Issue #263: Thu 17 Dec was booked, and the card showed no next lesson.
+  test "a student with lessons taught shows the next lesson too, the earliest still to come" do
+    student(ethan, users(:lisa))
+    lesson(ethan, "2026-12-08 10:00")
+    lesson(ethan, "2026-12-27 21:00", status: "confirmed")
+    lesson(ethan, "2026-12-19 10:00", status: "waiting_for_coach")
+    assert_equal [ 1, "Sat 19 Dec, 10:00 am" ], row(ethan).values_at(:lessons_taught, :next_lesson)
+  end
+
   test "a student whose lessons were all cancelled has no next lesson either" do
     student(ethan, users(:lisa))
     lesson(ethan, "2026-12-19 10:00", status: "cancelled")
