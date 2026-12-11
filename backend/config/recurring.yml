@@ -21,7 +21,7 @@ development:
   card_refunds:
     class: CardRefundsJob
     queue: default
-    schedule: every 5 minutes
+    schedule: "6-59/10 * * * *"
   card_holds:
     class: CardHoldsJob
     queue: default
@@ -83,7 +83,7 @@ production:
   card_refunds:
     class: CardRefundsJob
     queue: default
-    schedule: every 5 minutes
+    schedule: "6-59/10 * * * *"
   card_holds:
     class: CardHoldsJob
     queue: default
