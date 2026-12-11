@@ -6,7 +6,7 @@ module Coach
   #
   # A sport added in the set-up path waits for its rate until the Rate step (hourly_rate_cents nil);
   # a lesson link can't be sent for it until then (rate_needed). Setting a rate, and the recurring
-  # classes a new one reaches, is Prices::Change.
+  # classes a new one reaches, is Prices::Change; the rates by class size are GroupClasses::UsualRates.
   class Sports
     NAME_LENGTH = (2..40)
     NAME_FORMAT = /\A[\p{L}\p{N}][\p{L}\p{N} '&-]*\z/
@@ -49,7 +49,8 @@ module Coach
     def taught(coach_sport)
       rate = coach_sport.hourly_rate_cents
       { id: coach_sport.id, sport_id: coach_sport.sport_id, name: coach_sport.sport.name, hourly_rate_cents: rate,
-        rate_label: (rate ? "#{Copy.money(rate)} an hour" : nil) }
+        rate_label: (rate ? "#{Copy.money(rate)} an hour" : nil),
+        class_rates: ::GroupClasses::Rates.new(coach_sport.class_rates).typed }
     end
 
     def find(id)

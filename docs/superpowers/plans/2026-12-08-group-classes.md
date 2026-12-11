@@ -12,7 +12,7 @@ come up.
 | G2 | The link page `/g/CODE`: a student reads the class, signs in and joins (themself, or a parent for one or more children); the class holds the coach's time once one student has confirmed; the coach is told | A student can join a class on the test site without paying |
 | G3 | (Done: the form, the share sheet and the class screen in PR 70; Schedule and Home next.) The app: New lesson starts with "Lesson" or "Group class", the class form, the share sheet, classes in Schedule and Home, a class details screen | A coach can create and share a class from the phone and the desktop web app |
 | G4 | Weekly repeating classes: one link, "Every week" or "Just this week" for the student | A weekly class makes its weeks like a series does |
-| G5 | A student leaves a class, the coach cancels one, and a coach's holiday over a class. "Needs at least N students": the check the night before that cancels a class too small to run; a settings screen for the coach's usual rates by class size | The job runs and both are tested |
+| G5 | A student leaves a class, the coach cancels one, and a coach's holiday over a class. "Needs at least N students": the check the night before that cancels a class too small to run; a settings screen for the coach's usual rates by class size (built 11 Dec 2026, in Settings, Rates) | The job runs and both are tested |
 | G6 | A student starts a class: when booking a time they choose a class size up to the coach's largest, then share the booking as a link for friends to join. Needs the booking page where students pick a time (slice 7) and G5's usual rates | A student can book a class of 4 and a friend can join it |
 
 Added 11 Dec 2026, after Joshua's answers (spec, "Paying for a class, the waiting list, finding a class
@@ -39,7 +39,7 @@ coach" come with slice 11.
   rate for every size from "Needs at least N" to its capacity (Joshua, 8 Dec 2026: the largest size
   with a rate is the most a class takes); a capacity not sent is the largest size with a rate.
 - A new class starts with the rates, size and minimum of the coach's last class in that sport, else
-  the sport's hourly rate for one student. The usual-rates settings screen is G5.
+  the sport's hourly rate for one student. Since G5's usual rates (11 Dec 2026), those come first.
 - The link's code is the lesson link's kind (10 characters, shown as two groups of five), at `g/`
   instead of `l/`.
 - `group_class_places` is made now, empty until G2, so "0 of 6 joined" is counted, not made up.

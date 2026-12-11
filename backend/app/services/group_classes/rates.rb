@@ -8,20 +8,20 @@ module GroupClasses
     SIZES = (1..GroupClass::CAPACITIES.max)
 
     # From a request: [{students: 2, hourly_rate_cents: 6000}, ...]. Raises Requests::Refused
-    # (class_rates) unless every row is a class size from 1 to 30 with a rate from S$1.04 to S$1,000
+    # (class_rates, or code) unless every row is a class size from 1 to 30 with a rate from S$1.04 to S$1,000
     # and no size is there twice.
-    def self.read(given)
+    def self.read(given, code: "class_rates")
       rows = given.is_a?(Array) ? given : []
       by_size = rows.filter_map { |row| [ whole(row[:students]), whole(row[:hourly_rate_cents]) ] if row.respond_to?(:key?) }.to_h
       fine = rows.any? && by_size.size == rows.size &&
              by_size.all? { |size, cents| size && SIZES.cover?(size) && cents && RATE_CENTS.cover?(cents) }
-      refuse unless fine
+      refuse(code) unless fine
 
       new(by_size)
     end
 
-    def self.refuse
-      raise Requests::Refused.new("class_rates", Copy.refusal("class_rates"))
+    def self.refuse(code = "class_rates")
+      raise Requests::Refused.new(code, Copy.refusal(code))
     end
 
     def self.whole(value)

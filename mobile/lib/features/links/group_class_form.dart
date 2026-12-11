@@ -14,13 +14,12 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/price_advice.dart';
 import '../places/place_field.dart';
 import '../schedule/week_view.dart' show sgDay;
+import 'class_rate_boxes.dart';
 import 'group_class_models.dart';
 import 'link_form_widgets.dart';
 import 'link_models.dart';
 import 'link_times.dart';
 import 'who_can_find.dart';
-
-const _rateHint = r'Type a rate from S$1.04 to S$1,000 an hour, such as 60.';
 
 /// New lesson's "Group class" side: when and where, how many students, what
 /// each pays an hour by how many join, and what the class is about, then
@@ -28,8 +27,8 @@ const _rateHint = r'Type a rate from S$1.04 to S$1,000 an hour, such as 60.';
 /// takes the time once the first student joins (spec, Group classes, 8 Dec
 /// 2026). With "Repeats" on, the class runs every week until the coach stops
 /// it or its end date, and holds its time every week from the day it is made
-/// (spec, Weekly classes). The rates start from the coach's last class, so
-/// they are typed once.
+/// (spec, Weekly classes). The rates start from the coach's usual ones in
+/// Settings, or else their last class's.
 class GroupClassForm extends ConsumerStatefulWidget {
   const GroupClassForm({super.key});
 
@@ -52,10 +51,6 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   /// The sizes whose rate is missing or not a rate, after "Create class link".
   Set<int> _badRates = const {};
-
-  /// The class size whose rate box the coach is in, or was in last: the one
-  /// row that says what they receive.
-  int? _adviceFor;
 
   late DateTime _date;
   int _start = 9 * 60;
@@ -105,7 +100,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   TextEditingController _rate(int students) =>
       _rates.putIfAbsent(students, TextEditingController.new);
 
-  /// Starts the form from the coach's last class. When this fails the boxes
+  /// Starts the form from the coach's usual rates. When this fails the boxes
   /// stay empty and the coach types the rates.
   Future<void> _loadDefaults() async {
     try {
@@ -505,37 +500,13 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         'the class starts.',
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
-      for (final n in _sizes)
-        // Hears the box inside it take the keyboard: that row shows what the
-        // coach receives.
-        Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onFocusChange: (has) {
-            if (has && _adviceFor != n) setState(() => _adviceFor = n);
-          },
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              HcTextField(
-                label: studentsLabel(n),
-                controller: _rate(n),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                errorText: _badRates.contains(n) ? _rateHint : null,
-                onChanged: (_) => _rateTyped(n),
-              ),
-              if (_adviceFor == n)
-                RateAdvice(
-                  controller: _rate(n),
-                  perStudent: true,
-                  enabled: !_sending,
-                  onUse: (_) => _rateTyped(n),
-                ),
-            ],
-          ),
-        ),
+      ClassRateBoxes(
+        sizes: _sizes,
+        controllerFor: _rate,
+        badSizes: _badRates,
+        onTyped: _rateTyped,
+        enabled: !_sending,
+      ),
     ];
   }
 

@@ -1,9 +1,10 @@
 {
   "sports": [
     { "id": "6f1d2c3a-0c55-4a8e-9d1e-2b7c5a9e1f01", "sport_id": "1b0e6a52-7d4c-4e21-a7a5-3f2d9c8b6e10", "name": "Tennis",
-      "hourly_rate_cents": 8000, "rate_label": "S$80 an hour" },
+      "hourly_rate_cents": 8000, "rate_label": "S$80 an hour",
+      "class_rates": [ { "students": 2, "hourly_rate_cents": 6000 }, { "students": 3, "hourly_rate_cents": 5000 } ] },
     { "id": "9a7c4e21-3b6d-4f0a-8e5c-1d2b3c4d5e02", "sport_id": "5c3e8f10-2a4b-4c6d-9e8f-0a1b2c3d4e20", "name": "Pickleball",
-      "hourly_rate_cents": null, "rate_label": null }
+      "hourly_rate_cents": null, "rate_label": null, "class_rates": [] }
   ],
   "choices": [
     { "id": "7e2f9a31-4c5d-4e6f-8a9b-0c1d2e3f4a30", "name": "Badminton" }

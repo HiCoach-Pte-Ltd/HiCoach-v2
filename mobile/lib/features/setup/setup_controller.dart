@@ -57,6 +57,22 @@ class SportsController extends AsyncNotifier<CoachSports> {
         ),
   );
 
+  /// Saves a sport's usual group class rates, in cents by class size from 2
+  /// students up with none missed; empty for none.
+  Future<void> setClassRates(String id, Map<int, int> rates) => _apply(
+    ref
+        .read(apiClientProvider)
+        .put(
+          '/api/v1/coach/sports/$id/class_rates',
+          body: {
+            'rates': [
+              for (final e in rates.entries)
+                {'students': e.key, 'hourly_rate_cents': e.value},
+            ],
+          },
+        ),
+  );
+
   Future<void> _apply(Future<Map<String, dynamic>> call) async {
     final json = await call;
     final sports = CoachSports.fromJson(json);

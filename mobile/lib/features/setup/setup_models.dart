@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import '../links/group_class_models.dart' show ratesBySize;
 
 /// The set-up path (`GET /api/v1/coach/setup`, and `setup` on Home): six
 /// steps in order and which are done. The API words every line; the app only
@@ -79,6 +80,7 @@ class CoachSport {
     required this.name,
     required this.hourlyRateCents,
     required this.rateLabel,
+    this.classRates = const {},
   });
 
   /// The coach's sport (for PATCH and DELETE).
@@ -92,12 +94,20 @@ class CoachSport {
   /// "S$80 an hour", or null with no rate.
   final String? rateLabel;
 
+  /// The usual hourly rate in cents for each student of a group class, by how
+  /// many are in it, from 2 up; empty until the coach sets them.
+  final Map<int, int> classRates;
+
   factory CoachSport.fromJson(Map<String, dynamic> json) => CoachSport(
     id: jsonString(json, 'id'),
     sportId: jsonString(json, 'sport_id'),
     name: jsonString(json, 'name'),
     hourlyRateCents: jsonOptInt(json, 'hourly_rate_cents'),
     rateLabel: jsonOptString(json, 'rate_label'),
+    // A server from before usual class rates does not send them.
+    classRates: json['class_rates'] == null
+        ? const {}
+        : ratesBySize(json, 'class_rates'),
   );
 }
 
