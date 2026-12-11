@@ -527,7 +527,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                           key: const ValueKey('class-form'),
                           visible: _groupClass,
                           maintainState: true,
-                          child: const GroupClassForm(),
+                          child: GroupClassForm(
+                            sportId: _sportId,
+                            sportChoice: _sportChoice,
+                          ),
                         ),
                     ],
                   ),
