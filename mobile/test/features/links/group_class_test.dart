@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +12,21 @@ import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
 import '../lesson/lesson_support.dart';
 import 'links_test.dart'
-    show FakeSharing, enabled, field, linksApp, open, sentBody, tapText, typeIn;
+    show
+        FakeSharing,
+        boxText,
+        enabled,
+        field,
+        linksApp,
+        open,
+        pickSport,
+        pickleballId,
+        rateNeeded,
+        sentBody,
+        tapText,
+        tennisId,
+        twoSportsReply,
+        typeIn;
 
 /// The id of the class in docs/api/examples/coach_group_class.json.
 const classId = '0d6f8a44-1c2b-4e7a-9a53-6b1f2c3d4e5f';
@@ -138,6 +154,27 @@ const noClassYet = {
     {'students': 1, 'hourly_rate_cents': 8000},
   ],
 };
+
+/// The usual rates of a coach of two sports: [lastClass] for Tennis, and 1 to
+/// 3 students for Pickleball.
+ResponseBody? twoSportClasses(RequestOptions o) {
+  final refused = twoSportsReply(o);
+  if (refused != null) return refused;
+  if (o.path != '$classesPath/defaults' ||
+      o.queryParameters['sport_id'] != pickleballId) {
+    return null;
+  }
+  return jsonReply(200, {
+    'sport_id': pickleballId,
+    'capacity': 3,
+    'min_students': 1,
+    'rates': [
+      {'students': 1, 'hourly_rate_cents': 7000},
+      {'students': 2, 'hourly_rate_cents': 4000},
+      {'students': 3, 'hourly_rate_cents': 3000},
+    ],
+  });
+}
 
 /// The signed-in coach's app, answering the group class calls from [reply]
 /// first, then as a coach whose last class was [defaults].
@@ -357,6 +394,102 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('0 of 4 joined'), findsOneWidget);
       expect(find.text('Share the link'), findsOneWidget);
+    });
+
+    testPhone('a coach of one sport is not asked which', (t) async {
+      final app = await openClassForm(t, classApp());
+      expect(find.text('Sport'), findsNothing);
+      final asked = app.requestsTo('GET', '$classesPath/defaults').single;
+      expect(asked.queryParameters, isEmpty);
+    });
+
+    testPhone('a coach of two sports picks one, and its usual rates load', (
+      t,
+    ) async {
+      final app = await openClassForm(t, classApp(reply: twoSportClasses));
+      expect(find.text('Tennis'), findsOneWidget);
+      expect(
+        app
+            .requestsTo('GET', '$classesPath/defaults')
+            .map((r) => r.queryParameters['sport_id']),
+        [tennisId],
+      );
+      expect(boxText(t, '4 students'), '55');
+
+      await pickSport(t, 'Pickleball');
+      expect(field('4 students'), findsNothing); // Pickleball takes up to 3
+      expect(boxText(t, '1 student'), '70');
+      expect(boxText(t, '2 students'), '40');
+      expect(boxText(t, '3 students'), '30');
+      expect(
+        app
+            .requestsTo('GET', '$classesPath/check')
+            .last
+            .queryParameters['sport_id'],
+        pickleballId,
+      );
+
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      final body = sentBody(app, 'POST', classesPath);
+      expect((body['sport_id'], body['capacity']), (pickleballId, 3));
+    });
+
+    testPhone('rates typed for the class stay when the sport changes', (
+      t,
+    ) async {
+      await openClassForm(t, classApp(reply: twoSportClasses));
+      await typeIn(t, '2 students', '65');
+      await pickSport(t, 'Pickleball');
+      expect(boxText(t, '2 students'), '65');
+      expect(boxText(t, '3 students'), '30');
+
+      await pickSport(t, 'Tennis');
+      expect(boxText(t, '2 students'), '65');
+      expect(boxText(t, '3 students'), '50');
+      expect(boxText(t, '4 students'), '55');
+    });
+
+    testPhone("a sport with no rate yet shows the server's sentence", (
+      t,
+    ) async {
+      await openClassForm(
+        t,
+        classApp(reply: (o) => twoSportsReply(o, pickleballRate: null)),
+      );
+      await pickSport(t, 'Pickleball');
+      expect(find.text(rateNeeded), findsOneWidget);
+      expect(boxText(t, '2 students'), isEmpty); // not Tennis's rates
+    });
+
+    testPhone("a late answer about the last sport doesn't fill the boxes", (
+      t,
+    ) async {
+      final app = await openClassForm(t, classApp(reply: twoSportClasses));
+      final answer = Completer<void>();
+      app.adapter.hold = answer.future;
+      for (final sport in ['Pickleball', 'Tennis']) {
+        await t.tap(find.byType(DropdownButtonFormField<String>));
+        await t.pump(const Duration(seconds: 1));
+        await t.tap(find.text(sport).last);
+        await t.pump(const Duration(seconds: 1));
+      }
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(boxText(t, '2 students'), '60');
+      expect(boxText(t, '4 students'), '55');
+    });
+
+    testPhone('the sport picked is the same on both sides', (t) async {
+      final app = await openClassForm(t, classApp(reply: twoSportClasses));
+      await tapText(t, 'Lesson');
+      await pickSport(t, 'Pickleball');
+      await tapText(t, 'Group class');
+      expect(find.text('Pickleball'), findsOneWidget);
+      expect(boxText(t, '2 students'), '40');
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      expect(sentBody(app, 'POST', classesPath)['sport_id'], pickleballId);
     });
 
     testPhone('a class can be opened to anyone, with what they need first', (

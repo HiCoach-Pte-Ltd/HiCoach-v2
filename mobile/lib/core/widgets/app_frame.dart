@@ -48,7 +48,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     final session = ref.read(sessionControllerProvider);
-    if (session is SignedIn && session.user.isCoach) {
+    if (session is SignedIn && session.side == Side.coach) {
       ref.read(unreadMessagesProvider.notifier).refresh();
     }
   }
@@ -123,12 +123,15 @@ class _AppFrameState extends ConsumerState<AppFrame>
   }
 }
 
-/// Signed-in screens: not sign-in, the start-up check or the holding screen.
+/// The coach's screens: not sign-in, the start-up check, the questions after
+/// it, or the student side.
 bool _hasMenu(String path) =>
     path.isNotEmpty &&
     path != Routes.starting &&
     path != Routes.holding &&
     path != Routes.yourNumber &&
+    path != Routes.welcome &&
+    !path.startsWith(Routes.studentSide) &&
     !path.startsWith(Routes.signIn);
 
 const _tabPaths = [

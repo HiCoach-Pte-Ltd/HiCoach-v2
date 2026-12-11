@@ -181,16 +181,18 @@ void main() {
   });
 
   group('sign out', () {
-    testWidgets('from the holding screen calls DELETE and clears the token', (
-      t,
-    ) async {
+    testWidgets('from Account calls DELETE and clears the token', (t) async {
       final app = TestApp(
         token: 'tok',
         reply: (o) => o.method == 'DELETE'
             ? ResponseBody.fromString('', 204)
-            : jsonReply(200, {'user': userJson(roles: [])}),
+            : jsonReply(200, {
+                'user': userJson(sides: ['student']),
+              }),
       );
       await app.pump(t);
+      await t.tap(find.text('Account'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
       expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));
@@ -203,9 +205,13 @@ void main() {
         token: 'tok',
         reply: (o) => o.method == 'DELETE'
             ? offline(o)
-            : jsonReply(200, {'user': userJson(roles: [])}),
+            : jsonReply(200, {
+                'user': userJson(sides: ['student']),
+              }),
       );
       await app.pump(t);
+      await t.tap(find.text('Account'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
       expect(await app.tokens.read(), isNull);

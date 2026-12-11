@@ -30,7 +30,14 @@ import 'who_can_find.dart';
 /// (spec, Weekly classes). The rates start from the coach's usual ones in
 /// Settings, or else their last class's.
 class GroupClassForm extends ConsumerStatefulWidget {
-  const GroupClassForm({super.key});
+  const GroupClassForm({super.key, this.sportId, this.sportChoice});
+
+  /// The sport the class is for, from a coach of several. Null with one
+  /// sport: the API then needs no telling.
+  final String? sportId;
+
+  /// Where the coach picks [sportId]; null with one sport.
+  final Widget? sportChoice;
 
   @override
   ConsumerState<GroupClassForm> createState() => _GroupClassFormState();
@@ -48,6 +55,10 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   /// One rate box for each class size the coach has looked at.
   final _rates = <int, TextEditingController>{};
+
+  /// What the sport's own rates put in each box. A box that still says so
+  /// takes the next sport's rate; one the coach typed in keeps theirs.
+  final _usual = <int, String>{};
 
   /// The sizes whose rate is missing or not a rate, after "Create class link".
   Set<int> _badRates = const {};
@@ -83,6 +94,23 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   }
 
   @override
+  void didUpdateWidget(GroupClassForm old) {
+    super.didUpdateWidget(old);
+    if (old.sportId == widget.sportId) return;
+    for (final e in _usual.entries) {
+      if (_rate(e.key).text == e.value) _rate(e.key).clear();
+    }
+    _usual.clear();
+    _badRates = const {};
+    if (!_sizePicked) {
+      _capacity = firstClassSize;
+      _minimum = 1;
+    }
+    _loadDefaults();
+    _runCheck();
+  }
+
+  @override
   void dispose() {
     _place.dispose();
     for (final c in [
@@ -103,12 +131,17 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   /// Starts the form from the coach's usual rates. When this fails the boxes
   /// stay empty and the coach types the rates.
   Future<void> _loadDefaults() async {
+    final sportId = widget.sportId;
     try {
       final json = await ref
           .read(apiClientProvider)
-          .get('/api/v1/coach/group_classes/defaults');
+          .get(
+            '/api/v1/coach/group_classes/defaults',
+            query: {'sport_id': ?sportId},
+          );
       final defaults = ClassDefaults.fromJson(json);
-      if (!mounted) return;
+      // Another sport was picked meanwhile.
+      if (!mounted || sportId != widget.sportId) return;
       setState(() {
         final capacity = defaults.capacity;
         if (!_sizePicked &&
@@ -120,7 +153,9 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         }
         for (final e in defaults.rates.entries) {
           final box = _rate(e.key);
-          if (box.text.isEmpty) box.text = rateBoxText(e.value);
+          if (box.text.isEmpty) {
+            box.text = _usual[e.key] = rateBoxText(e.value);
+          }
         }
       });
     } on ApiError {
@@ -142,6 +177,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
             query: {
               'starts_at': sgStartsAt(_date, _start),
               'duration_minutes': '$_length',
+              'sport_id': ?widget.sportId,
               if (_repeats) 'repeats': 'true',
               if (_repeats && _endsOn != null) 'ends_on': sgDateIso(_endsOn!),
             },
@@ -231,6 +267,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
           .post(
             '/api/v1/coach/group_classes',
             body: {
+              'sport_id': ?widget.sportId,
               'starts_at': sgStartsAt(_date, _start),
               'duration_minutes': _length,
               if (_repeats) 'repeats': true,
@@ -284,6 +321,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
             style: HiCoachText.title1.copyWith(color: c.ink),
           ),
         ),
+        ?widget.sportChoice,
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
           title: 'Place',
