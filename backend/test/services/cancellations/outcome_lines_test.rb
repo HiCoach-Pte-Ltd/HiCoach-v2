@@ -83,8 +83,9 @@ module Cancellations
       create_confirmed(learner: :priya, starts_at: t("2026-12-13 12:00"), ends_at: t("2026-12-13 13:30"), reserved_credit_minutes: 60)
     end
 
-    test "weather on a lesson paid with credits: the credit is used, one name for one thing" do
-      assert_equal "Lisa's 1 h of credit for the lesson is used, and Lisa gets 1 h of credit to book with you again.",
+    test "weather on a lesson paid with credits: the credit pays the coach and the same credit comes back" do
+      assert_equal "Lisa's 1 h of credit pays for the lesson, so you're paid for it. " \
+                   "Lisa gets 1 h of credit back to book with you again, so Lisa's credit doesn't change.",
                    outcome_lines(:chloe_dec_19, "coach_weather").first
     end
 
@@ -96,7 +97,8 @@ module Cancellations
     end
 
     test "weather on a lesson paid part with credit, part by card" do
-      assert_equal "Priya's 1 h of credit for the lesson is used and the card is charged S$40. Priya gets 1 h 30 min of credit to book with you again.",
+      assert_equal "Priya's 1 h of credit and S$40 from the card pay for the lesson, so you're paid for it. " \
+                   "Priya gets 1 h 30 min of credit back to book with you again.",
                    lines_for(part_credit_lesson, "coach_weather").first
     end
 
@@ -139,7 +141,8 @@ module Cancellations
     end
 
     test "more than an hour of credit keeps a singular verb: weather" do
-      assert_equal "Marcus's 1 h 30 min of credit for the lesson is used, and Marcus gets 1 h 30 min of credit to book with you again.",
+      assert_equal "Marcus's 1 h 30 min of credit pays for the lesson, so you're paid for it. " \
+                   "Marcus gets 1 h 30 min of credit back to book with you again, so Marcus's credit doesn't change.",
                    lines_for(ninety_minutes_of_credits, "coach_weather").first
     end
 

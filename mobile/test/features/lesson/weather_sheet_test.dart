@@ -80,7 +80,7 @@ Future<TestApp> openWeatherSheet(
     weatherReportReply: reportReply ?? reportedReply,
     lessonReply: lessonReply,
   );
-  await t.tap(find.text('Report weather'));
+  await t.tap(find.text('Weather cancellation'));
   await t.pumpAndSettle();
   return app;
 }
@@ -98,7 +98,7 @@ void main() {
   });
 
   testPhone(
-    'Report weather opens "When did weather stop play?" with the API\'s times',
+    'Weather cancellation opens "When did weather stop play?" with the API\'s times',
     (t) async {
       final app = await openWeatherSheet(t);
       for (final s in [
@@ -188,7 +188,7 @@ void main() {
     expect(find.text('Make an exception for Marcus'), findsOneWidget);
     expect(find.text('of 30 min'), findsOneWidget);
     expect(find.text('Give credit back'), findsNothing);
-    expect(find.text('Report weather'), findsNothing);
+    expect(find.text('Weather cancellation'), findsNothing);
     // Schedule and Home are read again.
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
@@ -273,7 +273,7 @@ void main() {
       },
       weatherReportReply: reportedReply,
     );
-    await t.tap(find.text('Report weather'));
+    await t.tap(find.text('Weather cancellation'));
     await t.pumpAndSettle();
     await t.tap(find.text('9:20 am'));
     await t.pumpAndSettle();

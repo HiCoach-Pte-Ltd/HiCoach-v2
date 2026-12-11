@@ -25,8 +25,7 @@ module Cancellations
       return not_charged_line unless @decision.charged
 
       case @decision.reason
-      when "weather"
-        with_credit_back("#{Copy.credits(@decision.credit_back_minutes)} to book with you again")
+      when "weather" then weather_line
       when "student"
         # Charged only inside the window; before it the cancellation is free (not_charged_line).
         if waivable?
@@ -54,12 +53,19 @@ module Cancellations
       end
     end
 
-    # The charge, then what the payer gets back, worded so one sentence never has two "and"s.
-    def with_credit_back(gets)
-      if @payment.credit_minutes.zero? then "#{charge_clause} and gets #{gets}."
-      elsif @payment.no_trip_card_cents.zero? then "#{charge_clause}, and #{@payer} gets #{gets}."
-      else "#{charge_clause}. #{@payer} gets #{gets}."
-      end
+    # A weather cancellation spends what was reserved, so the coach is paid, then gives the lesson's
+    # length back as new credit. With credit in it, the line says the credit pays (it is only reserved
+    # until then) and, when the same hours come back, that the payer's credit doesn't change
+    # (Joshua, 11 Dec 2026: "is used" read as if the credit had already gone).
+    def weather_line
+      back = Copy.credits(@decision.credit_back_minutes)
+      return "#{charge_clause} and gets #{back} to book with you again." if @payment.credit_minutes.zero?
+
+      credits = "#{@payer}'s #{Copy.credits(@payment.credit_minutes)}"
+      card = @payment.no_trip_card_cents
+      paid = card.zero? ? "#{credits} pays for the lesson" : "#{credits} and #{Copy.money(card)} from the card pay for the lesson"
+      same = (", so #{@payer}'s credit doesn't change" if card.zero? && @decision.credit_back_minutes == @payment.credit_minutes)
+      "#{paid}, so you're paid for it. #{@payer} gets #{back} back to book with you again#{same}."
     end
 
     # Whether a waiver could still give something back (Waivers.max_minutes, as Waivable uses).
