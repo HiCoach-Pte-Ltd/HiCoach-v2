@@ -51,7 +51,7 @@ Every screen shows the same week, so the screens agree with each other.
 ## The student screens
 
 Drawn 11 Dec 2026 (piece A1 of `docs/superpowers/plans/2026-12-11-student-app.md`), waiting for Joshua
-to agree them. Eighteen screens in `design/student/project/`, published as
+to agree them. Twenty-one screens in `design/student/project/`, published as
 https://claude.ai/artifact/DjJfJcMLj1xogPEHFWybQg. `design/test_student.py` checks them.
 
 - They follow the **built** coach app, which has moved on since area 1 was drawn: Material Symbols

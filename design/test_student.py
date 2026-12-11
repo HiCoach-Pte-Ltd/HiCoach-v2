@@ -103,6 +103,14 @@ class StudentDrawingTests(unittest.TestCase):
             primary = [n for n in nodes(path) if "hc-btn--primary" in n.classes()]
             self.assertLessEqual(len(primary), 1, path.name)
 
+    def test_a_lesson_the_coach_sent_can_be_accepted_or_declined(self):
+        for name in ("Lesson-offer", "Lesson-offer-weekly"):
+            links = {n.all_text(): n.attrs.get("href") for n in nodes(CANVAS / f"{name}.dc.html") if n.tag == "a"}
+            self.assertIn("Accept", links, name)
+            self.assertEqual(links.get("Decline"), "Lesson-offer-decline.dc.html", name)
+        for name in ("Home", "Lessons"):
+            self.assertIn('href="Lesson-offer.dc.html"', read(CANVAS / f"{name}.dc.html"), name)
+
     def test_copy_rules(self):
         for path in boards():
             text = visible_html_text(read(path))

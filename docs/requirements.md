@@ -1742,6 +1742,20 @@ What that changes in the drawings (Recommended: Claude's choices, for Joshua to 
 
 Open: whether hicoach.app's pages get the same shorter words. Until Joshua answers, the website keeps its wording and the app's is shorter, so for these screens "the same wording as hicoach.app" no longer holds; the rules stay the same.
 
+### A lesson the coach sends, 11 Dec 2026
+
+A coach can make a lesson, or a weekly lesson, for a student and send it, in the chat or as a link. The student accepts or declines it (Decided, Joshua, 11 Dec 2026). Until now the student could only confirm it or leave it, so the coach waited without an answer.
+
+Details (Joshua agreed the drawings and these rules the same day: "Yes, looks good"):
+
+- Where it shows in the app: on Home under "Waiting for you", in the Lessons tab in date order, and in the chat when the coach sent it there. All open the same page: "Accept this lesson?", with Accept and Decline, the place, who books the court, the price, when the card is held and charged, and the coach's note.
+- The page says "Others can still book this time until you accept", because a lesson the coach sent doesn't hold its time (Decided, 5 Dec 2026).
+- Accepting is what "Confirm lesson" does today: credit is used first, then the card, and a card is needed if there is something left to pay.
+- Declining asks once, "Decline this lesson?", and can't be undone. The link closes, and the coach is told in the app. Nothing is charged and nobody gets a penalty point. No reason is asked for; "Message" is there for a student who would like another time. The coach can send a new lesson.
+- A weekly lesson is accepted or declined as a whole, not week by week.
+- A lesson nobody answers still closes at its end time, as now.
+- The server and hicoach.app's link page get Decline first, then the app (piece A7 of the plan). The website's button then says "Accept" too, so both use the same words.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
