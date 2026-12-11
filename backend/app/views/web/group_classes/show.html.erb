@@ -28,6 +28,52 @@
     </div>
   <% end %>
 
+  <% if (invite = @page.invite) %>
+    <%# Invite a friend: the button opens a pop-up with the class and the ways to send its link. Copy
+        and the phone's own share sheet need script, so they show only where the browser has them. %>
+    <div class="web-note web-invite" id="class-invite">
+      <p class="web-note-label">Bring a friend</p>
+      <p><%= invite.line %></p>
+      <button type="button" class="web-button web-button-secondary" popovertarget="invite-friend">Invite a friend</button>
+    </div>
+    <div id="invite-friend" popover class="web-popover" aria-label="Invite a friend">
+      <p class="web-popover-title">Invite a friend</p>
+      <p class="web-invite-class"><%= invite.heading %></p>
+      <p class="web-hint"><%= invite.summary %></p>
+      <p class="web-invite-message"><%= invite.message %></p>
+      <div class="web-form">
+        <a class="web-button" href="<%= invite.whatsapp_url %>" target="_blank" rel="noopener">Send on WhatsApp</a>
+        <button type="button" class="web-button web-button-secondary" id="invite-copy" hidden>Copy link</button>
+        <button type="button" class="web-button web-button-secondary" id="invite-share" hidden>More ways to send</button>
+      </div>
+      <p class="web-invite-link"><a href="<%= invite.url %>"><%= invite.shown %></a></p>
+      <p class="web-hint web-center" id="invite-status" role="status"></p>
+      <button type="button" class="web-link-button web-popover-close" popovertarget="invite-friend" popovertargetaction="hide">Close</button>
+    </div>
+    <script>
+      (function () {
+        var url = <%= invite.url.to_json.html_safe %>;
+        var message = <%= invite.message.to_json.html_safe %>;
+        var copy = document.getElementById("invite-copy");
+        var share = document.getElementById("invite-share");
+        var status = document.getElementById("invite-status");
+        if (navigator.clipboard) {
+          copy.hidden = false;
+          copy.addEventListener("click", function () {
+            navigator.clipboard.writeText(url).then(
+              function () { status.textContent = "Link copied. Paste it in a message to your friend."; },
+              function () { status.textContent = "The link couldn't be copied. Press and hold it below to copy it."; });
+          });
+        }
+        if (navigator.share) {
+          share.hidden = false;
+          // A closed share sheet rejects the promise: nothing to tell the student.
+          share.addEventListener("click", function () { navigator.share({ text: message }).catch(function () {}); });
+        }
+      })();
+    </script>
+  <% end %>
+
   <% if @page.details? %>
     <% if @page.description %>
       <p class="web-intro"><%= @page.description %></p>
