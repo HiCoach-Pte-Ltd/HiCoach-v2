@@ -350,5 +350,11 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 /* A full class's waiting list: where they stand with the way off it, and the form for someone else. */
 .web-wait p { margin: 0; }
 .web-wait .web-link-button { padding-left: 0; }
+/* A notice above the coach's photo and name. */
+.web-notice + .web-center { margin-top: var(--space-5); }
+
+/* The coach's classes anyone can join, on their booking page, above the free times. */
+.web-classes { margin: var(--space-6) 0; }
+.web-classes .web-more { margin-top: 0; }
 .web-more { margin-top: var(--space-5); }
 .web-more summary { cursor: pointer; padding: var(--space-3) 0; font-weight: 600; color: var(--emerald-700); }

@@ -8,7 +8,7 @@ module Requests
                              link_place_needed sport_unknown sport_name invalid_rate invalid_setting invalid_hours
                              too_many_times media_kind media_type media_size link_rate price_applies_to price_series rise_date
                              class_capacity class_minimum class_rates class_place class_text class_who class_name
-                             class_ends_on class_scope invalid_message invalid_report place_pick
+                             class_ends_on class_scope class_hide_student invalid_message invalid_report place_pick
                              book_sport book_court book_who book_times book_too_long
                              package_sport package_hours package_price package_expiry package_payout package_status
                              package_fixed

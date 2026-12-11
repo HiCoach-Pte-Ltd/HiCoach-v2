@@ -900,7 +900,7 @@ Classes in Schedule and Home (Decided, Joshua, 8 Dec 2026):
 - Home: today's classes sit in today's list with the lessons, by start time. A class with at least one student can be what is next, today or on a later day.
 - Money on Home ("booked this month"): a class counts what the students who have joined would pay at the current class size, after HiCoach's fee. An empty class counts nothing. A class with fewer students than it needs counts nothing either, since it is cancelled the night before unless more join (Decided, Joshua, 8 Dec 2026).
 
-Paying for a class, the waiting list, finding a class and subscriptions (Joshua's answers of 11 Dec 2026; Decided unless marked Recommended). "Paying per class, the hold", cancelling late, weather and the waiting list are built (11 Dec 2026); the rest isn't yet. The figures use a 1-hour class that needs at least 2 students, at S$60 each for two, S$50 each for three and S$55 each for four.
+Paying for a class, the waiting list, finding a class and subscriptions (Joshua's answers of 11 Dec 2026; Decided unless marked Recommended). "Paying per class, the hold", cancelling late, weather, the waiting list, who can find a class and hiding one are built (11 Dec 2026); the monthly subscription isn't yet, nor is "Find a coach". The figures use a 1-hour class that needs at least 2 students, at S$60 each for two, S$50 each for three and S$55 each for four.
 
 - Paying per class, the hold. The price is only known when the class starts, so the most a place could cost is held, and the real price is charged: S$60 is held, three students come, and each pays S$50.
   - The most it could cost is the highest price among the class sizes it can run at, from "Needs at least N students" to its capacity (Recommended).
@@ -954,8 +954,20 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
   - A group class section lists the "Anyone" classes: on the coach's booking page, and in "Find a coach" when that is built.
   - For an "Anyone" class the coach can say what a student needs to join, such as a level of play: "Can hit 10 rallies in a row". Recommended: this is the class form's "What students need first", which the app offers right under "Anyone" with that example; the student reads it before joining, and HiCoach doesn't check it.
   - Recommended: the list shows the class, its time and place, how many places are left, the price by class size and what students need first. It never shows who is in the class.
+  - Built 11 Dec 2026, with these details (Recommended):
+    - The coach can change the choice later, on the class's screen, until the class starts. For a weekly class it counts for every week. A new class always starts on "Only people with the link", whatever the last class had.
+    - "Group classes" is above the free lesson times on the booking page, soonest first. A weekly class is listed once. Three classes show, and "Show 2 more classes" opens the rest.
+    - A full class stays on the list and says "Full. You can join the waiting list.". A class the student is in says "Your place is booked".
+    - With up to four class sizes the price is said for each: "Each student pays S$90 with 2 in the class, S$75 with 3 or S$82.50 with 4.". With more sizes it is the lowest and the highest.
+    - The coach sees the list on their own booking page too.
 - Hiding a class from a student. The class is left off what that student sees. If they open its link, they are told it is no longer available and taken to the coach's booking page. Nothing says it was hidden from them.
   - Recommended details: the words are "This class is no longer available.", at the top of the booking page. The coach picks the students on the class's screen, and for a weekly class it counts for every week. A student who already has a place can't be hidden from; the coach cancels the class or talks to them.
+  - Built 11 Dec 2026, with these details (Recommended):
+    - A class hidden from a child is hidden from the child's parents, because they are the ones who open it. So Lisa can't open a class hidden from Chloe for Chloe's brother either. For the same reason it can't be hidden from Chloe while anyone in her family has a place in it.
+    - Someone who cancelled late and pays for their place keeps the class's page, so it can't be hidden from them either.
+    - Hiding a class takes the student off its waiting list, and they aren't told.
+    - Someone who isn't signed in can still see the class, on the booking page and through its link, because HiCoach doesn't know who they are. It is gone for them once they sign in.
+    - The coach can show the class to them again on the same screen.
 - The coach's reasons for cancelling a class are a lesson's new ones: "Weather" and "I'm not able to make it", with its optional why ("Sick", "Family emergency" or "No longer able to make it"). This replaces "Other" with a typed reason. The students see the why ("Daniel's reason: Sick"), and the penalty point rules stay as they are. Built (11 Dec 2026). Classes cancelled before then keep the words the coach typed.
 - Monthly subscriptions (wanted at launch, as Joshua answered their questions; built after paying per class).
   - What it covers: every week of one weekly class, for a monthly price the coach sets, such as S$180. The price is the same in a month with four classes and in one with five.

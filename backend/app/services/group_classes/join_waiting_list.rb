@@ -17,7 +17,7 @@ module GroupClasses
         fresh = wanted_learners.reject { there.include?(_1.id) }
         refuse("class_in_line") if fresh.empty?
 
-        fresh.each { GroupClassWait.create!(learner: _1, payer: @user, **(@series ? { group_class_series: @series } : { group_class: @class })) }
+        fresh.each { GroupClassWait.create!(learner: _1, payer: @user, **GroupClassWait.key_for(@class)) }
       end
     end
   end

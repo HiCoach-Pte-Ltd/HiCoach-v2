@@ -51,6 +51,48 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal group_class, GroupClass.find_by_code(link["code"].downcase)
   end
 
+  test "a class is for people with the link until the coach lets anyone find it, every week of a weekly one" do
+    create_class(listed: true)
+    assert_equal true, response.parsed_body.dig("group_class", "listed")
+    create_class(repeats: true, starts_at: "2026-12-17T08:00:00+08:00")
+    body = response.parsed_body["group_class"]
+    assert_equal false, body["listed"]
+
+    later = GroupClass.find(body["id"]).group_class_series.group_classes.order(:starts_at).last
+    at_sample_time { patch "/api/v1/coach/group_classes/#{later.id}", params: { listed: true }, headers: auth(:daniel), as: :json }
+    assert_response :ok
+    assert_matches_example "coach_group_class.json", response.parsed_body
+    at_sample_time { get "/api/v1/coach/group_classes/#{body['id']}", headers: auth(:daniel) }
+    assert_equal true, response.parsed_body.dig("group_class", "listed")
+
+    at_sample_time { patch "/api/v1/coach/group_classes/#{later.id}", params: { listed: "maybe" }, headers: auth(:daniel), as: :json }
+    assert_response :bad_request
+    at_sample_time { patch "/api/v1/coach/group_classes/#{later.id}", params: { listed: false }, headers: auth(:other_coach), as: :json }
+    assert_response :not_found
+    travel_to(later.starts_at + 1.minute) { patch "/api/v1/coach/group_classes/#{later.id}", params: { listed: false }, headers: auth(:daniel), as: :json }
+    assert_equal "class_started", error_code
+  end
+
+  test "the coach hides a class from their own students" do
+    CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    create_class
+    path = "/api/v1/coach/group_classes/#{response.parsed_body.dig('group_class', 'id')}/hiding"
+    at_sample_time { get path, headers: auth(:daniel) }
+    assert_matches_example "coach_group_class_hiding.json", response.parsed_body
+    assert_equal [ [ learners(:chloe).id, "Chloe", "9 this year", "Lisa Moh", false, nil ] ],
+                 response.parsed_body["students"].map { _1.values_at("learner_id", "learner_name", "learner_age", "payer_name", "hidden", "why_not") }
+
+    at_sample_time { put path, params: { learner_ids: [ learners(:chloe).id ] }, headers: auth(:daniel), as: :json }
+    assert_response :ok
+    assert_equal [ "Chloe" ], response.parsed_body.dig("group_class", "hidden_from")
+    at_sample_time { put path, params: { learner_ids: [ learners(:alex).id ] }, headers: auth(:daniel), as: :json }
+    assert_equal "class_hide_student", error_code
+    at_sample_time { put path, headers: auth(:daniel), as: :json }
+    assert_response :bad_request
+    at_sample_time { get path, headers: auth(:other_coach) }
+    assert_response :not_found
+  end
+
   test "Add to calendar: the class's calendar file opens without signing in, until the class is cancelled" do
     create_class
     body = response.parsed_body["group_class"]

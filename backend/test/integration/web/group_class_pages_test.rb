@@ -236,6 +236,26 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a class hidden from Lisa takes her to the booking page, which says only that it is gone" do
+    GroupClasses::Hiding.new(@class, now: now).save([ learners(:chloe).id ])
+    at_sample_time do
+      get path
+      assert_includes response.body, "Sign in to join"
+
+      sign_in_on_the_page(:lisa)
+      [ -> { get path }, -> { post "#{path}/join", params: { myself: "1" } }, -> { post "#{path}/wait", params: { myself: "1" } } ].each do |ask|
+        ask.call
+        assert_redirected_to "/daniel-reyes"
+        follow_redirect!
+        assert_includes response.body, "This class is no longer available."
+        assert_not_includes response.body, "hidden from"
+      end
+      get "/daniel-reyes"
+      assert_not_includes response.body, "This class is no longer available."
+    end
+    assert_empty @class.places
+  end
+
   test "one week's place in a weekly class has its own page, where it can be cancelled" do
     first = make_class(repeats: true, capacity: 2)
     series = first.group_class_series

@@ -20,6 +20,9 @@ module GroupClasses
   #                   the coach's choice about them while there is one
   #   waiting_list    who is in line for a place, first in line first, as students; waiting_line says
   #                   how it works, or is null when nobody is. A weekly class has one list
+  #   listed          true when anyone can find it, on the coach's booking page; false when only people
+  #                   with the link can. The same for every week of a weekly class, as hidden_from is:
+  #                   the names of the students it is hidden from (Hiding)
   #   can_report_weather  whether the coach can say now that weather stopped it (WeatherStop)
   #   weather_line    what the students pay when weather stopped it partway, else null
   #   cancelled_line  why a cancelled class isn't happening, else null
@@ -55,7 +58,7 @@ module GroupClasses
         rates: group_class.rate_card.rows(from: group_class.min_students, up_to: group_class.capacity,
                                           minutes: group_class.duration_minutes),
         students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now) },
-        waiting_line: waiting_line(group_class, waiting.size),
+        waiting_line: waiting_line(group_class, waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
         cancel_line: cancel_line(joined + late.size, group_class.weekly? ? 0 : waiting.size), cancelled_line: cancelled_line(group_class),
         late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),

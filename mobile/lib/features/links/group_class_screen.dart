@@ -19,6 +19,7 @@ import 'group_class_models.dart';
 import 'late_cancel.dart';
 import 'link_form_widgets.dart';
 import 'share_link_sheet.dart';
+import 'who_can_find.dart';
 
 /// One group class of the coach: when and where, who has joined, what each
 /// student pays by how many join, "Share the link" and "Cancel class". Shows
@@ -68,6 +69,23 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
         await it.answerLateCancel(cancel.id, counts: counts);
         return 'Saved.';
       });
+
+  Future<void> _list(bool listed) => _send((it) async {
+    await it.list(listed: listed);
+    return listed
+        ? 'The class is on your booking page.'
+        : 'Only people with the link can find the class.';
+  });
+
+  /// Asks which students the class is hidden from, and saves them.
+  Future<void> _hide(GroupClassDetails details) async {
+    final ids = await showHideClassSheet(context, details);
+    if (ids == null || !mounted) return;
+    await _send((it) async {
+      await it.hideFrom(ids);
+      return 'Saved.';
+    });
+  }
 
   /// Sends a change and says what came of it.
   Future<void> _send(
@@ -121,6 +139,8 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
                           : null,
                       onReportWeather: () => _reportWeather(details),
                       onAnswerLateCancel: _answerLateCancel,
+                      onList: _list,
+                      onHide: () => _hide(details),
                       onAddToCalendar: switch (details.calendarFileUrl) {
                         final url? =>
                           () => ref.read(sharingProvider).open(Uri.parse(url)),
@@ -225,6 +245,8 @@ class _Body extends StatelessWidget {
     required this.onCancel,
     required this.onReportWeather,
     required this.onAnswerLateCancel,
+    required this.onList,
+    required this.onHide,
     required this.onAddToCalendar,
   });
 
@@ -232,6 +254,8 @@ class _Body extends StatelessWidget {
   final bool sending;
   final VoidCallback onReportWeather;
   final void Function(LateCancel cancel, bool counts) onAnswerLateCancel;
+  final ValueChanged<bool> onList;
+  final VoidCallback onHide;
 
   /// Null while a change is being sent, and for a class that can't be
   /// cancelled any more.
@@ -393,6 +417,26 @@ class _Body extends StatelessWidget {
                   Text(
                     prerequisite,
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
+                ],
+              ),
+            // Still to come, so students can still find it.
+            if (details.listed case final listed? when details.canCancel)
+              LinkSection(
+                title: 'Who can find it',
+                children: [
+                  WhoCanFind(
+                    listed: listed,
+                    onChanged: sending ? null : onList,
+                  ),
+                  if (details.hiddenFrom.isNotEmpty)
+                    Text(
+                      'Hidden from ${details.hiddenFrom.join(', ')}.',
+                      style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    ),
+                  OutlinedButton(
+                    onPressed: sending ? null : onHide,
+                    child: const Text('Hide from students'),
                   ),
                 ],
               ),

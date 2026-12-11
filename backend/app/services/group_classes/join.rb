@@ -57,7 +57,7 @@ module GroupClasses
 
     # Result status :joined (learners: those who took a place now), :taken, or :needs_approval
     # (place: the one whose payment the bank wants to approve). Raises Requests::Refused
-    # (class_closed, account_stopped, payment_owed, card_needed, class_who, class_name, class_full,
+    # (class_closed, class_gone, account_stopped, payment_owed, card_needed, class_who, class_name, class_full,
     # child_birth_year, card_declined, card_hold_unavailable).
     def call
       result = CoachLock.with(@coach) { start }
@@ -135,6 +135,7 @@ module GroupClasses
 
     def check
       refuse("class_closed") unless Page.open?(@class, @now)
+      refuse("class_gone") if Hiding.hidden_from?(@class, @user, now: @now)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "class_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed", "class_card_needed") if Payments.on? && !@user.usable_card(@now.in_time_zone.to_date)
