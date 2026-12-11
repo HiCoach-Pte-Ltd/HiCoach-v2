@@ -304,6 +304,28 @@ void main() {
     );
   });
 
+  testPhone('a link for a new student says "The student", not "New"', (
+    t,
+  ) async {
+    await openCancelSheet(
+      t,
+      change: (j) {
+        (j['lesson'] as Map<String, dynamic>)['learner_name'] = 'New student';
+        j['cancel'] = {
+          'withdraw': true,
+          'reasons': {'this_lesson': <String>[]},
+        };
+      },
+    );
+    expect(
+      find.text(
+        "The student hasn't accepted this lesson yet, so you can take it back.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('New hasn'), findsNothing);
+  });
+
   testPhone('Cancel lesson posts and the lesson shows Cancelled', (t) async {
     final app = await openCancelSheet(t);
     await typeReason(t);

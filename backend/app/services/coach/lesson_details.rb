@@ -80,8 +80,8 @@ module Coach
         money = LessonCardMoney.new(@lesson, @payment, now: @now).call
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           line: LessonDetailLines.payment(@payment, state: money&.state || payment_state, card_cents: money&.cents),
-          note: LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
-                                                              cents: money&.note_cents),
+          note: Copy.sentences(LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
+                                                                             cents: money&.note_cents)),
           credit_left: credit_left }
       end
     end

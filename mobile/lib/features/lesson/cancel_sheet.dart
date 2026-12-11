@@ -291,7 +291,11 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
   }
 }
 
-String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
+/// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
+/// not a name, so it reads "The student" (it opens the sentence).
+String _firstName(String name) => name == 'New student'
+    ? 'The student'
+    : name.trim().split(RegExp(r'\s+')).first;
 
 /// The "What happens" box: the API's lines for the reason chosen.
 class _WhatHappens extends StatelessWidget {

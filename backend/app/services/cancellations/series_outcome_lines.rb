@@ -24,7 +24,7 @@ module Cancellations
       else
         Copy.lessons_calendar_line(coach_connected: coach_connected, student: student)
       end
-      [ "#{count_sentence} #{money_sentence}", penalty_line, calendar ].compact
+      [ "#{count_sentence} #{money_sentence}", penalty_line, calendar ].compact.map { Copy.sentences(_1) }
     end
 
     private

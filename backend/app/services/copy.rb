@@ -473,8 +473,18 @@ module Copy
     CANCEL_DETAILS.dig(reason.to_s, detail.to_s)
   end
 
+  # "Lisa" from "Lisa Moh"; "the student" for a lesson link's "New student", which is a placeholder
+  # and not a name (issue #258). A sentence that may start with it goes through Copy.sentences.
   def self.first_name(name)
+    return "the student" if name == LessonLinks::Create::NEW_STUDENT
+
     name.to_s.split.first
+  end
+
+  # Starts each sentence with a capital: "the student isn't charged. the hold…" reads
+  # "The student isn't charged. The hold…". A name that opens a sentence is already capitalised.
+  def self.sentences(text)
+    text&.gsub(/(\A|[.?!] )(\p{Ll})/) { "#{::Regexp.last_match(1)}#{::Regexp.last_match(2).upcase}" }
   end
 
   # Rain on the coach's lesson card (spec, "Weather on the lesson card"). The forecast and the rain

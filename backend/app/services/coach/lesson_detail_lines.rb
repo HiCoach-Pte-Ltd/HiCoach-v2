@@ -102,9 +102,9 @@ module Coach
     # date: "... every Sat at 11:00 am until Sat 27 Feb. This one is Sat 12 Dec."
     def self.repeats(lesson, series)
       usual_time = lesson.starts_at.in_time_zone.beginning_of_day + series.start_minute.minutes
-      "#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(series.weekday)} " \
-        "at #{Copy.time(usual_time)}#{" until #{Copy.day(series.ends_on)}" if series.ends_on}. " \
-        "This one is #{Copy.day(lesson.starts_at)}."
+      Copy.sentences("#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(series.weekday)} " \
+                     "at #{Copy.time(usual_time)}#{" until #{Copy.day(series.ends_on)}" if series.ends_on}. " \
+                     "This one is #{Copy.day(lesson.starts_at)}.")
     end
 
     # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
@@ -129,7 +129,7 @@ module Coach
 
     # "Lisa picks one of the 3 times you offered." (the times themselves are in reschedule.times)
     def self.offered_line(request, payment)
-      "#{payment.payer_first_name} picks one of the #{request.times.size} times you offered."
+      Copy.sentences("#{payment.payer_first_name} picks one of the #{request.times.size} times you offered.")
     end
     private_class_method :offered_line
 
@@ -151,7 +151,7 @@ module Coach
         elsif payment.card_cents.positive? then "the card hold moves with it"
         end
       either = "If #{payer} declines or doesn't answer in time, the lesson goes ahead as booked."
-      [ stands, moves ? "#{either} If #{payer} accepts, #{moves}." : either ]
+      [ stands, moves ? "#{either} If #{payer} accepts, #{moves}." : either ].map { Copy.sentences(_1) }
     end
     private_class_method :waiting_lines
 

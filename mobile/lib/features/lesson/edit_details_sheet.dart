@@ -75,10 +75,17 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     return d.title == '${d.sportName} lesson' ? '' : d.title;
   }
 
+  /// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
+  /// so it reads "the student".
   String get _student {
     final card = widget.details.card;
-    return (card.payerName ?? card.learnerName).trim().split(' ').first;
+    final name = (card.payerName ?? card.learnerName).trim();
+    return name == 'New student' ? 'the student' : name.split(' ').first;
   }
+
+  /// [_student] at the start of a label: "The student".
+  String get _studentLabel =>
+      _student == 'the student' ? 'The student' : _student;
 
   @override
   void dispose() {
@@ -191,7 +198,10 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                     style: HiCoachText.label.copyWith(color: c.ink),
                   ),
                   HcSegmentedControl(
-                    segments: [const HcSegment('You'), HcSegment(_student)],
+                    segments: [
+                      const HcSegment('You'),
+                      HcSegment(_studentLabel),
+                    ],
                     selectedIndex: _courtBooker == CourtBooker.student ? 1 : 0,
                     onChanged: (i) => setState(
                       () => _courtBooker = i == 0
