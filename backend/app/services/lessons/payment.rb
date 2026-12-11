@@ -45,6 +45,9 @@ module Lessons
       Fees.charge_cents(lesson_part_cents + no_trip_surcharge_cents)
     end
 
+    # The price of the minutes credits don't cover.
+    def lesson_part_cents = Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes)
+
     # The card is held 6 days before a confirmed lesson (or at booking when closer than that); a lesson
     # link waiting for the student has no hold yet. Only meaningful for a lesson still to come.
     def hold_placed?
@@ -66,8 +69,6 @@ module Lessons
       @credit_on_confirming ||= Credits.balance(payer_id: @confirming.id, coach_profile_id: lesson.coach_profile_id,
                                                 sport_id: lesson.sport_id, now: @now).minutes
     end
-
-    def lesson_part_cents = Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes)
 
     def no_trip_surcharge_cents = lesson.surcharge_when_no_trip ? lesson.surcharge_cents : 0
   end

@@ -11,7 +11,13 @@ module Emails
   def self.on? = Rails.env.test? || ENV["SMTP_ADDRESS"].present?
 
   # Whether reminder and price emails go to this person: not once they stopped them.
-  def self.reminds?(user) = on? && user.email.present? && user.reminder_emails_stopped_at.nil?
+  def self.reminds?(user)
+    on? && user.email.present? && user.reminder_emails_stopped_at.nil? && !sample?(user)
+  end
+
+  # The test server's sample people have made-up addresses (SampleWorld). Mail to them would bounce, and
+  # Amazon pauses an account that bounces too much.
+  def self.sample?(user) = ENV["HICOACH_STAGING"] == "1" && user.email.end_with?("@example.sg")
 
   # "your" lesson, or "Chloe's" for a parent.
   def self.whose(learner, user) = learner.name == user.name ? "your" : "#{Copy.first_name(learner.name)}'s"

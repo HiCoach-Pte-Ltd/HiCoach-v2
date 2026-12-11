@@ -88,6 +88,22 @@ class ReminderMailerTest < ActionMailer::TestCase
     end
   end
 
+  test "the test server never emails its sample people, whose addresses are made up" do
+    ENV["HICOACH_STAGING"] = "1"
+    assert_no_enqueued_emails { record("lesson_unpaid", amount_cents: 8000) }
+    marcus.update!(email: "marcus@hicoach.app")
+    assert_enqueued_emails(1) { record("lesson_unpaid", amount_cents: 8000) }
+  ensure
+    ENV.delete("HICOACH_STAGING")
+  end
+
+  test "an email is tried again when the mail server can't be reached" do
+    assert_equal SendEmailJob, ReminderMailer.delivery_job
+    job = SendEmailJob.new("ReminderMailer", "urgent", "deliver_now", args: [])
+    job.define_singleton_method(:perform) { |*, **| raise Net::OpenTimeout }
+    assert_enqueued_with(job: SendEmailJob) { job.perform_now }
+  end
+
   test "someone who stopped reminder emails gets none, and the notice is still recorded" do
     marcus.update!(reminder_emails_stopped_at: Time.current)
     assert_no_enqueued_emails do

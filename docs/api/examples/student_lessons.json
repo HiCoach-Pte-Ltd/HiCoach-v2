@@ -1,0 +1,88 @@
+{
+  "lessons": [
+    {
+      "kind": "lesson",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "state": "booked",
+      "starts_at": "2026-12-12T11:00:00+08:00",
+      "day": "Today",
+      "time": "11:00 am",
+      "length": "1 h",
+      "title": "Chloe's backhand with Daniel",
+      "who": "Chloe",
+      "place": "Condo court, East Coast",
+      "line": null,
+      "status": null
+    },
+    {
+      "kind": "lesson",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "state": "waiting_for_coach",
+      "starts_at": "2026-12-16T19:30:00+08:00",
+      "day": "Wed 16 Dec",
+      "time": "7:30 pm",
+      "length": "1 h",
+      "title": "Tennis with Daniel",
+      "who": "Lisa",
+      "place": null,
+      "line": null,
+      "status": "Waiting for Daniel"
+    },
+    {
+      "kind": "lesson",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "state": "waiting_for_you",
+      "starts_at": "2026-12-19T11:00:00+08:00",
+      "day": "Sat 19 Dec",
+      "time": "11:00 am",
+      "length": "1 h",
+      "title": "Tennis with Daniel",
+      "who": "Chloe",
+      "place": "Condo court, East Coast",
+      "line": "Move to Mon 14 Dec, 5:00 pm?",
+      "status": null
+    },
+    {
+      "kind": "lesson_link",
+      "id": "K7QM4-XP2RD",
+      "state": "waiting_for_you",
+      "starts_at": "2026-12-22T18:00:00+08:00",
+      "day": "Tue 22 Dec",
+      "time": "6:00 pm",
+      "length": "1 h",
+      "title": "Tennis with Daniel",
+      "who": "Chloe",
+      "place": "Condo court, East Coast",
+      "line": "Accept this lesson?",
+      "status": null
+    },
+    {
+      "kind": "skipped_week",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "state": "skipped",
+      "starts_at": "2026-12-26T11:00:00+08:00",
+      "day": "Sat 26 Dec",
+      "time": "11:00 am",
+      "length": "No lesson",
+      "title": "Tennis with Daniel",
+      "who": "Chloe",
+      "place": null,
+      "line": "Pick another time by Sat 23 Jan.",
+      "status": null
+    },
+    {
+      "kind": "lesson",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "state": "booked",
+      "starts_at": "2027-01-02T11:00:00+08:00",
+      "day": "Sat 2 Jan",
+      "time": "11:00 am",
+      "length": "1 h",
+      "title": "Tennis with Daniel",
+      "who": "Chloe",
+      "place": "Condo court, East Coast",
+      "line": null,
+      "status": null
+    }
+  ]
+}

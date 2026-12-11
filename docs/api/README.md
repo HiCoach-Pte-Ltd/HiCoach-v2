@@ -122,7 +122,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `file_type` | Files on a disagreement: not a JPG, PNG or PDF |
 | 422 | `file_size` | Files on a disagreement: empty, or over 10 MB |
 | 422 | `file_count` | Files on a disagreement: more than 5 from the coach |
-| 429 | `slow_down` | Place search: more than 30 searches, or 30 saves, in a minute from one login |
+| 429 | `slow_down` | Place search: more than 30 searches, or 30 saves, in a minute from one login. The student addresses: more than 30 requests in a minute from one login |
 | 503 | `places_unavailable` | Place search: Google couldn't be reached, or the backend has no Google Maps key |
 | 503 | `media_unavailable` | Photo and video uploads: no bucket is set up, or Cloud Storage couldn't be reached |
 | 503 | `provider_unavailable` | Google's or Apple's keys could not be fetched; try again shortly |
@@ -194,6 +194,34 @@ Sets the signed-in user's WhatsApp number. Body: `{"whatsapp_number": "9123 4567
 ### POST /api/v1/student/profile
 
 A new person answered "I'm a student or parent" (slice 7). No body. `200` `{"user": {as everywhere}}`, now with `student` in `sides`, so the question isn't asked again on another phone. Sending it twice, or for someone who is already a student or parent, changes nothing. `401 unauthorized` without a valid token.
+
+### GET /api/v1/student/home
+
+The student side's Home (slice 7). Any signed-in login may ask every `/api/v1/student` address: it sees what it pays for, and every lesson of a child it is a parent of, whoever booked it. They are limited to 30 requests a minute for each login (`429 slow_down`).
+
+`200` with `first_name`, `today` ("Sat 12 Dec"), `next_lesson` (a card, or `null` with nothing booked in the next 4 weeks), `waiting_for_you` and `waiting_for_coach` (cards, earliest first), and `coaches`: each has `id`, `slug` (their address on hicoach.app), `name`, `first_name`, `photo_url` and `credit_lines` ("3 h of credit until 1 Oct 2027", one for each sport; `[]` without credit). With no coach, no card and no next lesson the person is new: "No lessons yet".
+
+A card has:
+
+- `kind` and `id`: what it opens. `lesson` (the lesson's id), `lesson_link` (a lesson or weekly lesson the coach sent; the link's code), `weekly_request` (asked for on the booking page, so it has no lesson until the coach accepts; the weekly lesson's id), `skipped_week` (the week's id), `group_class` (the class's id).
+- `state`: `booked`, `waiting_for_you`, `waiting_for_coach`, `skipped` or `waiting_list`.
+- `starts_at` (ISO 8601, Singapore time), `day` ("Today" or "Sat 19 Dec"), `time`, `length` ("1 h", or "No lesson" for a skipped week), `title` ("Tennis with Daniel"; the lesson's own title takes the sport's place), `who` (whose lesson it is; `null` on a link for a student HiCoach doesn't know yet) and `place` (or `null`).
+- `line`: what is asked or offered, as it is shown ("Move to Mon 14 Dec, 5:00 pm?", "Accept this lesson?", "Every Wednesday."), or `null`. Show it instead of the place.
+- `status`: "Waiting for Daniel" while the coach hasn't answered, else `null`.
+
+Example: [`examples/student_home.json`](examples/student_home.json).
+
+### GET /api/v1/student/lessons
+
+The Lessons tab, "Coming up": `200` `{"lessons": [cards]}`, earliest first. It has what is booked in the next 4 weeks, everything waiting for an answer, the skipped weeks another time can be picked for, and the waiting lists of full classes. A booked lesson somebody asked to move is there once, with what was asked. Example: [`examples/student_lessons.json`](examples/student_lessons.json).
+
+### GET /api/v1/student/lessons/history
+
+The Lessons tab, "History": the lessons and group classes that ended, and the booked ones that were cancelled, newest first, 20 to a page (`page`, from 1; `next_page` is the next one or `null`). `months`: each has its `name` ("December", with the year when it isn't this year) and its `lessons`: `id` (`null` for a group class, which opens nothing), `when`, `title`, `who` and `cost` ("1 h of credit", "S$80", "Cancelled", "Cancelled, S$80"; `null` when nothing was recorded). A month can go on to the next page. Example: [`examples/student_history.json`](examples/student_history.json).
+
+### GET /api/v1/student/lessons/:id
+
+A lesson's own page. `200` with `status` ("Booked", "Waiting for Daniel", "Cancelled"), `booked` (whether it is still to come and booked), `when` ("Today, 11:00 am", or "3 times offered"), `title`, `who` ("Chloe, 1 h"), `coach`, `alerts` (a payment that needs the person now), `lines` (other sentences about the lesson), `rows` (`label`, `value` and, for a place picked from Google Maps, `maps_url`) and `notes` (`label`, `text`). Show the words as they are. `404 not_found` for a lesson that is neither the login's nor their child's. Opening a lesson the coach cancelled records that the person has seen it. Example: [`examples/student_lesson.json`](examples/student_lesson.json).
 
 ### GET /api/v1/coach/conversations
 
@@ -1264,7 +1292,7 @@ In development, `bin/rails db:seed` loads the design's sample world: Daniel Reye
 SAMPLE_COACH_PASSWORD='choose-a-password' bin/rails db:seed
 ```
 
-Sign in as `daniel@example.sg` with that password. The seed refuses to run without `SAMPLE_COACH_PASSWORD`, and running it again replaces the sample data instead of adding to it. In every other environment (test, CI, production) `db:seed` does nothing. Never put the password in a file that is committed.
+Sign in as `daniel@example.sg` (the coach) or `lisa.moh@example.sg` (a parent, for the student side) with that password. The seed refuses to run without `SAMPLE_COACH_PASSWORD`, and running it again replaces the sample data instead of adding to it. In every other environment (test, CI, production) `db:seed` does nothing. Never put the password in a file that is committed.
 
 ## Server configuration
 

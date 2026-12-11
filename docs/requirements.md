@@ -1756,6 +1756,17 @@ What that changes in the drawings (Recommended: Claude's choices, for Joshua to 
 - "Your card" keeps three facts: nothing is taken when a card is added, only Singapore cards are taken, and HiCoach never sees the number. With a lesson unpaid it also says that the amount is taken from a new card.
 - Account shows each setting on one line, with what it is set to at the right.
 
+What the app's Home and Lessons say where the drawings don't (Recommended: Claude's choices, 11 Dec 2026, for Joshua to change):
+
+- A lesson with a title of its own uses it in place of the sport: "Chloe's backhand with Daniel". Any other is "Tennis with Daniel".
+- A lesson the family asked to move says "Asked to move to Sun 13 Dec, 7:00 am." Daniel's request about a weekly lesson asks "Move to Sun 20 Dec, 7:00 am, with every later lesson?". With several times offered: "Move to one of 3 new times?" and "2 other times offered."
+- A weekly lesson that waits for an answer says "Every Wednesday.", and one the coach sent asks "Accept this weekly lesson?" A lesson the coach disagrees about says "Daniel disagrees. Send your side."
+- The waiting list of a full class is under Lessons, with the rest by date: "Full. You're on the waiting list."
+- Like the website, Lessons shows what is booked in the next 4 weeks, and everything that waits for an answer however far ahead.
+- A coach's credit reads "3 h of credit until 1 Oct 2027". The sport is named only when the student has credit in more than one with that coach.
+- A lesson's page: "Price" shows what will be paid, "30 min of credit, S$40" when credit covers part of it. Once the lesson is over, "Payment" says what was really paid, as on the website. A cancelled lesson shows no price.
+- History adds what went back: "S$80, S$40 back". A lesson not paid yet says "S$80 to pay".
+
 Open: whether hicoach.app's pages get the same shorter words. Until Joshua answers, the website keeps its wording and the app's is shorter, so for these screens "the same wording as hicoach.app" no longer holds; the rules stay the same.
 
 ### A lesson the coach sends, 11 Dec 2026
