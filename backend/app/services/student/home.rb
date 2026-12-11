@@ -260,7 +260,7 @@ module Student
     def renewals(coach)
       PackagePurchase.paid.where(payer_id: @user.id, coach_profile_id: coach.id, renewed_at: nil)
                      .includes(:sport, :package, :credit_batch).order(:paid_at)
-                     .select { PackageRenewals.can_renew?(_1, now: @now) }.map do |purchase|
+                     .select { Packages::Renew.switchable?(_1, now: @now) }.map do |purchase|
         title = Copy.package_title(purchase.hours, purchase.sport.name)
         path = "/account/packages/#{purchase.id}/auto_renew"
         if purchase.auto_renew

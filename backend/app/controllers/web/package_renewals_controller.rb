@@ -15,7 +15,7 @@ module Web
 
     # POST /account/packages/:id/auto_renew_on: needs a saved card. A package already used up renews now.
     def on
-      return done(nil) unless current_user.usable_card(Credits.today(Time.current)) && PackageRenewals.can_renew?(@purchase, now: Time.current)
+      return done(nil) unless current_user.usable_card(Credits.today(Time.current)) && Packages::Renew.switchable?(@purchase, now: Time.current)
 
       @purchase.update!(auto_renew: true)
       RenewPackageJob.perform_later(@purchase.id)
