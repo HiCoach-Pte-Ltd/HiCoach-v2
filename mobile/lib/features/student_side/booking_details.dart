@@ -17,9 +17,9 @@ import 'student_page.dart';
 /// The three rows of the details step (design/student, Book-details).
 enum BookingRow { place, court, note }
 
-/// Where a refusal is said: on the times, under the place, under the new
-/// child, or above the button.
-enum BookingAt { times, place, child, send }
+/// Where a refusal is said: on the times, on the custom time, under the
+/// place, under the new child, or above the button.
+enum BookingAt { times, custom, place, child, send }
 
 /// What the details step holds. Everything sent is made from it, so a
 /// request sent again after a dropped connection is the same request.
@@ -64,10 +64,11 @@ class BookingForm {
     court = screen.courtChoices.firstOrNull?.value ?? '';
   }
 
-  /// What the money line and the heading depend on.
-  Map<String, Object> detailsQuery() => {
+  /// What the money line and the heading depend on. A custom time is never
+  /// [weekly], so it sends no `repeat`.
+  Map<String, Object> detailsQuery({bool weekly = true}) => {
     'sport_id': ?sport,
-    if (repeat) 'repeat': 'true',
+    if (weekly && repeat) 'repeat': 'true',
     if (classSize.isNotEmpty) 'class_size': classSize,
     if (picked case final p?) ...{
       'place_ticket': p.ticket,
@@ -75,13 +76,14 @@ class BookingForm {
     },
   };
 
-  /// Everything but the times and the length.
-  Map<String, Object> body() {
+  /// Everything but the times and the length, or the custom time, which is
+  /// never [weekly].
+  Map<String, Object> body({bool weekly = true}) {
     final childName = this.childName.text.trim();
     final note = this.note.text.trim();
     return {
       'sport_id': ?sport,
-      'repeat': repeat,
+      if (weekly) 'repeat': repeat,
       'learner_id': who,
       if (who == BookingScreen.newChildId) ...{
         'child_name': childName,
@@ -120,10 +122,14 @@ class BookingDetailsStep extends StatelessWidget {
     required this.onPickPlace,
     required this.onChanged,
     required this.onRequestChanged,
+    this.weekly = true,
   });
 
   final BookingScreen screen;
   final BookingForm form;
+
+  /// False for a custom time: one lesson, so no "Repeat every week".
+  final bool weekly;
   final bool enabled;
   final ({String message, BookingAt at})? refusal;
   final Future<String> Function(PlaceSuggestion, String session) onPickPlace;
@@ -188,20 +194,21 @@ class BookingDetailsStep extends StatelessWidget {
               : null,
         ),
         if (form.who == BookingScreen.newChildId) ..._newChild(),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: form.repeat,
-          onChanged: enabled
-              ? (on) {
-                  form.repeat = on;
-                  onRequestChanged();
-                }
-              : null,
-          title: Text(
-            screen.repeatLabel,
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        if (weekly)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: form.repeat,
+            onChanged: enabled
+                ? (on) {
+                    form.repeat = on;
+                    onRequestChanged();
+                  }
+                : null,
+            title: Text(
+              screen.repeatLabel,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
           ),
-        ),
         _rows(context),
       ],
     );
@@ -285,7 +292,7 @@ class BookingDetailsStep extends StatelessWidget {
             children: [
               for (final (i, r) in rows.indexed) ...[
                 if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
-                _RowHead(
+                BookingRowHead(
                   key: Key('booking-row-${r.row.name}'),
                   name: r.name,
                   value: r.value,
@@ -447,8 +454,9 @@ class _Choice extends StatelessWidget {
 }
 
 /// A row's name, what is set, and a chevron; tapped, it opens or closes.
-class _RowHead extends StatelessWidget {
-  const _RowHead({
+/// The custom time's Day, Starts and Ends are rows like these too.
+class BookingRowHead extends StatelessWidget {
+  const BookingRowHead({
     super.key,
     required this.name,
     required this.value,
