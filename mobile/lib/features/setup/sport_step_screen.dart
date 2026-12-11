@@ -126,7 +126,6 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
     final sports = state.value;
     final notifier = ref.read(sportsProvider.notifier);
     return SetupStepScaffold(
-      stepNumber: 2,
       title: 'What do you teach?',
       line:
           'Students find you by sport. Add every sport you coach, and tap '

@@ -23,31 +23,32 @@ bool openedFromSettings(BuildContext context) =>
 String setupSaveLabel(BuildContext context) =>
     openedFromSettings(context) ? 'Save' : 'Save and continue';
 
-/// A set-up step's frame (design Setup-hours): Back, "Step 5 of 6" and Skip
-/// at the top, the step's [title] and [line], its [children], and the main
-/// [action] fixed at the bottom.
-class SetupStepScaffold extends StatelessWidget {
+/// A set-up step's frame (design Setup-hours): Back, the path's progress
+/// ("5 of 6 done", the same count as Home) and Skip at the top, the step's
+/// [title] and [line], its [children], and the main [action] fixed at the
+/// bottom. Steps can be done in any order, so a fixed step number would
+/// disagree with Home (issue #259).
+class SetupStepScaffold extends ConsumerWidget {
   const SetupStepScaffold({
     super.key,
-    required this.stepNumber,
     required this.title,
     this.line,
     required this.children,
     this.action,
   });
 
-  /// 1 to 6, in the path's order.
-  final int stepNumber;
   final String title;
   final String? line;
   final List<Widget> children;
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final action = this.action;
     final fromSettings = openedFromSettings(context);
+    // Nothing until the progress loads, or if it can't.
+    final progress = fromSettings ? null : ref.watch(setupProvider).value;
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -71,10 +72,10 @@ class SetupStepScaffold extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: fromSettings
+                    child: progress == null
                         ? const SizedBox.shrink()
                         : Text(
-                            'Step $stepNumber of 6',
+                            progress.label,
                             textAlign: TextAlign.center,
                             style: HiCoachText.label.copyWith(color: c.grey),
                           ),

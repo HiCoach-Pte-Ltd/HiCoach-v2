@@ -145,7 +145,7 @@ void main() {
   testPhone('with nothing added, it offers both', (t) async {
     final m = MediaApp(picker: FakeMediaPicker());
     await m.open(t);
-    expect(find.text('Step 3 of 6'), findsOneWidget);
+    expect(find.text('2 of 6 done'), findsOneWidget);
     expect(find.text('Add a photo'), findsOneWidget);
     expect(find.text('Add a video'), findsOneWidget);
     expect(

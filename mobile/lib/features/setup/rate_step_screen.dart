@@ -98,7 +98,6 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
         if (s.hourlyRateCents != null) s,
     ];
     return SetupStepScaffold(
-      stepNumber: 4,
       title: 'Your rate',
       line: 'What one hour of a private lesson costs.',
       action: sports == null || unrated.isEmpty
