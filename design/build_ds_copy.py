@@ -1,9 +1,9 @@
-"""Copies the HiCoach design system into the Design canvas (stdlib only).
+"""Copies the HiCoach design system into the two Design canvases, coach and student (stdlib only).
 
 The canvas's artboards link `ds/hicoach/tokens.css` and `ds/hicoach/components/bundle.css`.
 This script compiles design/system/project/tokens.json into tokens.css the way the
 design-system type compiles it, and copies tokens.json, components/bundle.css and the fonts
-to design/canvas/project/ds/hicoach/ at the same relative paths.
+to design/canvas/project/ds/hicoach/ and design/student/project/ds/hicoach/ at the same relative paths.
 
 Run from anywhere: python3 design/build_ds_copy.py
 """
@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SYSTEM = ROOT / "design" / "system" / "project"
 OUT = ROOT / "design" / "canvas" / "project" / "ds" / "hicoach"
+STUDENT_OUT = ROOT / "design" / "student" / "project" / "ds" / "hicoach"
 
 HEADER = ("/* HiCoach tokens, compiled from design/system/project/tokens.json by\n"
           "   design/build_ds_copy.py. Do not edit: change tokens.json and re-run the script. */\n")
@@ -88,5 +89,6 @@ def build(out=OUT):
 
 
 if __name__ == "__main__":
-    target = build(Path(sys.argv[1]) if len(sys.argv) > 1 else OUT)
-    print(f"Wrote {target.relative_to(ROOT) if target.is_relative_to(ROOT) else target}")
+    for out in [Path(sys.argv[1])] if len(sys.argv) > 1 else [OUT, STUDENT_OUT]:
+        target = build(out)
+        print(f"Wrote {target.relative_to(ROOT) if target.is_relative_to(ROOT) else target}")

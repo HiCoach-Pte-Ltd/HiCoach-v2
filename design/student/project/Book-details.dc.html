@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Booking · the details</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/hicoach/tokens.css">
+<link rel="stylesheet" href="ds/hicoach/components/bundle.css">
+<link rel="stylesheet" href="student.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+</style>
+</helmet>
+<div class="st-phone" style="width: 390px; height: 1048px; overflow: hidden">
+    <header class="st-band" style="gap: var(--space-8); padding-top: var(--space-12)">
+      <a class="st-back" href="Book-times.dc.html" aria-label="Back"><svg class="hc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.66 12 14.63 15.97Q14.88 16.22 14.88 16.6Q14.88 16.98 14.63 17.23Q14.38 17.48 14 17.48Q13.62 17.48 13.37 17.23L8.81 12.67Q8.67 12.53 8.6 12.36Q8.54 12.19 8.54 12Q8.54 11.81 8.6 11.64Q8.67 11.47 8.81 11.33L13.37 6.77Q13.62 6.52 14 6.52Q14.38 6.52 14.63 6.77Q14.88 7.02 14.88 7.4Q14.88 7.78 14.63 8.03Z"></path></svg></a>
+      <span class="st-stack" style="gap: 2px"><h1 class="title1">Wed 16 Dec, 8:00 pm</h1><span class="body st-band__soft">1 h of tennis with Daniel, S$80</span></span>
+    </header>
+    <main class="st-main" style="gap: var(--space-20)">
+      <div class="hc-field"><span class="hc-field__label" id="who">Who is it for?</span><div class="hc-seg" role="group" aria-labelledby="who"><button class="hc-seg__item" type="button" aria-pressed="true">Me</button><button class="hc-seg__item" type="button" aria-pressed="false">Chloe</button><button class="hc-seg__item" type="button" aria-pressed="false">A new child</button></div></div>
+      <button class="hc-switch" type="button" role="switch" aria-checked="false" style="padding-left: var(--space-16)"><span class="hc-switch__body"><span class="hc-switch__label">Repeat every week</span><span class="label st-grey">Off</span></span><span class="hc-switch__track" aria-hidden="true"><span class="hc-switch__thumb"></span></span></button>
+      <div class="hc-field"><label class="hc-field__label" for="place">Where? (optional)</label><div class="hc-field__control"><svg class="hc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.51 15.85Q6.85 15.85 5 14Q3.16 12.16 3.16 9.5Q3.16 6.84 5 5Q6.85 3.15 9.51 3.15Q12.17 3.15 14.01 5Q15.85 6.84 15.85 9.5Q15.85 10.59 15.5 11.56Q15.15 12.54 14.55 13.28L20.21 18.94Q20.46 19.19 20.46 19.57Q20.46 19.95 20.21 20.2Q19.96 20.45 19.58 20.45Q19.2 20.45 18.95 20.2L13.28 14.54Q12.53 15.15 11.56 15.5Q10.58 15.85 9.51 15.85ZM9.51 14.05Q11.41 14.05 12.73 12.72Q14.05 11.4 14.05 9.5Q14.05 7.6 12.73 6.28Q11.41 4.95 9.51 4.95Q7.61 4.95 6.29 6.28Q4.96 7.6 4.96 9.5Q4.96 11.4 6.29 12.72Q7.61 14.05 9.51 14.05Z"></path></svg><input class="hc-field__input" id="place" type="text" placeholder="Search for a court, condo or address"></div><span class="label st-grey">Leave it empty to agree the place with Daniel.</span></div>
+      <div class="hc-field"><span class="hc-field__label" id="court">Who books the court?</span><div class="st-radios" role="radiogroup" aria-labelledby="court"><button class="hc-radio" type="button" role="radio" aria-checked="true"><span class="hc-radio__mark" aria-hidden="true"></span>Not sure yet</button><button class="hc-radio" type="button" role="radio" aria-checked="false"><span class="hc-radio__mark" aria-hidden="true"></span>I book the court</button><button class="hc-radio" type="button" role="radio" aria-checked="false"><span class="hc-radio__mark" aria-hidden="true"></span>Daniel books the court</button></div></div>
+      <div class="hc-field"><label class="hc-field__label" for="note">Note for Daniel (optional)</label><div class="hc-field__control"><textarea class="hc-field__input" id="note" rows="2"></textarea></div></div>
+      <p class="label st-grey">Your lesson is booked once Daniel accepts. If someone else is booked for a time first, we'll tell you and you can pick another time.</p>
+      <p class="label st-grey">For a lesson in the next 6 days, the price is held on your card when you ask, not taken. It is let go if the lesson isn't booked.</p>
+    </main>
+    <footer class="st-foot"><a class="hc-btn hc-btn--primary hc-btn--block" href="Home.dc.html">Ask Daniel</a></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1048}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

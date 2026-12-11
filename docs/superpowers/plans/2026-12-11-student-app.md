@@ -119,3 +119,5 @@ goes back to Joshua, with the website's page as the way out.
 
 - 11 Dec 2026: questions answered; this plan, the spec section and the roadmap written. Next: A1, the
   drawings.
+- 11 Dec 2026: A1 drawn. Fifteen screens in `design/student/`, published at
+  https://claude.ai/artifact/DjJfJcMLj1xogPEHFWybQg. Waiting for Joshua to agree them or change them.
