@@ -195,7 +195,7 @@ class _WalletBody extends StatelessWidget {
   /// "Sun 6 Dec", or "Sat 12 Dec · available from Mon 14 Dec" while pending,
   /// or "Sat 12 Dec · waits for HiCoach's decision".
   static String _earningLine(WalletEarning earning) {
-    final earned = SgFormat.day(SgFormat.toSingapore(earning.earnedAt));
+    final earned = SgFormat.day(earning.datedOn);
     if (earning.waitingLine case final line?) return '$earned · $line';
     final from = earning.availableOn;
     return from == null

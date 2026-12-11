@@ -35,6 +35,21 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_includes body["earnings"].pluck("title"), "Package paid upfront"
   end
 
+  test "a row is dated by its lesson's day, not by a charge that came after midnight" do
+    lesson = lessons(:priya_done)
+    lesson.update_columns(starts_at: t("2026-12-09 22:30"), ends_at: t("2026-12-09 23:30"))
+    earning = CoachEarning.create!(coach_profile: daniel, lesson: lesson, amount_cents: 5_000, source: "lesson_charge",
+                                   earned_at: t("2026-12-10 00:15"))
+    row = wallet_at("2026-12-12 08:45")["earnings"].find { _1["id"] == earning.id }
+    assert_equal [ "2026-12-10T00:15:00+08:00", "2026-12-09" ], row.values_at("earned_at", "dated_on")
+  end
+
+  test "package money has no lesson, so its row is dated the day it was earned" do
+    earning = CoachEarning.create!(coach_profile: daniel, amount_cents: 96_500, source: "package_upfront", earned_at: t("2026-12-12 08:40"))
+    row = wallet_at("2026-12-12 08:45")["earnings"].find { _1["id"] == earning.id }
+    assert_equal "2026-12-12", row["dated_on"]
+  end
+
   test "money is pending until 48 hours after its lesson's end, then available" do
     before = wallet_at("2026-12-14 16:59")
     assert_equal [ 139_956, 7612 ], [ before["available_cents"], before["pending_cents"] ]

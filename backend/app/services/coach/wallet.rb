@@ -187,8 +187,12 @@ module Coach
             .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
         waits = disagreed?(earning)
         pending = !waits && earning.occasion && earning.card_dispute_id.nil? && earning.occasion.ends_at > limit
+        # The day the row shows: a lesson's or class's own day (Singapore), not when it was charged,
+        # which can be after midnight (issue #254); package money has no lesson, so its earned day.
+        dated_on = (earning.occasion&.starts_at || earning.earned_at).in_time_zone.to_date
         { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
-          earned_at: earning.earned_at.in_time_zone.iso8601, available_on: (available_on(earning).iso8601 if pending),
+          earned_at: earning.earned_at.in_time_zone.iso8601, dated_on: dated_on.iso8601,
+          available_on: (available_on(earning).iso8601 if pending),
           waiting_line: ("waits for HiCoach's decision" if waits) }
       end
     end
