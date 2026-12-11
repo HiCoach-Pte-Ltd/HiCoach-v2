@@ -38,6 +38,7 @@ Future<SeriesScope?> showSeriesScopeSheet(
 }
 
 /// A bottom sheet in the app's one style (Paper, a line border, round top).
+/// It appears without sliding when the phone asks for less motion.
 Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
   final c = context.colors;
   return showModalBottomSheet<T>(
@@ -52,6 +53,9 @@ Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
         top: Radius.circular(HiCoachShape.radiusLg),
       ),
     ),
+    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: builder,
   );
 }

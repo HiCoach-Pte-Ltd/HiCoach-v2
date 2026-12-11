@@ -170,7 +170,8 @@ class PastLesson {
 
 /// A lesson's own page.
 class StudentLesson {
-  StudentLesson.fromJson(Map<String, dynamic> j)
+  /// [notice] is what the API said about a change just made to it.
+  StudentLesson.fromJson(Map<String, dynamic> j, {this.notice})
     : status = jsonString(j, 'status'),
       booked = jsonBool(j, 'booked'),
       when = jsonString(j, 'when'),
@@ -183,8 +184,23 @@ class StudentLesson {
         j,
         'notes',
         (n) => (label: jsonString(n, 'label'), text: jsonString(n, 'text')),
-      );
+      ),
+      buttons = LessonButtons.fromJson(jsonMap(j, 'buttons')),
+      coachRequest = switch (jsonOptMap(j, 'coach_request')) {
+        final r? => CoachRequest.fromJson(r),
+        null => null,
+      },
+      ownRequest = switch (jsonOptMap(j, 'own_request')) {
+        final r? => OwnRequest.fromJson(r),
+        null => null,
+      };
 
+  /// A change's answer: `{"notice", "lesson"}`.
+  StudentLesson.changed(Map<String, dynamic> j)
+    : this.fromJson(jsonMap(j, 'lesson'), notice: jsonString(j, 'notice'));
+
+  /// "The lesson is cancelled. Daniel has been told."
+  final String? notice;
   final String status;
 
   /// Still to come, and booked.
@@ -200,6 +216,9 @@ class StudentLesson {
   final List<String> lines;
   final List<LessonFact> rows;
   final List<({String label, String text})> notes;
+  final LessonButtons buttons;
+  final CoachRequest? coachRequest;
+  final OwnRequest? ownRequest;
 }
 
 class LessonFact {
@@ -214,3 +233,187 @@ class LessonFact {
   /// Opens the place in Google Maps.
   final String? mapsUrl;
 }
+
+/// The changes a lesson's page offers now (piece A4): each button's words, or
+/// null when it isn't offered.
+class LessonButtons {
+  LessonButtons.fromJson(Map<String, dynamic> j)
+    : move = jsonOptString(j, 'move'),
+      cancel = jsonOptString(j, 'cancel'),
+      takeBack = jsonOptString(j, 'take_back'),
+      noMovesLine = jsonOptString(j, 'no_moves_line');
+
+  final String? move;
+  final String? cancel;
+
+  /// A booking the coach hasn't answered.
+  final String? takeBack;
+
+  /// Why there is no Move, for a coach who takes no requests.
+  final String? noMovesLine;
+}
+
+/// The coach asks to move the lesson, and waits for this login's answer.
+class CoachRequest {
+  CoachRequest.fromJson(Map<String, dynamic> j)
+    : id = jsonString(j, 'id'),
+      title = jsonString(j, 'title'),
+      lines = jsonStrings(j, 'lines'),
+      choices = jsonList(
+        j,
+        'choices',
+        (c) => (
+          startsAt: jsonString(c, 'starts_at'),
+          free: jsonBool(c, 'free'),
+          label: jsonString(c, 'label'),
+        ),
+      ),
+      declineLabel = jsonString(j, 'decline_label');
+
+  final String id;
+  final String title;
+  final List<String> lines;
+
+  /// One button each while [free]; [startsAt] goes back as it came.
+  final List<({String startsAt, bool free, String label})> choices;
+  final String declineLabel;
+}
+
+/// The family's own request to move the lesson, not answered yet.
+class OwnRequest {
+  OwnRequest.fromJson(Map<String, dynamic> j)
+    : id = jsonString(j, 'id'),
+      title = jsonString(j, 'title'),
+      lines = jsonStrings(j, 'lines'),
+      takeBackLabel = jsonString(j, 'take_back_label');
+
+  final String id;
+  final String title;
+  final List<String> lines;
+  final String takeBackLabel;
+}
+
+/// GET .../cancel: what to cancel first (a weekly lesson), then what it costs.
+class CancelSheet {
+  CancelSheet.fromJson(Map<String, dynamic> j)
+    : scope = jsonOptString(j, 'scope'),
+      keepLabel = jsonString(j, 'keep_label'),
+      scopeQuestion = jsonOptString(j, 'scope_question'),
+      scopeChoices = jsonList(
+        j,
+        'scope_choices',
+        (c) => (scope: jsonString(c, 'scope'), label: jsonString(c, 'label')),
+      ),
+      question = jsonOptString(j, 'question'),
+      introLines = jsonStrings(j, 'intro_lines'),
+      lines = jsonList(
+        j,
+        'lines',
+        (l) => (
+          when: jsonString(l, 'when'),
+          cost: jsonString(l, 'cost'),
+          charged: jsonBool(l, 'charged'),
+        ),
+      ),
+      noteLabel = jsonOptString(j, 'note_label'),
+      noteMax = jsonInt(j, 'note_max'),
+      button = jsonOptString(j, 'button');
+
+  final String? scope;
+  final String keepLabel;
+  final String? scopeQuestion;
+  final List<({String scope, String label})> scopeChoices;
+
+  /// "Cancel Sat 19 Dec, 11:00 am?"
+  final String? question;
+
+  /// What it costs, said first.
+  final List<String> introLines;
+
+  /// For every later lesson: each one's own cost.
+  final List<({String when, String cost, bool charged})> lines;
+  final String? noteLabel;
+  final int noteMax;
+  final String? button;
+
+  bool get asksScope => scopeChoices.isNotEmpty;
+}
+
+/// GET .../move: what to move and until when (a weekly lesson), then the
+/// coach's free times.
+class MoveSheet {
+  MoveSheet.fromJson(Map<String, dynamic> j)
+    : scope = jsonOptString(j, 'scope'),
+      untilOn = jsonOptString(j, 'until_on'),
+      title = jsonString(j, 'title'),
+      keepLabel = jsonString(j, 'keep_label'),
+      scopeChoices = jsonList(
+        j,
+        'scope_choices',
+        (c) => (
+          scope: jsonString(c, 'scope'),
+          label: jsonString(c, 'label'),
+          hint: jsonOptString(c, 'hint'),
+        ),
+      ),
+      untilHint = jsonOptString(j, 'until_hint'),
+      untilLabel = jsonOptString(j, 'until_label'),
+      untilChoices = jsonList(
+        j,
+        'until_choices',
+        (c) => (value: jsonString(c, 'value'), label: jsonString(c, 'label')),
+      ),
+      introLines = jsonStrings(j, 'intro_lines'),
+      oneTime = jsonBool(j, 'one_time'),
+      days = jsonList(
+        j,
+        'days',
+        (d) => (
+          label: jsonString(d, 'label'),
+          slots: jsonList(
+            d,
+            'slots',
+            (s) => (
+              label: jsonString(s, 'label'),
+              value: jsonString(s, 'value'),
+              note: jsonOptString(s, 'note'),
+            ),
+          ),
+        ),
+      ),
+      noneLine = jsonOptString(j, 'none_line'),
+      noteLabel = jsonOptString(j, 'note_label'),
+      noteMax = jsonInt(j, 'note_max'),
+      button = jsonOptString(j, 'button');
+
+  final String? scope;
+
+  /// `YYYY-MM-DD`, once picked.
+  final String? untilOn;
+
+  /// "Move Sat 19 Dec, 11:00 am", or the question being asked.
+  final String title;
+  final String keepLabel;
+  final List<({String scope, String label, String? hint})> scopeChoices;
+  final String? untilHint;
+  final String? untilLabel;
+  final List<({String value, String label})> untilChoices;
+  final List<String> introLines;
+
+  /// Only one time can be picked; else several, up to the coach's limit.
+  final bool oneTime;
+  final List<MoveDay> days;
+
+  /// No free time: said instead of the days.
+  final String? noneLine;
+  final String? noteLabel;
+  final int noteMax;
+  final String? button;
+}
+
+/// A day of the move sheet: "Sun 13 Dec", and its free times. A time's
+/// `note` names the weeks a change to the weekly lesson leaves out.
+typedef MoveDay = ({
+  String label,
+  List<({String label, String value, String? note})> slots,
+});

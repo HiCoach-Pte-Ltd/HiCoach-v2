@@ -44,7 +44,7 @@ class AgendaCardView extends StatelessWidget {
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
     return HcPressable(
       onTap: card.opensLesson
-          ? () => context.push(Routes.studentLesson(card.id))
+          ? () => context.push(Routes.studentLesson(card.id), extra: card.state)
           : null,
       radius: radius,
       builder: (context, pressed) => Semantics(
@@ -190,7 +190,9 @@ class AgendaSection extends StatelessWidget {
 }
 
 /// What needs the student's answer, above the rest however far off its date
-/// is, so it is never at the bottom of a long list.
+/// is, so it is never at the bottom of a long list. The coach's request to
+/// move a lesson is answered on its page; a lesson link (piece A7) still on
+/// hicoach.app, which the line under the name says while one is listed.
 class WaitingForYou extends StatelessWidget {
   const WaitingForYou(this.cards, {super.key});
 
@@ -199,7 +201,7 @@ class WaitingForYou extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AgendaSection(
     'Waiting for you',
-    note: answerOnTheWebsite,
+    note: cards.every((c) => c.opensLesson) ? null : answerOnTheWebsite,
     cards: [for (final card in cards) AgendaCardView(card)],
   );
 }

@@ -475,7 +475,8 @@ void main() {
         '1 h of credit',
         'From Daniel',
         'From you',
-        changeOnTheWebsite,
+        'Move lesson',
+        'Cancel lesson',
       ]) {
         expect(find.text(text), findsOneWidget);
       }
@@ -498,13 +499,20 @@ void main() {
           'booked': false,
           'lines': ['Daniel cancelled this lesson.'],
           'notes': [],
+          'buttons': {
+            'move': null,
+            'cancel': null,
+            'take_back': null,
+            'no_moves_line': null,
+          },
         }),
       );
       await app.pump(t);
       await _open(t, app, Routes.studentLesson(id));
       expect(find.text('Cancelled'), findsOneWidget);
       expect(find.text('Daniel cancelled this lesson.'), findsOneWidget);
-      expect(find.text(changeOnTheWebsite), findsNothing);
+      expect(find.text('Cancel lesson'), findsNothing);
+      expect(find.text('Move lesson'), findsNothing);
       // Opened by its address: Back goes to Lessons.
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
