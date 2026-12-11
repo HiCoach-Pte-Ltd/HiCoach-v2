@@ -34,12 +34,19 @@ module Prices
       told ? "#{text} Their students are told the new rate is for new bookings." : text
     end
 
+    # "2 recurring classes aren't changed. Their students have been told."
+    def self.kept(count)
+      return if count.zero?
+
+      count == 1 ? "1 recurring class isn't changed. Its student has been told." : "#{count} recurring classes aren't changed. Their students have been told."
+    end
+
     # What a change did, for the coach. counts: how many recurring classes each kind reached.
-    def self.done(sport_name, rate_cents, counts:, rises_from:, one_offs:, told:)
+    def self.done(sport_name, rate_cents, counts:, rises_from:, one_offs:, kept:, told:)
       [ "#{sport_name} is now #{rate(rate_cents)} for new bookings.",
         (classes_line(counts["rise"], "go up", "goes up", rate_cents) + " from #{Copy.day(rises_from)}. Their students have been told." if counts["rise"].positive?),
         (classes_line(counts["drop"], "go down", "goes down", rate_cents) + " from the next lesson. Their students have been told." if counts["drop"].positive?),
-        one_offs_keep(one_offs, told: told) ].compact
+        kept(kept), one_offs_keep(one_offs, told: told) ].compact
     end
 
     # "2 recurring classes go up to S$90 an hour".

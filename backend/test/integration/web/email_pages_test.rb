@@ -11,6 +11,7 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
     assert_select "h1", "Stop reminder emails?"
     assert_select "form[action='#{path}'] button", "I no longer want to receive reminders"
+    assert_select "p", /you may miss important news: a lesson can be cancelled, or your\s+coach's price can go up/
     assert_nil marcus.reload.reminder_emails_stopped_at
   end
 
@@ -20,6 +21,7 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
     assert_equal t("2026-12-12 08:45"), marcus.reload.reminder_emails_stopped_at
     follow_redirect!
     assert_select "h1", "Reminder emails are off"
+    assert_select "p", /You may miss important news: a lesson can be cancelled, or your coach's price can go up/
     assert_select "form[action='#{path}/undo'] button", "Turn reminders back on"
 
     # Pressed again (or by the mail app's own button as well), the first time stands.
