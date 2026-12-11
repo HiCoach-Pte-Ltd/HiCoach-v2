@@ -205,7 +205,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     body = response.parsed_body["group_class"]
     whys = [ { "detail" => "unwell", "label" => "Sick" }, { "detail" => "family_emergency", "label" => "Family emergency" },
              { "detail" => "cant_make_it", "label" => "No longer able to make it" } ]
-    assert_equal [ [ { "learner_name" => "Marcus Tan", "learner_age" => nil, "payer_name" => nil } ], true,
+    assert_equal [ [ { "learner_name" => "Marcus Tan", "learner_age" => nil, "payer_name" => nil, "pays_monthly" => false } ], true,
                    [ { "scope" => "this_class", "label" => "Cancel this class",
                        "reasons" => [ { "reason" => "other", "label" => "I'm not able to make it", "penalty_line" => nil, "details" => whys } ] } ],
                    "Its student is told, and nobody is charged.", nil ],

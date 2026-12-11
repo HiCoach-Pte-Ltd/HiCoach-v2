@@ -1,5 +1,9 @@
 # A student in a weekly group class: who learns and who pays. A member has a place
 # (GroupClassPlace) in every week's class, those made already and those made later.
+#
+# pays_monthly: they pay for a month at a time (GroupClasses::Monthly), not for each class. leaves_on:
+# they have stopped paying monthly, and keep their place up to this day, the end of the month they
+# have paid for; GroupClasses::Subscriptions then ends it.
 class GroupClassMember < ApplicationRecord
   STATUSES = %w[confirmed cancelled].freeze
 
@@ -11,6 +15,10 @@ class GroupClassMember < ApplicationRecord
   validates :learner_id, uniqueness: { scope: :group_class_series_id }
 
   scope :confirmed, -> { where(status: "confirmed") }
+  scope :monthly, -> { confirmed.where(pays_monthly: true) }
+
+  # Whether they come to the class on that date.
+  def there_on?(date) = leaves_on.nil? || date <= leaves_on
 
   # Someone left the weekly class: the first on its waiting list gets a place every week.
   after_update_commit do

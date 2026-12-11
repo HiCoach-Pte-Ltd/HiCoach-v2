@@ -7,21 +7,31 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../features/links/link_models.dart' show parseRateCents, rateBoxText;
+import '../../features/links/link_models.dart'
+    show parsePriceCents, parseRateCents, rateBoxText;
 import '../api/api_client.dart';
 import '../api/api_error.dart';
 import '../models/price_advice.dart';
 
 /// Asks about an hourly rate; [perStudent] for what each student pays in a
-/// group class. Throws ApiError (`422` for a rate outside S$1.04 to S$1,000).
+/// group class, [monthMinutes] for the price of a month of a weekly class of
+/// that length. Throws ApiError (`422` for a price the API doesn't take).
 Future<PriceAdvice> fetchPriceAdvice(
   ApiClient api, {
   required int rateCents,
   bool perStudent = false,
+  int? monthMinutes,
 }) async {
   final json = await api.get(
     '/api/v1/coach/price_advice',
-    query: {'rate_cents': '$rateCents', if (perStudent) 'per': 'student'},
+    query: {
+      'rate_cents': '$rateCents',
+      if (perStudent) 'per': 'student',
+      if (monthMinutes != null) ...{
+        'per': 'month',
+        'duration_minutes': '$monthMinutes',
+      },
+    },
   );
   return PriceAdvice.fromJson(json);
 }
@@ -71,6 +81,7 @@ class RateAdvice extends ConsumerStatefulWidget {
     super.key,
     required this.controller,
     this.perStudent = false,
+    this.monthMinutes,
     this.enabled = true,
     this.onUse,
   });
@@ -80,6 +91,10 @@ class RateAdvice extends ConsumerStatefulWidget {
 
   /// The rate is what each student pays in a group class.
   final bool perStudent;
+
+  /// The box holds the price of a month of a weekly class whose classes are
+  /// this long, not an hourly rate. Null for a rate.
+  final int? monthMinutes;
 
   /// False while the rate can't be changed.
   final bool enabled;
@@ -107,6 +122,10 @@ class _RateAdviceState extends ConsumerState<RateAdvice> {
   bool _waiting = false;
   bool _failed = false;
 
+  int? get _typed => widget.monthMinutes == null
+      ? parseRateCents(widget.controller.text)
+      : parsePriceCents(widget.controller.text);
+
   @override
   void initState() {
     super.initState();
@@ -117,7 +136,10 @@ class _RateAdviceState extends ConsumerState<RateAdvice> {
   @override
   void didUpdateWidget(RateAdvice old) {
     super.didUpdateWidget(old);
-    if (old.controller == widget.controller) return;
+    if (old.controller == widget.controller) {
+      if (old.monthMinutes != widget.monthMinutes) _read();
+      return;
+    }
     old.controller.removeListener(_onText);
     widget.controller.addListener(_onText);
     _cents = null;
@@ -134,7 +156,7 @@ class _RateAdviceState extends ConsumerState<RateAdvice> {
 
   void _onText() {
     // The cursor moving tells listeners too: only a new rate asks again.
-    if (parseRateCents(widget.controller.text) != _cents) setState(_read);
+    if (_typed != _cents) setState(_read);
   }
 
   /// Reads the box and, for a rate, asks once the coach pauses typing.
@@ -142,7 +164,7 @@ class _RateAdviceState extends ConsumerState<RateAdvice> {
     _timer?.cancel();
     _seq++;
     _failed = false;
-    final cents = _cents = parseRateCents(widget.controller.text);
+    final cents = _cents = _typed;
     _waiting = cents != null;
     if (cents == null) {
       _advice = null;
@@ -160,6 +182,7 @@ class _RateAdviceState extends ConsumerState<RateAdvice> {
         ref.read(apiClientProvider),
         rateCents: cents,
         perStudent: widget.perStudent,
+        monthMinutes: widget.monthMinutes,
       );
     } on ApiError catch (e) {
       // 422: the API doesn't take this rate. The box shows its own error.

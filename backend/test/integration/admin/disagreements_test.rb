@@ -89,6 +89,23 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a refund for a class of a month paid monthly that failed is sent again from the same page" do
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre",
+               capacity: 2, monthly_price_cents: 18_000, rates: (1..2).map { { students: _1, hourly_rate_cents: 6000 } } }
+    group_class = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+    month = ClassMonth.create!(group_class_series: group_class.group_class_series, learner: learners(:chloe), payer: users(:lisa),
+                               month: Date.new(2026, 12, 1), value_cents: 10_800, amount_cents: 10_800, status: "paid", intent_id: "int_month")
+    refund = month.card_refunds.create!(amount_cents: 3600, status: "failed", failure_reason: "Card closed")
+    sign_in_approver
+    text = page
+    [ "S$36 to Lisa Moh's card", "cancelled in December, which was paid monthly", "Card closed" ].each { assert_includes text.squish, _1 }
+    post month_refund_again_admin_disagreements_path(refund.id)
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "S$36 is being sent back to the card again."
+    assert_equal "starting", refund.reload.status
+  end
+
   test "staff open the photos and PDFs each side sent" do
     MediaStore.current = MediaStore::Fake.new
     files = Disagreements::Files.new(lesson, user: users(:lisa), side: "student", now: t("2026-12-12 12:30"))

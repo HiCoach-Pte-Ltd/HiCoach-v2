@@ -19,6 +19,9 @@ module GroupClasses
   #   be space every week, not only in the next class. Its time is held already, so it never closes
   #   as taken.
   #
+  # - A weekly class with a monthly price can be joined paying by the month (monthly): Subscribe then
+  #   takes the money and gives the places.
+  #
   # While payments are on (spec, "Paying per class, the hold"), joining needs a saved card, and an
   # account that owes for something it had can't join. For a class within 6 days each learner's place
   # is "paying" until the card is held for it (Payments::ClassHold), outside the coach's lock because
@@ -30,8 +33,8 @@ module GroupClasses
   class Join
     NAME_MAX = LessonLinks::Confirm::NAME_MAX
 
-    Result = Data.define(:status, :learners, :place) do
-      def initialize(status:, learners: [], place: nil) = super
+    Result = Data.define(:status, :learners, :place, :month) do
+      def initialize(status:, learners: [], place: nil, month: nil) = super
     end
 
     # Joins everyone this account is paying for in the class, once every one of them is held. Nil
@@ -42,11 +45,12 @@ module GroupClasses
     def self.let_go(group_class, user, now:) = new(group_class, user, now: now).let_go
 
     # child_birth_years: the birth year typed beside each name, in the same order.
-    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [])
+    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [], monthly: false)
       @class = group_class
       @user = user
       @now = now
       @myself = ActiveModel::Type::Boolean.new.cast(myself) || false
+      @monthly = monthly
       years = Array(child_birth_years)
       @children = Array(child_names).each_with_index.map { |name, i| [ name.to_s.strip, years[i] ] }
                                     .reject { _1.first.blank? }.uniq { _1.first.downcase }
@@ -56,12 +60,17 @@ module GroupClasses
     end
 
     # Result status :joined (learners: those who took a place now), :taken, or :needs_approval
-    # (place: the one whose payment the bank wants to approve). Raises Requests::Refused
-    # (class_closed, class_gone, account_stopped, payment_owed, card_needed, class_who, class_name, class_full,
-    # child_birth_year, card_declined, card_hold_unavailable).
+    # (place: the one whose payment the bank wants to approve, or month: the ClassMonth). Raises
+    # Requests::Refused (class_not_monthly, class_closed, class_gone, account_stopped, payment_owed,
+    # card_needed, class_who, class_name, class_full, child_birth_year, card_declined,
+    # card_not_singapore, card_hold_unavailable).
     def call
       result = CoachLock.with(@coach) { start }
-      result.status == :paying ? pay : result
+      case result.status
+      when :paying then pay
+      when :subscribing then Subscribe.new(@class, @user, now: @now).call(result.learners)
+      else result
+      end
     end
 
     def finish
@@ -109,6 +118,12 @@ module GroupClasses
       there = @series ? in_class & members : in_class
       wanted = wanted_learners.reject { there.include?(_1.id) }
       refuse("class_full") unless room?(wanted.map(&:id), behind_the_line: true)
+      return Result.new(status: :subscribing, learners: wanted) if @monthly && wanted.any?
+
+      # Back for a week they had given up: the month's payment covers it.
+      paid_monthly = @series ? @series.members.monthly.pluck(:learner_id) : []
+      back, wanted = wanted.partition { paid_monthly.include?(_1.id) }
+      join(back) if back.any?
       fresh = wanted.reject { in_class.include?(_1.id) }
       return join(wanted) unless fresh.any? && Payments::ClassHold.due?(@class, @now)
 
@@ -135,6 +150,7 @@ module GroupClasses
 
     def check
       refuse("class_closed") unless Page.open?(@class, @now)
+      refuse("class_not_monthly") if @monthly && @series&.monthly_price_cents.nil?
       refuse("class_gone") if Hiding.hidden_from?(@class, @user, now: @now)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "class_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)

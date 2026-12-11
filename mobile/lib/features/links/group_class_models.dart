@@ -92,6 +92,7 @@ class ClassStudent {
     required this.learnerName,
     required this.payerName,
     this.learnerAge,
+    this.paysMonthly = false,
   });
 
   final String learnerName;
@@ -102,6 +103,9 @@ class ClassStudent {
   /// The parent who pays, or null when the learner pays.
   final String? payerName;
 
+  /// They pay for the weekly class by the month.
+  final bool paysMonthly;
+
   factory ClassStudent.fromJson(Map<String, dynamic> j) => ClassStudent(
     learnerName: jsonString(j, 'learner_name'),
     payerName: jsonOptString(j, 'payer_name'),
@@ -109,6 +113,7 @@ class ClassStudent {
     learnerAge: j.containsKey('learner_age')
         ? jsonOptString(j, 'learner_age')
         : null,
+    paysMonthly: j.containsKey('pays_monthly') && jsonBool(j, 'pays_monthly'),
   );
 
   /// "Chloe, 9 this year" for a child whose age is known, else the name.
@@ -221,6 +226,7 @@ class GroupClassDetails {
     required this.rates,
     required this.share,
     this.repeatsLine,
+    this.monthlyLine,
     this.students = const [],
     this.waitingList = const [],
     this.waitingLine,
@@ -270,6 +276,10 @@ class GroupClassDetails {
   /// "Every Wednesday" for one week of a weekly class (with "until Wed 31
   /// Mar 2027" when it has an end date); null for a one-off class.
   final String? repeatsLine;
+
+  /// "S$180 a month" for a weekly class students can pay for monthly, else
+  /// null.
+  final String? monthlyLine;
 
   /// Who is in the class, in the order they joined.
   final List<ClassStudent> students;
@@ -336,6 +346,10 @@ class GroupClassDetails {
       // Not sent by a server from before weekly classes.
       repeatsLine: j.containsKey('repeats_line')
           ? _text(j, 'repeats_line')
+          : null,
+      // Not sent by a server from before monthly payments.
+      monthlyLine: j.containsKey('monthly_line')
+          ? _text(j, 'monthly_line')
           : null,
       // Not sent by a server from before "Anyone" classes.
       listed: j.containsKey('listed') ? jsonBool(j, 'listed') : null,

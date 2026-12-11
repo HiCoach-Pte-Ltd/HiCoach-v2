@@ -9,6 +9,8 @@
 #   set up to pay by card is left alone: they joined before payments were on.
 # - A student who approved their payment while joining, and left before the page finished, joins now.
 #   One who didn't finish within 15 minutes is let go.
+# - Students who pay monthly: everything about their months (GroupClasses::Subscriptions). Their places
+#   are never held or charged for one by one.
 # - Holds left on places given up in time, and on classes that aren't happening, are let go.
 #
 # What Airwallex can't be reached for is left for the next run.
@@ -23,6 +25,7 @@ class ClassPaymentsJob < ApplicationJob
     finish_late_payments(now)
     hold(now)
     finish_joining(now)
+    GroupClasses::Subscriptions.new(now: now).call
     release(now)
   end
 
@@ -43,7 +46,7 @@ class ClassPaymentsJob < ApplicationJob
 
   def hold(now)
     held = CardPayment.where(status: "held").for_classes.select(:group_class_place_id)
-    due = GroupClassPlace.confirmed.joins(:group_class).where.not(id: held)
+    due = GroupClassPlace.confirmed.where(monthly: false).joins(:group_class).where.not(id: held)
                          .where(group_classes: { status: "open", starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days) })
     due.includes(:learner, :payer, group_class: { coach_profile: :user }).find_each do |place|
       next unless place.payer.airwallex_customer_id && Payments::ClassHold.due?(place.group_class, now)
@@ -84,7 +87,7 @@ class ClassPaymentsJob < ApplicationJob
   def release(now)
     given_up = CardPayment.open.joins(group_class_place: :group_class)
                           .where("(group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL) " \
-                                 "OR group_classes.status <> 'open'")
+                                 "OR group_class_places.monthly OR group_classes.status <> 'open'")
     given_up.find_each do |payment|
       trying("hold #{payment.id} not released") { Payments::ReleaseHold.new(payment, now: now).call }
     end

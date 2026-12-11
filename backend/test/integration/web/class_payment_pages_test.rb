@@ -9,7 +9,6 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
   def coach = coach_profiles(:daniel)
   def now = t("2026-12-12 08:45")
   def lisa = users(:lisa)
-  def path = "/g/#{@class.display_code}"
   def shown = CGI.unescapeHTML(response.body).squish
 
   setup do
@@ -100,6 +99,87 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     post page_path, params: { intent_id: intent }, as: :json
     assert_response :ok
     response.parsed_body
+  end
+
+  # A weekly class at S$180 a month, from Wed 16 Dec: 3 of December's 5 Wednesdays are left.
+  def make_monthly
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: true, monthly_price_cents: 18_000,
+               location_name: "Kallang Tennis Centre", capacity: 4, min_students: 2, title: "Beginners' clinic",
+               rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 },
+                        { students: 4, hourly_rate_cents: 5500 } ] }
+    GroupClass.where(id: @class.id).update_all(status: "cancelled")
+    @class = GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+  end
+
+  def path = "/g/#{(@class.group_class_series || @class).display_code}"
+
+  test "a weekly class can be joined paying monthly, and stopped" do
+    make_monthly
+    give_card(lisa)
+    with_payments do |fake|
+      travel_to(now) do
+        sign_in_lisa
+        get path
+        assert_includes shown, "How do you want to pay?"
+        assert_includes shown, "S$108 for each student now, for the 3 classes left in December. Then S$180 on the 1st of each month."
+        assert_includes shown, "A class you miss isn't refunded. Neither is one that weather cancels or stops."
+
+        post "#{path}/join", params: { myself: "1", pay: "monthly" }
+        follow_redirect!
+        assert_includes shown, "Your place is booked"
+        assert_includes shown, "You pay monthly: S$180 on the 1st of each month."
+        assert_includes shown, "Just this class is Wed 16 Dec. It isn't refunded. If you stop, your place is kept until Thu 31 Dec and you aren't charged again."
+        assert_equal [ 10_800 ], fake.captured.map(&:last)
+
+        post "#{path}/leave", params: { learner_id: Learner.find_by!(user: lisa).id, scope: "every_week" }
+        follow_redirect!
+        assert_includes shown, "The monthly payments have stopped."
+        assert_includes shown, "You have stopped paying monthly. Your place is kept until Thu 31 Dec."
+      end
+    end
+  end
+
+  test "someone who pays for each class can change to paying monthly on the page" do
+    make_monthly
+    give_card(lisa)
+    with_payments do |fake|
+      travel_to(now) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1" }
+        get path
+        assert_includes shown, "Pay monthly for your place?"
+        assert_includes shown, "S$108 now, for the 3 classes left in December."
+        post "#{path}/pay_monthly", params: { learner_id: Learner.find_by!(user: lisa).id }
+        follow_redirect!
+        assert_includes shown, "You pay monthly: S$180 on the 1st of each month."
+        assert_not_includes shown, "Pay monthly for your place?"
+        assert_equal [ 10_800 ], fake.captured.map(&:last)
+      end
+    end
+  end
+
+  test "the bank's approval for a month has its own page, for whoever pays it only" do
+    make_monthly
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      travel_to(now) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1", pay: "monthly" }
+        page = URI(response.location).path
+        assert_match %r{\A/account/pay/month/}, page
+        follow_redirect!
+        assert_includes shown, "Pay for December"
+        assert_includes shown, "S$108 for the 3 classes left in December is taken from your card."
+        assert_equal({ "done" => true }, approve_on(fake, page))
+        get path
+        assert_includes shown, "Your place is booked"
+
+        ClassMonth.sole.update!(payer: users(:marcus))
+        get page
+        assert_response :not_found
+      end
+    end
   end
 
   test "someone else's place has no approval page" do

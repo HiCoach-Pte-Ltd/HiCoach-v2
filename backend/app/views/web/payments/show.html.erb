@@ -1,7 +1,8 @@
 <% content_for :title, "Approve your payment · HiCoach" %>
+<% month = @approval.month if @approval.is_a?(Payments::MonthApproval) %>
 
 <section class="web-card">
-  <h1 class="web-title"><%= @approval&.hold_lost? ? "Fix your payment" : "Approve your payment" %></h1>
+  <h1 class="web-title"><%= month ? "Pay for #{month.name}" : (@approval&.hold_lost? ? "Fix your payment" : "Approve your payment") %></h1>
 
   <% if current_user.nil? %>
     <p class="web-intro">Sign in to approve a payment.</p>
@@ -11,7 +12,7 @@
     <% noun = @approval.noun %>
     <dl class="web-rows">
       <div class="web-row"><dt><%= noun.capitalize %></dt><dd><%= noun == "class" ? about.shown_title : about.sport.name %> with <%= about.coach_profile.user.name %></dd></div>
-      <div class="web-row"><dt>When</dt><dd><%= Copy.day_time(about.starts_at) %></dd></div>
+      <div class="web-row"><dt>When</dt><dd><%= month ? "Every #{month.group_class_series.weekday_name}, #{Copy.time(about.starts_at)}" : Copy.day_time(about.starts_at) %></dd></div>
       <% if @approval.learner_name %>
         <div class="web-row"><dt>For</dt><dd><%= @approval.learner_name %></dd></div>
       <% end %>
@@ -24,7 +25,12 @@
       <p class="web-intro">There is nothing to approve for this <%= noun %>.</p>
       <p class="web-center web-card-back"><a href="<%= @return_to %>">Back</a></p>
     <% else %>
-      <% if @approval.reason == :unpaid %>
+      <% if month %>
+        <p class="web-intro">Pay here, and your bank can approve the payment with you. <%= @approval.line %></p>
+        <% if @approval.approve_by %>
+          <p class="web-error" role="alert">Pay it by <%= Copy.day_time(@approval.approve_by) %>, or the place is given up.</p>
+        <% end %>
+      <% elsif @approval.reason == :unpaid %>
         <p class="web-intro">This <%= noun %> isn't paid for yet. Pay for it here, and your bank can approve the payment with
           you. <%= Copy.money(@approval.amount_cents) %> is taken from your card.</p>
       <% elsif @approval.hold_lost? %>
@@ -43,7 +49,7 @@
       <p class="web-error" id="pay-error" role="alert" hidden></p>
       <div id="pay-form" class="web-card-form" hidden></div>
       <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= request.path %>"
-              data-return="<%= @return_to %>"><%= @approval.hold_lost? ? "Enter card details" : "Approve with your bank" %></button>
+              data-return="<%= @return_to %>"><%= @approval.hold_lost? || month ? "Enter card details" : "Approve with your bank" %></button>
       <p class="web-hint web-center">Your card details go straight to Airwallex, the payment company HiCoach uses.
         HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
         cards.<% end %></p>

@@ -4,7 +4,8 @@ module Web
   # it with them. Airwallex's own form on the page does the paying and the bank's step; HiCoach's
   # server never receives a card number. Only whoever pays for the lesson, or may confirm its lesson
   # link, sees the page; for anyone else it isn't there. account/pay/class/PLACE is the same for a
-  # student's place in a group class (Payments::ClassApproval).
+  # student's place in a group class (Payments::ClassApproval), and account/pay/month/MONTH for a month
+  # of a weekly class (Payments::MonthApproval).
   class PaymentsController < BaseController
     # Each start opens a payment with Airwallex, so they are limited more tightly than pages.
     STARTS_A_MINUTE = 10
@@ -50,6 +51,9 @@ module Web
       if params[:place_id]
         place = GroupClassPlace.includes(:learner, group_class: [ :sport, { coach_profile: :user } ]).find_by(id: params[:place_id])
         @approval = Payments::ClassApproval.new(place, current_user, now: Time.current) if place
+      elsif params[:month_id]
+        month = ClassMonth.find_by(id: params[:month_id])
+        @approval = Payments::MonthApproval.new(month, current_user, now: Time.current) if month
       else
         lesson = Lesson.includes(:sport, :learner, coach_profile: :user).find_by(id: params[:lesson_id])
         @approval = Payments::Approval.new(lesson, current_user, now: Time.current) if lesson
@@ -64,13 +68,17 @@ module Web
     def default_return
       return "/account/card" if @approval.reason == :unpaid
 
-      params[:place_id] ? class_page : "/home/lessons/#{@approval.lesson.id}"
+      params[:place_id] || params[:month_id] ? class_page : "/home/lessons/#{@approval.lesson.id}"
     end
 
     def class_page = "/g/#{@approval.occasion.shared_code}"
 
     # A parent joining a class with two children approves a payment for each: the next one's page.
     def next_page
+      if params[:month_id]
+        month = @approval.next_month
+        return (month_payment_page_path(month.id, return_to: class_page) if month)
+      end
       place = @approval.next_place if params[:place_id]
       class_payment_page_path(place.id, return_to: class_page) if place
     end

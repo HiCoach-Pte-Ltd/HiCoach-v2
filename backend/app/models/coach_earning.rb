@@ -3,11 +3,12 @@
 # chargeback_returned puts it back when the dispute is won or dropped (Payments::Chargeback); both
 # belong to their CardDispute. A refund is below zero too: what HiCoach gave back to the student after
 # a disagreement (Disagreements::GiveBack). Package money belongs to its PackagePurchase (Packages::Earn).
-# A class_charge is one student's payment for their place in a group class (GroupClassPlace).
+# A class_charge is one student's payment for their place in a group class (GroupClassPlace), and a
+# class_month is one class's share of what a student pays monthly (GroupClasses::Subscriptions).
 class CoachEarning < ApplicationRecord
   include ForLessonOrClass
 
-  SOURCES = %w[lesson_charge cancellation_charge class_charge package_upfront package_credit_used package_credit_expired chargeback
+  SOURCES = %w[lesson_charge cancellation_charge class_charge class_month package_upfront package_credit_used package_credit_expired chargeback
                chargeback_returned refund].freeze
 
   belongs_to :coach_profile

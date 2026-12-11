@@ -133,4 +133,26 @@ class ReminderMailerTest < ActionMailer::TestCase
     mail, = class_email("class_unpaid", amount_cents: 5000)
     assert_includes words(mail), "S$50 for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am isn't paid for yet."
   end
+
+  test "a month of a weekly class that isn't paid, and the place that went with it, to the payer only" do
+    first = class_place.group_class
+    series = GroupClassSeries.create!(coach_profile: first.coach_profile, sport: first.sport, weekday: 3, start_minute: 480, duration_minutes: 60,
+                                      starts_on: Date.new(2026, 12, 16), location_name: first.location_name, capacity: 4, min_students: 1,
+                                      rates: first.rates, title: first.title, cancellation_window_hours: 24, weather_step_minutes: 30,
+                                      monthly_price_cents: 18_000)
+    first.update!(group_class_series: series)
+    month = ClassMonth.create!(group_class_series: series, learner: learners(:chloe), payer: users(:lisa), month: Date.new(2027, 1, 1),
+                               joining: false, value_cents: 18_000, amount_cents: 18_000, status: "unpaid")
+    data = { group_class_id: first.id, class_month_id: month.id, amount_cents: 18_000, pay_by: "2027-01-05T08:00:00+08:00" }
+    written = [ [ "class_month_unpaid", data.merge(reason: "issuer_declined") ], [ "class_month_lost", data ] ].map do |kind, about|
+      assert_emails(1) do
+        perform_enqueued_jobs { [ users(:lisa), users(:daniel) ].each { Notify.record(user: _1, kind: kind, data: about) } }
+      end
+      words(ActionMailer::Base.deliveries.last)
+    end
+    assert_includes written.first, "Your card was declined, so S$180 for January isn't paid. It's for Chloe's place in Beginners' clinic with Daniel, every Wednesday."
+    assert_includes written.first, "Pay it by Tue 5 Jan, 8:00 am, or the place is given up."
+    assert_includes written.first, "https://hicoach.app/account/pay/month/#{month.id}"
+    assert_includes written.last, "January wasn't paid for in time, so Chloe's place in Beginners' clinic with Daniel is given up."
+  end
 end

@@ -10,10 +10,11 @@ module GroupClasses
   module LateCancel
     # Whether giving up this place now is charged. A payer who never saved a card joined before
     # payments were on, and isn't. A place from the waiting list can be given up free for an hour,
-    # because its student had no other chance to cancel (free_until, GivePlaces).
+    # because its student had no other chance to cancel (free_until, GivePlaces). Someone who pays
+    # monthly has paid for the class already.
     def self.late?(place, now:)
       group_class = place.group_class
-      Payments.on? && place.payer.airwallex_customer_id.present? && group_class.to_come?(now) &&
+      Payments.on? && !place.monthly && place.payer.airwallex_customer_id.present? && group_class.to_come?(now) &&
         now > group_class.cancellation_window_closes_at && !(place.free_until && now <= place.free_until)
     end
 

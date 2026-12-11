@@ -830,7 +830,7 @@ Joshua's answers of 8 Dec 2026 (Decided unless marked):
   - If only one student joins, it runs as a private lesson at the coach's one-student rate.
   - With rates by class size these come down to one setting (Decided, Joshua, 8 Dec 2026, with the check moved from 24 hours before to the night before): "Needs at least N students", from 1 to the capacity. With 1 the class always runs, and a student alone pays the one-student rate. With more, the class is cancelled the night before if fewer have joined, and nobody is charged. The night before is 8 pm on the day before the class, Singapore time (Decided, Joshua, 8 Dec 2026).
   - A class is also cancelled, with nobody charged, when the coach cancels it, or when the student who started it cancels it (Decided, Joshua, 8 Dec 2026; see "A student starts a class" below).
-- One-off classes and classes that repeat every week are both built. Monthly subscriptions come later (their rules were decided on 11 Dec 2026, below).
+- One-off classes and classes that repeat every week are both built. Monthly subscriptions are built too (11 Dec 2026, below).
   - Joining a weekly class the coach made (Decided, Joshua, 8 Dec 2026, replacing the earlier answer that the student chooses on the link page): the coach has already set the class as weekly, so the student only accepts or declines. A student who joins has a place in every week's class until they leave it, as with a recurring lesson. The choice between every week and one class is for a student who starts a class when booking a time (see "A student starts a class" below).
   - Weekly classes (Decided, Joshua, 8 Dec 2026):
     - A weekly class runs every week until the coach stops it. That is the default; the coach can set an end date when creating it.
@@ -905,7 +905,7 @@ Classes in Schedule and Home (Decided, Joshua, 8 Dec 2026):
 - Home: today's classes sit in today's list with the lessons, by start time. A class with at least one student can be what is next, today or on a later day.
 - Money on Home ("booked this month"): a class counts what the students who have joined would pay at the current class size, after HiCoach's fee. An empty class counts nothing. A class with fewer students than it needs counts nothing either, since it is cancelled the night before unless more join (Decided, Joshua, 8 Dec 2026).
 
-Paying for a class, the waiting list, finding a class and subscriptions (Joshua's answers of 11 Dec 2026; Decided unless marked Recommended). "Paying per class, the hold", cancelling late, weather, the waiting list, who can find a class and hiding one are built (11 Dec 2026); the monthly subscription isn't yet, nor is "Find a coach". The figures use a 1-hour class that needs at least 2 students, at S$60 each for two, S$50 each for three and S$55 each for four.
+Paying for a class, the waiting list, finding a class and subscriptions (Joshua's answers of 11 Dec 2026; Decided unless marked Recommended). "Paying per class, the hold", cancelling late, weather, the waiting list, who can find a class, hiding one and the monthly subscription are built (11 Dec 2026); "Find a coach" isn't yet. The figures use a 1-hour class that needs at least 2 students, at S$60 each for two, S$50 each for three and S$55 each for four.
 
 - Paying per class, the hold. The price is only known when the class starts, so the most a place could cost is held, and the real price is charged: S$60 is held, three students come, and each pays S$50.
   - The most it could cost is the highest price among the class sizes it can run at, from "Needs at least N students" to its capacity (Recommended).
@@ -974,7 +974,7 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
     - Someone who isn't signed in can still see the class, on the booking page and through its link, because HiCoach doesn't know who they are. It is gone for them once they sign in.
     - The coach can show the class to them again on the same screen.
 - The coach's reasons for cancelling a class are a lesson's new ones: "Weather" and "I'm not able to make it", with its optional why ("Sick", "Family emergency" or "No longer able to make it"). This replaces "Other" with a typed reason. The students see the why ("Daniel's reason: Sick"), and the penalty point rules stay as they are. Built (11 Dec 2026). Classes cancelled before then keep the words the coach typed.
-- Monthly subscriptions (wanted at launch, as Joshua answered their questions; built after paying per class).
+- Monthly subscriptions (wanted at launch, as Joshua answered their questions; built 11 Dec 2026).
   - What it covers: every week of one weekly class, for a monthly price the coach sets, such as S$180. The price is the same in a month with four classes and in one with five.
   - When it is charged: on the 1st of each month, for that month. A student who starts partway through pays for the classes left: joining before the last 3 of December's 5 classes costs 3/5 of S$180, S$108.
   - A class the student misses is not refunded.
@@ -983,6 +983,18 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
   - The page where a student subscribes says what isn't refunded before they pay (Recommended).
   - Other details (Recommended): a class can take both, and the student chooses "Pay for each class" or "Pay monthly"; a subscriber counts towards the class size, so the others' price falls as usual. A subscription goes on until the student stops it, and then lasts to the end of the month paid for. A payment that is declined is told to the student at once; their place is kept until 24 hours before that month's first class, then given up.
   - HiCoach's fee is a package's, not a payment's (Decided, Joshua, 11 Dec 2026: "Package fee"): 3.6% of the month's price, plus S$0.50, plus S$0.50 for each hour of the classes it pays for. S$180 for five 1-hour classes: S$6.48 + S$0.50 + S$2.50 = S$9.48, so the coach receives S$170.52. With four classes the fee is S$8.98. A student who joins partway pays the fee's hours for the classes left only (Recommended, following from the rule).
+  - The details of how it works (Recommended, as built, 11 Dec 2026):
+    - The coach sets the monthly price when making a weekly class, beside the rates, and can leave it empty. Like the rates, it can't be changed later. It can be from S$5.20 for a 1-hour class (so that no class costs less than its fee) to five classes at S$1,000 an hour.
+    - Each class is worth the month's price divided by how many times its weekday comes in that month. Classes that aren't there to pay for (cancelled already, skipped, or before the class's first week) aren't paid for. Half a cent is rounded up.
+    - The coach's money for a month arrives class by class, in the wallet 48 hours after each class ends, not all on the 1st. That way a class the coach cancels never has to be taken back from them.
+    - Part of an hour costs that part of the fee's S$0.50: a 90-minute class costs S$0.75.
+    - Someone who joins after the month's last class pays nothing until the 1st.
+    - When the first class is less than 24 hours after the payment on the 1st, an unpaid place is kept until that class starts.
+    - A class given back is given back in full; HiCoach keeps no fee on it. If less than S$1.04 is left to pay, the month is free, because a card can't be charged less.
+    - A subscriber who gives up a week isn't counted in that week's class size, however late they do it, and is charged nothing more.
+    - A student who pays for each class can change to paying monthly on the class's page, from the next class. A place from the waiting list pays for each class until then.
+    - A student who stops keeps the place to the end of the month that is paid for. If the month isn't paid for, they leave at once.
+    - What isn't automatic yet: nothing lets a student report that the coach didn't come to a group class, and a card payment that a student disputes with their bank is handled by HiCoach's staff by hand, as for a package.
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026
 

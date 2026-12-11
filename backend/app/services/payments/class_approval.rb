@@ -43,7 +43,7 @@ module Payments
       return nil unless Payments.on? && allowed?
       return nil if @lesson.card_payments.exists?(status: %w[held charged])
       return :unpaid if @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
-      return nil unless ClassHold.due?(occasion, @now) && occasion.status == "open"
+      return nil unless ClassHold.due?(occasion, @now) && occasion.status == "open" && !@lesson.monthly
 
       { "paying" => :join, "confirmed" => :hold }[@lesson.status]
     end

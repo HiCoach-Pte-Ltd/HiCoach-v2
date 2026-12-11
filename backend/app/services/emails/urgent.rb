@@ -11,6 +11,7 @@ module Emails
   #                          (UrgentClass)
   #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
   #                          for without being asked again, or passed them over
+  #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #
   # Only the person paying is emailed, never the coach, and not someone who stopped reminder emails
   # with the link at the foot of one. Once the phone app sends push, a person with the app can be

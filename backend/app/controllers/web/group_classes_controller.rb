@@ -17,19 +17,28 @@ module Web
       LessonEvent.seen!(@group_class, current_user) if current_user && @group_class.places.exists?(payer: current_user)
     end
 
-    # POST /g/:code/join {myself, child_names: [], child_birth_years: []}
+    # POST /g/:code/join {myself, child_names: [], child_birth_years: [], pay}: pay "monthly" for a
+    # weekly class with a monthly price; anything else pays for each class.
     def join
       return redirect_to(page_path) unless current_user
 
       result = GroupClasses::Join.new(@group_class, current_user, now: Time.current, myself: params[:myself],
                                                                   child_names: params[:child_names],
-                                                                  child_birth_years: params[:child_birth_years]).call
-      # The bank wants to approve the hold with the student: that page, which then finishes joining.
-      return redirect_to(class_payment_page_path(result.place.id, return_to: page_path)) if result.status == :needs_approval
-
-      redirect_to page_path
+                                                                  child_birth_years: params[:child_birth_years],
+                                                                  monthly: params[:pay] == "monthly").call
+      joined(result)
     rescue Requests::Refused => e
       flash[:join_error] = e.message
+      redirect_to page_path
+    end
+
+    # POST /g/:code/pay_monthly {learner_id}: someone in the weekly class changes to paying monthly.
+    def pay_monthly
+      return redirect_to(page_path) unless current_user
+
+      joined(GroupClasses::Subscribe.new(@group_class, current_user, now: Time.current).switch(params[:learner_id]))
+    rescue Requests::Refused => e
+      flash[:leave_error] = e.message
       redirect_to page_path
     end
 
@@ -38,8 +47,10 @@ module Web
       return redirect_to(page_path) unless current_user
 
       GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope], now: Time.current).call
-      # What cancelling late costs is on the page itself (Page#late_lines).
+      # What cancelling late costs is on the page itself (Page#late_lines), and so is until when someone
+      # who stopped paying monthly keeps their place (Page#month_lines).
       flash[:left_notice] = params[:scope] == "every_week" ? "The entire series is cancelled." : "The place is cancelled."
+      flash[:left_notice] = "The monthly payments have stopped." if params[:scope] == "every_week" && stopped_monthly?
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:leave_error] = e.message
@@ -79,6 +90,19 @@ module Web
     end
 
     private
+
+    # The bank wants to approve the payment with the student: that page, which then finishes joining.
+    def joined(result)
+      return redirect_to(page_path) unless result.status == :needs_approval
+      return redirect_to(month_payment_page_path(result.month.id, return_to: page_path)) if result.month
+
+      redirect_to class_payment_page_path(result.place.id, return_to: page_path)
+    end
+
+    # Whether the learner who was just taken out of every week keeps a place for a month that is paid.
+    def stopped_monthly?
+      @group_class.group_class_series.members.monthly.where.not(leaves_on: nil).exists?(learner_id: params[:learner_id].to_s)
+    end
 
     # The coach hid the class from this login (GroupClasses::Hiding): the booking page says it is no
     # longer available, and nothing about why.

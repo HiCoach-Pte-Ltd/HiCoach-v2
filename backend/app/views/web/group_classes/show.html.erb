@@ -37,14 +37,14 @@
     <p class="web-notice"><%= line %> <a href="<%= week_path %>">See that class</a></p>
   <% end %>
 
-  <% [ @page.weather_line, *@page.given_lines, *@page.late_lines ].compact.each do |line| %>
+  <% [ @page.weather_line, *@page.month_lines, *@page.given_lines, *@page.late_lines ].compact.each do |line| %>
     <p class="web-notice"><%= line %></p>
   <% end %>
 
   <% @page.waiting_for_bank.each do |waiting| %>
     <div class="web-form">
       <p class="web-error" role="alert"><%= waiting.line %></p>
-      <a class="web-button" href="<%= class_payment_page_path(waiting.place_id, return_to: request.path) %>">Approve the payment</a>
+      <a class="web-button" href="<%= "#{waiting.path}?#{{ return_to: request.path }.to_query}" %>"><%= waiting.button %></a>
     </div>
   <% end %>
 
@@ -147,11 +147,14 @@
         <% if @page.card && Payments.on? %>
           <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
+        <%= render "pay_choice" if @page.pay_choice? %>
         <button type="submit" class="web-button"><%= @page.join_button %></button>
         <% if @page.weekly_line %>
           <p class="web-hint web-center"><%= @page.weekly_line %></p>
         <% end %>
-        <p class="web-hint web-center"><%= @page.payment_line %></p>
+        <% unless @page.pay_choice? %>
+          <p class="web-hint web-center"><%= @page.payment_line %></p>
+        <% end %>
       <% end %>
     <% else %>
       <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.path %>
@@ -168,6 +171,23 @@
         <%= render "wait" %>
       </details>
     <% end %>
+  <% end %>
+
+  <% @page.switches.each do |switch| %>
+    <%# Changing from paying for each class to paying monthly: the pop-up says what is paid now. %>
+    <div class="web-leave">
+      <button type="button" class="web-link-button" popovertarget="monthly-<%= switch.id %>"><%= switch.button %></button>
+      <div id="monthly-<%= switch.id %>" popover class="web-popover" aria-label="<%= switch.button %>">
+        <p class="web-popover-title"><%= switch.title %></p>
+        <p class="web-intro"><%= switch.line %></p>
+        <%= render "month_notes" %>
+        <%= form_with url: "/g/#{@group_class.shared_code}/pay_monthly", method: :post, class: "web-form" do %>
+          <%= hidden_field_tag :learner_id, switch.id, id: nil %>
+          <button type="submit" class="web-button">Pay monthly</button>
+        <% end %>
+        <button type="button" class="web-link-button web-popover-close" popovertarget="monthly-<%= switch.id %>" popovertargetaction="hide">Keep paying for each class</button>
+      </div>
+    </div>
   <% end %>
 
   <% if state == :joined && @page.my_learners.any? %>

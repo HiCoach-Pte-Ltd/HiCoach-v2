@@ -2,7 +2,8 @@
 #
 # Two fees (Decided by Joshua, 11 Dec 2026; spec, "Fees and payments"):
 # - any payment: 3.6% rounded up to the cent, plus S$1;
-# - a package purchase: 3.6% rounded up to the cent, plus S$0.50, plus S$0.50 for each hour in it.
+# - a package purchase, and a month of a weekly class paid monthly: 3.6% rounded up to the cent, plus
+#   S$0.50, plus S$0.50 for each hour in it.
 #
 # Every method takes the amount due in cents (0 or more):
 # - S$0 due: nothing is charged, so there is no fee (a lesson fully covered by credits or a 100% promo code).
@@ -51,6 +52,26 @@ module Fees
 
   def self.package_coach_receives_cents(price_cents, hours)
     price_cents - package_fee_cents(price_cents, hours)
+  end
+
+  # HiCoach's fee on a month of a weekly class: a package's, for the minutes of the classes it pays
+  # for. Part of an hour costs that part of S$0.50, rounded up to the cent.
+  def self.monthly_fee_cents(price_cents, minutes)
+    check!(price_cents)
+    raise ArgumentError, "minutes must be a whole number, 1 or more (got #{minutes.inspect})" unless minutes.is_a?(Integer) && minutes >= 1
+    return 0 if price_cents.zero?
+
+    percent_cents(price_cents) + PACKAGE_FLAT_CENTS + (PACKAGE_HOUR_CENTS * minutes + 59) / 60
+  end
+
+  def self.monthly_coach_receives_cents(price_cents, minutes)
+    price_cents - monthly_fee_cents(price_cents, minutes)
+  end
+
+  # The price to charge to receive at least this much from a month with this many minutes.
+  def self.monthly_price_to_receive_cents(wanted_cents, minutes)
+    check!(wanted_cents)
+    whole_dollars_from(wanted_cents) { monthly_coach_receives_cents(_1, minutes) >= wanted_cents }
   end
 
   # The lowest price a package of this many hours can have: the smallest one its fee doesn't
