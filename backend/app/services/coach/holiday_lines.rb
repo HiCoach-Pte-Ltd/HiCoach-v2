@@ -112,11 +112,12 @@ module Coach
     # A student's line under their name: when the series' lessons resume, when the one-off lessons'
     # learner next has a lesson, or just the dates. own: the payer is the learner.
     def self.student(kind:, date:, learner_name:, own:)
-      case kind
+      line = case kind
       when :resume then own ? "Lessons resume #{Copy.day(date)}." : "#{Copy.first_name(learner_name)}'s lessons resume #{Copy.day(date)}."
       when :carry_on then "#{Copy.first_name(learner_name)}'s lessons carry on #{Copy.day(date)}."
       else DATES_ONLY
       end
+      Copy.sentences(line)
     end
 
     # The Holiday-done card: title, lines (who lost which lesson, and what that means for the

@@ -783,6 +783,25 @@ void main() {
       expect(find.text('Serve practice'), findsOneWidget);
     });
 
+    testPhone('a link for a new student says "the student", not "New"', (
+      t,
+    ) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      (lesson['lesson'] as Map<String, dynamic>)
+        ..['learner_name'] = 'New student'
+        ..['payer_name'] = null;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      await open(t, linksApp(lesson: lesson), Routes.lesson(lessonId));
+      await tapText(t, 'Edit details');
+      expect(find.text('The student'), findsOneWidget);
+      expect(find.text('Note for the student'), findsWidgets);
+      expect(find.text('New'), findsNothing);
+      expect(find.textContaining('for New'), findsNothing);
+    });
+
     testPhone('a lesson outside a series skips the scope question', (t) async {
       final lesson =
           deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;

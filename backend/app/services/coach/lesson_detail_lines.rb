@@ -102,9 +102,9 @@ module Coach
     # date: "... every Sat at 11:00 am until Sat 27 Feb. This one is Sat 12 Dec."
     def self.repeats(lesson, series)
       usual_time = lesson.starts_at.in_time_zone.beginning_of_day + series.start_minute.minutes
-      "#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(series.weekday)} " \
-        "at #{Copy.time(usual_time)}#{" until #{Copy.day(series.ends_on)}" if series.ends_on}. " \
-        "This one is #{Copy.day(lesson.starts_at)}."
+      Copy.sentences("#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(series.weekday)} " \
+                     "at #{Copy.time(usual_time)}#{" until #{Copy.day(series.ends_on)}" if series.ends_on}. " \
+                     "This one is #{Copy.day(lesson.starts_at)}.")
     end
 
     # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
