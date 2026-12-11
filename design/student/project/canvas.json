@@ -1,0 +1,257 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-11T10:00:00+08:00"
+  },
+  "title": "HiCoach student app",
+  "launch": {
+    "view": "canvas",
+    "page": "student"
+  },
+  "pages": [
+    {
+      "id": "student",
+      "name": "Student and parent"
+    }
+  ],
+  "boards": {
+    "Welcome.dc.html": {
+      "x": 0,
+      "y": 300,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Signing in · a new person is asked once",
+      "is_interactive": true
+    },
+    "Home.dc.html": {
+      "x": 470,
+      "y": 300,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Home",
+      "is_interactive": true
+    },
+    "Home-new.dc.html": {
+      "x": 940,
+      "y": 300,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Home · no coach yet",
+      "is_interactive": true
+    },
+    "Lessons.dc.html": {
+      "x": 0,
+      "y": 1564,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Lessons · coming up",
+      "is_interactive": true
+    },
+    "Lessons-history.dc.html": {
+      "x": 470,
+      "y": 1564,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Lessons · history",
+      "is_interactive": true
+    },
+    "Lesson.dc.html": {
+      "x": 940,
+      "y": 1564,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "A lesson",
+      "is_interactive": true
+    },
+    "Lesson-request.dc.html": {
+      "x": 1410,
+      "y": 1564,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "A lesson · Daniel asks to move it",
+      "is_interactive": true
+    },
+    "Book-times.dc.html": {
+      "x": 0,
+      "y": 2828,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Booking · the length, then the time",
+      "is_interactive": true
+    },
+    "Book-details.dc.html": {
+      "x": 470,
+      "y": 2828,
+      "w": 390,
+      "h": 1020,
+      "page": "student",
+      "title": "Booking · the details (full content height)",
+      "is_interactive": true
+    },
+    "Book-weekly.dc.html": {
+      "x": 940,
+      "y": 2828,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Booking · asked when Repeat every week is off",
+      "is_interactive": true
+    },
+    "Card-none.dc.html": {
+      "x": 0,
+      "y": 4296,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Your card · none yet",
+      "is_interactive": true
+    },
+    "Card.dc.html": {
+      "x": 470,
+      "y": 4296,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Your card · saved",
+      "is_interactive": true
+    },
+    "Card-owed.dc.html": {
+      "x": 940,
+      "y": 4296,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Your card · a lesson isn't paid",
+      "is_interactive": true
+    },
+    "Messages.dc.html": {
+      "x": 0,
+      "y": 5560,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Messages",
+      "is_interactive": true
+    },
+    "Chat.dc.html": {
+      "x": 470,
+      "y": 5560,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "A chat with your coach",
+      "is_interactive": true
+    },
+    "Account.dc.html": {
+      "x": 940,
+      "y": 5560,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Account",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Welcome.dc.html",
+    "Home.dc.html",
+    "Home-new.dc.html",
+    "Lessons.dc.html",
+    "Lessons-history.dc.html",
+    "Lesson.dc.html",
+    "Lesson-request.dc.html",
+    "Book-times.dc.html",
+    "Book-details.dc.html",
+    "Book-weekly.dc.html",
+    "Card-none.dc.html",
+    "Card.dc.html",
+    "Card-owed.dc.html",
+    "Messages.dc.html",
+    "Chat.dc.html",
+    "Account.dc.html"
+  ],
+  "notes": {
+    "row1": {
+      "x": 0,
+      "y": 0,
+      "text": "Signing in, and Home",
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "student"
+    },
+    "row2": {
+      "x": 0,
+      "y": 1264,
+      "text": "Lessons",
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "student"
+    },
+    "row3": {
+      "x": 0,
+      "y": 2528,
+      "text": "Booking a lesson",
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "student"
+    },
+    "row4": {
+      "x": 0,
+      "y": 3996,
+      "text": "Your card",
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "student"
+    },
+    "airwallex": {
+      "x": 1410,
+      "y": 4296,
+      "w": 320,
+      "page": "student",
+      "fill": "gray",
+      "text": "\"Add a card\" opens Airwallex's own screen for the card number, inside the app. Airwallex designs that screen, so it isn't drawn here."
+    },
+    "row5": {
+      "x": 0,
+      "y": 5260,
+      "text": "Messages and Account",
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "student"
+    },
+    "both": {
+      "x": 1410,
+      "y": 5560,
+      "w": 320,
+      "page": "student",
+      "fill": "gray",
+      "text": "Someone who also coaches sees \"Go to your coach screens\" here, where Lisa sees \"Start coaching on HiCoach\"."
+    },
+    "starts": {
+      "x": 1410,
+      "y": 2828,
+      "w": 320,
+      "page": "student",
+      "fill": "gray",
+      "text": "Start times are on the hour and the half hour. A start shows only when the whole lesson fits in Daniel's free time. If Daniel is free from 10:30 am to 12:00 pm, a lesson of 1 h 30 min can start at 10:30 am."
+    }
+  },
+  "designSystems": [
+    {
+      "title": "HiCoach",
+      "namespace": "hicoach",
+      "artifact": "https://claude.ai/artifact/Wt7V7WFQELdyeddMNE7CZ2",
+      "version": null,
+      "copiedAt": "2026-12-11T10:00:00+08:00"
+    }
+  ]
+}
