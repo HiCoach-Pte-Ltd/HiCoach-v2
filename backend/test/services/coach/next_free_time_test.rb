@@ -14,12 +14,16 @@ class Coach::NextFreeTimeTest < ActiveSupport::TestCase
     assert_equal t("2026-12-28 07:00"), next_free("2026-12-24 08:00")
   end
 
-  test "an hour that has started, or a confirmed lesson, is passed over" do
+  test "a confirmed lesson is passed over" do
     taken = next_free("2026-12-11 09:00")
     Lesson.create!(lessons(:priya_done).attributes.except("id", "created_at", "updated_at")
                      .merge("starts_at" => taken, "ends_at" => taken + 1.hour, "status" => "confirmed"))
     assert_equal taken + 1.hour, next_free("2026-12-11 09:00")
-    assert_equal taken + 1.hour, next_free("2026-12-12 07:05")
+  end
+
+  test "an hour that has started is passed over" do
+    assert_equal t("2026-12-12 07:00"), next_free("2026-12-12 06:59")
+    assert_equal t("2026-12-12 08:00"), next_free("2026-12-12 07:05")
   end
 
   test "the length must fit inside one block of hours" do

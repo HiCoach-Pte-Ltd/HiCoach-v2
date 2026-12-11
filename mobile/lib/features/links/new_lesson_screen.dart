@@ -369,10 +369,12 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     }
   }
 
-  void _setTime(void Function() change) {
+  /// [picksTime]: false for a change that leaves the date and time to the
+  /// next free time (Repeats, who chooses the place).
+  void _setTime(void Function() change, {bool picksTime = true}) {
     setState(() {
       change();
-      _timePicked = true;
+      if (picksTime) _timePicked = true;
     });
     _runCheck();
   }
@@ -381,7 +383,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// coach has picked a time first.
   Future<void> _startAtNextFree() async {
     final next = await nextFreeTime(ref.read(apiClientProvider), _length);
-    if (next == null || !mounted || _timePicked) return;
+    if (next == null || !mounted || _timePicked || _sending) return;
     setState(() {
       _date = next.$1;
       _start = next.$2;
@@ -784,7 +786,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: _repeats,
-        onChanged: (v) => _setTime(() => _repeats = v),
+        onChanged: (v) => _setTime(() => _repeats = v, picksTime: false),
         title: Text(
           'Repeats',
           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
@@ -813,7 +815,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           HcSegment('Leave it to the student'),
         ],
         selectedIndex: _studentChoosesPlace ? 1 : 0,
-        onChanged: (i) => _setTime(() => _studentChoosesPlace = i == 1),
+        onChanged: (i) =>
+            _setTime(() => _studentChoosesPlace = i == 1, picksTime: false),
       ),
       if (!_studentChoosesPlace) HcPlaceField(controller: _place),
       Text(

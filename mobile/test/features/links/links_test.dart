@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -317,6 +319,31 @@ void main() {
         app.requestsTo('GET', checkPath).last.queryParameters['starts_at'],
         '2026-12-14T17:00:00+08:00',
       );
+    });
+
+    testPhone('flipping Repeats before the free time comes still moves it', (
+      t,
+    ) async {
+      final app = linksApp(
+        reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+            ? jsonReply(200, {'starts_at': '2026-12-14T17:00:00+08:00'})
+            : null,
+      );
+      await app.pump(t);
+      final gate = Completer<void>();
+      app.adapter.hold = gate.future;
+      app.container.read(routerProvider).push(Routes.lessonLink);
+      // The replies are held, so a spinner keeps the frames going.
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.ensureVisible(find.text('Repeats'));
+      await t.tap(find.text('Repeats'));
+      await t.pump();
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Mon 14 Dec'), findsOneWidget);
+      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
     });
 
     testPhone('with no free time it starts at 9:00 am tomorrow', (t) async {

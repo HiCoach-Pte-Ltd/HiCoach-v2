@@ -102,7 +102,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   /// coach has picked a time first.
   Future<void> _startAtNextFree() async {
     final next = await nextFreeTime(ref.read(apiClientProvider), _length);
-    if (next == null || !mounted || _timePicked) return;
+    if (next == null || !mounted || _timePicked || _sending) return;
     setState(() {
       _date = next.$1;
       _start = next.$2;
@@ -213,10 +213,12 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     }
   }
 
-  void _setTime(void Function() change) {
+  /// [picksTime]: false for a change that leaves the date and time to the
+  /// next free time (Repeats, clearing the end date).
+  void _setTime(void Function() change, {bool picksTime = true}) {
     setState(() {
       change();
-      _timePicked = true;
+      if (picksTime) _timePicked = true;
     });
     _runCheck();
   }
@@ -415,7 +417,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: _repeats,
-        onChanged: (v) => _setTime(() => _repeats = v),
+        onChanged: (v) => _setTime(() => _repeats = v, picksTime: false),
         title: Text(
           'Repeats',
           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
@@ -446,7 +448,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
-              onPressed: () => _setTime(() => _endsOn = null),
+              onPressed: () => _setTime(() => _endsOn = null, picksTime: false),
               child: const Text('Remove the end date'),
             ),
           ),
