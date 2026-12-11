@@ -26,11 +26,63 @@ final comingUpProvider = FutureProvider.autoDispose<List<AgendaCard>>(
   ),
 );
 
-final studentLessonProvider = FutureProvider.autoDispose
-    .family<StudentLesson, String>(
+final studentLessonProvider = AsyncNotifierProvider.autoDispose
+    .family<StudentLessonController, StudentLesson, String>(
+      StudentLessonController.new,
       retry: (_, _) => null,
-      (ref, id) async => StudentLesson.fromJson(
-        await ref.watch(apiClientProvider).get('$_lessons/$id'),
+    );
+
+class StudentLessonController extends AsyncNotifier<StudentLesson> {
+  StudentLessonController(this.id);
+
+  final String id;
+
+  @override
+  Future<StudentLesson> build() async => StudentLesson.fromJson(
+    await ref.watch(apiClientProvider).get('$_lessons/$id'),
+  );
+
+  /// Sends a change to the lesson (`/cancel`, `/move`, `/take_back`,
+  /// `/requests/:id/accept`...) and shows its answer: the API's notice and the
+  /// lesson as it now is. Home and Lessons are read again. Throws the API's
+  /// refusal; the lesson stays as it was.
+  Future<void> change(String path, {Map<String, dynamic>? body}) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$_lessons/$id/$path', body: body);
+    final lesson = StudentLesson.changed(json);
+    if (!ref.mounted) return;
+    state = AsyncData(lesson);
+    ref
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider)
+      ..invalidate(pastLessonsProvider);
+  }
+}
+
+/// The cancel sheet of lesson [id], for [scope] (null asks which first).
+final cancelSheetProvider = FutureProvider.autoDispose
+    .family<CancelSheet, ({String id, String? scope})>(
+      retry: (_, _) => null,
+      (ref, key) async => CancelSheet.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get('$_lessons/${key.id}/cancel', query: {'scope': ?key.scope}),
+      ),
+    );
+
+/// The move sheet of lesson [id]: null [scope] asks what to move, and scope
+/// `until` without [untilOn] asks until when.
+final moveSheetProvider = FutureProvider.autoDispose
+    .family<MoveSheet, ({String id, String? scope, String? untilOn})>(
+      retry: (_, _) => null,
+      (ref, key) async => MoveSheet.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get(
+              '$_lessons/${key.id}/move',
+              query: {'scope': ?key.scope, 'until_on': ?key.untilOn},
+            ),
       ),
     );
 

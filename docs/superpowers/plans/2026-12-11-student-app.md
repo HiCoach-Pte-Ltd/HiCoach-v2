@@ -158,3 +158,7 @@ goes back to Joshua, with the website's page as the way out.
 - 11 Dec 2026: A4's server: cancelling, moving, answering Daniel's request and taking a request back under
   `/api/v1/student/lessons/:id`, with the website's services and sentences (`Student::App::Changes`), and
   the lesson's page says which are open now. Next: A4's screens.
+- 11 Dec 2026: A4's screens: a lesson's page shows the buttons the API offers, the coach's request with a
+  button for each free time, and the family's own request with "Take back request"; the cancel sheet (what
+  it costs first) and the move screen, each with the weekly lesson's choices. Home and Lessons are read
+  again after each change. Next: A5, the card, after the Codemagic test build.

@@ -124,6 +124,12 @@ ThemeData buildHiCoachTheme() {
           return c.ink;
         }),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        // The overlay is off, so keyboard focus needs a ring of its own.
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused)
+              ? BorderSide(color: c.emerald700, width: 2)
+              : null,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -143,7 +149,11 @@ ThemeData buildHiCoachTheme() {
           if (states.contains(WidgetState.disabled)) return c.grey;
           return c.ink;
         }),
-        side: WidgetStatePropertyAll(BorderSide(color: c.line)),
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused)
+              ? BorderSide(color: c.emerald700, width: 2)
+              : BorderSide(color: c.line),
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(

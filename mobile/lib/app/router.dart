@@ -8,6 +8,8 @@ import '../features/students/students_screen.dart';
 import '../features/student_side/student_home_screen.dart';
 import '../features/student_side/student_lesson_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
+import '../features/student_side/student_models.dart' show CardState;
+import '../features/student_side/student_move_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/google_password_screen.dart';
@@ -78,6 +80,9 @@ abstract final class Routes {
   /// One lesson's page. Open it with `push`, so Back returns to Home or
   /// Lessons.
   static String studentLesson(String id) => '/my/lessons/$id';
+
+  /// Asking the coach to move a lesson, from its page.
+  static String studentMove(String id) => '/my/lessons/$id/move';
   static const studentMessages = '/my/messages';
   static const studentAccount = '/my/account';
 
@@ -357,8 +362,16 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: '/my/lessons/:id',
+        // `extra`: opened from "Waiting for you".
+        builder: (_, state) => StudentLessonScreen(
+          id: state.pathParameters['id']!,
+          fromWaiting: state.extra == CardState.waitingForYou,
+        ),
+      ),
+      GoRoute(
+        path: '/my/lessons/:id/move',
         builder: (_, state) =>
-            StudentLessonScreen(id: state.pathParameters['id']!),
+            StudentMoveScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: Routes.studentMessages,

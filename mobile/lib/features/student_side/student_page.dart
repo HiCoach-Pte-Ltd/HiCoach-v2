@@ -11,11 +11,48 @@ import '../../core/api/api_error.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/tab_bar.dart';
 
-// Where to do what the app can't do yet. Pieces A4, A5 and A7 of the student
+// Where to do what the app can't do yet. Pieces A5, A7 and A10 of the student
 // app plan take these lines away.
 const answerOnTheWebsite = 'Answer on hicoach.app for now.';
-const changeOnTheWebsite = 'To move or cancel, use hicoach.app for now.';
 const fixOnTheWebsite = 'Do this on hicoach.app for now.';
+
+/// A change found the lesson gone (`404`): says so in the API's [message] and
+/// goes back to Lessons, which no longer lists it. From a sheet, the sheet
+/// closes first.
+void leaveGoneLesson(
+  BuildContext context,
+  String message, {
+  bool fromSheet = false,
+}) {
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
+  if (fromSheet) Navigator.of(context).pop();
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+  router.go(Routes.studentLessons);
+}
+
+/// The API's words for a refusal; anything else is a fault of the app's.
+String refusalMessage(Object error) => error is ApiError
+    ? error.message
+    : 'The server sent something the app does not understand.';
+
+/// A refusal, said where the person acted; read out as it appears.
+class StudentRefusal extends StatelessWidget {
+  const StudentRefusal(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      message,
+      style: HiCoachText.labelStrong.copyWith(color: context.colors.danger),
+    ),
+  );
+}
 
 /// A student screen that scrolls: the dark [band] at its top, then [children].
 /// The strip behind the phone's clock stays dark as the band scrolls away.
