@@ -28,7 +28,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     body = wallet_at("2026-12-12 08:45")
     assert_equal Coach::Wallet::EARNINGS_SHOWN, body["earnings"].size
     first = body["earnings"].first
-    assert_equal [ "Cancelled lesson, James Wong", 7612, "2026-12-12T08:30:00+08:00", "2026-12-14" ],
+    assert_equal [ "Late cancellation charge, James Wong", 7612, "2026-12-12T08:30:00+08:00", "2026-12-14" ],
                  first.values_at("title", "amount_cents", "earned_at", "available_on")
     assert(body["earnings"].drop(1).all? { _1["available_on"].nil? })
     assert_equal "Lesson with Alex Tan", body["earnings"].second["title"]
@@ -56,7 +56,15 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
 
   test "a cancellation charge is dated the day the lesson was called off" do
     first = wallet_at("2026-12-12 08:45")["earnings"].first
-    assert_equal [ "Cancelled lesson, James Wong", "2026-12-12" ], first.values_at("title", "dated_on")
+    assert_equal [ "Late cancellation charge, James Wong", "2026-12-12" ], first.values_at("title", "dated_on")
+  end
+
+  test "a cancelled lesson's row says why it paid: cancelled late, or the weather" do
+    assert_equal "Late cancellation charge, James Wong", wallet_at("2026-12-12 08:45")["earnings"].first["title"]
+    cancellations(:james_wong_late).update_columns(reason: "weather", inside_window: false)
+    assert_equal "Weather cancellation, James Wong", wallet_at("2026-12-12 08:45")["earnings"].first["title"]
+    cancellations(:james_wong_late).update_columns(reason: "coach")
+    assert_equal "Cancelled lesson, James Wong", wallet_at("2026-12-12 08:45")["earnings"].first["title"]
   end
 
   test "package money has no lesson, so its row is dated the day it was earned" do

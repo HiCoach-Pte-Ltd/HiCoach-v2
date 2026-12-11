@@ -208,7 +208,7 @@ class WalletEarning {
   /// After HiCoach's fee.
   final int amountCents;
 
-  /// "Lesson with Alex Tan", "Cancelled lesson, James Wong".
+  /// "Lesson with Alex Tan", "Late cancellation charge, James Wong".
   final String title;
   final DateTime earnedAt;
 

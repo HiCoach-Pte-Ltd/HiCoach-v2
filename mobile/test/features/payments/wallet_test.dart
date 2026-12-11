@@ -113,7 +113,7 @@ void main() {
     expect(wallet.withdrawals.single.paid, isTrue);
     expect(wallet.withdrawals.single.amountCents, 503456);
     expect(wallet.earnings.map((e) => e.title), [
-      'Cancelled lesson, James Wong',
+      'Late cancellation charge, James Wong',
       'Lesson with Alex Tan',
     ]);
     expect(wallet.earnings[0].availableOn, DateTime.utc(2026, 12, 14));
@@ -165,7 +165,7 @@ void main() {
     expect(find.text(r'S$5,034.56'), findsOneWidget);
 
     expect(find.text('Latest earnings'), findsOneWidget);
-    expect(find.text('Cancelled lesson, James Wong'), findsOneWidget);
+    expect(find.text('Late cancellation charge, James Wong'), findsOneWidget);
     expect(find.text('Sat 12 Dec · available from Mon 14 Dec'), findsOneWidget);
     expect(find.text('Lesson with Alex Tan'), findsOneWidget);
     expect(find.text('Sun 6 Dec'), findsOneWidget);
