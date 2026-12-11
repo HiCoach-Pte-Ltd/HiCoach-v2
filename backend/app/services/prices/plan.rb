@@ -50,6 +50,11 @@ module Prices
       end
     end
 
+    # The recurring classes cheaper than the new rate that it doesn't reach: they keep their price.
+    def kept
+      (series - chosen).select { kind(_1) == "rise" }
+    end
+
     # "rise", "drop" or "same": the new rate against the series' own rate.
     def kind(series)
       KINDS.fetch(rate_cents <=> series.rate_cents)
