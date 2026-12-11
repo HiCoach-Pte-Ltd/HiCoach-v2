@@ -105,7 +105,7 @@ void main() {
       'Only you see this',
       'Reschedule',
       'Message',
-      'Weather stop',
+      'Weather cancellation',
       'Cancel',
       'Condo court, East Coast',
       "Unit #12-04, tell the guard it's the tennis coach",
@@ -164,7 +164,7 @@ void main() {
     expect(find.text('Message'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('Reschedule'), findsNothing);
-    expect(find.text('Weather stop'), findsNothing);
+    expect(find.text('Weather cancellation'), findsNothing);
   });
 
   testPhone('no action bar when the API allows none', (t) async {

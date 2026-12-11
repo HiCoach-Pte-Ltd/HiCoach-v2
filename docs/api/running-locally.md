@@ -53,7 +53,7 @@ The server works with the real time, not the sample's 8:45 am on Saturday. A few
 - **Card hold:** a card lesson is held 6 days before it starts. Further away, the cancel sheet says "Nothing is taken from the card." instead of "The S$80 hold on the card is released."
 - **Series lessons created ahead:** an accepted series has lessons for the next 4 weeks counted from today. Accept Sarah Koh's Wednesday series on a Saturday and four Wednesdays appear; on a Monday only three do (the fourth is created by the daily job later in the week).
 
-### A lesson in progress, to try "Weather stop"
+### A lesson in progress, to try "Weather cancellation"
 
 The sample week has no lesson happening right now. Make one that started 25 minutes ago (a copy of Marcus Tan's Saturday lesson):
 
@@ -68,7 +68,7 @@ lesson.save!
 puts lesson.id'
 ```
 
-It shows in today's lessons. Open it and tap "Weather stop"; the times offered run from its start to now, in 5-minute steps. Afterwards "Make an exception for Marcus" gives back up to the time played. `bin/rails db:seed` removes it.
+It shows in today's lessons. Open it and tap "Weather cancellation"; the times offered run from its start to now, in 5-minute steps. Afterwards "Make an exception for Marcus" gives back up to the time played. `bin/rails db:seed` removes it.
 
 ### Trying the journeys with curl
 

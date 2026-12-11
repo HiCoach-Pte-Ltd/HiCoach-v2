@@ -30,7 +30,7 @@ enum StatusChipKind {
 
   /// Weather stopped play: shown from the stop on, also once the lesson is
   /// charged and completed, so its history says what happened. Looks like
-  /// Completed, because play is over; the cloud matches the "Weather stop"
+  /// Completed, because play is over; the cloud matches the "Weather cancellation"
   /// button.
   stoppedByWeather('Stopped by weather', Symbols.cloud_rounded),
 

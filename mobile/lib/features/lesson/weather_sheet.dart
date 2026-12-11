@@ -24,7 +24,7 @@ class _CancelInstead {
 }
 
 /// "When did weather stop play?": the times the API offers, what the chosen
-/// one would do in the API's own lines, then "Weather stop at 9:20 am" and
+/// one would do in the API's own lines, then "Weather stopped play at 9:20 am" and
 /// "Go back". Before the lesson starts it offers "Cancel for weather", which
 /// opens the cancel sheet with Weather chosen. Answers the lesson as it now
 /// stands once reported (already shown on the lesson screen, with Schedule and
@@ -211,7 +211,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
                     onPressed: chosen == null || _sending
                         ? null
                         : () => _report(chosen!),
-                    child: Text(chosen?.button ?? 'Weather stop'),
+                    child: Text(chosen?.button ?? 'Weather stopped play'),
                   ),
                 TextButton(
                   onPressed: _sending

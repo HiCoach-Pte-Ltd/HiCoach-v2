@@ -43,7 +43,7 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
                                      "If Daniel doesn&#39;t, the lesson is cancelled and nothing is charged."
       assert_includes response.body, "Daniel is here now"
       assert_not_includes response.body, LINK
-      assert_not_includes response.body, "Report weather"
+      assert_not_includes response.body, "Weather cancellation"
 
       post "#{lesson_path}/no-show/take_back"
       assert_redirected_to lesson_path

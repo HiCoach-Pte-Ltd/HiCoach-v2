@@ -143,7 +143,7 @@ class _ClassWeatherSheetState extends ConsumerState<_ClassWeatherSheet> {
                     onPressed: chosen == null
                         ? null
                         : () => Navigator.of(context).pop(chosen),
-                    child: Text(chosen?.button ?? 'Weather stop'),
+                    child: Text(chosen?.button ?? 'Weather stopped play'),
                   ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),

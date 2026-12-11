@@ -80,7 +80,7 @@ Future<TestApp> openWeatherSheet(
     weatherReportReply: reportReply ?? reportedReply,
     lessonReply: lessonReply,
   );
-  await t.tap(find.text('Weather stop'));
+  await t.tap(find.text('Weather cancellation'));
   await t.pumpAndSettle();
   return app;
 }
@@ -98,7 +98,7 @@ void main() {
   });
 
   testPhone(
-    'Weather stop opens "When did weather stop play?" with the API\'s times',
+    'Weather cancellation opens "When did weather stop play?" with the API\'s times',
     (t) async {
       final app = await openWeatherSheet(t);
       for (final s in [
@@ -117,7 +117,7 @@ void main() {
       }
       // Nothing is chosen yet: no outcome, and the button is off.
       expect(find.textContaining('min played'), findsNothing);
-      final button = find.widgetWithText(FilledButton, 'Weather stop');
+      final button = find.widgetWithText(FilledButton, 'Weather stopped play');
       expect(button, findsOneWidget);
       expect(t.widget<FilledButton>(button).onPressed, isNull);
       expect(
@@ -134,7 +134,7 @@ void main() {
     },
   );
 
-  testPhone('choosing 9:20 am shows its lines and "Weather stop at 9:20 am"', (
+  testPhone('choosing 9:20 am shows its lines and "Weather stopped play at 9:20 am"', (
     t,
   ) async {
     await openWeatherSheet(t);
@@ -144,7 +144,7 @@ void main() {
       '30 min played. Marcus gets 30 min of credit to book with you again.',
       "Marcus's card is charged in full.",
       "Your earnings for this lesson don't change.",
-      'Weather stop at 9:20 am',
+      'Weather stopped play at 9:20 am',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
@@ -168,7 +168,7 @@ void main() {
     final app = await openWeatherSheet(t);
     await t.tap(find.text('9:20 am'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Weather stop at 9:20 am'));
+    await t.tap(find.text('Weather stopped play at 9:20 am'));
     await t.pumpAndSettle();
     final post = app
         .requestsTo('POST', '/api/v1/coach/lessons/$marcusId/weather_report')
@@ -187,7 +187,7 @@ void main() {
     expect(find.text('Make an exception for Marcus'), findsOneWidget);
     expect(find.text('of 30 min'), findsOneWidget);
     expect(find.text('Give credit back'), findsNothing);
-    expect(find.text('Weather stop'), findsNothing);
+    expect(find.text('Weather cancellation'), findsNothing);
     // Schedule and Home are read again.
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
@@ -216,7 +216,7 @@ void main() {
       find.text('Time played rounds up to the next 15 minutes.'),
       findsNothing,
     );
-    expect(find.text('Weather stop at 9:20 am'), findsNothing);
+    expect(find.text('Weather stopped play at 9:20 am'), findsNothing);
     await t.tap(find.text('Cancel for weather'));
     await t.pumpAndSettle();
     expect(find.text('Why are you cancelling?'), findsOneWidget);
@@ -272,11 +272,11 @@ void main() {
       },
       weatherReportReply: reportedReply,
     );
-    await t.tap(find.text('Weather stop'));
+    await t.tap(find.text('Weather cancellation'));
     await t.pumpAndSettle();
     await t.tap(find.text('9:20 am'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Weather stop at 9:20 am'));
+    await t.tap(find.text('Weather stopped play at 9:20 am'));
     await t.pumpAndSettle();
     expect(find.text('Weather reported. Lisa is told.'), findsOneWidget);
     expect(
@@ -291,9 +291,9 @@ void main() {
     await t.tap(find.text('9:20 am'));
     await t.pumpAndSettle();
     app.adapter.hold = gate.future;
-    await t.tap(find.text('Weather stop at 9:20 am'));
+    await t.tap(find.text('Weather stopped play at 9:20 am'));
     await t.pump();
-    final button = find.widgetWithText(FilledButton, 'Weather stop at 9:20 am');
+    final button = find.widgetWithText(FilledButton, 'Weather stopped play at 9:20 am');
     expect(t.widget<FilledButton>(button).onPressed, isNull);
     await t.tap(button, warnIfMissed: false);
     await t.pump();
@@ -317,7 +317,7 @@ void main() {
     );
     await t.tap(find.text('9:20 am'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Weather stop at 9:20 am'));
+    await t.tap(find.text('Weather stopped play at 9:20 am'));
     await t.pumpAndSettle();
     expect(find.text('test message for not_reportable'), findsOneWidget);
     expect(find.text('When did weather stop play?'), findsNothing);

@@ -26,8 +26,7 @@ module Cancellations
       return not_charged_line unless @decision.charged
 
       case @decision.reason
-      when "weather"
-        with_credit_back("#{Copy.credits(@decision.credit_back_minutes)} to book with you again")
+      when "weather" then weather_line
       when "student"
         # Charged only inside the window; before it the cancellation is free (not_charged_line).
         if waivable?
@@ -55,11 +54,15 @@ module Cancellations
       end
     end
 
-    # The charge, then what the payer gets back, worded so one sentence never has two "and"s.
-    def with_credit_back(gets)
-      if @payment.credit_minutes.zero? then "#{charge_clause} and gets #{gets}."
-      elsif @payment.no_trip_card_cents.zero? then "#{charge_clause}, and #{@payer} gets #{gets}."
-      else "#{charge_clause}. #{@payer} gets #{gets}."
+    # A weather cancellation spends what was reserved, so the coach is paid, and gives the lesson's
+    # length back as new credit. The line says only what reaches the payer (Joshua, 11 Dec 2026):
+    # "Lisa gets 1 h of credit back for this weather cancellation.", with any card charge first.
+    def weather_line
+      credit = Copy.credits(@decision.credit_back_minutes)
+      card = @payment.no_trip_card_cents
+      if card.zero? then "#{@payer} gets #{credit} back for this weather cancellation."
+      elsif @payment.credit_minutes.zero? then "#{@payer} is charged #{Copy.money(card)} and gets #{credit} for this weather cancellation."
+      else "#{@payer}'s card is charged #{Copy.money(card)}, and #{@payer} gets #{credit} for this weather cancellation."
       end
     end
 
@@ -80,12 +83,9 @@ module Cancellations
       parts.join(" ")
     end
 
+    # Weather gives no penalty point and says nothing about it (Joshua, 11 Dec 2026).
     def penalty_line
-      if @decision.penalty_reason
-        "You get 1 penalty point, because the lesson is less than 24 hours away."
-      elsif @decision.reason == "weather" && @decision.within_24_hours
-        "No penalty point: weather cancellations don't count."
-      end
+      "You get 1 penalty point, because the lesson is less than 24 hours away." if @decision.penalty_reason
     end
   end
 end

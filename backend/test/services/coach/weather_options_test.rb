@@ -18,7 +18,7 @@ module Coach
       assert_nil o[:before_start]
       assert_equal LessonCard.call(lessons(:marcus_today)), o[:lesson]
       assert_equal({ stopped_at: "2026-12-12T09:00:00+08:00", label: "9:00 am", played_minutes: 0, unplayed_minutes: 60,
-                     button: "Weather stop at 9:00 am",
+                     button: "Weather stopped play at 9:00 am",
                      lines: [ "Nothing played. Marcus gets 1 h of credit to book with you again.", "Marcus's card is charged in full.",
                               "Your earnings for this lesson don't change." ] }, o[:stop_times].first)
       assert_equal [ "30 min played. Marcus gets 30 min of credit to book with you again.", "Marcus's card is charged in full.",

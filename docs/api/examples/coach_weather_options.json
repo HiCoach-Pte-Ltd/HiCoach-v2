@@ -26,7 +26,7 @@
       "label": "9:00 am",
       "played_minutes": 0,
       "unplayed_minutes": 60,
-      "button": "Weather stop at 9:00 am",
+      "button": "Weather stopped play at 9:00 am",
       "lines": [
         "Nothing played. Marcus gets 1 h of credit to book with you again.",
         "Marcus's card is charged in full.",
@@ -38,7 +38,7 @@
       "label": "9:05 am",
       "played_minutes": 15,
       "unplayed_minutes": 45,
-      "button": "Weather stop at 9:05 am",
+      "button": "Weather stopped play at 9:05 am",
       "lines": [
         "15 min played. Marcus gets 45 min of credit to book with you again.",
         "Marcus's card is charged in full.",
@@ -50,7 +50,7 @@
       "label": "9:10 am",
       "played_minutes": 15,
       "unplayed_minutes": 45,
-      "button": "Weather stop at 9:10 am",
+      "button": "Weather stopped play at 9:10 am",
       "lines": [
         "15 min played. Marcus gets 45 min of credit to book with you again.",
         "Marcus's card is charged in full.",
@@ -62,7 +62,7 @@
       "label": "9:15 am",
       "played_minutes": 15,
       "unplayed_minutes": 45,
-      "button": "Weather stop at 9:15 am",
+      "button": "Weather stopped play at 9:15 am",
       "lines": [
         "15 min played. Marcus gets 45 min of credit to book with you again.",
         "Marcus's card is charged in full.",
@@ -74,7 +74,7 @@
       "label": "9:20 am",
       "played_minutes": 30,
       "unplayed_minutes": 30,
-      "button": "Weather stop at 9:20 am",
+      "button": "Weather stopped play at 9:20 am",
       "lines": [
         "30 min played. Marcus gets 30 min of credit to book with you again.",
         "Marcus's card is charged in full.",
@@ -86,7 +86,7 @@
       "label": "9:25 am",
       "played_minutes": 30,
       "unplayed_minutes": 30,
-      "button": "Weather stop at 9:25 am",
+      "button": "Weather stopped play at 9:25 am",
       "lines": [
         "30 min played. Marcus gets 30 min of credit to book with you again.",
         "Marcus's card is charged in full.",

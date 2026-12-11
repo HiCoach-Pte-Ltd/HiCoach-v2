@@ -76,7 +76,7 @@ Smaller, found while building:
 | Packages that renew by themselves | On the branch `feature/package-auto-renew`, not in the spec on `main` yet | Being built, 12 Dec; no pull request yet |
 | A coach books a lesson as already confirmed, paid with the student's credit | On the same branch | Rules written; not built |
 | Requests for the same time shown as a stack of cards | On the branch `claude/vigilant-feynman-tnohfh`, not in the spec on `main` yet | Built on 11 Dec; no pull request, and it now clashes with `main` |
-| "Weather cancellation" in place of "Report weather" | On the branch `claude/confident-feynman-5j9o89`, not in the spec on `main` yet | Built on 11 Dec; no pull request, and it now clashes with `main` |
+| "Weather cancellation" in place of "Report weather" | Spec, "Weather, not rain" (11 Dec 2026) | Built on the branch `fix/weather-cancellation-wording`; no pull request yet |
 
 ### To build: the rest, by slice
 
