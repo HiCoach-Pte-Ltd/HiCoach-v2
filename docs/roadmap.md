@@ -90,7 +90,8 @@ Smaller, found while building:
 - **Slice 5:** PayNow at the package checkout; buying a package from the coach's booking page; a coach who
   leaves or is removed, with students' unused credit paid back.
 - **Slice 7, the student app** (`docs/superpowers/plans/2026-12-11-student-app.md`), in order: A5 the
-  card; A6 booking; A7 what the coach sends; A8 messages; A9 Account; A10 when something goes wrong. Then links that open the app, and Android's install referrer.
+  card; A6 booking; A7 what the coach sends; A8 messages; A9 Account; A10 when something goes wrong. Then
+  links that open the app, and Android's install referrer.
 - **Slice 8:** push notifications, the alarm when the app is closed (on silent it shows with no sound), the
   reminder schedule, the coach's daily briefing, the student's lesson reminder, and the settings screen.
 - **Slice 9:** Apple Calendar through the phone.
