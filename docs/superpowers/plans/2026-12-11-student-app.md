@@ -58,8 +58,10 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
    `Requests::Book`) and hicoach.app's booking page change together, as a pull request of their own
    before the app's screens, so both always book the same way. A lesson keeps the length picked
    beside another lesson, after the coach's travel time.
-7. **A7, what the coach sends.** Confirming a lesson link, buying a package, and joining or leaving a
-   group class.
+7. **A7, what the coach sends.** Accepting or declining a lesson or a weekly lesson the coach made
+   (spec, "A lesson the coach sends, 11 Dec 2026"; drawn), buying a package, and joining or leaving a
+   group class. Declining is new: the server and hicoach.app's link page get it first, as a pull
+   request of their own.
 8. **A8, messages.** The student's side of the chat, with the coach app's chat screen: the lesson
    card and booking card, "Seen", report and block.
 9. **A9, Account.** Children and "Add another parent", holidays, another time for a skipped week,
