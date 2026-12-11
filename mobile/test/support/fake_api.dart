@@ -66,18 +66,19 @@ ResponseBody offline(RequestOptions o) =>
 
 /// The user object the API returns.
 Map<String, dynamic> userJson({
-  List<String> roles = const ['coach'],
+  List<String> sides = const ['coach'],
   String? whatsappNumber = '+6591234567',
 }) => {
   'id': 'u1',
   'name': 'Mei Tan',
-  'roles': roles,
+  'roles': sides,
+  'sides': sides,
   'whatsapp_number': whatsappNumber,
 };
 
-Map<String, dynamic> sessionJson({List<String> roles = const ['coach']}) => {
+Map<String, dynamic> sessionJson({List<String> sides = const ['coach']}) => {
   'token': 'new-token',
-  'user': userJson(roles: roles),
+  'user': userJson(sides: sides),
 };
 
 class FakeSocialSignIn implements SocialSignIn {
@@ -132,18 +133,23 @@ class TestApp {
     required FutureOr<ResponseBody> Function(RequestOptions) reply,
     SocialSignIn? social,
     TokenStore? store,
+    TokenStore? lastSide,
     this.now,
     this.web = false,
     this.alarm = false,
     this.welcomeMotion = false,
     this.overrides = const [],
   }) : tokens = store ?? InMemoryTokenStore(),
+       lastSide = lastSide ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
        social = social ?? FakeSocialSignIn() {
     if (token != null) tokens.write(token);
   }
 
   final TokenStore tokens;
+
+  /// The side used last on this phone, as the app keeps it.
+  final TokenStore lastSide;
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -170,6 +176,7 @@ class TestApp {
   late final ProviderContainer container = ProviderContainer(
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
+      lastSideStoreProvider.overrideWithValue(lastSide),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       if (now != null) clockProvider.overrideWithValue(() => now!),

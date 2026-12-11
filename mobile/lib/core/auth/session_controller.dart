@@ -3,31 +3,42 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../api/api_error.dart';
 
+/// The two sides of the app: the coach's screens, and those of a student or
+/// parent (docs/requirements.md, "Student screens in the phone app").
+enum Side { coach, student }
+
 /// The signed-in person, as the API returns them.
 class User {
   const User({
     required this.id,
     required this.name,
-    required this.roles,
+    required this.sides,
     this.whatsappNumber,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
     id: json['id'] as String,
     name: json['name'] as String,
-    roles: List<String>.from(json['roles'] as List),
+    sides: [
+      for (final side in Side.values)
+        if ((json['sides'] as List).contains(side.name)) side,
+    ],
     whatsappNumber: json['whatsapp_number'] as String?,
   );
 
   final String id;
   final String name;
-  final List<String> roles;
+
+  /// The sides this login has, the coach side first; empty for someone new,
+  /// who is asked how they will use HiCoach. The server works it out.
+  final List<Side> sides;
 
   /// "+6591234567"; null until the person has given it (they are asked right
   /// after signing in).
   final String? whatsappNumber;
 
-  bool get isCoach => roles.contains('coach');
+  /// "Lisa" for "Lisa Moh", to greet them with.
+  String get firstName => name.trim().split(' ').first;
 }
 
 /// Google sign-in found an existing HiCoach login with this email that Google
@@ -64,9 +75,15 @@ class SignedOut extends SessionState {
 }
 
 class SignedIn extends SessionState {
-  const SignedIn(this.user);
+  /// Opens the [last] side used, when this login still has it; otherwise the
+  /// first it has.
+  SignedIn(this.user, {Side? last})
+    : side = user.sides.contains(last) ? last : user.sides.firstOrNull;
 
   final User user;
+
+  /// The side being used; null until a new person has chosen one.
+  final Side? side;
 }
 
 final sessionControllerProvider =
@@ -110,7 +127,8 @@ class SessionController extends Notifier<SessionState> {
     }
     try {
       final body = await ref.read(apiClientProvider).get('/api/v1/me');
-      state = SignedIn(User.fromJson(body['user'] as Map<String, dynamic>));
+      final user = User.fromJson(body['user'] as Map<String, dynamic>);
+      state = SignedIn(user, last: await _lastSide());
     } on ApiError catch (e) {
       if (e.status == 401) {
         // The API client has already reported this 401; wait for that.
@@ -174,22 +192,56 @@ class SessionController extends Notifier<SessionState> {
     final token = answer['token'] as String;
     final user = User.fromJson(answer['user'] as Map<String, dynamic>);
     await ref.read(tokenStoreProvider).write(token);
-    state = SignedIn(user);
+    state = SignedIn(user, last: await _lastSide());
   }
 
-  /// Makes the signed-in login a coach with a coach profile (spec, "Becoming
-  /// a coach": a login that signs in to the coach app is made a coach at
-  /// once). The router then leaves the holding screen for the set-up path.
-  /// Throws [ApiError] when it fails; nothing changes here then.
-  Future<void> becomeCoach() async {
-    final answer = await ref
-        .read(apiClientProvider)
-        .post('/api/v1/coach/profile');
+  /// The side used last on this phone; null when there is none, or it can't
+  /// be read.
+  Future<Side?> _lastSide() async {
+    try {
+      return Side.values.asNameMap()[await ref
+          .read(lastSideStoreProvider)
+          .read()];
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Opens the other side of the app, for someone who is both, and remembers
+  /// it on this phone.
+  void useSide(Side side) {
+    final now = state;
+    if (now is SignedIn) _open(now.user, side);
+  }
+
+  void _open(User user, Side side) {
+    state = SignedIn(user, last: side);
+    // Not remembering it only means the other side opens next time.
+    ref.read(lastSideStoreProvider).write(side.name).ignore();
+  }
+
+  /// Makes the signed-in login a coach with a coach profile, once they have
+  /// picked "I'm a coach" or "Start coaching on HiCoach". The router then
+  /// leaves the holding screen for the set-up path. Throws [ApiError] when it
+  /// fails; nothing changes here then.
+  Future<void> becomeCoach() => _become(Side.coach, '/api/v1/coach/profile');
+
+  /// Keeps the answer "I'm a student or parent" on the server, so a new
+  /// person isn't asked again. Throws as [becomeCoach] does.
+  Future<void> becomeStudent() =>
+      _become(Side.student, '/api/v1/student/profile');
+
+  Future<void> _become(Side side, String path) async {
+    final user = _userIn(await ref.read(apiClientProvider).post(path));
+    if (state is SignedIn) _open(user, side);
+  }
+
+  User _userIn(Map<String, dynamic> answer) {
     final user = answer['user'];
     if (user is! Map<String, dynamic>) {
       throw const FormatException('"user" must be an object');
     }
-    if (state is SignedIn) state = SignedIn(User.fromJson(user));
+    return User.fromJson(user);
   }
 
   /// Saves the WhatsApp number as [typed] ("9123 4567" or with a country
@@ -199,11 +251,9 @@ class SessionController extends Notifier<SessionState> {
     final answer = await ref
         .read(apiClientProvider)
         .patch('/api/v1/me', body: {'whatsapp_number': typed.trim()});
-    final user = answer['user'];
-    if (user is! Map<String, dynamic>) {
-      throw const FormatException('"user" must be an object');
-    }
-    if (state is SignedIn) state = SignedIn(User.fromJson(user));
+    final user = _userIn(answer);
+    final now = state;
+    if (now is SignedIn) state = SignedIn(user, last: now.side);
   }
 
   /// Ends the session on the server, then clears the token here even if that

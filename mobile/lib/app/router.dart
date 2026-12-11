@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../core/auth/session_controller.dart';
 import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
+import '../features/student_side/student_tabs.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
+import '../features/auth/welcome_screen.dart';
 import '../features/auth/whatsapp_number_screen.dart';
 import '../core/widgets/tab_bar.dart';
 import '../features/chat/chat_screen.dart';
@@ -55,7 +57,21 @@ abstract final class Routes {
 
   /// Takes a [GooglePasswordNeeded] as `extra`.
   static const signInGooglePassword = '/sign-in/google-password';
+
+  /// Makes the login a coach as it opens, so it opens only from a tap on
+  /// "I'm a coach" or "Start coaching on HiCoach", which pass `extra: true`:
+  /// its address alone does nothing.
   static const holding = '/coach-setup';
+
+  /// "How will you use HiCoach?": asked once, from someone new.
+  static const welcome = '/welcome';
+
+  /// The student side: every address starts with [studentSide].
+  static const studentSide = '/my/';
+  static const studentHome = '/my/home';
+  static const studentLessons = '/my/lessons';
+  static const studentMessages = '/my/messages';
+  static const studentAccount = '/my/account';
 
   /// "Your WhatsApp number": asked right after sign-in from a login that has
   /// none, before anything else.
@@ -216,18 +232,30 @@ abstract final class Routes {
   /// Wallet.
   static String forTab(int index) =>
       const [home, schedule, students, messages, wallet][index];
+
+  /// The screen behind each student tab: Home, Lessons, Messages, Account.
+  static String forStudentTab(int index) => const [
+    studentHome,
+    studentLessons,
+    studentMessages,
+    studentAccount,
+  ][index];
 }
 
-/// Screens a signed-in person never sees.
-const _signedOutOnly = {
+/// Screens nobody sees once they are signed in, have given their number and
+/// have a side.
+const _beforeHome = {
   Routes.starting,
   Routes.signIn,
   Routes.signInEmail,
   Routes.signInGooglePassword,
+  Routes.yourNumber,
+  Routes.welcome,
 };
 
-/// The router, driven by who is signed in: signed out goes to Sign in, a coach
-/// to Home, anyone else to the holding screen.
+/// The router, driven by who is signed in: signed out goes to Sign in, someone
+/// new to "How will you use HiCoach?", everyone else to the side they used
+/// last.
 final routerProvider = Provider<GoRouter>((ref) {
   final changes = ValueNotifier<int>(0);
   ref.listen(sessionControllerProvider, (_, _) => changes.value++);
@@ -301,7 +329,28 @@ GoRouter buildRouter({
         builder: (_, state) =>
             GooglePasswordScreen(pending: state.extra! as GooglePasswordNeeded),
       ),
-      GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
+      GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
+      GoRoute(
+        path: Routes.holding,
+        redirect: (_, state) => state.extra == true ? null : Routes.home,
+        builder: (_, _) => const HoldingScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentHome,
+        builder: (_, _) => const StudentHomeScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentLessons,
+        builder: (_, _) => const StudentLessonsScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentMessages,
+        builder: (_, _) => const StudentMessagesScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentAccount,
+        builder: (_, _) => const StudentAccountScreen(),
+      ),
       GoRoute(
         path: Routes.yourNumber,
         builder: (_, _) => const WhatsappNumberScreen(),
@@ -559,10 +608,15 @@ String? _redirect(SessionState session, String path) {
     SignedIn(:final user) when user.whatsappNumber == null => to(
       Routes.yourNumber,
     ),
-    SignedIn(:final user) when !user.isCoach => to(Routes.holding),
-    SignedIn() when path == Routes.yourNumber => Routes.home,
     // A login just made a coach goes on to the set-up path.
-    SignedIn() when path == Routes.holding => Routes.setup,
-    SignedIn() => _signedOutOnly.contains(path) ? Routes.home : null,
+    SignedIn(side: Side.coach) when path == Routes.holding => Routes.setup,
+    SignedIn() when path == Routes.holding => null,
+    SignedIn(side: null) => to(Routes.welcome),
+    SignedIn(side: Side.student) =>
+      path.startsWith(Routes.studentSide) ? null : Routes.studentHome,
+    SignedIn(side: Side.coach) =>
+      _beforeHome.contains(path) || path.startsWith(Routes.studentSide)
+          ? Routes.home
+          : null,
   };
 }

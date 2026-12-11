@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Where the sign-in token lives. [SecureTokenStore] is the real one;
+/// Where one small value is kept on the phone: the sign-in token, and the side
+/// of the app used last. [SecureTokenStore] is the real one;
 /// [InMemoryTokenStore] is for tests.
 abstract class TokenStore {
   Future<String?> read();
@@ -21,15 +22,14 @@ class InMemoryTokenStore implements TokenStore {
   Future<void> clear() async => _token = null;
 }
 
-/// Keeps the token in the platform's secure storage (Keychain on iOS,
+/// Keeps the value in the platform's secure storage (Keychain on iOS,
 /// Keystore-backed storage on Android) so it survives app restarts.
 class SecureTokenStore implements TokenStore {
-  SecureTokenStore([FlutterSecureStorage? storage])
-    : _storage = storage ?? const FlutterSecureStorage();
+  const SecureTokenStore([this._key = 'hicoach_session_token']);
 
-  static const _key = 'hicoach_session_token';
+  final String _key;
 
-  final FlutterSecureStorage _storage;
+  static const _storage = FlutterSecureStorage();
 
   @override
   Future<String?> read() => _storage.read(key: _key);
