@@ -45,7 +45,7 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
   bool get _on {
     if (!widget.active || !ref.read(requestsAlarmProvider)) return false;
     final session = ref.read(sessionControllerProvider);
-    return session is SignedIn && session.user.isCoach;
+    return session is SignedIn && session.side == Side.coach;
   }
 
   @override
@@ -86,7 +86,7 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
         ref.watch(requestsAlarmProvider) &&
         widget.active &&
         session is SignedIn &&
-        session.user.isCoach;
+        session.side == Side.coach;
     var show = false;
     if (on) {
       final requests = _ringing(ref.watch(requestsProvider).value);

@@ -13,10 +13,8 @@ Flutter app shows the sentences it is given. The rules and the wording stay in o
 
 ## What exists today
 
-- The app has coach screens only. A login that isn't a coach is made one at once
-  (`mobile/lib/features/auth/holding_screen.dart`, `Identity::BecomeCoach`). If Lisa signed in
-  today, she would get a coach profile. Piece A2 fixes this, and it must be merged before any
-  student is asked to install the app.
+- Before this plan the app had coach screens only, and every login was made a coach at once. Piece
+  A2 fixed this; it must be on people's phones before any student is asked to install the app.
 - `GET /api/v1/me` gives a login's `roles`. They don't settle who someone is: someone whose only
   booking was asked for on a coach's booking page has no role yet.
 - The website has every student page, and the services behind them write the sentences. Some
@@ -41,8 +39,9 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
    as a student or parent). A login with neither is asked once. The four student tabs, the
    changeover in Account and in the coach's settings, and the last side used, kept on the phone.
    `BecomeCoach` runs only when someone picks "I'm a coach" or sets up coaching themselves.
-   Server done 11 Dec 2026: `sides` on every user, and `POST /api/v1/student/profile`. The screens are
-   next; until they are merged the app still makes every new login a coach.
+   Server done 11 Dec 2026: `sides` on every user, and `POST /api/v1/student/profile`. The
+   screens done 11 Dec 2026: the question, the four tabs, changing over, and the last side used. Home,
+   Lessons and Messages say their content is on hicoach.app until A3 and A8.
 3. **A3, looking.** Home, the Lessons tab (Coming up and History), and a lesson's page with nothing
    to press yet except opening the map.
 4. **A4, changing a lesson.** Cancel with its cost said first, move, answer the coach's request, take
@@ -140,3 +139,5 @@ goes back to Joshua, with the website's page as the way out.
   shorter words too.
 - 11 Dec 2026: the simpler drawings merged (PR 244). Joshua answered the travel-time question: a lesson
   keeps the length the student picked. Next: A2, on Joshua's go-ahead.
+- 11 Dec 2026: A2 on Joshua's "Yes, start building": the server (PR 270), then the app's screens.
+  Next: A3, the server first.

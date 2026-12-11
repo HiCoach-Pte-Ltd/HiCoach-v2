@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -8,9 +10,9 @@ import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hicoach_logo.dart';
 
-/// For a login that is not a coach yet (no role, or only student or parent).
-/// It is made a coach at once (spec, "Becoming a coach"); the router then
-/// opens the set-up path. A failure says so and offers to try again.
+/// After "I'm a coach" or "Start coaching on HiCoach": the login is made a
+/// coach as this opens, and the router then opens the set-up path. A failure
+/// says so, and offers to try again or go back.
 class HoldingScreen extends ConsumerStatefulWidget {
   const HoldingScreen({super.key});
 
@@ -89,17 +91,19 @@ class _HoldingScreenState extends ConsumerState<HoldingScreen> {
               const SizedBox(height: HiCoachShape.space32),
               if (_working)
                 Center(child: CircularProgressIndicator(color: c.emerald500))
-              else if (failure != null)
+              else if (failure != null) ...[
                 FilledButton(
                   onPressed: _become,
                   child: const Text('Try again'),
                 ),
-              const SizedBox(height: HiCoachShape.space12),
-              OutlinedButton(
-                onPressed: () =>
-                    ref.read(sessionControllerProvider.notifier).signOut(),
-                child: const Text('Sign out'),
-              ),
+                const SizedBox(height: HiCoachShape.space12),
+                // Home sends each person where they came from: the question,
+                // or the student side.
+                OutlinedButton(
+                  onPressed: () => context.go(Routes.home),
+                  child: const Text('Go back'),
+                ),
+              ],
               const SizedBox(height: HiCoachShape.space16),
             ],
           ),
