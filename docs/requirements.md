@@ -1655,8 +1655,8 @@ What each screen does follows "Student side, 8 Dec 2026": the app uses the same 
 
 Details (Recommended: Claude's choices, for Joshua to change):
 
-- A login is a coach when it has a coach profile. It is a student or parent when it has a lesson, a request, a link, a class place, credit, a child or a chat with a coach. Someone who is both and has no last side on this phone starts on the coach side.
-- Someone who picks "I'm a student or parent" and has no coach yet sees Home with "You have no lessons yet. Open the link your coach sent you, or ask them for their HiCoach booking page."
+- A login is a coach when it has a coach profile. It is a student or parent when it has a lesson, a request, a link, a class place, credit, a child or a chat with a coach, or once answered "I'm a student or parent". The server keeps that answer, so a new person isn't asked again on another phone. Someone who is both and has no last side on this phone starts on the coach side.
+- Someone who picks "I'm a student or parent" and has no coach yet sees Home with "No lessons yet. Open your coach's link, or ask for one."
 - A student can become a coach later from Account, with "Start coaching on HiCoach", which opens the set-up path.
 - The drawings (11 Dec 2026, `design/student/`) choose these, until Joshua changes one: the new person's question lists "I'm a student or parent" first, because most people are; skipped weeks are listed under Lessons, in date order with the rest, and not on Home; a booking is two steps, the length and time, and then the details; a lesson that uses credit says so on its page before it happens ("Price: 1 h of credit"), where the website shows only the price until it is over.
 - Asked about a weekly lesson (Decided, Joshua, 11 Dec 2026, as a comment on the drawing): when "Repeat every week" is off, the app asks before the request is sent: "Make this a weekly lesson?" Details (Recommended): it names the day, the times, the price of each lesson and how to cancel; "Repeat every week" sends the weekly request and "Just this lesson" sends the single one; with the switch on it isn't asked; it asks on every booking.
