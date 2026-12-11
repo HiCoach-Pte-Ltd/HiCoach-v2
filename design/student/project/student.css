@@ -87,6 +87,12 @@ textarea.hc-field__input { min-height: 72px; }
 .hc-seg__item[aria-pressed="true"], .hc-seg__item[aria-selected="true"] { border-color: var(--grey); }
 /* four lengths, each as wide as its words need */
 .st-seg--fit .hc-seg__item { flex: 1 0 auto; padding-inline: var(--space-8); }
+/* who the lesson is for: on one line, or the choices go below when there are more children */
+.st-who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); }
+.st-who .hc-seg { flex: 1 0 auto; max-width: 100%; }
+.st-who .hc-seg__item { flex: 1 0 auto; padding-inline: var(--space-12); }
+.st-who .st-who__add { flex: 0 0 48px; padding-inline: 0; }
+.st-who__add .hc-icon { width: 20px; height: 20px; }
 .st-radios { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
 .st-radios > * + * { border-top: 1px solid var(--line); }
 
