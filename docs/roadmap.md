@@ -64,6 +64,10 @@ Smaller, found while building:
   since by other work.
 - The loading circle on the coach's screens is too pale to see easily (2.12 to 1, where 3 to 1 is the
   minimum). The student's screens use the darker one.
+- On the booking page, a "Court or meeting point" typed without a place is dropped without a word (found
+  on the test site, 12 Dec). The box should only take text once a place is given, or say that it needs one.
+- In the coach's request pop-up a lesson's length reads "1 hr 15 min" and its credit "1 h 15 min" on the
+  next line (found on the test site, 12 Dec). One of the two should change; for the coach screens' audit.
 
 ### To build: changes already decided
 
