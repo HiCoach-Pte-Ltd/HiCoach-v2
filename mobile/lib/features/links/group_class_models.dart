@@ -15,8 +15,9 @@ String studentsLabel(int students) =>
     students == 1 ? '1 student' : '$students students';
 
 /// What a new group class starts with
-/// (`GET /api/v1/coach/group_classes/defaults`): the size, the minimum and
-/// the rates of the coach's last class, or their hourly rate for one student.
+/// (`GET /api/v1/coach/group_classes/defaults`): the coach's usual rates
+/// from Settings and the size they go up to, or else those of their last
+/// class, or their hourly rate for one student.
 class ClassDefaults {
   const ClassDefaults({
     required this.capacity,
@@ -24,7 +25,7 @@ class ClassDefaults {
     required this.rates,
   });
 
-  /// The most students, or null before the coach's first class.
+  /// The most students, or null with no usual rates and no class yet.
   final int? capacity;
   final int minStudents;
 
@@ -34,12 +35,16 @@ class ClassDefaults {
   factory ClassDefaults.fromJson(Map<String, dynamic> j) => ClassDefaults(
     capacity: jsonOptInt(j, 'capacity'),
     minStudents: jsonInt(j, 'min_students'),
-    rates: {
-      for (final r in jsonList(j, 'rates', (r) => r))
-        jsonInt(r, 'students'): jsonInt(r, 'hourly_rate_cents'),
-    },
+    rates: ratesBySize(j, 'rates'),
   );
 }
+
+/// Hourly rates in cents by class size, from the API's
+/// `[{"students": 2, "hourly_rate_cents": 6000}]`.
+Map<int, int> ratesBySize(Map<String, dynamic> j, String key) => {
+  for (final r in jsonList(j, key, (r) => r))
+    jsonInt(r, 'students'): jsonInt(r, 'hourly_rate_cents'),
+};
 
 /// What `GET /api/v1/coach/group_classes/check` says about a time.
 class ClassCheck {

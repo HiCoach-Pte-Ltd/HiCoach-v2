@@ -81,6 +81,8 @@ module Copy
     "class_minimum" => "Set the fewest students the class needs, from 1 to the number it takes.",
     "class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from the fewest students " \
                      "the class needs to the most it takes.",
+    "usual_class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from 2 students " \
+                           "to the most you take.",
     "class_place" => "Type where the class is.",
     "class_ends_on" => "Pick an end date on or after the first class, or leave it empty to run every week until you stop it.",
     "class_text" => "Keep the title to 60 characters, the place to 120, the description to 600 and the prerequisite to 300.",

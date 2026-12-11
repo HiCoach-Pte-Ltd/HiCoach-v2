@@ -39,6 +39,7 @@ Rails.application.routes.draw do
         end
         resources :sports, only: %i[index create update destroy], format: false do
           get :price_change, on: :member
+          put :class_rates, on: :member
         end
         resources :price_changes, only: %i[index destroy], format: false
         resources :packages, only: %i[index create update destroy], format: false do

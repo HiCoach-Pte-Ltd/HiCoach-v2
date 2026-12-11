@@ -1,7 +1,8 @@
 {
   "sports": [
     { "id": "6f1d2c3a-0c55-4a8e-9d1e-2b7c5a9e1f01", "sport_id": "1b0e6a52-7d4c-4e21-a7a5-3f2d9c8b6e10", "name": "Tennis",
-      "hourly_rate_cents": 9000, "rate_label": "S$90 an hour" }
+      "hourly_rate_cents": 9000, "rate_label": "S$90 an hour",
+      "class_rates": [ { "students": 2, "hourly_rate_cents": 6000 }, { "students": 3, "hourly_rate_cents": 5000 } ] }
   ],
   "choices": [],
   "lines": [

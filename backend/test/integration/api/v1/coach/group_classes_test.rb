@@ -279,6 +279,73 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal "link_sport", error_code
   end
 
+  def put_usual_rates(rates, id: daniel_tennis.id, as: :daniel)
+    put "/api/v1/coach/sports/#{id}/class_rates", params: { rates: rates }, headers: auth(as), as: :json
+  end
+
+  def daniel_tennis = coach_profiles(:daniel).coach_sports.find_by!(sport: sports(:tennis))
+
+  def defaults
+    at_sample_time { get "/api/v1/coach/group_classes/defaults", headers: auth(:daniel) }
+    assert_response :ok
+    response.parsed_body.slice("capacity", "min_students").merge(
+      "rates" => response.parsed_body["rates"].map { _1.values_at("students", "hourly_rate_cents") }
+    )
+  end
+
+  test "a new class starts with the usual rates from Settings, before the last class's" do
+    create_class
+    put_usual_rates [ { students: 2, hourly_rate_cents: 6500 }, { students: 3, hourly_rate_cents: 5500 } ]
+    assert_response :ok
+    assert_equal [ [ 2, 6500 ], [ 3, 5500 ] ],
+                 response.parsed_body["sports"].sole["class_rates"].map { _1.values_at("students", "hourly_rate_cents") }
+    assert_equal({ "capacity" => 3, "min_students" => 2, "rates" => [ [ 1, 8000 ], [ 2, 6500 ], [ 3, 5500 ] ] }, defaults)
+
+    # One student pays the hourly rate, whatever it is now.
+    daniel_tennis.update!(hourly_rate_cents: 9000)
+    assert_equal [ 1, 9000 ], defaults["rates"].first
+    # The class already made keeps its own rates.
+    assert_equal({ "1" => 10_000, "2" => 6000, "3" => 5000, "4" => 5500 }, GroupClass.sole.rates)
+
+    # "Needs at least" never passes the most the usual rates take.
+    GroupClass.sole.update!(min_students: 4)
+    assert_equal [ 3, 3 ], defaults.values_at("capacity", "min_students")
+
+    # None again: back to the last class.
+    put_usual_rates []
+    assert_response :ok
+    assert_empty response.parsed_body["sports"].sole["class_rates"]
+    assert_equal [ 4, [ 2, 6000 ] ], [ defaults["capacity"], defaults["rates"].second ]
+  end
+
+  test "usual rates run from 2 students up with no size missed, each within the limits" do
+    [ nil,
+      [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 6000 } ],
+      [ { students: 3, hourly_rate_cents: 5000 } ],
+      [ { students: 2, hourly_rate_cents: 6000 }, { students: 4, hourly_rate_cents: 5000 } ],
+      [ { students: 2, hourly_rate_cents: 6000 }, { students: 2, hourly_rate_cents: 5000 } ],
+      [ { students: 2, hourly_rate_cents: 103 } ],
+      [ { students: 2, hourly_rate_cents: 100_001 } ],
+      (2..31).map { { students: _1, hourly_rate_cents: 5000 } } ].each do |rates|
+      put_usual_rates rates
+      assert_equal [ 422, "usual_class_rates" ], [ response.status, error_code ], rates.inspect
+    end
+    assert_empty daniel_tennis.class_rates
+
+    put_usual_rates((2..30).map { { students: _1, hourly_rate_cents: 5000 } })
+    assert_response :ok
+    assert_equal 30, defaults["capacity"]
+  end
+
+  test "usual rates wait for the sport's hourly rate, and are only for the coach's own sports" do
+    daniel_tennis.update!(hourly_rate_cents: nil)
+    put_usual_rates [ { students: 2, hourly_rate_cents: 6000 } ]
+    assert_equal [ 409, "rate_needed" ], [ response.status, error_code ]
+
+    put_usual_rates [ { students: 2, hourly_rate_cents: 6000 } ], as: :new_coach
+    assert_equal [ 404, "not_found" ], [ response.status, error_code ]
+  end
+
   test "checking a time answers what stops it and what only warns" do
     at_sample_time do
       get "/api/v1/coach/group_classes/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90 }, headers: auth(:daniel)
