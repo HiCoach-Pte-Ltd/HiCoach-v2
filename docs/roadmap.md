@@ -107,6 +107,7 @@ Smaller, found while building:
 ### Questions for Joshua
 
 - The move from v1: `docs/migration/v1-findings.md`, section 9, has 20 questions, each with a recommendation. The import is built on the recommendations until he changes one.
+- The rehearsal copy of v1 on Google Cloud: `docs/migration/rehearsal-copy-plan.md` asks for a yes or no, and who does the AWS steps. Nothing is copied until he answers.
 - v1's security weaknesses (reported privately 12 Dec; details in the private HiCoach-v1 repository, `docs/security-notes.md`): who patches the live app, and when?
 - Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
   decision 34).
