@@ -130,8 +130,10 @@ shown wherever a coach types a price (Decided 11 Dec 2026).
 
 Joshua answered its questions on 8 Dec 2026 (spec, "Student side, 8 Dec 2026"): the web pages at
 hicoach.app come first, in seven pieces, and the app's student screens follow. The plan is
-`docs/superpowers/plans/2026-12-08-slice-7-student-side.md`. Piece 1, the home at hicoach.app/home, is
-the first built.
+`docs/superpowers/plans/2026-12-08-slice-7-student-side.md`. The web pages, pieces 1
+to 6, are built (11 Dec 2026). Next are the app's student screens, in ten pieces that start with
+drawings for Joshua to agree: `docs/superpowers/plans/2026-12-11-student-app.md`. Piece 7, links that
+open the app, comes after them.
 
 The student's "my coach" home; booking from the booking page, several lessons in one go, for me or a
 child; parent accounts and children; the student rescheduling and cancelling, with the early-cancel
