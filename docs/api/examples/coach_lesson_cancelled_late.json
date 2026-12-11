@@ -47,6 +47,7 @@
     "detail_label": null,
     "cancelled_at": "2026-12-12T08:30:00+08:00",
     "cancelled_by": "student",
+    "reason_line": null,
     "inside_window": true,
     "window_hours": 24,
     "charged_line": "S$80 charged to James's card",

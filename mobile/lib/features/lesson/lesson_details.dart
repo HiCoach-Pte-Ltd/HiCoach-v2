@@ -421,6 +421,7 @@ class CancellationInfo {
     this.detailLabel,
     required this.cancelledAt,
     required this.cancelledBy,
+    this.reasonLine,
     required this.insideWindow,
     required this.windowHours,
     required this.chargedLine,
@@ -443,6 +444,11 @@ class CancellationInfo {
 
   /// `student`, `coach`, or null when nobody did.
   final String? cancelledBy;
+
+  /// When the coach cancelled because the student asked or for their own
+  /// reason: whose cancellation it counts as ("Lisa asked to cancel: Feeling
+  /// unwell. Counts as Lisa's late cancellation."), else null.
+  final String? reasonLine;
   final bool insideWindow;
   final int windowHours;
   final String? chargedLine;
@@ -463,6 +469,7 @@ class CancellationInfo {
       detailLabel: jsonOptString(json, 'detail_label'),
       cancelledAt: jsonInstant(json, 'cancelled_at'),
       cancelledBy: jsonOptString(json, 'cancelled_by'),
+      reasonLine: jsonOptString(json, 'reason_line'),
       insideWindow: jsonBool(json, 'inside_window'),
       windowHours: jsonInt(json, 'window_hours'),
       chargedLine: jsonOptString(json, 'charged_line'),

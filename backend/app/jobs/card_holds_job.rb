@@ -141,11 +141,12 @@ class CardHoldsJob < ApplicationJob
     end
   end
 
-  # A charged cancellation keeps its hold: the charge is taken from it.
+  # A charged cancellation keeps its hold: the charge is taken from it. One that credit pays for in
+  # full has nothing to take, so its hold is let go.
   def left_over?(payment, now)
     lesson = payment.lesson
     case lesson.status
-    when "cancelled" then !lesson.cancellation&.charged?
+    when "cancelled" then !lesson.cancellation&.charged? || Lessons::Payment.new(lesson, now: now).card_cents.zero?
     # A lesson that ended with its payment still waiting (CardChargesJob charges what is held).
     when "declined" then true
     # Not at once: the student may be approving a late payment with their bank (Payments::Approval).

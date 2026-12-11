@@ -231,6 +231,23 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  # Staging, 12 Dec 2026: credit added after the hold paid for the whole lesson, then the coach
+  # cancelled late because the student asked. Nothing was left to charge, so the hold stayed on the card.
+  test "a hold is released for a charged cancellation that credit pays for in full" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      run_job
+      give_credit(sarah, 60)
+      travel_to(now) { Credits::Settle.new(booked.reload, now: now).call }
+      Cancellation.create!(lesson: booked, reason: "student", inside_window: true, cancelled_at: now)
+      booked.update!(status: "cancelled")
+      run_job
+      assert_equal "released", booked.card_payments.sole.status
+      assert_empty fake.held
+    end
+  end
+
   test "a booking waiting for the coach keeps the hold placed when it was asked for, until it is answered" do
     card = give_card(sarah)
     waiting = lesson(status: "waiting_for_coach")
