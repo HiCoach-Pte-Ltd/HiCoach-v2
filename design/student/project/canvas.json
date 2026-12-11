@@ -29,9 +29,9 @@
       "x": 470,
       "y": 300,
       "w": 390,
-      "h": 844,
+      "h": 930,
       "page": "student",
-      "title": "Home",
+      "title": "Home (full content height)",
       "is_interactive": true
     },
     "Home-new.dc.html": {
@@ -47,9 +47,9 @@
       "x": 0,
       "y": 1564,
       "w": 390,
-      "h": 844,
+      "h": 900,
       "page": "student",
-      "title": "Lessons · coming up",
+      "title": "Lessons · coming up (full content height)",
       "is_interactive": true
     },
     "Lessons-history.dc.html": {
@@ -77,6 +77,33 @@
       "h": 844,
       "page": "student",
       "title": "A lesson · Daniel asks to move it",
+      "is_interactive": true
+    },
+    "Lesson-offer.dc.html": {
+      "x": 1880,
+      "y": 1564,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "A lesson your coach sent · accept or decline",
+      "is_interactive": true
+    },
+    "Lesson-offer-decline.dc.html": {
+      "x": 2350,
+      "y": 1564,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "A lesson your coach sent · asked after Decline",
+      "is_interactive": true
+    },
+    "Lesson-offer-weekly.dc.html": {
+      "x": 2820,
+      "y": 1564,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "A weekly lesson your coach sent",
       "is_interactive": true
     },
     "Book-times.dc.html": {
@@ -187,6 +214,9 @@
     "Lessons-history.dc.html",
     "Lesson.dc.html",
     "Lesson-request.dc.html",
+    "Lesson-offer.dc.html",
+    "Lesson-offer-decline.dc.html",
+    "Lesson-offer-weekly.dc.html",
     "Book-times.dc.html",
     "Book-details.dc.html",
     "Book-weekly.dc.html",
@@ -263,6 +293,14 @@
       "page": "student",
       "fill": "gray",
       "text": "A crossed-out time is taken by another lesson or the coach's own calendar. Students never see which."
+    },
+    "offer": {
+      "x": 3290,
+      "y": 1564,
+      "w": 320,
+      "page": "student",
+      "fill": "gray",
+      "text": "The coach sends a lesson in the chat, or as a link on WhatsApp. Both open this screen. If someone else books the time first, it says so and shows the coach's free times."
     }
   },
   "designSystems": [
