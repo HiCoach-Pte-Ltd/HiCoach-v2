@@ -291,7 +291,9 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 | `today.group_classes` | The coach's group classes that start today, in start order, as group class cards (below). The app shows them with the lessons, by start time |
 | `today.next_class` | The first group class with a student in it that starts on a later Singapore day than today, as a group class card, when it starts before `next_lesson` (or there is no next lesson): Home then shows the class as what is next. `null` otherwise |
 | `today.next_lesson` | The coach's first lesson with status `confirmed` or `waiting_for_student` that starts on a later Singapore day than today, as a lesson card; `null` when there is none. Always sent, whether or not today has lessons. Lessons waiting for the coach, cancelled, declined and completed lessons are skipped |
-| `money.wallet_cents` | Earnings (after fees) minus withdrawals. There is no weekly figure |
+| `money.wallet_cents` | What the coach can withdraw now: the Wallet tab's `available_cents`. There is no weekly figure |
+| `money.pending_cents` | Money not yet available: the Wallet tab's `pending_cents` |
+| `money.can_withdraw` | `true` when `wallet_cents` is above zero; Home shows its Withdraw prompt only then |
 | `money.withdraw_by` | The coming Saturday 11:59 pm Singapore time (tonight when today is Saturday), ISO 8601 |
 | `money.paid_on` | The Sunday after `withdraw_by`, `YYYY-MM-DD` |
 | `month.name` | English name of the current calendar month (Singapore) |
