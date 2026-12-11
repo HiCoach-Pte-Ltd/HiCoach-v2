@@ -1,24 +1,35 @@
 module Student
-  # A coach's booking page, hicoach.app/daniel-reyes (spec, "Booking a lesson" and "Student side,
-  # 8 Dec 2026"): the coach, what a lesson costs, the cancellation rule, and the coach's free 1-hour
-  # times for the next 4 weeks. Anyone with the link sees the times; signing in is needed to ask for
-  # one. Every sentence is written here; the view shows it as given.
+  # A coach's booking page, hicoach.app/daniel-reyes (spec, "Booking a lesson", "Student side, 8 Dec
+  # 2026", "The length of a booked lesson" and "Simpler booking screens", 11 Dec 2026): the coach,
+  # what a lesson costs, the cancellation rule, then "Length", the days of the next 4 weeks and each
+  # day's starts under "Morning", "Afternoon" and "Evening", a taken start shown crossed out. Anyone
+  # with the link sees the starts; signing in is needed to ask for one. Every sentence is written
+  # here; the view shows it as given.
   class BookingPage
-    Day = Data.define(:label, :slots)
-    # value: what the form sends (ISO 8601: the start, or "start/end" for a time under an hour). length:
-    # "45 min" for a time the coach's travel time makes shorter than an hour, else nil. busy: the hour clashes with the signed-in student's own
+    # A length to pick: "1 h 30 min", the page's address for it, and whether it is the one shown.
+    Length = Data.define(:label, :path, :current)
+    # id: the day's element id. name and number: "Wed" and "16" for the row of days. parts: the
+    # Parts with a start. free: whether any start can be picked.
+    Day = Data.define(:id, :label, :name, :number, :parts, :free)
+    Part = Data.define(:name, :starts)
+    # value: what the form sends (ISO 8601). span: "Wed 16 Dec, 7:30 to 8:30 pm", listed once it is
+    # picked. taken_line: what tapping a taken start says. from and to: seconds since 1970, for the
+    # page to keep picked lessons from overlapping. busy: it clashes with the signed-in student's own
     # Google Calendar; it can still be picked (Joshua, 10 Dec 2026).
-    Slot = Data.define(:label, :value, :length, :busy) do
-      def initialize(label:, value:, length: nil, busy: false) = super
-    end
+    Start = Data.define(:label, :value, :free, :span, :taken_line, :from, :to, :busy)
     BUSY_WORDS = "Busy for you".freeze
+    # By the hour a lesson starts, as in "Lost to weather, by time of day".
+    PARTS = [ [ "Morning", 0...12 ], [ "Afternoon", 12...17 ], [ "Evening", 17...24 ] ].freeze
 
-    attr_reader :coach
+    attr_reader :coach, :length
 
-    def initialize(coach_profile, user, now:)
+    # length: the minutes asked for in the address; the page opens on 1 h, and on 1 h for anything
+    # that isn't one of the lengths.
+    def initialize(coach_profile, user, now:, length: nil)
       @coach = coach_profile
       @user = user
       @now = now
+      @length = Requests::Book::LENGTHS.find { _1.to_s == length.to_s } || Requests::Book::DEFAULT_LENGTH
     end
 
     def coach_name = @coach.user.name
@@ -107,35 +118,57 @@ module Student
     def class_sports = @class_sports ||= Requests::Book.coach_sports(@coach).select { Requests::Book.class_sizes(_1).any? }
     private :class_sports
 
-    def pick_line = "Pick one or more times. Times next to each other make one longer lesson."
+    def length_label = "Length"
 
-    # The days with a free time, earliest first.
+    # The four lengths, each a link to the page with that length (a new length starts afresh, so the
+    # starts picked are cleared).
+    def lengths
+      Requests::Book::LENGTHS.map { Length.new(label: Copy.duration(_1), path: "#{path}?length=#{_1}", current: _1 == @length) }
+    end
+
+    # What one lesson of the length costs: "1 h 30 min, S$120"; with several sports, "Tennis: 1 h 30 min, S$120" for each.
+    def length_price_lines
+      Requests::Book.coach_sports(@coach).map do |coach_sport|
+        line = "#{Copy.duration(@length)}, #{Copy.money(Requests::Book.price_cents(coach_sport, @length))}"
+        choose_sport? ? "#{coach_sport.sport.name}: #{line}" : line
+      end
+    end
+
+    def picked_label = "Picked"
+
+    # Every day of the next 4 weeks, earliest first, with its starts for the length.
     def days
       @days ||= begin
         today = @now.in_time_zone.to_date
         last = Requests::Book.last_date(@now)
         diary = Coach::FreeSlots::Diary.new(@coach, from: today, to: last)
-        (today..last).filter_map do |date|
-          hours = Requests::Book.open_hours(@coach, date, now: @now, diary: diary)
-          Day.new(label: Copy.day(date), slots: hours.map { |from, to| slot(from, to) }) if hours.any?
-        end
+        (today..last).map { |date| day(date, Requests::Book.starts(@coach, date, length: @length, now: @now, diary: diary)) }
       end
     end
 
-    def slot(from, to)
-      minutes = ((to - from) / 60).round
-      short = minutes < 60
-      Slot.new(label: Copy.time(from), value: short ? "#{from.iso8601}/#{to.iso8601}" : from.iso8601,
-               length: ("#{minutes} min" if short), busy: busy_for_me?(from, to))
-    end
-    private :slot
+    # Whether any start in the 4 weeks can be picked.
+    def any_free? = days.any?(&:free)
 
-    # Said when a time under an hour is shown.
-    def short_line
-      return unless days.any? { |day| day.slots.any?(&:length) }
+    # The first day with a start that can be picked, which the page opens on.
+    def first_free_day = days.find(&:free)
 
-      "Times marked in minutes are shorter, because #{coach_first_name} travels between lessons. You pay only for the minutes."
+    def day(date, starts)
+      parts = PARTS.filter_map do |name, hours|
+        here = starts.select { |starts_at, _, _| hours.cover?(starts_at.hour) }
+        Part.new(name: name, starts: here.map { start(*_1) }) if here.any?
+      end
+      Day.new(id: "day-#{date.iso8601}", label: Copy.day(date), name: date.strftime("%a"), number: date.day.to_s,
+              parts: parts, free: starts.any?(&:last))
     end
+    private :day
+
+    def start(starts_at, ends_at, free)
+      Start.new(label: Copy.time(starts_at), value: starts_at.iso8601, free: free,
+                span: "#{Copy.day(starts_at)}, #{Copy.times(starts_at, ends_at)}",
+                taken_line: ("#{coach_first_name} isn't free #{Copy.times(starts_at, ends_at)}." unless free),
+                from: starts_at.to_i, to: ends_at.to_i, busy: free && busy_for_me?(starts_at, ends_at))
+    end
+    private :start
 
     # Whether the student has connected Google Calendar: the page then says what "Busy for you" means.
     def my_calendar? = @user.present? && @user.calendar_connections.readable.exists?
@@ -149,9 +182,14 @@ module Student
     end
     private :busy_for_me?
 
+    # With no start free for the length; another length may still have one.
     def none_line
-      "#{coach_first_name} has no free times before #{Copy.day(Requests::Book.last_date(@now) + 1)}. Message #{coach_first_name} to find a time."
+      "#{coach_first_name} has no free #{Copy.duration(@length)} times before #{Copy.day(Requests::Book.last_date(@now) + 1)}. " \
+        "Pick another length, or message #{coach_first_name} to find a time."
     end
+
+    # The most starts one request can ask for; the page stops more being picked.
+    def max_times = Requests::Book::MAX_TIMES
 
     # [what the form sends, name]: who the lesson is for. "Me", each of the login's children, and a
     # child named on the form.

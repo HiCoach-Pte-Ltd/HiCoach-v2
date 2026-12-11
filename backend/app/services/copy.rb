@@ -158,7 +158,8 @@ module Copy
     "book_court" => "Choose who books the court, or leave it for later.",
     "book_who" => "Pick who the lesson is for.",
     "book_times" => "Pick at least one time, and no more than 12.",
-    "book_too_long" => "A lesson can be up to 3 hours. Pick no more than 3 times in a row.",
+    "book_length" => "Pick how long the lesson is: 30 min, 1 h, 1 h 30 min or 2 h.",
+    "book_overlap" => "Two of the times you picked overlap. Pick times that don't.",
     "book_class_size" => "Pick a class size this coach has for the sport.",
     "book_class_place" => "Pick the place for a group class, so your friends know where to go.",
     "book_asked_already" => "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.",
@@ -442,6 +443,13 @@ module Copy
   # "Sat 12 Dec, 11:00 am".
   def self.day_time(time)
     "#{day(time)}, #{time(time)}"
+  end
+
+  # "6:00 to 7:00 pm", or "11:30 am to 12:30 pm" across noon (times in Singapore time).
+  def self.times(from, to)
+    first = time(from)
+    first = first.delete_suffix(" #{to.in_time_zone.strftime('%P')}") if from.in_time_zone.strftime("%P") == to.in_time_zone.strftime("%P")
+    "#{first} to #{time(to)}"
   end
 
   # 1 (Monday) to 7 (Sunday) -> "Mondays" ... "Sundays".

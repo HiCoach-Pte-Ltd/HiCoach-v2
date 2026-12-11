@@ -1,0 +1,12 @@
+<%# "Length" first: each length opens the page afresh at the times, so the starts picked are cleared. %>
+<div class="web-field">
+  <p class="web-label" id="book-length"><%= page.length_label %></p>
+  <div class="web-lengths" role="group" aria-labelledby="book-length">
+    <% page.lengths.each do |length| %>
+      <a class="web-length" href="<%= length.path %>#book" <%= 'aria-current="true"'.html_safe if length.current %>><%= length.label %></a>
+    <% end %>
+  </div>
+  <% page.length_price_lines.each do |line| %>
+    <p class="web-book-price"><%= line %></p>
+  <% end %>
+</div>

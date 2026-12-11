@@ -38,49 +38,29 @@
     <p class="web-notice"><%= @page.own_line %></p>
   <% elsif state == :closed %>
     <p class="web-notice"><%= @page.closed_line %></p>
+  <% elsif state == :stopped %>
+    <p class="web-error" role="alert"><%= @page.stopped_line %></p>
+  <% elsif state == :owes %>
+    <p class="web-error" role="alert"><%= @page.owes_line %></p>
+    <a class="web-button" href="<%= @page.card_page %>">Your card</a>
+  <% elsif state == :card %>
+    <a class="web-button" href="<%= @page.card_page %>">Add a card to book</a>
+    <p class="web-hint web-center"><%= @page.card_line %></p>
   <% else %>
-    <div class="web-note">
-      <% @page.policy_lines.each do |line| %>
-        <p><%= line %></p>
-      <% end %>
-    </div>
+    <h2 class="web-subtitle web-book-heading" id="book"><%= state == :signed_out ? "Free times" : "Book a lesson" %></h2>
+    <%= render "length", page: @page %>
 
-    <% if @page.days.empty? %>
+    <% if !@page.any_free? %>
       <p class="web-intro"><%= @page.none_line %></p>
     <% elsif state == :signed_out %>
-      <h2 class="web-subtitle">Free times</h2>
-      <% if @page.short_line %>
-        <p class="web-hint"><%= @page.short_line %></p>
-      <% end %>
-      <% @page.days.each do |day| %>
-        <div class="web-day">
-          <p class="web-day-label"><%= day.label %></p>
-          <div class="web-slots">
-            <% day.slots.each do |slot| %>
-              <span class="web-slot web-slot-shown"><%= slot.label %><% if slot.length %> <span class="web-slot-length"><%= slot.length %></span><% end %></span>
-            <% end %>
-          </div>
-        </div>
-      <% end %>
+      <%= render "starts", page: @page, pick: false %>
       <%= render "web/shared/sign_in", heading: "Sign in to book", return_to: @page.path %>
-    <% elsif state == :stopped %>
-      <p class="web-error" role="alert"><%= @page.stopped_line %></p>
-    <% elsif state == :owes %>
-      <p class="web-error" role="alert"><%= @page.owes_line %></p>
-      <a class="web-button" href="<%= @page.card_page %>">Your card</a>
-    <% elsif state == :card %>
-      <a class="web-button" href="<%= @page.card_page %>">Add a card to book</a>
-      <p class="web-hint web-center"><%= @page.card_line %></p>
     <% else %>
-      <h2 class="web-subtitle">Book a lesson</h2>
-      <p class="web-intro"><%= @page.pick_line %></p>
-      <% if @page.short_line %>
-        <p class="web-hint"><%= @page.short_line %></p>
-      <% end %>
-      <% if @page.days.any? { |day| day.slots.any?(&:busy) } %>
+      <% if @page.days.any? { |day| day.parts.any? { |part| part.starts.any?(&:busy) } } %>
         <p class="web-hint"><%= @page.busy_line %></p>
       <% end %>
-      <%= form_with url: @page.book_path, method: :post, class: "web-form" do %>
+      <%= form_with url: @page.book_path, method: :post, class: "web-form", data: { book_form: true, max: @page.max_times } do %>
+        <input type="hidden" name="length" value="<%= @page.length %>">
         <% if @page.choose_sport? %>
           <fieldset class="web-day">
             <legend>Sport</legend>
@@ -89,21 +69,11 @@
             <% end %>
           </fieldset>
         <% end %>
-        <% @page.days.each do |day| %>
-          <fieldset class="web-day">
-            <legend><%= day.label %></legend>
-            <div class="web-slots">
-              <% day.slots.each do |slot| %>
-                <label class="web-slot<%= " web-slot-busy" if slot.busy %>">
-                  <input type="checkbox" name="times[]" value="<%= slot.value %>">
-                  <span><%= slot.label %></span>
-                  <% if slot.length %><span class="web-slot-length"><%= slot.length %></span><% end %>
-                  <% if slot.busy %><span class="web-slot-busy-note"><%= Student::BookingPage::BUSY_WORDS %></span><% end %>
-                </label>
-              <% end %>
-            </div>
-          </fieldset>
-        <% end %>
+        <%= render "starts", page: @page, pick: true %>
+        <div class="web-book-picked" data-book-picked hidden>
+          <p class="web-label"><%= @page.picked_label %></p>
+          <ul data-book-picked-list></ul>
+        </div>
         <fieldset class="web-day">
           <legend>How often?</legend>
           <label class="web-check"><input type="radio" name="repeat" value="" checked> <span>Just once</span></label>
@@ -183,6 +153,7 @@
           <span class="web-label"><%= @page.note_label %></span>
           <textarea name="note" rows="2" maxlength="<%= @page.note_max %>"></textarea>
         </label>
+        <%= render "policy", page: @page %>
         <button type="submit" class="web-button"><%= @page.button %></button>
         <p class="web-hint web-center"><%= @page.waiting_line %></p>
         <% if @page.hold_line %>
@@ -262,6 +233,12 @@
           })();
         </script>
       <% end %>
+    <% end %>
+    <% if state == :signed_out || !@page.any_free? %>
+      <%= render "policy", page: @page %>
+    <% end %>
+    <% if @page.any_free? %>
+      <%= render "starts_script" %>
     <% end %>
   <% end %>
 </section>

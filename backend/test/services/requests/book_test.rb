@@ -41,16 +41,57 @@ module Requests
       assert_equal "confirmed", lesson.reload.status
     end
 
-    test "times next to each other make one longer lesson; others are lessons of their own" do
+    # Joshua, 11 Dec 2026: this replaced "two slots next to each other make one 2-hour lesson".
+    test "each start picked is its own lesson of the length, even when one starts as another ends" do
       result = book(t("2026-12-16 08:00"), t("2026-12-13 09:00"), t("2026-12-16 07:00"))
-      assert_equal [ [ t("2026-12-13 09:00"), t("2026-12-13 10:00") ], [ t("2026-12-16 07:00"), t("2026-12-16 09:00") ] ],
+      assert_equal [ [ t("2026-12-13 09:00"), t("2026-12-13 10:00") ], [ t("2026-12-16 07:00"), t("2026-12-16 08:00") ],
+                     [ t("2026-12-16 08:00"), t("2026-12-16 09:00") ] ],
                    result.lessons.map { [ _1.starts_at, _1.ends_at ] }
-      assert_equal 2, Notification.where(kind: "booking_requested").count
-      assert_equal 16_000, result.lessons.last.price_cents
+      assert_equal 3, Notification.where(kind: "booking_requested").count
+      assert_equal [ 8000 ] * 3, result.lessons.map(&:price_cents)
+    end
+
+    # Wed 16 Dec: Daniel's hours are 7:00 to 10:00 am, all free.
+    test "the length picked: 30 min, 1 h, 1 h 30 min or 2 h, each priced at the hourly rate for its minutes" do
+      { "30" => 4000, 60 => 8000, "90" => 12_000, 120 => 16_000 }.each do |length, cents|
+        lesson = book(t("2026-12-16 07:30"), by: :marcus, length: length).lessons.sole
+        assert_equal [ t("2026-12-16 07:30"), length.to_i, cents ], [ lesson.starts_at, lesson.duration_minutes, lesson.price_cents ]
+        lesson.destroy!
+      end
+      assert_equal 60, book(t("2026-12-13 09:00"), length: "").lessons.sole.duration_minutes, "the page opens on 1 h"
+      [ 45, "180", "an hour" ].each do |length|
+        error = refusal(t("2026-12-16 07:00"), length: length)
+        assert_equal [ "book_length", "Pick how long the lesson is: 30 min, 1 h, 1 h 30 min or 2 h." ], [ error.code, error.message ]
+      end
+    end
+
+    test "the price is what Book.price_cents says the page shows: S$120 for 1 h 30 min at S$80 an hour" do
+      coach_sport = Book.coach_sports(coach).sole
+      assert_equal [ 4000, 8000, 12_000, 16_000 ], Book::LENGTHS.map { Book.price_cents(coach_sport, _1) }
+    end
+
+    test "a start is offered only when the whole lesson fits, on the hour or the half hour" do
+      # Wed 16 Dec, 7:00 to 10:00 am: 2 h fits from 8:00, not from 8:30.
+      assert_equal 120, book(t("2026-12-16 08:00"), length: 120).lessons.sole.duration_minutes
+      assert_equal "slot_not_offered", refusal(t("2026-12-16 08:30"), length: 120, by: :alex).code
+      # Sun 13 Dec: Alex has 10:00 am, so 1 h 30 min can't start at 9:00 though 1 h can.
+      assert_equal "slot_not_offered", refusal(t("2026-12-13 09:00"), length: 90).code
+      assert_equal "slot_not_offered", refusal(t("2026-12-16 07:15"), length: 30).code, "not on the half hour"
+    end
+
+    test "picked starts never overlap, and one request asks for up to 12 lessons" do
+      error = refusal(t("2026-12-16 07:00"), t("2026-12-16 07:30"), length: 60)
+      assert_equal [ "book_overlap", "Two of the times you picked overlap. Pick times that don't." ], [ error.code, error.message ]
+      assert_empty Lesson.where(payer: users(:marcus), status: "waiting_for_coach")
+      assert_equal 2, book(t("2026-12-16 07:00"), t("2026-12-16 07:00"), t("2026-12-16 08:00")).lessons.size, "the same start twice is one lesson"
+
+      mondays_and_wednesdays = [ 14, 16, 21, 23, 28, 30 ].flat_map { [ t("2026-12-#{_1} 17:00"), t("2026-12-#{_1} 18:00") ] }
+      assert_equal "book_times", refusal(*mondays_and_wednesdays, t("2026-12-17 17:00"), by: :alex).code
+      assert_equal 12, book(*mondays_and_wednesdays, by: :alex).lessons.size
     end
 
     test "repeat every week: a weekly request with no lesson yet, which the coach accepts once" do
-      result = book(t("2026-12-16 07:00"), t("2026-12-16 08:00"), repeat: "1", note: "Every week please")
+      result = book(t("2026-12-16 07:00"), length: 120, repeat: "1", note: "Every week please")
       assert_empty result.lessons
       series = result.series.sole
       assert_equal [ "waiting_for_coach", 3, 420, 120, Date.new(2026, 12, 16), 8000 ],
@@ -73,43 +114,43 @@ module Requests
       assert_equal 2, Notification.where(kind: "series_requested").count
     end
 
-    test "a time that is taken, in a holiday, off the hour or outside the weekly hours isn't offered" do
-      [ t("2026-12-13 08:00"), t("2026-12-24 17:00"), t("2026-12-13 09:30"), t("2026-12-18 09:00"), t("2026-12-12 08:00") ].each do |time|
+    test "a time that is taken, in a holiday, off the half hour or outside the weekly hours isn't offered" do
+      [ t("2026-12-13 08:00"), t("2026-12-24 17:00"), t("2026-12-13 09:15"), t("2026-12-18 09:00"), t("2026-12-12 08:00") ].each do |time|
         assert_equal "slot_not_offered", refusal(time).code, time.to_s
       end
-      # One taken hour refuses the whole request.
+      # One taken start refuses the whole request.
       assert_equal "slot_not_offered", refusal(t("2026-12-13 09:00"), t("2026-12-13 08:00")).code
       assert_empty Lesson.where(payer: users(:marcus), status: "waiting_for_coach")
     end
 
-    # Sun 13 Dec: Priya has 8:00 to 9:00 am and Alex 10:00 to 11:00 am.
-    test "the coach's travel time shortens the hours next to a lesson, priced for their minutes" do
-      coach.update!(travel_minutes: 15)
-      lesson = book([ t("2026-12-13 07:00"), t("2026-12-13 07:45") ]).lessons.sole
-      assert_equal [ t("2026-12-13 07:00"), t("2026-12-13 07:45"), 45, 6000 ],
-                   [ lesson.starts_at, lesson.ends_at, lesson.duration_minutes, lesson.price_cents ]
-      assert_equal 30, book([ t("2026-12-13 09:15"), t("2026-12-13 09:45") ]).lessons.sole.duration_minutes
-    end
-
-    test "a shortened time is refused when the page that offered it is out of date" do
-      coach.update!(travel_minutes: 15)
-      [ t("2026-12-13 07:00"), [ t("2026-12-13 09:15"), t("2026-12-13 10:00") ], [ t("2026-12-13 07:00"), t("2026-12-13 07:30") ] ].each do |time|
-        assert_equal "slot_not_offered", refusal(time).code, time.to_s
-      end
-      coach.update!(travel_minutes: 30)
-      assert_equal "slot_not_offered", refusal([ t("2026-12-13 09:30"), t("2026-12-13 09:30") ]).code
-    end
-
-    # Sat 19 Dec: Chloe has 11:00 am, Marcus 7:00 am.
-    test "a shortened time joins the hour it touches, and can repeat every week" do
+    # Sat 19 Dec, hours 7:00 am to 12:00 pm: Marcus has 7:00 to 8:00 am, Chloe 11:00 am; 15 minutes of travel.
+    # Joshua, 11 Dec 2026: "Yes, keep the length" (this replaced "8:15 am, 45 min" and its pro rata price).
+    test "beside a lesson the first start after the travel gap is offered, and the lesson keeps its length and full price" do
       coach.update!(travel_minutes: 15)
       create_confirmed(learner: :marcus, starts_at: t("2026-12-19 07:00"), ends_at: t("2026-12-19 08:00"))
-      times = [ t("2026-12-19 09:00"), [ t("2026-12-19 08:15"), t("2026-12-19 09:00") ] ]
-      lesson = book(*times).lessons.sole
-      assert_equal [ t("2026-12-19 08:15"), t("2026-12-19 10:00") ], [ lesson.starts_at, lesson.ends_at ]
+      lesson = book(t("2026-12-19 08:15"), by: :alex).lessons.sole
+      assert_equal [ t("2026-12-19 08:15"), t("2026-12-19 09:15"), 8000 ], [ lesson.starts_at, lesson.ends_at, lesson.price_cents ]
 
-      series = book(*times, by: :alex, repeat: "1").series.sole
-      assert_equal [ 495, 105 ], [ series.start_minute, series.duration_minutes ]
+      series = book(t("2026-12-19 08:15"), by: :priya, length: 90, repeat: "1").series.sole
+      assert_equal [ 495, 90 ], [ series.start_minute, series.duration_minutes ]
+    end
+
+    test "a start too close to a lesson for the travel time isn't offered" do
+      coach.update!(travel_minutes: 15)
+      # Sun 13 Dec: Priya 8:00 to 9:00 am and Alex 10:00 to 11:00 am.
+      [ t("2026-12-13 07:00"), t("2026-12-13 09:00") ].each { assert_equal "slot_not_offered", refusal(_1).code, _1.to_s }
+      assert_equal "slot_not_offered", refusal(t("2026-12-13 09:15"), length: 60).code
+      assert_equal 30, book(t("2026-12-13 09:15"), length: 30).lessons.sole.duration_minutes, "9:15 to 9:45, then 15 minutes to 10:00"
+    end
+
+    test "credit pays a lesson of any length by its minutes, and the card the rest" do
+      give_credit(users(:marcus), 60)
+      give_card(users(:marcus))
+      with_payments do |fake|
+        lesson = book(t("2026-12-16 07:00"), length: 90).lessons.sole
+        assert_equal [ 60, 4000 ], [ lesson.reload.reserved_credit_minutes, lesson.card_payments.sole.amount_cents ]
+        assert_equal [ 4000 ], fake.held.map(&:last)
+      end
     end
 
     test "the coach's minimum notice" do
@@ -124,12 +165,9 @@ module Requests
       assert_equal "slot_not_offered", refusal(t("2027-01-10 09:00")).code
     end
 
-    test "no more than 3 hours in a row, and no more than 12 times" do
-      error = refusal(*[ 17, 18, 19, 20 ].map { t("2026-12-17 #{_1}:00") })
-      assert_equal [ "book_too_long", "A lesson can be up to 3 hours. Pick no more than 3 times in a row." ], [ error.code, error.message ]
+    test "at least one start that can be read" do
       assert_equal "book_times", refusal.code
       assert_equal "book_times", refusal(t("2026-12-13 09:00"), nil).code
-      assert_equal "book_times", refusal(*Array.new(13) { t("2026-12-14 07:00") + _1.days }).code
     end
 
     test "a time already asked for can't be asked for again, one-off or weekly" do
@@ -227,13 +265,13 @@ module Requests
     test "while payments are on, a lesson within 6 days has its price held when it is asked for" do
       give_card(users(:marcus))
       with_payments do |fake|
-        result = book(t("2026-12-13 09:00"), t("2026-12-16 07:00"), t("2026-12-16 08:00"), t("2027-01-03 09:00"))
-        near, longer, far = result.lessons
+        result = book(t("2026-12-14 17:00"), t("2026-12-16 08:00"), t("2027-01-03 09:00"), length: 120)
+        near, also_near, far = result.lessons
         assert_nil result.approve
-        assert_equal [ [ "held", 8000 ], [ "held", 16_000 ] ],
-                     [ near, longer ].map { [ _1.card_payments.sole.status, _1.card_payments.sole.amount_cents ] }
+        assert_equal [ [ "held", 16_000 ], [ "held", 16_000 ] ],
+                     [ near, also_near ].map { [ _1.card_payments.sole.status, _1.card_payments.sole.amount_cents ] }
         assert_empty far.card_payments
-        assert_equal [ 8000, 16_000 ], fake.held.map(&:last).sort
+        assert_equal [ 16_000, 16_000 ], fake.held.map(&:last).sort
         assert_equal %w[waiting_for_coach] * 3, result.lessons.map(&:status)
         assert_equal 3, Notification.where(kind: "booking_requested").count
       end

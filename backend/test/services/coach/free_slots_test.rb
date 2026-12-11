@@ -123,31 +123,55 @@ module Coach
       assert_raises(ArgumentError) { FreeSlots.new(coach, date: Date.new(2026, 12, 20), length_minutes: 60, now: now, diary: diary).call }
     end
 
-    # What a student can book that day, as "8:15-9:00".
-    def hours_to_book(date, travel:)
-      FreeSlots.new(coach, date: date, length_minutes: 60, now: now, travel_minutes: travel).hours_to_book
-               .map { |from, to| [ from, to ].map { _1.in_time_zone.strftime("%-H:%M") }.join("-") }
+    # What a student sees that day for a lesson of that length (spec, "The length of a booked lesson, 11
+    # Dec 2026"): the starts as "14:15", the taken ones as "x14:00", and every lesson as long as picked.
+    def starts_to_book(date, length:, travel: 0)
+      list = FreeSlots.new(coach, date: date, length_minutes: length, now: now, travel_minutes: travel).starts_to_book
+      assert(list.all? { |from, to, _| to - from == length.minutes })
+      list.map { |from, _, free| "#{'x' unless free}#{from.strftime('%-H:%M')}" }
     end
 
-    # Sat 19 Dec: hours 7:00 am to 12:00 pm and 4:00 to 7:00 pm, Chloe's lesson at 11:00.
-    EVENING = %w[16:00-17:00 17:00-18:00 18:00-19:00].freeze
+    FRIDAY = Date.new(2026, 12, 18)
 
-    test "the travel gap shortens the hour after a lesson and the hour before the next (the spec's example)" do
-      saturday = Date.new(2026, 12, 19)
-      create_confirmed(learner: :marcus, starts_at: t("2026-12-19 07:00"), ends_at: t("2026-12-19 08:00"))
-      assert_equal %w[8:15-9:00 9:00-10:00 10:00-10:45] + EVENING, hours_to_book(saturday, travel: 15)
+    # Friday is Daniel's day off; these give him hours on Fri 18 Dec.
+    def friday_hours(from, to) = coach.weekly_availabilities.create!(weekday: 5, start_minute: from, end_minute: to)
 
-      create_confirmed(learner: :priya, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
-      assert_equal %w[8:15-8:45 10:15-10:45] + EVENING, hours_to_book(saturday, travel: 15)
-      assert_equal EVENING, hours_to_book(saturday, travel: 20), "20 minutes are left, under the shortest time"
-      assert_equal %w[8:00-9:00 10:00-11:00] + EVENING, hours_to_book(saturday, travel: 0)
+    test "starts on the hour and the half hour where the whole lesson fits: free 10:30 am to 12:00 pm (the spec's example)" do
+      friday_hours(630, 720)
+      assert_equal %w[10:30 11:00 11:30], starts_to_book(FRIDAY, length: 30)
+      assert_equal %w[10:30 11:00], starts_to_book(FRIDAY, length: 60)
+      assert_equal %w[10:30], starts_to_book(FRIDAY, length: 90)
+      assert_empty starts_to_book(FRIDAY, length: 120)
+    end
+
+    test "a taken start inside the hours is listed as taken; a start that has begun isn't listed" do
+      # Sun 13 Dec, hours 7:00 to 11:00 am: Priya 8:00 to 9:00, Alex 10:00 to 11:00.
+      assert_equal %w[7:00 x7:30 x8:00 x8:30 9:00 x9:30 x10:00], starts_to_book(Date.new(2026, 12, 13), length: 60)
+      assert_equal %w[9:00 9:30 10:00], starts_to_book(Date.new(2026, 12, 12), length: 30).first(3).map { _1.delete("x") }, "now is 8:45 am"
+    end
+
+    # Fri 18 Dec, hours 1:00 to 5:00 pm, a lesson from 1:00 to 2:00 pm, 15 minutes of travel.
+    test "after a lesson the first start after the travel gap is offered too, and the lesson keeps its length (the spec's 2:15 example)" do
+      friday_hours(780, 1020)
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-18 13:00"), ends_at: t("2026-12-18 14:00"))
+      assert_equal %w[x13:00 x13:30 x14:00 14:15 14:30 15:00 15:30 16:00], starts_to_book(FRIDAY, length: 60, travel: 15)
+      assert_equal %w[x13:00 x13:30 14:00 14:30 15:00 15:30 16:00], starts_to_book(FRIDAY, length: 60), "no travel time, no extra start"
+    end
+
+    test "a start whose lesson and the travel after it don't fit before the next lesson can't be picked (the spec's 2:15 to 2:45 example)" do
+      friday_hours(780, 1020)
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-18 13:00"), ends_at: t("2026-12-18 14:00"))
+      create_confirmed(learner: :priya, starts_at: t("2026-12-18 15:00"), ends_at: t("2026-12-18 16:00"))
+      assert_equal %w[x13:00 x13:30 x14:00 x14:30 x15:00 x15:30 x16:00], starts_to_book(FRIDAY, length: 60, travel: 15), "1 h can't be had from 2:15"
+      assert_equal %w[x13:00 x13:30 x14:00 14:15 x14:30 x15:00 x15:30 x16:00 16:15 16:30], starts_to_book(FRIDAY, length: 30, travel: 15)
     end
 
     test "a weekly lesson not made yet leaves the gap too; Google Calendar busy time doesn't" do
-      # Ravi's Mondays at 7:00 pm, made to 28 Dec.
-      assert_equal %w[7:00-8:00 8:00-9:00 9:00-10:00 17:00-18:00 18:00-18:45 20:15-21:00], hours_to_book(Date.new(2027, 1, 18), travel: 15)
+      # Ravi's Mondays at 7:00 pm, made to 28 Dec; Daniel's Monday evening is 5:00 to 9:00 pm.
+      assert_equal %w[17:00 17:30 18:00 x18:30 x19:00 x19:30 x20:00 20:15 20:30],
+                   starts_to_book(Date.new(2027, 1, 18), length: 30, travel: 15).drop(6)
       # Busy from 7:00 pm on Tue 15 Dec.
-      assert_equal %w[17:00-18:00 18:00-19:00], hours_to_book(Date.new(2026, 12, 15), travel: 15)
+      assert_equal %w[17:00 17:30 18:00 x18:30 x19:00 x19:30 x20:00], starts_to_book(Date.new(2026, 12, 15), length: 60, travel: 15)
     end
 
     test "a slot too close to a lesson is the travel gap's, except for the lesson being moved" do

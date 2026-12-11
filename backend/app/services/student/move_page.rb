@@ -134,7 +134,8 @@ module Student
       diary = Coach::FreeSlots::Diary.new(@coach, from: today, to: last)
       (today..last).filter_map do |date|
         slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: @lesson.duration_minutes, now: @now,
-                                             ignore_lesson: @lesson, diary: diary, travel_minutes: @coach.travel_minutes).call[:slots]
+                                             ignore_lesson: @lesson, diary: diary, travel_minutes: @coach.travel_minutes,
+                                             step_minutes: Coach::FreeSlots::STUDENT_STEP).call[:slots]
         day(date, slots.select { _1[:state] == "free" }.map { [ Time.iso8601(_1[:starts_at]), nil ] })
       end
     end
@@ -146,7 +147,7 @@ module Student
       last = [ Coach::RescheduleOptions.last_date(@now), usual_on + (Coach::RescheduleOptions::DAYS - 1) ].min
       picker_days = first.step(last, Coach::RescheduleOptions::DAYS).flat_map do |from|
         Coach::SeriesChangeOptions.new(@coach, @lesson, scope: @scope, until_on: @until_on, from: from, now: @now,
-                                        travel_minutes: @coach.travel_minutes).call[:days]
+                                        travel_minutes: @coach.travel_minutes, step_minutes: Coach::FreeSlots::STUDENT_STEP).call[:days]
       end
       picker_days.filter_map do |picker_day|
         date = Date.iso8601(picker_day[:date])

@@ -71,7 +71,7 @@ Smaller, found while building:
 | --- | --- | --- |
 | Take monthly payments out of group classes: paid per class only | Spec, Group classes, "Paying" | Not started. The code is still there, so a student can still choose it |
 | The group class waiting list offers "Join automatically" or "Tell me when there's a place" | Spec, Group classes, "The waiting list: two choices" | Not started. The single list is what runs |
-| A student books by length (30 min to 2 h), and can ask for a custom time | Spec, "The length of a booked lesson" and "A custom time" | Not started; comes with A6, hicoach.app and the app together |
+| A student books by length (30 min to 2 h), and can ask for a custom time | Spec, "The length of a booked lesson" and "A custom time" | Booking by length built 12 Dec on the server and hicoach.app's booking page (branch `feature/booking-by-length`, no pull request yet): starts on the hour and the half hour, a lesson beside another keeps its length after the travel time (the shortened "45 min" times and their lower price are gone), the simpler layout. Moving a lesson and another time for a skipped week start on the half hour too. Still to build: the custom time, the booking page's details step (three rows and one money line), and the app's booking screens |
 | A student declines a lesson the coach sends | Spec, "A lesson the coach sends" | Not started; comes with A7, server and hicoach.app first |
 | Packages that renew by themselves | On the branch `feature/package-auto-renew`, not in the spec on `main` yet | Being built, 12 Dec; no pull request yet |
 | A coach books a lesson as already confirmed, paid with the student's credit | On the same branch | Rules written; not built |
@@ -103,6 +103,10 @@ Smaller, found while building:
   and privacy policy, with the line that HiCoach keeps the interest; the cutover night.
 - **The app itself:** the last loaded Home and Schedule kept for when there is no signal; crash reports
   (Sentry) and Firebase Analytics; the "Update required" screen.
+
+### Decisions made for Joshua
+
+- Booking by length, 12 Dec 2026: where the spec is silent (what is crossed out, an "Afternoon" heading, the price line, the row of days, the extra start after travel only with travel time), Claude chose; each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "The length of a booked lesson" and "Simpler booking screens".
 
 ### Questions for Joshua
 

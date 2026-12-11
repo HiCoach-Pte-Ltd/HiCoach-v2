@@ -321,6 +321,53 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-slot-shown { min-height: 0; padding: 0; border: 0; background: none; font-weight: 500; cursor: default; }
 .web-slots:has(.web-slot-shown) { gap: var(--space-1) var(--space-4); }
 
+/* The booking page by length (spec, "Simpler booking screens", 11 Dec 2026): "Length" as four
+   buttons in one bar, the picked one Emerald 500 as the picked day is; then the days, a week to a
+   row; then each day's starts under Morning, Afternoon and Evening. */
+.web-book-heading { margin-top: var(--space-6); scroll-margin-top: var(--space-4); }
+.web-lengths {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1);
+  margin-top: var(--space-2); padding: var(--space-1); border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper);
+}
+.web-length {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-1);
+  border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; line-height: 18px; text-align: center; color: var(--ink); text-decoration: none;
+}
+.web-length:hover { background: var(--paper-2); }
+.web-length[aria-current="true"] { background: var(--emerald-500); color: var(--ink); }
+.web-book-price { margin: var(--space-2) 0 0; font: 600 16px/22px var(--font-display); }
+.web-book-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); margin-top: var(--space-4); }
+.web-book-days[hidden] { display: none; }
+.web-book-day {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; padding: var(--space-1) 0;
+  border: 1px solid var(--grey); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer;
+}
+.web-book-day-name { font-size: 12px; line-height: 16px; color: var(--grey); }
+.web-book-day-number { font: 600 16px/20px var(--font-display); }
+.web-book-day[aria-pressed="true"] { border-color: var(--emerald-500); background: var(--emerald-500); }
+.web-book-day[aria-pressed="true"] .web-book-day-name { color: var(--ink); }
+.web-book-day:disabled { border-color: var(--line); background: var(--paper-2); color: var(--grey); cursor: not-allowed; }
+.web-book-day:disabled .web-book-day-number { font-weight: 500; }
+.web-book-panel { margin-top: var(--space-4); }
+.web-book-panel[hidden] { display: none; }
+.web-book-part { margin: var(--space-3) 0 var(--space-2); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--grey); }
+.web-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-2); }
+.web-start {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-2); min-height: 44px; padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer;
+}
+.web-start input { accent-color: var(--emerald-700); margin: 0; }
+.web-start:has(input:checked) { border-color: var(--emerald-700); background: var(--emerald-50); font-weight: 600; }
+/* A start that would overlap one already picked, or one past the most a request takes. */
+.web-start:has(input:disabled) { border-color: var(--line); background: var(--paper-2); color: var(--grey); cursor: not-allowed; }
+.web-start-busy { border-style: dashed; }
+/* Taken inside the coach's hours: crossed out, and tapping it says when the coach isn't free. */
+.web-start-taken { border-color: var(--line); background: var(--paper-2); color: var(--grey); }
+.web-start-shown { border-color: var(--line); cursor: default; }
+.web-book-said { margin-top: var(--space-2); min-height: 16px; }
+.web-book-picked ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
+.web-book-picked[hidden] { display: none; }
+
 .web-field .web-hint { margin: 0; }
 
 /* "Your children": each child with their own small form. */
