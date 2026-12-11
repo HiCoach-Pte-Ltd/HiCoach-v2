@@ -7,7 +7,7 @@ h1, h2, p, dl, dd, ul { margin: 0; padding: 0; }
 button, a { cursor: pointer; }
 a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--emerald700); outline-offset: 2px; }
 
-.st-phone { display: flex; flex-direction: column; width: 390px; box-sizing: border-box; overflow: hidden; background: var(--paper2); color: var(--ink); font-family: var(--font-body); }
+.st-phone { position: relative; display: flex; flex-direction: column; width: 390px; box-sizing: border-box; overflow: hidden; background: var(--paper2); color: var(--ink); font-family: var(--font-body); }
 .st-phone *, .st-phone *::before { box-sizing: border-box; }
 .st-main { display: flex; flex-direction: column; flex: 1; gap: var(--space-24); padding: var(--space-20); min-height: 0; }
 .st-sec { display: flex; flex-direction: column; gap: var(--space-8); }
@@ -87,6 +87,9 @@ textarea.hc-field__input { min-height: 72px; }
 .hc-seg__item[aria-pressed="true"], .hc-seg__item[aria-selected="true"] { border-color: var(--grey); }
 /* four lengths, each as wide as its words need */
 .st-seg--fit .hc-seg__item { flex: 1 0 auto; padding-inline: var(--space-8); }
+/* the screen behind a question that slides up */
+.st-behind { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.st-behind > * { flex: none; }
 /* who the lesson is for: on one line, or the choices go below when there are more children */
 .st-who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); }
 .st-who .hc-seg { flex: 1 0 auto; max-width: 100%; }

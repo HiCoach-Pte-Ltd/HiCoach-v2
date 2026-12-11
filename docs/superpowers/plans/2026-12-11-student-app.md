@@ -127,3 +127,5 @@ goes back to Joshua, with the website's page as the way out.
   https://claude.ai/artifact/DjJfJcMLj1xogPEHFWybQg. Waiting for Joshua to agree them or change them.
 - 11 Dec 2026: Joshua chose booking by length first (30 min, 1 h, 1 h 30 min or 2 h), with half-hour starts. Booking, Home and Lessons
   redrawn to match; the app and website are unchanged.
+- 11 Dec 2026: from Joshua's comments on the canvas: "Who is it for?" on one line with an add-child
+  icon, and a sixteenth screen that asks about a weekly lesson when "Repeat every week" is off.

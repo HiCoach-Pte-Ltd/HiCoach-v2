@@ -97,6 +97,15 @@
       "title": "Booking · the details (full content height)",
       "is_interactive": true
     },
+    "Book-weekly.dc.html": {
+      "x": 940,
+      "y": 2828,
+      "w": 390,
+      "h": 844,
+      "page": "student",
+      "title": "Booking · asked when Repeat every week is off",
+      "is_interactive": true
+    },
     "Card-none.dc.html": {
       "x": 0,
       "y": 4296,
@@ -162,6 +171,7 @@
     "Lesson-request.dc.html",
     "Book-times.dc.html",
     "Book-details.dc.html",
+    "Book-weekly.dc.html",
     "Card-none.dc.html",
     "Card.dc.html",
     "Card-owed.dc.html",
@@ -227,7 +237,7 @@
       "text": "Someone who also coaches sees \"Go to your coach screens\" here, where Lisa sees \"Start coaching on HiCoach\"."
     },
     "starts": {
-      "x": 940,
+      "x": 1410,
       "y": 2828,
       "w": 320,
       "page": "student",
