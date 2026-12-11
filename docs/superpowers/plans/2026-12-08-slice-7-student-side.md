@@ -54,7 +54,8 @@ No design has a student screen. The pages are built in the style of the lesson l
 7. **Links that open the app**, and Android's install referrer. Needs the app's student screens.
 
 After the web pieces: the same journeys as student screens in the Flutter app, on a JSON API under
-`/api/v1/student` that calls the same services. Planned when piece 3 is merged.
+`/api/v1/student` that calls the same services. Their plan is
+`docs/superpowers/plans/2026-12-11-student-app.md` (11 Dec 2026).
 
 ## Piece 1 in detail
 
@@ -151,3 +152,4 @@ requests:
 - 11 Dec 2026: 6d part 1 merged (pull request 232). Joshua asked for files as evidence before part 2, and answered four questions (both sides and staff see them; photos and PDFs; more until HiCoach decides; kept 2 years). Built: `DisagreementFile`, `Disagreements::Files`, `ClearDisagreementFilesJob`, the picker on `/home/lessons/:id/disagree` and `/disagree/files`, `…/disagreement/files` on the coach's API, links in the admin panel, and the coach app's `AddFilesField` and `SentFileLink`. The test bucket needs the students' pages added once (docs/deploy/staging.md, step 5). Pull request 234.
 - 11 Dec 2026: 6d part 2 built. Joshua answered three questions: the coach bears the card fee on a refund ("Daniel pays"), staff can give back all or part, and credit the coach had given back is taken back. Built: `Disagreements::GiveBack` and `ChargeAfterAll`, `Decide` with a choice, `CardRefund`, `Payments::SendRefund` and `CardRefundsJob`, and the decisions and failed refunds on the admin panel's Disagreements page. Pull request 236.
 - 11 Dec 2026: 6e built. Joshua chose a page of its own over a list on the home, taught and cancelled lessons, and how each was paid. Built: `Student::History` and `Student::PaymentLine`, `GET /home/history`, and a Payment row on a past lesson's page. Pull request 238. That ends piece 6. Next: the student screens in the phone app, which piece 7 (links that open the app) needs.
+- 11 Dec 2026: 6e merged (pull request 238). The student screens in the phone app have their own plan and progress log: `docs/superpowers/plans/2026-12-11-student-app.md`.

@@ -1,0 +1,121 @@
+# Slice 7: the student screens in the phone app
+
+Plan of 11 Dec 2026. Joshua answered its four questions the same day. The answers are in the spec,
+`docs/requirements.md`, under "Student screens in the phone app, 11 Dec 2026". The rules for what
+each screen does were settled for the website and are in the spec under "Student side, 8 Dec 2026".
+This plan changes none of them.
+
+**Goal:** a student or parent can do in the phone app everything they can do on hicoach.app today.
+
+**How:** a JSON API under `/api/v1/student` calls the same services as the website's pages
+(`backend/app/services/student`, `requests`, `reschedules`, `lessons`, `payments`, `chat`). The
+Flutter app shows the sentences it is given. The rules and the wording stay in one place.
+
+## What exists today
+
+- The app has coach screens only. A login that isn't a coach is made one at once
+  (`mobile/lib/features/auth/holding_screen.dart`, `Identity::BecomeCoach`). If Lisa signed in
+  today, she would get a coach profile. Piece A2 fixes this, and it must be merged before any
+  student is asked to install the app.
+- `GET /api/v1/me` gives a login's `roles`. They don't settle who someone is: someone whose only
+  booking was asked for on a coach's booking page has no role yet.
+- The website has every student page, and the services behind them write the sentences. Some
+  sentences are in the views instead ("Your card" and the booking page, for example). The piece that
+  needs one moves it into its service first, so the page and the app can't disagree.
+- `Student::Home` gives each item the address of a web page. The app needs the kind of thing and its
+  id as well, so that it can open its own screen.
+- The app's chat, live connection, month and day pickers, lesson card, file picker and Google
+  Calendar screens were built for coaches and can be used again.
+
+## Pieces
+
+Each is at least one pull request. A piece with server work and screens is two: the server first,
+then the screens on a new branch from `main`. The order is Recommended, for Joshua to change.
+
+1. **A1, the drawings.** Home, Lessons, a lesson's page, choosing a time to book, "Your card",
+   Messages, Account, and the question a new person is asked. Phone size, in the coach app's style,
+   on a canvas of their own beside area 1 (`design/`). The same sample week: Lisa Moh, her daughter
+   Chloe, and Daniel Reyes. **No app code is written until Joshua has agreed the drawings.**
+2. **A2, signing in and the two sides.** The server says which sides a login has
+   (`Identity::Sides`: a coach profile; a lesson, request, link, class place, credit, child or chat
+   as a student or parent). A login with neither is asked once. The four student tabs, the
+   changeover in Account and in the coach's settings, and the last side used, kept on the phone.
+   `BecomeCoach` runs only when someone picks "I'm a coach" or sets up coaching themselves.
+3. **A3, looking.** Home, the Lessons tab (Coming up and History), and a lesson's page with nothing
+   to press yet except opening the map.
+4. **A4, changing a lesson.** Cancel with its cost said first, move, answer the coach's request, take
+   a request back, and the weekly lesson's choices.
+5. **A5, the card.** First a trial on a real iPhone and a real Android phone with Airwallex's test
+   keys (see "The card trial"). Then "Your card", paying what is owed, and approving a payment with
+   the bank.
+6. **A6, booking.** The coach's free times, two in a row as one lesson, for me or a child, every
+   week, the place, the price, and the weekly request's page. It comes after the card, because
+   booking needs a saved card while payments are on.
+7. **A7, what the coach sends.** Confirming a lesson link, buying a package, and joining or leaving a
+   group class.
+8. **A8, messages.** The student's side of the chat, with the coach app's chat screen: the lesson
+   card and booking card, "Seen", report and block.
+9. **A9, Account.** Children and "Add another parent", holidays, another time for a skipped week,
+   Google Calendar, and the WhatsApp number.
+10. **A10, when something goes wrong.** Weather, "My coach didn't show up", and Disagree with its
+    photos and PDFs.
+
+Then piece 7 of slice 7, links that open the app.
+
+## The card trial
+
+Joshua chose card screens in the app over opening the website's page (11 Dec 2026). Read that day:
+Airwallex's own Flutter package, `airwallex_payment_flutter`, version 0.4.0 of 26 Aug 2026.
+
+- Its guide shows saving a card that the business charges later (`RecurringWithIntentSession`,
+  `NextTriggeredBy.Merchant`), which is what "Your card" does on the website.
+- It has a card screen of its own (`presentCardPaymentFlow`). The app uses that one and never draws
+  its own boxes for a card number. Airwallex says an app that takes the number itself must be
+  certified for card security (PCI DSS). HiCoach's server and code still never see a card number.
+- It works on iPhone and Android only, not in a browser.
+- The guide doesn't mention the bank's approval step (3-D Secure).
+
+The trial has to show four things before the screens are built. If one fails, the plan stops and
+goes back to Joshua, with the website's page as the way out.
+
+1. A card is saved with nothing taken, and HiCoach can charge it later without the student there.
+2. When the bank asks for approval, it opens and comes back to the app.
+3. `Payments::SaveCard` still turns away a card that wasn't issued in Singapore.
+4. Closing the card screen halfway leaves nothing saved and nothing taken.
+
+## Rules for every piece
+
+- A new endpoint needs a signed-in login and uses `Family` to decide whose lessons it may show or
+  change. Anything else answers `404 not_found`, as the website does. Each piece tests that a
+  stranger and the coach get that answer, and that Tom can act on Chloe's lesson that Lisa booked.
+- The app works out no money, credit, deadline or sentence. It formats nothing the API already wrote.
+- Anything that takes money, books or cancels can be sent twice by a phone with a bad connection.
+  Each of those endpoints is tested with the same request twice.
+- The limits on requests a minute are the website's.
+- Screens follow `docs/brand.md` and the anti-slop rules, and the drawings Joshua agreed.
+- `docs/api/README.md` gets each new endpoint in the same pull request.
+
+## Trying it before cutover
+
+- The app's browser version shows the student side on the test site, so Joshua can try each piece at
+  coach.hicoach.app as it is merged. "Your card" can't be tried there. It says to use hicoach.app.
+- A5 needs the app installed on a phone, so it needs the Codemagic test build (roadmap, "Next, in
+  order", 2).
+- Nothing reaches the live app's students until cutover. They get the student screens all at once.
+
+## Not in this plan
+
+- Find a coach (slice 11). Where it sits in the app is settled with that slice.
+- Push notifications, the alarm and the reminder schedule (slice 8).
+- Apple Pay and Google Pay (slice 4, piece E). The Airwallex package has both, so A5 is built so
+  they can be added.
+
+## Waiting on Joshua
+
+- Agreeing the drawings (A1).
+- The Codemagic test build and Airwallex's test keys, before A5.
+
+## Progress
+
+- 11 Dec 2026: questions answered; this plan, the spec section and the roadmap written. Next: A1, the
+  drawings.
