@@ -12,6 +12,12 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
   def today = lessons(:chloe_today)
   def dec_19 = lessons(:chloe_dec_19)
 
+  # Most of the sample students have no password.
+  def auth(name)
+    users(name).update!(password: "correct-horse") if users(name).encrypted_password.blank?
+    super
+  end
+
   def ask(path, user = :lisa)
     get "/api/v1/student/#{path}", headers: auth(user)
     assert_response :ok
