@@ -1635,6 +1635,7 @@ Details (Recommended: Claude's choices, for Joshua to change):
 - Once a start is picked, the starts that would overlap it can't be picked too. Two lessons in one request never overlap.
 - One request can still ask for up to 12 lessons.
 - A student who moves a lesson, or picks another time for a skipped week, gets starts on the hour and the half hour too.
+- A time that isn't listed (Joshua asked, 11 Dec 2026: "what if they want to ask for a custom time?"): under the start times, "Need a different time?" with "Message Daniel", which opens the chat. The coach can then send a lesson link for any hour or half hour, outside their weekly hours too, and the student confirms it. The other way, a form that sends the coach a request for a time the page doesn't list, isn't drawn; Joshua can ask for it.
 
 Open: how this fits with the coach's travel time. Today a 1-hour time beside a lesson is shortened ("2:15 pm, 45 min") and costs less, down to 30 minutes (see "Smart scheduling with travel time"). Once the student has picked a length, a shorter lesson isn't what they asked for. Recommended: lessons keep the length picked, and the first start after the travel gap is offered as well (2:15 pm after a lesson that ends at 2:00 pm, with 15 minutes of travel), so the coach loses no more than the gap itself. A space of 30 minutes or more can still be booked, as a 30 min lesson.
 

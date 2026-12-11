@@ -74,6 +74,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .hc-daystrip__day[aria-pressed="true"] { background: var(--emerald500); border-color: var(--emerald500); color: var(--ink); }
 .hc-daystrip__day[aria-pressed="true"] .hc-daystrip__name { color: var(--ink); }
 .st-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-8); }
+/* a time that isn't listed: ask the coach */
+.st-other { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); margin: -12px 0; }
+.st-other__link { display: inline-flex; align-items: center; gap: var(--space-8); min-height: 44px; color: var(--emerald700); font-weight: 600; }
+.st-other__link .hc-icon { width: 18px; height: 18px; }
 .st-foot { display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-16) var(--space-20) var(--space-32); background: var(--paper); border-top: 1px solid var(--line); }
 .st-foot__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); }
 
