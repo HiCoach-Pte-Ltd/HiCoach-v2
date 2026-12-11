@@ -28,9 +28,10 @@ enum StatusChipKind {
   cancelledLate('Cancelled late', Symbols.schedule_rounded),
   completed('Completed', Symbols.done_all_rounded),
 
-  /// Weather stopped play: the lesson is over but is charged only at its end
-  /// time, when it becomes Completed. Looks like Completed, because play is
-  /// over; the cloud matches the "Weather stop" button.
+  /// Weather stopped play: shown from the stop on, also once the lesson is
+  /// charged and completed, so its history says what happened. Looks like
+  /// Completed, because play is over; the cloud matches the "Weather stop"
+  /// button.
   stoppedByWeather('Stopped by weather', Symbols.cloud_rounded),
 
   /// Not in the design system yet; looks like Cancelled.
@@ -54,7 +55,7 @@ enum StatusChipKind {
       case LessonStatus.confirmed:
         return lesson.weatherStopped ? stoppedByWeather : confirmed;
       case LessonStatus.completed:
-        return completed;
+        return lesson.weatherStopped ? stoppedByWeather : completed;
       case LessonStatus.cancelled:
         return lesson.lateCancellation ? cancelledLate : cancelled;
       case LessonStatus.declined:

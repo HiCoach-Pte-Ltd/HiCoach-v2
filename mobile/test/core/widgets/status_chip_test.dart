@@ -48,15 +48,13 @@ void main() {
     expect(label(j('confirmed', resched: true)), 'Reschedule requested');
   });
 
-  test(
-    'a lesson weather stopped says so until it is charged and completed',
-    () {
-      String label(Map<String, dynamic> m) =>
-          StatusChipKind.forLesson(LessonCard.fromJson(m)).label;
-      expect(label(j('confirmed', stopped: true)), 'Stopped by weather');
-      expect(label(j('completed', stopped: true)), 'Completed');
-    },
-  );
+  test('a lesson weather stopped says so, also once it is completed', () {
+    String label(Map<String, dynamic> m) =>
+        StatusChipKind.forLesson(LessonCard.fromJson(m)).label;
+    expect(label(j('confirmed', stopped: true)), 'Stopped by weather');
+    expect(label(j('completed', stopped: true)), 'Stopped by weather');
+    expect(label(j('completed')), 'Completed');
+  });
 
   test('a reschedule the student asked for is the one to answer', () {
     StatusChipKind kind(String? by) => StatusChipKind.forLesson(

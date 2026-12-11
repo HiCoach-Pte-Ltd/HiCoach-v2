@@ -55,8 +55,8 @@ module Coach
         private_note_from: private_note_from,
         status: status,
         late_cancellation: late_cancellation,
-        # Weather stopped play (the coach's report, or a student's the coach accepted). The lesson stays
-        # confirmed until it is charged at its end time; the app says "Stopped by weather" meanwhile.
+        # Weather stopped play (the coach's report, or a student's the coach accepted). The status is
+        # unchanged (confirmed, then completed once charged); the app says "Stopped by weather" for both.
         weather_stopped: weather_stopped,
         # The chance of rain and the rain check (Rain::Cards), or nil: no picked place, more than 24
         # hours ahead, or nothing known.

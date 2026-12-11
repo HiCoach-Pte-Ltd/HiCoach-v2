@@ -270,8 +270,8 @@ class LessonCard {
   final LessonStatus status;
   final bool lateCancellation;
 
-  /// Weather stopped play. The lesson stays confirmed until it is charged at
-  /// its end time; the chip says "Stopped by weather" meanwhile.
+  /// Weather stopped play. The chip says "Stopped by weather" in place of
+  /// "Confirmed", and of "Completed" once the lesson is charged.
   final bool weatherStopped;
   final LessonSeries? series;
   final LessonReschedule? reschedule;
