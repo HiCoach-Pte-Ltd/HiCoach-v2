@@ -45,5 +45,13 @@
       "label": "From you",
       "text": "Chloe has school team trials in January."
     }
-  ]
+  ],
+  "buttons": {
+    "move": "Move lesson",
+    "cancel": "Cancel lesson",
+    "take_back": null,
+    "no_moves_line": null
+  },
+  "coach_request": null,
+  "own_request": null
 }

@@ -26,12 +26,17 @@ module Reschedules
 
     # Whether the payer can ask to move this lesson now.
     def self.open?(lesson, now:)
-      return false unless taken_by?(lesson.coach_profile)
-
-      Coach::RescheduleOptions.refuse_unless_reschedulable!(lesson, now)
+      check_open!(lesson, now: now)
       true
     rescue ::Requests::Refused
       false
+    end
+
+    # Refuses (no_reschedules, not_reschedulable, reschedule_waiting) unless the payer can ask now.
+    def self.check_open!(lesson, now:)
+      raise ::Requests::Refused.new("no_reschedules", Copy.no_reschedules(lesson.coach_profile)) unless taken_by?(lesson.coach_profile)
+
+      Coach::RescheduleOptions.refuse_unless_reschedulable!(lesson, now)
     end
 
     # The earliest start a student can ask for: the coach's minimum notice from now.

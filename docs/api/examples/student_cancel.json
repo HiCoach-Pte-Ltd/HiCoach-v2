@@ -1,0 +1,15 @@
+{
+  "scope": "this_lesson",
+  "keep_label": "Keep the lesson",
+  "scope_question": null,
+  "scope_choices": [],
+  "question": "Cancel Sat 19 Dec, 11:00 am?",
+  "intro_lines": [
+    "Nothing is charged.",
+    "Free to cancel until Fri 18 Dec, 11:00 am."
+  ],
+  "lines": [],
+  "note_label": "Tell Daniel why (optional)",
+  "note_max": 300,
+  "button": "Cancel lesson"
+}

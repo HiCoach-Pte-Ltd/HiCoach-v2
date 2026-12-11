@@ -4,6 +4,12 @@ module Student
   # the lesson link page shows once confirmed. Every sentence is written here; the view shows it as
   # given.
   class LessonPage
+    MOVE_LABEL = "Move lesson".freeze
+    CANCEL_LABEL = "Cancel lesson".freeze
+    TAKE_BACK_LABEL = "Take back request".freeze
+    # What the home says once a booking or weekly request is taken back.
+    TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
+
     attr_reader :lesson
 
     # The lesson, if this login pays for it or is a parent of the child it is for; else nil.

@@ -20,18 +20,18 @@
     <%= form_with url: @move.move_path, method: :get, class: "web-form" do %>
       <%= hidden_field_tag :scope, "until", id: nil %>
       <label class="web-field">
-        <span class="web-label">Last lesson to move</span>
+        <span class="web-label"><%= @move.until_label %></span>
         <select name="until_on">
           <% @move.until_choices.each do |value, label| %>
             <option value="<%= value %>"><%= label %></option>
           <% end %>
         </select>
       </label>
-      <button type="submit" class="web-button">Continue</button>
+      <button type="submit" class="web-button"><%= @move.continue_label %></button>
     <% end %>
   <% elsif @move.days.empty? %>
     <p class="web-intro"><%= @move.none_line %></p>
-    <a class="web-button" href="<%= @move.chat_path %>">Message <%= @move.coach_first_name %></a>
+    <a class="web-button" href="<%= @move.chat_path %>"><%= @move.message_label %></a>
   <% else %>
     <% @move.intro_lines.each do |line| %>
       <p class="web-intro"><%= line %></p>
@@ -64,5 +64,5 @@
       <button type="submit" class="web-button"><%= @move.button %></button>
     <% end %>
   <% end %>
-  <a class="web-keep" href="<%= @move.lesson_path %>">Keep the lesson as it is</a>
+  <a class="web-keep" href="<%= @move.lesson_path %>"><%= @move.keep_label %></a>
 </section>

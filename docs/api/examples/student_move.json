@@ -1,0 +1,53 @@
+{
+  "scope": "this_lesson",
+  "until_on": null,
+  "title": "Move Sat 19 Dec, 11:00 am",
+  "keep_label": "Keep the lesson as it is",
+  "scope_choices": [],
+  "until_hint": null,
+  "until_label": null,
+  "until_choices": [],
+  "continue_label": null,
+  "intro_lines": [
+    "Pick one or more times that suit you. Daniel accepts one of them, or declines.",
+    "Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am. Moving a lesson is free."
+  ],
+  "one_time": false,
+  "days": [
+    {
+      "label": "Sun 13 Dec",
+      "slots": [
+        {
+          "label": "7:00 am",
+          "value": "2026-12-13T07:00:00+08:00",
+          "note": null
+        },
+        {
+          "label": "9:00 am",
+          "value": "2026-12-13T09:00:00+08:00",
+          "note": null
+        }
+      ]
+    },
+    {
+      "label": "Wed 16 Dec",
+      "slots": [
+        {
+          "label": "7:00 am",
+          "value": "2026-12-16T07:00:00+08:00",
+          "note": null
+        },
+        {
+          "label": "8:00 am",
+          "value": "2026-12-16T08:00:00+08:00",
+          "note": null
+        }
+      ]
+    }
+  ],
+  "none_line": null,
+  "message_label": null,
+  "note_label": "Note for Daniel (optional)",
+  "note_max": 300,
+  "button": "Ask Daniel"
+}

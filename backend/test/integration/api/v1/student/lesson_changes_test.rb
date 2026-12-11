@@ -1,0 +1,267 @@
+require "test_helper"
+
+# Changing a lesson in the app (piece A4): cancelling, moving, answering Daniel's request to move, and taking a
+# request back, with hicoach.app's words. Sat 12 Dec 2026, 8:45 am. Lisa pays for her daughter Chloe's Saturday
+# lessons with Daniel: today at 11:00 am, Sat 19 Dec and Sat 2 Jan, each with 1 h of credit.
+class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
+  include ExampleMatching
+
+  setup { travel_to t("2026-12-12 08:45") }
+
+  def daniel = coach_profiles(:daniel)
+  def today = lessons(:chloe_today)
+  def dec_19 = lessons(:chloe_dec_19)
+
+  def auth(name)
+    users(name).update!(password: "correct-horse") if users(name).encrypted_password.blank?
+    super
+  end
+
+  def lesson_path(lesson, path = nil) = [ "/api/v1/student/lessons/#{lesson.id}", path ].compact.join("/")
+
+  def ask(lesson, path = nil, params: {}, user: :lisa)
+    get lesson_path(lesson, path), params: params, headers: auth(user)
+    response.parsed_body
+  end
+
+  def send_it(lesson, path, params: {}, user: :lisa)
+    post lesson_path(lesson, path), params: params, headers: auth(user), as: :json
+    response.parsed_body
+  end
+
+  def assert_refused(status, code)
+    assert_response status
+    assert_equal code, response.parsed_body.dig("error", "code")
+    assert response.parsed_body.dig("error", "message").present?
+  end
+
+  def daniel_proposes(*times, lesson: today)
+    Reschedules::Propose.new(daniel, lesson, times: times, scope: "this_lesson", until_on: nil, now: Time.current).call
+  end
+
+  # Lisa's own lesson, which Daniel hasn't answered.
+  def lisa_asks
+    lisa = Learner.find_by(user: users(:lisa)) || Learner.create!(name: "Lisa Moh", user: users(:lisa))
+    Lesson.create!(coach_profile: daniel, sport: sports(:tennis), learner: lisa, payer: users(:lisa), status: "waiting_for_coach",
+                   created_via: "student_booking", rate_cents: 8000, cancellation_window_hours: 24,
+                   starts_at: t("2026-12-16 19:30"), ends_at: t("2026-12-16 20:30"))
+  end
+
+  def tom_headers
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
+    ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: Time.current), tom, now: Time.current)
+    post "/api/v1/sessions", params: { email: tom.email, password: "correct-horse" }, as: :json
+    bearer(response.parsed_body.fetch("token"))
+  end
+
+  test "a lesson's screen says which changes are open now, with the website's words" do
+    assert_equal({ "move" => "Move lesson", "cancel" => "Cancel lesson", "take_back" => nil, "no_moves_line" => nil }, ask(dec_19)["buttons"])
+
+    asked = lisa_asks
+    assert_equal({ "move" => nil, "cancel" => nil, "take_back" => "Take back request", "no_moves_line" => nil }, ask(asked)["buttons"])
+
+    daniel.update!(reschedule_times_limit: 0)
+    buttons = ask(dec_19)["buttons"]
+    assert_nil buttons["move"]
+    assert_equal Copy.no_reschedules(daniel), buttons["no_moves_line"]
+  end
+
+  test "Daniel's request to move shows with its new time, and Lisa accepts it once" do
+    request = daniel_proposes(t("2026-12-13 09:00"))
+    card = ask(today)["coach_request"]
+    assert_equal [ request.id, "Daniel asks to move this lesson", "Decline" ], card.values_at("id", "title", "decline_label")
+    assert_includes card["lines"], "New time: Sun 13 Dec, 9:00 am."
+    assert_equal [ { "starts_at" => "2026-12-13T09:00:00+08:00", "free" => true, "label" => "Accept" } ], card["choices"]
+
+    body = send_it(today, "requests/#{request.id}/accept", params: { starts_at: "2026-12-13T09:00:00+08:00" })
+    assert_response :ok
+    assert_equal "The lesson is now Sun 13 Dec, 9:00 am. Daniel has been told.", body["notice"]
+    assert_equal "Sun 13 Dec, 9:00 am", body.dig("lesson", "when")
+    assert_nil body.dig("lesson", "coach_request")
+    assert_equal t("2026-12-13 09:00"), today.reload.starts_at
+
+    send_it(today, "requests/#{request.id}/accept", params: { starts_at: "2026-12-13T09:00:00+08:00" })
+    assert_refused :conflict, "not_waiting"
+    assert_equal t("2026-12-13 09:00"), today.reload.starts_at
+  end
+
+  test "declining Daniel's request keeps the lesson; a second answer is refused" do
+    request = daniel_proposes(t("2026-12-13 09:00"))
+    body = send_it(today, "requests/#{request.id}/decline")
+    assert_response :ok
+    assert_equal "The lesson stays at Sat 12 Dec, 11:00 am. Daniel has been told.", body["notice"]
+    assert_equal "declined", request.reload.status
+
+    send_it(today, "requests/#{request.id}/decline")
+    assert_refused :conflict, "not_waiting"
+  end
+
+  test "a request of several times needs one picked" do
+    request = daniel_proposes(t("2026-12-13 09:00"), t("2026-12-16 07:00"))
+    labels = ask(today)["coach_request"]["choices"].map { _1["label"] }
+    assert_equal [ "Accept Sun 13 Dec, 9:00 am", "Accept Wed 16 Dec, 7:00 am" ], labels
+    send_it(today, "requests/#{request.id}/accept")
+    assert_refused :unprocessable_entity, "pick_a_time"
+  end
+
+  test "the cancel sheet asks what to cancel for a weekly lesson, then says the cost first" do
+    sheet = ask(dec_19, "cancel")
+    assert_response :ok
+    assert_equal "Do you want to cancel just this lesson, or this and all future lessons?", sheet["scope_question"]
+    assert_equal [ [ "this_lesson", "Just this lesson" ], [ "all_later", "This and all future lessons" ] ],
+                 sheet["scope_choices"].map { _1.values_at("scope", "label") }
+    assert_nil sheet["button"]
+
+    sheet = ask(dec_19, "cancel", params: { scope: "this_lesson" })
+    assert_matches_example "student_cancel.json", sheet
+    assert_equal [ "Cancel Sat 19 Dec, 11:00 am?", [ "Nothing is charged.", "Free to cancel until Fri 18 Dec, 11:00 am." ],
+                   "Tell Daniel why (optional)", "Cancel lesson", "Keep the lesson" ],
+                 sheet.values_at("question", "intro_lines", "note_label", "button", "keep_label")
+
+    late = ask(today, "cancel", params: { scope: "this_lesson" })
+    assert_equal "It's less than 24 hours before the lesson, so your 1 h of credit for the lesson is used and doesn't come back.",
+                 late["intro_lines"].first
+
+    all = ask(dec_19, "cancel", params: { scope: "all_later" })
+    assert_equal "Cancel every lesson from Sat 19 Dec?", all["question"]
+    assert_equal [ "Sat 19 Dec, 11:00 am", "Nothing is charged.", false ], all["lines"].first.values_at("when", "cost", "charged")
+  end
+
+  test "cancelling says it is done and shows the cancelled lesson; sending it again changes nothing" do
+    body = send_it(dec_19, "cancel", params: { scope: "this_lesson", note: "School camp" })
+    assert_response :ok
+    assert_equal "The lesson is cancelled. Daniel has been told.", body["notice"]
+    assert_equal "Cancelled", body.dig("lesson", "status")
+    assert_equal 1, Cancellation.where(lesson: dec_19).count
+
+    send_it(dec_19, "cancel", params: { scope: "this_lesson" })
+    assert_refused :conflict, "not_cancellable"
+    assert_equal 1, Cancellation.where(lesson: dec_19).count
+    ask(dec_19, "cancel")
+    assert_refused :conflict, "not_cancellable"
+  end
+
+  test "cancelling with a scope that isn't one is refused" do
+    send_it(dec_19, "cancel", params: { scope: "every_tuesday" })
+    assert_refused :unprocessable_entity, "invalid_scope"
+  end
+
+  test "the move sheet asks what to move, until when, then lists Daniel's free times" do
+    sheet = ask(dec_19, "move")
+    assert_response :ok
+    assert_equal [ "this_lesson", "until", "all_later" ], sheet["scope_choices"].map { _1["scope"] }
+    assert_empty sheet["days"]
+
+    sheet = ask(dec_19, "move", params: { scope: "until" })
+    assert_equal [ "Until when?", "Last lesson to move", "Continue" ], sheet.values_at("title", "until_label", "continue_label")
+    assert sheet["until_choices"].any?
+
+    sheet = ask(dec_19, "move", params: { scope: "this_lesson" })
+    assert_matches_example "student_move.json", sheet
+    assert_equal [ "Move Sat 19 Dec, 11:00 am", false, "Ask Daniel", "Keep the lesson as it is" ],
+                 sheet.values_at("title", "one_time", "button", "keep_label")
+    assert_includes sheet["intro_lines"], "Pick one or more times that suit you. Daniel accepts one of them, or declines."
+    values = sheet["days"].flat_map { |day| day["slots"].map { _1["value"] } }
+    assert_includes values, "2026-12-13T09:00:00+08:00"
+    assert_not_includes values, "2026-12-13T08:00:00+08:00"
+  end
+
+  test "asking to move sends Daniel the request once; Lisa can take it back once" do
+    body = send_it(dec_19, "move", params: { scope: "this_lesson", times: [ "2026-12-13T09:00:00+08:00" ], note: "School concert" })
+    assert_response :ok
+    assert_matches_example "student_lesson_change.json", body
+    assert_equal "Daniel has your request. Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am.", body["notice"]
+    request = RescheduleRequest.find_by!(lesson: dec_19, requested_by: users(:lisa))
+    own = body.dig("lesson", "own_request")
+    assert_equal [ request.id, "You asked to move this lesson", "Take back request" ], own.values_at("id", "title", "take_back_label")
+    assert_nil body.dig("lesson", "buttons", "move")
+
+    send_it(dec_19, "move", params: { scope: "this_lesson", times: [ "2026-12-13T09:00:00+08:00" ] })
+    assert_refused :conflict, "reschedule_waiting"
+    assert_equal 1, RescheduleRequest.where(lesson: dec_19).count
+    ask(dec_19, "move")
+    assert_refused :conflict, "reschedule_waiting"
+
+    body = send_it(dec_19, "requests/#{request.id}/take_back")
+    assert_response :ok
+    assert_equal "Your request is taken back. The lesson stays at Sat 19 Dec, 11:00 am.", body["notice"]
+    assert_equal "withdrawn", request.reload.status
+    send_it(dec_19, "requests/#{request.id}/take_back")
+    assert_refused :conflict, "not_waiting"
+  end
+
+  test "a time that isn't offered, and a coach who takes no requests, are refused" do
+    send_it(dec_19, "move", params: { scope: "this_lesson", times: [ "2026-12-13T08:00:00+08:00" ] })
+    assert_refused :unprocessable_entity, "slot_not_offered"
+    send_it(dec_19, "move", params: { scope: "this_lesson", times: [ "not a time" ] })
+    assert_refused :unprocessable_entity, "slot_not_offered"
+
+    daniel.update!(reschedule_times_limit: 0)
+    ask(dec_19, "move")
+    assert_refused :conflict, "no_reschedules"
+    assert_equal 0, RescheduleRequest.where(lesson: dec_19).count
+  end
+
+  test "taking back a booking Daniel hasn't answered, once" do
+    asked = lisa_asks
+    body = send_it(asked, "take_back")
+    assert_response :ok
+    assert_equal "You took your request back. Nothing is charged.", body["notice"]
+    assert_equal "cancelled", asked.reload.status
+
+    send_it(asked, "take_back")
+    assert_refused :conflict, "not_waiting"
+  end
+
+  test "Daniel's request isn't Lisa's to take back, and her own isn't hers to accept" do
+    request = daniel_proposes(t("2026-12-13 09:00"))
+    send_it(today, "requests/#{request.id}/take_back")
+    assert_refused :not_found, "not_found"
+    own = Reschedules::Ask.new(users(:lisa), dec_19, times: [ t("2026-12-13 09:00") ], now: Time.current).call
+    send_it(dec_19, "requests/#{own.id}/accept")
+    assert_refused :not_found, "not_found"
+    assert_equal "waiting", own.reload.status
+  end
+
+  test "Tom can cancel and move Chloe's lesson that Lisa booked" do
+    headers = tom_headers
+    get lesson_path(dec_19, "move"), params: { scope: "this_lesson" }, headers: headers
+    assert_response :ok
+    post lesson_path(dec_19, "move"), params: { scope: "this_lesson", times: [ "2026-12-13T09:00:00+08:00" ] }, headers: headers, as: :json
+    assert_response :ok
+    request = RescheduleRequest.find_by!(lesson: dec_19)
+    post lesson_path(dec_19, "requests/#{request.id}/take_back"), headers: headers, as: :json
+    assert_equal "Your request is taken back. The lesson stays at Sat 19 Dec, 11:00 am.", response.parsed_body["notice"]
+
+    get lesson_path(dec_19, "cancel"), params: { scope: "this_lesson" }, headers: headers
+    assert_response :ok
+    post lesson_path(dec_19, "cancel"), params: { scope: "this_lesson" }, headers: headers, as: :json
+    assert_response :ok
+    assert_equal "cancelled", dec_19.reload.status
+  end
+
+  test "a stranger and the coach don't find Lisa's lesson" do
+    request = daniel_proposes(t("2026-12-13 09:00"))
+    %i[marcus daniel].each do |user|
+      headers = auth(user)
+      [ [ :get, "cancel" ], [ :post, "cancel" ], [ :get, "move" ], [ :post, "move" ], [ :post, "take_back" ],
+        [ :post, "requests/#{request.id}/accept" ], [ :post, "requests/#{request.id}/decline" ],
+        [ :post, "requests/#{request.id}/take_back" ] ].each do |verb, path|
+        send(verb, lesson_path(today, path), params: { scope: "this_lesson" }, headers: headers)
+        assert_refused :not_found, "not_found"
+      end
+    end
+    assert_equal [ "confirmed", "waiting" ], [ today.reload.status, request.reload.status ]
+  end
+
+  test "every address needs a sign-in" do
+    get lesson_path(today, "cancel")
+    assert_response :unauthorized
+    get lesson_path(today, "move")
+    assert_response :unauthorized
+    %w[cancel move take_back requests/x/accept requests/x/decline requests/x/take_back].each do |path|
+      post lesson_path(today, path)
+      assert_response :unauthorized, path
+    end
+  end
+end

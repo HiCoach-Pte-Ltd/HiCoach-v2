@@ -51,6 +51,8 @@ module Student
     def ask_until? = @scope == "until" && @until_on.nil?
 
     def until_question = "Until when?"
+    def until_label = "Last lesson to move"
+    def continue_label = "Continue"
     def until_hint = "The lessons from #{Copy.day(@lesson.starts_at)} to the date you pick move. After it they go back to #{weekly_time}."
 
     # [what the form sends, label] for each date a period can end on.
@@ -94,6 +96,8 @@ module Student
     def note_label = "Note for #{coach_first_name} (optional)"
     def note_max = Reschedules::Ask::NOTE_MAX_LENGTH
     def button = "Ask #{coach_first_name}"
+    def keep_label = "Keep the lesson as it is"
+    def message_label = "Message #{coach_first_name}"
 
     # What the lesson's page says once the request is sent.
     def self.sent_notice(lesson)

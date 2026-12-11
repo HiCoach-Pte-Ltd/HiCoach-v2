@@ -61,7 +61,7 @@ module Web
       series = lesson.recurring_series
       record = series&.status == "waiting_for_coach" ? series : lesson
       ::Requests::TakeBack.new(current_user, record, now: Time.current).call
-      flash[:notice] = TAKEN_BACK
+      flash[:notice] = ::Student::LessonPage::TAKEN_BACK_NOTICE
       redirect_to "/home"
     rescue Requests::Refused => e
       flash[:error] = e.message
@@ -87,14 +87,12 @@ module Web
       return not_found unless series
 
       ::Requests::TakeBack.new(current_user, series, now: Time.current).call
-      flash[:notice] = TAKEN_BACK
+      flash[:notice] = ::Student::LessonPage::TAKEN_BACK_NOTICE
       redirect_to "/home"
     rescue Requests::Refused => e
       flash[:error] = e.message
       redirect_to "/home/requests/#{series.id}"
     end
-
-    TAKEN_BACK = "You took your request back. Nothing is charged.".freeze
 
     private
 
