@@ -839,6 +839,19 @@ class _Facts extends StatelessWidget {
   /// draft; the row shows only when it has rained near the place.
   final VoidCallback onAskAboutRain;
 
+  /// The line under it. When the coach cancelled, the API's line says whose
+  /// cancellation it counts as, since that decides the charge.
+  String? _cancelledSub(CancellationInfo c) {
+    if (c.reasonLine case final line?) return line;
+    final why = [?c.detailLabel, ?c.note].join('. ');
+    if (why.isNotEmpty) return 'Your reason: $why';
+    if (c.noShow) return 'You get no penalty point';
+    if (c.insideWindow && c.cancelledBy == 'student') {
+      return 'Inside your ${c.windowHours}-hour cancellation window';
+    }
+    return null;
+  }
+
   /// "James cancelled at 8:30 am today".
   String _cancelledLine(CancellationInfo c) {
     if (c.noShow) {
@@ -945,14 +958,7 @@ class _Facts extends StatelessWidget {
             icon: Symbols.cancel_rounded,
             caption: 'Cancelled',
             title: _cancelledLine(cancellation),
-            sub: cancellation.detailLabel != null || cancellation.note != null
-                ? 'Your reason: ${[?cancellation.detailLabel, ?cancellation.note].join('. ')}'
-                : cancellation.noShow
-                ? 'You get no penalty point'
-                : cancellation.insideWindow &&
-                      cancellation.cancelledBy == 'student'
-                ? 'Inside your ${cancellation.windowHours}-hour cancellation window'
-                : null,
+            sub: _cancelledSub(cancellation),
           ),
         if (weather != null)
           HcListRow(

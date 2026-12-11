@@ -130,6 +130,29 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_empty d[:actions]
   end
 
+  def cancelled_by_coach(reason, inside_window:, detail: nil, note: nil)
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(status: "cancelled")
+    Cancellation.create!(lesson: lesson, cancelled_by: users(:daniel), reason: reason, inside_window: inside_window,
+                         detail: detail, note: note)
+    details(lesson).dig(:cancellation, :reason_line)
+  end
+
+  test "a coach's cancellation says whose it counts as: the student asked, inside the window" do
+    assert_equal "Priya asked to cancel: Can't make it anymore. Counts as Priya's late cancellation.",
+                 cancelled_by_coach("student", inside_window: true, detail: "cant_make_it")
+  end
+
+  test "a coach's cancellation says whose it counts as: the student asked, before the window" do
+    assert_equal "Priya asked to cancel. Priya isn't charged.", cancelled_by_coach("student", inside_window: false)
+  end
+
+  test "a coach's cancellation says whose it counts as: the coach's own reason" do
+    assert_equal "Your reason: Sick. Away all week. Priya isn't charged.",
+                 cancelled_by_coach("coach", inside_window: true, detail: "unwell", note: "Away all week.")
+    assert_nil details(:james_wong_cancelled).dig(:cancellation, :reason_line)
+  end
+
   test "what the cancel sheet offers: weather from 2 hours before the start, and for one lesson only" do
     assert_equal({ withdraw: false, reasons: { "this_lesson" => %w[student_asked other], "all_later" => %w[student_asked other] } },
                  details(:chloe_today)[:cancel])

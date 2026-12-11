@@ -178,6 +178,7 @@ module Coach
         detail_label: Copy.cancel_detail(c.reason, c.detail),
         cancelled_at: iso(c.cancelled_at),
         cancelled_by: cancelled_by(c),
+        reason_line: reason_line(c),
         inside_window: c.inside_window,
         window_hours: @lesson.cancellation_window_hours,
         charged_line: (payment[:line] if c.charged?),
@@ -310,6 +311,21 @@ module Coach
       return unless cancellation.cancelled_by_id
 
       cancellation.cancelled_by_id == @coach.user_id ? "coach" : "student"
+    end
+
+    # For a lesson the coach cancelled because the student asked or for their own reason: whose
+    # cancellation it counts as, which decides the charge. "Lisa asked to cancel: Feeling unwell.
+    # Counts as Lisa's late cancellation."; "Your reason: Sick. Lisa isn't charged." Nil otherwise.
+    def reason_line(cancellation)
+      return unless cancelled_by(cancellation) == "coach" && %w[student coach].include?(cancellation.reason)
+
+      payer = @payment.payer_first_name
+      why = [ Copy.cancel_detail(cancellation.reason, cancellation.detail), cancellation.note&.delete_suffix(".") ].compact.join(". ")
+      said = if cancellation.reason == "coach" then ("Your reason: #{why}. " if why.present?)
+      else why.present? ? "#{payer} asked to cancel: #{why}. " : "#{payer} asked to cancel. "
+      end
+      outcome = cancellation.charged? ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."
+      Copy.sentences("#{said}#{outcome}")
     end
 
     def waived_line(waivable)

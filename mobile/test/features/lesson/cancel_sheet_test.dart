@@ -53,6 +53,7 @@ ResponseBody cancelledReply(RequestOptions _) {
     'detail_label': 'Sick',
     'cancelled_at': '2026-12-12T08:45:00+08:00',
     'cancelled_by': 'coach',
+    'reason_line': "Your reason: Sick. Priya isn't charged.",
     'inside_window': false,
     'window_hours': 24,
     'charged_line': null,
@@ -342,7 +343,10 @@ void main() {
     expect(find.text('Why are you cancelling?'), findsNothing);
     expect(find.text('Cancelled'), findsWidgets);
     expect(find.text('You cancelled at 8:45 am today'), findsOneWidget);
-    expect(find.text('Your reason: Sick'), findsOneWidget);
+    expect(
+      find.text("Your reason: Sick. Priya isn't charged."),
+      findsOneWidget,
+    );
     // Back on Home, it is read again.
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
