@@ -1,0 +1,131 @@
+module Emails
+  # The emailed reminders about a student's place in a group class (Urgent says who gets them).
+  class UrgentClass
+    KINDS = %w[class_needs_approval class_place_lost class_unpaid class_place_given class_place_missed
+               class_month_unpaid class_month_lost].freeze
+
+    # The place it is about, or the month of a weekly class (ClassMonth); or the place in line, for
+    # someone the waiting list passed over, or who has every week from now on but none of the weeks made
+    # so far. Each names who learns and pays.
+    def self.place(notification)
+      data = notification.data
+      return ClassMonth.find_by(id: data["class_month_id"]) if data["class_month_id"]
+
+      GroupClassPlace.find_by(id: data["place_id"]) || GroupClassWait.find_by(id: data["wait_id"])
+    end
+
+    def initialize(notification)
+      @notification = notification
+      @data = notification.data
+      @place = self.class.place(notification)
+      @class = @place.is_a?(GroupClassPlace) ? @place.group_class : GroupClass.find(@data.fetch("group_class_id"))
+    end
+
+    def message
+      case @notification.kind
+      when "class_needs_approval" then needs_approval
+      when "class_place_lost" then place_lost
+      when "class_unpaid" then unpaid
+      when "class_place_given" then place_given
+      when "class_place_missed" then place_missed
+      when "class_month_unpaid" then month_unpaid
+      when "class_month_lost" then month_lost
+      end
+    end
+
+    private
+
+    def day = Copy.day(@class.starts_at)
+    def day_time = Copy.day_time(@class.starts_at)
+    def coach = Copy.first_name(@class.coach_profile.user.name)
+    def title = "#{@class.shown_title} with #{coach}"
+
+    # "your place", or "Chloe's place" for a parent.
+    def whose
+      learner = @place.learner
+      learner.user_id == @notification.user_id ? "your" : "#{Copy.first_name(learner.name)}'s"
+    end
+
+    def needs_approval
+      by = Time.zone.parse(@data.fetch("approve_by"))
+      Message.new(subject: "Approve the payment for #{whose} class on #{day}",
+                  lines: [ "Your bank wants to approve the payment for #{whose} place in #{title} on #{day_time}.",
+                           "Approve it by #{Copy.day_time(by)}, or the place is given up." ],
+                  button: "Approve the payment", url: WebAddress.url("account/pay/class/#{@place.id}"))
+    end
+
+    def place_lost
+      lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. " \
+                "Nothing was charged." ]
+      lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
+      lines << "Check your card, then join again if there is still space."
+      Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,
+                  button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
+    end
+
+    # From the waiting list: they are in the class without being asked again.
+    def place_given
+      every_week = @data["every_week"]
+      runs = every_week ? "every #{@class.group_class_series.weekday_name} from #{day_time}" : "on #{day_time}"
+      lines = [ "A place opened, so #{who_is} in #{title} #{runs}." ]
+      if @data["amount_cents"]
+        lines << "It's charged to your card like any class, when the class ends: #{Copy.money(@data['amount_cents'])} at most#{' each week' if every_week}."
+      end
+      lines << "If it doesn't suit any more, cancel it on the class's page. That's free until #{Copy.day_time(free_until)}."
+      path = @class.weekly? && !every_week ? GroupClasses::Page.week_path(@class) : "/g/#{@class.shared_code}"
+      Message.new(subject: "#{who_is.upcase_first} in the class on #{day}", lines: lines, button: "See the class",
+                  url: WebAddress.url(path.delete_prefix("/")))
+    end
+
+    # "you're", or "Chloe is" for a parent.
+    def who_is = whose == "your" ? "you're" : "#{Copy.first_name(@place.learner.name)} is"
+
+    # An hour after they got it, or when free cancellation ends if that is later.
+    def free_until = [ Time.zone.parse(@data.fetch("free_until")), @class.cancellation_window_closes_at ].max
+
+    # Why a place that opened went to the next in line, by the notice's reason.
+    MISSED = {
+      "declined" => "Your card was declined",
+      "no_card" => "There's no card on your account that can be charged",
+      "owed" => "A lesson you've had isn't paid for yet",
+      "approval" => "Your bank wanted to approve the payment, and the class was too close to wait for that"
+    }.freeze
+
+    def place_missed
+      why = MISSED.fetch(@data.fetch("reason"))
+      Message.new(subject: "#{whose.upcase_first} place in the class on #{day} went to the next in line",
+                  lines: [ "A place opened in #{title} on #{day_time}. #{why}, so it went to the next in line. Nothing was charged.",
+                           "#{who_is.upcase_first} off the waiting list now. Check your card, then join the list again." ],
+                  button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
+    end
+
+    # @place is the ClassMonth. It is said at once, on the 1st (spec, "Monthly subscriptions").
+    def month_unpaid
+      month = @place.name
+      money = Copy.money(@data.fetch("amount_cents"))
+      why = case @data["reason"]
+      when "approval" then "Your bank wants to approve #{money} for #{month}"
+      when "no_card" then "There's no card on your account that can be charged #{money} for #{month}"
+      else "Your card was declined, so #{money} for #{month} isn't paid"
+      end
+      Message.new(subject: "Pay for #{month} to keep #{whose} place in the class",
+                  lines: [ "#{why}. It's for #{whose} place in #{title}, every #{@class.group_class_series.weekday_name}.",
+                           "Pay it by #{Copy.day_time(Time.zone.parse(@data.fetch('pay_by')))}, or the place is given up." ],
+                  button: "Pay for #{month}", url: WebAddress.url("account/pay/month/#{@place.id}"))
+    end
+
+    def month_lost
+      Message.new(subject: "#{whose.upcase_first} place in the weekly class is given up",
+                  lines: [ "#{@place.name} wasn't paid for in time, so #{whose} place in #{title} is given up. Nothing was charged for #{@place.name}.",
+                           "Check your card, then join again if there is still space." ],
+                  button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
+    end
+
+    def unpaid
+      Message.new(subject: "#{whose.upcase_first} class on #{day} isn't paid for yet",
+                  lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time} isn't paid for yet.",
+                           "You can't book another lesson or join a class until it's paid." ],
+                  button: "Pay now", url: WebAddress.url("account/card"))
+    end
+  end
+end

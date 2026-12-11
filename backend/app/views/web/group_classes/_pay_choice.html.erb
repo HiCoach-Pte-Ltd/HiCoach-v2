@@ -1,0 +1,14 @@
+<%# Joining a weekly class with a monthly price: how to pay. What a month doesn't refund is read here,
+    before paying. %>
+<fieldset class="web-choices">
+  <legend class="web-label">How do you want to pay?</legend>
+  <label class="web-check">
+    <input type="radio" name="pay" value="class" checked>
+    <span>Pay for each class<span class="web-hint"><%= @page.payment_line %></span></span>
+  </label>
+  <label class="web-check">
+    <input type="radio" name="pay" value="monthly">
+    <span>Pay monthly<span class="web-hint"><%= @page.month_line %></span></span>
+  </label>
+</fieldset>
+<%= render "month_notes" %>

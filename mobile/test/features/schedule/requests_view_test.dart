@@ -56,16 +56,9 @@ Finder buttonOn(String name, String label) => find.descendant(
 void main() {
   testPhone('a request shows what the lesson earns', (t) async {
     await openRequests(t, scheduleApp());
-    // The booking requests of the example; the weekly request has no line.
-    expect(
-      find.text("S\$80 on James's card · you receive S\$76.28"),
-      findsOneWidget,
-    );
-    expect(
-      find.text("S\$80 on Priya's card · you receive S\$76.28"),
-      findsOneWidget,
-    );
-    expect(find.textContaining("on Sarah's card"), findsNothing);
+    // James's, Priya's and Alex's requests; Sarah's weekly request has no
+    // line.
+    expect(find.text('You earn S\$76.12'), findsNWidgets(3));
   });
 
   testPhone('Accept is live and posts to the booking', (t) async {
@@ -434,6 +427,28 @@ void main() {
       expect(post.path, '/api/v1/coach/bookings/$james/accept');
       expect(post.data, {'starts_at': '2026-12-28T09:00:00+08:00'});
     });
+  });
+
+  testPhone('a booking for a group class says its size and the prices', (
+    t,
+  ) async {
+    const lines = [
+      'Group class of up to 4 students. Once you accept, James shares its '
+          'link, and whoever opens it can join without asking you.',
+      'Each student pays S\$80 with 1 in the class, S\$60 with 2, S\$50 with 3 '
+          'or S\$55 with 4.',
+      'You earn S\$76.12 with 1 student, and S\$208.08 with 4.',
+    ];
+    final body = example('coach_requests');
+    final asked = (body['requests'] as List).cast<Map>().singleWhere(
+      (r) => r['id'] == james,
+    );
+    asked['class_lines'] = lines;
+    (asked['lesson'] as Map)['money'] = null;
+    await openRequests(t, scheduleApp(requests: body));
+    for (final line in lines) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
   });
 
   testPhone('a held-time refusal shows the API message, then reloads', (

@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
@@ -20,6 +21,8 @@ import '../packages/send_package_form.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
+import '../setup/setup_controller.dart';
+import '../setup/setup_models.dart' show CoachSport, CoachSports;
 import 'group_class_form.dart';
 import 'link_form_widgets.dart';
 import 'link_models.dart';
@@ -41,19 +44,31 @@ const _weekdays = [
 /// this link only (spec, 8 Dec 2026). "Group class" at the top swaps the form
 /// for [GroupClassForm]: one link that many students join. "Package" swaps
 /// it for [SendPackageForm]: one of the coach's packages, sent as a link.
+/// A coach of several sports picks the sport at the top of the form.
 ///
 /// Opened from a chat ([chatId]) it sends the lesson into that chat as a card
 /// for the person in it (docs/requirements.md, "Chat, 8 Dec 2026"): the
 /// students offered are the ones that person books for, and there is no
 /// group class or package.
 class NewLessonScreen extends ConsumerStatefulWidget {
-  const NewLessonScreen({super.key, this.tabIndex = 0, this.chatId});
+  const NewLessonScreen({
+    super.key,
+    this.tabIndex = 0,
+    this.chatId,
+    this.learnerId,
+    this.payerId,
+  });
 
   /// The tab to go back to.
   final int tabIndex;
 
   /// The chat the lesson is sent into, when opened from one.
   final String? chatId;
+
+  /// The student already chosen, when opened from the Students tab: the
+  /// learner and who pays for them.
+  final String? learnerId;
+  final String? payerId;
 
   @override
   ConsumerState<NewLessonScreen> createState() => _NewLessonScreenState();
@@ -67,10 +82,17 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   final _private = TextEditingController();
   final _rate = TextEditingController();
 
+  /// The coach's sports; empty until they are read.
+  List<CoachSport> _sports = const [];
+
+  /// The sport picked, for a coach of several. Null with one sport: the API
+  /// then needs no telling.
+  String? _sportId;
+
   Timer? _searchTimer;
   Timer? _rateTimer;
 
-  /// The coach's rate for the sport, from the first check.
+  /// The coach's rate for the sport, from its first check.
   int? _usualRate;
   bool _rateEdited = false;
   String? _rateError;
@@ -87,6 +109,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   int _start = 9 * 60;
   int _length = 60;
   bool _repeats = false;
+
+  /// The coach has changed the date, time or length, so the next free time
+  /// no longer moves it.
+  bool _timePicked = false;
 
   bool _studentChoosesPlace = false;
 
@@ -114,8 +140,13 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   void initState() {
     super.initState();
     _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
+    _startAtNextFree();
     final chatId = widget.chatId;
-    if (chatId == null) {
+    final learnerId = widget.learnerId;
+    final payerId = widget.payerId;
+    if (chatId == null && learnerId != null && payerId != null) {
+      _loadStudent(learnerId, payerId);
+    } else if (chatId == null) {
       _search('');
     } else {
       // From a chat the list is who that person books for, so it waits for
@@ -128,6 +159,46 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }, fireImmediately: true);
     }
     _place.addListener(_placeChanged);
+    ref.listenManual(
+      sportsProvider,
+      (_, next) => _sportsRead(next),
+      fireImmediately: true,
+    );
+  }
+
+  /// The first check waits for the sports, since it needs to say which. When
+  /// they can't be read it goes without, which is all a coach of one needs.
+  void _sportsRead(AsyncValue<CoachSports> read) {
+    if (!read.hasValue && !read.hasError) return;
+    final sports = read.value?.sports ?? const [];
+    final had = _sportId;
+    setState(() {
+      _sports = sports;
+      if (sports.length < 2) {
+        _sportId = null;
+      } else if (!sports.any((s) => s.sportId == had)) {
+        _sportId = sports
+            .firstWhere(
+              (s) => s.hourlyRateCents != null,
+              orElse: () => sports.first,
+            )
+            .sportId;
+      }
+    });
+    if (_check == null || _sportId != had) _runCheck();
+  }
+
+  /// The next check brings the sport's own rate. A rate typed for this link
+  /// stays.
+  void _pickSport(String sportId) {
+    if (sportId == _sportId) return;
+    if (_customRate == null) {
+      _rateEdited = false;
+      _rateError = null;
+      _rate.clear();
+    }
+    _usualRate = null;
+    _sportId = sportId;
     _runCheck();
   }
 
@@ -201,6 +272,30 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     }
   }
 
+  /// From the Students tab: picks the student [learnerId] that [payerId]
+  /// pays for. The list to pick from is all the coach's students, as usual,
+  /// so Change, or a student no longer found, offers every one.
+  Future<void> _loadStudent(String learnerId, String payerId) async {
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/coach/students', query: {'payer_id': payerId});
+      if (!mounted) return;
+      final all = StudentOption.listFromJson(json);
+      final match = all
+          .where((s) => s.learnerId == learnerId && s.payerId == payerId)
+          .firstOrNull;
+      if (_chosen == null && !_newStudent && match != null) {
+        setState(() => _chosen = match);
+      }
+    } on ApiError {
+      // The coach picks from the list instead.
+    } on FormatException {
+      // The coach picks from the list instead.
+    }
+    if (mounted) await _search(_query.text.trim());
+  }
+
   /// From a chat: the students [person] books for. The student is picked for
   /// the coach when there is nothing to choose: the only one they book for,
   /// or "Someone new" when they book for nobody yet. With several, the coach
@@ -247,6 +342,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               'starts_at': sgStartsAt(_date, _start),
               'duration_minutes': '$_length',
               'repeats': '$_repeats',
+              'sport_id': ?_sportId,
               if (_customRate != null) 'hourly_rate_cents': '$_customRate',
               'place_chosen_by': _studentChoosesPlace ? 'student' : 'coach',
               'place_id': ?place,
@@ -273,8 +369,25 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     }
   }
 
-  void _setTime(void Function() change) {
-    setState(change);
+  /// [picksTime]: false for a change that leaves the date and time to the
+  /// next free time (Repeats, who chooses the place).
+  void _setTime(void Function() change, {bool picksTime = true}) {
+    setState(() {
+      change();
+      if (picksTime) _timePicked = true;
+    });
+    _runCheck();
+  }
+
+  /// Moves the time to the coach's next free one (issue #261), unless the
+  /// coach has picked a time first.
+  Future<void> _startAtNextFree() async {
+    final next = await nextFreeTime(ref.read(apiClientProvider), _length);
+    if (next == null || !mounted || _timePicked || _sending) return;
+    setState(() {
+      _date = next.$1;
+      _start = next.$2;
+    });
     _runCheck();
   }
 
@@ -319,6 +432,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       'student': chosen == null
           ? {'new': true, 'for_child': _forChild}
           : {'learner_id': chosen.learnerId, 'payer_id': chosen.payerId},
+      'sport_id': ?_sportId,
       'starts_at': sgStartsAt(_date, _start),
       'duration_minutes': _length,
       'repeats': _repeats,
@@ -435,7 +549,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                           key: const ValueKey('class-form'),
                           visible: _groupClass,
                           maintainState: true,
-                          child: const GroupClassForm(),
+                          child: GroupClassForm(
+                            sportId: _sportId,
+                            sportChoice: _sportChoice,
+                          ),
                         ),
                     ],
                   ),
@@ -447,6 +564,16 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       ),
     );
   }
+
+  /// Which sport it is for, on both forms. Nothing for a coach of one.
+  Widget? get _sportChoice => _sportId == null
+      ? null
+      : LinkDropdown<String>(
+          label: 'Sport',
+          value: _sportId!,
+          items: {for (final s in _sports) s.sportId: s.name},
+          onChanged: _pickSport,
+        );
 
   Widget _lessonForm(BuildContext context) {
     final c = context.colors;
@@ -465,6 +592,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             style: HiCoachText.title1.copyWith(color: c.ink),
           ),
         ),
+        ?_sportChoice,
         LinkSection(title: 'Student', children: [_studentPicker(context)]),
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
@@ -658,7 +786,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: _repeats,
-        onChanged: (v) => _setTime(() => _repeats = v),
+        onChanged: (v) => _setTime(() => _repeats = v, picksTime: false),
         title: Text(
           'Repeats',
           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
@@ -687,7 +815,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           HcSegment('Leave it to the student'),
         ],
         selectedIndex: _studentChoosesPlace ? 1 : 0,
-        onChanged: (i) => _setTime(() => _studentChoosesPlace = i == 1),
+        onChanged: (i) =>
+            _setTime(() => _studentChoosesPlace = i == 1, picksTime: false),
       ),
       if (!_studentChoosesPlace) HcPlaceField(controller: _place),
       Text(
@@ -708,6 +837,12 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   List<Widget> _titleAndNotes(BuildContext context) {
     final c = context.colors;
+    final sport =
+        _sports
+            .where((s) => _sportId == null || s.sportId == _sportId)
+            .firstOrNull
+            ?.name ??
+        'Tennis';
     return [
       HcTextField(
         label: 'Title',
@@ -716,7 +851,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         textCapitalization: TextCapitalization.sentences,
       ),
       Text(
-        'Shows in both calendars. Leave it empty for "Tennis lesson".',
+        'Shows in both calendars. Leave it empty for "$sport lesson".',
         style: HiCoachText.caption.copyWith(color: c.grey),
       ),
       HcTextField(
@@ -748,12 +883,19 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final usual = _usualRate;
     final custom = _customRate != null;
     return [
-      HcTextField(
-        label: r'Hourly rate (S$)',
-        controller: _rate,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        errorText: _rateError,
-        onChanged: _onRate,
+      // One child, so the section adds no gap while the advice is empty.
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HcTextField(
+            label: r'Hourly rate (S$)',
+            controller: _rate,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            errorText: _rateError,
+            onChanged: _onRate,
+          ),
+          RateAdvice(controller: _rate, enabled: !_sending, onUse: _onRate),
+        ],
       ),
       if (usual != null)
         Text(

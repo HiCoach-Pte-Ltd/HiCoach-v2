@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Booking · the length, then the time</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/hicoach/tokens.css">
+<link rel="stylesheet" href="ds/hicoach/components/bundle.css">
+<link rel="stylesheet" href="student.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+</style>
+</helmet>
+<div class="st-phone" style="width: 390px; height: 844px; overflow: hidden">
+    <header class="st-band" style="gap: var(--space-8); padding-top: var(--space-12)">
+      <a class="st-back" href="Home.dc.html" aria-label="Back"><svg class="hc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.66 12 14.63 15.97Q14.88 16.22 14.88 16.6Q14.88 16.98 14.63 17.23Q14.38 17.48 14 17.48Q13.62 17.48 13.37 17.23L8.81 12.67Q8.67 12.53 8.6 12.36Q8.54 12.19 8.54 12Q8.54 11.81 8.6 11.64Q8.67 11.47 8.81 11.33L13.37 6.77Q13.62 6.52 14 6.52Q14.38 6.52 14.63 6.77Q14.88 7.02 14.88 7.4Q14.88 7.78 14.63 8.03Z"></path></svg></a>
+      <span class="st-person"><span class="hc-avatar hc-avatar--lg"><img src="img/people/daniel-reyes.webp" alt=""></span><span class="st-stack" style="gap: 2px"><h1 class="title2">Book Daniel Reyes</h1><span class="label st-band__soft">Tennis · S$80 an hour</span></span></span>
+    </header>
+    <main class="st-main" style="gap: var(--space-20)">
+      <div class="hc-field"><span class="hc-field__label" id="long">Length</span><div class="hc-seg st-seg--fit" role="group" aria-labelledby="long"><button class="hc-seg__item" type="button" aria-pressed="false">30 min</button><button class="hc-seg__item" type="button" aria-pressed="true">1 h</button><button class="hc-seg__item" type="button" aria-pressed="false">1 h 30 min</button><button class="hc-seg__item" type="button" aria-pressed="false">2 h</button></div></div>
+      <div class="hc-daystrip" role="group" aria-label="Sat 12 to Fri 18 Dec"><button class="hc-daystrip__day" type="button" data-role="day" aria-pressed="false" aria-label="Sat 12 Dec"><span class="hc-daystrip__name">Sat</span><span class="hc-daystrip__date">12</span></button><button class="hc-daystrip__day" type="button" data-role="day" aria-pressed="false" aria-label="Sun 13 Dec"><span class="hc-daystrip__name">Sun</span><span class="hc-daystrip__date">13</span></button><button class="hc-daystrip__day" type="button" data-role="day" aria-pressed="false" aria-label="Mon 14 Dec"><span class="hc-daystrip__name">Mon</span><span class="hc-daystrip__date">14</span></button><button class="hc-daystrip__day" type="button" data-role="day" aria-pressed="false" aria-label="Tue 15 Dec"><span class="hc-daystrip__name">Tue</span><span class="hc-daystrip__date">15</span></button><button class="hc-daystrip__day" type="button" data-role="day" aria-pressed="true" aria-label="Wed 16 Dec"><span class="hc-daystrip__name">Wed</span><span class="hc-daystrip__date">16</span></button><button class="hc-daystrip__day" type="button" data-role="day" aria-pressed="false" aria-label="Thu 17 Dec"><span class="hc-daystrip__name">Thu</span><span class="hc-daystrip__date">17</span></button><button class="hc-daystrip__day" type="button" data-role="day" aria-pressed="false" aria-disabled="true" aria-label="Fri 18 Dec, no times"><span class="hc-daystrip__name">Fri</span><span class="hc-daystrip__date">18</span></button></div>
+      <section class="st-sec" aria-labelledby="am"><h2 class="labelStrong st-grey" id="am">Morning</h2><div class="st-slots"><button class="hc-slot" type="button" data-role="slot" aria-pressed="false"><span class="hc-slot__time">7:00 am</span></button><button class="hc-slot" type="button" aria-disabled="true" aria-label="7:30 am, not free"><span class="hc-slot__time">7:30 am</span></button><button class="hc-slot" type="button" aria-disabled="true" aria-label="8:00 am, not free"><span class="hc-slot__time">8:00 am</span></button><button class="hc-slot" type="button" aria-disabled="true" aria-label="8:30 am, not free"><span class="hc-slot__time">8:30 am</span></button><button class="hc-slot" type="button" data-role="slot" aria-pressed="false"><span class="hc-slot__time">9:00 am</span></button></div></section>
+      <section class="st-sec" aria-labelledby="pm"><h2 class="labelStrong st-grey" id="pm">Evening</h2><div class="st-slots"><button class="hc-slot" type="button" data-role="slot" aria-pressed="false"><span class="hc-slot__time">5:00 pm</span></button><button class="hc-slot" type="button" aria-disabled="true" aria-label="5:30 pm, not free"><span class="hc-slot__time">5:30 pm</span></button><button class="hc-slot" type="button" aria-disabled="true" aria-label="6:00 pm, not free"><span class="hc-slot__time">6:00 pm</span></button><button class="hc-slot" type="button" aria-disabled="true" aria-label="6:30 pm, not free"><span class="hc-slot__time">6:30 pm</span></button><button class="hc-slot" type="button" data-role="slot" aria-pressed="false"><span class="hc-slot__time">7:00 pm</span></button><button class="hc-slot" type="button" data-role="slot" aria-pressed="true"><span class="hc-slot__time">7:30 pm</span><span class="hc-slot__note" aria-hidden="true"><svg class="hc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.55 15.3 18.09 6.76Q18.36 6.49 18.72 6.48Q19.08 6.48 19.35 6.76Q19.62 7.03 19.62 7.4Q19.62 7.77 19.35 8.04L10.22 17.19Q9.93 17.48 9.55 17.48Q9.17 17.48 8.88 17.19L4.63 12.94Q4.36 12.67 4.37 12.3Q4.38 11.93 4.65 11.66Q4.92 11.38 5.29 11.38Q5.66 11.38 5.93 11.66Z"></path></svg>Chosen</span></button><button class="hc-slot" type="button" data-role="slot" aria-pressed="false"><span class="hc-slot__time">8:00 pm</span></button></div></section>
+      <a class="hc-btn hc-btn--secondary is-paper hc-btn--block" href="Book-custom.dc.html">Custom time</a>
+    </main>
+    <footer class="st-foot"><div class="st-foot__row"><span class="st-stack" style="gap: 0"><span class="bodyStrong">Wed 16 Dec, 7:30 to 8:30 pm</span><span class="label st-grey">1 h, S$80</span></span><a class="hc-btn hc-btn--primary" href="Book-details.dc.html" style="min-width: 88px">Next</a></div></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

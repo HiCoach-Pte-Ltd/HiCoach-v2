@@ -1,0 +1,39 @@
+<% content_for :title, "Lesson history · HiCoach" %>
+
+<p class="web-back"><a href="/home">Your lessons</a></p>
+<% if @history.nil? %>
+  <section class="web-card">
+    <h1 class="web-title">Lesson history</h1>
+    <p class="web-intro">Sign in to see your past lessons.</p>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: Student::History::PATH %>
+  </section>
+<% else %>
+  <section class="web-card">
+    <h1 class="web-title">Lesson history</h1>
+    <% if @history.months.empty? %>
+      <p class="web-intro"><%= @history.none_line %></p>
+    <% end %>
+    <% @history.months.each do |month| %>
+      <h2 class="web-subtitle web-history-month"><%= month.name %></h2>
+      <ul class="web-items">
+        <% month.items.each do |item| %>
+          <li>
+            <%= content_tag(item.path ? :a : :div, class: "web-item", href: item.path) do %>
+              <span class="web-item-when"><%= item.when_line %></span>
+              <span class="web-item-title"><%= item.title %></span>
+              <% if item.state %><span class="web-item-state"><%= item.state %></span><% end %>
+              <% if item.place.present? && !item.state %><span class="web-item-detail"><%= item.place %></span><% end %>
+              <% if item.payment %><span class="web-item-detail"><%= item.payment %></span><% end %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if @history.newer_path || @history.older_path %>
+      <p class="web-history-pages">
+        <% if @history.newer_path %><a class="web-change-link" href="<%= @history.newer_path %>">Newer lessons</a><% end %>
+        <% if @history.older_path %><a class="web-change-link web-history-older" href="<%= @history.older_path %>">Older lessons</a><% end %>
+      </p>
+    <% end %>
+  </section>
+<% end %>

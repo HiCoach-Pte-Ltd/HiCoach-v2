@@ -2,7 +2,8 @@
 # belongs to the login that pays, with one coach, for one sport; 60 minutes is one credit.
 #
 # - source: where it came from. package (bought), weather (a weather cancellation, or the part of a
-#   lesson weather stopped), waiver (the coach gave it back), refund (a coach's refund of a lesson).
+#   lesson weather stopped), waiver (the coach gave it back), refund (a coach's refund of a lesson),
+#   decision (HiCoach decided a disagreement for the student).
 # - lesson: the lesson it was given back for; nil for credit that was bought.
 # - expires_on: the last day, in Singapore, it can be booked with. A lesson booked by then keeps
 #   its credit even when the lesson is later.
@@ -10,7 +11,7 @@
 # What lessons take from it are its uses (CreditUse). Credits::Settle is the one place that
 # reserves, returns and adds credit.
 class CreditBatch < ApplicationRecord
-  SOURCES = %w[package weather waiver refund].freeze
+  SOURCES = %w[package weather waiver refund decision].freeze
 
   belongs_to :payer, class_name: "User"
   belongs_to :coach_profile
@@ -20,6 +21,8 @@ class CreditBatch < ApplicationRecord
   # were recorded.
   belongs_to :package_purchase, optional: true
   has_many :credit_uses, dependent: :destroy
+  # Each time staff extended its expiry (Admin::ExtendCredit).
+  has_many :credit_extensions, dependent: :destroy
 
   validates :source, inclusion: { in: SOURCES }
   validates :minutes, numericality: { only_integer: true, greater_than: 0 }

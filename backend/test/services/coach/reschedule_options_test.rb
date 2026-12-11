@@ -151,8 +151,9 @@ module Coach
       (14..18).each { create_confirmed(learner: :marcus, starts_at: t("2026-12-#{_1} 17:00"), ends_at: t("2026-12-#{_1} 18:00")) }
       recurring_series(:sarah_koh_wednesdays).update!(status: "active", lessons_created_until: Date.new(2026, 12, 12))
       assert_equal base, picker_queries(from: Date.new(2026, 12, 13))
-      # One of them reads the group classes that hold their time, and one the weekly classes.
-      assert_operator base, :<=, 22
+      # One of them reads the group classes that hold their time, one the weekly classes, and one
+      # whether weather stopped the lesson being moved.
+      assert_operator base, :<=, 23
     end
 
     test "searching for the next free date costs no query per day" do

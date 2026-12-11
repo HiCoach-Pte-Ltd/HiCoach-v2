@@ -9,12 +9,17 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/sharing/sharing.dart';
+import '../../core/widgets/link_line.dart';
 import '../places/open_in_maps.dart';
 import 'cancel_class_sheet.dart';
+import 'class_weather_sheet.dart';
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
+import 'late_cancel.dart';
 import 'link_form_widgets.dart';
 import 'share_link_sheet.dart';
+import 'who_can_find.dart';
 
 /// One group class of the coach: when and where, who has joined, what each
 /// student pays by how many join, "Share the link" and "Cancel class". Shows
@@ -33,24 +38,67 @@ class GroupClassScreen extends ConsumerStatefulWidget {
 
 class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   bool _shareOpened = false;
-  bool _cancelling = false;
+
+  /// A change is on its way: the buttons are off until it lands.
+  bool _sending = false;
 
   /// Asks which classes (a week of a weekly class has two answers) and why,
   /// cancels them, and says who was told.
   Future<void> _cancel(GroupClassDetails details) async {
     final answer = await showCancelClassSheet(context, details);
     if (answer == null || !mounted) return;
+    await _send(
+      (it) =>
+          it.cancel(answer.scope, reason: answer.reason, detail: answer.detail),
+    );
+  }
+
+  /// Asks when weather stopped the class, and reports it.
+  Future<void> _reportWeather(GroupClassDetails details) async {
+    final stop = await showClassWeatherSheet(context, details);
+    if (stop == null || !mounted) return;
+    await _send((it) async {
+      await it.reportWeather(stop.stoppedAtWire);
+      return 'Weather reported. The students are told.';
+    });
+  }
+
+  /// The choice about a student who cancelled late.
+  Future<void> _answerLateCancel(LateCancel cancel, bool counts) =>
+      _send((it) async {
+        await it.answerLateCancel(cancel.id, counts: counts);
+        return 'Saved.';
+      });
+
+  Future<void> _list(bool listed) => _send((it) async {
+    await it.list(listed: listed);
+    return listed
+        ? 'The class is on your booking page.'
+        : 'Only people with the link can find the class.';
+  });
+
+  /// Asks which students the class is hidden from, and saves them.
+  Future<void> _hide(GroupClassDetails details) async {
+    final ids = await showHideClassSheet(context, details);
+    if (ids == null || !mounted) return;
+    await _send((it) async {
+      await it.hideFrom(ids);
+      return 'Saved.';
+    });
+  }
+
+  /// Sends a change and says what came of it.
+  Future<void> _send(
+    Future<String> Function(GroupClassController it) change,
+  ) async {
+    if (_sending) return;
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) => messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
-    setState(() => _cancelling = true);
+    setState(() => _sending = true);
     try {
-      say(
-        await ref
-            .read(groupClassProvider(widget.id).notifier)
-            .cancel(answer.scope, reason: answer.reason, note: answer.note),
-      );
+      say(await change(ref.read(groupClassProvider(widget.id).notifier)));
     } on ApiError catch (e) {
       if (e.status == 401) return;
       say(e.message);
@@ -60,7 +108,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
       say('The server sent something the app does not understand.');
       ref.invalidate(groupClassProvider(widget.id));
     } finally {
-      if (mounted) setState(() => _cancelling = false);
+      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -85,9 +133,19 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
               child: details != null
                   ? _Body(
                       details: details,
-                      onCancel: details.canCancel && !_cancelling
+                      sending: _sending,
+                      onCancel: details.canCancel && !_sending
                           ? () => _cancel(details)
                           : null,
+                      onReportWeather: () => _reportWeather(details),
+                      onAnswerLateCancel: _answerLateCancel,
+                      onList: _list,
+                      onHide: () => _hide(details),
+                      onAddToCalendar: switch (details.calendarFileUrl) {
+                        final url? =>
+                          () => ref.read(sharingProvider).open(Uri.parse(url)),
+                        null => null,
+                      },
                     )
                   : state.hasError && !_isSignOut(state.error)
                   ? _Failed(
@@ -181,13 +239,30 @@ String _range(DateTime start, DateTime end) {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.details, required this.onCancel});
+  const _Body({
+    required this.details,
+    required this.sending,
+    required this.onCancel,
+    required this.onReportWeather,
+    required this.onAnswerLateCancel,
+    required this.onList,
+    required this.onHide,
+    required this.onAddToCalendar,
+  });
 
   final GroupClassDetails details;
+  final bool sending;
+  final VoidCallback onReportWeather;
+  final void Function(LateCancel cancel, bool counts) onAnswerLateCancel;
+  final ValueChanged<bool> onList;
+  final VoidCallback onHide;
 
-  /// Null while a cancel is being sent, and for a class that can't be
+  /// Null while a change is being sent, and for a class that can't be
   /// cancelled any more.
   final VoidCallback? onCancel;
+
+  /// Opens the class's calendar file; null when the API offers none.
+  final VoidCallback? onAddToCalendar;
 
   @override
   Widget build(BuildContext context) {
@@ -235,6 +310,15 @@ class _Body extends StatelessWidget {
                 ),
                 if (details.place.mapsUrl != null)
                   OpenInMapsLink(mapsUrl: details.place.mapsUrl!),
+                // The file holds one class: a weekly class says so.
+                if (onAddToCalendar != null)
+                  HcLinkLine(
+                    icon: Symbols.calendar_add_on_rounded,
+                    label: details.repeatsLine == null
+                        ? 'Add to calendar'
+                        : 'Add just this class to calendar',
+                    onTap: onAddToCalendar!,
+                  ),
               ],
             ),
             if (details.open)
@@ -249,24 +333,46 @@ class _Body extends StatelessWidget {
                           'the class link is closed.'
                     : details.cancelledLine ?? 'This class was cancelled.',
               ),
+            if (details.weatherLine case final line?) LinkNotice(text: line),
+            if (details.canReportWeather)
+              OutlinedButton(
+                onPressed: sending ? null : onReportWeather,
+                child: const Text('Weather stop'),
+              ),
+            if (details.lateCancels.isNotEmpty)
+              LinkSection(
+                title: 'Cancelled late',
+                children: [
+                  for (final cancel in details.lateCancels) ...[
+                    Text(
+                      cancel.line,
+                      style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    ),
+                    if (cancel.question != null)
+                      LateCancelQuestion(
+                        cancel: cancel,
+                        sending: sending,
+                        onAnswer: (counts) =>
+                            onAnswerLateCancel(cancel, counts),
+                      ),
+                  ],
+                ],
+              ),
             if (details.students.isNotEmpty)
               LinkSection(
                 title: "Who's in it",
+                children: [_StudentList(students: details.students)],
+              ),
+            if (details.waitingList.isNotEmpty)
+              LinkSection(
+                title: 'Waiting list',
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: c.line),
-                      borderRadius: BorderRadius.circular(
-                        HiCoachShape.radiusMd,
-                      ),
+                  _StudentList(students: details.waitingList),
+                  if (details.waitingLine case final line?)
+                    Text(
+                      line,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
-                    child: Column(
-                      children: [
-                        for (final (i, student) in details.students.indexed)
-                          _StudentRow(student: student, first: i == 0),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             LinkSection(
@@ -292,6 +398,11 @@ class _Body extends StatelessWidget {
                             'when the class starts.',
                   style: HiCoachText.caption.copyWith(color: c.grey),
                 ),
+                if (details.monthlyLine != null)
+                  Text(
+                    'Or a student pays monthly: ${details.monthlyLine}.',
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
               ],
             ),
             if (description != null)
@@ -311,6 +422,26 @@ class _Body extends StatelessWidget {
                   Text(
                     prerequisite,
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
+                ],
+              ),
+            // Still to come, so students can still find it.
+            if (details.listed case final listed? when details.canCancel)
+              LinkSection(
+                title: 'Who can find it',
+                children: [
+                  WhoCanFind(
+                    listed: listed,
+                    onChanged: sending ? null : onList,
+                  ),
+                  if (details.hiddenFrom.isNotEmpty)
+                    Text(
+                      'Hidden from ${details.hiddenFrom.join(', ')}.',
+                      style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    ),
+                  OutlinedButton(
+                    onPressed: sending ? null : onHide,
+                    child: const Text('Hide from students'),
                   ),
                 ],
               ),
@@ -404,7 +535,29 @@ class _Joined extends StatelessWidget {
   }
 }
 
-/// "Chloe", with "Lisa Moh pays" under it when a parent pays.
+/// Students in a box, one to a row.
+class _StudentList extends StatelessWidget {
+  const _StudentList({required this.students});
+
+  final List<ClassStudent> students;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      border: Border.all(color: context.colors.line),
+      borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+    ),
+    child: Column(
+      children: [
+        for (final (i, student) in students.indexed)
+          _StudentRow(student: student, first: i == 0),
+      ],
+    ),
+  );
+}
+
+/// "Chloe", with "Lisa Moh pays" under it when a parent pays, and "Pays
+/// monthly" or "Lisa Moh pays monthly" for someone who pays by the month.
 class _StudentRow extends StatelessWidget {
   const _StudentRow({required this.student, required this.first});
 
@@ -432,9 +585,10 @@ class _StudentRow extends StatelessWidget {
             student.label,
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
-          if (payer != null)
+          if (payer != null || student.paysMonthly)
             Text(
-              '$payer pays',
+              '${payer == null ? 'Pays' : '$payer pays'}'
+              '${student.paysMonthly ? ' monthly' : ''}',
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
         ],

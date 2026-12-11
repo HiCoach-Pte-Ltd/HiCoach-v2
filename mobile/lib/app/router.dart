@@ -3,11 +3,18 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/session_controller.dart';
+import '../features/students/student_screen.dart';
+import '../features/students/students_screen.dart';
+import '../features/student_side/student_home_screen.dart';
+import '../features/student_side/student_lesson_screen.dart';
+import '../features/student_side/student_lessons_screen.dart';
+import '../features/student_side/student_tabs.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_screen.dart';
+import '../features/auth/welcome_screen.dart';
 import '../features/auth/whatsapp_number_screen.dart';
 import '../core/widgets/tab_bar.dart';
 import '../features/chat/chat_screen.dart';
@@ -18,8 +25,12 @@ import '../features/holiday/holiday_change_screens.dart';
 import '../features/holiday/holiday_dates_screen.dart';
 import '../features/holiday/holiday_done_screen.dart';
 import '../features/holiday/holiday_review_screen.dart';
+import '../features/holiday/holidays_screen.dart';
 import '../features/student_holiday/student_holiday_screens.dart';
 import '../features/home/home_screen.dart';
+import '../features/insights/earnings_screen.dart';
+import '../features/insights/stats_screen.dart';
+import '../features/insights/students_away_screen.dart';
 import '../features/lesson/lesson_screen.dart';
 import '../features/lesson/reschedule_screen.dart';
 import '../features/lesson/series_scope_sheet.dart';
@@ -32,6 +43,7 @@ import '../features/schedule/schedule_screen.dart';
 import '../features/packages/package_form_screen.dart';
 import '../features/packages/packages_screen.dart';
 import '../features/packages/send_package_form.dart';
+import '../features/settings/class_rates_screen.dart';
 import '../features/settings/price_change_screen.dart';
 import '../features/settings/rates_screen.dart';
 import '../features/calendar/calendar_screen.dart';
@@ -49,7 +61,25 @@ abstract final class Routes {
 
   /// Takes a [GooglePasswordNeeded] as `extra`.
   static const signInGooglePassword = '/sign-in/google-password';
+
+  /// Makes the login a coach as it opens, so it opens only from a tap on
+  /// "I'm a coach" or "Start coaching on HiCoach", which pass `extra: true`:
+  /// its address alone does nothing.
   static const holding = '/coach-setup';
+
+  /// "How will you use HiCoach?": asked once, from someone new.
+  static const welcome = '/welcome';
+
+  /// The student side: every address starts with [studentSide].
+  static const studentSide = '/my/';
+  static const studentHome = '/my/home';
+  static const studentLessons = '/my/lessons';
+
+  /// One lesson's page. Open it with `push`, so Back returns to Home or
+  /// Lessons.
+  static String studentLesson(String id) => '/my/lessons/$id';
+  static const studentMessages = '/my/messages';
+  static const studentAccount = '/my/account';
 
   /// "Your WhatsApp number": asked right after sign-in from a login that has
   /// none, before anything else.
@@ -67,7 +97,7 @@ abstract final class Routes {
   /// "Your profile and settings". Open it with `push` from Home's photo.
   static const settings = '/settings';
 
-  /// Settings' Rates, and the price sheet for one of the coach's sports.
+  /// Settings' Sports and rates, and the price sheet for one of the sports.
   /// Open them with `push`; the price sheet pops with what changed.
   static const settingsRates = '/settings/rates';
 
@@ -81,6 +111,10 @@ abstract final class Routes {
   /// "allow HiCoach" page, with `?calendar=` saying what happened.
   static const settingsCalendar = '/settings/calendar';
   static String priceChange(String sportId) => '/settings/rates/$sportId';
+
+  /// The usual rates by group class size, for one of the coach's sports.
+  static String classRates(String sportId) =>
+      '/settings/rates/$sportId/classes';
 
   /// The packages the coach offers, a new one, and one to change. Open
   /// them with `push`.
@@ -102,6 +136,9 @@ abstract final class Routes {
   /// Schedule, open on Requests (Home's "See all requests").
   static const scheduleRequests = '/schedule?show=requests';
   static const students = '/students';
+
+  /// One student's page, from their card on Students.
+  static String student(String learnerId) => '/students/$learnerId';
   static const messages = '/messages';
 
   /// "New message": picking who to write to.
@@ -117,11 +154,29 @@ abstract final class Routes {
   static String chatLesson(String id) => '/messages/chat/$id/lesson';
   static const wallet = '/wallet';
 
+  /// Wallet, open on Earnings.
+  static const earnings = '/wallet?show=earnings';
+
+  /// Wallet, open on Earnings at the top students.
+  static const earningsStudents = '/wallet?show=students';
+
+  /// Wallet, open on Stats.
+  static const stats = '/wallet?show=stats';
+
   /// Set a holiday: pick the dates, review, done. Open each with `push`; "Back
   /// to schedule" leaves all three.
   static const holiday = '/holiday';
   static const holidayReview = '/holiday/review';
   static const holidayDone = '/holiday/done';
+
+  /// "Set a holiday" with both dates ("2026-12-28") already picked.
+  static String holidayOn(String from, String to) =>
+      '$holiday?from=$from&to=$to';
+
+  /// "Students away", the holiday outlook. It starts with `/holiday`, so
+  /// "Done" on a holiday set from it goes back to Schedule.
+  static const studentsAway = '/holiday/students-away';
+  static String studentsAwayIn(String month) => '$studentsAway?period=$month';
 
   /// "Who is away?": the coach (the screens above) or one student. A
   /// student's holiday then has its own dates, review and done screens; a
@@ -131,6 +186,10 @@ abstract final class Routes {
   static const studentHolidayDates = '/holiday/student';
   static const studentHolidayReview = '/holiday/student/review';
   static const studentHolidayDone = '/holiday/student/done';
+
+  /// "Your holidays": every holiday the coach set that hasn't ended. Open it
+  /// with `push`; `holidayDetails` opens it with that holiday outlined.
+  static const holidays = '/holidays';
 
   /// One holiday already set: change its dates or remove it. Open each with
   /// `push`; "Back to schedule" leaves them all.
@@ -173,24 +232,42 @@ abstract final class Routes {
       '${until == null ? '' : '&until=$until'}';
 
   static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
+
+  /// New lesson with one of the coach's students already chosen, from the
+  /// Students tab.
+  static String lessonLinkFor(String learnerId, String payerId) =>
+      '$lessonLink?tab=${HcTabBar.studentsIndex}'
+      '&learner=$learnerId&payer=$payerId';
   static String inviteFrom(int tab) => '$invite?tab=$tab';
 
   /// The screen behind each coach tab: Home, Schedule, Students, Messages,
   /// Wallet.
   static String forTab(int index) =>
       const [home, schedule, students, messages, wallet][index];
+
+  /// The screen behind each student tab: Home, Lessons, Messages, Account.
+  static String forStudentTab(int index) => const [
+    studentHome,
+    studentLessons,
+    studentMessages,
+    studentAccount,
+  ][index];
 }
 
-/// Screens a signed-in person never sees.
-const _signedOutOnly = {
+/// Screens nobody sees once they are signed in, have given their number and
+/// have a side.
+const _beforeHome = {
   Routes.starting,
   Routes.signIn,
   Routes.signInEmail,
   Routes.signInGooglePassword,
+  Routes.yourNumber,
+  Routes.welcome,
 };
 
-/// The router, driven by who is signed in: signed out goes to Sign in, a coach
-/// to Home, anyone else to the holding screen.
+/// The router, driven by who is signed in: signed out goes to Sign in, someone
+/// new to "How will you use HiCoach?", everyone else to the side they used
+/// last.
 final routerProvider = Provider<GoRouter>((ref) {
   final changes = ValueNotifier<int>(0);
   ref.listen(sessionControllerProvider, (_, _) => changes.value++);
@@ -203,19 +280,37 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
+/// Addresses that open the phone app from outside it (AndroidManifest.xml and
+/// Info.plist): `com.app.hicoach://app/settings/calendar?calendar=connected`.
+const appLinkScheme = 'com.app.hicoach';
+
+/// Where an address from outside the phone app leads. Any app or web page can
+/// make one, so only the calendar screen is opened, with its result; anything
+/// else opens Home.
+String _fromAppLink(Uri uri) {
+  if (uri.path != Routes.settingsCalendar) return Routes.home;
+  final result = uri.queryParameters['calendar'];
+  return Uri(
+    path: Routes.settingsCalendar,
+    queryParameters: result == null ? null : {'calendar': result},
+  ).toString();
+}
+
 GoRouter buildRouter({
   required SessionState Function() session,
   required Listenable refresh,
   String initialLocation = Routes.home,
 }) {
-  // Google sends the coach back to the calendar screen in a fresh page load,
-  // while the app is still signing back in: it is remembered and opened once
-  // signed in, instead of Home.
+  // Google sends the coach back to the calendar screen in a fresh page load
+  // (or the phone had closed the app, and it starts again), while the app is
+  // still signing back in: it is remembered and opened once signed in,
+  // instead of Home.
   String? afterSignIn;
   return GoRouter(
     initialLocation: initialLocation,
     refreshListenable: refresh,
     redirect: (context, state) {
+      if (state.uri.scheme == appLinkScheme) return _fromAppLink(state.uri);
       final s = session();
       final path = state.uri.path;
       if ((s is Restoring || s is RestoreFailed) &&
@@ -246,7 +341,33 @@ GoRouter buildRouter({
         builder: (_, state) =>
             GooglePasswordScreen(pending: state.extra! as GooglePasswordNeeded),
       ),
-      GoRoute(path: Routes.holding, builder: (_, _) => const HoldingScreen()),
+      GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
+      GoRoute(
+        path: Routes.holding,
+        redirect: (_, state) => state.extra == true ? null : Routes.home,
+        builder: (_, _) => const HoldingScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentHome,
+        builder: (_, _) => const StudentHomeScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentLessons,
+        builder: (_, _) => const StudentLessonsScreen(),
+      ),
+      GoRoute(
+        path: '/my/lessons/:id',
+        builder: (_, state) =>
+            StudentLessonScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.studentMessages,
+        builder: (_, _) => const StudentMessagesScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentAccount,
+        builder: (_, _) => const StudentAccountScreen(),
+      ),
       GoRoute(
         path: Routes.yourNumber,
         builder: (_, _) => const WhatsappNumberScreen(),
@@ -292,6 +413,11 @@ GoRouter buildRouter({
             PriceChangeScreen(sportId: state.pathParameters['id']!),
       ),
       GoRoute(
+        path: '/settings/rates/:id/classes',
+        builder: (_, state) =>
+            ClassRatesScreen(sportId: state.pathParameters['id']!),
+      ),
+      GoRoute(
         path: Routes.settingsPackages,
         builder: (_, _) => const PackagesScreen(),
       ),
@@ -318,10 +444,11 @@ GoRouter buildRouter({
           showRequests: state.uri.queryParameters['show'] == 'requests',
         ),
       ),
+      GoRoute(path: Routes.students, builder: (_, _) => const StudentsScreen()),
       GoRoute(
-        path: Routes.students,
-        builder: (_, _) =>
-            const ComingLaterScreen(tabIndex: 2, name: 'Students'),
+        path: '/students/:learnerId',
+        builder: (_, state) =>
+            StudentScreen(learnerId: state.pathParameters['learnerId']!),
       ),
       GoRoute(path: Routes.messages, builder: (_, _) => const MessagesScreen()),
       GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
@@ -339,7 +466,11 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.lessonLink,
-        builder: (_, state) => NewLessonScreen(tabIndex: _tabParam(state)),
+        builder: (_, state) => NewLessonScreen(
+          tabIndex: _tabParam(state),
+          learnerId: state.uri.queryParameters['learner'],
+          payerId: state.uri.queryParameters['payer'],
+        ),
       ),
       GoRoute(
         path: '/messages/chat/:id/lesson',
@@ -354,7 +485,15 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.holiday,
-        builder: (_, _) => const HolidayDatesScreen(),
+        builder: (_, state) => HolidayDatesScreen(
+          from: DateTime.tryParse('${state.uri.queryParameters['from']}T00Z'),
+          to: DateTime.tryParse('${state.uri.queryParameters['to']}T00Z'),
+        ),
+      ),
+      GoRoute(
+        path: Routes.studentsAway,
+        builder: (_, state) =>
+            StudentsAwayScreen(period: state.uri.queryParameters['period']),
       ),
       GoRoute(
         path: Routes.holidayReview,
@@ -380,9 +519,11 @@ GoRouter buildRouter({
         path: Routes.studentHolidayDone,
         builder: (_, _) => const StudentHolidayDoneScreen(),
       ),
+      GoRoute(path: Routes.holidays, builder: (_, _) => const HolidaysScreen()),
       GoRoute(
         path: '/holidays/:id',
-        builder: (_, state) => HolidayScreen(id: state.pathParameters['id']!),
+        builder: (_, state) =>
+            HolidaysScreen(highlight: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/holidays/:id/dates',
@@ -433,7 +574,17 @@ GoRouter buildRouter({
           message: lessonLaterMessage(state.pathParameters['action']!),
         ),
       ),
-      GoRoute(path: Routes.wallet, builder: (_, _) => const WalletScreen()),
+      GoRoute(
+        path: Routes.wallet,
+        builder: (_, state) => switch (state.uri.queryParameters['show']) {
+          'earnings' => EarningsScreen(
+            period: state.uri.queryParameters['period'],
+          ),
+          'students' => const EarningsScreen(showStudents: true),
+          'stats' => StatsScreen(period: state.uri.queryParameters['period']),
+          _ => const WalletScreen(),
+        },
+      ),
     ],
   );
 }
@@ -479,10 +630,15 @@ String? _redirect(SessionState session, String path) {
     SignedIn(:final user) when user.whatsappNumber == null => to(
       Routes.yourNumber,
     ),
-    SignedIn(:final user) when !user.isCoach => to(Routes.holding),
-    SignedIn() when path == Routes.yourNumber => Routes.home,
     // A login just made a coach goes on to the set-up path.
-    SignedIn() when path == Routes.holding => Routes.setup,
-    SignedIn() => _signedOutOnly.contains(path) ? Routes.home : null,
+    SignedIn(side: Side.coach) when path == Routes.holding => Routes.setup,
+    SignedIn() when path == Routes.holding => null,
+    SignedIn(side: null) => to(Routes.welcome),
+    SignedIn(side: Side.student) =>
+      path.startsWith(Routes.studentSide) ? null : Routes.studentHome,
+    SignedIn(side: Side.coach) =>
+      _beforeHome.contains(path) || path.startsWith(Routes.studentSide)
+          ? Routes.home
+          : null,
   };
 }

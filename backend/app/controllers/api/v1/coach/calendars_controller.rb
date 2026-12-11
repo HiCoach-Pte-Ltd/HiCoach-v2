@@ -9,14 +9,15 @@ module Api
           render json: ::Coach::CalendarPage.new(current_user).call
         end
 
-        # POST /api/v1/coach/calendar/connect -> {url}: Google's page, where the coach says yes.
-        # Google then sends them to /calendar/google/return (Web::GoogleCalendarsController).
+        # POST /api/v1/coach/calendar/connect {from} -> {url}: Google's page, where the coach says yes.
+        # Google then sends them to /calendar/google/return (Web::GoogleCalendarsController). from
+        # "phone": they are in the phone app, and are brought back to it.
         def connect
           unless GoogleCalendar.on?
             return render_error(:service_unavailable, "calendar_off", Copy.refusal("calendar_off"))
           end
 
-          render json: { url: GoogleCalendar.client.auth_url(state: GoogleCalendar.state_for(current_user),
+          render json: { url: GoogleCalendar.client.auth_url(state: GoogleCalendar.state_for(current_user, phone: params[:from] == "phone"),
                                                              redirect_uri: GoogleCalendar.return_url) }
         end
 

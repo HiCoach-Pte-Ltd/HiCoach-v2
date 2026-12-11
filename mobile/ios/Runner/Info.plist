@@ -38,7 +38,19 @@
 				<string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.app.hicoach</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.app.hicoach</string>
+			</array>
+		</dict>
 	</array>
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>To add your photo and showcase video to your coach profile.</string>
 	<key>LSRequiresIPhoneOS</key>

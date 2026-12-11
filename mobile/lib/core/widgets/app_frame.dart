@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
+import '../../features/rain/rain_notice.dart';
 import '../../features/schedule/requests_alarm.dart';
 import '../auth/session_controller.dart';
 import '../layout/wide_layout.dart';
@@ -47,7 +48,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     final session = ref.read(sessionControllerProvider);
-    if (session is SignedIn && session.user.isCoach) {
+    if (session is SignedIn && session.side == Side.coach) {
       ref.read(unreadMessagesProvider.notifier).refresh();
     }
   }
@@ -102,7 +103,10 @@ class _AppFrameState extends ConsumerState<AppFrame>
         wide: false,
         child: RequestsAlarm(
           active: signedIn,
-          child: PhoneFrame(enabled: widget.phoneFrame, child: widget.child),
+          child: PhoneFrame(
+            enabled: widget.phoneFrame,
+            child: RainNoticeFrame(active: signedIn, child: widget.child),
+          ),
         ),
       );
     }
@@ -110,18 +114,24 @@ class _AppFrameState extends ConsumerState<AppFrame>
       wide: true,
       child: RequestsAlarm(
         active: signedIn,
-        child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
+        child: RainNoticeFrame(
+          active: signedIn,
+          child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
+        ),
       ),
     );
   }
 }
 
-/// Signed-in screens: not sign-in, the start-up check or the holding screen.
+/// The coach's screens: not sign-in, the start-up check, the questions after
+/// it, or the student side.
 bool _hasMenu(String path) =>
     path.isNotEmpty &&
     path != Routes.starting &&
     path != Routes.holding &&
     path != Routes.yourNumber &&
+    path != Routes.welcome &&
+    !path.startsWith(Routes.studentSide) &&
     !path.startsWith(Routes.signIn);
 
 const _tabPaths = [
@@ -132,7 +142,8 @@ const _tabPaths = [
   Routes.wallet,
 ];
 
-/// Which menu item a screen belongs to: lessons and holidays to Schedule,
+/// Which menu item a screen belongs to: lessons and holidays to Schedule, a
+/// student's page to Students,
 /// coming-later pages to the tab they were opened from.
 int? menuIndexFor(Uri uri) {
   final path = uri.path;
@@ -141,6 +152,7 @@ int? menuIndexFor(Uri uri) {
   if (path.startsWith('/lessons') || path.startsWith('/holiday')) {
     return 1;
   }
+  if (path.startsWith('${Routes.students}/')) return 2;
   if (path.startsWith('${Routes.messages}/')) return 3;
   final from = int.tryParse(uri.queryParameters['tab'] ?? '');
   if (from != null && from >= 0 && from < _tabPaths.length) return from;
@@ -163,9 +175,11 @@ class _WideShell extends ConsumerWidget {
     final c = context.colors;
     final media = MediaQuery.of(context);
     final current = menuIndexFor(uri);
-    final isTab = _tabPaths.contains(uri.path);
+    // The tabs, and the one calendar that has two columns of its own.
+    final fills =
+        _tabPaths.contains(uri.path) || uri.path == Routes.studentsAway;
     final mainWidth = media.size.width - HcSideMenu.width;
-    final width = isTab
+    final width = fills
         ? mainWidth
         : (mainWidth < wideReadingWidth ? mainWidth : wideReadingWidth);
     return ColoredBox(
@@ -203,7 +217,7 @@ class _WideShell extends ConsumerWidget {
                       size: Size(width, media.size.height),
                       padding: media.padding.copyWith(left: 0),
                     ),
-                    child: isTab
+                    child: fills
                         ? child
                         : DecoratedBox(
                             decoration: BoxDecoration(

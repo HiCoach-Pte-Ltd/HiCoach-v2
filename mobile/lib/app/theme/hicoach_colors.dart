@@ -27,7 +27,18 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     required this.greyOnDark,
     required this.gold,
     required this.goldSoft,
+    required this.goldDeep,
+    required this.silver,
+    required this.silverDeep,
+    required this.bronze,
+    required this.bronzeDeep,
+    required this.bronzeSoft,
+    required this.iron,
+    required this.ironDeep,
     required this.danger,
+    required this.dangerSoft,
+    required this.dangerDeep,
+    required this.dangerOnDark,
     required this.amberSoft,
     required this.amber,
     required this.amberDeep,
@@ -57,7 +68,18 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     greyOnDark: Color(0xFFA9B6AF),
     gold: Color(0xFFC6A86A),
     goldSoft: Color(0xFFE7D9BB),
+    goldDeep: Color(0xFF9C7E42),
+    silver: Color(0xFFC9CFD3),
+    silverDeep: Color(0xFF808A90),
+    bronze: Color(0xFFC88A55),
+    bronzeDeep: Color(0xFF8E5A32),
+    bronzeSoft: Color(0xFFE9C9A6),
+    iron: Color(0xFF7A858B),
+    ironDeep: Color(0xFF4E585D),
     danger: Color(0xFFB5443F),
+    dangerSoft: Color(0xFFF6D5D1),
+    dangerDeep: Color(0xFF7E2723),
+    dangerOnDark: Color(0xFFF29A92),
     amberSoft: Color(0xFFFFF1CC),
     amber: Color(0xFFB86E00),
     amberDeep: Color(0xFF6E3E00),
@@ -88,7 +110,15 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
   /// Premium cues only; never text on light backgrounds.
   final Color gold;
   final Color goldSoft;
+
+  /// The leaderboard's crowns only (docs/brand.md, "Design rules", 9 Dec
+  /// 2026): each metal's fill, and its deeper edge. Never text, never state.
+  final Color goldDeep, silver, silverDeep, bronze, bronzeDeep, bronzeSoft;
+  final Color iron, ironDeep;
   final Color danger;
+
+  /// Money lost: the fill, its text, and the amount on [ink].
+  final Color dangerSoft, dangerDeep, dangerOnDark;
 
   /// "This needs your answer", and nothing else: the fill ([amberSoft]), the
   /// border and icon ([amber]) and the text ([amberDeep]) of a chip or card

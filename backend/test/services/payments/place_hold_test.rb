@@ -11,6 +11,16 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
 
   def place(lesson, **options) = Payments::PlaceHold.new(lesson, now: now, **options).call
 
+  # Runs the block with what it logs also kept in @log.
+  def logged
+    @log = StringIO.new
+    extra = ActiveSupport::Logger.new(@log)
+    Rails.logger.broadcast_to(extra)
+    yield
+  ensure
+    Rails.logger.stop_broadcasting_to(extra)
+  end
+
   test "a hold is due from 6 days before the lesson until it starts, for the part paid by card" do
     with_payments do
       assert Payments::PlaceHold.due?(lesson, now)
@@ -70,7 +80,8 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
     booked = lesson
     with_payments do |fake|
       fake.down = true
-      assert_raises(Payments::Unavailable) { place(booked) }
+      error = assert_raises(Payments::Unavailable) { logged { place(booked) } }
+      assert_includes @log.string, "PlaceHold: hold for lesson #{booked.id} not placed: #{error.message}"
       waiting = CardPayment.sole
       assert_equal [ "starting", nil ], [ waiting.status, waiting.intent_id ]
 
@@ -87,7 +98,7 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
     booked = lesson
     with_payments do |fake|
       id = fake.create_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 8000, order_id: "lesson-x")
-      fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id, payment_method_id: nil)
+      fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id)
       CardPayment.create!(lesson: booked, payer: sarah, payment_card: card, amount_cents: 8000, status: "starting", intent_id: id)
 
       payment = place(booked)

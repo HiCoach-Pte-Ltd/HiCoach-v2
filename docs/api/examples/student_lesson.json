@@ -1,0 +1,49 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "status": "Booked",
+  "booked": true,
+  "when": "Today, 11:00 am",
+  "title": "Chloe's backhand with Daniel",
+  "who": "Chloe, 1 h",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/images/coaches/daniel-reyes.jpg"
+  },
+  "alerts": [],
+  "lines": [],
+  "rows": [
+    {
+      "label": "Repeats",
+      "value": "Every Saturday",
+      "maps_url": null
+    },
+    {
+      "label": "Place",
+      "value": "Condo court, East Coast",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Condo+court%2C+East+Coast&query_place_id=ChIJcondo01"
+    },
+    {
+      "label": "Court",
+      "value": "You book it",
+      "maps_url": null
+    },
+    {
+      "label": "Price",
+      "value": "1 h of credit",
+      "maps_url": null
+    }
+  ],
+  "notes": [
+    {
+      "label": "From Daniel",
+      "text": "Two-handed backhand today. Bring water."
+    },
+    {
+      "label": "From you",
+      "text": "Chloe has school team trials in January."
+    }
+  ]
+}

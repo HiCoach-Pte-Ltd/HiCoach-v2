@@ -14,6 +14,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/section_label.dart';
+import '../holiday/coach_holidays.dart';
 import '../holiday/date_range_grid.dart';
 import '../holiday/holiday_dates_screen.dart'
     show HolidayHeader, HolidayRangePill;
@@ -137,21 +138,7 @@ class _WhoIsAwayScreenState extends ConsumerState<WhoIsAwayScreen> {
                     ],
                   ),
                   const SizedBox(height: HiCoachShape.space16),
-                  HcList(
-                    children: [
-                      HcListRow(
-                        icon: Symbols.beach_access_rounded,
-                        title: 'Me',
-                        sub:
-                            'Your hours are blocked and your lessons cancelled',
-                        trailing: Icon(
-                          Symbols.chevron_right_rounded,
-                          color: c.grey,
-                        ),
-                        onTap: () => context.push(Routes.holiday),
-                      ),
-                    ],
-                  ),
+                  const _Me(),
                   const SizedBox(height: HiCoachShape.space24),
                   const HcSectionLabel('A student'),
                   const SizedBox(height: HiCoachShape.space8),
@@ -170,6 +157,41 @@ class _WhoIsAwayScreenState extends ConsumerState<WhoIsAwayScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "Me", for a holiday of the coach's own, and under it "Your holidays" once
+/// the coach has one.
+class _Me extends ConsumerWidget {
+  const _Me();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final own = ref.watch(coachHolidaysProvider).value ?? const [];
+    final chevron = Icon(Symbols.chevron_right_rounded, color: c.grey);
+    return HcList(
+      children: [
+        HcListRow(
+          icon: Symbols.beach_access_rounded,
+          title: 'Me',
+          sub: 'Your hours are blocked and your lessons cancelled',
+          trailing: chevron,
+          onTap: () => context.push(Routes.holiday),
+        ),
+        if (own.isNotEmpty)
+          HcListRow(
+            key: const ValueKey('who-your-holidays'),
+            icon: Symbols.event_upcoming_rounded,
+            title: 'Your holidays',
+            sub: own.length == 1
+                ? own.first.dates
+                : '${own.length} set · next ${own.first.dates}',
+            trailing: chevron,
+            onTap: () => context.push(Routes.holidays),
+          ),
+      ],
     );
   }
 }

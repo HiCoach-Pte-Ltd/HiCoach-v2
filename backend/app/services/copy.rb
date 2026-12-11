@@ -37,6 +37,27 @@ module Copy
     "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
     "not_reportable" => "Weather can't be reported for that lesson: it isn't booked, it hasn't started, it has ended, or weather is already reported.",
     "invalid_time" => "Weather can't be reported at that time. Pick one of the times shown.",
+    # not_reportable, for a student's report (Weather::StudentReport)
+    "student_not_reportable" => "Weather can be reported once for a lesson, from 1.5 hours before it starts until it ends.",
+    # not_waiting, for the coach's answer to a student's weather report
+    "weather_answered" => "That weather report has already been answered.",
+    # not_reportable and not_waiting, for a report that the coach didn't show up (NoShows)
+    "no_show_not_reportable" => "You can report that your coach didn't show up once, from 10 minutes into the lesson until it ends.",
+    # not_waiting, for the coach's choice about a lesson whose hold was lost (Payments::AnswerLostHold)
+    "lost_hold_answered" => "There's nothing to choose for this lesson any more: you've answered, the payment is held again, or it has started.",
+    # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
+    "late_cancel_answered" => "There's nothing to choose for this student any more: you've chosen, the class has started, or both choices now cost the same.",
+    # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
+    "class_not_reportable" => "Weather can be reported once for a class, while it is on and a student is in it.",
+    "no_show_answered" => "That report has already been answered, or it was taken back.",
+    # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
+    "cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the lesson are over.",
+    "disagree_text" => "Say what happened, in up to 1,000 characters.",
+    # The photos and PDFs added to it (Disagreements::Files)
+    "cant_add_files" => "Files can't be added to this lesson now.",
+    "file_type" => "Pick a JPG or PNG photo, or a PDF.",
+    "file_size" => "A file can be up to 10 MB.",
+    "file_count" => "You can add up to 5 files.",
     "not_waivable" => "There's nothing to waive on that lesson: it wasn't charged, nothing is left to give back, or it ended more than 2 weeks ago.",
     "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",
     # invalid_date, for a holiday's dates
@@ -60,22 +81,34 @@ module Copy
     "class_minimum" => "Set the fewest students the class needs, from 1 to the number it takes.",
     "class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from the fewest students " \
                      "the class needs to the most it takes.",
+    "usual_class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from 2 students " \
+                           "to the most you take.",
     "class_place" => "Type where the class is.",
     "class_ends_on" => "Pick an end date on or after the first class, or leave it empty to run every week until you stop it.",
     "class_text" => "Keep the title to 60 characters, the place to 120, the description to 600 and the prerequisite to 300.",
     # Joining a group class on its link page
     "class_closed" => "This class can't be joined any more.",
+    "class_gone" => "This class is no longer available.",
+    "class_hide_student" => "Pick from your own students.",
+    "class_hide_place" => "Someone you picked has a place in this class, or their family does, so it can't be hidden from them.",
     "class_started" => "This class has started or been cancelled, so it can't be changed now.",
     "class_no_place" => "You don't have a place in this class.",
     "class_scope" => "Choose just this class, or every week.",
-    # invalid_reason and reason_needed, for a group class the coach cancels
+    # invalid_reason, for a group class the coach cancels
     "class_reason" => "That isn't a reason a class can be cancelled for.",
     "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
     "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
-    "class_reason_needed" => "Type the reason, so your students and HiCoach know why.",
     "class_full" => "There aren't enough places left for everyone you added.",
+    "class_list_closed" => "The waiting list has closed: places are given until 2 hours before the class.",
+    "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
+    "class_not_in_line" => "That place in line isn't there any more.",
     "class_who" => "Tick yourself, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
+    "class_card_needed" => "Add a card before you join.",
+    "class_card_declined" => "Your card was declined, so nobody has joined. Change your card, then join again.",
+    "class_month_declined" => "Your card was declined. Change your card, then join again.",
+    "class_not_monthly" => "This class is paid for each time, not monthly.",
+    "class_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then join.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
     "calendar_busy" => "Your Google Calendar is busy then.",
@@ -90,6 +123,7 @@ module Copy
     "message_empty" => "Type a message.",
     "message_too_long" => "Keep a message to 2,000 characters.",
     "chat_not_found" => "That chat isn't one of yours.",
+    "chat_with_yourself" => "You can't start a chat with yourself.",
     "card_unknown" => "That card can't be sent.",
     "card_student" => "Pick a student this person books for.",
     "report_reason" => "Say what happened, in up to 500 characters.",
@@ -118,17 +152,21 @@ module Copy
     "calendar_pick" => "Pick calendars from your list.",
     "card_needed" => "Add a card before you confirm.",
     "book_own_page" => "This is your own booking page. Students book here.",
+    "link_own" => "This is your own lesson link. Send it to your student to confirm.",
     "book_closed" => "This coach isn't taking bookings here yet.",
     "book_sport" => "Pick one of the sports this coach teaches.",
     "book_court" => "Choose who books the court, or leave it for later.",
     "book_who" => "Pick who the lesson is for.",
     "book_times" => "Pick at least one time, and no more than 12.",
     "book_too_long" => "A lesson can be up to 3 hours. Pick no more than 3 times in a row.",
+    "book_class_size" => "Pick a class size this coach has for the sport.",
+    "book_class_place" => "Pick the place for a group class, so your friends know where to go.",
     "book_asked_already" => "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.",
     "book_card_needed" => "Add a card before you book.",
     "child_name" => "Type your child's name, up to 80 characters.",
     "parent_remove" => "You can only remove a parent you added.",
     "book_card_declined" => "Your card was declined, so nothing is booked. Change your card, then book again.",
+    "account_stopped" => "Your account can't book right now. Message HiCoach on WhatsApp.",
     "book_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then book.",
     "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
     "payment_not_taken" => "That payment didn't go through. Try a different card.",
@@ -150,7 +188,11 @@ module Copy
     "places_unavailable" => "Place search isn't working right now. Type the place instead.",
     "place_pick" => "Pick the place from the suggestions.",
     "distance_unmeasured" => "The distance to the new place couldn't be measured just now, so its distance charge isn't known. Try again in a minute.",
+    "travel_unavailable" => "Google Maps isn't answering right now. Try again in a minute. This didn't use up your look for the month.",
+    "travel_none_left" => "HiCoach has used its free look-ups on Google Maps for this month. Try again next month.",
+    "travel_used" => "You've already worked out your travel this month.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
+    "slow_down" => "That's a lot at once. Wait a minute, then try again.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "places_sign_in" => "Sign in again to search for a place.",
     "price_applies_to" => "Pick who the new price is for.",
@@ -178,9 +220,13 @@ module Copy
     REFUSALS.fetch(code)
   end
 
-  # A package's price is at least the minimum charge and at most S$1,000 for each of its hours (package_price).
-  def self.package_price(max_cents)
-    "Set a price from #{money(Fees::MINIMUM_CHARGE_CENTS)} to #{money(max_cents)}."
+  # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
+  def self.class_monthly_price(range)
+    "Set a monthly price from #{money(range.min)} to #{money(range.max)}."
+  end
+
+  def self.package_price(min_cents, max_cents)
+    "Set a price from #{money(min_cents)} to #{money(max_cents)}."
   end
 
   # "10 hours of tennis".
@@ -311,11 +357,13 @@ module Copy
   # Under the place picked on the coach's booking page: "Daniel adds a S$30 distance charge to each
   # lesson here, because the place is 5 km or more from where Daniel's trips start. It isn't charged
   # if the lesson is cancelled." nil when the coach charges nothing for any place.
-  def self.surcharge_booking_line(coach_profile, quote)
+  # classes: the coach has group classes a student can start, which split the charge.
+  def self.surcharge_booking_line(coach_profile, quote, classes: false)
     first = first_name(coach_profile.user.name)
     if quote.charged?
       "#{first} adds a #{money(quote.cents)} distance charge to each lesson here, because the place is " \
-        "#{surcharge_band(quote.km, "#{first}'s")}. " + surcharge_no_trip_line(coach_profile, late: "you cancel late")
+        "#{surcharge_band(quote.km, "#{first}'s")}. " + surcharge_no_trip_line(coach_profile, late: "you cancel late") +
+        (classes ? " A group class splits it among the students." : "")
     elsif %i[near no_route].include?(quote.why)
       "No distance charge for this place."
     end
@@ -341,9 +389,10 @@ module Copy
   end
 
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
-  # A lesson card's money line: "S$80 on Marcus's card · you receive S$76.28".
-  def self.card_money_line(card_cents, receives_cents, payer_first_name)
-    "#{money(card_cents)} on #{payer_first_name}'s card · you receive #{money(receives_cents)}"
+  # A lesson card's money line: only what the coach earns, "You earn S$76.12" (Joshua, 9 Dec 2026).
+  # What the student's card pays is on the lesson's own page.
+  def self.card_money_line(receives_cents)
+    "You earn #{money(receives_cents)}"
   end
 
   def self.money(cents)
@@ -351,6 +400,9 @@ module Copy
     text = "S$#{dollars.to_fs(:delimited)}"
     rest.zero? ? text : "#{text}.#{format('%02d', rest)}"
   end
+
+  # "S$80", and "-S$80" when a chargeback took an amount below zero.
+  def self.signed_money(cents) = cents.negative? ? "-#{money(-cents)}" : money(cents)
 
   # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):
   # 60 -> "1 h of credit", 45 -> "45 min of credit", 90 -> "1 h 30 min of credit".
@@ -410,28 +462,64 @@ module Copy
     full_names.uniq.to_h { [ _1, shared.include?(first_name(_1)) ? _1 : first_name(_1) ] }
   end
 
+  # A coach's cancellation's detail (Cancellation::DETAILS), in the words of the cancel sheet: for
+  # reason student (the student asked) the student's side, for coach the coach's own. nil without one.
+  CANCEL_DETAILS = {
+    "student" => { "cant_make_it" => "Can't make it anymore", "family_emergency" => "Family emergency", "unwell" => "Feeling unwell" },
+    "coach" => { "unwell" => "Sick", "family_emergency" => "Family emergency", "cant_make_it" => "No longer able to make it" }
+  }.freeze
+
+  def self.cancel_detail(reason, detail)
+    CANCEL_DETAILS.dig(reason.to_s, detail.to_s)
+  end
+
+  # "Lisa" from "Lisa Moh"; "the student" for a lesson link's "New student", which is a placeholder
+  # and not a name (issue #258). A sentence that may start with it goes through Copy.sentences.
   def self.first_name(name)
+    return "the student" if name == LessonLinks::Create::NEW_STUDENT
+
     name.to_s.split.first
+  end
+
+  # Starts each sentence with a capital: "the student isn't charged. the hold…" reads
+  # "The student isn't charged. The hold…". A name that opens a sentence is already capitalised.
+  def self.sentences(text)
+    text&.gsub(/(\A|[.?!] )(\p{Ll})/) { "#{::Regexp.last_match(1)}#{::Regexp.last_match(2).upcase}" }
   end
 
   # Rain on the coach's lesson card (spec, "Weather on the lesson card"). The forecast and the rain
   # check may say "rain"; cancellations and reports keep "weather" (Decided, 8 Dec 2026).
-  # "60% chance of rain · Thundery showers", or either half alone; nil with neither.
-  def self.rain_line(chance, words)
-    [ ("#{chance}% chance of rain" if chance), words ].compact.join(" · ").presence
+  # The lesson's page: "60% chance of rain", nil without a chance.
+  def self.rain_line(chance)
+    "#{chance}% chance of rain" if chance
   end
 
-  # NEA's "Partly Cloudy (Night)" as the card says it: "Partly cloudy".
-  def self.rain_words(text)
-    text.to_s.sub(/\s*\((?:day|night)\)\s*\z/i, "").squish.downcase.upcase_first.presence
+  # The card's one line, beside a rain-cloud icon (Joshua, 9 Dec 2026: only the chance of rain, no
+  # forecast words): "60% · rain in the last hour", "60%", or "No rain as of 3:55 pm" alone. NEA's
+  # readings come some minutes late, so a dry card says which time it is for (Joshua, 11 Dec 2026).
+  # The place is left out: it is on the line above. Once the lesson has started: "60% · no rain in
+  # the hour before".
+  def self.rain_card_line(chance, rained, as_of: nil, started: false)
+    check = "#{"no " unless rained}rain #{started ? "in the hour before" : rain_when(rained, as_of)}" unless rained.nil?
+    [ ("#{chance}%" if chance), check ].compact.join(" · ").upcase_first.presence
   end
 
-  def self.rain_check_line(place, rained)
-    rained ? "Rain near #{place} in the last hour" : "No rain near #{place} in the last hour"
+  def self.rain_check_line(place, rained, as_of: nil, started: false)
+    "#{rained ? "Rain" : "No rain"} near #{place} #{started ? "in the hour before the start" : rain_when(rained, as_of)}"
   end
+
+  def self.rain_when(rained, as_of) = rained ? "in the last hour" : "as of #{time(as_of)}"
+  private_class_method :rain_when
 
   def self.rain_ask_label(first_name)
     "Ask #{first_name} about the court"
+  end
+
+  # Under "Rain near Farrer Park Tennis Centre in the last hour", on the notice the app shows over any
+  # screen: which lesson or class it is about.
+  def self.rain_notice_line(event)
+    what = event.is_a?(GroupClass) ? "class, #{event.shown_title}" : "lesson with #{event.learner.name}"
+    "Before your #{time(event.starts_at)} #{what}."
   end
 
   # The message the coach can send; they see it first and can change it.

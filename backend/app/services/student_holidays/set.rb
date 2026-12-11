@@ -9,7 +9,8 @@ module StudentHolidays
   # longer); every other booked lesson in the dates is cancelled the same way. These are the
   # student's cancellations: free before the coach's cancellation window closes, charged inside it,
   # and no penalty point for the coach. Bookings in the dates that wait for the coach are taken
-  # back, and places in group classes in the dates are given up. Each coach is told once
+  # back, and places in group classes in the dates are given up (charged when that is late, as
+  # leaving is: GroupClasses::LateCancel). Each coach is told once
   # (student_holiday_set), and so is a parent who pays for a lesson another parent's holiday cancels.
   #
   # A coach sets a holiday for one student (coach:, spec "A coach's holiday for one student", Joshua,
@@ -70,7 +71,8 @@ module StudentHolidays
         end
       end
       plan.bookings.each { ::Requests::TakeBack.new(by, _1, now: now).call }
-      plan.places.each { _1.update!(status: "cancelled", cancelled_at: now) }
+      # A holiday the coach sets never charges for a class.
+      GroupClasses::GiveUp.call(plan.places, now: now, free: plan.coach.present?)
       waive_all(plan, by: by, now: now) if waive
     end
 

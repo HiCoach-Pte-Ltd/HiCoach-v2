@@ -1,0 +1,82 @@
+module Admin
+  # The dispute log (spec, "Weather reports, coach no-show and contests", Joshua, 11 Dec 2026):
+  # lessons a student or coach disagrees about, with what each side wrote. Any staff member sees the
+  # page; staff named to approve payouts decide, and send a refund that failed again. The Disagreements
+  # link in the bar counts the open ones and the failed refunds. What students' banks take back is on Disputes.
+  class DisagreementsController < BaseController
+    DECIDED_SHOWN = 50
+    NOTICES = { "unchanged" => "the lesson stays as it is.", "refunded" => "it goes back to the student.",
+                "charged" => "the lesson is charged within a few minutes." }.freeze
+
+    helper_method :decided_words
+
+    # GET /disagreements
+    def index
+      all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
+                                  lesson: [ :learner, :payer, :cancellation, :unpaid_charge, { card_payments: %i[card_refunds card_disputes] },
+                                            { coach_profile: :user } ])
+      @open = all.undecided.order(:opened_at)
+      @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(DECIDED_SHOWN)
+      @failed = CardRefund.failed.includes(class_month: [ :payer, { group_class_series: { coach_profile: :user } } ],
+                                           lesson: [ :payer, :disagreement, { coach_profile: :user } ]).order(:created_at)
+      @now = Time.current
+      @approver = StaffMember.approves_payouts?(current_staff)
+      @earned = CoachEarning.where(lesson_id: @open.map(&:lesson_id), card_dispute_id: nil).group(:lesson_id).sum(:amount_cents)
+      lessons = @open.map(&:lesson)
+      @chats = Conversation.where(coach_profile_id: lessons.map(&:coach_profile_id), person_id: lessons.map(&:payer_id))
+                           .index_by { [ _1.coach_profile_id, _1.person_id ] }
+    end
+
+    # GET /disagreements/files/:file_id: opens a photo or PDF either side sent.
+    def file
+      file = DisagreementFile.where.not(disagreement_id: nil).find(params[:file_id])
+      redirect_to Disagreements::Files.link!(file), allow_other_host: true
+    rescue Requests::Refused, MediaStore::Unavailable => e
+      Rails.error.report(e, handled: true)
+      redirect_to admin_disagreements_path, alert: "That file can't be opened right now. Try again soon."
+    end
+
+    # POST /disagreements/:id/decide {choice, decision} (Disagreements::Decide)
+    def decide
+      disagreement = Disagreement.find(params[:id])
+      Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current).call
+      redirect_to admin_disagreements_path, notice: "Decided: #{NOTICES.fetch(disagreement.outcome)} Both sides are told."
+    rescue Refused => e
+      redirect_to admin_disagreements_path, alert: e.message
+    rescue Payments::Unavailable
+      redirect_to admin_disagreements_path, alert: "Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes."
+    end
+
+    # POST /disagreements/:id/refund_again: a refund that didn't go through.
+    def refund_again
+      refund = CardRefund.failed.joins(:card_payment).find_by!(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
+      Payments::SendRefund.again!(refund, by: current_staff)
+      redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
+    rescue Refused => e
+      redirect_to admin_disagreements_path, alert: e.message
+    end
+
+    # POST /disagreements/months/:refund_id/refund_again: the same for a class the coach cancelled, paid monthly.
+    def month_refund_again
+      refund = CardRefund.failed.where.not(class_month_id: nil).find(params[:refund_id])
+      Payments::SendRefund.again!(refund, by: current_staff)
+      redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
+    rescue Refused => e
+      redirect_to admin_disagreements_path, alert: e.message
+    end
+
+    private
+
+    # "Stays as it is", "Charged after all", or "Gave back 30 min: S$40 to the card (sent to the card)".
+    def decided_words(disagreement)
+      return "Stays as it is" if disagreement.outcome == "unchanged"
+      return "Charged after all" if disagreement.charged?
+
+      refund = disagreement.lesson.card_payments.flat_map(&:card_refunds).first
+      parts = [ ("#{Copy.money(refund.amount_cents)} to the card (#{refund.standing})" if refund),
+                ("no longer owed" if disagreement.lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY),
+                (Copy.credits(disagreement.refunded_credit_minutes) if disagreement.refunded_credit_minutes.positive?) ].compact
+      "Gave back #{Copy.duration(disagreement.refunded_minutes)}: #{parts.join(', ')}"
+    end
+  end
+end

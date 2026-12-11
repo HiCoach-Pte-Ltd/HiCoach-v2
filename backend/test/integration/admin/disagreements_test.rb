@@ -1,0 +1,134 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# The dispute log in the admin panel (spec, "Weather reports, coach no-show and contests", Joshua,
+# 11 Dec 2026): what Lisa and Daniel each wrote about Chloe's lesson, and HiCoach's decision.
+class AdminDisagreementsTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+
+  def lesson = lessons(:chloe_today)
+
+  def disagreement
+    @disagreement ||= Disagreements::Write.new(lesson, user: users(:lisa), side: "student", text: "Daniel left at 11:30.",
+                                                       now: t("2026-12-12 12:30")).call
+  end
+
+  def page
+    get admin_disagreements_path
+    assert_response :ok
+    CGI.unescapeHTML(response.body)
+  end
+
+  test "signed out, the page asks to sign in" do
+    get admin_disagreements_path
+    assert_redirected_to admin_sign_in_path
+  end
+
+  test "the page shows what each side wrote, and the bar counts it" do
+    sign_in_staff
+    assert_includes page, "No open disagreements."
+    disagreement
+    CoachEarning.create!(coach_profile: coach_profiles(:daniel), lesson: lesson, amount_cents: 7612, source: "lesson_charge",
+                         earned_at: t("2026-12-12 12:00"))
+    text = page
+    [ "Disagreements (1)", "Chloe with Daniel Reyes, Sat 12 Dec 2026, 11:00 am", "Lisa Moh", "Daniel left at 11:30.",
+      "S$76.12 waits for Daniel Reyes", "The coach hasn't answered yet." ].each { assert_includes text, _1 }
+    assert_not_includes text, "Leave it as it is"
+    assert_includes text, "Only staff named to approve payouts can decide."
+
+    Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "We finished at 12.", now: t("2026-12-12 13:00")).call
+    assert_includes page, "We finished at 12."
+  end
+
+  test "someone who approves payouts decides, and it moves to the decided ones" do
+    sign_in_approver
+    disagreement
+    assert_includes page, "Leave it as it is"
+    post decide_admin_disagreement_path(disagreement), params: { decision: "Because." }
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "Pick a decision."
+    post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: " " }
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "Type why, in up to 1,000 characters."
+
+    post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "The chat shows the lesson ran to 12." }
+    follow_redirect!
+    text = CGI.unescapeHTML(response.body)
+    [ "Decided: the lesson stays as it is. Both sides are told.", "No open disagreements.", "The chat shows the lesson ran to 12." ]
+      .each { assert_includes text, _1 }
+    assert_equal "unchanged", disagreement.reload.outcome
+  end
+
+  test "money goes back to Lisa's card, and a refund that fails can be sent again" do
+    give_card(users(:lisa))
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments do |fake|
+      travel_to(t("2026-12-12 08:45")) { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      travel_to(t("2026-12-12 12:01")) { CardChargesJob.perform_now }
+      disagreement
+      travel_to t("2026-12-12 13:00")
+      sign_in_approver
+      assert_includes page, "Give back 30 min: S$40 to Lisa's card"
+      post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "Both photos show 11:30." }
+      follow_redirect!
+      text = CGI.unescapeHTML(response.body)
+      [ "Decided: it goes back to the student. Both sides are told.", "Gave back 30 min: S$40 to the card (not with Airwallex yet)" ]
+        .each { assert_includes text, _1 }
+
+      fake.refuse_refund = true
+      CardRefundsJob.perform_now
+      text = page
+      [ "Disagreements (1)", "Refunds that didn't go through", "S$40 to Lisa Moh's card", "Send it again" ].each { assert_includes text, _1 }
+      fake.refuse_refund = false
+      post refund_again_admin_disagreement_path(disagreement)
+      follow_redirect!
+      assert_includes CGI.unescapeHTML(response.body), "S$40 is being sent back to the card again."
+      CardRefundsJob.perform_now
+      assert_equal 4000, fake.refunds.values.sole[:amount_cents]
+      assert_not_includes page, "Refunds that didn't go through"
+    end
+  end
+
+  test "a refund for a class of a month paid monthly that failed is sent again from the same page" do
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre",
+               capacity: 2, monthly_price_cents: 18_000, rates: (1..2).map { { students: _1, hourly_rate_cents: 6000 } } }
+    group_class = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+    month = ClassMonth.create!(group_class_series: group_class.group_class_series, learner: learners(:chloe), payer: users(:lisa),
+                               month: Date.new(2026, 12, 1), value_cents: 10_800, amount_cents: 10_800, status: "paid", intent_id: "int_month")
+    refund = month.card_refunds.create!(amount_cents: 3600, status: "failed", failure_reason: "Card closed")
+    sign_in_approver
+    text = page
+    [ "S$36 to Lisa Moh's card", "cancelled in December, which was paid monthly", "Card closed" ].each { assert_includes text.squish, _1 }
+    post month_refund_again_admin_disagreements_path(refund.id)
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "S$36 is being sent back to the card again."
+    assert_equal "starting", refund.reload.status
+  end
+
+  test "staff open the photos and PDFs each side sent" do
+    MediaStore.current = MediaStore::Fake.new
+    files = Disagreements::Files.new(lesson, user: users(:lisa), side: "student", now: t("2026-12-12 12:30"))
+    id, unsent = Array.new(2) { files.start!(name: "court-booking.pdf", content_type: "application/pdf", byte_size: 2_000)[:id] }
+    MediaStore.current.put(DisagreementFile.find(id).key, byte_size: 2_000, content_type: "application/pdf")
+    Disagreements::Write.new(lesson, user: users(:lisa), side: "student", text: "Daniel left at 11:30.", file_ids: [ id ],
+                                     now: t("2026-12-12 12:30")).call
+    get file_admin_disagreements_path(id)
+    assert_redirected_to admin_sign_in_path
+
+    sign_in_staff
+    assert_includes page, %(href="#{file_admin_disagreements_path(id)}">court-booking.pdf</a>)
+    get file_admin_disagreements_path(id)
+    assert_redirected_to "https://storage.example.test/#{DisagreementFile.find(id).key}?expires_in=300"
+    get file_admin_disagreements_path(unsent)
+    assert_response :not_found
+  end
+
+  test "other staff can't decide" do
+    sign_in_staff
+    post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "No." }
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "Only staff named to approve payouts can decide"
+    assert_not disagreement.reload.decided?
+  end
+end

@@ -1,0 +1,107 @@
+# Every 5 minutes while payments are on: the cards of students in group classes (spec, "Paying per
+# class, the hold", Joshua, 11 Dec 2026). What CardChargesJob and CardHoldsJob do for lessons.
+#
+# - A class that has ended is charged for (GroupClasses::Settle), and so is one that the student who
+#   started it cancelled late, as soon as it is cancelled.
+# - A place still owed for whose late payment got as far as the hold has the money taken.
+# - A place in a class starting within 6 days, with no hold yet, gets its hold (Payments::ClassHold).
+#   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost). A
+#   student whose bank wants to approve it is told once (class_needs_approval). A payer who was never
+#   set up to pay by card is left alone: they joined before payments were on.
+# - A student who approved their payment while joining, and left before the page finished, joins now.
+#   One who didn't finish within 15 minutes is let go.
+# - Students who pay monthly: everything about their months (GroupClasses::Subscriptions). Their places
+#   are never held or charged for one by one.
+# - Holds left on places given up in time, and on classes that aren't happening, are let go.
+#
+# What Airwallex can't be reached for is left for the next run.
+class ClassPaymentsJob < ApplicationJob
+  queue_as :default
+
+  def perform
+    return unless Payments.on?
+
+    now = Time.current
+    charge(now)
+    finish_late_payments(now)
+    hold(now)
+    finish_joining(now)
+    GroupClasses::Subscriptions.new(now: now).call
+    release(now)
+  end
+
+  private
+
+  def charge(now)
+    ended = GroupClass.where(status: "open", ends_at: ..now)
+    by_starter = GroupClass.where(status: "cancelled", cancelled_reason: "starter")
+    ended.or(by_starter).where(settled_at: nil).find_each do |group_class|
+      trying("class #{group_class.id} not charged for yet") { GroupClasses::Settle.new(group_class, now: now).call }
+    end
+  end
+
+  def finish_late_payments(now)
+    held = CardPayment.where(status: "held").for_classes.select(:group_class_place_id)
+    UnpaidCharge.owing.where(group_class_place_id: held).find_each do |charge|
+      trying("unpaid place #{charge.group_class_place_id} not charged yet") { Payments::Unpaid.settle(charge, now: now) }
+    end
+  end
+
+  def hold(now)
+    held = CardPayment.where(status: "held").for_classes.select(:group_class_place_id)
+    due = GroupClassPlace.confirmed.where(monthly: false).joins(:group_class).where.not(id: held)
+                         .where(group_classes: { status: "open", starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days) })
+    due.includes(:learner, :payer, group_class: { coach_profile: :user }).find_each do |place|
+      next unless place.payer.airwallex_customer_id && Payments::ClassHold.due?(place.group_class, now)
+
+      payment = trying("place #{place.id} not held yet") { Payments::ClassHold.new(place, now: now).call }
+      next if payment&.held?
+
+      if payment&.status == "failed" || now >= Payments::ClassHold.deadline(place.group_class)
+        GroupClasses::PlaceLost.new(place, now: now).call
+      elsif payment&.status == "needs_action"
+        ask_to_approve(place, payment)
+      end
+    end
+  end
+
+  def ask_to_approve(place, payment)
+    asked = Notification.where(user: place.payer, kind: "class_needs_approval").where("data->>'place_id' = ?", place.id)
+    return if asked.exists?
+
+    Notify.record(user: place.payer, kind: "class_needs_approval",
+                  data: GroupClasses.place_data(place).merge(
+                    amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
+                    approve_by: Payments::ClassHold.deadline(place.group_class).in_time_zone.iso8601
+                  ))
+  end
+
+  def finish_joining(now)
+    GroupClassPlace.paying.includes(:group_class, :payer).group_by { [ _1.group_class, _1.payer ] }.each do |(group_class, payer), places|
+      next if GroupClasses::Join.finish(group_class, payer, now: now)
+
+      latest = [ *places.map(&:updated_at), CardPayment.where(group_class_place: places).maximum(:updated_at) ].compact.max
+      GroupClasses::Join.let_go(group_class, payer, now: now) if latest < now - CardHoldsJob::LEFT_BEHIND_AFTER
+    rescue Requests::Refused => e
+      Rails.logger.info("ClassPaymentsJob: #{payer.id} didn't join class #{group_class.id}: #{e.code}")
+    end
+  end
+
+  def release(now)
+    given_up = CardPayment.open.joins(group_class_place: :group_class)
+                          .where("(group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL) " \
+                                 "OR group_class_places.monthly OR (group_classes.status <> 'open' AND " \
+                                 "(group_classes.cancelled_reason IS DISTINCT FROM 'starter' OR group_class_places.late_charge_cents IS NULL))")
+    given_up.find_each do |payment|
+      trying("hold #{payment.id} not released") { Payments::ReleaseHold.new(payment, now: now).call }
+    end
+  end
+
+  # nil, with a line in the log, when Airwallex can't be reached.
+  def trying(what)
+    yield
+  rescue Payments::Unavailable => e
+    Rails.logger.warn("ClassPaymentsJob: #{what}: #{e.message}")
+    nil
+  end
+end

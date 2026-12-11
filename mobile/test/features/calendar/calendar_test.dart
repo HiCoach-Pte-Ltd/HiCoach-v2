@@ -3,7 +3,8 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/calendar/calendar_controller.dart';
 import 'package:hi_coach/features/calendar/calendar_screen.dart';
-import 'package:material_ui/material_ui.dart' show Size, ValueKey;
+import 'package:material_ui/material_ui.dart'
+    show AppLifecycleState, RouteInformation, Size, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -16,6 +17,9 @@ const _family = 'family@group.calendar.example';
 
 /// Records the links opened outside the app.
 class _OpenedLinks implements Sharing {
+  @override
+  dynamic noSuchMethod(Invocation _) => throw UnimplementedError();
+
   final opened = <Uri>[];
 
   @override
@@ -54,8 +58,10 @@ TestApp _app(
   Map<String, dynamic>? after,
   List<Uri>? opened,
   Sharing? sharing,
+  bool web = false,
 }) => TestApp(
   token: 'tok',
+  web: web,
   now: _saturdayMorning,
   overrides: [
     openGoogleProvider.overrideWithValue((uri) async {
@@ -87,6 +93,20 @@ TestApp _app(
 Future<void> _open(WidgetTester t, TestApp app, [String query = '']) async {
   await app.pump(t);
   app.container.read(routerProvider).go('${Routes.settingsCalendar}$query');
+  await t.pumpAndSettle();
+}
+
+/// The phone opens the app from an address and brings it back to the front,
+/// as after Google's page.
+Future<void> _openAppLink(WidgetTester t, TestApp app, String path) async {
+  t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+  await app.container
+      .read(routerProvider)
+      .routeInformationProvider
+      .didPushRouteInformation(
+        RouteInformation(uri: Uri.parse('$appLinkScheme://app/$path')),
+      );
+  t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   await t.pumpAndSettle();
 }
 
@@ -139,6 +159,61 @@ void main() {
       hasLength(1),
     );
     expect(opened.single.host, 'accounts.google.com');
+  });
+
+  for (final (web, from) in [(true, 'web'), (false, 'phone')]) {
+    testPhone('connecting tells the server it started in the $from app', (
+      t,
+    ) async {
+      final app = _app(_calendar(connected: false), web: web);
+      await _open(t, app);
+      await t.tap(find.byKey(const ValueKey('calendar-connect')));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/calendar/connect').single.data,
+        {'from': from},
+      );
+    });
+  }
+
+  testPhone('the phone app opened again after Google shows the calendar as it '
+      'is now', (t) async {
+    final calendar = _calendar(connected: false);
+    final app = _app(calendar);
+    await _open(t, app);
+    expect(find.byKey(const ValueKey('calendar-connect')), findsOneWidget);
+
+    calendar.addAll(_calendar());
+    await _openAppLink(t, app, 'settings/calendar?calendar=connected');
+    expect(find.text('Google Calendar connected.'), findsOneWidget);
+    expect(find.text('Connected as $_main'), findsOneWidget);
+  });
+
+  testPhone('connecting again after disconnecting shows the calendar', (
+    t,
+  ) async {
+    final app = _app(_calendar(), after: _calendar(connected: false));
+    await _open(t, app);
+    await _openAppLink(t, app, 'settings/calendar?calendar=connected');
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect-sure')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('calendar-connect')), findsOneWidget);
+    expect(find.text('Google Calendar connected.'), findsNothing);
+
+    await _openAppLink(t, app, 'settings/calendar?calendar=connected');
+    expect(find.text('Connected as $_main'), findsOneWidget);
+  });
+
+  testPhone('an address from outside the app opens no other screen', (t) async {
+    final app = _app(_calendar());
+    await _open(t, app);
+    await _openAppLink(t, app, 'settings/bank-account');
+    expect(
+      app.container.read(routerProvider).state.uri.toString(),
+      Routes.home,
+    );
   });
 
   testPhone('back from Google, the screen says what happened', (t) async {

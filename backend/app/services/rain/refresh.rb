@@ -3,27 +3,29 @@ module Rain
   # While no lesson or group class with a picked place is within 24 hours, nothing is asked.
   # Otherwise (a group class counts as a lesson in what follows):
   #
-  # - NEA's forecasts in words are read again: the 2-hour one every 15 minutes, the 24-hour one
-  #   every 30 minutes.
-  # - While a lesson starts within the next hour or so, NEA's newest rain reading is added to the
-  #   ones kept. With less than most of the last hour kept (the first run for a while), the day's
-  #   readings so far are read once to fill it in. Readings older than 2 hours are dropped.
+  # - While a lesson starts within the next hour or so, NEA's newest rain readings are added to the
+  #   ones kept. Readings older than 2 hours are dropped, except those from the hour before a
+  #   lesson still under way, whose card keeps showing them.
   # - OpenWeather is asked for each lesson place's chance of rain, again every 3 hours. A place
   #   whose position has been cleared (Google allows 30 days) gets it back from Google first.
   #
   # A source that can't be reached is left for the next run; what was kept stays.
   class Refresh
-    TWO_HOUR_EVERY = 15.minutes
-    DAY_EVERY = 30.minutes
+    # How often RefreshRainJob runs (config/recurring.yml).
+    EVERY = 5.minutes
     FORECAST_EVERY = 3.hours
     # The rain check starts 1 hour before a lesson; readings are kept from one run before that.
     READINGS_AHEAD = CHECK_AHEAD + 5.minutes
     KEEP_READINGS = 2.hours
-    # NEA gives 12 readings an hour. Fewer than this many from the last hour: the day is read.
-    ENOUGH_READINGS = 10
     # OpenWeather's free plan allows 60 requests a minute.
     MOST_PLACES = 50
     DROP_FORECASTS_AFTER = 2.days
+
+    # Whether a lesson starts within the next hour or so, so the rain readings are kept up to date
+    # (Rain::Cards checks the same to tell whether the job has fallen behind).
+    def self.readings_due?(lessons, now)
+      lessons.any? { _1.starts_at > now && _1.starts_at <= now + READINGS_AHEAD }
+    end
 
     def initialize(now: Time.current)
       @now = now
@@ -38,49 +40,30 @@ module Rain
       end.sort_by(&:starts_at)
       return if lessons.empty?
 
-      words
       readings(lessons)
       forecasts(lessons.map(&:place_id).uniq)
     end
 
     private
 
-    def words
-      return unless Rain.nea
-
-      keep(WeatherFeed::TWO_HOUR, TWO_HOUR_EVERY) { Rain.nea.two_hour }
-      keep(WeatherFeed::DAY, DAY_EVERY) { Rain.nea.twenty_four_hour }
-    end
-
-    def keep(name, every)
-      feed = WeatherFeed.find_or_initialize_by(name: name)
-      return if feed.persisted? && feed.fetched_at > @now - every
-
-      feed.update!(payload: yield, fetched_at: @now)
-    rescue Unavailable => e
-      Rails.logger.warn("Rain: #{name} not refreshed: #{e.message}")
-    end
-
     def readings(lessons)
-      return unless Rain.nea && lessons.any? { _1.starts_at > @now && _1.starts_at <= @now + READINGS_AHEAD }
+      return unless Rain.nea && self.class.readings_due?(lessons, @now)
 
+      # lessons are in start order, and the ones under way are among them.
+      keep_from = [ @now - KEEP_READINGS, lessons.first.starts_at - CHECK_AHEAD ].min
       feed = WeatherFeed.find_or_initialize_by(name: WeatherFeed::RAIN)
-      kept = merge(feed.payload, Rain.nea.rainfall)
-      kept = merge(kept, Rain.nea.rainfall(date: @now.in_time_zone.to_date)) if thin?(kept)
-      kept["readings"] = kept["readings"].select { time(_1["at"]) > @now - KEEP_READINGS }.sort_by { time(_1["at"]) }
+      kept = merge(feed.payload, Rain.nea.rainfall(date: @now.in_time_zone.to_date))
+      kept["readings"] = kept["readings"].select { time(_1["at"]) > keep_from }.sort_by { time(_1["at"]) }
       feed.update!(payload: kept, fetched_at: @now)
     rescue Unavailable => e
       Rails.logger.warn("Rain: rain readings not refreshed: #{e.message}")
     end
 
-    # One reading for each time; a station keeps the position it was last given.
+    # One reading for each time, as it was last read: the newest one gets more stations each time. A
+    # station keeps the position it was last given.
     def merge(kept, read)
-      readings = Array(kept["readings"]) + Array(read["readings"])
+      readings = Array(read["readings"]) + Array(kept["readings"])
       { "stations" => (kept["stations"] || {}).merge(read["stations"] || {}), "readings" => readings.uniq { time(_1["at"]) } }
-    end
-
-    def thin?(kept)
-      kept["readings"].count { time(_1["at"]) > @now - CHECK_AHEAD } < ENOUGH_READINGS
     end
 
     def time(text) = Time.zone.iso8601(text)

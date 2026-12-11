@@ -236,7 +236,7 @@ class CardHoldsJobTest < ActiveJob::TestCase
     waiting = lesson(status: "waiting_for_coach")
     with_payments do |fake|
       id = fake.create_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 8000, order_id: "lesson-x")
-      fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id, payment_method_id: nil)
+      fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id)
       payment = CardPayment.create!(lesson: waiting, payer: sarah, payment_card: card, amount_cents: 8000, status: "held",
                                     intent_id: id, held_at: now, created_at: now, updated_at: now)
 
@@ -256,7 +256,7 @@ class CardHoldsJobTest < ActiveJob::TestCase
     waiting = lesson(status: "waiting_for_student")
     with_payments do |fake|
       id = fake.create_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 8000, order_id: "lesson-x")
-      fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id, payment_method_id: nil)
+      fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id)
       payment = CardPayment.create!(lesson: waiting, payer: sarah, payment_card: card, amount_cents: 8000, status: "held",
                                     intent_id: id, held_at: now, created_at: now, updated_at: now)
 
@@ -274,8 +274,8 @@ class CardHoldsJobTest < ActiveJob::TestCase
     %w[development production].each do |env|
       task = config.fetch(env).fetch("card_holds")
       assert_equal "CardHoldsJob", task["class"]
-      next_run = Fugit.parse(task["schedule"]).next_time(t("2026-12-15 16:57:30")).to_t
-      assert_equal t("2026-12-15 17:00"), next_run.in_time_zone
+      runs = Fugit.parse(task["schedule"]).then { |cron| [ cron.next_time(t("2026-12-15 16:57:30")), cron.next_time(t("2026-12-15 17:02")) ] }
+      assert_equal [ t("2026-12-15 17:02"), t("2026-12-15 17:07") ], runs.map { _1.to_t.in_time_zone }
     end
   end
 end

@@ -3,7 +3,10 @@
 # the one link students join through, and what every week's class is made from. Each week is a
 # GroupClass row, made 4 weeks ahead (GroupClasses::ExtendWeekly); a week past weeks_created_until
 # has no row yet and holds its time all the same (GroupClasses::WeeklyHolds). A student who joins
-# is a member, with a place in every week's class.
+# is a member, with a place in every week's class. listed: anyone can find it (GroupClass#anyone?).
+# monthly_price_cents: what a student who pays monthly pays for a month of it (GroupClasses::Monthly);
+# nil when every student pays for each class. started_by and the distance charge are as a class's own
+# (GroupClass), copied to each week.
 class GroupClassSeries < ApplicationRecord
   include LinkCode
   include CancellationWindow
@@ -16,7 +19,11 @@ class GroupClassSeries < ApplicationRecord
   belongs_to :sport
   # The place picked from Google's suggestions; nil for a place that was only typed.
   belongs_to :place, optional: true
+  belongs_to :started_by, class_name: "Learner", optional: true
+  # The weekly request that asked for it, for one a student started.
+  has_one :asked_for, class_name: "RecurringSeries", dependent: :nullify, inverse_of: :group_class_series
   has_many :group_classes, dependent: :destroy
+  has_many :class_months, dependent: :destroy
   has_many :members, class_name: "GroupClassMember", dependent: :destroy
 
   validates :weekday, inclusion: { in: 1..7 }
@@ -26,6 +33,8 @@ class GroupClassSeries < ApplicationRecord
   validates :capacity, inclusion: { in: GroupClass::CAPACITIES }
   validates :min_students, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validates :status, inclusion: { in: STATUSES }
+  validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
+  validates :monthly_price_cents, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validate :ends_after_it_starts
 
   def url = WebAddress.url("g/#{display_code}")

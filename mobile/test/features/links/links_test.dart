@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -6,6 +8,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:hi_coach/features/links/link_models.dart';
+import 'package:hi_coach/features/links/link_times.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
@@ -20,6 +23,9 @@ class FakeSharing implements Sharing {
   final opened = <Uri>[];
   final shared = <String>[];
 
+  /// The names of the files given to the person, with their contents.
+  final saved = <String, List<int>>{};
+
   @override
   Future<void> copy(String text) async => copied.add(text);
 
@@ -31,6 +37,14 @@ class FakeSharing implements Sharing {
 
   @override
   Future<void> share(String text, {String? subject}) async => shared.add(text);
+
+  @override
+  Future<void> saveFile(
+    List<int> bytes, {
+    required String name,
+    required String type,
+    required Object origin,
+  }) async => saved[name] = bytes;
 }
 
 class FakeContacts implements ContactsPicker {
@@ -118,6 +132,74 @@ Map<String, dynamic> inviteJson({bool sent = false}) => {
   'sent_count': sent ? 1 : 0,
 };
 
+/// The ids of the coach's two sports in docs/api/examples/coach_sports.json.
+const tennisId = '1b0e6a52-7d4c-4e21-a7a5-3f2d9c8b6e10';
+const pickleballId = '5c3e8f10-2a4b-4c6d-9e8f-0a1b2c3d4e20';
+
+/// What a coach teaches: Tennis at S$80 an hour and, with [two], Pickleball
+/// at [pickleballRate] (null while it has no rate).
+Map<String, dynamic> sportsJson({bool two = false, int? pickleballRate}) {
+  final j = deepCopy(readExample('coach_sports')) as Map<String, dynamic>;
+  final sports = j['sports'] as List<dynamic>;
+  (sports[1] as Map<String, dynamic>)['hourly_rate_cents'] = pickleballRate;
+  if (!two) sports.removeLast();
+  return j;
+}
+
+/// Answers as the API does for a coach of Tennis and Pickleball: a call
+/// about a lesson or a class needs `sport_id`, and a sport with no rate yet
+/// is refused. Null for every other call.
+ResponseBody? twoSportsReply(RequestOptions o, {int? pickleballRate = 6000}) {
+  if (o.path == '/api/v1/coach/sports') {
+    return jsonReply(
+      200,
+      sportsJson(two: true, pickleballRate: pickleballRate),
+    );
+  }
+  final given = o.method == 'GET' ? o.queryParameters : o.data;
+  final needsSport =
+      o.path.contains('/coach/lesson_links') ||
+      o.path.contains('/coach/group_classes');
+  if (!needsSport || given is! Map) return null;
+  final sport = given['sport_id'];
+  if (sport != tennisId && sport != pickleballId) {
+    return jsonReply(422, {
+      'error': {
+        'code': 'link_sport',
+        'message': 'Pick one of the sports you teach.',
+      },
+    });
+  }
+  if (sport == pickleballId && pickleballRate == null) {
+    return jsonReply(409, {
+      'error': {'code': 'rate_needed', 'message': rateNeeded},
+    });
+  }
+  if (o.path.endsWith('/lesson_links/check')) {
+    final usual = sport == tennisId ? 8000 : pickleballRate!;
+    return jsonReply(200, {...checkJson(), 'usual_hourly_rate_cents': usual});
+  }
+  return null;
+}
+
+const checkPath = '/api/v1/coach/lesson_links/check';
+const rateLabel = r'Hourly rate (S$)';
+const rateNeeded = 'Set your hourly rate for Pickleball first.';
+
+/// Picks [choice] in the Sport dropdown on show.
+Future<void> pickSport(WidgetTester t, String choice) async {
+  final box = find.byType(DropdownButtonFormField<String>);
+  await t.ensureVisible(box);
+  await t.pumpAndSettle();
+  await t.tap(box);
+  await t.pumpAndSettle();
+  await t.tap(find.text(choice).last);
+  await t.pumpAndSettle();
+}
+
+String boxText(WidgetTester t, String label) =>
+    t.widget<TextField>(field(label)).controller!.text;
+
 /// The signed-in coach's app, answering New lesson's and Invite's calls from
 /// [reply] first and everything else as on the lesson screen.
 TestApp linksApp({
@@ -134,6 +216,7 @@ TestApp linksApp({
       final own = reply?.call(o);
       if (own != null) return own;
       return switch ((o.method, o.path)) {
+        ('GET', '/api/v1/coach/sports') => jsonReply(200, sportsJson()),
         ('GET', '/api/v1/coach/students') => jsonReply(200, studentsJson),
         ('GET', '/api/v1/coach/lesson_links/check') => jsonReply(
           200,
@@ -143,6 +226,7 @@ TestApp linksApp({
           200,
           inviteJson(),
         ),
+        ('GET', priceAdvicePath) => jsonReply(200, priceAdviceJson),
         _ => base(o),
       };
     },
@@ -212,6 +296,70 @@ void main() {
   });
 
   group('New lesson', () {
+    testPhone("starts at the coach's next free time", (t) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+              ? jsonReply(200, {'starts_at': '2026-12-14T17:00:00+08:00'})
+              : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('Mon 14 Dec'), findsOneWidget);
+      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+      expect(
+        app
+            .requestsTo('GET', '/api/v1/coach/lesson_links/next_free')
+            .single
+            .queryParameters,
+        {'duration_minutes': '60'},
+      );
+      expect(
+        app.requestsTo('GET', checkPath).last.queryParameters['starts_at'],
+        '2026-12-14T17:00:00+08:00',
+      );
+    });
+
+    testPhone('flipping Repeats before the free time comes still moves it', (
+      t,
+    ) async {
+      final app = linksApp(
+        reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+            ? jsonReply(200, {'starts_at': '2026-12-14T17:00:00+08:00'})
+            : null,
+      );
+      await app.pump(t);
+      final gate = Completer<void>();
+      app.adapter.hold = gate.future;
+      app.container.read(routerProvider).push(Routes.lessonLink);
+      // The replies are held, so a spinner keeps the frames going.
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.ensureVisible(find.text('Repeats'));
+      await t.tap(find.text('Repeats'));
+      await t.pump();
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Mon 14 Dec'), findsOneWidget);
+      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+    });
+
+    testPhone('with no free time it starts at 9:00 am tomorrow', (t) async {
+      await open(
+        t,
+        linksApp(
+          reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+              ? jsonReply(200, {'starts_at': null})
+              : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('Sun 13 Dec'), findsOneWidget);
+      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+    });
+
     testPhone('sends the link and opens Share the link', (t) async {
       final sharing = FakeSharing();
       final app = await open(
@@ -425,6 +573,214 @@ void main() {
       );
     });
 
+    testPhone('the rate box says what the coach receives; Use takes the '
+        'suggested rate for this link', (t) async {
+      final app = await open(t, linksApp(), Routes.lessonLink);
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      // The coach's usual rate is in the box, so it is asked about.
+      expect(app.requestsTo('GET', priceAdvicePath).single.queryParameters, {
+        'rate_cents': '8000',
+      });
+      expect(
+        find.text(priceAdviceJson['receive_line']! as String),
+        findsOneWidget,
+      );
+
+      await tapText(t, r'Use S$85');
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<TextField>(field(r'Hourly rate (S$)')).controller!.text,
+        '85',
+      );
+      expect(
+        app
+            .requestsTo('GET', '/api/v1/coach/lesson_links/check')
+            .last
+            .queryParameters['hourly_rate_cents'],
+        '8500',
+      );
+      expect(
+        find.text(r'For this link only. Your usual rate is S$80 an hour.'),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('a coach of one sport is not asked which', (t) async {
+      final app = await open(t, linksApp(), Routes.lessonLink);
+      expect(find.text('Sport'), findsNothing);
+      expect(find.text(r'S$80'), findsOneWidget);
+      final checks = app.requestsTo('GET', checkPath);
+      expect(checks.single.queryParameters, isNot(contains('sport_id')));
+    });
+
+    testPhone('a coach of two sports picks one, and its rate loads', (t) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              twoSportsReply(o) ??
+              (o.method == 'POST' && o.path.endsWith('lesson_links')
+                  ? jsonReply(201, {'lesson_id': lessonId, 'link': linkJson})
+                  : null),
+        ),
+        Routes.lessonLink,
+      );
+      // It starts with the first sport, and never asks without one.
+      expect(find.text('Sport'), findsOneWidget);
+      expect(find.text('Tennis'), findsOneWidget);
+      expect(
+        app
+            .requestsTo('GET', checkPath)
+            .map((r) => r.queryParameters['sport_id']),
+        [tennisId],
+      );
+      expect(boxText(t, rateLabel), '80');
+
+      await pickSport(t, 'Pickleball');
+      expect(boxText(t, rateLabel), '60');
+      expect(
+        find.textContaining('Leave it empty for "Pickleball lesson"'),
+        findsOneWidget,
+      );
+      final check = app.requestsTo('GET', checkPath).last.queryParameters;
+      expect(check['sport_id'], pickleballId);
+      expect(check, isNot(contains('hourly_rate_cents')));
+
+      await tapText(t, 'Lisa Moh');
+      await typeIn(t, 'Place', 'Condo court');
+      await tapText(t, 'Send lesson link');
+      final body = sentBody(app, 'POST', '/api/v1/coach/lesson_links');
+      expect(body['sport_id'], pickleballId);
+      expect(body, isNot(contains('hourly_rate_cents')));
+    });
+
+    testPhone('a rate typed for the link stays when the sport changes', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        linksApp(reply: twoSportsReply),
+        Routes.lessonLink,
+      );
+      await typeIn(t, rateLabel, '95');
+      await t.pump(const Duration(milliseconds: 500));
+      await pickSport(t, 'Pickleball');
+      expect(boxText(t, rateLabel), '95');
+      expect(
+        find.text(r'For this link only. Your usual rate is S$60 an hour.'),
+        findsOneWidget,
+      );
+      expect(
+        app.requestsTo('GET', checkPath).last.queryParameters,
+        containsPair('hourly_rate_cents', '9500'),
+      );
+
+      // Typed back to the sport's own rate, it goes with the sport.
+      await typeIn(t, rateLabel, '60');
+      await t.pump(const Duration(milliseconds: 500));
+      await pickSport(t, 'Tennis');
+      expect(boxText(t, rateLabel), '80');
+    });
+
+    testPhone("a sport with no rate yet shows the server's sentence", (
+      t,
+    ) async {
+      await open(
+        t,
+        linksApp(reply: (o) => twoSportsReply(o, pickleballRate: null)),
+        Routes.lessonLink,
+      );
+      await pickSport(t, 'Pickleball');
+      expect(find.text(rateNeeded), findsOneWidget);
+      expect(boxText(t, rateLabel), isEmpty); // not Tennis's S$80
+
+      await pickSport(t, 'Tennis');
+      expect(find.text(rateNeeded), findsNothing);
+      expect(boxText(t, rateLabel), '80');
+    });
+
+    testPhone('starts with a sport that has a rate', (t) async {
+      final sports = sportsJson(two: true, pickleballRate: 6000);
+      (sports['sports'] as List<dynamic>).first['hourly_rate_cents'] = null;
+      await open(
+        t,
+        linksApp(
+          reply: (o) => o.path == '/api/v1/coach/sports'
+              ? jsonReply(200, sports)
+              : twoSportsReply(o),
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('Pickleball'), findsOneWidget);
+      expect(boxText(t, rateLabel), '60');
+    });
+
+    testPhone('sports that fail to load are asked for again', (t) async {
+      var fails = 1;
+      await open(
+        t,
+        linksApp(
+          reply: (o) => o.path == '/api/v1/coach/sports' && fails-- > 0
+              ? errorReply(500, 'server_error')
+              : twoSportsReply(o),
+        ),
+        Routes.lessonLink,
+      );
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpAndSettle();
+      expect(find.text('Sport'), findsOneWidget);
+      expect(boxText(t, rateLabel), '80');
+    });
+
+    testPhone('opened for a student, New lesson starts with them', (t) async {
+      final app = await open(t, linksApp(), Routes.lessonLinkFor('l1', 'p1'));
+      expect(find.text('Lisa Moh'), findsOneWidget);
+      expect(find.text('Parent of Chloe · 9 this year'), findsOneWidget);
+      expect(find.text('Change'), findsOneWidget);
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/students').first.queryParameters,
+        {'payer_id': 'p1'},
+      );
+    });
+
+    testPhone('opened for a student, Change lists all the students', (t) async {
+      const marcus = {
+        'learner_id': 'l2',
+        'payer_id': 'p2',
+        'name': 'Marcus Tan',
+        'learner_name': 'Marcus Tan',
+        'learner_age': null,
+        'line': null,
+        'for_child': false,
+      };
+      await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.method == 'GET' &&
+                  o.path == '/api/v1/coach/students' &&
+                  !o.queryParameters.containsKey('payer_id')
+              ? jsonReply(200, {
+                  'students': [...studentsJson['students']!, marcus],
+                })
+              : null,
+        ),
+        Routes.lessonLinkFor('l1', 'p1'),
+      );
+      await tapText(t, 'Change');
+      expect(find.text('Marcus Tan'), findsOneWidget);
+    });
+
+    testPhone('opened for a student no longer found, the coach picks', (
+      t,
+    ) async {
+      await open(t, linksApp(), Routes.lessonLinkFor('gone', 'p1'));
+      expect(find.text('Change'), findsNothing);
+      expect(find.text('Search your students'), findsOneWidget);
+    });
+
     testPhone('searching asks the API with the words typed', (t) async {
       final app = await open(t, linksApp(), Routes.lessonLink);
       await t.enterText(find.byType(TextField).first, 'chl');
@@ -491,6 +847,25 @@ void main() {
         'title': 'Serve practice',
       });
       expect(find.text('Serve practice'), findsOneWidget);
+    });
+
+    testPhone('a link for a new student says "the student", not "New"', (
+      t,
+    ) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      (lesson['lesson'] as Map<String, dynamic>)
+        ..['learner_name'] = 'New student'
+        ..['payer_name'] = null;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      await open(t, linksApp(lesson: lesson), Routes.lesson(lessonId));
+      await tapText(t, 'Edit details');
+      expect(find.text('The student'), findsOneWidget);
+      expect(find.text('Note for the student'), findsWidgets);
+      expect(find.text('New'), findsNothing);
+      expect(find.textContaining('for New'), findsNothing);
     });
 
     testPhone('a lesson outside a series skips the scope question', (t) async {
@@ -661,6 +1036,13 @@ void main() {
       expect(find.text('Marcus Tan'), findsNothing);
       expect(find.text('Ready to invite'), findsNothing);
     });
+  });
+
+  test('start times cover the whole day, every half hour', () {
+    expect(linkStartMinutes, hasLength(48));
+    expect(clock(linkStartMinutes.first), '12:00 am');
+    expect(clock(23 * 60), '11:00 pm');
+    expect(clock(linkStartMinutes.last), '11:30 pm');
   });
 
   test('the rate box reads dollars and shows cents as dollars', () {

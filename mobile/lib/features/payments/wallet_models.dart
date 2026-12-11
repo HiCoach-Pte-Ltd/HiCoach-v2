@@ -8,6 +8,7 @@ class Wallet {
     required this.availableCents,
     required this.pendingCents,
     required this.pending,
+    this.disagreedLine,
     required this.withdraw,
     required this.onTheWay,
     this.owedLine,
@@ -24,13 +25,19 @@ class Wallet {
 
   /// One entry for each day pending money becomes available, soonest first.
   final List<PendingDay> pending;
+
+  /// The part of what is pending that waits for HiCoach, ready-made by the
+  /// backend ("S$76.12 waits until HiCoach decides about a lesson."); null
+  /// when nothing does.
+  final String? disagreedLine;
   final WithdrawOffer withdraw;
 
   /// Withdrawals asked for and not paid yet, as one amount.
   final MoneyOnTheWay? onTheWay;
 
-  /// What a disputed payment left the coach owing, ready-made by the backend
-  /// ("You owe S$80 for a disputed payment. ..."); null when nothing is owed.
+  /// What a payment that went back to a student left the coach owing, ready-made
+  /// by the backend ("You owe S$80 for a payment that went back to a student.
+  /// ..."); null when nothing is owed.
   final String? owedLine;
 
   /// A line the API wants shown, such as that no money is sent on the test
@@ -56,6 +63,10 @@ class Wallet {
       availableCents: jsonInt(json, 'available_cents'),
       pendingCents: jsonInt(json, 'pending_cents'),
       pending: jsonList(json, 'pending', PendingDay.fromJson),
+      // Newer than the rest: a backend from before it sends none.
+      disagreedLine: json.containsKey('disagreed_line')
+          ? jsonOptString(json, 'disagreed_line')
+          : null,
       withdraw: WithdrawOffer.fromJson(jsonMap(json, 'withdraw')),
       onTheWay: onTheWay == null ? null : MoneyOnTheWay.fromJson(onTheWay),
       // Newer than the rest: a backend from before it sends none.
@@ -187,7 +198,9 @@ class WalletEarning {
     required this.amountCents,
     required this.title,
     required this.earnedAt,
+    required this.datedOn,
     required this.availableOn,
+    this.waitingLine,
   });
 
   final String id;
@@ -199,15 +212,29 @@ class WalletEarning {
   final String title;
   final DateTime earnedAt;
 
+  /// The day the row shows (midnight UTC of that date): the lesson's or
+  /// class's own day, which a charge after midnight would otherwise move on.
+  final DateTime datedOn;
+
   /// The day it can be withdrawn, while it is still pending (midnight UTC of
   /// that date); null once it is available.
   final DateTime? availableOn;
+
+  /// "waits for HiCoach's decision", for a lesson disagreed about; null
+  /// otherwise.
+  final String? waitingLine;
+
+  bool get pending => availableOn != null || waitingLine != null;
 
   factory WalletEarning.fromJson(Map<String, dynamic> json) => WalletEarning(
     id: jsonString(json, 'id'),
     amountCents: jsonInt(json, 'amount_cents'),
     title: jsonString(json, 'title'),
     earnedAt: jsonInstant(json, 'earned_at'),
+    datedOn: jsonDate(json, 'dated_on'),
     availableOn: jsonOptDate(json, 'available_on'),
+    waitingLine: json.containsKey('waiting_line')
+        ? jsonOptString(json, 'waiting_line')
+        : null,
   );
 }

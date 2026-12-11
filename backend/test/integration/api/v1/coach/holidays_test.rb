@@ -106,6 +106,56 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  def get_list(at = now, as: :daniel)
+    travel_to(at) { get "/api/v1/coach/holidays", headers: auth(as) }
+    response.parsed_body["holidays"]
+  end
+
+  test "the list example is exactly what the endpoint returns" do
+    get_list
+    assert_response :ok
+    assert_equal example("coach_holidays.json"), response.parsed_body
+  end
+
+  test "a holiday that runs straight into the next one says the coach is back after the last" do
+    # The fixture holiday is Thu 24 – Sun 27 Dec; these two lead up to it, one day after another.
+    CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-21", ends_on: "2026-12-22")
+    CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-23", ends_on: "2026-12-23")
+    CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2027-01-04", ends_on: "2027-01-05")
+    list = get_list
+    assert_equal [ "You're back Mon 28 Dec." ] * 3 + [ "You're back Wed 6 Jan." ], list.map { _1["back"] }
+  end
+
+  test "another coach's holiday the next day doesn't change when this coach is back" do
+    CoachHoliday.create!(coach_profile: coach_profiles(:new_coach), starts_on: "2026-12-28", ends_on: "2026-12-30")
+    assert_equal "You're back Mon 28 Dec.", get_list.find { _1["dates"] == "Thu 24 – Sun 27 Dec" }["back"]
+  end
+
+  test "the list has every holiday that hasn't ended, soonest first, and only the coach's own" do
+    CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2027-02-01", ends_on: "2027-02-05")
+    CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-14", ends_on: "2026-12-14")
+    CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-01", ends_on: "2026-12-05")
+    list = get_list
+    assert_equal [ "Mon 14 Dec", "Thu 24 – Sun 27 Dec", "Mon 1 – Fri 5 Feb" ], list.map { _1["dates"] }
+    assert_equal [ "Starts in 2 days", "Starts in 12 days", "Starts in 7 weeks" ], list.map { _1["when"] }
+    assert_equal [ 1, 4, 5 ], list.map { _1["days"] }
+    assert_equal "You're back Sat 6 Feb.", list.last["back"]
+  end
+
+  test "a holiday on now says so, and one that started before today keeps its first day" do
+    first = get_list(t("2026-12-24 09:00")).first
+    assert_equal [ true, "On now", false ], first.values_at("on_now", "when", "first_day_stays")
+    first = get_list(t("2026-12-26 09:00")).first
+    assert_equal [ true, true ], first.values_at("on_now", "first_day_stays")
+    assert_equal "Starts tomorrow", get_list(t("2026-12-23 09:00")).first["when"]
+    assert_empty get_list(t("2026-12-28 09:00"))
+  end
+
+  test "the list is for coaches only" do
+    get_list(as: :lisa)
+    assert_response :forbidden
+  end
+
   def christmas_path(suffix = "") = "/api/v1/coach/holidays/#{coach_holidays(:daniel_christmas).id}#{suffix}"
 
   test "the change preview of removing changes nothing and says what comes back" do

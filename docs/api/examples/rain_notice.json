@@ -1,0 +1,11 @@
+{
+  "id": "9b0c5c1e-3f0a-4d57-9a53-6a1f0c2b7e11",
+  "title": "Rain near Farrer Park Tennis Centre in the last hour",
+  "line": "Before your 9:00 am lesson with Marcus Tan.",
+  "lesson_id": "ce730386-0718-54ed-9b83-1bb9c7193159",
+  "group_class_id": null,
+  "ask": {
+    "label": "Ask Marcus about the court",
+    "message": "Hi Marcus, it has rained near Farrer Park Tennis Centre in the last hour. How does the court look? Is our 9:00 am lesson still on?"
+  }
+}

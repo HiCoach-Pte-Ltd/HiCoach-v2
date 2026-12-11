@@ -9,8 +9,8 @@ module SkippedWeeks
   # parent asked (Family, asked_for_another_time). A coach who takes no requests to move a lesson
   # still takes these (Joshua, 9 Dec 2026); the times offered follow the coach's limit for a move.
   #
-  # A time is one the page offers: a free time of the coach's as long as the weekly lesson, from the
-  # coach's minimum notice to 4 weeks ahead (Requests::Book's dates).
+  # A time is one the page offers: a free time of the coach's as long as the weekly lesson, leaving
+  # the coach's travel time around other lessons, from the coach's minimum notice to 4 weeks ahead (Requests::Book's dates).
   #
   # Refused (Requests::Refused): week_not_open (the week can't have another time picked any more:
   # not skipped, the weekly lesson ended, more than 4 weeks after it, or another time already waits
@@ -84,7 +84,8 @@ module SkippedWeeks
       return false unless starts_at >= self.class.earliest(@coach, @now) && starts_at.to_date <= self.class.last_date(@now)
 
       @diary ||= Coach::FreeSlots::Diary.new(@coach, from: @now.in_time_zone.to_date, to: self.class.last_date(@now))
-      slots = Coach::FreeSlots.new(@coach, date: starts_at.to_date, length_minutes: @series.duration_minutes, now: @now, diary: @diary)
+      slots = Coach::FreeSlots.new(@coach, date: starts_at.to_date, length_minutes: @series.duration_minutes, now: @now, diary: @diary,
+                                          travel_minutes: @coach.travel_minutes)
                               .call[:slots]
       slots.any? { _1[:state] == "free" && Time.iso8601(_1[:starts_at]) == starts_at }
     end

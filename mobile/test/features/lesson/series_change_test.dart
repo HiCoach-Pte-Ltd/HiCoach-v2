@@ -129,6 +129,7 @@ void main() {
     );
     final done = SkippedWeek.fromJson(example('coach_series_week_skipped'));
     expect(done.date, DateTime.utc(2027, 1, 18));
+    expect(done.dates, [DateTime.utc(2027, 1, 18)]);
   });
 
   testPhone('"From this lesson until…" opens the end picker of the series\' '
@@ -478,7 +479,7 @@ void main() {
         t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
-      expect(find.text('Pick a week'), findsOneWidget);
+      expect(find.text('Pick the weeks'), findsOneWidget);
       await t.tap(find.text('Sat 19 Dec'));
       await t.pumpAndSettle();
       expect(find.text('Skip Sat 19 Dec'), findsOneWidget);
@@ -486,6 +487,35 @@ void main() {
         t.widget<Text>(find.text('Sat 19 Dec')).style?.fontWeight,
         FontWeight.w600,
       );
+      // Several can be ticked; tapping one again unticks it.
+      await t.tap(find.text('Sat 12 Dec'));
+      await t.pumpAndSettle();
+      expect(find.text('Skip 2 weeks'), findsOneWidget);
+      await t.tap(find.text('Sat 19 Dec'));
+      await t.pumpAndSettle();
+      expect(find.text('Skip Sat 12 Dec'), findsOneWidget);
+    });
+
+    testPhone('several weeks are skipped in one call, in the order offered', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        skipReply: (_) => jsonReply(201, {
+          'date': '2026-12-12',
+          'dates': ['2026-12-12', '2026-12-19'],
+          'line': 'Both skipped.',
+        }),
+      );
+      await t.tap(find.text('Sat 19 Dec'));
+      await t.tap(find.text('Sat 12 Dec'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip 2 weeks'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', path).single.data, {
+        'dates': ['2026-12-12', '2026-12-19'],
+      });
+      expect(find.text('Both skipped.'), findsOneWidget);
     });
 
     testPhone('skipping posts the usual date, shows the API line and reloads '
@@ -498,9 +528,11 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Skip Sat 19 Dec'));
       await t.pumpAndSettle();
-      expect(app.requestsTo('POST', path).single.data, {'date': '2026-12-19'});
+      expect(app.requestsTo('POST', path).single.data, {
+        'dates': ['2026-12-19'],
+      });
       expect(find.text(done), findsOneWidget);
-      expect(find.text('Pick a week'), findsNothing);
+      expect(find.text('Pick the weeks'), findsNothing);
       expect(
         app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
         hasLength(2),

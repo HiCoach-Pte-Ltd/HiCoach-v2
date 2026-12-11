@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hicoach_logo.dart';
+import '../../core/widgets/ink_band.dart';
 import 'court_rally.dart';
 
 /// Sign in or create an account: Google, Apple, or email for existing users.
@@ -105,7 +107,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       backgroundColor: c.ink,
       body: Column(
         children: [
-          Expanded(child: _Hero()),
+          Expanded(
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: lightStatusBar,
+              child: _Hero(),
+            ),
+          ),
           SafeArea(
             top: false,
             child: Padding(

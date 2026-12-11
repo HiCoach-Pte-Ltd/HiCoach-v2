@@ -25,12 +25,14 @@
       <h1 class="web-title">Hi <%= @home.first_name %></h1>
       <p class="web-intro">You have no lessons yet. Open the link your coach sent you, or ask them for their HiCoach booking page.</p>
     <% else %>
-      <p class="web-intro">Nothing booked in the next <%= Student::Home::WEEKS_AHEAD %> weeks.</p>
+      <p class="web-intro">Nothing booked in the next <%= Student::Agenda::WEEKS_AHEAD %> weeks.</p>
     <% end %>
   </section>
 
+  <% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
+
   <% [ [ "Waiting for you", @home.waiting_for_you ], [ "Waiting for your coach", @home.waiting_for_coach ],
-       [ "Skipped weeks", @home.skipped_weeks ], [ "Coming up", @home.later_lessons ] ].each do |heading, items| %>
+       [ "Waiting lists", @home.waiting_lists ], [ "Skipped weeks", @home.skipped_weeks ], [ "Coming up", @home.later_lessons ] ].each do |heading, items| %>
     <% next if items.empty? %>
     <section class="web-card web-card-list">
       <h2 class="web-subtitle"><%= heading %></h2>
@@ -54,11 +56,7 @@
       <% @home.coaches.each do |coach| %>
         <div class="web-coach-card">
           <div class="web-coach">
-            <% if coach.photo_url.present? %>
-              <img class="web-avatar" src="<%= coach.photo_url %>" alt="" referrerpolicy="no-referrer">
-            <% else %>
-              <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= coach.name.first %></span>
-            <% end %>
+            <%= render "web/shared/avatar", photo: coach.photo_url, name: coach.name %>
             <div>
               <span class="web-coach-name"><%= coach.name %></span>
               <% coach.credit_lines.each do |line| %>
@@ -74,6 +72,8 @@
       <% end %>
     </section>
   <% end %>
+  <p class="web-center"><a class="web-change-link" href="<%= Student::History::PATH %>">Lesson history</a></p>
   <p class="web-center"><a class="web-change-link" href="<%= Student::HolidaysPage::PATH %>">Holidays</a></p>
+  <p class="web-center"><a class="web-change-link" href="<%= Student::CalendarPage::PATH %>">Google Calendar</a></p>
   <p class="web-center"><a class="web-change-link" href="<%= Student::ChildrenPage::PATH %>">Your children</a></p>
 <% end %>

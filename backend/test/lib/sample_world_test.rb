@@ -37,18 +37,18 @@ class SampleWorldTest < ActiveSupport::TestCase
   test "the sample week, moved to a given Saturday, matches the designs" do
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     home = Coach::HomeSummary.new(daniel, now: t("2026-12-12 08:45")).call
-    assert_equal 148_600, home.dig(:money, :wallet_cents)
+    assert_equal [ 139_956, 7_612 ], home[:money].values_at(:wallet_cents, :pending_cents)
     assert_equal 4, home[:requests_waiting]
-    assert_equal({ name: "December", earned_cents: 160_188, booked_cents: 38_140, best_month_cents: 468_984 }, home[:month])
+    assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336 }, home[:month])
   end
 
   test "the schedule and the requests list drawn from the seed equal the examples the app is tested against, apart from ids" do
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     now = t("2026-12-12 08:45")
     assert_equal without_ids(example("coach_schedule.json")), without_ids(as_json_text(Coach::Schedule.new(daniel, now: now).call))
-    # The endpoint adds the snooze of the alarm, which nobody has pressed.
+    # The endpoint adds the rain notices and the snooze of the alarm, which nobody has pressed.
     assert_equal without_ids(example("coach_requests.json")),
-                 without_ids(as_json_text(Coach::Requests.new(daniel).call.merge(snoozed_until: nil)))
+                 without_ids(as_json_text(Coach::Requests.new(daniel).call.merge(rain_notices: [], snoozed_until: nil)))
   end
 
   test "the lesson details drawn from the seed equal the two lesson examples, apart from ids" do
@@ -58,7 +58,9 @@ class SampleWorldTest < ActiveSupport::TestCase
     chloe = lessons.find_by!(starts_at: t("2026-12-12 11:00"))
     james = lessons.find_by!(starts_at: t("2026-12-12 16:00"), status: "cancelled")
     { chloe => "coach_lesson.json", james => "coach_lesson_cancelled_late.json" }.each do |lesson, name|
-      assert_equal without_ids(example(name)), without_ids(as_json_text(Coach::LessonDetails.new(daniel, lesson, now: now).call)), name
+      # The signed "Add to calendar" link differs every time; the example leaves it out (null).
+      details = Coach::LessonDetails.new(daniel, lesson, now: now).call.merge(calendar_file_url: nil)
+      assert_equal without_ids(example(name)), without_ids(as_json_text(details)), name
     end
   end
 
@@ -66,12 +68,23 @@ class SampleWorldTest < ActiveSupport::TestCase
     anchor = Date.new(2027, 3, 6)
     SampleWorld.load!(anchor_saturday: anchor)
     home = Coach::HomeSummary.new(daniel, now: now_for(anchor)).call
-    assert_equal 148_600, home.dig(:money, :wallet_cents)
+    assert_equal [ 139_956, 7_612 ], home[:money].values_at(:wallet_cents, :pending_cents)
     assert_equal 4, home[:requests_waiting]
     assert_equal "March", home.dig(:month, :name)
     assert_equal Date.new(2027, 3, 6), home.dig(:today, :date).then { Date.iso8601(_1) }
     assert_equal [ Date.new(2027, 3, 18), Date.new(2027, 3, 21) ], daniel.coach_holidays.pick(:starts_on, :ends_on)
     assert_equal "2027-03-06T09:00:00+08:00", Lesson.find_by!(location_name: "Farrer Park Tennis Centre", coach_private_note: "Bring the ball machine").starts_at.in_time_zone.iso8601
+  end
+
+  test "the coach's Students are everyone with a booked lesson or an accepted series, and not Daniel himself" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    names = Coach::StudentSearch.new(daniel, query: nil, now: now_for(DESIGN_SATURDAY)).call[:students].map { _1[:learner_name] }
+    assert_includes names, "Alex Tan"
+    assert_includes names, "Ravi Nair"
+    assert_not_includes names, "Daniel Reyes"
+    waiting = Lesson.where(coach_profile: daniel, status: "waiting_for_coach").map { _1.learner.name }
+    assert_empty waiting & names - Lesson.where(coach_profile: daniel, status: %w[confirmed completed]).map { _1.learner.name },
+                 "someone whose only booking is waiting for an answer isn't a student yet"
   end
 
   test "every sample lesson sits inside Daniel's weekly hours" do
@@ -90,12 +103,22 @@ class SampleWorldTest < ActiveSupport::TestCase
                  daniel.packages.map { [ _1.sport.name, _1.hours, _1.price_cents, _1.expiry_weeks, _1.payout, _1.status ] }
   end
 
-  test "the coach can sign in with the password given, and only then" do
+  test "the coach and Lisa can sign in with the password given, and only then; nobody else can" do
+    can_sign_in = -> { User.where(email: SampleWorld::EMAILS).select { _1.valid_password?("sample-only-password") }.map(&:name).sort }
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY, coach_password: "sample-only-password")
-    user = User.find_by!(email: "daniel@example.sg")
-    assert user.valid_password?("sample-only-password")
+    assert_equal [ "Daniel Reyes", "Lisa Moh" ], can_sign_in.call
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
-    assert_not User.find_by!(email: "daniel@example.sg").valid_password?("sample-only-password")
+    assert_empty can_sign_in.call
+  end
+
+  test "Lisa gets the password where the sample week was loaded before she had one, and keeps the one she has" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    lisa = User.find_by!(email: "lisa.moh@example.sg")
+    assert_not SampleWorld.let_lisa_sign_in!("")
+    assert SampleWorld.let_lisa_sign_in!("sample-only-password")
+    assert lisa.reload.valid_password?("sample-only-password")
+    assert_not SampleWorld.let_lisa_sign_in!("another-password")
+    assert lisa.reload.valid_password?("sample-only-password")
   end
 
   test "the sample places are put on Google Maps while place search works, so their lessons can show rain" do
@@ -297,6 +320,29 @@ class SampleWorldTest < ActiveSupport::TestCase
     # Only the sample chats are left.
     assert_equal [ 3, 6 ], [ Conversation.count, Message.count ]
     refute Message.exists?(body: "Is Saturday still on?")
+  end
+
+  # On the test site on 11 Dec 2026 a reload stopped at a lesson that still had its link: the list of tables
+  # to clear had fallen behind the tables added since it was written.
+  test "a reload clears lesson links, card payments, group classes and what hangs on them" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    lesson = Lesson.where(coach_profile: daniel, recurring_series_id: nil).order(:starts_at).first
+    payer = lesson.payer
+    LessonLink.create!(coach_profile: daniel, lesson: lesson, claimed_by: payer)
+    LessonLink.create!(coach_profile: daniel, recurring_series: RecurringSeries.where(coach_profile: daniel).first)
+    payment = CardPayment.create!(lesson: lesson, payer: payer, payment_card: give_card(payer), status: "charged",
+                                  amount_cents: 8000, charged_cents: 8000, intent_id: "int_1")
+    CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                        amount_cents: 8000, reason: "PRODUCT_NOT_RECEIVED", opened_at: t("2026-12-12 08:45"))
+    UnpaidCharge.create!(lesson: lesson, payer: payer, amount_cents: 8000, reason: "issuer_declined")
+    group_class = GroupClass.create!(coach_profile: daniel, sport: lesson.sport, starts_at: t("2026-12-19 09:00"),
+                                     ends_at: t("2026-12-19 10:30"), location_name: "Farrer Park Tennis Centre",
+                                     capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+    GroupClassPlace.create!(group_class: group_class, learner: lesson.learner, payer: payer)
+
+    assert_nothing_raised { SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY) }
+    assert_equal [ 0, 0, 0, 0, 0, 0, 0 ],
+                 [ LessonLink, CardPayment, CardDispute, PaymentCard, UnpaidCharge, GroupClass, GroupClassPlace ].map(&:count)
   end
 
   test "the sample world has three chats Daniel has read, and nobody has a WhatsApp number" do

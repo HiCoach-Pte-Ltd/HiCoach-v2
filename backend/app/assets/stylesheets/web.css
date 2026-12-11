@@ -43,6 +43,8 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
   font: 700 18px var(--font-display);
 }
 .web-avatar-large.web-avatar-initial { display: flex; font-size: 34px; }
+/* After the display rules above, so the one of photo and initial that isn't showing stays hidden. */
+.web-avatar[hidden] { display: none; }
 .web-coach-name { font-weight: 600; }
 
 /* A status or section label above a title ("Next lesson", "Booked"), in sentence case
@@ -80,6 +82,11 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 .web-check { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; cursor: pointer; }
 .web-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--emerald-700); flex: none; }
 p.web-label { margin: 0; }
+/* One of two ways to pay, each with what it means under its name. */
+.web-choices { margin: var(--space-3) 0 0; padding: 0; border: 0; }
+.web-choices legend { padding: 0; margin-bottom: var(--space-1); }
+.web-choices .web-check { align-items: flex-start; padding: var(--space-2) 0; }
+.web-choices .web-hint { display: block; margin-top: 2px; }
 .web-hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--grey); }
 .web-error {
   margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
@@ -180,6 +187,12 @@ p.web-label { margin: 0; }
 .web-popover .web-form { margin-top: var(--space-4); }
 .web-popover .web-popover-close { display: block; width: 100%; margin-top: var(--space-2); padding-left: var(--space-2); color: var(--emerald-700); text-align: center; }
 .web-button-danger:active { background: var(--paper-2); }
+/* Invite a friend on a class page: the card under the booked title, and its pop-up. */
+.web-invite .web-button { margin-top: var(--space-3); }
+.web-invite-class { margin: 0; font-weight: 600; }
+.web-invite-message { margin: var(--space-4) 0 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--paper-2); font-size: 14px; }
+.web-invite-link { margin: var(--space-3) 0 0; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.web-popover .web-button[hidden] { display: none; }
 .web-reply-time { margin-top: var(--space-2); }
 .web-message-coach { margin: var(--space-4) 0 0; }
 
@@ -214,6 +227,11 @@ p.web-label { margin: 0; }
 .web-item-when { font-size: 14px; color: var(--grey); }
 .web-item-title { font-weight: 600; }
 .web-item-detail { font-size: 14px; color: var(--grey); }
+.web-item-state { font-size: 14px; font-weight: 600; color: var(--ink); }
+/* Lesson history (web/home/history): a heading for each month, and the links to older and newer. */
+.web-history-month { margin-top: var(--space-5); }
+.web-history-pages { display: flex; justify-content: space-between; gap: var(--space-4); margin: var(--space-4) 0 0; }
+.web-history-older { margin-left: auto; }
 .web-coach-card { margin-top: var(--space-4); }
 .web-coach-card .web-coach { margin-bottom: var(--space-3); }
 .web-coach-actions { display: flex; gap: var(--space-3); }
@@ -244,6 +262,23 @@ p.web-label { margin: 0; }
 .web-request p.web-request-title { font-size: 16px; font-weight: 600; }
 .web-request p.web-request-gone { color: var(--grey); }
 .web-request .web-form { margin-top: var(--space-1); }
+/* What each side wrote about a lesson they disagree about (Disagreements::Page), as typed. */
+p.web-said-by { margin: var(--space-2) 0 0; font-size: 14px; font-weight: 600; }
+p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The photos and PDFs sent with those words, and the ones being picked (web/disagreements). */
+.web-files { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.web-files a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; overflow-wrap: anywhere; }
+.web-files-picked li {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.web-files-picked span { overflow-wrap: anywhere; }
+.web-files-picked + .web-error { margin-top: var(--space-3); }
+.web-form .web-files-add { position: relative; margin-top: var(--space-3); min-height: 48px; }
+.web-files-add[hidden] { display: none; }
+/* The browser's own file button is hidden but still takes the keyboard; the label shows where it is. */
+.web-files-add input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.web-files-add:focus-within { outline: 3px solid var(--emerald-700); outline-offset: 2px; }
 
 /* Asking to move a lesson (web/lesson_moves): the links on the lesson's page, then the coach's free times to tick. */
 .web-lesson-changes { display: flex; gap: var(--space-5); flex-wrap: wrap; }
@@ -258,6 +293,9 @@ p.web-label { margin: 0; }
 }
 .web-slot:has(input:checked) { border-color: var(--emerald-700); background: var(--emerald-50); }
 .web-slot input { accent-color: var(--emerald-700); }
+/* A time that clashes with the student's own Google Calendar: still bookable, marked quietly. */
+.web-slot-busy { border-style: dashed; background: var(--paper-2); }
+.web-slot-busy-note, .web-slot-length { font-size: 12px; color: var(--grey); }
 
 /* Moving a weekly lesson: the three choices, the date a period ends on, and what a time leaves out. */
 .web-choice .web-hint { margin: var(--space-1) 0 0; }
@@ -313,3 +351,15 @@ p.web-label { margin: 0; }
 .web-place-option:hover, .web-place-option:focus-visible { background: var(--emerald-50); }
 .web-place-option:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: -2px; }
 .web-place-credit { text-align: right; }
+
+/* A full class's waiting list: where they stand with the way off it, and the form for someone else. */
+.web-wait p { margin: 0; }
+.web-wait .web-link-button { padding-left: 0; }
+/* A notice above the coach's photo and name. */
+.web-notice + .web-center { margin-top: var(--space-5); }
+
+/* The coach's classes anyone can join, on their booking page, above the free times. */
+.web-classes { margin: var(--space-6) 0; }
+.web-classes .web-more { margin-top: 0; }
+.web-more { margin-top: var(--space-5); }
+.web-more summary { cursor: pointer; padding: var(--space-3) 0; font-weight: 600; color: var(--emerald-700); }

@@ -1,6 +1,7 @@
 # HiCoach app design
 
-The app's screens, drawn before they are built. Area 1 (coach core) is done: every screen a
+The app's screens, drawn before they are built. The student and parent screens are in
+`design/student/` (see "The student screens"). Area 1 (coach core) is done: every screen a
 coach uses each week, at iPhone size (390 × 844), plus four journeys you can click through.
 
 ## What is where
@@ -19,7 +20,7 @@ coach uses each week, at iPhone size (390 × 844), plus four journeys you can cl
   itself). Run both from the repo root:
 
   ```
-  python3 -m unittest design/test_design.py design/test_canvas.py
+  python3 -m unittest design/test_design.py design/test_canvas.py design/test_student.py
   ```
 
 ## The sample world
@@ -46,6 +47,24 @@ Every screen shows the same week, so the screens agree with each other.
   Bukit Timah and Tiong Bahru.
 - Daniel's holiday is **Thu 24 – Sun 27 Dec**; Chloe's series resumes Sat 2 Jan.
 - Tennis only, for now.
+
+## The student screens
+
+Drawn 11 Dec 2026 (piece A1 of `docs/superpowers/plans/2026-12-11-student-app.md`), waiting for Joshua
+to agree them. Twenty-one screens in `design/student/project/`, published as
+https://claude.ai/artifact/DjJfJcMLj1xogPEHFWybQg. `design/test_student.py` checks them.
+
+- They follow the **built** coach app, which has moved on since area 1 was drawn: Material Symbols
+  icons, a dark band at the top, a coloured time block on each lesson, and amber for "this needs your
+  answer". `student.css` holds those parts; everything else comes from the design system.
+- Amber is the app's own (`hicoach_colors.dart`) and isn't in the design system yet, so `student.css`
+  defines it.
+- The words started as the website's (`backend/app/services/student/`) and were cut on 11 Dec 2026, when
+  Joshua found the screens crowded. The rules are the same; the sentences are shorter.
+- The same sample Saturday, as Lisa Moh sees it. Two things happen only here: Daniel asked to move
+  Chloe's Sat 19 Dec lesson to Mon 14 Dec, 5:00 pm, and Lisa asked for a lesson of her own on Wed
+  16 Dec, 7:30 pm, for 1 h. That day Daniel isn't free 8:00 to 9:00 am or 6:00 to 7:00 pm.
+- Airwallex's own card screen isn't drawn: Airwallex designs it.
 
 ## The four journeys
 

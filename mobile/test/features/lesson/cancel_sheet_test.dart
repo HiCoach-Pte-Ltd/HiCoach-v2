@@ -48,7 +48,9 @@ ResponseBody cancelledReply(RequestOptions _) {
     ..['late_cancellation'] = false;
   body['cancellation'] = {
     'reason': 'coach',
-    'note': 'The court is closed',
+    'note': null,
+    'detail': 'unwell',
+    'detail_label': 'Sick',
     'cancelled_at': '2026-12-12T08:45:00+08:00',
     'cancelled_by': 'coach',
     'inside_window': false,
@@ -67,7 +69,7 @@ ResponseBody previewByReason(RequestOptions o) {
   final body = example('coach_cancellation_preview');
   final reason = o.queryParameters['reason'];
   body['reason'] = reason;
-  body['note_needed'] = reason == 'other';
+  body['note_needed'] = false;
   if (reason == 'weather') {
     body['outcome'] = [
       'Priya is charged S\$80 and gets 1 h of credit back with you.',
@@ -99,9 +101,9 @@ Future<TestApp> openCancelSheet(
   return app;
 }
 
-/// Other needs a typed reason before "Cancel lesson" works.
+/// Picks "Sick" as why the coach can't make it.
 Future<void> typeReason(WidgetTester t) async {
-  await t.enterText(find.byType(TextField), 'The court is closed');
+  await t.tap(find.text('Sick'));
   await t.pump();
 }
 
@@ -118,7 +120,7 @@ void main() {
       example('coach_cancellation_preview'),
     );
     expect(p.reason, 'other');
-    expect(p.noteNeeded, isTrue);
+    expect(p.noteNeeded, isFalse);
     expect(p.lessonsCount, 1);
     expect(p.outcome, hasLength(3));
   });
@@ -129,9 +131,12 @@ void main() {
       'Why are you cancelling?',
       'Priya Lim · Sun 13 Dec, 8:00 am',
       'Weather',
-      'The student asked',
-      'Other',
-      'What is the reason?',
+      'The student asked to cancel',
+      "I'm not able to make it",
+      'Why? (optional)',
+      'Sick',
+      'Family emergency',
+      'No longer able to make it',
       'Your student and HiCoach see this.',
       'What happens',
       "Priya isn't charged. The S\$80 hold on the card is released.",
@@ -142,10 +147,10 @@ void main() {
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
-    // Other is chosen, as drawn (semibold, never colour alone).
+    // I'm not able to make it is chosen (semibold, never colour alone).
     FontWeight? weight(String label) =>
         t.widget<Text>(find.text(label)).style?.fontWeight;
-    expect(weight('Other'), FontWeight.w600);
+    expect(weight("I'm not able to make it"), FontWeight.w600);
     expect(weight('Weather'), FontWeight.w400);
     final q = app
         .requestsTo(
@@ -174,7 +179,7 @@ void main() {
         r.queryParameters['reason'],
     ];
     expect(reasons, ['other', 'weather']);
-    await t.tap(find.text('The student asked'));
+    await t.tap(find.text('The student asked to cancel'));
     await t.pumpAndSettle();
     expect(
       app
@@ -188,19 +193,31 @@ void main() {
     );
   });
 
-  testPhone('Other needs a typed reason before Cancel lesson works', (t) async {
+  testPhone('why is optional; it changes with the reason and is posted', (
+    t,
+  ) async {
     final app = await openCancelSheet(t);
-    expect(cancelButton(t).onPressed, isNull);
-    await t.enterText(find.byType(TextField), '   ');
-    await t.pump();
-    expect(cancelButton(t).onPressed, isNull);
-    await typeReason(t);
-    expect(cancelButton(t).onPressed, isNotNull);
-    // The other reasons need no typed reason, and show no field.
-    await t.tap(find.text('The student asked'));
-    await t.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
     expect(cancelButton(t).onPressed, isNotNull);
+    // A why can be picked, and tapped again to unpick it.
+    await t.tap(find.text('Sick'));
+    await t.pump();
+    expect(
+      t.widget<Text>(find.text('Sick')).style?.fontWeight,
+      FontWeight.w600,
+    );
+    await t.tap(find.text('Sick'));
+    await t.pump();
+    expect(
+      t.widget<Text>(find.text('Sick')).style?.fontWeight,
+      FontWeight.w400,
+    );
+    // The student asked has the student's whys.
+    await t.tap(find.text('The student asked to cancel'));
+    await t.pumpAndSettle();
+    expect(find.text('Sick'), findsNothing);
+    await t.tap(find.text('Feeling unwell'));
+    await t.pump();
     await t.tap(find.text('Cancel lesson'));
     await t.pumpAndSettle();
     expect(
@@ -208,8 +225,15 @@ void main() {
           .requestsTo('POST', '/api/v1/coach/lessons/$priyaId/cancellation')
           .single
           .data,
-      {'reason': 'student_asked', 'scope': 'this_lesson'},
+      {'reason': 'student_asked', 'scope': 'this_lesson', 'detail': 'unwell'},
     );
+  });
+
+  testPhone('weather has no why', (t) async {
+    await openCancelSheet(t);
+    await t.tap(find.text('Weather').last);
+    await t.pumpAndSettle();
+    expect(find.text('Why? (optional)'), findsNothing);
   });
 
   testPhone('only the reasons the API offers are shown', (t) async {
@@ -223,8 +247,8 @@ void main() {
       },
     );
     expect(find.text('Weather'), findsNothing);
-    expect(find.text('The student asked'), findsOneWidget);
-    expect(find.text('Other'), findsOneWidget);
+    expect(find.text('The student asked to cancel'), findsOneWidget);
+    expect(find.text("I'm not able to make it"), findsOneWidget);
   });
 
   testPhone('a lesson link not accepted is taken back with no reason', (
@@ -280,6 +304,28 @@ void main() {
     );
   });
 
+  testPhone('a link for a new student says "The student", not "New"', (
+    t,
+  ) async {
+    await openCancelSheet(
+      t,
+      change: (j) {
+        (j['lesson'] as Map<String, dynamic>)['learner_name'] = 'New student';
+        j['cancel'] = {
+          'withdraw': true,
+          'reasons': {'this_lesson': <String>[]},
+        };
+      },
+    );
+    expect(
+      find.text(
+        "The student hasn't accepted this lesson yet, so you can take it back.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('New hasn'), findsNothing);
+  });
+
   testPhone('Cancel lesson posts and the lesson shows Cancelled', (t) async {
     final app = await openCancelSheet(t);
     await typeReason(t);
@@ -291,12 +337,12 @@ void main() {
     expect(post.data, {
       'reason': 'other',
       'scope': 'this_lesson',
-      'note': 'The court is closed',
+      'detail': 'unwell',
     });
     expect(find.text('Why are you cancelling?'), findsNothing);
     expect(find.text('Cancelled'), findsWidgets);
     expect(find.text('You cancelled at 8:45 am today'), findsOneWidget);
-    expect(find.text('Your reason: The court is closed'), findsOneWidget);
+    expect(find.text('Your reason: Sick'), findsOneWidget);
     // Back on Home, it is read again.
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
@@ -385,7 +431,7 @@ void main() {
           .requestsTo('POST', '/api/v1/coach/lessons/$priyaId/cancellation')
           .single
           .data,
-      {'reason': 'other', 'scope': 'all_later', 'note': 'The court is closed'},
+      {'reason': 'other', 'scope': 'all_later', 'detail': 'unwell'},
     );
   });
 

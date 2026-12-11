@@ -49,6 +49,7 @@ class HcLessonCard extends StatelessWidget {
     this.onAskAboutRain,
     this.onOfferPackage,
     this.next = false,
+    this.quietWhenConfirmed = false,
   });
 
   final LessonCard lesson;
@@ -67,6 +68,11 @@ class HcLessonCard extends StatelessWidget {
   /// "Next" above the time.
   final bool next;
 
+  /// Leaves out the "Confirmed" chip, so a list of mostly confirmed lessons
+  /// shows a chip only where the status needs a look (as Week view does).
+  /// The Emerald 50 time block still marks the lesson as confirmed.
+  final bool quietWhenConfirmed;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -76,11 +82,15 @@ class HcLessonCard extends StatelessWidget {
     final previous = lesson.privateNoteFrom != null;
     final place = lesson.locationName;
     final rain = lesson.rain;
-    final rainCheck = rain?.check;
-    final ask = onAskAboutRain == null ? null : rainCheck?.ask;
+    final ask = onAskAboutRain == null ? null : rain?.check?.ask;
+    // A lesson weather stopped is still confirmed until its end time, but play
+    // is over: it shows its "Stopped by weather" chip and a grey time block.
     final confirmed =
-        lesson.status == LessonStatus.confirmed && lesson.reschedule == null;
+        lesson.status == LessonStatus.confirmed &&
+        lesson.reschedule == null &&
+        !lesson.weatherStopped;
     final over =
+        lesson.weatherStopped ||
         lesson.status == LessonStatus.completed ||
         lesson.status == LessonStatus.cancelled ||
         lesson.status == LessonStatus.declined;
@@ -92,6 +102,7 @@ class HcLessonCard extends StatelessWidget {
 
     return HcPressable(
       onTap: onTap,
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
       builder: (context, pressed) => Semantics(
         container: true,
         button: onTap != null,
@@ -141,9 +152,27 @@ class HcLessonCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          lesson.whoLabel,
-                          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                        // The status sits beside the name, so it takes no row
+                        // of its own (Joshua, 9 Dec 2026). A long name puts
+                        // it on the next line.
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            spacing: HiCoachShape.space8,
+                            runSpacing: HiCoachShape.space4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            alignment: WrapAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                lesson.whoLabel,
+                                style: HiCoachText.bodyStrong.copyWith(
+                                  color: c.ink,
+                                ),
+                              ),
+                              if (!(quietWhenConfirmed && confirmed))
+                                HcStatusChip.forLesson(lesson),
+                            ],
+                          ),
                         ),
                         if (place != null)
                           HcIconLine(
@@ -168,7 +197,7 @@ class HcLessonCard extends StatelessWidget {
                           ),
                         if (lesson.money case final money?)
                           HcIconLine(
-                            icon: Symbols.account_balance_wallet_rounded,
+                            icon: Symbols.credit_card_rounded,
                             text: money.line,
                             textColor: c.ink,
                           ),
@@ -177,29 +206,11 @@ class HcLessonCard extends StatelessWidget {
                             credit: credit,
                             onOffer: onOfferPackage,
                           ),
-                        if (rain?.line case final line?)
-                          HcIconLine(
-                            icon: Symbols.water_drop_rounded,
-                            text: line,
-                            textColor: c.grey,
-                          ),
-                        if (rainCheck != null)
-                          HcIconLine(
-                            icon: Symbols.umbrella_rounded,
-                            text: rainCheck.line,
-                            textColor: rainCheck.rained ? c.ink : c.grey,
-                          ),
-                        const SizedBox(height: HiCoachShape.space12),
-                        Wrap(
-                          spacing: HiCoachShape.space12,
-                          runSpacing: HiCoachShape.space8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            HcStatusChip.forLesson(lesson),
-                            if (lesson.series != null)
-                              HcSeriesMark(weekday: lesson.series!.weekday),
-                          ],
-                        ),
+                        if (rain != null) HcRainLine(rain: rain),
+                        if (lesson.series != null) ...[
+                          const SizedBox(height: HiCoachShape.space8),
+                          HcSeriesMark(weekday: lesson.series!.weekday),
+                        ],
                         if (ask != null) ...[
                           const SizedBox(height: HiCoachShape.space12),
                           _AskButton(label: ask.label, onTap: onAskAboutRain!),
@@ -234,6 +245,7 @@ class _AskButton extends StatelessWidget {
       excludeSemantics: true,
       child: HcPressable(
         onTap: onTap,
+        radius: BorderRadius.circular(HiCoachShape.radiusMd),
         builder: (context, pressed) => Container(
           key: const ValueKey('ask-about-rain'),
           constraints: const BoxConstraints(minHeight: 44),
@@ -259,6 +271,33 @@ class _AskButton extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A card's rain, on one line beside a rain cloud (Joshua, 9 Dec 2026: only
+/// whether it will rain): "60% · no rain as of 8:45 am". The text is
+/// Ink when it has rained. A screen reader hears the full sentences.
+class HcRainLine extends StatelessWidget {
+  const HcRainLine({super.key, required this.rain});
+
+  final LessonRain rain;
+
+  @override
+  Widget build(BuildContext context) {
+    final check = rain.check;
+    final text = rain.cardLine ?? rain.line ?? check?.line;
+    if (text == null) return const SizedBox.shrink();
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      label: [?rain.line, ?check?.line].join('. '),
+      excludeSemantics: true,
+      child: HcIconLine(
+        icon: Symbols.rainy_rounded,
+        text: text,
+        textColor: check?.rained == true ? c.ink : c.grey,
       ),
     );
   }

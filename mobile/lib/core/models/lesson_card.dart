@@ -81,13 +81,14 @@ class RainAsk {
 }
 
 /// Whether rain fell near the lesson's place in the last hour. Sent from
-/// 1 hour before the lesson starts until it starts.
+/// 1 hour before the lesson starts until it ends.
 class RainCheck {
   const RainCheck({required this.rained, required this.line, this.ask});
 
   final bool rained;
 
-  /// "Rain near Farrer Park Tennis Centre in the last hour".
+  /// "Rain near Farrer Park Tennis Centre in the last hour", or "No rain near
+  /// Farrer Park Tennis Centre as of 8:45 am".
   final String line;
 
   /// Null unless it rained.
@@ -106,24 +107,25 @@ class RainCheck {
 /// What a lesson card says about rain (docs/api/README.md, "Rain on a lesson
 /// card"). Every sentence is written by the backend.
 class LessonRain {
-  const LessonRain({this.chance, this.words, this.line, this.check});
+  const LessonRain({this.chance, this.line, this.cardLine, this.check});
 
   /// The chance of rain for the lesson's time, 0 to 100.
   final int? chance;
 
-  /// NEA's forecast in words: "Thundery showers".
-  final String? words;
-
-  /// What the card shows: "60% chance of rain · Thundery showers".
+  /// What the lesson's page shows: "60% chance of rain".
   final String? line;
+
+  /// The card's one line, the chance and the rain check together:
+  /// "60% · no rain as of 8:45 am". Null from a server older than it.
+  final String? cardLine;
   final RainCheck? check;
 
   factory LessonRain.fromJson(Map<String, dynamic> json) {
     final check = _optMap(json, 'check');
     return LessonRain(
       chance: _optInt(json, 'chance'),
-      words: _optString(json, 'words'),
       line: _optString(json, 'line'),
+      cardLine: _optString(json, 'card_line', required: false),
       check: check == null ? null : RainCheck.fromJson(check),
     );
   }
@@ -139,7 +141,7 @@ class LessonMoney {
     required this.coachReceivesCents,
   });
 
-  /// What the card shows: "S$80 on Marcus's card · you receive S$76.28".
+  /// What the card shows: "You earn S$76.12".
   final String line;
 
   /// What the student's card pays for the lesson.
@@ -248,6 +250,7 @@ class LessonCard {
     this.rain,
     this.money,
     this.credit,
+    this.weatherStopped = false,
   });
 
   final String id;
@@ -267,6 +270,10 @@ class LessonCard {
   final String? privateNoteFrom;
   final LessonStatus status;
   final bool lateCancellation;
+
+  /// Weather stopped play. The chip says "Stopped by weather" in place of
+  /// "Confirmed", and of "Completed" once the lesson is charged.
+  final bool weatherStopped;
   final LessonSeries? series;
   final LessonReschedule? reschedule;
 
@@ -314,6 +321,9 @@ class LessonCard {
           : null,
       status: LessonStatus.fromWire(_string(json, 'status')),
       lateCancellation: _bool(json, 'late_cancellation'),
+      // Read only when sent, so a response from before it existed still loads.
+      weatherStopped:
+          json.containsKey('weather_stopped') && _bool(json, 'weather_stopped'),
       series: series == null ? null : LessonSeries.fromJson(series),
       reschedule: reschedule == null
           ? null

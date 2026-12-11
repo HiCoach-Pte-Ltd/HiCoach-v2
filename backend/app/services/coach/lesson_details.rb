@@ -27,11 +27,17 @@ module Coach
         reschedule: reschedule,
         cancellation: cancellation,
         weather: weather,
+        student_weather: student_weather,
+        no_show: no_show,
+        lost_hold: lost_hold,
+        disagreement: disagreement,
+        disagree: disagree,
         refund: refund,
         cancel: cancel,
         link: link,
         edit: edit,
         learner: { id: @lesson.learner_id, name: @lesson.learner.name },
+        calendar_file_url: (LessonCalendarFile.url(@lesson) if LessonCalendarFile.offered?(@lesson, now: @now)),
         actions: actions
       }
     end
@@ -74,8 +80,8 @@ module Coach
         money = LessonCardMoney.new(@lesson, @payment, now: @now).call
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           line: LessonDetailLines.payment(@payment, state: money&.state || payment_state, card_cents: money&.cents),
-          note: LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
-                                                              cents: money&.note_cents),
+          note: Copy.sentences(LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
+                                                                             cents: money&.note_cents)),
           credit_left: credit_left }
       end
     end
@@ -168,6 +174,8 @@ module Coach
 
       { reason: c.reason,
         note: c.note,
+        detail: c.detail,
+        detail_label: Copy.cancel_detail(c.reason, c.detail),
         cancelled_at: iso(c.cancelled_at),
         cancelled_by: cancelled_by(c),
         inside_window: c.inside_window,
@@ -192,6 +200,77 @@ module Coach
         waived_at: (iso(report.waived_at) if report.waived_at),
         waived_line: waived_line(report),
         waiver: waiver(report) }
+    end
+
+    # A student's weather report waiting for the coach's answer (agree_weather and decline_weather),
+    # or nil.
+    def student_weather
+      report = waiting_student_weather
+      return unless report
+
+      { stopped_at: (iso(report.stopped_at) if report.stopped_at),
+        reported_by: report.reported_by.name,
+        answer_by: iso(report.answer_by),
+        line: LessonDetailLines.student_weather(report, payer: @payment.payer_first_name),
+        answer_by_line: LessonDetailLines.student_weather_answer_by(report) }
+    end
+
+    def waiting_student_weather
+      return @waiting_student_weather if defined?(@waiting_student_weather)
+
+      report = @lesson.student_weather_report
+      @waiting_student_weather = report if report&.answerable?
+    end
+
+    # A student's report that the coach didn't show up, waiting for the coach's answer (agree_no_show
+    # and decline_no_show), or nil.
+    def no_show
+      report = waiting_no_show
+      return unless report
+
+      { reported_at: iso(report.reported_at),
+        reported_by: report.reported_by.name,
+        answer_by: iso(report.answer_by),
+        line: LessonDetailLines.no_show(report, payer: @payment.payer_first_name),
+        answer_by_line: LessonDetailLines.no_show_answer_by(report) }
+    end
+
+    def waiting_no_show
+      report = @lesson.no_show_report
+      report if report&.answerable?
+    end
+
+    def disagreement_page
+      @disagreement_page ||= Disagreements::Page.new(@lesson, side: "coach", viewer: @coach.user, now: @now)
+    end
+
+    # What was written when one side disagrees about the lesson, and HiCoach's decision; nil when
+    # nobody does.
+    def disagreement
+      page = disagreement_page
+      return unless page.any?
+
+      { title: Disagreements::Page::TITLE, line: page.line, messages: page.messages.map(&:to_h),
+        add_files: (page.files_form unless page.writable?) }
+    end
+
+    # The form the coach writes in, while they can disagree or answer the student; nil otherwise.
+    def disagree
+      page = disagreement_page
+      return unless page.writable?
+
+      { label: page.open_label, title: page.form_title, lines: page.form_lines, field: Disagreements::Page::FIELD,
+        max_length: Disagreement::MAX_LENGTH, files: page.files_form }
+    end
+
+    # A hold lost close to the lesson, waiting for the coach to teach it or call it off (the lost_hold
+    # endpoints), or nil.
+    def lost_hold
+      record = @lesson.lost_hold
+      return unless record&.waiting? && record.unresolved?(@now)
+
+      { answer_by: iso(@lesson.starts_at), line: LessonDetailLines.lost_hold(@payment),
+        answer_by_line: LessonDetailLines.lost_hold_answer_by(@lesson) }
     end
 
     # The credit the coach can give back, or gave back, for a lesson they taught (CreditRefund); nil
@@ -234,7 +313,7 @@ module Coach
     end
 
     def waived_line(waivable)
-      return unless waivable.waived_minutes
+      return unless waivable.waived_minutes && !@lesson.refunded_by_hicoach?
 
       LessonDetailLines.waived(waivable.waived_at, waivable.waived_minutes, payer: @payment.payer_first_name)
     end
@@ -291,7 +370,12 @@ module Coach
         ("reschedule" if status == "confirmed" && not_started && @lesson.reschedule_requests.none? { _1.status == "waiting" } &&
                          !RescheduleOptions.series_change_waiting?(@lesson, covering_only: true)),
         ("message" if status == "confirmed"),
-        ("report_weather" if status == "confirmed" && @lesson.ends_at > @now && @lesson.weather_report.nil?),
+        ("report_weather" if status == "confirmed" && @lesson.ends_at > @now && @lesson.weather_report.nil? && !waiting_student_weather &&
+                          !waiting_no_show),
+        ("agree_weather" if waiting_student_weather),
+        ("decline_weather" if waiting_student_weather),
+        ("agree_no_show" if waiting_no_show),
+        ("decline_no_show" if waiting_no_show),
         ("cancel" if cancellable?),
         ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now) ||
                     credit_refund&.waivable?(now: @now)),

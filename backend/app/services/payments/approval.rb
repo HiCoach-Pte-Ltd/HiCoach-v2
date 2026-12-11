@@ -12,7 +12,8 @@ module Payments
   # - :link    a lesson link the login may confirm: the hold a lesson link needs before it confirms;
   # - :booking a booking the login asked for within 6 days of starting, waiting for the coach, whose
   #            hold the bank wanted to approve when it was asked for (Requests::Book);
-  # - :unpaid  a lesson that went ahead and is still unpaid, which the approval pays.
+  # - :unpaid  a lesson that went ahead, or a late cancellation, that is still unpaid, which the
+  #            approval pays.
   class Approval
     attr_reader :lesson
 
@@ -21,6 +22,11 @@ module Payments
       @user = user
       @now = now
     end
+
+    # What the page says is being paid for: ClassApproval's is a class and a student's place in it.
+    def noun = "lesson"
+    def occasion = @lesson
+    def learner_name = (@lesson.learner.name if @lesson.payer_id)
 
     # Whether this login pays for the lesson, or may confirm its lesson link.
     def allowed? = !@user.nil? && (mine? || !link.nil?)
@@ -36,8 +42,11 @@ module Payments
     # A confirmed lesson whose hold is waiting for the student's bank: approve by this time or the
     # lesson is cancelled (PlaceHold.deadline). Nil otherwise.
     def approve_by
-      PlaceHold.deadline(@lesson) if reason == :hold && @lesson.card_payments.exists?(status: "needs_action")
+      PlaceHold.deadline(@lesson) if reason == :hold && !hold_lost? && @lesson.card_payments.exists?(status: "needs_action")
     end
+
+    # The lesson's hold was lost close to it, and paying here holds the money again (LostHold).
+    def hold_lost? = reason == :hold && @lesson.lost_hold.present?
 
     # What Airwallex's form in the browser needs. An earlier payment for the lesson that is still
     # waiting is let go first, so the price is never asked for twice. Raises Requests::Refused
@@ -49,10 +58,9 @@ module Payments
 
       @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
       refuse("nothing_to_approve") if @lesson.card_payments.exists?(status: "held")
-      payment = CardPayment.create!(lesson: @lesson, payer: @user, payment_card: card, status: "needs_action",
-                                    amount_cents: amount_cents)
+      payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: amount_cents, **paid_for)
       setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: amount_cents,
-                                             order_id: "lesson-#{payment.id}")
+                                             order_id: "#{noun}-#{payment.id}")
       payment.update!(intent_id: setup.intent_id)
       { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: CURRENCY, env: Payments.gateway.env,
         customer_id: @user.airwallex_customer_id }
@@ -79,6 +87,7 @@ module Payments
     private
 
     def mine? = @lesson.payer_id == @user.id
+    def paid_for = { lesson: @lesson }
 
     # The lesson link this login may confirm, when this is the lesson it books.
     def link
@@ -96,7 +105,7 @@ module Payments
 
       case @lesson.status
       when "confirmed" then :hold if mine? && PlaceHold.due?(@lesson, @now)
-      when "completed" then :unpaid if mine? && @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
+      when "completed", "cancelled" then :unpaid if mine? && @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
       when "waiting_for_student" then :link if link && PlaceHold.due?(@lesson, @now, confirming: @user)
       when "waiting_for_coach" then :booking if mine? && PlaceHold.due?(@lesson, @now)
       end

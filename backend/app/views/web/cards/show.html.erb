@@ -12,10 +12,10 @@
     <% if @owed.any? %>
       <div class="web-form">
         <% @owed.each do |charge| %>
-          <p class="web-error" role="alert"><%= Copy.money(charge.amount_cents) %> for your lesson on
-            <%= Copy.day_time(charge.lesson.starts_at) %> isn't paid: <%= charge.why %>.
+          <p class="web-error" role="alert"><%= Copy.money(charge.amount_cents) %> for your <%= charge.noun %> on
+            <%= Copy.day_time(charge.occasion.starts_at) %> isn't paid: <%= charge.why %>.
             <% if charge.reason == "needs_approval" %>
-              <a href="<%= payment_page_path(charge.lesson_id, return_to: "/account/card") %>">Approve it with your bank</a>
+              <a href="<%= approval_path(charge.subject, return_to: "/account/card") %>">Approve it with your bank</a>
             <% end %></p>
         <% end %>
         <% if @card && !@expired %>

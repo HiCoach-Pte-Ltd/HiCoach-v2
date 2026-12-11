@@ -14,8 +14,9 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
-      "money": { "line": "S$80 on Marcus's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": null,
       "reschedule": null
@@ -32,6 +33,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {
@@ -61,8 +63,9 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
-      "money": { "line": "S$80 on Priya's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": null,
       "reschedule": null
@@ -79,8 +82,9 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
-      "money": { "line": "S$80 on Alex's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": null,
       "reschedule": {
@@ -101,6 +105,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {
@@ -130,8 +135,9 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
-      "money": { "line": "S$80 on Sarah's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": {
         "weekday": 4
@@ -150,6 +156,7 @@
       "private_note_from": "Sat 12 Dec",
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {
@@ -179,6 +186,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {
@@ -208,6 +216,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {
@@ -237,8 +246,9 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
-      "money": { "line": "S$80 on Sarah's card · you receive S$76.28", "card_cents": 8000, "coach_receives_cents": 7628 },
+      "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
       "series": {
         "weekday": 4
@@ -257,6 +267,7 @@
       "private_note_from": "Sat 12 Dec",
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {

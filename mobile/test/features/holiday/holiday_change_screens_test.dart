@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/features/holiday/coach_holidays.dart';
 import 'package:hi_coach/features/holiday/holiday_change.dart';
+import 'package:hi_coach/features/holiday/holidays_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -59,10 +61,37 @@ Map<String, dynamic> longerPreview() => removePreview()
     'Your hours are blocked Mon 28 – Thu 31 Dec, so no one can book them.',
   ];
 
-/// A coach with [holidays] on Schedule; the change preview, DELETE and PATCH
-/// answer as given.
+/// "Your holidays" with the Christmas holiday, as the example.
+List<Object?> christmasList() =>
+    example('coach_holidays')['holidays']! as List<Object?>;
+
+/// A list entry for "Your holidays".
+Map<String, Object?> listed(
+  String id,
+  String startsOn,
+  String endsOn,
+  String dates, {
+  int days = 5,
+  bool onNow = false,
+  String when = 'Starts in 7 weeks',
+  String back = "You're back Sat 6 Feb.",
+}) => {
+  'id': id,
+  'starts_on': startsOn,
+  'ends_on': endsOn,
+  'dates': dates,
+  'days': days,
+  'on_now': onNow,
+  'when': when,
+  'back': back,
+  'first_day_stays': onNow,
+};
+
+/// A coach with [holidays] on Schedule and [list] under "Your holidays"; the
+/// change preview, DELETE and PATCH answer as given.
 TestApp changeApp({
   List<Map<String, String>> holidays = const [christmas],
+  List<Object?>? list,
   ResponseBody Function(RequestOptions)? previewReply,
   ResponseBody Function(RequestOptions)? deleteReply,
   ResponseBody Function(RequestOptions)? patchReply,
@@ -82,6 +111,13 @@ TestApp changeApp({
         ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson()}),
         ('GET', '/api/v1/coach/home') => jsonReply(200, example('coach_home')),
         ('GET', '/api/v1/coach/schedule') => jsonReply(200, schedule),
+        ('GET', '/api/v1/coach/holidays') => jsonReply(200, {
+          'holidays': list ?? christmasList(),
+        }),
+        ('GET', '/api/v1/coach/students') => jsonReply(200, {'students': []}),
+        ('GET', '/api/v1/coach/student_holidays') => jsonReply(200, {
+          'holidays': [],
+        }),
         ('GET', '/api/v1/coach/requests') => jsonReply(
           200,
           example('coach_requests'),
@@ -120,6 +156,10 @@ Future<void> openHoliday(
 
 Finder removeButton() => find.widgetWithText(OutlinedButton, 'Remove holiday');
 
+/// "Remove" on the Christmas holiday's card in "Your holidays".
+Finder removeOnList([String id = christmasId]) =>
+    find.byKey(ValueKey('holiday-remove-$id'));
+
 void main() {
   test('the change preview example parses; a week not made yet has no id', () {
     parseExample(
@@ -140,20 +180,123 @@ void main() {
     );
   });
 
-  testPhone('tap the holiday on Schedule: change its dates or remove it', (
+  test('the list example parses', () {
+    final list = CoachHoliday.listFromJson(example('coach_holidays'));
+    expect(list.single.dates, 'Thu 24 – Sun 27 Dec');
+    expect(list.single.when, 'Starts in 12 days');
+    expect(list.single.days, 4);
+  });
+
+  testPhone('tap the holiday on Schedule: "Your holidays", that one outlined', (
     t,
   ) async {
-    await openHoliday(t, changeApp());
-    expect(find.text('Your holiday'), findsOneWidget);
+    final app = changeApp(
+      list: [
+        ...christmasList(),
+        listed('h-feb', '2027-02-01', '2027-02-05', 'Mon 1 – Fri 5 Feb'),
+      ],
+    );
+    await openHoliday(t, app);
+    expect(find.byType(HolidaysScreen), findsOneWidget);
     expect(find.text('Thu 24 – Sun 27 Dec'), findsOneWidget);
-    expect(find.text('Change dates'), findsOneWidget);
-    expect(removeButton(), findsOneWidget);
+    expect(find.text("4 days · You're back Mon 28 Dec."), findsOneWidget);
+    expect(find.text('Starts in 12 days'), findsOneWidget);
+    expect(find.text('Mon 1 – Fri 5 Feb'), findsOneWidget);
+    expect(find.text('Change dates'), findsNWidgets(2));
+    expect(removeOnList(), findsOneWidget);
+    expect(removeOnList('h-feb'), findsOneWidget);
+    // The one tapped is outlined in emerald; the other isn't.
+    BoxBorder? border(String id) =>
+        (t.widget<Container>(find.byKey(ValueKey('holiday-$id'))).decoration!
+                as BoxDecoration)
+            .border;
+    expect((border(christmasId)! as Border).top.width, 2);
+    expect((border('h-feb')! as Border).top.width, 1);
+
+    await t.ensureVisible(find.text('Add another holiday'));
+    await t.tap(find.text('Add another holiday'));
+    await t.pumpAndSettle();
+    expect(find.text('Tap your first day away, then your last.'), findsOne);
+  });
+
+  testPhone('with no holiday, "Your holidays" offers to add one', (t) async {
+    final app = changeApp(holidays: const [], list: const []);
+    await openSchedule(t, app);
+    await t.tap(find.text('Week'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Your holidays'));
+    await t.tap(find.text('Your holidays'));
+    await t.pumpAndSettle();
+    expect(find.text('No holidays set'), findsOneWidget);
+    await t.tap(find.text('Add a holiday'));
+    await t.pumpAndSettle();
+    expect(find.text('Tap your first day away, then your last.'), findsOne);
+  });
+
+  testPhone("Schedule's Week view opens Students away", (t) async {
+    final app = changeApp(holidays: const [], list: const []);
+    await openSchedule(t, app);
+    await t.tap(find.text('Week'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Students away'));
+    await t.tap(find.text('Students away'));
+    await t.pumpAndSettle();
+    expect(
+      app
+          .requestsTo('GET', '/api/v1/coach/students_away')
+          .single
+          .queryParameters,
+      isEmpty,
+    );
+    // This test's server doesn't know the page, so it can be tried again.
+    expect(find.text("Couldn't load who is away."), findsOneWidget);
+  });
+
+  testPhone('a holiday on now says so', (t) async {
+    final app = changeApp(
+      holidays: [
+        {'id': 'h-now', 'starts_on': '2026-12-11', 'ends_on': '2026-12-15'},
+      ],
+      list: [
+        listed(
+          'h-now',
+          '2026-12-11',
+          '2026-12-15',
+          'Fri 11 – Tue 15 Dec',
+          onNow: true,
+          when: 'On now',
+          back: "You're back Wed 16 Dec.",
+        ),
+      ],
+    );
+    await openHoliday(t, app, 'Holiday · Fri 11 – Tue 15 Dec');
+    expect(find.text('On now'), findsOneWidget);
+    expect(find.text("5 days · You're back Wed 16 Dec."), findsOneWidget);
+  });
+
+  testPhone('"Who is away?" shows your holidays under Me', (t) async {
+    final app = changeApp(
+      list: [
+        ...christmasList(),
+        listed('h-feb', '2027-02-01', '2027-02-05', 'Mon 1 – Fri 5 Feb'),
+      ],
+    );
+    await openSchedule(t, app);
+    await t.tap(find.text('Week'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Set a holiday'));
+    await t.tap(find.text('Set a holiday'));
+    await t.pumpAndSettle();
+    expect(find.text('2 set · next Thu 24 – Sun 27 Dec'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('who-your-holidays')));
+    await t.pumpAndSettle();
+    expect(find.byType(HolidaysScreen), findsOneWidget);
   });
 
   testPhone('remove: the review, then DELETE, then done and back', (t) async {
     final app = changeApp();
     await openHoliday(t, app);
-    await t.tap(removeButton());
+    await t.tap(removeOnList());
     await t.pumpAndSettle();
 
     expect(
@@ -193,12 +336,21 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('DELETE', christmasPath), hasLength(1));
     expect(find.text('Holiday removed'), findsOneWidget);
+    // The old dates struck through, and no new ones.
+    final was = t.widget<Text>(find.byKey(const ValueKey('holiday-was')));
+    expect(was.data, 'Thu 24 – Sun 27 Dec');
+    expect(was.style!.decoration, TextDecoration.lineThrough);
+    expect(find.byKey(const ValueKey('holiday-now')), findsNothing);
+    // Each lesson back on, by name and time.
+    expect(find.text('Back on'), findsOneWidget);
+    expect(find.text('Thu 24 Dec, 6:00 pm'), findsOneWidget);
+    expect(find.text('Chloe'), findsOneWidget);
     expect(find.text('Sarah Chen and Lisa Moh have been told'), findsOneWidget);
 
     await t.tap(find.text('Back to schedule'));
     await t.pumpAndSettle();
     expect(find.text('Holiday removed'), findsNothing);
-    expect(find.text('Your holiday'), findsNothing);
+    expect(find.byType(HolidaysScreen), findsNothing);
     expect(
       app.requestsTo('GET', '/api/v1/coach/schedule').length,
       greaterThan(loads),
@@ -241,13 +393,38 @@ void main() {
     final patched = app.requestsTo('PATCH', christmasPath).single;
     expect(patched.data, {'starts_on': '2026-12-24', 'ends_on': '2026-12-31'});
     expect(find.text('Holiday dates changed'), findsOneWidget);
+    expect(
+      t.widget<Text>(find.byKey(const ValueKey('holiday-was'))).data,
+      'Thu 24 – Sun 27 Dec',
+    );
+    expect(
+      t.widget<Text>(find.byKey(const ValueKey('holiday-now'))).data,
+      'Thu 24 – Thu 31 Dec',
+    );
+    expect(find.text('Cancelled by the new dates'), findsOneWidget);
+    expect(find.text('Thu 31 Dec, 6:00 pm'), findsOneWidget);
     expect(find.text('Sarah Chen has been told'), findsOneWidget);
+
+    await t.tap(find.text('See your holidays'));
+    await t.pumpAndSettle();
+    expect(find.byType(HolidaysScreen), findsOneWidget);
+    expect(find.text('Holiday dates changed'), findsNothing);
   });
 
   testPhone('a holiday that has started keeps its first day', (t) async {
     final app = changeApp(
       holidays: [
         {'id': 'h-started', 'starts_on': '2026-12-11', 'ends_on': '2026-12-15'},
+      ],
+      list: [
+        listed(
+          'h-started',
+          '2026-12-11',
+          '2026-12-15',
+          'Fri 11 – Tue 15 Dec',
+          onNow: true,
+          when: 'On now',
+        ),
       ],
       previewReply: (_) => jsonReply(200, longerPreview()),
     );
@@ -277,7 +454,7 @@ void main() {
   testPhone('a refusal shows its message and stays on the review', (t) async {
     final app = changeApp(deleteReply: (_) => errorReply(409, 'holiday_over'));
     await openHoliday(t, app);
-    await t.tap(removeButton());
+    await t.tap(removeOnList());
     await t.pumpAndSettle();
     await t.ensureVisible(removeButton());
     await t.tap(removeButton());
@@ -293,6 +470,6 @@ void main() {
       ],
     );
     await openHoliday(t, app);
-    expect(find.text('Your holiday'), findsNothing);
+    expect(find.byType(HolidaysScreen), findsNothing);
   });
 }

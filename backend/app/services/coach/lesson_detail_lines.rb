@@ -7,7 +7,7 @@ module Coach
 
     # The lesson's own title, or "Tennis lesson".
     def self.title(lesson)
-      lesson.title.presence || "#{lesson.sport.name} lesson"
+      lesson.title.presence || "#{lesson.sport.name} #{lesson.for_class? ? 'group class' : 'lesson'}"
     end
 
     # How the lesson is paid, by its state (nil when nothing is paid):
@@ -78,6 +78,9 @@ module Coach
         "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
       when :needs_approval
         "#{payer}'s bank wants #{payer} to approve the payment. If it isn't approved by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :hold_lost then "#{payer}'s card can't be held for this lesson any more."
+      when :teaching_unheld
+        "#{payer}'s card isn't held. It's tried again when the lesson ends, and you're paid once the money arrives."
       when :charging then "It's charged within a few minutes."
       when :unpaid_declined
         "#{payer}'s card was declined when the lesson ended. #{payer} can't book again until it's paid, and you're paid once the money arrives."
@@ -99,9 +102,9 @@ module Coach
     # date: "... every Sat at 11:00 am until Sat 27 Feb. This one is Sat 12 Dec."
     def self.repeats(lesson, series)
       usual_time = lesson.starts_at.in_time_zone.beginning_of_day + series.start_minute.minutes
-      "#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(series.weekday)} " \
-        "at #{Copy.time(usual_time)}#{" until #{Copy.day(series.ends_on)}" if series.ends_on}. " \
-        "This one is #{Copy.day(lesson.starts_at)}."
+      Copy.sentences("#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(series.weekday)} " \
+                     "at #{Copy.time(usual_time)}#{" until #{Copy.day(series.ends_on)}" if series.ends_on}. " \
+                     "This one is #{Copy.day(lesson.starts_at)}.")
     end
 
     # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
@@ -126,7 +129,7 @@ module Coach
 
     # "Lisa picks one of the 3 times you offered." (the times themselves are in reschedule.times)
     def self.offered_line(request, payment)
-      "#{payment.payer_first_name} picks one of the #{request.times.size} times you offered."
+      Copy.sentences("#{payment.payer_first_name} picks one of the #{request.times.size} times you offered.")
     end
     private_class_method :offered_line
 
@@ -148,7 +151,7 @@ module Coach
         elsif payment.card_cents.positive? then "the card hold moves with it"
         end
       either = "If #{payer} declines or doesn't answer in time, the lesson goes ahead as booked."
-      [ stands, moves ? "#{either} If #{payer} accepts, #{moves}." : either ]
+      [ stands, moves ? "#{either} If #{payer} accepts, #{moves}." : either ].map { Copy.sentences(_1) }
     end
     private_class_method :waiting_lines
 
@@ -175,6 +178,62 @@ module Coach
       line = "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}."
       back = report.rules_credit_back_minutes
       back.positive? ? "#{line} #{payer} gets #{Copy.credits(back)} back." : line
+    end
+
+    # A student's weather report waiting for the coach (spec, 10 Dec 2026): what agreeing does, and
+    # until when the coach can answer. "Lisa reported that weather stopped play at 10:20 am: 30 min
+    # played. If you agree, Lisa gets 30 min of credit back." Before the start: "Lisa asks you to
+    # cancel for the weather. If you agree, the lesson is cancelled and Lisa gets 1 h of credit
+    # back, as when you cancel for weather."
+    def self.student_weather(report, payer:)
+      lesson = report.lesson
+      who = Copy.first_name(report.reported_by.name)
+      free = Cancellations::Rules.free?(lesson)
+      if report.before_start?
+        back = free ? "" : " and #{payer} gets #{Copy.credits(lesson.duration_minutes)} back, as when you cancel for weather"
+        "#{who} asks you to cancel for the weather. If you agree, the lesson is cancelled#{back}."
+      else
+        played = Weather.played_minutes(lesson, stopped_at: report.stopped_at, step_minutes: Weather.step_minutes_for(lesson))
+        back = free ? 0 : lesson.duration_minutes - played
+        line = "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)}: " \
+               "#{played.zero? ? 'nothing played' : "#{Copy.duration(played)} played"}."
+        back.positive? ? "#{line} If you agree, #{payer} gets #{Copy.credits(back)} back." : line
+      end
+    end
+
+    # "Answer by 12:00 pm. If you don't, it is accepted."
+    def self.student_weather_answer_by(report)
+      "Answer by #{Copy.time(report.answer_by)}. If you don't, it is accepted."
+    end
+
+    # "Lisa reported at 11:12 am that you didn't show up. If you agree, the lesson is cancelled and
+    # Lisa isn't charged. You get no penalty point."
+    def self.no_show(report, payer:)
+      charge = Cancellations::Rules.free?(report.lesson) ? "" : " and #{payer} isn't charged"
+      "#{Copy.first_name(report.reported_by.name)} reported at #{Copy.time(report.reported_at)} that you didn't show up. " \
+        "If you agree, the lesson is cancelled#{charge}. You get no penalty point."
+    end
+
+    # "Answer by midnight. If you don't, the lesson is cancelled and you aren't paid."
+    def self.no_show_answer_by(report)
+      paid = Cancellations::Rules.free?(report.lesson) ? "" : " and you aren't paid"
+      "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{paid}."
+    end
+
+    # A lesson whose hold was lost close to it (LostHold): what each answer does. "Lisa's card can't be
+    # held for this lesson any more (S$80). If you teach it, the card is tried again at the end, and
+    # you're paid once the money arrives. If you call it off, Lisa isn't charged and you get no
+    # penalty point."
+    def self.lost_hold(payment)
+      payer = payment.payer_first_name
+      "#{payer}'s card can't be held for this lesson any more (#{Copy.money(payment.card_cents)}). If you teach it, the card " \
+        "is tried again at the end, and you're paid once the money arrives. If you call it off, #{payer} isn't charged and " \
+        "you get no penalty point."
+    end
+
+    # "Answer by Sat 12 Dec, 11:00 am. If you don't, the lesson stays on."
+    def self.lost_hold_answer_by(lesson)
+      "Answer by #{Copy.day_time(lesson.starts_at)}. If you don't, the lesson stays on."
     end
 
     # One amount of the waiver stepper: its label, the primary button and what it means. The whole

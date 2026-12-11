@@ -16,13 +16,15 @@ module Coach
       now.in_time_zone.to_date + LAST_FROM_DAYS + DAYS - 1
     end
 
-    # Whether the picker offers this time as a free slot for moving the lesson.
-    def self.offered?(coach_profile, lesson, starts_at, now:)
+    # Whether the picker offers this time as a free slot for moving the lesson. travel_minutes: as
+    # Coach::FreeSlots (the student's picker leaves the coach's travel time).
+    def self.offered?(coach_profile, lesson, starts_at, now:, travel_minutes: 0)
       date = starts_at.in_time_zone.to_date
       return false unless (now.in_time_zone.to_date..last_date(now)).cover?(date)
 
       iso = LessonCard.iso(starts_at)
-      FreeSlots.new(coach_profile, date: date, length_minutes: lesson.duration_minutes, now: now, ignore_lesson: lesson)
+      FreeSlots.new(coach_profile, date: date, length_minutes: lesson.duration_minutes, now: now, ignore_lesson: lesson,
+                                   travel_minutes: travel_minutes)
                .call[:slots].any? { _1[:starts_at] == iso && _1[:state] == "free" }
     end
 
@@ -66,8 +68,9 @@ module Coach
       raise ::Requests::Refused.new(code, Copy.refusal(message_key))
     end
 
-    # from: a Date or nil (today).
-    def initialize(coach_profile, lesson, from: nil, scope: "this_lesson", now: Time.current)
+    # from: a Date or nil (today). travel_minutes: as offered?.
+    def initialize(coach_profile, lesson, from: nil, scope: "this_lesson", now: Time.current, travel_minutes: 0)
+      @travel_minutes = travel_minutes
       @coach = coach_profile
       @lesson = lesson
       @now = now
@@ -122,7 +125,7 @@ module Coach
 
     def day_slots(date)
       FreeSlots.new(@coach, date: date, length_minutes: @lesson.duration_minutes, now: @now,
-                            ignore_lesson: @lesson, diary: @diary).call
+                            ignore_lesson: @lesson, diary: @diary, travel_minutes: @travel_minutes).call
     end
 
     def free_on?(date) = slots_on(date)[:slots].any? { _1[:state] == "free" }

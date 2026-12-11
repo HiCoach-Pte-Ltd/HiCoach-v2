@@ -55,6 +55,8 @@ dependencies:
   # The app's icons: Material Symbols Rounded (docs/brand.md, decided 9 Dec
   # 2026).
   material_symbols_icons: ^4.2960.0
+  # Picking a PDF to show what happened in a lesson somebody disagrees about.
+  file_selector: ^1.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -17,23 +17,40 @@ import 'series_scope_sheet.dart';
 
 /// The answer of `POST /api/v1/coach/series/:id/skipped_weeks`.
 class SkippedWeek {
-  const SkippedWeek({required this.date, required this.line});
+  const SkippedWeek({
+    required this.date,
+    required this.dates,
+    required this.line,
+  });
 
-  /// The week's usual date, as sent.
+  /// The first week's usual date.
   final DateTime date;
+
+  /// Every skipped week's usual date, earliest first.
+  final List<DateTime> dates;
 
   /// "Chloe's Sat 19 Dec lesson is skipped. Lisa Moh is told and can pick
   /// another time for that week." The API's words.
   final String line;
 
-  factory SkippedWeek.fromJson(Map<String, dynamic> json) =>
-      SkippedWeek(date: jsonDate(json, 'date'), line: jsonString(json, 'line'));
+  factory SkippedWeek.fromJson(Map<String, dynamic> json) {
+    final date = jsonDate(json, 'date');
+    final dates = json['dates'];
+    return SkippedWeek(
+      date: date,
+      dates: dates is List
+          ? [for (final d in dates) parseJsonDate('$d', 'dates')]
+          : [date],
+      line: jsonString(json, 'line'),
+    );
+  }
 }
 
 /// "Skip a week" for a series: the weeks the API offers in `skip_choices`
-/// (this lesson's own week first), then one button to skip the one chosen.
-/// The API's line tells the coach it is done and the lesson is read again; a
-/// refusal shows the API's message. Answers true once a week is skipped.
+/// (this lesson's own week first), any number of which can be ticked
+/// (Joshua, 9 Dec 2026), then one button to skip them all. The API's line
+/// tells the coach it is done and the lesson is read again; a refusal shows
+/// the API's message. Answers true once weeks are skipped.
 Future<bool?> showSkipWeekSheet(
   BuildContext context, {
   required LessonDetails details,
@@ -62,14 +79,18 @@ class _SkipWeekSheet extends StatefulWidget {
 }
 
 class _SkipWeekSheetState extends State<_SkipWeekSheet> {
-  SkipChoice? _chosen;
+  /// The ticked weeks, in the order the API offers them.
+  final _chosen = <SkipChoice>{};
 
   /// The call is on its way: the button is off until it lands.
   bool _sending = false;
 
   Future<void> _skip() async {
-    final choice = _chosen;
-    if (choice == null || _sending) return;
+    if (_chosen.isEmpty || _sending) return;
+    final dates = [
+      for (final d in widget.weeks)
+        if (_chosen.contains(d)) isoDate(d.date),
+    ];
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -79,7 +100,7 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
           .read(apiClientProvider)
           .post(
             '/api/v1/coach/series/${widget.seriesId}/skipped_weeks',
-            body: {'date': isoDate(choice.date)},
+            body: {'dates': dates},
           );
       final done = SkippedWeek.fromJson(json);
       // A created lesson of that week is cancelled: the schedule and Home
@@ -113,7 +134,12 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final chosen = _chosen;
+    final count = _chosen.length;
+    final button = switch (count) {
+      0 => 'Pick the weeks',
+      1 => 'Skip ${_chosen.single.label}',
+      _ => 'Skip $count weeks',
+    };
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -131,9 +157,13 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
             Semantics(
               header: true,
               child: Text(
-                'Skip a week',
+                'Skip weeks',
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
+            ),
+            Text(
+              'Tick every week to skip.',
+              style: HiCoachText.bodyText.copyWith(color: c.grey),
             ),
             Flexible(
               child: SingleChildScrollView(
@@ -143,20 +173,23 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
                     for (final d in widget.weeks)
                       HcRadioRow(
                         label: d.label,
-                        selected: chosen == d,
+                        multiple: true,
+                        selected: _chosen.contains(d),
                         onTap: _sending
                             ? null
-                            : () => setState(() => _chosen = d),
+                            : () => setState(
+                                () => _chosen.contains(d)
+                                    ? _chosen.remove(d)
+                                    : _chosen.add(d),
+                              ),
                       ),
                   ],
                 ),
               ),
             ),
             FilledButton(
-              onPressed: chosen == null || _sending ? null : _skip,
-              child: Text(
-                chosen == null ? 'Pick a week' : 'Skip ${chosen.label}',
-              ),
+              onPressed: count == 0 || _sending ? null : _skip,
+              child: Text(button),
             ),
             TextButton(
               onPressed: _sending ? null : () => Navigator.of(context).pop(),

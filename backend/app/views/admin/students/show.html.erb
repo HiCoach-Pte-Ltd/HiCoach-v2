@@ -1,0 +1,197 @@
+<% user = @page.user %>
+<% content_for :title, user.name %>
+<p class="admin-back"><%= link_to "← Students", admin_students_path %></p>
+<h1 class="admin-title"><%= user.name %>
+  <% if @page.stop %><span class="admin-pill admin-pill-danger">Booking stopped</span><% end %>
+</h1>
+<p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
+  Signs in with <%= @page.sign_in_ways.to_sentence.presence || "nothing yet" %> · Joined <%= sg_time(user.created_at) %> ·
+  <%= user.last_seen_at ? "Last seen #{sg_time(user.last_seen_at)}" : "Not seen since this was recorded" %></p>
+
+<section class="admin-card" id="booking">
+  <h2 class="admin-subtitle">Booking</h2>
+  <% if (stop = @page.stop) %>
+    <p><%= user.name %> can't book, confirm a lesson link, buy a package or join a class. Stopped by <%= stop.stopped_by.name %>,
+      <%= sg_time(stop.stopped_at) %>: <span class="admin-text"><%= stop.reason %></span></p>
+    <%= button_to "Let them book again", admin_student_booking_stop_path(user), method: :delete, class: "admin-button admin-button-secondary",
+                  form: { onsubmit: "return confirm('#{j "Let #{user.name} book again? Nobody is told: tell them in WhatsApp."}')" } %>
+  <% else %>
+    <p class="admin-hint">Stopping <%= user.name %> booking keeps lessons already booked, weekly ones included, and charges them as usual.
+      They can still move or cancel them. Coaches aren't told, and nor is <%= user.name %>: tell them in WhatsApp.</p>
+    <%= form_with url: admin_student_booking_stop_path(user), method: :post, class: "admin-inline-form" do %>
+      <label class="admin-field">
+        <span class="admin-label">Why can't they book?</span>
+        <input type="text" name="reason" required maxlength="<%= BookingStop::REASON_MAX %>" placeholder="Two card disputes">
+      </label>
+      <button type="submit" class="admin-button admin-button-secondary">Stop booking</button>
+    <% end %>
+  <% end %>
+  <% lifted = @page.stops.reject { _1.lifted_at.nil? } %>
+  <% if lifted.any? %>
+    <ul class="admin-list">
+      <% lifted.each do |old| %>
+        <li>Stopped by <%= old.stopped_by.name %>, <%= sg_time(old.stopped_at) %>; lifted by <%= old.lifted_by&.name %>, <%= sg_time(old.lifted_at) %>:
+          <span class="admin-text"><%= old.reason %></span></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
+
+<section class="admin-card" id="year">
+  <h2 class="admin-subtitle">This year so far</h2>
+  <p>Cancelled by them: <strong><%= @page.cancellation_line %></strong>.
+    Spent: <strong><%= Copy.money(@page.spent_cents) %></strong>.</p>
+  <p class="admin-hint">Lessons for a day this year, for them and their children. Spent is what was charged to their cards for
+    lessons and packages, less money their bank took back in a dispute.</p>
+</section>
+
+<% if @page.owed.any? %>
+  <section class="admin-card" id="owed">
+    <h2 class="admin-subtitle">Owed</h2>
+    <ul>
+      <% @page.owed.each do |charge| %>
+        <li><%= Copy.money(charge.amount_cents) %> for the <%= charge.noun %> on <%= sg_time(charge.occasion.starts_at) %> (<%= charge.reason.tr("_", " ") %>).</li>
+      <% end %>
+    </ul>
+    <p class="admin-hint">They can't book until it is paid. <%= link_to "Unpaid lessons", admin_unpaid_lessons_path %></p>
+  </section>
+<% end %>
+
+<section class="admin-card" id="people">
+  <h2 class="admin-subtitle">Children and coaches</h2>
+  <% if @page.children.any? %>
+    <ul>
+      <% @page.children.each do |child| %>
+        <% others = @page.other_parents.fetch(child.id, []) %>
+        <li><%= child.name %><% if child.birth_year %>, born <%= child.birth_year %><% end %><% if others.any? %>.
+          Also a parent: <%= to_sentence(others.map { link_to(_1.name, admin_student_path(_1)) }) %><% end %></li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="admin-muted">No children added.</p>
+  <% end %>
+  <% if @page.coaches.any? %>
+    <table class="admin-table">
+      <thead><tr><th>Coach</th><th>For</th><th>Since</th></tr></thead>
+      <tbody>
+        <% @page.coaches.each do |link| %>
+          <tr>
+            <td><%= link_to link.coach_profile.user.name, admin_coach_path(link.coach_profile) %></td>
+            <td><%= link.learner.name %></td>
+            <td><%= Copy.day(link.joined_on) %> <%= link.joined_on.year %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="admin-muted">No coaches yet.</p>
+  <% end %>
+</section>
+
+<section class="admin-card" id="money">
+  <h2 class="admin-subtitle">Credit and cards</h2>
+  <% if @page.credit.any? %>
+    <table class="admin-table">
+      <thead><tr><th>Credit</th><th>With</th><th>Left</th><th>Last day</th><th>Extend to a later day</th></tr></thead>
+      <tbody>
+        <% @page.credit.each do |batch| %>
+          <tr>
+            <td><%= Admin::Students.origin(batch) %> <span class="admin-muted">added <%= Copy.day_year(batch.added_at.in_time_zone.to_date) %></span></td>
+            <td><%= batch.coach_profile.user.name %>, <%= batch.sport.name.downcase %></td>
+            <td><%= Copy.duration(batch.left_minutes) %></td>
+            <td><%= batch.expires_on.strftime("%a %-d %b %Y") %></td>
+            <td>
+              <%= form_with url: admin_credit_batch_extension_path(batch), method: :post, class: "admin-row-form" do %>
+                <label class="admin-field">
+                  <span class="admin-label">New last day</span>
+                  <input type="date" name="expires_on" required min="<%= (batch.expires_on + 1).iso8601 %>" max="<%= @page.extend_until.iso8601 %>">
+                </label>
+                <label class="admin-field">
+                  <span class="admin-label">Why?</span>
+                  <input type="text" name="reason" required maxlength="500" placeholder="Away for surgery in January">
+                </label>
+                <button type="submit" class="admin-button admin-button-secondary">Extend</button>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <p class="admin-hint">Extending moves no money. <%= user.name %> is told; the coach sees the new date. Credit that has expired can't be extended: the coach may already have been paid for it.</p>
+  <% else %>
+    <p class="admin-muted">No credit left to book with.</p>
+  <% end %>
+  <% if @page.extensions.any? %>
+    <ul class="admin-list">
+      <% @page.extensions.each do |ext| %>
+        <% batch = ext.credit_batch %>
+        <li>Extended by <%= ext.staff.name %>, <%= sg_time(ext.created_at) %>: <%= batch.sport.name.downcase %> with <%= batch.coach_profile.user.name %>,
+          <%= ext.previous_expires_on.strftime("%-d %b %Y") %> to <%= ext.expires_on.strftime("%-d %b %Y") %>. <span class="admin-text"><%= ext.reason %></span></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <% if @page.cards.any? %>
+    <table class="admin-table">
+      <thead><tr><th>Card</th><th>Expires</th><th>State</th><th>Added</th></tr></thead>
+      <tbody>
+        <% @page.cards.each do |card| %>
+          <tr>
+            <td><%= card.brand.to_s.capitalize.presence || "Card" %> ending <%= card.last4 %></td>
+            <td><%= format("%02d/%d", card.expiry_month, card.expiry_year) %></td>
+            <td><%= { "active" => "In use", "replaced" => "Replaced", "disabled" => "Removed" }.fetch(card.status, card.status) %></td>
+            <td><%= sg_time(card.created_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="admin-muted">No card saved.</p>
+  <% end %>
+</section>
+
+<% [ [ "Upcoming lessons", @page.upcoming, "None booked." ], [ "Past lessons", @page.past, "None yet." ] ].each do |title, lessons, none| %>
+  <% upcoming = title == "Upcoming lessons" %>
+  <section class="admin-card" id="<%= upcoming ? "upcoming" : "past" %>">
+    <h2 class="admin-subtitle"><%= title %></h2>
+    <% if lessons.any? %>
+      <table class="admin-table">
+        <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th><% if upcoming %><th></th><% end %></tr></thead>
+        <tbody>
+          <% lessons.each do |lesson| %>
+            <tr>
+              <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
+              <td><%= lesson.learner.name %>, <%= lesson.sport.name.downcase %></td>
+              <td><%= lesson.coach_profile.user.name %></td>
+              <td><%= lesson.location_name %></td>
+              <td><%= lesson.status.tr("_", " ").capitalize %><% if lesson.cancellation %>: <%= lesson.cancellation.reason.tr("_", " ") %><% end %></td>
+              <td><%= @page.paid_line(lesson) %></td>
+              <% if upcoming %>
+                <td><% if lesson.status == "confirmed" %><%= link_to "Change", new_admin_lesson_change_path(lesson) %><% end %></td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      <% if title == "Past lessons" && lessons.size == Admin::Students::PAST_SHOWN %>
+        <p class="admin-hint">The last <%= Admin::Students::PAST_SHOWN %> are shown.</p>
+      <% end %>
+    <% else %>
+      <p class="admin-muted"><%= none %></p>
+    <% end %>
+  </section>
+<% end %>
+
+<section class="admin-card" id="chats">
+  <h2 class="admin-subtitle">Chats</h2>
+  <% if @page.chats.any? %>
+    <ul>
+      <% @page.chats.each do |chat| %>
+        <li><%= link_to "With #{chat.coach_profile.user.name}", admin_chat_path(chat) %>
+          <span class="admin-muted"><%= chat.last_message_at ? "last message #{sg_time(chat.last_message_at)}" : "no messages yet" %></span></li>
+      <% end %>
+    </ul>
+    <p class="admin-hint">Opening a chat is logged, as on the Chats page.</p>
+  <% else %>
+    <p class="admin-muted">No chats yet.</p>
+  <% end %>
+</section>

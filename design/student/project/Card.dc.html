@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your card · saved</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/hicoach/tokens.css">
+<link rel="stylesheet" href="ds/hicoach/components/bundle.css">
+<link rel="stylesheet" href="student.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+</style>
+</helmet>
+<div class="st-phone" style="width: 390px; height: 844px; overflow: hidden">
+    <header class="st-stack" style="padding: var(--space-12) var(--space-20) 0"><a class="st-back" href="Account.dc.html" aria-label="Back"><svg class="hc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.66 12 14.63 15.97Q14.88 16.22 14.88 16.6Q14.88 16.98 14.63 17.23Q14.38 17.48 14 17.48Q13.62 17.48 13.37 17.23L8.81 12.67Q8.67 12.53 8.6 12.36Q8.54 12.19 8.54 12Q8.54 11.81 8.6 11.64Q8.67 11.47 8.81 11.33L13.37 6.77Q13.62 6.52 14 6.52Q14.38 6.52 14.63 6.77Q14.88 7.02 14.88 7.4Q14.88 7.78 14.63 8.03Z"></path></svg></a><h1 class="title1">Your card</h1></header>
+    <main class="st-main" style="gap: var(--space-16)">
+        <dl class="st-facts label">
+          <div><dt>Visa ending 4242</dt><dd>Expires 09/28</dd></div>
+        </dl>
+      <button class="hc-btn hc-btn--secondary is-paper hc-btn--block" type="button">Change card</button>
+      <p class="label st-grey">Singapore cards only. Airwallex keeps your card number, and HiCoach never sees it.</p>
+    </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

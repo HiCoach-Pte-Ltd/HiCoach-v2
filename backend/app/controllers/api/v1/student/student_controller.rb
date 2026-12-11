@@ -1,0 +1,20 @@
+module Api
+  module V1
+    module Student
+      # Base for the student endpoints. Any signed-in login may ask: what it sees is what it pays for and its
+      # children's (Family), which for a stranger or a coach is nothing. The limit is the website's
+      # (Web::BaseController), counted for each login.
+      class StudentController < BaseController
+        include ActionController::RateLimiting
+
+        before_action :authenticate_user!
+        rate_limit to: ::Web::BaseController::REQUESTS_A_MINUTE, within: 1.minute, by: -> { current_user.id },
+                   with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("slow_down")) }, store: Rails.cache
+
+        private
+
+        def not_found = render_error(:not_found, "not_found", Copy.refusal("not_found"))
+      end
+    end
+  end
+end

@@ -80,12 +80,22 @@ class WeekView extends StatelessWidget {
     final mondays = [for (var i = 0; i < weekCount; i++) addDays(first, 7 * i)];
     final calendar = [
       _Grid(data: data, today: today, mondays: mondays, onPickDay: onPickDay),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton(
-          onPressed: () => context.push(Routes.holidayWho),
-          child: const Text('Set a holiday'),
-        ),
+      Wrap(
+        spacing: HiCoachShape.space8,
+        children: [
+          TextButton(
+            onPressed: () => context.push(Routes.holidayWho),
+            child: const Text('Set a holiday'),
+          ),
+          TextButton(
+            onPressed: () => context.push(Routes.holidays),
+            child: const Text('Your holidays'),
+          ),
+          TextButton(
+            onPressed: () => context.push(Routes.studentsAway),
+            child: const Text('Students away'),
+          ),
+        ],
       ),
     ];
     if (HcLayout.wideOf(context) && MediaQuery.sizeOf(context).width >= 860) {
@@ -136,7 +146,7 @@ class WeekView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
-        0,
+        HiCoachShape.space16,
         HiCoachShape.space20,
         HiCoachShape.space20 + NewLessonButton.clearance,
       ),
@@ -417,12 +427,16 @@ class _Cell extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       onTap: onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: HcPressable(
         onTap: onTap,
-        child: Container(
+        radius: BorderRadius.circular(HiCoachShape.radiusSm),
+        builder: (context, pressed) => Container(
           constraints: const BoxConstraints(minHeight: 52),
           padding: const EdgeInsets.only(top: 2),
+          decoration: BoxDecoration(
+            color: pressed ? c.emerald50 : null,
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
+          ),
           child: Column(
             children: [
               Container(
@@ -565,11 +579,33 @@ class _DateAndTime extends StatelessWidget {
   final String time;
   final bool muted;
 
+  /// Wide enough for the widest time ("10:00 pm") on one line at the phone's
+  /// text size, so the times of every row line up.
+  static double _width(BuildContext context) {
+    var widest = 72.0;
+    for (final sample in const ['10:00 pm', '12:00 pm', '10:00 am']) {
+      final painter = TextPainter(
+        // Merged with the inherited style, as the Text widget draws it.
+        text: TextSpan(
+          text: sample,
+          style: DefaultTextStyle.of(context).style
+              .merge(HiCoachText.startTime),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      if (painter.width + 1 > widest) widest = painter.width + 1;
+      painter.dispose();
+    }
+    return widest;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return SizedBox(
-      width: 72,
+      width: _width(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

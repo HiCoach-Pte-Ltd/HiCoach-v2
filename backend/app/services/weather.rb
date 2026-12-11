@@ -1,6 +1,7 @@
 # Weather stopping a lesson (spec, "Weather"): the time played is the minutes from the start to when
 # play stopped, rounded up to the coach's step and never more than the lesson's length; the student
-# gets credit for the rest. A coach can report weather from the start until the lesson's end.
+# gets credit for the rest. A coach can report weather from the start until the lesson's end. The same
+# sums serve a group class (GroupClasses::WeatherStop), which has a start, an end and a length too.
 module Weather
   DEFAULT_STEP_MINUTES = 15
   # The times a coach can pick are every 5 minutes.
@@ -22,11 +23,26 @@ module Weather
     [ (elapsed.fdiv(step_minutes).ceil * step_minutes), lesson.duration_minutes ].min
   end
 
-  # Refuses (not_reportable) unless the lesson is confirmed, has not ended and has no report.
+  # How time played is rounded, for the coach: what is "lesson" or "class".
+  def self.step_line(step_minutes, what)
+    return "You count the whole #{what} as played when weather stops it." if step_minutes == WeatherReport::WHOLE_LESSON
+
+    "Time played rounds up to the next #{step_minutes} minutes."
+  end
+
+  # Refuses (not_reportable) unless the lesson is confirmed, has not ended and has no report. A
+  # student's report the coach hasn't answered counts: the coach answers it instead (spec, "Weather
+  # reports, coach no-show and contests"), and so does their report that the coach didn't show up.
   def self.check_open!(lesson, now:)
-    return if lesson.status == "confirmed" && now < lesson.ends_at && lesson.weather_report.nil?
+    return if lesson.status == "confirmed" && now < lesson.ends_at && lesson.weather_report.nil? &&
+              !student_report_waiting?(lesson) && !NoShows.waiting?(lesson)
 
     raise Requests::Refused.new("not_reportable", Copy.refusal("not_reportable"))
+  end
+
+  # Whether a student's weather report on the lesson waits for the coach's answer.
+  def self.student_report_waiting?(lesson)
+    StudentWeatherReport.waiting.exists?(lesson_id: lesson.id)
   end
 
   # The times play could have stopped, every 5 minutes from the start to the earlier of now and the

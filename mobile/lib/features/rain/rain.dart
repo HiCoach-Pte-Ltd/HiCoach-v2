@@ -110,11 +110,11 @@ class _CreditSheet extends ConsumerWidget {
               onTap: () => open(_openWeather),
             ),
             const SizedBox(height: HiCoachShape.space12),
-            Text('The rain check and the forecast in words', style: caption),
+            Text('The rain check', style: caption),
             const SizedBox(height: HiCoachShape.space4),
             Text(
               "Contains information from the National Environment Agency's "
-              'rainfall and weather forecast datasets, accessed from '
+              'rainfall dataset, accessed from '
               'data.gov.sg, which is made available under the terms of the '
               'Singapore Open Data Licence version 1.0.',
               style: body,

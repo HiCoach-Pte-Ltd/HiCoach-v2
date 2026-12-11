@@ -36,6 +36,34 @@ class CoachLessonLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal [], response.parsed_body["students"]
   end
 
+  test "checking a time reads Google Calendar again, so a time made busy there a minute ago warns" do
+    calendar_connections(:daniel).update!(access_token: "acc", refresh_token: "ref", token_expires_at: t("2027-12-31 00:00"),
+                                          calendars: [ { "id" => "main", "name" => "Daniel" } ], blocking_ids: [ "main" ])
+    with_google_calendar do |google|
+      google.busy_times = { "main" => [ GoogleCalendar::Span.new(starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00")) ] }
+      at_sample_time do
+        get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
+      end
+    end
+    assert_response :ok
+    assert_equal [ "Your Google Calendar is busy then." ], response.parsed_body["warnings"]
+  end
+
+  test "New lesson starts at the coach's next free time, not inside a day off or holiday" do
+    travel_to(t("2026-12-11 09:00")) do
+      get "/api/v1/coach/lesson_links/next_free", params: { duration_minutes: 60 }, headers: auth(:daniel)
+    end
+    assert_response :ok
+    assert_equal({ "starts_at" => "2026-12-12T07:00:00+08:00" }, response.parsed_body)
+
+    travel_to(t("2026-12-24 08:00")) { get "/api/v1/coach/lesson_links/next_free", headers: auth(:daniel) }
+    assert_equal "2026-12-28T07:00:00+08:00", response.parsed_body["starts_at"]
+
+    coach.weekly_availabilities.delete_all
+    travel_to(t("2026-12-11 09:00")) { get "/api/v1/coach/lesson_links/next_free", headers: auth(:daniel) }
+    assert_equal({ "starts_at" => nil }, response.parsed_body)
+  end
+
   test "checking a time answers the price, and a bad length is refused" do
     at_sample_time do
       get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)

@@ -1,0 +1,158 @@
+module GroupClasses
+  # A student who gives up a place after free cancellation has ended still pays for it (spec, "Paying
+  # for a class", Joshua, 11 Dec 2026), as for a lesson. What they pay is the price for the number in
+  # the class at that moment, themself included (late_charge_cents), and it is taken from their hold
+  # when the class ends (Settle). Nobody pays when the class doesn't happen.
+  #
+  # Whether they still count towards the class size, which sets what the others pay, is the coach's
+  # choice each time (AnswerLateCancel). Until the coach says, and when they never do, the student
+  # counts. The coach is only asked when the answer changes what the others pay.
+  module LateCancel
+    # Whether giving up this place now is charged. A payer who never saved a card joined before
+    # payments were on, and isn't. A place from the waiting list can be given up free for an hour,
+    # because its student had no other chance to cancel (free_until, GivePlaces). Someone who pays
+    # monthly has paid for the class already.
+    def self.late?(place, now:)
+      group_class = place.group_class
+      Payments.on? && !place.monthly && place.payer.airwallex_customer_id.present? && group_class.to_come?(now) &&
+        now > group_class.cancellation_window_closes_at && !(place.free_until && now <= place.free_until)
+    end
+
+    # What giving up this place now costs, in cents; nil when it is free. The student who started the
+    # class cancels it for everyone, so nobody travels: their share of the distance charge is in it only
+    # when the coach charges it all the same, as for a lesson.
+    def self.cost_cents(place, now:)
+      return unless late?(place, now: now)
+
+      group_class = place.group_class
+      Price.cents(group_class, group_class.counted, trip: !place.starter? || group_class.surcharge_when_no_trip)
+    end
+
+    # Gives up the place, and tells the payer when it costs them (class_late_charge): another parent,
+    # or a holiday, may have given it up. free: never charged. Run it inside the coach's lock.
+    def self.give_up(place, now:, free: false)
+      cents = cost_cents(place, now: now) unless free
+      place.update!(status: "cancelled", cancelled_at: now, late_charge_cents: cents)
+      tell(place, "class_late_charge", amount_cents: cents) if cents
+    end
+
+    # Someone has joined: when the class would now be over its capacity with those who cancelled
+    # late, the first of them had their place taken, so the coach is paid for it already and they pay
+    # nothing (class_place_taken). Run it inside the coach's lock.
+    def self.free_taken(group_class)
+      late = group_class.places.late.includes(:learner, :payer).order(:cancelled_at, :id).to_a
+      over = group_class.joined + late.size - group_class.capacity
+      free(late.first([ over, 0 ].max))
+    end
+
+    # Someone else took what these students cancelled late for, so they pay nothing and are told
+    # (class_place_taken): a student their place (free_taken), or another booking the time of a
+    # one-off class nobody is in any more (Requests::DeclineCompeting).
+    def self.free(places)
+      places.each do |place|
+        place.update!(late_charge_cents: nil, still_counts: nil)
+        tell(place, "class_place_taken")
+      end
+    end
+
+    # What giving up the place late costs, for the login asking: "It's less than 24 hours before the
+    # class, so you pay S$50 for the place." ("so Lisa pays S$50 ..." when the other parent pays; "for the
+    # place on Wed 16 Dec" in a weekly class.)
+    def self.cost_line(place, cents, user)
+      pays = place.payer_id == user.id ? "you pay" : "#{Copy.first_name(place.payer.name)} pays"
+      "#{why(place.group_class)}, so #{pays} #{Copy.money(cents)} for the place#{" on #{Copy.day(place.group_class.starts_at)}" if place.group_class.weekly?}."
+    end
+
+    # "It's less than 24 hours before the class", or "It's after 8 pm the night before the class".
+    def self.why(group_class)
+      minute = group_class.cancellation_night_before_minute
+      return "It's after #{CancellationWindow.clock(minute)} the night before the class" if minute
+
+      hours = group_class.cancellation_window_hours
+      "It's less than #{hours} #{'hour'.pluralize(hours)} before the class"
+    end
+
+    # The places the coach is asked about: cancelled late, not answered, in a class still to come
+    # whose other students would pay something else.
+    def self.waiting(group_class, now:)
+      return [] unless group_class.to_come?(now) && group_class.joined.positive? && choice_matters?(group_class)
+
+      group_class.places.late.where(still_counts: nil).includes(:learner, :payer).order(:cancelled_at, :id).to_a
+    end
+
+    # The same for every class of a coach, the soonest class first.
+    def self.waiting_for(coach_profile, now:)
+      places = GroupClassPlace.late.where(still_counts: nil).select(:group_class_id)
+      coach_profile.group_classes.where(id: places, status: "open").where("starts_at > ?", now)
+                   .includes(:sport).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
+    end
+
+    # What the coach reads about one student who cancelled late:
+    #   line      "Priya cancelled late and pays S$50." ("Chloe cancelled late, and Lisa pays S$50.")
+    #   question  "What do the other 2 students pay?", or nil when there is nothing to choose
+    #   answer_by_line  "Choose before Wed 16 Dec, 8:00 am. If you don't, Priya still counts.
+    #             You can't change your answer afterwards.", or nil
+    #   choices   [{counts: true, label: "S$50 each, as if Priya came"},
+    #              {counts: false, label: "S$60 each, the rate for 2"}], empty with no question
+    # Once the coach has chosen, or has run out of time to, the line says whether they count.
+    def self.about(place, asked:, now:)
+      { id: place.id, learner_name: place.learner.name, line: [ paid_line(place), (counts_line(place, now) unless asked) ].compact.join(" "),
+        question: (question(place) if asked), answer_by_line: (answer_by_line(place) if asked), choices: asked ? choices(place) : [] }
+    end
+
+    # The list on the class's screen: each student who cancelled late and pays.
+    def self.list(group_class, now:)
+      return [] unless group_class.status == "open"
+
+      asked = waiting(group_class, now: now)
+      group_class.places.late.includes(:learner, :payer, group_class: :coach_profile).order(:cancelled_at, :id)
+                 .map { about(_1, asked: asked.include?(_1), now: now) }
+    end
+
+    def self.choice_matters?(group_class)
+      counted = group_class.counted
+      Price.cents(group_class, counted) != Price.cents(group_class, counted - 1)
+    end
+
+    def self.paid_line(place)
+      name = Copy.first_name(place.learner.name)
+      money = Copy.money(Price.place_cents(place))
+      return "#{name} cancelled late and pays #{money}." if place.learner.user_id == place.payer_id
+
+      "#{name} cancelled late, and #{Copy.first_name(place.payer.name)} pays #{money}."
+    end
+
+    def self.counts_line(place, now)
+      name = Copy.first_name(place.learner.name)
+      if place.still_counts then "You chose that #{name} still counts towards the class size."
+      elsif place.still_counts == false then "You chose that #{name} doesn't count towards the class size."
+      elsif place.group_class.starts_at <= now && choice_matters?(place.group_class)
+        "You didn't choose before the class started, so #{name} still counts towards the class size."
+      end
+    end
+
+    def self.question(place)
+      others = place.group_class.joined
+      "What #{others == 1 ? 'does the other student' : "do the other #{others} students"} pay?"
+    end
+
+    def self.answer_by_line(place)
+      "Choose before #{Copy.day_time(place.group_class.starts_at)}. If you don't, #{Copy.first_name(place.learner.name)} still counts. " \
+        "You can't change your answer afterwards."
+    end
+
+    def self.choices(place)
+      group_class = place.group_class
+      counted = group_class.counted
+      each = " each" if group_class.joined > 1
+      [ { counts: true, label: "#{Copy.money(Price.cents(group_class, counted))}#{each}, as if #{Copy.first_name(place.learner.name)} came" },
+        { counts: false, label: "#{Copy.money(Price.cents(group_class, counted - 1))}#{each}, the rate for #{Price.size(group_class, counted - 1)}" } ]
+    end
+
+    def self.tell(place, kind, **data)
+      Notify.record(user: place.payer, kind: kind,
+                    data: GroupClasses.place_data(place).merge(coach_name: place.group_class.coach_profile.user.name, **data))
+    end
+    private_class_method :choice_matters?, :paid_line, :counts_line, :question, :answer_by_line, :choices, :tell
+  end
+end

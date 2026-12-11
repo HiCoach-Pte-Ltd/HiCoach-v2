@@ -61,22 +61,22 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     staff = sign_in_approver
     body = page
     [ "Paid to HiCoach", "Paid the coach directly", "HiCoach pays the coach",
-      "Pay Daniel Reyes S\\$76.28 from HiCoach for this lesson? #{lisa.name} still owes S\\$80." ].each do |text|
+      "Pay Daniel Reyes S\\$76.12 from HiCoach for this lesson? #{lisa.name} still owes S\\$80." ].each do |text|
       assert_includes body, text
     end
     assert_not_includes body, "Only staff named to approve payouts"
     # The apostrophe in "Lisa Moh's" is escaped (and $ too), so the browser shows the question instead of failing on it.
-    assert_includes body, "confirm('Mark #{lisa.name}\\'s S\\$80 as paid to HiCoach? Daniel Reyes is paid S\\$76.28 as usual.')"
+    assert_includes body, "confirm('Mark #{lisa.name}\\'s S\\$80 as paid to HiCoach? Daniel Reyes is paid S\\$76.12 as usual.')"
 
     post cover_admin_unpaid_lesson_path(owed)
     body = back_on_the_page
-    assert_includes body, "HiCoach has paid Daniel Reyes S$76.28 for the lesson. #{lisa.name} still owes S$80."
-    assert_includes body, "Paid by HiCoach (S$76.28): Sam Staff"
+    assert_includes body, "HiCoach has paid Daniel Reyes S$76.12 for the lesson. #{lisa.name} still owes S$80."
+    assert_includes body, "Paid by HiCoach (S$76.12): Sam Staff"
     assert_includes body, "Unpaid (1)"
     # The coach is paid already, so cash to the coach can't be marked, nor can HiCoach pay twice.
     assert_not_includes body, "Paid the coach directly"
     assert_not_includes body, "HiCoach pays the coach</button>"
-    assert_equal [ staff, 7628 ], [ owed.reload.covered_by, coach_profiles(:daniel).coach_earnings.find_by!(lesson: owed.lesson).amount_cents ]
+    assert_equal [ staff, 7612 ], [ owed.reload.covered_by, coach_profiles(:daniel).coach_earnings.find_by!(lesson: owed.lesson).amount_cents ]
 
     post paid_admin_unpaid_lesson_path(owed), params: { to: "hicoach" }
     body = back_on_the_page

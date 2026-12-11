@@ -2,11 +2,9 @@ require "net/http"
 
 module Rain
   # NEA's weather feeds on data.gov.sg (api-open.data.gov.sg/v2/real-time/api, read 9 Dec 2026),
-  # free under the Singapore Open Data Licence. Three feeds, each returned as the payload its
-  # WeatherFeed row keeps:
-  #   rainfall                 the rain at each of about 90 stations, every 5 minutes
-  #   two-hr-forecast          words for each of 47 areas, for the next 2 hours
-  #   twenty-four-hr-forecast  words for north, south, east, west and central, in blocks of hours
+  # free under the Singapore Open Data Licence. One feed is read, rainfall: the rain at each of about
+  # 90 stations, every 5 minutes, returned as the payload its WeatherFeed row keeps. NEA's forecasts
+  # in words are not read (Joshua, 9 Dec 2026: the card shows only whether it will rain).
   # No key is needed; with one (x-api-key) data.gov.sg allows more requests.
   class Nea
     BASE = "https://api-open.data.gov.sg".freeze
@@ -17,43 +15,16 @@ module Rain
       @http = http || method(:send_request)
     end
 
-    # The newest reading, or with date: every reading of that day so far, newest first (as much of
-    # it as NEA sends at once). A reading keeps only the stations where rain fell.
-    def rainfall(date: nil)
-      data = get("rainfall", date && { date: date.iso8601 })
+    # The day's newest readings, as many as NEA sends at once (the last 2 hours, seen 11 Dec 2026).
+    # The newest one starts with a few stations and gets the rest some minutes later. NEA's answer
+    # without a date leaves that one out until it is complete, so it isn't used.
+    def rainfall(date:)
+      data = get("rainfall", date: date.iso8601)
       stations = Array(data["stations"]).each_with_object({}) do |station, out|
         latitude, longitude = station.dig("location", "latitude"), station.dig("location", "longitude")
         out[station["id"]] = [ latitude, longitude ] if station["id"].present? && latitude.is_a?(Numeric) && longitude.is_a?(Numeric)
       end
       { "stations" => stations, "readings" => Array(data["readings"]).filter_map { reading(_1) } }
-    end
-
-    def two_hour
-      data = get("two-hr-forecast")
-      item = Array(data["items"]).first
-      from, to = time(item&.dig("valid_period", "start")), time(item&.dig("valid_period", "end"))
-      raise Unavailable, "NEA's 2-hour forecast had no forecast in it" unless from && to
-
-      words = Array(item["forecasts"]).to_h { [ _1["area"], _1["forecast"] ] }
-      areas = Array(data["area_metadata"]).filter_map do |area|
-        latitude, longitude = area.dig("label_location", "latitude"), area.dig("label_location", "longitude")
-        next unless words[area["name"]].present? && latitude.is_a?(Numeric) && longitude.is_a?(Numeric)
-
-        { "name" => area["name"], "latitude" => latitude, "longitude" => longitude, "words" => words[area["name"]] }
-      end
-      { "from" => from.iso8601, "to" => to.iso8601, "areas" => areas }
-    end
-
-    def twenty_four_hour
-      record = Array(get("twenty-four-hr-forecast")["records"]).first
-      periods = Array(record&.dig("periods")).filter_map do |period|
-        from, to = time(period.dig("timePeriod", "start")), time(period.dig("timePeriod", "end"))
-        regions = (period["regions"] || {}).transform_values { _1.is_a?(Hash) ? _1["text"] : nil }.compact
-        { "from" => from.iso8601, "to" => to.iso8601, "regions" => regions } if from && to && regions.any?
-      end
-      raise Unavailable, "NEA's 24-hour forecast had no forecast in it" if periods.empty?
-
-      { "periods" => periods }
     end
 
     private
@@ -62,10 +33,10 @@ module Rain
       at = time(reading["timestamp"])
       return nil unless at
 
-      wet = Array(reading["data"]).each_with_object({}) do |station, out|
-        out[station["stationId"]] = station["value"] if station["value"].is_a?(Numeric) && station["value"].positive?
+      mm = Array(reading["data"]).each_with_object({}) do |station, out|
+        out[station["stationId"]] = station["value"] if station["value"].is_a?(Numeric)
       end
-      { "at" => at.iso8601, "wet" => wet }
+      { "at" => at.iso8601, "mm" => mm }
     end
 
     def time(text)
@@ -74,8 +45,8 @@ module Rain
       nil
     end
 
-    def get(feed, query = nil)
-      request = Net::HTTP::Get.new(URI("#{BASE}/v2/real-time/api/#{feed}#{"?#{query.to_query}" if query}"))
+    def get(feed, query)
+      request = Net::HTTP::Get.new(URI("#{BASE}/v2/real-time/api/#{feed}?#{query.to_query}"))
       request["x-api-key"] = @api_key if @api_key
       response = @http.call(request)
       raise Unavailable, "NEA answered #{response.code} for #{feed}" unless response.is_a?(Net::HTTPSuccess)

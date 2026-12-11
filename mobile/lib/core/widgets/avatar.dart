@@ -11,6 +11,7 @@ class HcAvatar extends StatelessWidget {
     required this.name,
     required this.photoUrl,
     this.onDark = false,
+    this.size = 40,
   });
 
   final String? name;
@@ -18,6 +19,7 @@ class HcAvatar extends StatelessWidget {
 
   /// Drawn on an Ink surface: the border is Line (dark).
   final bool onDark;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -33,8 +35,8 @@ class HcAvatar extends StatelessWidget {
     );
     return ExcludeSemantics(
       child: Container(
-        width: 40,
-        height: 40,
+        width: size,
+        height: size,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: c.emerald100,

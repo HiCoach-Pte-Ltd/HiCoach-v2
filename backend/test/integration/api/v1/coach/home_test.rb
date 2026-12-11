@@ -43,10 +43,11 @@ class CoachHomeApiTest < ActionDispatch::IntegrationTest
     end
     body = response.parsed_body
     assert_not body["money"].key?("this_week_cents")
-    assert_equal({ "name" => "December", "earned_cents" => 160_188, "booked_cents" => 38_140, "best_month_cents" => 468_984 }, body["month"])
-    assert_equal 148_600, body.dig("money", "wallet_cents")
+    assert_equal({ "name" => "December", "earned_cents" => 159_852, "booked_cents" => 38_060, "best_month_cents" => 468_336 }, body["month"])
+    assert_equal [ 139_956, 7_612, true ], body["money"].values_at("wallet_cents", "pending_cents", "can_withdraw")
     assert_equal 4, body["requests_waiting"]
-    assert_equal [ [ "Alex Tan", 30_512 ], [ "Priya Lim", 30_512 ], [ "Chloe", 22_884 ] ], body.dig("students", "top").map(&:values)
+    assert_equal [ [ "Alex Tan", 30_448 ], [ "Priya Lim", 30_448 ], [ "Chloe", 22_836 ], [ "James Wong", 22_836 ], [ "Marcus Tan", 22_836 ] ],
+                 body.dig("students", "top").map(&:values)
     assert_equal [], body.dig("students", "lines")
     assert_equal [ "Marcus Tan", "Chloe" ], body.dig("today", "lessons").map { _1["learner_name"] }
     assert_equal "Priya Lim", body.dig("today", "next_lesson", "learner_name")

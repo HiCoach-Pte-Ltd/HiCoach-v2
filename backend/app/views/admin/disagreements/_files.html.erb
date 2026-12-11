@@ -1,0 +1,5 @@
+<%# The photos and PDFs one side sent, as links that open in a new tab. %>
+<% named = Disagreements::Files.named(files) %>
+<% if named.any? %>
+  <p>Added: <% named.each_with_index do |file, i| %><%= ", " if i.positive? %><%= link_to file[:label], file_admin_disagreements_path(file[:id]), target: "_blank", rel: "noopener" %><% end %></p>
+<% end %>

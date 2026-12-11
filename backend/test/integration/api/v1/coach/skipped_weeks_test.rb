@@ -17,6 +17,26 @@ class CoachSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     assert_equal JSON.parse(example("coach_series_week_skipped.json").read), response.parsed_body
   end
 
+  test "several weeks in one call" do
+    travel_to(t("2026-12-12 08:45")) do
+      post "/api/v1/coach/series/#{recurring_series(:ravi_mondays).id}/skipped_weeks",
+           params: { dates: %w[2027-01-18 2027-01-25] }, headers: auth(:daniel), as: :json
+    end
+    assert_response :created
+    assert_equal %w[2027-01-18 2027-01-25], response.parsed_body["dates"]
+    assert_equal "Ravi Nair's Mon 18 Jan and Mon 25 Jan lessons are skipped. Ravi Nair is told and can pick another time for each of those weeks.",
+                 response.parsed_body["line"]
+  end
+
+  test "dates that are not a list of dates, or an empty list, is 400 bad_request" do
+    [ [], "2027-01-18", [ 5 ] ].each do |dates|
+      travel_to(t("2026-12-12 08:45")) do
+        post "/api/v1/coach/series/#{recurring_series(:ravi_mondays).id}/skipped_weeks", params: { dates: dates }, headers: auth(:daniel), as: :json
+      end
+      assert_response :bad_request, dates.inspect
+    end
+  end
+
   test "a second call is refused and changes nothing" do
     skip_week(:ravi_mondays, "2027-01-18")
     assert_no_difference("SeriesWeek.count") { skip_week(:ravi_mondays, "2027-01-18") }

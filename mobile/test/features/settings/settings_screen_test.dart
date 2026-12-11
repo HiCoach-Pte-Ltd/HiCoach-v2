@@ -117,8 +117,7 @@ void main() {
     expect(find.text('Mei Tan'), findsOneWidget);
     for (final row in [
       'Photo and showcase video',
-      'Sports',
-      'Rates',
+      'Sports and rates',
       'Weekly hours',
       'Booking page',
     ]) {
@@ -487,7 +486,7 @@ void main() {
     await openSettings(t, app);
     await t.tap(find.text('Weekly hours'));
     await t.pumpAndSettle();
-    expect(find.text('Step 5 of 6'), findsNothing);
+    expect(find.textContaining('of 6'), findsNothing);
     expect(find.text('Skip'), findsNothing);
     expect(find.text('Save'), findsOneWidget);
     await t.tap(find.byTooltip('Back'));

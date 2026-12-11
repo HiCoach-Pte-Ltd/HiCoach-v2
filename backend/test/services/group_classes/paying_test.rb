@@ -1,0 +1,349 @@
+require "test_helper"
+
+# Paying for a group class (spec, "Paying per class, the hold", Joshua, 11 Dec 2026). The class here
+# is 1 hour on Wed 16 Dec at 8:00 am, for up to 4 and needing 2, at his figures: S$60 each for two,
+# S$50 each for three, S$55 each for four. So S$60 is held for each place.
+class GroupClasses::PayingTest < ActiveSupport::TestCase
+  # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now".
+  def now = t("2026-12-12 08:45")
+  def coach = coach_profiles(:daniel)
+  def lisa = users(:lisa)
+
+  setup do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+  end
+
+  def make_class(**overrides)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre",
+               capacity: 4, min_students: 2, title: "Beginners' clinic",
+               rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 },
+                        { students: 4, hourly_rate_cents: 5500 } ] }.merge(overrides)
+    GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+  end
+
+  def join(group_class, user, at: now, **who)
+    who = { myself: true } if who.empty?
+    travel_to(at) { GroupClasses::Join.new(group_class, users(user), now: at, **who).call }
+  end
+
+  def run_job(at) = travel_to(at) { ClassPaymentsJob.perform_now }
+
+  def refusal
+    yield
+    nil
+  rescue Requests::Refused => e
+    e.code
+  end
+
+  def earned(group_class) = CoachEarning.where(group_class_place: group_class.places)
+  def told(user, kind) = Notification.where(user: users(user), kind: kind)
+  def place_of(group_class, learner) = group_class.places.find_by!(learner: learners(learner))
+
+  test "three students join: S$60 is held for each, and each is charged S$50 when the class ends" do
+    group_class = make_class
+    %i[marcus priya sarah_koh].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya sarah_koh].each { assert_equal :joined, join(group_class, _1).status }
+      assert_equal [ 6000, 6000, 6000 ], fake.held.map(&:last)
+      assert_equal 3, group_class.joined
+
+      run_job(t("2026-12-16 08:59"))
+      assert_empty fake.captured, "not before it ends"
+
+      run_job(t("2026-12-16 09:00"))
+      assert_equal [ 5000, 5000, 5000 ], fake.captured.map(&:last)
+      assert_equal [ [ "class_charge", 4720 ] ] * 3, earned(group_class).map { [ _1.source, _1.amount_cents ] }
+      assert_equal t("2026-12-16 09:00"), group_class.reload.settled_at
+
+      run_job(t("2026-12-16 09:05"))
+      assert_equal 3, fake.captured.size, "once only"
+    end
+  end
+
+  test "the coach's money is pending for 48 hours after the class, and counts for each student" do
+    group_class = make_class
+    %i[marcus priya].each { give_card(users(_1)) }
+    before = Coach::StudentEarnings.new(coach).by_learner.fetch(learners(:marcus).id, 0)
+    with_payments do
+      %i[marcus priya].each { join(group_class, _1) }
+      run_job(t("2026-12-16 09:00"))
+    end
+    # S$60 less 3.6% and S$1.
+    mine = earned(group_class).order(:created_at).to_a
+    assert_equal [ 5684, 5684 ], mine.map(&:amount_cents)
+    assert_empty mine - Coach::Wallet.pending_earnings(coach, t("2026-12-18 08:59"))
+    assert_empty mine & Coach::Wallet.available_earnings(coach, t("2026-12-18 08:59"))
+    assert_empty mine - Coach::Wallet.available_earnings(coach, t("2026-12-18 09:00"))
+
+    shown = Coach::Wallet.new(coach, now: t("2026-12-16 09:05")).call[:earnings].find { _1[:id] == place_earning(group_class, :marcus).id }
+    assert_equal [ "Beginners' clinic, Marcus Tan", "2026-12-18" ], shown.values_at(:title, :available_on)
+    assert_equal before + 5684, Coach::StudentEarnings.new(coach).by_learner[learners(:marcus).id]
+
+    december = Coach::IncomeStatement.new(coach, year: "2026", now: t("2026-12-16 09:05")).months.last
+    statement = earned(group_class).sum { |earning| earning.group_class_place.card_payments.sole.charged_cents }
+    assert_equal 12_000, statement
+    assert_operator december.fee, :>=, 632, "HiCoach's S$3.16 on each student's payment"
+  end
+
+  def place_earning(group_class, learner) = earned(group_class).find_by!(group_class_place: place_of(group_class, learner))
+
+  test "joining needs a saved card, and an account that owes for a lesson can't join" do
+    group_class = make_class
+    with_payments do
+      assert_equal "card_needed", refusal { join(group_class, :marcus) }
+      give_card(users(:marcus))
+      owed = UnpaidCharge.create!(lesson: lessons(:marcus_today), payer: users(:marcus), amount_cents: 8000, reason: "issuer_declined")
+      assert_equal "payment_owed", refusal { join(group_class, :marcus) }
+      owed.update!(paid_at: now)
+      assert_equal :joined, join(group_class, :marcus).status
+    end
+  end
+
+  test "a declined card joins nobody and leaves nothing held; the card that works then joins everyone" do
+    group_class = make_class
+    give_card(lisa)
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      assert_equal "card_declined", refusal { join(group_class, :lisa, myself: true, child_names: [ "Chloe" ]) }
+      assert_equal [ 0, [ "cancelled" ] ], [ group_class.joined, group_class.places.pluck(:status).uniq ]
+      assert_empty CardPayment.open.for_classes
+      assert_not Requests::TimeCheck.class_at?(coach, group_class.starts_at, group_class.ends_at), "the class holds no time"
+      assert_empty told(:daniel, "class_joined")
+
+      fake.decline_with = nil
+      assert_equal :joined, join(group_class, :lisa, myself: true, child_names: [ "Chloe" ]).status
+      assert_equal [ 2, [ 6000, 6000 ] ], [ group_class.joined, fake.held.map(&:last) ]
+      assert_equal 1, told(:daniel, "class_joined").count
+    end
+  end
+
+  test "when Airwallex can't be reached nobody joins" do
+    group_class = make_class
+    give_card(users(:marcus))
+    with_payments do |fake|
+      fake.down = true
+      assert_equal "card_hold_unavailable", refusal { join(group_class, :marcus) }
+      assert_equal 0, group_class.joined
+    end
+  end
+
+  test "the bank wants to approve it: the place counts once every payment is approved" do
+    group_class = make_class
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      result = join(group_class, :lisa, myself: true, child_names: [ "Chloe" ])
+      assert_equal :needs_approval, result.status
+      assert_equal 0, group_class.joined
+
+      travel_to(now + 2.minutes) do
+        first = Payments::ClassApproval.new(result.place, lisa, now: Time.current)
+        assert_equal [ :join, 6000, nil ], [ first.reason, first.amount_cents, first.approve_by ]
+        approve(fake, first)
+        assert_equal 0, group_class.joined, "Chloe's payment is still to be approved"
+
+        second = Payments::ClassApproval.new(first.next_place, lisa, now: Time.current)
+        approve(fake, second)
+        assert_nil second.next_place
+      end
+      assert_equal [ 2, [ 6000, 6000 ] ], [ group_class.joined, fake.held.map(&:last) ]
+      assert_equal [ [ "Chloe", "Lisa Moh" ] ], told(:daniel, "class_joined").map { _1.data["learner_names"].sort }
+      assert_not Payments::ClassApproval.new(result.place, users(:marcus), now: now).allowed?
+    end
+  end
+
+  # Airwallex's form: the student's bank approves the payment the page started.
+  def approve(fake, approval)
+    intent = approval.start.fetch(:intent_id)
+    fake.approve(intent)
+    approval.finish(intent)
+  end
+
+  test "a class that filled up while the bank was asked takes nobody else, and the money is let go" do
+    group_class = make_class(capacity: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ])
+    %i[marcus priya sarah_koh].each { give_card(users(_1)) }
+    with_payments do |fake|
+      fake.needs_action = true
+      place = join(group_class, :marcus).place
+      fake.needs_action = false
+      %i[priya sarah_koh].each { join(group_class, _1) }
+
+      travel_to(now + 2.minutes) do
+        approval = Payments::ClassApproval.new(place, users(:marcus), now: Time.current)
+        assert_equal "class_full", refusal { approve(fake, approval) }
+      end
+      assert_equal [ 2, "cancelled", 2 ], [ group_class.joined, place.reload.status, fake.held.size ]
+    end
+  end
+
+  test "joining that isn't finished is let go after 15 minutes; one approved and left is finished" do
+    group_class = make_class
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      fake.needs_action = true
+      left = join(group_class, :marcus).place
+      approved = join(group_class, :priya).place
+      fake.approve(approved.card_payments.sole.intent_id)
+      travel_to(now + 1.minute) { Payments::Sync.new(approved.card_payments.sole, now: Time.current).call }
+
+      run_job(now + 5.minutes)
+      assert_equal %w[paying confirmed], [ left, approved ].map { _1.reload.status }
+
+      run_job(now + 16.minutes)
+      assert_equal %w[cancelled confirmed], [ left, approved ].map { _1.reload.status }
+      assert_equal "released", left.card_payments.sole.status
+    end
+  end
+
+  test "a later class holds nothing until 6 days before; a card declined then gives up only that place" do
+    group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      assert_empty fake.held
+      run_job(t("2026-12-17 07:55"))
+      assert_empty fake.held
+
+      # Marcus's card is held; Priya's isn't reached that run, and is declined in the next.
+      place_of(group_class, :priya).update!(status: "cancelled")
+      run_job(t("2026-12-17 08:00"))
+      place_of(group_class, :priya).update!(status: "confirmed")
+      fake.decline_with = "issuer_declined"
+      run_job(t("2026-12-17 08:05"))
+
+      assert_equal [ "confirmed", "cancelled" ], %i[marcus priya].map { place_of(group_class, _1).status }
+      assert_equal [ "card", "open", 1 ], [ place_of(group_class, :priya).cancelled_reason, group_class.reload.status, group_class.joined ]
+      assert_equal [ 1, 1 ], [ told(:priya, "class_place_lost").count, told(:daniel, "class_place_lost").count ]
+      assert_empty told(:marcus, "class_place_lost")
+      assert_equal 1, fake.held.size
+    end
+  end
+
+  test "the bank wants to approve a later class: the student is told once, and the place goes at the deadline" do
+    group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      fake.needs_action = true
+      run_job(t("2026-12-17 08:00"))
+      run_job(t("2026-12-17 08:05"))
+      deadline = Payments::ClassHold.deadline(group_class)
+      assert_equal [ deadline ], told(:marcus, "class_needs_approval").map { Time.zone.parse(_1.data["approve_by"]) }
+      assert_operator deadline, :<=, t("2026-12-22 08:00")
+
+      run_job(deadline - 5.minutes)
+      assert_equal "confirmed", place_of(group_class, :marcus).status
+      run_job(deadline)
+      assert_equal "cancelled", place_of(group_class, :marcus).status
+      run_job(deadline + 5.minutes)
+      assert_empty CardPayment.open.for_classes
+    end
+  end
+
+  test "in a weekly class a declined card gives up that week, and the third time every later one" do
+    series = make_class(repeats: true).group_class_series
+    weeks = series.group_classes.order(:starts_at).to_a
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(weeks.first, :marcus)
+      assert_equal 1, fake.held.size, "only the week within 6 days"
+
+      fake.decline_with = "issuer_declined"
+      run_job(t("2026-12-18 09:00"))
+      assert_equal %w[confirmed cancelled confirmed confirmed], weeks.map { place_of(_1, :marcus).status }
+      run_job(t("2026-12-25 09:00"))
+      assert series.members.confirmed.exists?(learner: learners(:marcus))
+      run_job(t("2027-01-01 09:00"))
+      assert_not series.members.confirmed.exists?(learner: learners(:marcus))
+      assert_equal [ false, false, true ], told(:marcus, "class_place_lost").order(:created_at).map { _1.data["weekly_ended"] }
+    end
+  end
+
+  test "leaving while it is free, and the coach cancelling, let the holds go and charge nobody" do
+    left = make_class
+    cancelled = make_class(starts_at: "2026-12-16T11:00:00+08:00")
+    give_card(users(:marcus))
+    with_payments do |fake|
+      [ left, cancelled ].each { join(_1, :marcus) }
+      GroupClasses::Leave.new(left, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: t("2026-12-15 07:00")).call
+      GroupClasses::Cancel.new(coach, cancelled, scope: "this_class", reason: "other", now: t("2026-12-15 07:00")).call
+      run_job(t("2026-12-16 07:05"))
+      assert_empty fake.held
+      run_job(t("2026-12-16 12:05"))
+      assert_empty fake.captured
+      assert_empty earned(left) + earned(cancelled)
+    end
+  end
+
+  test "a hold the bank dropped and a card that then says no: the price is owed, and paid later" do
+    group_class = make_class
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      lost = place_of(group_class, :marcus).card_payments.sole
+      fake.intent_becomes(lost.intent_id, "CANCELLED")
+      Payments::Sync.new(lost, now: t("2026-12-16 08:30")).call
+      fake.decline_with = "issuer_declined"
+      run_job(t("2026-12-16 09:00"))
+
+      owed = place_of(group_class, :marcus).unpaid_charge
+      assert_equal [ 6000, "issuer_declined", nil ], [ owed.amount_cents, owed.reason, owed.paid_at ]
+      assert_equal 1, told(:marcus, "class_unpaid").count
+      assert_equal [ place_of(group_class, :priya) ], earned(group_class).map(&:group_class_place)
+      later = make_class(starts_at: "2026-12-30T08:00:00+08:00")
+      assert_equal "payment_owed", refusal { join(later, :marcus, at: t("2026-12-16 10:00")) }
+
+      fake.decline_with = nil
+      travel_to(t("2026-12-16 10:05")) { Payments::Unpaid.pay(users(:marcus), now: Time.current) }
+      assert owed.reload.paid?
+      assert_equal [ 5684, 5684 ], earned(group_class).map(&:amount_cents)
+    end
+  end
+
+  test "a student's dispute of a class payment comes off the coach's wallet" do
+    group_class = make_class
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      run_job(t("2026-12-16 09:00"))
+      payment = place_of(group_class, :marcus).card_payments.sole
+      fake.dispute_becomes("dst_9", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
+      entry = Payments::Chargeback.new("dst_9", now: t("2026-12-18 10:00")).call.coach_earnings.sole
+      assert_equal [ -6000, payment.group_class_place, nil ], [ entry.amount_cents, entry.group_class_place, entry.lesson ]
+      assert_equal "Marcus Tan", told(:daniel, "lesson_charge_disputed").sole.data["student_name"]
+    end
+  end
+
+  test "a class's hold doesn't stop lessons getting theirs" do
+    group_class = make_class
+    %i[marcus sarah_koh].each { give_card(users(_1)) }
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    with_payments do
+      join(group_class, :marcus)
+      travel_to(now) { CardHoldsJob.perform_now }
+      assert_equal "held", lesson.card_payments.sole.status
+      assert_equal "held", place_of(group_class, :marcus).card_payments.sole.status
+    end
+  end
+
+  test "a student who joined before payments were on, with no card, isn't held or charged" do
+    group_class = make_class
+    join(group_class, :marcus)
+    with_payments do |fake|
+      run_job(now)
+      run_job(t("2026-12-15 12:00"))
+      run_job(t("2026-12-16 09:00"))
+      assert_equal "confirmed", place_of(group_class, :marcus).status
+      assert_empty fake.captured
+      assert_nil place_of(group_class, :marcus).unpaid_charge
+    end
+  end
+
+  test "a place's payment is for a place or a lesson, never both or neither" do
+    card = give_card(users(:marcus))
+    payment = CardPayment.new(payer: users(:marcus), payment_card: card, status: "starting", amount_cents: 6000)
+    assert_not payment.valid?
+    payment.lesson = lessons(:marcus_today)
+    assert payment.valid?
+  end
+end

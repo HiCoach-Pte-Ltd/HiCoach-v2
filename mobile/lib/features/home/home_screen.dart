@@ -20,6 +20,7 @@ import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
+import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
 import '../rain/rain.dart';
 import '../schedule/requests_view.dart';
@@ -27,8 +28,10 @@ import '../schedule/schedule_controller.dart';
 import '../schedule/schedule_models.dart';
 import '../setup/setup_models.dart';
 import '../setup/setup_steps_card.dart';
+import 'earnings_trend.dart';
 import 'home_controller.dart';
 import 'home_summary.dart';
+import 'ranked_avatar.dart';
 
 const _weekdayNames = [
   'Monday',
@@ -84,7 +87,8 @@ class HomeScreen extends ConsumerWidget {
       try {
         ref
           ..invalidate(homeControllerProvider)
-          ..invalidate(requestsProvider);
+          ..invalidate(requestsProvider)
+          ..invalidate(earningsTrendProvider);
         await ref.read(homeControllerProvider.future);
       } on Object {
         // The screen shows the failure (or keeps what it had).
@@ -376,6 +380,10 @@ class _HomeBody extends StatelessWidget {
                 const SizedBox(height: HiCoachShape.space24),
                 _StudentsCard(students: s.students!),
               ],
+              if (!neverEarned) ...[
+                const SizedBox(height: HiCoachShape.space24),
+                const _TrendSection(),
+              ],
             ],
           ),
         ),
@@ -436,6 +444,10 @@ class _WideHome extends StatelessWidget {
             const SizedBox(height: HiCoachShape.space24),
             _StudentsCard(students: s.students!),
           ],
+          if (s.earnedCents != null) ...[
+            const SizedBox(height: HiCoachShape.space24),
+            const _TrendSection(),
+          ],
         ],
       );
     } else if (s != null) {
@@ -484,6 +496,11 @@ class _WideHome extends StatelessWidget {
                 if (_MoneyBand.shows(s) && s.students != null)
                   const SizedBox(height: HiCoachShape.space24),
                 if (s.students != null) _StudentsCard(students: s.students!),
+                if (s.earnedCents != null) ...[
+                  if (_MoneyBand.shows(s) || s.students != null)
+                    const SizedBox(height: HiCoachShape.space24),
+                  const _TrendSection(),
+                ],
               ],
             ),
           ),
@@ -563,7 +580,7 @@ class _RequestsState extends ConsumerState<_Requests> {
 
   /// "James Wu", "James Wu and Sarah Koh", "James Wu, Sarah Koh and 2 more".
   static String _names(List<CoachRequest> requests) {
-    final names = [for (final r in requests) r.lesson.learnerName];
+    final names = [for (final r in requests) r.learnerName];
     return switch (names.length) {
       1 => names.first,
       2 => '${names[0]} and ${names[1]}',
@@ -736,85 +753,120 @@ class _StudentsCard extends StatelessWidget {
     final lines = students.lines;
     return _Section(
       title: 'Your students',
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(HiCoachShape.space16),
-        decoration: BoxDecoration(
-          color: c.paper,
-          border: Border.all(color: c.line),
-          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (top.isNotEmpty) ...[
-              Row(
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      Symbols.emoji_events_rounded,
-                      size: 18,
-                      color: c.emerald700,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      students.heading,
-                      style: HiCoachText.labelStrong.copyWith(color: c.grey),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HiCoachShape.space4),
-              for (var i = 0; i < top.length; i++) ...[
-                const SizedBox(height: HiCoachShape.space4),
-                _StudentBar(
-                  rank: i + 1,
-                  place: places[i],
-                  joint: places.where((p) => p == places[i]).length > 1,
-                  student: top[i],
-                  share: most > 0 ? top[i].earnedCents / most : 0.0,
-                  note: i == 0 ? _leaderNote(top, places) : null,
-                ),
-              ],
-              if (lines.isNotEmpty) ...[
-                const SizedBox(height: HiCoachShape.space16),
-                Divider(color: c.line, height: 1),
-                const SizedBox(height: HiCoachShape.space12),
-              ],
-            ],
-            for (var i = 0; i < lines.length; i++) ...[
-              if (i > 0) const SizedBox(height: HiCoachShape.space8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 7),
-                    child: Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: c.gold,
-                        shape: BoxShape.circle,
+      child: HcPressable(
+        key: const ValueKey('home-students'),
+        radius: BorderRadius.circular(HiCoachShape.radiusLg),
+        onTap: () => context.go(Routes.earningsStudents),
+        builder: (context, pressed) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(HiCoachShape.space16),
+          decoration: BoxDecoration(
+            color: c.paper,
+            border: Border.all(color: pressed ? c.emerald600 : c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (top.isNotEmpty) ...[
+                Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        Symbols.emoji_events_rounded,
+                        size: 18,
+                        color: c.emerald700,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: HiCoachShape.space8),
-                  Expanded(
-                    child: Text(
-                      lines[i],
-                      style: HiCoachText.label.copyWith(color: c.ink),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        students.heading,
+                        style: HiCoachText.labelStrong.copyWith(color: c.grey),
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: HiCoachShape.space4),
+                for (var i = 0; i < top.length; i++) ...[
+                  const SizedBox(height: HiCoachShape.space4),
+                  _StudentBar(
+                    rank: i + 1,
+                    place: places[i],
+                    joint: places.where((p) => p == places[i]).length > 1,
+                    student: top[i],
+                    share: most > 0 ? top[i].earnedCents / most : 0.0,
+                    note: i == 0 ? _leaderNote(top, places) : null,
                   ),
                 ],
+                if (lines.isNotEmpty) ...[
+                  const SizedBox(height: HiCoachShape.space16),
+                  Divider(color: c.line, height: 1),
+                  const SizedBox(height: HiCoachShape.space12),
+                ],
+              ],
+              for (var i = 0; i < lines.length; i++) ...[
+                if (i > 0) const SizedBox(height: HiCoachShape.space8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: c.gold,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: HiCoachShape.space8),
+                    Expanded(
+                      child: Text(
+                        lines[i],
+                        style: HiCoachText.label.copyWith(color: c.ink),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: HiCoachShape.space16),
+              Semantics(
+                button: true,
+                onTap: () => context.go(Routes.earningsStudents),
+                child: _SeeMore('See all rankings', color: c.emerald700),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// The words at the end of a card that opens "Earnings"; the whole card is
+/// the button.
+class _SeeMore extends StatelessWidget {
+  const _SeeMore(this.text, {required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Flexible(
+        child: Text(
+          text,
+          style: HiCoachText.labelStrong.copyWith(color: color),
+        ),
+      ),
+      ExcludeSemantics(
+        child: Icon(Symbols.chevron_right_rounded, size: 18, color: color),
+      ),
+    ],
+  );
 }
 
 /// The place a student holds: students with the same amount share it, and
@@ -835,11 +887,11 @@ String _ordinal(int place) => switch (place) {
   _ => '${place}th',
 };
 
-/// One row of the leaderboard: the place as a medal, the student's initial,
-/// the name and amount, and a bar as long as the student's share of the
-/// first student's amount. The top place is a Gold medal on an Emerald 50
-/// row with a line saying how far ahead it is; the bar grows in once, unless
-/// motion is turned off.
+/// One row of the leaderboard: the student's initial wearing the crown of
+/// the row (gold, silver, bronze, then iron circlets), the name and
+/// amount, and a bar as long as the student's share of the first student's
+/// amount. The top place sits on an Emerald 50 row with a line saying how far
+/// ahead it is; the bar grows in once, unless motion is turned off.
 class _StudentBar extends StatelessWidget {
   const _StudentBar({
     required this.rank,
@@ -850,7 +902,7 @@ class _StudentBar extends StatelessWidget {
     required this.note,
   });
 
-  /// 1 to 3: the row's position, which keys its bar.
+  /// 1 to 5: the row's position, which keys its bar and picks its crown.
   final int rank;
 
   /// The place shown: tied students share one.
@@ -890,9 +942,11 @@ class _StudentBar extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            _Medal(key: ValueKey('student-medal-$rank'), place: place),
-            const SizedBox(width: HiCoachShape.space8),
-            HcAvatar(name: student.name, photoUrl: null),
+            RankedAvatar(
+              key: ValueKey('student-crown-$rank'),
+              name: student.name,
+              rank: rank,
+            ),
             const SizedBox(width: HiCoachShape.space12),
             Expanded(
               child: Column(
@@ -965,33 +1019,14 @@ class _StudentBar extends StatelessWidget {
   }
 }
 
-/// A place on the leaderboard as a round medal: Gold with Ink for the top
-/// place, Paper 2 with a Grey edge for the others. The number is always
-/// there, so the place never rests on colour alone.
-class _Medal extends StatelessWidget {
-  const _Medal({super.key, required this.place});
-
-  final int place;
+/// "Your earnings": the trend graph, under "Your students" so the students
+/// and rankings come first (docs/requirements.md, 8 Dec 2026).
+class _TrendSection extends StatelessWidget {
+  const _TrendSection();
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final top = place == 1;
-    return Container(
-      width: 28,
-      height: 28,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: top ? c.gold : c.paper2,
-        shape: BoxShape.circle,
-        border: Border.all(color: top ? c.gold : c.grey2),
-      ),
-      child: Text(
-        '$place',
-        style: HiCoachText.labelStrong.copyWith(color: c.ink, height: 1),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const _Section(title: 'Your earnings', child: EarningsTrendCard());
 }
 
 class _Section extends StatelessWidget {
@@ -1029,33 +1064,6 @@ class _SetupCard extends StatelessWidget {
   );
 }
 
-/// One thing in today's list: a lesson or a group class.
-class _TodayItem {
-  _TodayItem.lesson(LessonCard this.lesson)
-    : groupClass = null,
-      startsAt = lesson.startsAt,
-      endsAt = lesson.endsAt,
-      on =
-          lesson.status == LessonStatus.confirmed ||
-          lesson.status == LessonStatus.waitingForStudent;
-
-  /// A class nobody has joined does not hold the time, so it is never what
-  /// is next.
-  _TodayItem.groupClass(ClassCard this.groupClass)
-    : lesson = null,
-      startsAt = groupClass.startsAt,
-      endsAt = groupClass.endsAt,
-      on = groupClass.held;
-
-  final LessonCard? lesson;
-  final ClassCard? groupClass;
-  final DateTime startsAt;
-  final DateTime endsAt;
-
-  /// Still planned to happen.
-  final bool on;
-}
-
 class _Today extends StatelessWidget {
   const _Today({
     required this.lessons,
@@ -1082,13 +1090,8 @@ class _Today extends StatelessWidget {
     final c = context.colors;
     final nextLesson = this.nextLesson;
     final nextClass = this.nextClass;
-    // Lessons and classes together, by start time.
-    final items = [
-      for (final l in lessons) _TodayItem.lesson(l),
-      for (final g in groupClasses) _TodayItem.groupClass(g),
-    ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-    // The first of today's that has not ended and is still on.
-    final nextIndex = items.indexWhere((i) => i.on && i.endsAt.isAfter(now));
+    final items = DayItem.sorted(lessons, groupClasses);
+    final nextIndex = DayItem.nextIndex(items, now);
     final count = lessonsAndClasses(lessons.length, groupClasses.length);
     final later = nextClass?.startsAt ?? nextLesson?.startsAt;
     // A card below shows a forecast or a rain check: its sources are named.
@@ -1206,7 +1209,13 @@ class _MoneyBand extends StatelessWidget {
   /// Shown once the coach has earned something or has money in the wallet;
   /// before that, Home shows "Invite a student" instead.
   static bool shows(HomeSummary s) =>
-      s.earnedCents != null || s.walletCents > 0;
+      s.earnedCents != null || s.walletCents > 0 || s.pendingCents > 0;
+
+  /// "S$76.12 pending" under the wallet, so Home's figure reads as the
+  /// Wallet tab's available amount; null with nothing pending.
+  String? get _pendingLine => summary.pendingCents > 0
+      ? '${SgFormat.money(summary.pendingCents)} pending'
+      : null;
 
   /// "Withdraw by 11:59 pm tonight to be paid Sun 13 Dec", or with the day
   /// ("... 11:59 pm Sat 19 Dec to be paid Sun 20 Dec") when it is not today.
@@ -1246,74 +1255,110 @@ class _MoneyBand extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: earned != null
-                    ? _Figure(
-                        label: 'Month to date',
-                        amount: SgFormat.money(earned),
-                        big: true,
-                        caption: summary.bookedCents > 0
-                            ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
-                            : null,
-                      )
-                    : _Figure(label: 'Wallet', amount: wallet, big: true),
+          // With something earned, the month opens "Earnings".
+          if (earned == null)
+            _Figure(
+              label: 'Wallet',
+              amount: wallet,
+              big: true,
+              caption: _pendingLine,
+            )
+          else
+            Semantics(
+              button: true,
+              child: HcPressable(
+                key: const ValueKey('home-earnings'),
+                onDark: true,
+                radius: BorderRadius.circular(HiCoachShape.radiusSm),
+                onTap: () => context.go(Routes.earnings),
+                builder: (context, pressed) => Opacity(
+                  opacity: pressed ? 0.7 : 1,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _Figure(
+                              label: 'Month to date',
+                              amount: SgFormat.money(earned),
+                              big: true,
+                              caption: summary.bookedCents > 0
+                                  ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: HiCoachShape.space16),
+                          _Figure(
+                            label: 'Wallet',
+                            amount: wallet,
+                            caption: _pendingLine,
+                            alignEnd: true,
+                          ),
+                        ],
+                      ),
+                      if (showMonth) ...[
+                        const SizedBox(height: HiCoachShape.space16),
+                        _MonthBar(
+                          title: '${summary.monthName} to date',
+                          sub:
+                              '${SgFormat.money(earned)} of your best month, '
+                              '${SgFormat.money(best)}',
+                          progress: earned / best,
+                        ),
+                      ],
+                      const SizedBox(height: HiCoachShape.space12),
+                      _SeeMore(
+                        'See your earnings and insights',
+                        color: c.emerald400,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              if (earned != null) ...[
-                const SizedBox(width: HiCoachShape.space16),
-                _Figure(label: 'Wallet', amount: wallet, alignEnd: true),
-              ],
-            ],
-          ),
-          if (showMonth) ...[
+            ),
+          // Only with something to withdraw; the Wallet tab says when
+          // pending money becomes available.
+          if (summary.canWithdraw) ...[
             const SizedBox(height: HiCoachShape.space16),
-            _MonthBar(
-              title: '${summary.monthName} to date',
-              sub:
-                  '${SgFormat.money(earned)} of your best month, '
-                  '${SgFormat.money(best)}',
-              progress: earned / best,
+            Container(
+              padding: const EdgeInsets.only(
+                left: HiCoachShape.space16,
+                right: HiCoachShape.space4,
+              ),
+              decoration: BoxDecoration(
+                color: c.ink2,
+                border: Border.all(color: c.lineDark),
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _withdrawLine,
+                      style: HiCoachText.caption.copyWith(color: c.greyOnDark),
+                    ),
+                  ),
+                  const SizedBox(width: HiCoachShape.space8),
+                  // To the Wallet tab, where the withdrawal is made.
+                  TextButton(
+                    onPressed: () => context.go(Routes.wallet),
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.emerald400,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: HiCoachShape.space12,
+                        vertical: 10,
+                      ),
+                      minimumSize: const Size(44, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Withdraw'),
+                  ),
+                ],
+              ),
             ),
           ],
-          const SizedBox(height: HiCoachShape.space16),
-          Container(
-            padding: const EdgeInsets.only(
-              left: HiCoachShape.space16,
-              right: HiCoachShape.space4,
-            ),
-            decoration: BoxDecoration(
-              color: c.ink2,
-              border: Border.all(color: c.lineDark),
-              borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _withdrawLine,
-                    style: HiCoachText.caption.copyWith(color: c.greyOnDark),
-                  ),
-                ),
-                const SizedBox(width: HiCoachShape.space8),
-                // To the Wallet tab, where the withdrawal is made.
-                TextButton(
-                  onPressed: () => context.go(Routes.wallet),
-                  style: TextButton.styleFrom(
-                    foregroundColor: c.emerald400,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: HiCoachShape.space12,
-                      vertical: 10,
-                    ),
-                    minimumSize: const Size(44, 44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text('Withdraw'),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );

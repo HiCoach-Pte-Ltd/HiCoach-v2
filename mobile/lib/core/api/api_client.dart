@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../auth/token_store.dart';
@@ -44,6 +47,25 @@ class ApiClient {
 
   Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path);
 
+  /// A file, such as the income statement's PDF.
+  Future<Uint8List> download(String path, {Map<String, String>? query}) async {
+    final token = await tokens.read();
+    try {
+      final response = await _dio.request<List<int>>(
+        path,
+        queryParameters: query,
+        options: Options(
+          method: 'GET',
+          responseType: ResponseType.bytes,
+          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+        ),
+      );
+      return Uint8List.fromList(response.data ?? const []);
+    } on DioException catch (e) {
+      throw _failed(e, token);
+    }
+  }
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
@@ -71,12 +93,16 @@ class ApiClient {
         response.statusCode ?? 0,
       );
     } on DioException catch (e) {
-      final error = _toApiError(e);
-      if (error.status == 401 && !_signInFailures.contains(error.code)) {
-        onUnauthorized?.call(token);
-      }
-      throw error;
+      throw _failed(e, token);
     }
+  }
+
+  ApiError _failed(DioException e, String? token) {
+    final error = _toApiError(e);
+    if (error.status == 401 && !_signInFailures.contains(error.code)) {
+      onUnauthorized?.call(token);
+    }
+    return error;
   }
 
   ApiError _toApiError(DioException e) {
@@ -89,7 +115,15 @@ class ApiClient {
       );
     }
     final status = response.statusCode ?? 0;
-    final data = response.data;
+    var data = response.data;
+    // The answer to a download arrives as bytes, an error too.
+    if (data is List<int>) {
+      try {
+        data = jsonDecode(utf8.decode(data));
+      } on FormatException {
+        data = null;
+      }
+    }
     if (data is Map<String, dynamic>) {
       final error = data['error'];
       if (error is Map<String, dynamic> &&

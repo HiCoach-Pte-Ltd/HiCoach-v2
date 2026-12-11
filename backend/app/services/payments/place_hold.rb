@@ -48,7 +48,11 @@ module Payments
       rescue Unavailable => e
         error = e
       end
-      raise error if error
+      if error
+        # Callers tell the student or coach only that it didn't work, so why is recorded here.
+        Rails.logger.warn("PlaceHold: hold for #{name} #{@lesson.id} not placed: #{error.message}")
+        raise error
+      end
 
       payment
     end
@@ -59,12 +63,15 @@ module Payments
 
     def open_payment = @lesson.card_payments.open.first
 
+    # What a class's hold does differently (ClassHold): what it is for, how much, and its name.
+    def what_for = { lesson: @lesson, amount_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @payer).card_cents }
+    def name = "lesson"
+
     def start
       card = @payer&.payment_cards&.active&.first
       return nil unless card && @payer.airwallex_customer_id
 
-      CardPayment.create!(lesson: @lesson, payer: @payer, payment_card: card, status: "starting",
-                          amount_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @payer).card_cents)
+      CardPayment.create!(payer: @payer, payment_card: card, status: "starting", **what_for)
     rescue ActiveRecord::RecordNotUnique
       # Another call started it a moment ago.
       open_payment
@@ -76,13 +83,12 @@ module Payments
       customer = payment.payer.airwallex_customer_id
       if payment.intent_id.nil?
         payment.update!(intent_id: gateway.create_payment(customer_id: customer, amount_cents: payment.amount_cents,
-                                                          order_id: "lesson-#{payment.id}"))
+                                                          order_id: "#{name}-#{payment.id}"))
       elsif gateway.intent(payment.intent_id).status == "REQUIRES_CAPTURE"
         return Hold.new(status: "held", failure_code: nil)
       end
       card = payment.payment_card
-      gateway.confirm_hold(payment.intent_id, customer_id: customer, consent_id: card.consent_id,
-                                              payment_method_id: card.payment_method_id)
+      gateway.confirm_hold(payment.intent_id, customer_id: customer, consent_id: card.consent_id)
     end
 
     def finish(payment, hold)

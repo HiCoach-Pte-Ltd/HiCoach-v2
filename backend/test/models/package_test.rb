@@ -13,12 +13,16 @@ class PackageTest < ActiveSupport::TestCase
 
     assert_not package(hours: 1).valid?
     assert_not package(hours: 101, price_cents: 500_000).valid?
-    assert package(hours: 2, price_cents: 104).valid?
+    assert package(hours: 2, price_cents: 156).valid?
     assert package(hours: 100, price_cents: 10_000_000).valid?
   end
 
-  test "the price is at least the minimum charge and at most S$1,000 for each hour" do
-    assert_not package(price_cents: 103).valid?
+  test "the price is at least the package's own fee and at most S$1,000 for each hour" do
+    assert_equal [ 156, 312, 571, 1_090, 5_239 ], [ 2, 5, 10, 20, 100 ].map { Package.min_price_cents(_1) }
+    assert_not package(price_cents: 570).valid?
+    assert package(price_cents: 571).valid?
+    assert_not package(hours: 5, price_cents: 311).valid?
+    assert package(hours: 5, price_cents: 312).valid?
     assert_not package(price_cents: 1_000_001).valid?
     assert package(price_cents: 1_000_000).valid?
     assert_equal 500_000, Package.max_price_cents(5)

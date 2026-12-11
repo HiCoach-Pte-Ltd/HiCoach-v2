@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -8,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/class_card.dart';
+import '../../core/models/day_item.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
@@ -27,6 +29,7 @@ class DayView extends StatelessWidget {
     required this.data,
     required this.day,
     required this.today,
+    required this.now,
     required this.onPickDay,
   });
 
@@ -35,6 +38,9 @@ class DayView extends StatelessWidget {
   /// The day shown, and today (both from [sgDay]).
   final DateTime day;
   final DateTime today;
+
+  /// The time now, to find today's next lesson.
+  final DateTime now;
   final ValueChanged<DateTime> onPickDay;
 
   @override
@@ -49,13 +55,17 @@ class DayView extends StatelessWidget {
       for (final g in data.groupClasses)
         if (sgDay(g.startsAt) == day) g,
     ];
-    // Lessons and classes together, by start time.
-    final cards = <(DateTime, Widget)>[
-      for (final l in lessons)
-        (
-          l.startsAt,
+    final items = DayItem.sorted(lessons, classes);
+    // Today, the next lesson or class is marked as on Home (docs/brand.md,
+    // "Colour means now or yes").
+    final nextIndex = isToday ? DayItem.nextIndex(items, now) : -1;
+    final cards = [
+      for (final (i, item) in items.indexed)
+        if (item.lesson case final l?)
           HcLessonCard(
             lesson: l,
+            next: i == nextIndex,
+            quietWhenConfirmed: true,
             onTap: () => context.push(Routes.lesson(l.id)),
             onAskAboutRain: () => askAboutRain(context, l),
             onOfferPackage: switch (l.credit?.offer) {
@@ -64,18 +74,15 @@ class DayView extends StatelessWidget {
               ),
               null => null,
             },
-          ),
-        ),
-      for (final g in classes)
-        (
-          g.startsAt,
+          )
+        else if (item.groupClass case final g?)
           HcClassCard(
             groupClass: g,
-            over: day.isBefore(today),
+            next: i == nextIndex,
+            over: day.isBefore(today) || (isToday && !g.endsAt.isAfter(now)),
             onTap: () => context.push(Routes.groupClass(g.id)),
           ),
-        ),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    ];
     final count = lessonsAndClasses(lessons.length, classes.length);
     final busy = [
       for (final b in data.busy)
@@ -89,11 +96,12 @@ class DayView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
-        0,
+        HiCoachShape.space16,
         HiCoachShape.space20,
         HiCoachShape.space20 + NewLessonButton.clearance,
       ),
       children: [
+        _WeekStepper(day: day, from: data.from, to: data.to, onPick: onPickDay),
         _Strip(
           monday: mondayOf(day),
           selected: day,
@@ -123,7 +131,7 @@ class DayView extends StatelessWidget {
         ],
         for (final (i, card) in cards.indexed) ...[
           if (i > 0) const SizedBox(height: HiCoachShape.space8),
-          card.$2,
+          card,
         ],
         if (lessons.any((l) => l.rain != null) ||
             classes.any((g) => g.rain != null))
@@ -160,6 +168,63 @@ class _Note extends StatelessWidget {
     textAlign: TextAlign.center,
     style: HiCoachText.caption.copyWith(color: context.colors.grey),
   );
+}
+
+/// The week on show ("Mon 14 – Sun 20 Dec") between arrows that move Day
+/// view a week back or on, to the same weekday, within the weeks Schedule
+/// loaded ([from] to [to]).
+class _WeekStepper extends StatelessWidget {
+  const _WeekStepper({
+    required this.day,
+    required this.from,
+    required this.to,
+    required this.onPick,
+  });
+
+  final DateTime day;
+  final DateTime from;
+  final DateTime to;
+  final ValueChanged<DateTime> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final monday = mondayOf(day);
+    final canGoBack = monday.isAfter(mondayOf(from));
+    final canGoOn = monday.isBefore(mondayOf(to));
+    void step(int days) {
+      final d = addDays(day, days);
+      onPick(d.isBefore(from) ? from : (d.isAfter(to) ? to : d));
+    }
+
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Previous week',
+          onPressed: canGoBack ? () => step(-7) : null,
+          icon: Icon(
+            Symbols.chevron_left_rounded,
+            color: canGoBack ? c.ink : c.grey2,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            dayRange(monday, addDays(monday, 6)),
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Next week',
+          onPressed: canGoOn ? () => step(7) : null,
+          icon: Icon(
+            Symbols.chevron_right_rounded,
+            color: canGoOn ? c.ink : c.grey2,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// The seven days of one week, Monday first.
@@ -200,6 +265,7 @@ class _Strip extends StatelessWidget {
                   onTap: () => onPick(d),
                   child: HcPressable(
                     onTap: () => onPick(d),
+                    radius: BorderRadius.circular(HiCoachShape.radiusMd),
                     builder: (context, pressed) => Container(
                       constraints: const BoxConstraints(minHeight: 56),
                       padding: const EdgeInsets.symmetric(vertical: 6),

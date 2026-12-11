@@ -51,7 +51,9 @@ class CoachRequestsApiTest < ActionDispatch::IntegrationTest
   test "a new coach has no requests" do
     get_requests(as: :new_coach)
     assert_response :ok
-    assert_equal({ "requests" => [], "snoozed_until" => nil }, response.parsed_body)
+    assert_equal({ "requests" => [], "weather_reports" => [], "no_show_reports" => [], "lost_holds" => [],
+                   "disagreements" => [], "late_class_cancels" => [], "rain_notices" => [],
+                   "snoozed_until" => nil }, response.parsed_body)
   end
 
   test "another coach sees only her own request" do

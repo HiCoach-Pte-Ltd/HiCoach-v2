@@ -2,7 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/auth/whatsapp_number_screen.dart';
-import 'package:material_ui/material_ui.dart' show Size, TextField, ValueKey;
+import 'package:material_ui/material_ui.dart'
+    show Size, SizedBox, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -13,13 +14,14 @@ final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
 /// A coach whose login has [number]; PATCH answers [patch].
 TestApp numberApp({
   String? number,
+  List<String> sides = const ['coach'],
   ResponseBody Function(RequestOptions)? patch,
 }) => TestApp(
   token: 'tok',
   now: _saturdayMorning,
   reply: (o) => switch ((o.method, o.path)) {
     ('GET', '/api/v1/me') => jsonReply(200, {
-      'user': userJson(whatsappNumber: number),
+      'user': userJson(sides: sides, whatsappNumber: number),
     }),
     ('PATCH', '/api/v1/me') =>
       patch?.call(o) ??
@@ -57,6 +59,7 @@ void main() {
     final app = numberApp();
     await app.pump(t);
     expect(find.text('Your WhatsApp number'), findsOneWidget);
+    expect(find.textContaining('Your students use it'), findsOneWidget);
     expect(app.requestsTo('GET', '/api/v1/coach/home'), isEmpty);
     // Going elsewhere comes back here.
     app.container.read(routerProvider).go(Routes.schedule);
@@ -72,6 +75,16 @@ void main() {
     // Saved: on to Home.
     expect(find.text('Your WhatsApp number'), findsNothing);
     expect(find.text('Morning, Daniel'), findsOneWidget);
+  });
+
+  testPhone('says who sees the number, to a student and to someone new', (
+    t,
+  ) async {
+    await numberApp(sides: ['student']).pump(t);
+    expect(find.textContaining('Your coach uses it'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await numberApp(sides: []).pump(t);
+    expect(find.textContaining('Coaches and students use it'), findsOneWidget);
   });
 
   testPhone('nothing typed is not sent; a refusal shows the message', (

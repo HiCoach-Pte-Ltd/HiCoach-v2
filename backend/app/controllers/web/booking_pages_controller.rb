@@ -11,6 +11,7 @@ module Web
     # GET /:slug
     def show
       @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current)
+      count_view
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers
@@ -23,13 +24,14 @@ module Web
 
       pick = ::Places::Chosen.read(@coach, params[:ticket], now: Time.current, session: params[:session])
       render json: { name: pick.name, address: pick.place.address, charge_cents: pick.quote.cents,
-                     charge_line: Copy.surcharge_booking_line(@coach, pick.quote) }
+                     charge_line: Copy.surcharge_booking_line(@coach, pick.quote, classes: ::Student::BookingPage.classes?(@coach)) }
     rescue Requests::Refused => e
       render json: { error: { code: e.code, message: e.message } }, status: :unprocessable_entity
     end
 
-    # POST /:slug/book {times: [ISO 8601], sport_id, repeat, learner_id, child_name, child_birth_year,
-    # location_name, place_ticket, place_charge_cents, place_session, location_detail, court_booker, note}
+    # POST /:slug/book {times: [ISO 8601 start, or "start/end" for one under an hour], sport_id, repeat,
+    # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
+    # court_booker, note}
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
@@ -40,7 +42,8 @@ module Web
                                                           note: params[:note], place_ticket: params[:place_ticket],
                                                           place_charge_cents: params[:place_charge_cents],
                                                           place_session: params[:place_session],
-                                                          location_detail: params[:location_detail]).call
+                                                          location_detail: params[:location_detail],
+                                                          class_size: params[:class_size]).call
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.
       if result.approve
         return redirect_to(payment_page_path(result.approve.id, return_to: "/home/lessons/#{result.approve.id}"))
@@ -48,6 +51,7 @@ module Web
 
       made = result.lessons + result.series
       flash[:notice] = ::Student::BookingPage.sent_notice(@coach, made, weekly: result.series.any?)
+      flash[:calendar_offer] = true if ::Student::CalendarPage.offer?(current_user, made)
       redirect_to(result.lessons.one? ? "/home/lessons/#{result.lessons.first.id}" : "/home")
     rescue Requests::Refused => e
       flash[:book_error] = e.message
@@ -55,6 +59,16 @@ module Web
     end
 
     private
+
+    # A view of the page, for the coach's Stats (BookingPageView). The visitor is a random number kept
+    # in the browser for a year. Coming back to the page after a refused booking isn't a new view.
+    def count_view
+      return if request.head? || flash[:book_error] || current_user&.id == @coach.user_id || BookingPageView.program?(request.user_agent)
+
+      visitor = cookies[:visitor].to_s[/\A\h{8}(-\h{4}){3}-\h{12}\z/] || SecureRandom.uuid
+      cookies[:visitor] = { value: visitor, expires: 1.year, httponly: true, same_site: :lax, secure: request.ssl? }
+      @coach.booking_page_views.create!(visitor: visitor, viewed_at: Time.current)
+    end
 
     def find_coach
       @coach = CoachProfile.find_by(slug: params[:slug])
@@ -66,10 +80,13 @@ module Web
       not_found
     end
 
-    # The times ticked: a Time for each, nil for one that can't be read.
+    # The times ticked: a Time for each, [start, end] for one under an hour, nil for one that can't be read.
     def times_param
       Array(params[:times]).first(50).map do |value|
-        Time.zone.iso8601(value) if value.is_a?(String)
+        next unless value.is_a?(String)
+
+        from, to = value.split("/", 2).map { Time.zone.iso8601(_1) }
+        to ? [ from, to ] : from
       rescue ArgumentError
         nil
       end

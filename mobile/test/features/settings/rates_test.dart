@@ -2,8 +2,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/settings/price_models.dart';
+import 'package:hi_coach/features/settings/rates_screen.dart'
+    show classRatesLine;
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, Size, TextField, ValueKey;
+    show
+        DropdownButtonFormField,
+        FilledButton,
+        Size,
+        TextButton,
+        TextField,
+        ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -12,7 +20,9 @@ import '../../support/parse_example.dart';
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
 
 const _tennis = '6f1d2c3a-0c55-4a8e-9d1e-2b7c5a9e1f01';
+const _pickleball = '9a7c4e21-3b6d-4f0a-8e5c-1d2b3c4d5e02';
 const _chloe = '4c2a8e60-1f3b-4d5c-9e7a-0b2c4d6e8f13';
+const _classRatesPath = '/api/v1/coach/sports/$_tennis/class_rates';
 const _rise = '8d3f1b72-5e6a-4c7b-9d8e-1f2a3b4c5d60';
 
 /// A signed-in coach: the examples answer, and any of [replies] (by method
@@ -47,6 +57,7 @@ TestApp ratesApp({
         200,
         readExample('coach_sport_rate'),
       ),
+      ('PUT', _classRatesPath) => jsonReply(200, readExample('coach_sports')),
       ('GET', '/api/v1/coach/price_changes') => jsonReply(
         200,
         readExample('coach_price_changes'),
@@ -54,12 +65,13 @@ TestApp ratesApp({
       ('DELETE', '/api/v1/coach/price_changes/$_rise') => jsonReply(200, {
         'price_changes': <Object?>[],
       }),
+      ('GET', priceAdvicePath) => jsonReply(200, priceAdviceJson),
       _ => errorReply(404, 'not_found'),
     };
   },
 );
 
-/// Opens Settings' Rates over Home.
+/// Opens Settings' Sports and rates over Home.
 Future<void> openRates(WidgetTester t, TestApp app) async {
   await app.pump(t);
   app.container.read(routerProvider).push(Routes.settingsRates);
@@ -90,6 +102,26 @@ Future<void> askNinety(WidgetTester t, TestApp app) async {
   await t.pumpAndSettle();
 }
 
+/// The tennis class rates, from Settings' Sports and rates.
+Future<void> openClassRates(WidgetTester t, TestApp app) async {
+  await openRates(t, app);
+  await t.tap(find.byKey(const ValueKey('class-rates-$_tennis')));
+  await t.pumpAndSettle();
+}
+
+Finder classRateBox(int students) => find.descendant(
+  of: find.byKey(ValueKey('class-rate-$students')),
+  matching: find.byType(TextField),
+);
+
+/// The sports example, with tennis's class rates replaced.
+Map<String, dynamic> sportsWithClassRates(List<Map<String, int>>? rates) {
+  final json = readExample('coach_sports')! as Map<String, dynamic>;
+  final tennis = (json['sports'] as List).first as Map<String, dynamic>;
+  rates == null ? tennis.remove('class_rates') : tennis['class_rates'] = rates;
+  return json;
+}
+
 bool saveEnabled(WidgetTester t) =>
     t
         .widget<FilledButton>(
@@ -113,9 +145,14 @@ void main() {
     expect(rises.single.series, ['Ravi, Mondays at 7:00 pm']);
   });
 
-  testPhone('Rates shows each sport and the planned rises', (t) async {
+  testPhone('one page has each sport with its rates, adding a sport, and the '
+      'planned rises', (t) async {
     final app = ratesApp();
     await openRates(t, app);
+    expect(find.text('Sports and rates'), findsOneWidget);
+    expect(find.text('Tennis'), findsNWidgets(2)); // The sport, and its rise.
+    expect(find.text('Pickleball'), findsOneWidget);
+    expect(find.text('Add another sport'), findsOneWidget);
     expect(find.text('S\$80 an hour'), findsOneWidget);
     expect(find.text('Rate not set yet'), findsOneWidget);
     expect(
@@ -123,6 +160,66 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Ravi, Mondays at 7:00 pm'), findsOneWidget);
+  });
+
+  testPhone('a sport is added here, and one without a rate opens the Rate '
+      'step', (t) async {
+    final app = ratesApp(
+      replies: {
+        ('POST', '/api/v1/coach/sports'): (_) =>
+            jsonReply(201, readExample('coach_sports')),
+      },
+    );
+    await openRates(t, app);
+    await t.tap(find.text('Badminton'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Padel');
+    await t.tap(find.text('Add'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '/api/v1/coach/sports').map((r) => r.data), [
+      {'sport_id': '7e2f9a31-4c5d-4e6f-8a9b-0c1d2e3f4a30'},
+      {'name': 'Padel'},
+    ]);
+
+    await t.tap(find.byKey(const ValueKey('rate-$_pickleball')));
+    await t.pumpAndSettle();
+    expect(find.text('Your rate'), findsOneWidget);
+  });
+
+  testPhone('a sport is removed here once the coach says so; a refusal shows '
+      'under that sport', (t) async {
+    var refuse = true;
+    final app = ratesApp(
+      replies: {
+        ('DELETE', '/api/v1/coach/sports/$_tennis'): (_) {
+          if (refuse) return errorReply(409, 'sport_in_use');
+          final json = readExample('coach_sports')! as Map<String, dynamic>;
+          (json['sports'] as List).removeAt(0);
+          return jsonReply(200, json);
+        },
+      },
+    );
+    await openRates(t, app);
+    Future<void> stop() async {
+      await t.tap(find.byTooltip('Stop teaching Tennis'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Tennis'));
+      await t.pumpAndSettle();
+    }
+
+    await stop();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('sport-$_tennis')),
+        matching: find.text('test message for sport_in_use'),
+      ),
+      findsOneWidget,
+    );
+
+    refuse = false;
+    await stop();
+    expect(find.byKey(const ValueKey('sport-$_tennis')), findsNothing);
+    expect(find.byKey(const ValueKey('sport-$_pickleball')), findsOneWidget);
   });
 
   testPhone('the price sheet starts with the rate now, and refuses it', (
@@ -140,6 +237,29 @@ void main() {
       app.requestsTo('GET', '/api/v1/coach/sports/$_tennis/price_change'),
       isEmpty,
     );
+  });
+
+  testPhone('the price sheet says what the coach receives; Use takes the '
+      'suggested rate and starts over', (t) async {
+    final app = ratesApp();
+    await askNinety(t, app);
+    expect(find.text('Save new rate'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', priceAdvicePath).last.queryParameters, {
+      'rate_cents': '9000',
+    });
+    expect(
+      find.text(priceAdviceJson['receive_line']! as String),
+      findsOneWidget,
+    );
+
+    await t.tap(find.text('Use S\$85'));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(rateBox()).controller!.text, '85');
+    // What Continue showed was about S$90: the coach continues again.
+    expect(find.text('Save new rate'), findsNothing);
+    expect(find.text('Continue'), findsOneWidget);
   });
 
   testPhone('a rise for some classes sends them and the start day', (t) async {
@@ -181,7 +301,7 @@ void main() {
         'starts_on': '2026-12-27',
       },
     );
-    // Back on Rates, with what changed.
+    // Back on Sports and rates, with what changed.
     expect(
       find.text('Tennis is now S\$90 an hour for new bookings.'),
       findsOneWidget,
@@ -235,6 +355,129 @@ void main() {
       app.requestsTo('DELETE', '/api/v1/coach/price_changes/$_rise'),
       hasLength(1),
     );
-    expect(find.text('No rises planned.'), findsOneWidget);
+    expect(find.text('Planned rises'), findsNothing);
+  });
+
+  group('group class rates', () {
+    test('say the sizes and what each student pays, in one line', () {
+      expect(classRatesLine(const {}), 'Not set yet');
+      expect(classRatesLine(const {2: 6000}), r'2 students, S$60 each');
+      expect(
+        classRatesLine(const {2: 5000, 3: 5000}),
+        r'2 to 3 students, S$50 each',
+      );
+      expect(
+        classRatesLine(const {2: 6000, 3: 5000, 4: 5550}),
+        r'2 to 4 students, S$50 to S$60 each',
+      );
+    });
+
+    testPhone('are listed for each sport with an hourly rate', (t) async {
+      await openRates(t, ratesApp());
+      expect(find.text(r'2 to 3 students, S$50 to S$60 each'), findsOneWidget);
+      // Pickleball waits for its hourly rate, so only tennis is listed.
+      expect(find.text('Not set yet'), findsNothing);
+    });
+
+    testPhone('start from the saved ones; a bigger class needs its rate', (
+      t,
+    ) async {
+      final app = ratesApp();
+      await openClassRates(t, app);
+      expect(find.text('Group class rates for Tennis'), findsOneWidget);
+      expect(t.widget<TextField>(classRateBox(2)).controller!.text, '60');
+      expect(t.widget<TextField>(classRateBox(3)).controller!.text, '50');
+      expect(classRateBox(4), findsNothing);
+      expect(
+        find.text(
+          r'One student on their own pays your hourly rate, S$80 an hour.',
+        ),
+        findsOneWidget,
+      );
+
+      await t.tap(find.byType(DropdownButtonFormField<int>));
+      await t.pumpAndSettle();
+      await t.tap(find.text('4').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save rates'));
+      await t.pumpAndSettle();
+      expect(find.text('Type a rate for every class size.'), findsOneWidget);
+      expect(app.requestsTo('PUT', _classRatesPath), isEmpty);
+
+      await t.enterText(classRateBox(4), '55.50');
+      await t.pumpAndSettle();
+      // The box the coach is in says what they receive from each student.
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', priceAdvicePath).last.queryParameters, {
+        'rate_cents': '5550',
+        'per': 'student',
+      });
+      expect(
+        find.text(priceAdviceJson['receive_line']! as String),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Save rates'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('PUT', _classRatesPath).single.data, {
+        'rates': [
+          {'students': 2, 'hourly_rate_cents': 6000},
+          {'students': 3, 'hourly_rate_cents': 5000},
+          {'students': 4, 'hourly_rate_cents': 5550},
+        ],
+      });
+      // Back on Sports and rates.
+      expect(find.text('Add another sport'), findsOneWidget);
+    });
+
+    testPhone('start with one empty box, from an older server too', (t) async {
+      for (final rates in [<Map<String, int>>[], null]) {
+        await openClassRates(
+          t,
+          ratesApp(
+            replies: {
+              ('GET', '/api/v1/coach/sports'): (_) =>
+                  jsonReply(200, sportsWithClassRates(rates)),
+            },
+          ),
+        );
+        expect(t.widget<TextField>(classRateBox(2)).controller!.text, isEmpty);
+        expect(classRateBox(3), findsNothing);
+        expect(find.text('Remove these rates'), findsNothing);
+      }
+    });
+
+    testPhone('are removed once the coach says so', (t) async {
+      final app = ratesApp();
+      await openClassRates(t, app);
+      await t.tap(find.text('Remove these rates'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Keep them'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('PUT', _classRatesPath), isEmpty);
+
+      await t.tap(find.text('Remove these rates'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remove'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('PUT', _classRatesPath).single.data, {
+        'rates': <Object?>[],
+      });
+    });
+
+    testPhone("a refusal shows the server's words and keeps the boxes", (
+      t,
+    ) async {
+      final app = ratesApp(
+        replies: {
+          ('PUT', _classRatesPath): (_) => errorReply(409, 'rate_needed'),
+        },
+      );
+      await openClassRates(t, app);
+      await t.tap(find.text('Save rates'));
+      await t.pumpAndSettle();
+      expect(find.text('test message for rate_needed'), findsOneWidget);
+      expect(t.widget<TextField>(classRateBox(2)).controller!.text, '60');
+    });
   });
 }

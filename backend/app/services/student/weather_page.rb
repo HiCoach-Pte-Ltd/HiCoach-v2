@@ -1,0 +1,77 @@
+module Student
+  # The page that reports weather on a lesson, hicoach.app/home/lessons/<id>/weather (spec,
+  # "Weather reports, coach no-show and contests", Joshua, 10 Dec 2026). Before the lesson starts it
+  # asks the coach to cancel for the weather; during the lesson it asks when weather stopped play.
+  # Every sentence is written here; the view shows it as given.
+  class WeatherPage
+    # One time play could have stopped: value (ISO 8601) and label ("10:20 am · 40 min back").
+    Choice = Data.define(:value, :label)
+
+    def initialize(lesson, now:)
+      @lesson = lesson
+      @now = now
+    end
+
+    def lesson_path = "/home/lessons/#{@lesson.id}"
+    def path = "#{lesson_path}/weather"
+    def before_start? = @now < @lesson.starts_at
+
+    def title
+      before_start? ? "Ask #{coach_first_name} to cancel for the weather?" : "When did weather stop play?"
+    end
+
+    def intro_lines
+      [ what_happens, answer_line ]
+    end
+
+    # The times to pick from, during the lesson; none before it starts.
+    def choices
+      Weather::StudentReport.stop_times(@lesson, now: @now).map do |stop|
+        back = credit_back(stop[:unplayed_minutes])
+        label = [ Copy.time(stop[:stopped_at]), ("#{Copy.duration(back)} back" if back.positive?) ].compact.join(" · ")
+        Choice.new(value: stop[:stopped_at].in_time_zone.iso8601, label: label)
+      end
+    end
+
+    def button = before_start? ? "Ask to cancel" : "Report weather"
+    def keep_label = "Back to the lesson"
+
+    # After the report is made.
+    def self.done_notice(lesson)
+      coach = Copy.first_name(lesson.coach_profile.user.name)
+      "#{coach} has your weather report. You'll be told when #{coach} answers."
+    end
+
+    # "12:00 pm" today, or "Sun 13 Dec, 12:30 am" on another day.
+    def self.at(time, now:)
+      time.in_time_zone.to_date == now.in_time_zone.to_date ? Copy.time(time) : Copy.day_time(time)
+    end
+
+    private
+
+    def coach_first_name = Copy.first_name(@lesson.coach_profile.user.name)
+    def free? = Cancellations::Rules.free?(@lesson)
+    def whole_lesson? = Weather.step_minutes_for(@lesson) == WeatherReport::WHOLE_LESSON
+
+    def credit_back(unplayed_minutes) = free? ? 0 : unplayed_minutes
+
+    def what_happens
+      if before_start?
+        back = free? ? "Nothing is charged." : "It is still charged, and the whole #{Copy.duration(@lesson.duration_minutes)} " \
+                                               "comes back as credit to book with #{coach_first_name} again."
+        "If #{coach_first_name} agrees, the lesson is cancelled for the weather. #{back}"
+      elsif free? then "This lesson is free, so no credit comes back."
+      elsif whole_lesson?
+        "#{coach_first_name} counts the whole lesson as played when weather stops it, so no credit comes back."
+      else
+        "The lesson is still charged, and the time not played comes back as credit to book with #{coach_first_name} again."
+      end
+    end
+
+    def answer_line
+      answer_by = @lesson.ends_at + StudentWeatherReport::ANSWER_HOURS.hours
+      "#{coach_first_name} can agree or say no until #{self.class.at(answer_by, now: @now)}. " \
+        "If #{coach_first_name} doesn't answer by then, your report is accepted."
+    end
+  end
+end

@@ -1,13 +1,9 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
 
-<p class="web-back"><a href="/home">Your lessons</a></p>
+<p class="web-back"><a href="<%= @page.past? ? Student::History::PATH : "/home" %>"><%= @page.past? ? "Lesson history" : "Your lessons" %></a></p>
 <section class="web-card">
   <div class="web-coach">
-    <% if @page.coach_photo_url.present? %>
-      <img class="web-avatar" src="<%= @page.coach_photo_url %>" alt="" referrerpolicy="no-referrer">
-    <% else %>
-      <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= @page.coach_name.first %></span>
-    <% end %>
+    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name %>
     <span class="web-coach-name"><%= @page.coach_name %></span>
   </div>
 
@@ -22,14 +18,45 @@
   <% if @page.intro %>
     <p class="web-intro"><%= @page.intro %></p>
   <% end %>
+  <% if @page.weather_line %>
+    <p class="web-intro"><%= @page.weather_line %></p>
+  <% end %>
+  <% if @page.no_show_line %>
+    <p class="web-intro"><%= @page.no_show_line %></p>
+  <% end %>
+  <% if @page.no_show_take_back_path %>
+    <%= form_with url: @page.no_show_take_back_path, method: :post, class: "web-form" do %>
+      <button type="submit" class="web-button web-button-secondary"><%= @page.no_show_take_back_label %></button>
+    <% end %>
+  <% end %>
+  <% if @page.disagreement.any? %>
+    <div class="web-request">
+      <p class="web-request-title"><%= Disagreements::Page::TITLE %></p>
+      <p><%= @page.disagreement.line %></p>
+      <% @page.disagreement.messages.each do |message| %>
+        <p class="web-said-by"><%= message.label %></p>
+        <p class="web-said"><%= message.text %></p>
+        <%= render "web/disagreements/sent_files", files: message.files, lesson_id: @page.lesson.id %>
+      <% end %>
+      <% if @page.disagree_path %>
+        <a class="web-button" href="<%= @page.disagree_path %>"><%= @page.disagreement.open_label %></a>
+      <% elsif @page.add_files_path %>
+        <a class="web-change-link" href="<%= @page.add_files_path %>"><%= Disagreements::Page::FILES_LABEL %></a>
+      <% end %>
+    </div>
+  <% end %>
   <% if @page.make_up_line %>
     <p class="web-hint"><%= @page.make_up_line %></p>
   <% end %>
 
-  <% if @approve_by %>
-    <p class="web-error" role="alert">Your bank wants to approve the payment for this lesson. Approve it by
-      <%= Copy.day_time(@approve_by) %>, or the lesson is cancelled.</p>
+  <% if (line = @page.approve_line) %>
+    <p class="web-error" role="alert"><%= line %></p>
     <a class="web-button" href="<%= @approve_path %>">Approve the payment</a>
+  <% end %>
+
+  <% if @page.lost_hold_line %>
+    <p class="web-error" role="alert"><%= @page.lost_hold_line %></p>
+    <a class="web-button" href="<%= @approve_path %>">Fix the payment</a>
   <% end %>
 
   <% if @page.approve_booking_line %>
@@ -89,8 +116,17 @@
   <% end %>
 
   <p class="web-center web-message-coach"><a class="web-chat-page" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a></p>
-  <% if @page.move_path || @page.cancel_path %>
+  <% if @page.move_path || @page.cancel_path || @page.weather_path || @page.no_show_path || @page.disagree_path %>
     <p class="web-lesson-changes">
+      <% if @page.weather_path %>
+        <a class="web-change-link" href="<%= @page.weather_path %>">Report weather</a>
+      <% end %>
+      <% if @page.no_show_path %>
+        <a class="web-change-link" href="<%= @page.no_show_path %>">My coach didn't show up</a>
+      <% end %>
+      <% if @page.disagree_path && !@page.disagreement.any? %>
+        <a class="web-change-link" href="<%= @page.disagree_path %>"><%= @page.disagreement.open_label %></a>
+      <% end %>
       <% if @page.move_path %>
         <a class="web-change-link" href="<%= @page.move_path %>">Move lesson</a>
       <% end %>
@@ -108,3 +144,5 @@
     <p class="web-hint"><%= @page.no_moves_line %></p>
   <% end %>
 </section>
+
+<% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>

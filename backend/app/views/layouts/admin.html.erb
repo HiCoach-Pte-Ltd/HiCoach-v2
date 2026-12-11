@@ -22,6 +22,9 @@
           <%= link_to "Chats", admin_chats_path, class: ("is-current" if controller_name.in?(%w[chats chat_messages chat_reports])) %>
           <%= link_to "Chat log", admin_chat_openings_path, class: ("is-current" if controller_name == "chat_openings") %>
           <%= link_to "Coaches", admin_coaches_path, class: ("is-current" if controller_name.in?(%w[coaches coach_verifications penalty_points coach_media coach_sports])) %>
+          <%= link_to "Students", admin_students_path, class: ("is-current" if controller_name == "students") %>
+          <%= link_to "Lessons", admin_lessons_path, class: ("is-current" if controller_name.in?(%w[lessons group_classes])) %>
+          <%= link_to "Response times", admin_response_times_path, class: ("is-current" if controller_name == "response_times") %>
           <%= link_to "Sports", admin_sports_path, class: ("is-current" if controller_name == "sports") %>
           <% to_pay = Payouts::List.due_count(Time.current) %>
           <%= link_to(to_pay.zero? ? "Payouts" : "Payouts (#{to_pay})", admin_payouts_path,
@@ -32,6 +35,9 @@
           <% disputed = CardDispute.needing_answer.count %>
           <%= link_to(disputed.zero? ? "Disputes" : "Disputes (#{disputed})", admin_disputes_path,
                       class: ("is-current" if controller_name == "disputes")) %>
+          <% disagreed = Disagreement.undecided.count + CardRefund.failed.count %>
+          <%= link_to(disagreed.zero? ? "Disagreements" : "Disagreements (#{disagreed})", admin_disagreements_path,
+                      class: ("is-current" if controller_name == "disagreements")) %>
           <%= link_to "Staff", admin_staff_index_path, class: ("is-current" if controller_name == "staff") %>
         </nav>
         <%= form_with url: admin_sign_in_path, method: :delete, class: "admin-signout" do %>

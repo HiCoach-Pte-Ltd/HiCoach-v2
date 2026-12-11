@@ -14,7 +14,7 @@ class RainRefreshTest < ActiveSupport::TestCase
 
   def refresh(at) = Rain::Refresh.new(now: t(at)).call
 
-  def reading(at, wet = {}) = { "at" => t(at).iso8601, "wet" => wet }
+  def reading(at, mm = {}) = { "at" => t(at).iso8601, "mm" => mm }
 
   # Every 5 minutes from 6:00 am to 8:45 am.
   def morning_readings
@@ -40,16 +40,17 @@ class RainRefreshTest < ActiveSupport::TestCase
     with_rain do |forecaster, nea|
       place = place_marcus
       forecaster.blocks = [ Rain::Block.new(at: t("2026-12-12 08:00"), chance: 60) ]
-      nea.two_hour_answer = { "from" => t("2026-12-11 20:00").iso8601, "to" => t("2026-12-11 22:00").iso8601, "areas" => [] }
 
       refresh("2026-12-11 20:00") # 13 hours before
-      assert_equal [ :two_hour, :twenty_four_hour ], nea.asked
+      assert_empty nea.asked, "NEA isn't asked until the hour before"
       assert_equal [ FARRER ], forecaster.asked
       kept = RainForecast.find_by!(place: place)
       assert_equal [ { "at" => "2026-12-12T08:00:00+08:00", "chance" => 60 } ], kept.blocks
       assert_equal t("2026-12-11 20:00"), kept.fetched_at
-      assert_equal t("2026-12-11 20:00"), feed("nea_two_hour").fetched_at
       assert_nil feed("nea_rain")
+
+      refresh("2026-12-12 08:00")
+      assert_equal [ Date.new(2026, 12, 12) ], nea.asked
     end
   end
 
@@ -71,17 +72,19 @@ class RainRefreshTest < ActiveSupport::TestCase
     end
   end
 
-  test "each source is asked again at its own pace" do
-    with_rain do |forecaster, nea|
+  test "NEA's forecasts in words are never asked for (Joshua, 9 Dec 2026)" do
+    with_rain do |_forecaster, nea|
+      place_marcus
+      [ "2026-12-11 20:00", "2026-12-12 08:00", "2026-12-12 08:45" ].each { refresh(_1) }
+      assert_equal [ "nea_rain" ], WeatherFeed.pluck(:name)
+    end
+  end
+
+  test "the chance of rain is asked for again every 3 hours" do
+    with_rain do |forecaster, _nea|
       place_marcus
       refresh("2026-12-11 20:00")
-      refresh("2026-12-11 20:10")
-      assert_equal [ :two_hour, :twenty_four_hour ], nea.asked, "nothing is due after 10 minutes"
-
-      refresh("2026-12-11 20:15")
-      assert_equal [ :two_hour ], nea.asked.drop(2), "the 2-hour forecast every 15 minutes"
-      refresh("2026-12-11 20:30")
-      assert_equal [ :two_hour, :twenty_four_hour ], nea.asked.drop(3), "the 24-hour forecast every 30"
+      refresh("2026-12-11 22:55")
       assert_equal 1, forecaster.asked.size
 
       refresh("2026-12-11 23:00")
@@ -90,26 +93,38 @@ class RainRefreshTest < ActiveSupport::TestCase
     end
   end
 
-  test "rain readings: the day is read once to fill the last hour, then only the newest is added" do
+  test "rain readings: each run adds the day's newest, and fills in one that was incomplete" do
     with_rain do |_forecaster, nea|
       place_marcus
-      nea.latest = { "stations" => { "S1" => [ 1.3135, 103.851 ] }, "readings" => [ reading("2026-12-12 08:45", "S1" => 0.4) ] }
-      nea.day = { "stations" => { "S1" => [ 1.3135, 103.851 ], "S2" => [ 1.44, 103.7 ] }, "readings" => morning_readings }
+      nea.day = { "stations" => { "S1" => [ 1.3135, 103.851 ], "S2" => [ 1.44, 103.7 ] }, "readings" => morning_readings[..-2] + [ reading("2026-12-12 08:45", "S2" => 0) ] }
 
       refresh("2026-12-12 08:45")
-      assert_equal [ :rainfall, [ :rainfall, Date.new(2026, 12, 12) ] ], nea.asked.last(2)
+      assert_equal [ Date.new(2026, 12, 12) ], nea.asked
       rain = feed("nea_rain").payload
       assert_equal %w[S1 S2], rain["stations"].keys.sort
       assert_equal [ t("2026-12-12 06:50"), t("2026-12-12 08:45") ], rain["readings"].values_at(0, -1).map { Time.zone.iso8601(_1["at"]) },
                    "readings older than 2 hours are dropped"
-      assert_equal({ "S1" => 0.4 }, rain["readings"].last["wet"], "the newest reading isn't replaced by the day's copy")
+      assert_equal({ "S2" => 0 }, rain["readings"].last["mm"], "S1 hasn't reported yet")
 
-      nea.latest = { "stations" => {}, "readings" => [ reading("2026-12-12 08:50") ] }
+      nea.day = { "stations" => {}, "readings" => [ reading("2026-12-12 08:50"), reading("2026-12-12 08:45", "S1" => 4.8, "S2" => 0) ] }
       refresh("2026-12-12 08:50")
-      assert_equal :rainfall, nea.asked.last
-      assert_equal 1, nea.asked.count { _1.is_a?(Array) }, "the day isn't read again"
-      assert_equal t("2026-12-12 08:50"), Time.zone.iso8601(feed("nea_rain").payload["readings"].last["at"])
+      rain = feed("nea_rain").payload
+      assert_equal [ "2026-12-12T08:40:00+08:00", "2026-12-12T08:45:00+08:00", "2026-12-12T08:50:00+08:00" ], rain["readings"].last(3).map { _1["at"] }
+      assert_equal({ "S1" => 4.8, "S2" => 0 }, rain["readings"][-2]["mm"], "the fuller reading replaces the one kept")
       assert_equal %w[S1 S2], feed("nea_rain").payload["stations"].keys.sort
+    end
+  end
+
+  test "the readings from the hour before a lesson still under way are kept for its card" do
+    with_rain do |_forecaster, nea|
+      place = place_marcus
+      lessons(:marcus_today).update_columns(starts_at: t("2026-12-12 06:30"))
+      GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-12 10:30"),
+                         ends_at: t("2026-12-12 12:00"), location_name: "Farrer Park Tennis Centre", place: place,
+                         capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+      nea.day = { "stations" => {}, "readings" => morning_readings }
+      refresh("2026-12-12 09:55")
+      assert_equal t("2026-12-12 06:00"), Time.zone.iso8601(feed("nea_rain").payload["readings"].first["at"])
     end
   end
 
@@ -117,12 +132,12 @@ class RainRefreshTest < ActiveSupport::TestCase
     with_rain do |_forecaster, nea|
       place_marcus
       refresh("2026-12-12 07:50") # 70 minutes before
-      assert_not_includes nea.asked, :rainfall
+      assert_empty nea.asked
       refresh("2026-12-12 07:55")
-      assert_includes nea.asked, :rainfall
+      assert_equal 1, nea.asked.size
       asked = nea.asked.size
       refresh("2026-12-12 09:00") # the lesson has started
-      assert_not_includes nea.asked.drop(asked), :rainfall
+      assert_equal asked, nea.asked.size
     end
   end
 
@@ -136,7 +151,6 @@ class RainRefreshTest < ActiveSupport::TestCase
       nea.down = true
       assert_nothing_raised { refresh("2026-12-12 08:45") }
       assert_equal t("2026-12-12 05:00"), RainForecast.find_by!(place: place).fetched_at
-      assert_equal t("2026-12-12 05:00"), feed("nea_two_hour").fetched_at
       assert_nil feed("nea_rain")
     end
   end
@@ -176,14 +190,15 @@ class RainRefreshTest < ActiveSupport::TestCase
     with_rain do |forecaster, nea|
       place_marcus
       Rain.forecaster = nil
-      refresh("2026-12-12 05:00")
-      assert_equal [ :two_hour, :twenty_four_hour ], nea.asked
+      refresh("2026-12-12 08:45")
+      assert_equal 1, nea.asked.size
       assert_equal 0, RainForecast.count
 
       Rain.forecaster = forecaster
       Rain.nea = nil
-      refresh("2026-12-12 08:45")
-      assert_equal 2, nea.asked.size
+      asked = nea.asked.size
+      refresh("2026-12-12 08:50")
+      assert_equal asked, nea.asked.size
       assert_equal 1, RainForecast.count
     end
   end

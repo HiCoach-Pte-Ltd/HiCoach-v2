@@ -33,7 +33,8 @@ void main() {
       await window(t, 1280);
       await appWith(home()).pump(t);
       expect(find.text('Morning, Daniel'), findsOneWidget);
-      final lesson = t.getTopLeft(find.text('Marcus Tan'));
+      // Marcus is today's lesson, and 5th on the leaderboard beside it.
+      final lesson = t.getTopLeft(find.text('Marcus Tan').first);
       final money = t.getTopLeft(find.text('Month to date'));
       expect(money.dx, greaterThan(lesson.dx + 300));
       expect((money.dy - lesson.dy).abs(), lessThan(120));
@@ -57,7 +58,7 @@ void main() {
     ) async {
       await window(t, 1280);
       await appWith(home()).pump(t);
-      await t.tap(find.text('Invite'));
+      await t.tap(find.text('Invite students'));
       await t.pumpAndSettle();
       expect(t.getSize(find.byKey(const ValueKey('wide-main'))).width, 560);
       expect(find.byKey(const ValueKey('side-menu-0')), findsOneWidget);
@@ -80,7 +81,10 @@ void main() {
     await appWith(home()).pump(t);
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.widgetWithText(FilledButton, 'New lesson'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Invite'), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, 'Invite students'),
+      findsOneWidget,
+    );
     await t.tap(find.text('New lesson'));
     await t.pumpAndSettle();
     expect(t.getSize(find.byKey(const ValueKey('wide-main'))).width, 560);
@@ -100,6 +104,7 @@ void main() {
     expect(menuIndexFor(Uri.parse('/holidays/x/dates')), 1);
     expect(menuIndexFor(Uri.parse(Routes.holiday)), 1);
     expect(menuIndexFor(Uri.parse(Routes.wallet)), 4);
+    expect(menuIndexFor(Uri.parse(Routes.student('chloe'))), 2);
     expect(menuIndexFor(Uri.parse(Routes.inviteFrom(2))), 2);
     expect(menuIndexFor(Uri.parse('/somewhere')), isNull);
   });

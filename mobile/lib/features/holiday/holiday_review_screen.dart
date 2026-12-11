@@ -19,6 +19,7 @@ import '../../core/widgets/milestone_row.dart' show HcList;
 import '../schedule/week_view.dart' show dayRange;
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
+import 'coach_holidays.dart';
 import 'holiday_controller.dart';
 import 'holiday_dates_screen.dart' show HolidayHeader;
 import 'holiday_preview.dart';
@@ -65,7 +66,8 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
       // Also here, in case the controller was dropped meanwhile.
       container
         ..invalidate(scheduleProvider)
-        ..invalidate(homeControllerProvider);
+        ..invalidate(homeControllerProvider)
+        ..invalidate(coachHolidaysProvider);
       router.push(Routes.holidayDone);
     } on ApiError catch (e) {
       if (e.status == 401) return;

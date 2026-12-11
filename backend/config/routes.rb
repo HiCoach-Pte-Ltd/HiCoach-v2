@@ -25,6 +25,13 @@ Rails.application.routes.draw do
       resource :me, only: %i[show update], controller: "me", format: false
       resource :live_ticket, only: :create, format: false
       resources :places, only: %i[index create], format: false
+      namespace :student do
+        resource :profile, only: :create, format: false
+        resource :home, only: :show, format: false
+        resources :lessons, only: %i[index show], format: false do
+          get :history, on: :collection
+        end
+      end
       namespace :coach do
         resource :profile, only: :create, format: false
         resource :setup, only: :show, format: false do
@@ -39,13 +46,23 @@ Rails.application.routes.draw do
         end
         resources :sports, only: %i[index create update destroy], format: false do
           get :price_change, on: :member
+          put :class_rates, on: :member
         end
         resources :price_changes, only: %i[index destroy], format: false
         resources :packages, only: %i[index create update destroy], format: false do
           get :preview, on: :collection
         end
+        resource :price_advice, only: :show, controller: "price_advice", format: false
         resource :home, only: :show, format: false
         resource :wallet, only: :show, format: false
+        resource :earnings_trend, only: :show, format: false
+        resource :earnings, only: :show, controller: "earnings", format: false
+        resource :stats, only: :show, controller: "stats", format: false
+        resource :travel, only: %i[show create], controller: "travel", format: false
+        resource :income_statement, only: :show, format: false do
+          get :file
+        end
+        resource :students_away, only: :show, controller: "students_away", format: false
         resources :withdrawals, only: :create, format: false
         resource :bank_account, only: %i[show update], format: false
         # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.
@@ -56,7 +73,16 @@ Rails.application.routes.draw do
         resources :requests, only: :index, format: false do
           post :snooze, on: :collection
         end
-        resources :students, only: :index, format: false
+        resources :rain_notices, only: [], format: false do
+          post :read, on: :member
+        end
+        resources :students, only: %i[index show], format: false do
+          # The Students tab: every student with their lessons, earnings and credit.
+          get :overview, on: :collection
+          # One student's page: more of their history, and the coach's private note about them.
+          get :history, on: :member
+          resource :note, only: :update, format: false, controller: "student_notes"
+        end
         resources :conversations, only: %i[index create show], format: false do
           collection do
             get :unread
@@ -74,13 +100,21 @@ Rails.application.routes.draw do
         resources :package_links, only: %i[create destroy], format: false
         resources :lesson_links, only: :create, format: false do
           get :check, on: :collection
+          get :next_free, on: :collection
         end
-        resources :group_classes, only: %i[index create show], format: false do
+        resources :group_classes, only: %i[index create show update], format: false do
           collection do
             get :defaults
             get :check
           end
-          post :cancel, on: :member
+          member do
+            post :cancel
+            post "late_cancels/:place_id", action: :late_cancel, as: :late_cancel
+            get :weather_options
+            post :weather_report
+            get :hiding
+            put :hiding, action: :hide
+          end
         end
         resource :booking_page, only: %i[show update], format: false
         resources :invited_students, only: %i[index create destroy], format: false do
@@ -93,7 +127,28 @@ Rails.application.routes.draw do
           get :cancellation_preview, to: "cancellations#preview", format: false
           resource :cancellation, only: :create, format: false
           resource :weather_options, only: :show, format: false
-          resource :weather_report, only: :create, format: false
+          resource :weather_report, only: :create, format: false do
+            # A student's weather report: the coach agrees or says no (spec, 10 Dec 2026).
+            post :agree
+            post :decline
+          end
+          # A student's report that the coach didn't show up (spec, 10 Dec 2026).
+          resource :no_show_report, only: [], format: false do
+            post :agree
+            post :decline
+          end
+          # Disagreeing about a lesson, or answering the student who did (spec, 11 Dec 2026).
+          resource :disagreement, only: :create, format: false do
+            # The photos and PDFs added to it: an upload link, adding them to words already sent, and opening one.
+            post :files, action: :start_file
+            put :files, action: :add_files
+            get "files/:file_id", action: :file, as: :file
+          end
+          # A lesson whose card hold was lost close to it: the coach teaches it or calls it off (11 Dec 2026).
+          resource :lost_hold, only: [], format: false do
+            post :agree
+            post :decline
+          end
           resource :waiver, only: :create, format: false
         end
         resources :bookings, only: [], format: false do
@@ -108,7 +163,7 @@ Rails.application.routes.draw do
             post :decline
           end
         end
-        resources :holidays, only: %i[create update destroy], format: false do
+        resources :holidays, only: %i[index create update destroy], format: false do
           get :preview, on: :collection
           get :change_preview, on: :member
         end
@@ -148,6 +203,8 @@ Rails.application.routes.draw do
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
+      resources :group_classes, only: :show
+      get "response_times", to: "response_times#index", as: :response_times
       resources :chat_reports, only: [] do
         post :dealt_with, on: :member
       end
@@ -176,6 +233,17 @@ Rails.application.routes.draw do
           post :keep
         end
       end
+      resources :students, only: %i[index show] do
+        resource :booking_stop, only: %i[create destroy]
+      end
+      resources :credit_batches, only: [] do
+        resource :extension, only: :create, controller: "credit_extensions"
+      end
+      resources :lessons, only: %i[index show] do
+        resource :change, only: %i[new create], controller: "lesson_changes"
+      end
+      # Place search for changing a lesson's place (a POST: what was typed stays out of the address).
+      post "places", to: "places#create", as: :places
       resources :unpaid_lessons, only: :index do
         member do
           post :cover
@@ -183,6 +251,15 @@ Rails.application.routes.draw do
         end
       end
       resources :disputes, only: :index
+      # The dispute log: lessons a student or coach disagrees about.
+      resources :disagreements, only: :index do
+        member do
+          post :decide
+          post :refund_again
+        end
+        get "files/:file_id", on: :collection, action: :file, as: :file
+        post "months/:refund_id/refund_again", on: :collection, action: :month_refund_again, as: :month_refund_again
+      end
     end
   end
 
@@ -191,8 +268,14 @@ Rails.application.routes.draw do
 
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
-    # Where Google sends a coach back after connecting their calendar; they go on to the coach app.
+    # Where Google sends someone back after connecting their calendar: a coach goes on to the coach
+    # app, a student to their Google Calendar page.
     get "calendar/google/return", to: "google_calendars#finish"
+    # The page that opens the phone app again, for a coach who started there.
+    get "calendar/google/phone", to: "google_calendars#phone"
+    # "Add to calendar" on a lesson or a group class: its calendar file (LessonCalendarFile).
+    get "calendar/lesson", to: "lesson_calendar_files#show", kind: "lesson"
+    get "calendar/class", to: "lesson_calendar_files#show", kind: "class"
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
     post "l/:code/place", to: "lesson_links#place"
@@ -205,7 +288,10 @@ Rails.application.routes.draw do
     post "p/:code/pay", to: "package_links#pay"
     get "g/:code", to: "group_classes#show", as: :group_class_page
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
+    post "g/:code/pay_monthly", to: "group_classes#pay_monthly", as: :pay_monthly_group_class_page
     post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page
+    post "g/:code/wait", to: "group_classes#wait", as: :wait_for_group_class_page
+    post "g/:code/stop_waiting", to: "group_classes#stop_waiting", as: :stop_waiting_for_group_class_page
     post "auth/password", to: "sessions#create"
     post "auth/google", to: "sessions#google"
     post "auth/apple", to: "sessions#apple"
@@ -225,6 +311,10 @@ Rails.application.routes.draw do
     post "account/children/:id/parent_link", to: "children#parent_link"
     post "account/children/:id/parents/:parent_id/remove", to: "children#remove_parent"
     # "Holidays": the student sets the dates they are away (spec, "Student holidays", 9 Dec 2026).
+    # "Google Calendar": a student or parent connects theirs (Joshua, 10 Dec 2026).
+    get "account/calendar", to: "calendars#show", as: :student_calendar_page
+    post "account/calendar/connect", to: "calendars#connect"
+    post "account/calendar/disconnect", to: "calendars#disconnect"
     get "account/holidays", to: "holidays#index", as: :holidays_page
     get "account/holidays/review", to: "holidays#review"
     post "account/holidays", to: "holidays#create"
@@ -236,6 +326,7 @@ Rails.application.routes.draw do
     post "parent/:code/join", to: "parent_links#join"
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").
     get "home", to: "home#show", as: :student_home_page
+    get "home/history", to: "home#history", as: :student_history_page
     get "home/lessons/:id", to: "home#lesson", as: :student_lesson_page
     get "home/lessons/:id/cancel", to: "home#cancel", as: :student_cancel_page
     post "home/lessons/:id/cancel", to: "home#cancel_lesson"
@@ -245,6 +336,17 @@ Rails.application.routes.draw do
     post "home/lessons/:id/move", to: "lesson_moves#create"
     post "home/lessons/:id/requests/:request_id/take_back", to: "lesson_moves#take_back"
     post "home/lessons/:id/take_back", to: "home#take_back"
+    get "home/lessons/:id/weather", to: "weather_reports#show", as: :student_weather_page
+    post "home/lessons/:id/weather", to: "weather_reports#create"
+    get "home/lessons/:id/no-show", to: "no_shows#show", as: :student_no_show_page
+    post "home/lessons/:id/no-show", to: "no_shows#create"
+    post "home/lessons/:id/no-show/take_back", to: "no_shows#take_back"
+    get "home/lessons/:id/disagree", to: "disagreements#show", as: :student_disagree_page
+    post "home/lessons/:id/disagree", to: "disagreements#create"
+    get "home/lessons/:id/disagree/files", to: "disagreements#files", as: :student_disagree_files_page
+    put "home/lessons/:id/disagree/files", to: "disagreements#add_files"
+    post "home/lessons/:id/disagree/files", to: "disagreements#start_file"
+    get "home/lessons/:id/disagree/files/:file_id", to: "disagreements#file", as: :student_disagree_file
     # Another time for a skipped week (spec, "Picking another time for a skipped week", 9 Dec 2026).
     get "home/weeks/:id", to: "skipped_weeks#show", as: :skipped_week_page
     post "home/weeks/:id", to: "skipped_weeks#create"
@@ -259,6 +361,14 @@ Rails.application.routes.draw do
     get "account/pay/:lesson_id", to: "payments#show", as: :payment_page
     post "account/pay/:lesson_id/setup", to: "payments#setup"
     post "account/pay/:lesson_id", to: "payments#create"
+    # The same for a student's place in a group class.
+    get "account/pay/class/:place_id", to: "payments#show", as: :class_payment_page
+    post "account/pay/class/:place_id/setup", to: "payments#setup"
+    post "account/pay/class/:place_id", to: "payments#create"
+    # The same for a month of a weekly class.
+    get "account/pay/month/:month_id", to: "payments#show", as: :month_payment_page
+    post "account/pay/month/:month_id/setup", to: "payments#setup"
+    post "account/pay/month/:month_id", to: "payments#create"
 
     # The student's chat with a coach, hicoach.app/chat/daniel-reyes.
     scope "chat/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do

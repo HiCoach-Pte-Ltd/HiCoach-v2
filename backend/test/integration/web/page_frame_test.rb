@@ -51,4 +51,21 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
   ensure
     ENV["GOOGLE_WEB_CLIENT_ID"] = before
   end
+
+  test "the sign-in hint names only the buttons the page shows, and is gone with none" do
+    before = ENV.values_at("GOOGLE_WEB_CLIENT_ID", "APPLE_WEB_CLIENT_ID")
+    ENV["APPLE_WEB_CLIENT_ID"] = nil
+    ENV["GOOGLE_WEB_CLIENT_ID"] = nil
+    get "/home"
+    assert_not_includes response.body, "New to HiCoach?"
+
+    with_google { get "/home" }
+    assert_includes response.body, "New to HiCoach? Continue with Google to make your account."
+
+    ENV["APPLE_WEB_CLIENT_ID"] = "app.hicoach.web"
+    with_google { get "/home" }
+    assert_includes response.body, "New to HiCoach? Continue with Google or Apple to make your account."
+  ensure
+    ENV["GOOGLE_WEB_CLIENT_ID"], ENV["APPLE_WEB_CLIENT_ID"] = before
+  end
 end

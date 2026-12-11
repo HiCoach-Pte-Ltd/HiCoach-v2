@@ -1,0 +1,222 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
+import '../../core/widgets/hicoach_logo.dart';
+import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/pressable.dart';
+
+/// Someone new is asked once how they will use HiCoach (design/student,
+/// Welcome). The router moves on when the answer is saved.
+class WelcomeScreen extends ConsumerStatefulWidget {
+  const WelcomeScreen({super.key});
+
+  @override
+  ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
+  bool _saving = false;
+  String? _failure;
+
+  Future<void> _student() async {
+    setState(() {
+      _saving = true;
+      _failure = null;
+    });
+    try {
+      await ref.read(sessionControllerProvider.notifier).becomeStudent();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _failure = e.message);
+    } on FormatException {
+      if (mounted) {
+        setState(
+          () => _failure =
+              'The server sent something the app does not understand.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final session = ref.watch(sessionControllerProvider);
+    final failure = _failure;
+    return Scaffold(
+      // Fills the screen, and scrolls when large text needs more.
+      body: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: HcInkBand(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: HiCoachShape.space20,
+                        vertical: HiCoachShape.space32,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const HiCoachLockup(reversed: true),
+                          const Spacer(),
+                          const SizedBox(height: HiCoachShape.space40),
+                          if (session is SignedIn)
+                            Text(
+                              'Hi ${session.user.firstName}',
+                              style: HiCoachText.bodyText.copyWith(
+                                color: c.greyOnDark,
+                              ),
+                            ),
+                          const SizedBox(height: HiCoachShape.space8),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'How will you use HiCoach?',
+                              style: HiCoachText.displayLarge.copyWith(
+                                color: c.paper,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        HiCoachShape.space20,
+                        HiCoachShape.space24,
+                        HiCoachShape.space20,
+                        HiCoachShape.space24,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _Choice(
+                            title: "I'm a student or parent",
+                            text: 'Book lessons for yourself or your child.',
+                            busy: _saving,
+                            onTap: _saving ? null : _student,
+                          ),
+                          const SizedBox(height: HiCoachShape.space12),
+                          _Choice(
+                            title: "I'm a coach",
+                            text: 'Take bookings and get paid.',
+                            onTap: _saving
+                                ? null
+                                : () => context.go(Routes.holding, extra: true),
+                          ),
+                          const SizedBox(height: HiCoachShape.space16),
+                          if (failure != null)
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                failure,
+                                style: HiCoachText.label.copyWith(
+                                  color: c.danger,
+                                ),
+                              ),
+                            )
+                          else
+                            Text(
+                              'You can start coaching later, from Account.',
+                              style: HiCoachText.label.copyWith(color: c.grey),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.title,
+    required this.text,
+    required this.onTap,
+    this.busy = false,
+  });
+
+  final String title;
+  final String text;
+  final VoidCallback? onTap;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(HiCoachShape.radiusLg);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: onTap != null,
+        child: HcPressable(
+          onTap: onTap,
+          radius: radius,
+          builder: (context, pressed) => Container(
+            constraints: const BoxConstraints(minHeight: 96),
+            padding: const EdgeInsets.all(HiCoachShape.space20),
+            decoration: BoxDecoration(
+              color: pressed ? c.emerald50 : c.paper,
+              border: Border.all(color: pressed ? c.emerald600 : c.grey),
+              borderRadius: radius,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: HiCoachText.title2.copyWith(color: c.ink),
+                      ),
+                      const SizedBox(height: HiCoachShape.space4),
+                      Text(
+                        text,
+                        style: HiCoachText.label.copyWith(color: c.grey),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: HiCoachShape.space16),
+                SizedBox.square(
+                  dimension: 24,
+                  child: busy
+                      ? CircularProgressIndicator(
+                          color: c.emerald500,
+                          strokeWidth: 3,
+                        )
+                      : Icon(Symbols.chevron_right_rounded, color: c.grey),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

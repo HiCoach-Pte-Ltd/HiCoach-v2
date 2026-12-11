@@ -24,13 +24,13 @@ module Coach
       lines = [ "#{payer} isn't charged." ]
       lines << (payment.hold_placed? ? "The #{Copy.money(payment.card_cents)} hold on the card is released." : "Nothing is taken from the card.") if card
       lines << "#{Copy.credits(payment.credit_minutes)} goes back to #{payer}'s package." if credit
-      lines.join(" ")
+      Copy.sentences(lines.join(" "))
     end
 
     def self.credit_only(payment, within_24_hours)
       payer = payment.payer_first_name
       credits = Copy.credits(payment.credit_minutes)
-      within_24_hours ? "#{payer} gets the lesson back as #{credits}." : "#{credits} goes back to #{payer}'s package."
+      Copy.sentences(within_24_hours ? "#{payer} gets the lesson back as #{credits}." : "#{credits} goes back to #{payer}'s package.")
     end
     private_class_method :credit_only
 
@@ -112,11 +112,12 @@ module Coach
     # A student's line under their name: when the series' lessons resume, when the one-off lessons'
     # learner next has a lesson, or just the dates. own: the payer is the learner.
     def self.student(kind:, date:, learner_name:, own:)
-      case kind
+      line = case kind
       when :resume then own ? "Lessons resume #{Copy.day(date)}." : "#{Copy.first_name(learner_name)}'s lessons resume #{Copy.day(date)}."
       when :carry_on then "#{Copy.first_name(learner_name)}'s lessons carry on #{Copy.day(date)}."
       else DATES_ONLY
       end
+      Copy.sentences(line)
     end
 
     # The Holiday-done card: title, lines (who lost which lesson, and what that means for the

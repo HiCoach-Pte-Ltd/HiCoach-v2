@@ -15,6 +15,10 @@ import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/package_progress.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
+import '../lesson/disagreement.dart';
+import '../lesson/lesson_details.dart' show StudentReportKind;
+import '../lesson/student_report.dart';
+import '../links/late_cancel.dart';
 import 'schedule_controller.dart';
 import 'schedule_models.dart';
 
@@ -31,7 +35,7 @@ class RequestsView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
-        0,
+        HiCoachShape.space16,
         HiCoachShape.space20,
         HiCoachShape.space16 + NewLessonButton.clearance,
       ),
@@ -109,15 +113,25 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
       children: [
         for (var i = 0; i < requests.length; i++) ...[
           if (i > 0) const SizedBox(height: HiCoachShape.space12),
-          _RequestCard(
-            key: ValueKey(requests[i].id),
-            request: requests[i],
-            sending: _sending,
-            opens: widget.openLessons,
-            picked: _picked[requests[i].id],
-            onPick: (t) => setState(() => _picked[requests[i].id] = t),
-            onAnswer: (accept) => _answer(requests[i], accept: accept),
-          ),
+          if (requests[i].classCancel case final gone?)
+            _ClassCancelCard(
+              key: ValueKey(requests[i].id),
+              gone: gone,
+              photoUrl: requests[i].learnerPhotoUrl,
+              sending: _sending,
+              opens: widget.openLessons,
+              onAnswer: (counts) => _answer(requests[i], accept: counts),
+            )
+          else
+            _RequestCard(
+              key: ValueKey(requests[i].id),
+              request: requests[i],
+              sending: _sending,
+              opens: widget.openLessons,
+              picked: _picked[requests[i].id],
+              onPick: (t) => setState(() => _picked[requests[i].id] = t),
+              onAnswer: (accept) => _answer(requests[i], accept: accept),
+            ),
         ],
       ],
     );
@@ -152,6 +166,9 @@ class _RequestCard extends StatelessWidget {
     CoachRequestKind.booking => 'Booking request',
     CoachRequestKind.series => 'Series request',
     CoachRequestKind.reschedule => 'Reschedule request',
+    CoachRequestKind.report => request.report!.kind.title,
+    CoachRequestKind.disagreement => 'Disagreement',
+    CoachRequestKind.lateClassCancel => 'Cancelled late',
   };
 
   /// "Priya Lim also asked for this time. If you accept James, we'll inform
@@ -173,17 +190,26 @@ class _RequestCard extends StatelessWidget {
     final place = lesson.locationName;
     final note = request.studentNote;
     final series = request.series;
-    final reschedule = lesson.reschedule;
+    final report = request.report;
+    final disagreement = request.disagreement;
+    // A student's report or disagreement is about the booked time, whatever
+    // else waits on it.
+    final reschedule = report == null && disagreement == null
+        ? lesson.reschedule
+        : null;
     // A series request has no lesson yet (its card carries the series id), so
     // only a booking or a reschedule request opens a lesson.
     return HcPressable(
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
       onTap: !opens || request.kind == CoachRequestKind.series
           ? null
           : () => context.push(Routes.lesson(lesson.id)),
       builder: (context, pressed) => Semantics(
         container: true,
         button: request.kind != CoachRequestKind.series,
-        label: '$_ariaKind from ${lesson.learnerName}',
+        label: report?.kind == StudentReportKind.lostHold
+            ? '$_ariaKind, ${lesson.learnerName}'
+            : '$_ariaKind from ${lesson.learnerName}',
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(
@@ -248,8 +274,27 @@ class _RequestCard extends StatelessWidget {
                 ),
               if (request.makeUpLine case final line?)
                 _Line(icon: Symbols.event_repeat_rounded, text: line),
+              for (final (i, line) in request.classLines.indexed)
+                if (i == 0)
+                  _Line(icon: Symbols.groups_rounded, text: line)
+                else
+                  Text(
+                    line,
+                    style: HiCoachText.caption.copyWith(color: c.grey),
+                  ),
               if (place != null)
                 _Line(icon: Symbols.location_on_rounded, text: place),
+              if (report != null) ...[
+                _Line(icon: report.kind.icon, text: report.line),
+                _Line(
+                  icon: Symbols.schedule_rounded,
+                  text: report.answerByLine,
+                ),
+              ],
+              if (disagreement != null) ...[
+                _Line(icon: disagreementIcon, text: disagreement.line),
+                _Words(text: disagreement.text),
+              ],
               if (lesson.money case final money?)
                 _Line(
                   icon: Symbols.account_balance_wallet_rounded,
@@ -310,30 +355,9 @@ class _RequestCard extends StatelessWidget {
                 ),
               ],
               if (note != null && note.isNotEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: HiCoachShape.space12,
-                    vertical: HiCoachShape.space8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.paper2,
-                    borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      Text(
-                        "${_firstName(lesson.learnerName)}'s note",
-                        style: HiCoachText.caption.copyWith(color: c.grey),
-                      ),
-                      Text(
-                        note,
-                        style: HiCoachText.label.copyWith(color: c.ink),
-                      ),
-                    ],
-                  ),
+                _Words(
+                  label: "${_firstName(lesson.learnerName)}'s note",
+                  text: note,
                 ),
               if (request.alsoRequestedBy.isNotEmpty)
                 Text(
@@ -341,37 +365,184 @@ class _RequestCard extends StatelessWidget {
                   style: HiCoachText.caption.copyWith(color: c.grey),
                 ),
               const SizedBox(height: HiCoachShape.space4),
-              Row(
-                spacing: HiCoachShape.space8,
-                children: [
-                  Expanded(
-                    flex: 10,
-                    child: _AnswerButton(
-                      label: 'Decline',
-                      accept: false,
-                      sending: sending,
-                      onPressed: () => onAnswer(false),
-                    ),
+              if (disagreement != null)
+                // The words are written on the lesson, with its details.
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => context.push(Routes.lesson(lesson.id)),
+                    child: const Text('Open the lesson'),
                   ),
+                )
+              else
+                Row(
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    Expanded(
+                      flex: 10,
+                      child: _AnswerButton(
+                        label: report?.kind.declineLabel ?? 'Decline',
+                        accept: false,
+                        sending: sending,
+                        onPressed: () => onAnswer(false),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 16,
+                      child: _AnswerButton(
+                        sending: sending,
+                        // A request offering several times waits for a pick.
+                        onPressed: request.times != null && picked == null
+                            ? null
+                            : () => onAnswer(true),
+                        label: report != null
+                            ? report.kind.agreeLabel
+                            : series == null
+                            ? 'Accept'
+                            : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
+                        accept: true,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A student who cancelled a group class late: which class, what they pay, and
+/// what the others pay with each answer. A tap opens the class.
+class _ClassCancelCard extends StatelessWidget {
+  const _ClassCancelCard({
+    super.key,
+    required this.gone,
+    required this.photoUrl,
+    required this.sending,
+    required this.opens,
+    required this.onAnswer,
+  });
+
+  final LateClassCancel gone;
+  final String? photoUrl;
+  final bool sending;
+  final bool opens;
+  final ValueChanged<bool> onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final cancel = gone.cancel;
+    final start = SgFormat.toSingapore(gone.startsAt);
+    final length = SgFormat.length(gone.endsAt.difference(gone.startsAt));
+    return HcPressable(
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
+      onTap: opens ? () => context.push(Routes.groupClass(gone.classId)) : null,
+      builder: (context, pressed) => Semantics(
+        container: true,
+        button: opens,
+        label: 'Cancelled late, ${cancel.learnerName}',
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: 14,
+          ),
+          decoration: BoxDecoration(
+            color: pressed ? c.emerald50 : c.paper,
+            border: Border.all(color: pressed ? c.emerald600 : c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space8,
+            children: [
+              Row(
+                children: [
+                  HcAvatar(name: cancel.learnerName, photoUrl: photoUrl),
+                  const SizedBox(width: HiCoachShape.space12),
                   Expanded(
-                    flex: 16,
-                    child: _AnswerButton(
-                      sending: sending,
-                      // A request offering several times waits for a pick.
-                      onPressed: request.times != null && picked == null
-                          ? null
-                          : () => onAnswer(true),
-                      label: series == null
-                          ? 'Accept'
-                          : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
-                      accept: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            cancel.learnerName,
+                            style: HiCoachText.bodyStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        const HcStatusChip(kind: StatusChipKind.cancelledLate),
+                      ],
                     ),
                   ),
                 ],
               ),
+              _Line(icon: Symbols.groups_rounded, text: gone.title),
+              _Line(
+                icon: Symbols.calendar_today_rounded,
+                text:
+                    '${SgFormat.day(start)}, ${SgFormat.time(start)} · '
+                    '$length',
+              ),
+              _Line(icon: Symbols.location_on_rounded, text: gone.locationName),
+              _Line(
+                icon: Symbols.account_balance_wallet_rounded,
+                text: cancel.line,
+              ),
+              // A tap on a button that is off must not reach the card, which
+              // opens the class.
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                excludeFromSemantics: true,
+                child: LateCancelQuestion(
+                  cancel: cancel,
+                  sending: sending,
+                  onAnswer: onAnswer,
+                ),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What the student wrote, in a quiet box.
+class _Words extends StatelessWidget {
+  const _Words({this.label, required this.text});
+
+  final String? label;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space12,
+        vertical: HiCoachShape.space8,
+      ),
+      decoration: BoxDecoration(
+        color: c.paper2,
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [
+          if (label != null)
+            Text(label!, style: HiCoachText.caption.copyWith(color: c.grey)),
+          Text(text, style: HiCoachText.label.copyWith(color: c.ink)),
+        ],
       ),
     );
   }

@@ -14,13 +14,15 @@ void main() {
     expect(s.photoUrl, 'https://hicoach.app/images/coaches/daniel-reyes.jpg');
     expect(s.date, DateTime.utc(2026, 12, 12));
     expect(s.lessons.map((l) => l.learnerName), ['Marcus Tan', 'Chloe']);
-    expect(s.earnedCents, 160188);
-    expect(s.bookedCents, 38140);
-    expect(s.walletCents, 148600);
+    expect(s.earnedCents, 159852);
+    expect(s.bookedCents, 38060);
+    expect(s.walletCents, 139956);
+    expect(s.pendingCents, 7612);
+    expect(s.canWithdraw, isTrue);
     expect(s.withdrawBy, DateTime.utc(2026, 12, 12, 15, 59));
     expect(s.paidOn, DateTime.utc(2026, 12, 13));
     expect(s.monthName, 'December');
-    expect(s.bestMonthCents, 468984);
+    expect(s.bestMonthCents, 468336);
     expect(s.requestsWaiting, 4);
     expect(s.calendarConnected, isTrue);
     expect(s.setup.complete, isTrue);
@@ -39,8 +41,20 @@ void main() {
   test('students is the card, or null when there is none to show', () {
     final s = HomeSummary.fromJson(example()).students!;
     expect(s.heading, 'Top by earnings in December');
-    expect(s.top.map((x) => x.name), ['Alex Tan', 'Priya Lim', 'Chloe']);
-    expect(s.top.map((x) => x.earnedCents), [30512, 30512, 22884]);
+    expect(s.top.map((x) => x.name), [
+      'Alex Tan',
+      'Priya Lim',
+      'Chloe',
+      'James Wong',
+      'Marcus Tan',
+    ]);
+    expect(s.top.map((x) => x.earnedCents), [
+      30448,
+      30448,
+      22836,
+      22836,
+      22836,
+    ]);
     expect(s.lines, isEmpty);
     final none = example()..['students'] = null;
     expect(HomeSummary.fromJson(none).students, isNull);
@@ -62,7 +76,7 @@ void main() {
     expect(() => HomeSummary.fromJson(a), throwsFormatException);
     final b = example();
     (b['students'] as Map)['top'] = [
-      {'name': 'Chloe', 'earned_cents': 76.28},
+      {'name': 'Chloe', 'earned_cents': 76.12},
     ];
     expect(() => HomeSummary.fromJson(b), throwsFormatException);
     final c = example();

@@ -1,8 +1,10 @@
 class Lesson < ApplicationRecord
   include CancellationWindow
   include WritesToCalendar
+  include AsksForClass
 
-  STATUSES = %w[waiting_for_coach waiting_for_student confirmed completed cancelled declined].freeze
+  # class_made: the booking asked for a group class, and the coach accepted it (AsksForClass).
+  STATUSES = %w[waiting_for_coach waiting_for_student confirmed completed cancelled declined class_made].freeze
   COURT_BOOKERS = %w[student coach].freeze
   # skipped_week: asked for in place of a week the weekly lesson skipped (SkippedWeeks::Ask).
   CREATED_VIA = %w[student_booking chat_card payment_link series skipped_week].freeze
@@ -22,13 +24,23 @@ class Lesson < ApplicationRecord
   has_many :booking_times, -> { order(:starts_at) }, dependent: :destroy, inverse_of: :lesson
   # The place picked from Google's suggestions; nil for a place that was only typed.
   belongs_to :place, optional: true
+  # The group class the booking became.
+  belongs_to :group_class, optional: true
   has_one :lesson_link, dependent: :destroy
   has_many :reschedule_requests, dependent: :destroy
+  # Changes HiCoach's staff made to it (Admin::ChangeLesson).
+  has_many :lesson_changes, dependent: :destroy
   has_one :cancellation, dependent: :destroy
+  # Before card_payments: it names the hold that was lost.
+  has_one :lost_hold, dependent: :destroy
   has_many :card_payments, dependent: :destroy
   has_one :unpaid_charge, dependent: :destroy
   has_one :penalty_point, dependent: :destroy
   has_one :weather_report, dependent: :destroy
+  has_one :student_weather_report, dependent: :destroy
+  has_one :no_show_report, dependent: :destroy
+  has_one :disagreement, dependent: :destroy
+  has_many :disagreement_files, dependent: :destroy
   has_one :credit_refund, dependent: :destroy
   # The credit the lesson takes, and the credit given back for it (Credits::Settle).
   has_many :credit_uses, dependent: :destroy
@@ -54,6 +66,13 @@ class Lesson < ApplicationRecord
   # A lesson that is booked, moved, finished, cancelled or declined takes, keeps or gives back its
   # credit (Credits::Settle).
   after_save :settle_credit, if: -> { saved_change_to_status? || saved_change_to_starts_at? || saved_change_to_ends_at? }
+  # Its history, for the admin panel (LessonEvent). Cancellations record their own step.
+  has_many :events, -> { in_order }, class_name: "LessonEvent", dependent: :delete_all
+  after_create do
+    LessonEvent.record!(self, "made", at: created_at, user: maker,
+                                      data: { status: status, created_via: created_via })
+  end
+  after_update :record_step
 
   scope :upcoming, -> { where(status: OPEN_STATUSES).where("starts_at > ?", Time.current) }
   scope :completed, -> { where(status: "completed") }
@@ -97,6 +116,9 @@ class Lesson < ApplicationRecord
 
   def several_times? = booking_times.size > 1
 
+  # HiCoach decided a disagreement about it for the student: what went back is what it decided.
+  def refunded_by_hicoach? = disagreement&.refunded? || false
+
   # The usual start of the skipped week this lesson makes up, or nil.
   def make_up? = make_up_series_id.present?
 
@@ -123,6 +145,38 @@ class Lesson < ApplicationRecord
   private
 
   def settle_credit = Credits::Settle.new(self, now: Time.current).call
+
+  # accepted, declined or back on, and moved, as they happen.
+  def record_step
+    if saved_change_to_status?
+      from, to = saved_change_to_status
+      kind = if to == "class_made" then "accepted"
+      elsif to == "confirmed" then from.start_with?("waiting") ? "accepted" : "back_on"
+      # Declined with a Cancellation is another booking taking the time: the Cancellation records it.
+      elsif to == "declined" && !Cancellation.exists?(lesson_id: id) then "declined"
+      end
+      LessonEvent.record!(self, kind, user: (answerer(from) if kind != "back_on"), data: { from: from }) if kind
+    end
+    return unless saved_change_to_starts_at? && status != "cancelled"
+
+    LessonEvent.record!(self, "moved", data: { from: starts_at_before_last_save.iso8601, to: starts_at.iso8601 })
+  end
+
+  # Who made a lesson made in its status: the payer asked for a booking; the coach sent a link.
+  def maker
+    case status
+    when "waiting_for_coach" then payer
+    when "waiting_for_student" then coach_profile.user
+    end
+  end
+
+  # Who answers a lesson waiting in this status: the coach for a booking, the payer for a link.
+  def answerer(waiting_status)
+    case waiting_status
+    when "waiting_for_coach" then coach_profile.user
+    when "waiting_for_student" then payer
+    end
+  end
 
   def ends_after_start
     return if starts_at.blank? || ends_at.blank?

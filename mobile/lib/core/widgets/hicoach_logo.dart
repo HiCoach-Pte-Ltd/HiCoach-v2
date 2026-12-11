@@ -74,27 +74,31 @@ class HiCoachLockup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        HiCoachMark(
-          size: wordmarkSize * 1.2,
-          color: reversed ? Colors.white : c.emerald500,
-        ),
-        SizedBox(width: wordmarkSize * 0.4),
-        ExcludeSemantics(
-          child: Text(
-            'HiCoach',
-            style: TextStyle(
-              fontFamily: HiCoachText.display,
-              fontWeight: FontWeight.w700,
-              fontSize: wordmarkSize,
-              letterSpacing: -0.03 * wordmarkSize,
-              color: reversed ? c.paper : c.ink,
+    // Never wider than the screen, at any text size.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          HiCoachMark(
+            size: wordmarkSize * 1.2,
+            color: reversed ? Colors.white : c.emerald500,
+          ),
+          SizedBox(width: wordmarkSize * 0.4),
+          ExcludeSemantics(
+            child: Text(
+              'HiCoach',
+              style: TextStyle(
+                fontFamily: HiCoachText.display,
+                fontWeight: FontWeight.w700,
+                fontSize: wordmarkSize,
+                letterSpacing: -0.03 * wordmarkSize,
+                color: reversed ? c.paper : c.ink,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

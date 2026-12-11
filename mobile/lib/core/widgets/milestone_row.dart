@@ -104,13 +104,16 @@ class HcList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final radius = BorderRadius.circular(HiCoachShape.radiusLg);
     return Container(
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: c.paper,
+      decoration: BoxDecoration(color: c.paper, borderRadius: radius),
+      // The edge is drawn over the rows, so a row with its own fill (a
+      // holiday, busy time) never hides it (audit 002, finding 2).
+      foregroundDecoration: BoxDecoration(
         border: Border.all(color: c.line),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        borderRadius: radius,
       ),
       child: Column(
         children: [

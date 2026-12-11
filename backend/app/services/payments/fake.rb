@@ -1,14 +1,15 @@
 module Payments
   # Stands in for Airwallex in tests: customers, card set-ups and consents kept in memory.
   class Fake
-    attr_reader :disabled, :released, :captured, :recipients, :deleted_recipients, :payouts
+    attr_reader :disabled, :released, :captured, :recipients, :deleted_recipients, :payouts, :refunds
     # down: nothing answers. decline_with: an Airwallex error code every hold is declined with.
     # needs_action: the bank wants every hold approved by the student.
     # refuse_recipient: no bank account is accepted. keep_recipients: none can be removed just now.
     # balance: what HiCoach's Airwallex account has, in cents. refuse_payout: no transfer is made.
-    # lose_answer: a transfer is made but its answer never arrives.
+    # lose_answer: a transfer or a refund is made but its answer never arrives.
+    # refuse_refund: no money can go back to a card.
     attr_accessor :down, :decline_with, :needs_action, :refuse_recipient, :keep_recipients, :balance, :refuse_payout,
-                  :lose_answer
+                  :lose_answer, :refuse_refund
 
     def initialize
       @count = 0
@@ -21,6 +22,7 @@ module Payments
       @recipients = {}
       @deleted_recipients = []
       @payouts = {}
+      @refunds = {}
       @balance = 10_000_000
       @down = false
     end
@@ -109,7 +111,7 @@ module Payments
       @intents[intent_id] = @intents.fetch(intent_id).with(status: "REQUIRES_CAPTURE", issuer_country: issuer_country)
     end
 
-    def confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
+    def confirm_hold(intent_id, customer_id:, consent_id:)
       check!
       intent = @intents.fetch(intent_id)
       raise Unavailable, "not this customer's payment" unless intent.customer_id == customer_id
@@ -140,6 +142,40 @@ module Payments
       @intents[intent_id] = @intents.fetch(intent_id).with(status: "CANCELLED")
       @released << intent_id
       nil
+    end
+
+    # refunds: what was asked for each, by its id, with Airwallex's word for where it stands.
+    def create_refund(intent_id, amount_cents:, request_id:)
+      check!
+      raise RefundRefused, "refused" if refuse_refund
+      raise RefundRefused, "duplicate_request" if @refunds.values.any? { _1[:request_id] == request_id }
+
+      taken = @captured.select { _1.first == intent_id }.sum(&:last)
+      back = @refunds.values.select { _1[:intent_id] == intent_id && _1[:state] != "FAILED" }.sum { _1[:amount_cents] }
+      raise RefundRefused, "amount_above_limit" if back + amount_cents > taken
+
+      id = "rfd_test_#{@count += 1}"
+      @refunds[id] = { intent_id: intent_id, amount_cents: amount_cents, request_id: request_id, state: "RECEIVED", failure_reason: nil }
+      raise Unavailable, "the answer was lost" if lose_answer
+
+      refund(id)
+    end
+
+    def refund(id)
+      check!
+      made = @refunds.fetch(id) { raise Unavailable, "no such refund" }
+      Refund.of(id: id, state: made[:state], failure_reason: made[:failure_reason])
+    end
+
+    def find_refund(intent_id, request_id)
+      check!
+      id, = @refunds.find { |_, made| made[:intent_id] == intent_id && made[:request_id] == request_id }
+      id && refund(id)
+    end
+
+    # What happens at Airwallex without HiCoach asking: the card's side accepts a refund, or it fails.
+    def refund_becomes(id, state, failure_reason: nil)
+      @refunds.fetch(id).merge!(state: state, failure_reason: failure_reason)
     end
 
     # recipients: what was sent for each saved bank account, by its id.

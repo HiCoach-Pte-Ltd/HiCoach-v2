@@ -37,6 +37,27 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(href="/account/children">Your children)
   end
 
+  test "the home leads to the lesson history, and a past lesson leads back to it" do
+    get "/home/history"
+    assert_includes response.body, "Sign in to see your past lessons."
+
+    travel_to(t("2026-12-12 12:30")) do
+      sign_in_as_lisa
+      get "/home"
+      assert_includes response.body, %(href="/home/history">Lesson history)
+      get "/home/history"
+      assert_response :ok
+      assert_includes response.body, "December 2026"
+      assert_includes response.body, "Sat 12 Dec, 11:00 am"
+      assert_includes response.body, %(href="/home/lessons/#{lessons(:chloe_today).id}")
+      assert_not_includes response.body, "Sat 19 Dec"
+      get "/home/lessons/#{lessons(:chloe_today).id}"
+      assert_includes response.body, %(href="/home/history">Lesson history)
+      get "/home/lessons/#{lessons(:chloe_dec_19).id}"
+      assert_includes response.body, %(<p class="web-back"><a href="/home">Your lessons)
+    end
+  end
+
   test "a lesson's page shows the booking details and the notes" do
     at_sample_time do
       sign_in_as_lisa

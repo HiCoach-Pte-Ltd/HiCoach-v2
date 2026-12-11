@@ -24,7 +24,7 @@ class _CancelInstead {
 }
 
 /// "When did weather stop play?": the times the API offers, what the chosen
-/// one would do in the API's own lines, then "Report weather at 9:20 am" and
+/// one would do in the API's own lines, then "Weather stop at 9:20 am" and
 /// "Go back". Before the lesson starts it offers "Cancel for weather", which
 /// opens the cancel sheet with Weather chosen. Answers the lesson as it now
 /// stands once reported (already shown on the lesson screen, with Schedule and
@@ -171,7 +171,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
                     if (data != null)
                       ..._loaded(context, data, chosen)
                     else if (options.hasError)
-                      _Failed(
+                      WeatherTimesFailed(
                         error: options.error,
                         onRetry: () =>
                             ref.invalidate(weatherOptionsProvider(_id)),
@@ -211,7 +211,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
                     onPressed: chosen == null || _sending
                         ? null
                         : () => _report(chosen!),
-                    child: Text(chosen?.button ?? 'Report weather'),
+                    child: Text(chosen?.button ?? 'Weather stop'),
                   ),
                 TextButton(
                   onPressed: _sending
@@ -254,15 +254,20 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
             ),
         ],
       ),
-      if (chosen != null) _WhatHappens(lines: chosen.lines),
+      if (chosen != null) WhatHappens(lines: chosen.lines),
     ];
   }
 }
 
 String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
-class _Failed extends StatelessWidget {
-  const _Failed({required this.error, required this.onRetry});
+/// The times didn't load: why, and "Try again".
+class WeatherTimesFailed extends StatelessWidget {
+  const WeatherTimesFailed({
+    super.key,
+    required this.error,
+    required this.onRetry,
+  });
 
   final Object? error;
   final VoidCallback onRetry;
@@ -286,8 +291,8 @@ class _Failed extends StatelessWidget {
 }
 
 /// The "What happens" box: the API's lines for the time chosen.
-class _WhatHappens extends StatelessWidget {
-  const _WhatHappens({required this.lines});
+class WhatHappens extends StatelessWidget {
+  const WhatHappens({super.key, required this.lines});
 
   final List<String> lines;
 

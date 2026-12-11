@@ -5,11 +5,7 @@
 
 <section class="web-card web-chat">
   <div class="web-coach web-chat-head">
-    <% if (photo = @coach.photo_link) %>
-      <img class="web-avatar" src="<%= photo %>" alt="" referrerpolicy="no-referrer">
-    <% else %>
-      <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= name.first %></span>
-    <% end %>
+    <%= render "web/shared/avatar", photo: @coach.photo_link, name: name %>
     <div class="web-chat-who">
       <h1 class="web-coach-name"><%= name %></h1>
       <% if (line = Chat::ResponseTime.new(@coach).line) %>

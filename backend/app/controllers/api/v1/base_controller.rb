@@ -16,6 +16,8 @@ module Api
         # session cookie first (this app also serves the web app, and API controllers have no CSRF
         # protection), so decode the token directly: signature, expiry and allowlist are all checked.
         @current_user = user_from_bearer_token
+        @current_user&.seen!
+        @current_user
       end
 
       def user_from_bearer_token
@@ -43,7 +45,7 @@ module Api
       end
 
       def user_json(user)
-        { id: user.id, name: user.name, roles: user.roles, whatsapp_number: user.whatsapp_number }
+        { id: user.id, name: user.name, roles: user.roles, sides: ::Identity::Sides.of(user), whatsapp_number: user.whatsapp_number }
       end
     end
   end

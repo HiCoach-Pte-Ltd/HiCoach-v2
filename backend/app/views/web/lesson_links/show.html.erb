@@ -3,11 +3,7 @@
 
 <section class="web-card">
   <div class="web-coach">
-    <% if @page.coach_photo_url.present? %>
-      <img class="web-avatar" src="<%= @page.coach_photo_url %>" alt="" referrerpolicy="no-referrer">
-    <% else %>
-      <span class="web-avatar web-avatar-initial" aria-hidden="true"><%= @page.coach_name.first %></span>
-    <% end %>
+    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name %>
     <span class="web-coach-name"><%= @page.coach_name %></span>
   </div>
 
@@ -22,7 +18,7 @@
     <p class="web-intro"><%= @page.confirmed_line %></p>
   <% end %>
 
-  <% if %i[waiting other_account confirmed].include?(state) %>
+  <% if %i[waiting yours other_account confirmed].include?(state) %>
     <dl class="web-rows">
       <% @page.rows.each do |label, value| %>
         <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
@@ -43,10 +39,14 @@
   <% end %>
 
   <% if state == :waiting %>
-    <% if current_user && !@page.owes? && (@page.place_search? || @page.picked_place) %>
+    <% if current_user && !@page.stopped? && !@page.owes? && (@page.place_search? || @page.picked_place) %>
       <%= render "web/lesson_links/place" %>
     <% end %>
-    <% if current_user && @page.owes? %>
+    <% if current_user && @page.stopped? %>
+      <div class="web-form">
+        <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
+      </div>
+    <% elsif current_user && @page.owes? %>
       <div class="web-form">
         <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you book another.</p>
         <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>

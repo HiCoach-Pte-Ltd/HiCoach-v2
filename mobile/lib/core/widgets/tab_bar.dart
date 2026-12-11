@@ -19,6 +19,7 @@ class HcTabBar extends StatelessWidget {
   });
 
   static const scheduleIndex = 1;
+  static const studentsIndex = 2;
   static const messagesIndex = 3;
   static const walletIndex = 4;
 
@@ -44,6 +45,68 @@ class HcTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     // On a computer the side menu takes the tabs' place.
     if (HcLayout.wideOf(context)) return const SizedBox.shrink();
+    return _Bar(
+      children: [
+        for (var i = 0; i < tabs.length; i++)
+          _Tab(
+            label: tabs[i].$1,
+            icon: tabs[i].$2,
+            selected: i == currentIndex,
+            badge: switch (i) {
+              scheduleIndex => requestsWaiting,
+              messagesIndex => unreadMessages,
+              _ => 0,
+            },
+            badgeNoun: i == scheduleIndex ? 'requests waiting' : 'unread',
+            onTap: () => onSelected(i),
+          ),
+      ],
+    );
+  }
+}
+
+/// The student side's main navigation: Home, Lessons, Messages and Account,
+/// always in that order (design/student, Home).
+class HcStudentTabBar extends StatelessWidget {
+  const HcStudentTabBar({
+    super.key,
+    required this.currentIndex,
+    required this.onSelected,
+  });
+
+  static const _tabs = [
+    ('Home', Symbols.home_rounded),
+    ('Lessons', Symbols.calendar_today_rounded),
+    ('Messages', Symbols.chat_bubble_rounded),
+    ('Account', Symbols.person_rounded),
+  ];
+
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) => _Bar(
+    children: [
+      for (final (i, (label, icon)) in _tabs.indexed)
+        _Tab(
+          label: label,
+          icon: icon,
+          selected: i == currentIndex,
+          badge: 0,
+          badgeNoun: '',
+          onTap: () => onSelected(i),
+        ),
+    ],
+  );
+}
+
+class _Bar extends StatelessWidget {
+  const _Bar({required this.children});
+
+  final List<_Tab> children;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -60,25 +123,7 @@ class HcTabBar extends StatelessWidget {
             HiCoachShape.space12,
           ),
           child: Row(
-            children: [
-              for (var i = 0; i < tabs.length; i++)
-                Expanded(
-                  child: _Tab(
-                    label: tabs[i].$1,
-                    icon: tabs[i].$2,
-                    selected: i == currentIndex,
-                    badge: switch (i) {
-                      scheduleIndex => requestsWaiting,
-                      messagesIndex => unreadMessages,
-                      _ => 0,
-                    },
-                    badgeNoun: i == scheduleIndex
-                        ? 'requests waiting'
-                        : 'unread',
-                    onTap: () => onSelected(i),
-                  ),
-                ),
-            ],
+            children: [for (final tab in children) Expanded(child: tab)],
           ),
         ),
       ),

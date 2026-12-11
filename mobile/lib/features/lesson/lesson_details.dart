@@ -418,6 +418,7 @@ class CancellationInfo {
   const CancellationInfo({
     required this.reason,
     required this.note,
+    this.detailLabel,
     required this.cancelledAt,
     required this.cancelledBy,
     required this.insideWindow,
@@ -432,8 +433,12 @@ class CancellationInfo {
   /// `student`, `coach`, `weather`, ...
   final String reason;
 
-  /// The reason the coach typed when cancelling with Other, else null.
+  /// What the coach typed when cancelling, else null.
   final String? note;
+
+  /// Why, as the coach picked it when cancelling ("Sick", "Feeling
+  /// unwell"), else null.
+  final String? detailLabel;
   final DateTime cancelledAt;
 
   /// `student`, `coach`, or null when nobody did.
@@ -446,11 +451,16 @@ class CancellationInfo {
   final String? waivedLine;
   final WaiverInfo? waiver;
 
+  /// The student reported that the coach didn't show up, and the coach agreed
+  /// or didn't answer.
+  bool get noShow => reason == 'coach_no_show';
+
   factory CancellationInfo.fromJson(Map<String, dynamic> json) {
     final waiver = jsonOptMap(json, 'waiver');
     return CancellationInfo(
       reason: jsonString(json, 'reason'),
       note: jsonOptString(json, 'note'),
+      detailLabel: jsonOptString(json, 'detail_label'),
       cancelledAt: jsonInstant(json, 'cancelled_at'),
       cancelledBy: jsonOptString(json, 'cancelled_by'),
       insideWindow: jsonBool(json, 'inside_window'),
@@ -501,6 +511,50 @@ class WeatherInfo {
   }
 }
 
+/// What the coach is asked about a lesson besides a request, and where the
+/// answer is sent (`POST /api/v1/coach/lessons/:id/[path]/agree` or
+/// `/decline`).
+enum StudentReportKind {
+  weather('weather_report'),
+
+  /// The coach didn't show up.
+  noShow('no_show_report'),
+
+  /// The student's card hold was lost close to the lesson: agreeing teaches
+  /// it, declining calls it off.
+  lostHold('lost_hold');
+
+  const StudentReportKind(this.path);
+  final String path;
+}
+
+/// A student's report waiting for the coach's answer. Both sentences are
+/// written by the API.
+class StudentReportInfo {
+  const StudentReportInfo({
+    required this.kind,
+    required this.line,
+    required this.answerByLine,
+  });
+
+  final StudentReportKind kind;
+
+  /// What was reported, and what agreeing does.
+  final String line;
+
+  /// "Answer by 1:00 pm. If you don't, it is accepted."
+  final String answerByLine;
+
+  factory StudentReportInfo.fromJson(
+    StudentReportKind kind,
+    Map<String, dynamic> json,
+  ) => StudentReportInfo(
+    kind: kind,
+    line: jsonString(json, 'line'),
+    answerByLine: jsonString(json, 'answer_by_line'),
+  );
+}
+
 /// The credit the coach can give back, or gave back, for a lesson they taught.
 /// [waiver] is null once the 2 weeks are over.
 class RefundInfo {
@@ -541,6 +595,125 @@ class LessonEdit {
       LessonEdit(allLater: jsonStrings(j, 'scopes').contains('all_later'));
 }
 
+/// A disagreement about the lesson, every sentence ready-made by the backend
+/// (docs/requirements.md, "Weather reports, coach no-show and contests").
+class DisagreementInfo {
+  const DisagreementInfo({
+    required this.title,
+    required this.line,
+    required this.messages,
+    this.addFiles,
+  });
+
+  final String title;
+
+  /// Where it stands: "Lisa disagrees about this lesson. Send your side, then
+  /// HiCoach decides."
+  final String line;
+
+  /// Who wrote what ("Lisa wrote", "HiCoach wrote"), oldest first.
+  final List<DisagreementMessage> messages;
+
+  /// Adding photos and PDFs to what the coach has sent; null when none can be.
+  final AddFilesForm? addFiles;
+
+  factory DisagreementInfo.fromJson(Map<String, dynamic> json) =>
+      DisagreementInfo(
+        title: jsonString(json, 'title'),
+        line: jsonString(json, 'line'),
+        messages: jsonList(json, 'messages', DisagreementMessage.fromJson),
+        addFiles: AddFilesForm.maybe(json, 'add_files'),
+      );
+}
+
+/// What one side wrote ("Lisa wrote"), with the photos and PDFs they sent.
+class DisagreementMessage {
+  const DisagreementMessage({
+    required this.label,
+    required this.text,
+    required this.files,
+  });
+
+  final String label;
+  final String text;
+
+  /// Each with what it is called: "Photo 1", or a PDF's own name.
+  final List<({String id, String label})> files;
+
+  factory DisagreementMessage.fromJson(Map<String, dynamic> json) =>
+      DisagreementMessage(
+        label: jsonString(json, 'label'),
+        text: jsonString(json, 'text'),
+        // Not sent by a backend from before 11 Dec 2026.
+        files: json.containsKey('files')
+            ? jsonList(
+                json,
+                'files',
+                (f) => (id: jsonString(f, 'id'), label: jsonString(f, 'label')),
+              )
+            : const [],
+      );
+}
+
+/// Adding photos and PDFs that show what happened: what the form says, and how
+/// many more the coach can add.
+class AddFilesForm {
+  const AddFilesForm({
+    required this.label,
+    required this.line,
+    required this.left,
+    required this.maxBytes,
+  });
+
+  final String label;
+  final String line;
+  final int left;
+  final int maxBytes;
+
+  /// Null when the coach can't add any, or the backend doesn't know of it yet.
+  static AddFilesForm? maybe(Map<String, dynamic> json, String key) {
+    final form = json.containsKey(key) ? jsonOptMap(json, key) : null;
+    if (form == null) return null;
+    return AddFilesForm(
+      label: jsonString(form, 'label'),
+      line: jsonString(form, 'line'),
+      left: jsonInt(form, 'left'),
+      maxBytes: jsonInt(form, 'max_bytes'),
+    );
+  }
+}
+
+/// What the form to disagree, or to answer the student, says.
+class DisagreeForm {
+  const DisagreeForm({
+    required this.label,
+    required this.title,
+    required this.lines,
+    required this.field,
+    required this.maxLength,
+    this.files,
+  });
+
+  /// The button that opens it: "Disagree", or "Send your side".
+  final String label;
+  final String title;
+  final List<String> lines;
+  final String field;
+  final int maxLength;
+
+  /// The photos and PDFs that can go with the words.
+  final AddFilesForm? files;
+
+  factory DisagreeForm.fromJson(Map<String, dynamic> json) => DisagreeForm(
+    label: jsonString(json, 'label'),
+    title: jsonString(json, 'title'),
+    lines: jsonStrings(json, 'lines'),
+    field: jsonString(json, 'field'),
+    maxLength: jsonInt(json, 'max_length'),
+    files: AddFilesForm.maybe(json, 'files'),
+  );
+}
+
 class LessonDetails {
   const LessonDetails({
     required this.card,
@@ -556,12 +729,16 @@ class LessonDetails {
     required this.reschedule,
     required this.cancellation,
     required this.weather,
+    this.studentReport,
+    this.disagreement,
+    this.disagree,
     this.refund,
     required this.cancel,
     required this.link,
     required this.edit,
     required this.actions,
     this.learner,
+    this.calendarFileUrl,
   });
 
   final LessonCard card;
@@ -587,6 +764,18 @@ class LessonDetails {
   final CancellationInfo? cancellation;
   final WeatherInfo? weather;
 
+  /// A student's report the coach hasn't answered (only one waits at a time);
+  /// null otherwise.
+  final StudentReportInfo? studentReport;
+
+  /// What each side wrote when one disagrees about the lesson; null when
+  /// nobody does.
+  final DisagreementInfo? disagreement;
+
+  /// The form to disagree in, or to answer the student in; null while the
+  /// coach can't send anything.
+  final DisagreeForm? disagree;
+
   /// A lesson that was taught: what the coach can give back, or gave back.
   final RefundInfo? refund;
 
@@ -605,6 +794,11 @@ class LessonDetails {
   /// Who the lesson is for; null from a backend that sends none.
   final ({String id, String name})? learner;
 
+  /// "Add to calendar": the lesson's calendar file, for a coach whose
+  /// lessons don't go into Google Calendar by themselves. Null otherwise, and
+  /// from a backend that sends none.
+  final String? calendarFileUrl;
+
   String? get paymentLine => payment?.line;
 
   factory LessonDetails.fromJson(Map<String, dynamic> json) {
@@ -619,6 +813,23 @@ class LessonDetails {
     final cancellation = jsonOptMap(json, 'cancellation');
     final weather = jsonOptMap(json, 'weather');
     // Newer than the rest: a backend from before it sends none.
+    final studentWeather = json.containsKey('student_weather')
+        ? jsonOptMap(json, 'student_weather')
+        : null;
+    final noShow = json.containsKey('no_show')
+        ? jsonOptMap(json, 'no_show')
+        : null;
+    // Newer than the rest: a backend from before it sends none.
+    final lostHold = json.containsKey('lost_hold')
+        ? jsonOptMap(json, 'lost_hold')
+        : null;
+    final disagreement = json.containsKey('disagreement')
+        ? jsonOptMap(json, 'disagreement')
+        : null;
+    final disagree = json.containsKey('disagree')
+        ? jsonOptMap(json, 'disagree')
+        : null;
+    // Newer than the rest: a backend from before it sends none.
     final refund = json.containsKey('refund')
         ? jsonOptMap(json, 'refund')
         : null;
@@ -631,6 +842,10 @@ class LessonDetails {
         ? jsonOptMap(json, 'learner')
         : null;
     return LessonDetails(
+      // Newer than the rest: a backend from before it sends none.
+      calendarFileUrl: json.containsKey('calendar_file_url')
+          ? jsonOptString(json, 'calendar_file_url')
+          : null,
       learner: learner == null
           ? null
           : (id: jsonString(learner, 'id'), name: jsonString(learner, 'name')),
@@ -653,6 +868,20 @@ class LessonDetails {
           ? null
           : CancellationInfo.fromJson(cancellation),
       weather: weather == null ? null : WeatherInfo.fromJson(weather),
+      studentReport: noShow != null
+          ? StudentReportInfo.fromJson(StudentReportKind.noShow, noShow)
+          : lostHold != null
+          ? StudentReportInfo.fromJson(StudentReportKind.lostHold, lostHold)
+          : studentWeather != null
+          ? StudentReportInfo.fromJson(
+              StudentReportKind.weather,
+              studentWeather,
+            )
+          : null,
+      disagreement: disagreement == null
+          ? null
+          : DisagreementInfo.fromJson(disagreement),
+      disagree: disagree == null ? null : DisagreeForm.fromJson(disagree),
       refund: refund == null ? null : RefundInfo.fromJson(refund),
       cancel: cancel == null ? null : CancelInfo.fromJson(cancel),
       link: link == null ? null : LessonLinkInfo.fromJson(link),

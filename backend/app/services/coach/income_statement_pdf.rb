@@ -1,0 +1,102 @@
+module Coach
+  # The income statement as a one-page A4 PDF, written by hand: one table of text needs no library.
+  # It uses Helvetica, which every PDF reader has, so nothing is embedded; a name in letters it
+  # doesn't have (Chinese, Tamil) is left out rather than shown wrong.
+  class IncomeStatementPdf
+    LEFT = 56
+    RIGHT = 539
+    TOP = 780
+    ROW = 22
+    # The right edges of the three amounts.
+    COLUMNS = [ 330, 435, RIGHT ].freeze
+    HEADINGS = [ "Students paid", "HiCoach's fee", "You received" ].freeze
+    GREY = "0.365 0.42 0.396".freeze
+    INK = "0.043 0.075 0.067".freeze
+    GREEN = "0.008 0.388 0.263".freeze
+    LINE = "0.8 0.85 0.825".freeze
+    # Helvetica's letter widths, in thousandths of the size, for what is lined up on the right:
+    # [regular, bold].
+    WIDTHS = { " " => [ 278, 278 ], "," => [ 278, 278 ], "." => [ 278, 278 ], "-" => [ 333, 333 ], "'" => [ 191, 238 ], "C" => [ 722, 722 ],
+               "H" => [ 722, 722 ], "S" => [ 667, 667 ], "Y" => [ 667, 667 ], "a" => [ 556, 556 ], "c" => [ 500, 556 ], "d" => [ 556, 611 ],
+               "e" => [ 556, 556 ], "f" => [ 278, 333 ], "h" => [ 556, 611 ], "i" => [ 222, 278 ], "n" => [ 556, 611 ], "o" => [ 556, 611 ],
+               "p" => [ 556, 611 ], "r" => [ 333, 389 ], "s" => [ 500, 556 ], "t" => [ 278, 333 ], "u" => [ 556, 611 ], "v" => [ 500, 556 ] }.freeze
+    DIGIT = 556
+
+    def initialize(statement)
+      @statement = statement
+      @marks = []
+    end
+
+    def render
+      draw
+      file([ "<< /Type /Catalog /Pages 2 0 R >>",
+             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>",
+             stream(@marks.join("\n")), font("Helvetica"), font("Helvetica-Bold"), "<< /Title (Income statement #{@statement.year}) /Producer (HiCoach) >>" ])
+    end
+
+    private
+
+    def draw
+      text(LEFT, TOP, "Income statement #{@statement.year}", size: 20, bold: true)
+      text_right(RIGHT, TOP, "HiCoach", size: 13, bold: true, color: GREEN)
+      dates = [ @statement.from, @statement.to ].map { _1.strftime("%-d %B %Y") }.join(" to ")
+      text(LEFT, TOP - 24, [ name, dates ].compact.join(". ") + ". All amounts in Singapore dollars.", color: GREY)
+
+      y = TOP - 64
+      row(y, "Month", HEADINGS, bold: true)
+      @statement.months.each do |month|
+        line(y - 7, 0.5, LINE)
+        y -= ROW
+        row(y, month.label, [ month.paid, month.fee, month.received ].map { amount(_1) })
+      end
+      line(y - 7, 1.5)
+      y -= ROW
+      row(y, "Total", [ @statement.paid, @statement.fee, @statement.received ].map { amount(_1) }, bold: true)
+      text(LEFT, y - 32, IncomeStatement::NOTE, color: GREY)
+    end
+
+    def row(y, label, values, bold: false)
+      text(LEFT, y, label, bold: bold)
+      values.zip(COLUMNS).each { |value, right| text_right(right, y, value, bold: bold) }
+    end
+
+    def line(y, width, color = INK) = @marks << "#{color} RG #{width} w #{LEFT} #{y} m #{RIGHT} #{y} l S"
+
+    def text_right(right, y, words, size: 11, bold: false, color: INK)
+      width = words.each_char.sum { |c| c.match?(/\d/) ? DIGIT : WIDTHS.fetch(c)[bold ? 1 : 0] } * size / 1000.0
+      text((right - width).round(2), y, words, size: size, bold: bold, color: color)
+    end
+
+    def text(x, y, words, size: 11, bold: false, color: INK)
+      escaped = words.encode("Windows-1252").b.gsub(/[\\()]/n) { "\\#{_1}" }
+      @marks << "BT #{color} rg /F#{bold ? 2 : 1} #{size} Tf #{x} #{y} Td (".b + escaped + ") Tj ET".b
+    end
+
+    def name
+      @statement.coach_name.encode("Windows-1252") && @statement.coach_name
+    rescue EncodingError
+      nil
+    end
+
+    def amount(cents)
+      dollars, rest = cents.abs.divmod(100)
+      "#{'-' if cents.negative?}#{dollars.to_fs(:delimited)}.#{format('%02d', rest)}"
+    end
+
+    def font(name) = "<< /Type /Font /Subtype /Type1 /BaseFont /#{name} /Encoding /WinAnsiEncoding >>"
+    def stream(body) = "<< /Length #{body.bytesize} >>\nstream\n".b + body + "\nendstream".b
+
+    # The numbered objects, then where each one starts.
+    def file(objects)
+      out = "%PDF-1.4\n".b
+      starts = objects.each_with_index.map do |object, i|
+        out.bytesize.tap { out << "#{i + 1} 0 obj\n".b << object.b << "\nendobj\n".b }
+      end
+      table = out.bytesize
+      out << "xref\n0 #{objects.size + 1}\n0000000000 65535 f \n".b
+      starts.each { out << format("%010d 00000 n \n", _1).b }
+      out << "trailer\n<< /Size #{objects.size + 1} /Root 1 0 R /Info #{objects.size} 0 R >>\nstartxref\n#{table}\n%%EOF\n".b
+    end
+  end
+end

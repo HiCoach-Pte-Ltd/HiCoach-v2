@@ -6,12 +6,17 @@ class Notification < ApplicationRecord
     reschedule_proposed reschedule_accepted reschedule_declined lesson_cancelled_by_coach coach_holiday
     cancellation_waived reschedule_withdrawn weather_reported weather_waived reschedule_lapsed
     coach_holiday_removed coach_holiday_changed link_confirmed link_taken class_joined class_taken
-    class_left class_cancelled class_too_few
-    price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings lesson_hold_failed lesson_unpaid lesson_needs_approval
+    class_left class_cancelled class_too_few class_place_lost class_needs_approval class_unpaid
+    class_late_charge class_place_taken class_weather_stopped class_place_given class_place_missed class_wait_ended class_month_unpaid class_month_lost
+    price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings price_rise_kept lesson_hold_failed lesson_unpaid lesson_needs_approval
+    lesson_hold_lost
     lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
     lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
     package_bought parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
-    student_holiday_removed student_holiday_changed calendar_event_restored
+    student_holiday_removed student_holiday_changed calendar_event_restored credit_extended lesson_changed_by_hicoach
+    student_weather_reported weather_report_accepted weather_report_declined
+    no_show_reported no_show_withdrawn no_show_accepted no_show_declined rain_before_lesson
+    lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added lesson_disagreement_decided
   ].freeze
   CHANNELS = %w[in_app push email].freeze
 

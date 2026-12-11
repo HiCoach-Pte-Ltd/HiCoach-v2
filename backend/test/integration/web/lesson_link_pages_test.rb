@@ -28,6 +28,17 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_equal "strict-origin", response.headers["Referrer-Policy"]
   end
 
+  test "the coach's photo comes with their initial to show if it can't load; with no photo the initial shows" do
+    at_sample_time { get path }
+    assert_select "img.web-avatar[src=?][onerror]", coach.photo_url
+    assert_select "span.web-avatar-initial[hidden]", text: "D"
+
+    coach.update!(photo_url: nil)
+    at_sample_time { get path }
+    assert_select "img.web-avatar", count: 0
+    assert_select "span.web-avatar-initial:not([hidden])", text: "D"
+  end
+
   test "the code reads the same in lower case and without the hyphen" do
     at_sample_time { get "/l/#{@link.code.downcase}" }
     assert_response :ok
@@ -54,6 +65,22 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Your lesson is booked"
     assert_equal "confirmed", @link.lesson.reload.status
     assert_includes users(:lisa).reload.roles, "parent"
+  end
+
+  test "the coach sees what their student sees, and can't confirm their own link" do
+    at_sample_time do
+      post "/auth/password", params: { email: users(:daniel).email, password: "correct-horse", return_to: path }
+      get path
+      assert_includes response.body, "Your lesson link"
+      assert_includes response.body, "This is what your student sees."
+      assert_includes response.body, "S$80"
+      assert_not_includes response.body, "Confirm lesson"
+
+      post "#{path}/confirm"
+      assert_redirected_to path
+    end
+    assert_equal "waiting_for_student", @link.lesson.reload.status
+    assert_nil @link.reload.claimed_by
   end
 
   test "with payments on, Lisa needs a card before she can confirm" do
@@ -362,5 +389,19 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
 
     get "/nobody-here"
     assert_response :not_found
+  end
+
+  test "a login HiCoach stopped from booking can't confirm a lesson link" do
+    BookingStop.create!(user: users(:lisa), stopped_by: users(:lisa), reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
+    at_sample_time do
+      sign_in_lisa
+      get path
+      assert_includes response.body, "Your account can&#39;t book right now. Message HiCoach on WhatsApp."
+
+      post "#{path}/confirm"
+      assert_redirected_to path
+    end
+    assert_equal Copy.refusal("account_stopped"), flash[:confirm_error]
+    assert_equal "waiting_for_student", @link.lesson.reload.status
   end
 end

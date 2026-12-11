@@ -1,0 +1,120 @@
+module Student
+  # "Lesson history", hicoach.app/home/history (spec, "Lesson history", Joshua, 11 Dec 2026): the
+  # lessons and group classes that went ahead, and the booked ones that were cancelled, newest first,
+  # 20 to a page under the month they were in. It covers what the home covers: what the login pays for,
+  # and everything of a child it is a parent of (Family). Every sentence is written here; the view
+  # shows it as given.
+  #
+  # A lesson is here once it has ended. One cancelled with a charge is here at once, so whoever paid can
+  # see why. A request or a lesson link nobody accepted was never a lesson, so it is left out.
+  class History
+    PATH = "/home/history".freeze
+    PER_PAGE = 20
+    LAST_PAGE = 1000
+
+    # path: the lesson's own page; nil for a class, whose link shows the class still to come.
+    # state: "Cancelled", or nil for one that went ahead. payment: PaymentLine, or nil.
+    Item = Data.define(:when_line, :title, :place, :state, :payment, :path)
+    Month = Data.define(:name, :items)
+
+    # Whether a lesson's own page leads back here: it has ended, or it was cancelled with a charge.
+    def self.lists?(lesson, now:) = past_lessons(Lesson.where(id: lesson.id), now).exists?
+
+    def self.past_lessons(lessons, now)
+      lessons.left_joins(:cancellation)
+             .where("lessons.ends_at <= :now OR cancellations.reason = 'weather' OR (cancellations.inside_window AND cancellations.reason IN (:late))",
+                    now: now, late: Admin::Students::BY_STUDENT)
+             .where("lessons.status IN ('completed', 'confirmed') OR (lessons.status = 'cancelled' AND cancellations.reason NOT IN (:never))",
+                    never: Admin::Students::NEVER_BOOKED)
+             .where.not(id: never_accepted)
+    end
+
+    # Cancelled while it still waited for an answer: a lesson link the coach took back, or a request
+    # inside a holiday. A lesson from before 9 Dec 2026 has no events and counts as booked.
+    def self.never_accepted
+      waited = LessonEvent.where(kind: "made").where("lesson_events.data ->> 'status' LIKE 'waiting%'").where.not(lesson_id: nil)
+      accepted = LessonEvent.where(kind: "accepted").where.not(lesson_id: nil)
+      Lesson.where(status: "cancelled", id: waited.select(:lesson_id)).where.not(id: accepted.select(:lesson_id)).select(:id)
+    end
+    private_class_method :never_accepted
+
+    def initialize(user, now:, page: 1)
+      @user = user
+      @now = now
+      @page = page.to_i.clamp(1, LAST_PAGE)
+    end
+
+    # [start, Lesson or GroupClassPlace] for this page, newest first.
+    def records = rows.first(PER_PAGE)
+
+    # The number of the page before these in time, or nil.
+    def older_page = (@page + 1 if rows.size > PER_PAGE)
+
+    def months
+      @months ||= records.group_by { |starts_at, _| starts_at.in_time_zone.strftime("%B %Y") }
+                      .map { |name, found| Month.new(name: name, items: found.map { |_, record| item(record) }) }
+    end
+
+    def none_line
+      @page == 1 ? "Nothing here yet. A lesson is listed here once it has ended." : "There are no older lessons."
+    end
+
+    def older_path = ("#{PATH}?page=#{older_page}" if older_page)
+
+    def newer_path
+      return if @page == 1
+
+      @page == 2 ? PATH : "#{PATH}?page=#{@page - 1}"
+    end
+
+    private
+
+    # [start, record] for this page, and one more to know whether there is an older page.
+    def rows
+      @rows ||= begin
+        found = newest(lessons, "lessons.starts_at", Lesson) + newest(places, "group_classes.starts_at", GroupClassPlace)
+        page = found.sort_by { |starts_at, _, id| [ -starts_at.to_f, id ] }.drop((@page - 1) * PER_PAGE).first(PER_PAGE + 1)
+        records = records_of(page)
+        page.map { |starts_at, _, id| [ starts_at, records.fetch(id) ] }
+      end
+    end
+
+    # The start, kind and id of as many as this page could need.
+    def newest(records, starts_at, kind)
+      id = "#{kind.table_name}.id"
+      records.order(Arel.sql("#{starts_at} DESC, #{id}")).limit(@page * PER_PAGE + 1).pluck(Arel.sql(starts_at), Arel.sql(id))
+             .map { |start, key| [ start, kind, key ] }
+    end
+
+    def records_of(page)
+      ids = page.group_by(&:second).transform_values { |rows| rows.map(&:last) }
+      people = { coach_profile: :user }
+      lessons = Lesson.where(id: ids[Lesson]).includes(:sport, :learner, people, *PaymentLine::LESSON_RECORDS)
+      places = GroupClassPlace.where(id: ids[GroupClassPlace])
+                              .includes(:learner, { group_class: [ :sport, people ] }, *PaymentLine::PLACE_RECORDS)
+      (lessons.to_a + places.to_a).index_by(&:id)
+    end
+
+    def lessons = self.class.past_lessons(Family.lessons(@user), @now)
+
+    # A place asked for and never had has no cancelled_at.
+    def places
+      Family.places(@user).joins(:group_class).where(group_classes: { status: %w[open cancelled], ends_at: ..@now })
+            .where("group_class_places.status = 'confirmed' OR (group_class_places.status = 'cancelled' AND group_class_places.cancelled_at IS NOT NULL)")
+    end
+
+    def item(record)
+      lesson = record.is_a?(Lesson)
+      event = lesson ? record : record.group_class
+      name = lesson ? Coach::LessonDetailLines.title(record) : event.shown_title
+      Item.new(when_line: Copy.day_time(event.starts_at),
+               title: "#{name} with #{Copy.first_name(event.coach_profile.user.name)}#{for_line(record.learner)}",
+               place: event.location_name,
+               state: ("Cancelled" if record.status == "cancelled" || event.status == "cancelled"),
+               payment: PaymentLine.new(record, @user).call,
+               path: ("/home/lessons/#{record.id}" if lesson))
+    end
+
+    def for_line(learner) = learner.user_id == @user.id ? "" : ", for #{learner.name}"
+  end
+end

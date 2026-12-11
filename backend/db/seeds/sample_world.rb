@@ -13,7 +13,7 @@ module SampleWorld
   DESIGN_SATURDAY = Date.new(2026, 12, 12)
   COACH_EMAIL = "daniel@example.sg"
 
-  # name, email, roles. Only the coach can sign in (and only when a password is given).
+  # name, email, roles. Only the coach and a parent, Lisa, can sign in (SIGN_IN), and only when a password is given.
   PEOPLE = {
     daniel: [ "Daniel Reyes", COACH_EMAIL, %w[coach] ],
     priya: [ "Priya Lim", "priya@example.sg", %w[student] ],
@@ -27,6 +27,7 @@ module SampleWorld
     sarah_chen: [ "Sarah Chen", "sarah.chen@example.sg", %w[student] ]
   }.freeze
   EMAILS = PEOPLE.values.map { _1[1] }.freeze
+  SIGN_IN = %i[daniel lisa].freeze
 
   # Daniel's weekly hours: weekday (1 = Monday ... 7 = Sunday) => [from hour, to hour] spans.
   WEEKLY_HOURS = {
@@ -100,6 +101,15 @@ module SampleWorld
     end
   end
 
+  # Lets Lisa sign in with the coach's password where the sample week was loaded before she could (11 Dec
+  # 2026). Returns whether it changed anything.
+  def self.let_lisa_sign_in!(password)
+    lisa = User.find_by(email: PEOPLE.dig(:lisa, 1))
+    return false unless allowed_here? && password.present? && lisa && lisa.encrypted_password.blank?
+
+    lisa.update!(password: password)
+  end
+
   # Never on the live server. The test server (staging) runs in production mode with HICOACH_STAGING=1 and
   # holds only made-up people, so the sample week may go there.
   def self.allowed_here?
@@ -107,50 +117,42 @@ module SampleWorld
   end
 
   # Removes the sample coach's world and the sample people, so loading twice never doubles anything.
+  # Whatever points at them goes too, in any table (purge!): a lesson link, a card payment or a group
+  # class made while trying the test site does not stop a reload.
   def self.clear!
     users = User.where(email: EMAILS)
     coach = CoachProfile.where(user: users.where(email: COACH_EMAIL))
     series = RecurringSeries.where(coach_profile: coach).or(RecurringSeries.where(payer: users))
     lessons = Lesson.where(coach_profile: coach).or(Lesson.where(payer: users)).or(Lesson.where(recurring_series: series))
-    learner_ids = (Learner.where(user: users).ids + lessons.pluck(:learner_id) + series.pluck(:learner_id)).uniq
-
-    student_holidays = StudentHoliday.where(learner_id: learner_ids).or(StudentHoliday.where(coach_profile: coach)).or(StudentHoliday.where(set_by: users))
-    coach_holidays = CoachHoliday.where(coach_profile: coach)
-    # Chats with the sample coach or the sample people, and anything they wrote.
-    conversations = Conversation.where(coach_profile: coach).or(Conversation.where(person: users))
-    ChatReport.where(conversation: conversations).or(ChatReport.where(reporter: users)).delete_all
-    Message.where(conversation: conversations).or(Message.where(sender: users)).delete_all
-    conversations.delete_all
-    # What the coach journeys record about sample lessons, series, holidays and people.
-    PenaltyPoint.where(coach_profile: coach).or(PenaltyPoint.where(lesson: lessons)).delete_all
-    coach.update_all(requests_snoozed_until: nil)
-    WeatherReport.where(lesson: lessons).or(WeatherReport.where(reported_by: users)).or(WeatherReport.where(waived_by: users)).delete_all
-    CreditRefund.where(lesson: lessons).or(CreditRefund.where(waived_by: users)).delete_all
-    Notification.where(user: users).or(Notification.where(lesson: lessons)).or(Notification.where(recurring_series: series))
-                .or(Notification.where(coach_holiday: coach_holidays)).delete_all
-    SeriesWeek.where(recurring_series: series).or(SeriesWeek.where(lesson: lessons)).or(SeriesWeek.where(coach_holiday: coach_holidays)).delete_all
-    requests = RescheduleRequest.where(lesson: lessons).or(RescheduleRequest.where(requested_by: users)).or(RescheduleRequest.where(answered_by: users))
-    SeriesPeriod.where(recurring_series: series).or(SeriesPeriod.where(reschedule_request: requests)).delete_all
-    RescheduleRequestWeek.where(reschedule_request: requests).delete_all
-    # Cancellations and reschedule requests on sample lessons, made by sample people, or pointing at sample holidays.
-    Cancellation.where(lesson: lessons).or(Cancellation.where(cancelled_by: users)).or(Cancellation.where(waived_by: users))
-                .or(Cancellation.where(student_holiday: student_holidays)).or(Cancellation.where(coach_holiday: coach_holidays)).delete_all
-    requests.delete_all
-    student_holidays.delete_all
-    credit = CreditBatch.where(coach_profile: coach).or(CreditBatch.where(payer: users)).or(CreditBatch.where(lesson: lessons))
-    CreditUse.where(credit_batch: credit).or(CreditUse.where(lesson: lessons)).delete_all
-    credit.delete_all
-    purchases = PackagePurchase.where(coach_profile: coach).or(PackagePurchase.where(payer: users))
-    CoachEarning.where(coach_profile: coach).or(CoachEarning.where(lesson: lessons)).or(CoachEarning.where(package_purchase: purchases)).delete_all
-    purchases.delete_all
-    PackageLink.where(coach_profile: coach).or(PackageLink.where(payer: users)).or(PackageLink.where(claimed_by: users))
-               .or(PackageLink.where(learner_id: learner_ids)).delete_all
-    Withdrawal.where(coach_profile: coach).delete_all
-    lessons.delete_all
-    series.delete_all
-    Learner.where(id: learner_ids).destroy_all
-    users.destroy_all
+    learner_ids = Learner.where(user: users).ids + lessons.pluck(:learner_id) + series.pluck(:learner_id)
+    pointing_at = links_into
+    purge!("learners", learner_ids, pointing_at)
+    purge!("users", users.ids, pointing_at)
   end
+
+  # Deletes these rows, and before them every row that points at them, and what points at those, read
+  # from the database's own foreign keys. A table added later is covered without a line here: the list
+  # this replaces fell behind the tables added after it, and a reload on the test site then failed
+  # (11 Dec 2026, on a lesson that still had its link).
+  def self.purge!(table, ids, pointing_at)
+    ids = ids.compact.uniq
+    return if ids.empty?
+
+    pointing_at.fetch(table, []).each do |from_table, column|
+      purge!(from_table, rows_of(from_table).where(column => ids).ids, pointing_at)
+    end
+    rows_of(table).where(id: ids).delete_all
+  end
+
+  # Which columns point at each table: { "lessons" => [ [ "lesson_links", "lesson_id" ], ... ] }. A link
+  # the database empties by itself when the row goes (on_delete: :nullify) is left to the database.
+  def self.links_into
+    connection = ActiveRecord::Base.connection
+    connection.tables.flat_map { connection.foreign_keys(_1) }.reject { _1.on_delete == :nullify }
+              .group_by(&:to_table).transform_values { |keys| keys.map { [ _1.from_table, _1.column ] } }
+  end
+
+  def self.rows_of(table) = Class.new(ActiveRecord::Base) { self.table_name = table }
 
   # Writes one copy of the world with every date moved forward by `weeks` whole weeks.
   class Loader
@@ -165,6 +167,7 @@ module SampleWorld
       create_series
       create_lessons
       create_requests_and_cancellations
+      create_students
       create_credit
       create_money
       create_chats
@@ -179,7 +182,7 @@ module SampleWorld
     def create_people
       @users = PEOPLE.to_h do |key, (name, email, roles)|
         user = User.new(name: name, email: email, roles: roles)
-        user.password = @coach_password if key == :daniel && @coach_password.present?
+        user.password = @coach_password if SIGN_IN.include?(key) && @coach_password.present?
         user.save!
         [ key, user ]
       end
@@ -310,6 +313,17 @@ module SampleWorld
     # The credit behind the lessons paid with credit: each payer bought exactly the hours their
     # booked lessons take. Nothing is left, so the weeks a series adds later go on the card, and a
     # lesson cancelled free puts its hour back.
+    # Everyone with a booked lesson or an accepted series is one of the coach's students, as accepting
+    # their booking makes them (issue #251); a request waiting for an answer is not yet.
+    def create_students
+      booked = Lesson.where(coach_profile: @coach, status: %w[confirmed completed]).pluck(:payer_id, :learner_id, :starts_at)
+      booked += RecurringSeries.where(coach_profile: @coach, status: "active").pluck(:payer_id, :learner_id, :created_at)
+      booked.group_by { _1.first(2) }.each do |(payer_id, learner_id), rows|
+        CoachStudent.create!(coach_profile: @coach, payer_id: payer_id, learner_id: learner_id,
+                             joined_on: rows.map(&:last).min.in_time_zone.to_date)
+      end
+    end
+
     def create_credit
       bought = at(CREDIT_BOUGHT_AT)
       Lesson.where(coach_profile: @coach).where("reserved_credit_minutes > 0").group_by(&:payer).each do |payer, lessons|
@@ -342,7 +356,7 @@ module SampleWorld
 
     # Money in Daniel's wallet, after HiCoach's fee: every lesson charged before Sat 12 Dec 8:45 am
     # (each lesson's end time) and James Wong's late cancellation (when he cancelled), plus the
-    # 28 Nov package. 652056 earned, 503456 withdrawn = 148600.
+    # 28 Nov package. 651024 earned, 503456 withdrawn = 147568.
     def create_money
       CoachEarning.create!(coach_profile: @coach, amount_cents: 160_000, source: "package_upfront", earned_at: at("2026-11-28 10:00"))
       @charged.each do |lesson|

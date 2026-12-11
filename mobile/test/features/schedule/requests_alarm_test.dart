@@ -54,7 +54,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      inAlarm(find.text('Accept or decline, or snooze for 30 minutes.')),
+      inAlarm(find.text('Answer now, or snooze for 30 minutes.')),
       findsOneWidget,
     );
     expect(inAlarm(find.text('James Wu')), findsOneWidget);

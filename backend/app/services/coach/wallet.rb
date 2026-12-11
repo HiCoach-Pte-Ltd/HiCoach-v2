@@ -3,12 +3,17 @@ module Coach
   # Money): what the coach has earned after HiCoach's fee and not yet withdrawn, in two amounts.
   #
   # - Pending: money from a lesson (a lesson charge, a charged cancellation, a package credit used)
-  #   until 48 hours after that lesson's end time, the contest window.
+  #   until 48 hours after that lesson's end time, the contest window; and, while the student or the
+  #   coach disagrees about the lesson, until HiCoach decides (Disagreement; Joshua, 11 Dec 2026).
+  #   A student's payment for a group class is pending for 48 hours from the class's end, and so is
+  #   that class's share of a month paid monthly.
   # - Available: everything else, less what has been withdrawn. Upfront package money has no lesson
   #   and is available at once. A withdrawal takes all of it.
   # - A chargeback (spec, "Chargebacks") is an earning below zero that counts at once, and so does
   #   the amount coming back. Available can then be below zero: nothing can be withdrawn, and the
   #   next earnings make it up.
+  # - Money HiCoach gave back to the student after a disagreement is an earning below zero too, and
+  #   counts from the same time as the lesson's own pay.
   #
   # A withdrawal asked for by Saturday 11:59 pm Singapore time is paid that Sunday.
   #
@@ -28,13 +33,20 @@ module Coach
       Payments.on? && !coach.bank_accounts.current.exists?
     end
 
+    # When the lesson or the group class an earning is for ended; null for upfront package money.
+    ENDED_AT = "COALESCE(lessons.ends_at, group_classes.ends_at)".freeze
+    # An earning whose lesson is disagreed about and not decided.
+    DISAGREED = "EXISTS (SELECT 1 FROM disagreements d WHERE d.lesson_id = lessons.id AND d.decided_at IS NULL)".freeze
+
     def self.available_earnings(coach, now)
-      coach.coach_earnings.left_joins(:lesson)
-           .where("lessons.id IS NULL OR lessons.ends_at <= ? OR coach_earnings.card_dispute_id IS NOT NULL", now - CONTEST_HOURS.hours)
+      coach.coach_earnings.left_joins(:lesson, group_class_place: :group_class)
+           .where("#{ENDED_AT} IS NULL OR coach_earnings.card_dispute_id IS NOT NULL OR (#{ENDED_AT} <= ? AND NOT #{DISAGREED})",
+                  now - CONTEST_HOURS.hours)
     end
 
     def self.pending_earnings(coach, now)
-      coach.coach_earnings.joins(:lesson).where(card_dispute_id: nil).where("lessons.ends_at > ?", now - CONTEST_HOURS.hours)
+      coach.coach_earnings.left_joins(:lesson, group_class_place: :group_class).where(card_dispute_id: nil)
+           .where("#{ENDED_AT} > ? OR #{DISAGREED}", now - CONTEST_HOURS.hours)
     end
 
     # Below zero after a chargeback the wallet couldn't cover; then nothing can be withdrawn.
@@ -55,11 +67,13 @@ module Coach
 
     def call
       available = self.class.available_cents(@coach, @now)
-      pending = self.class.pending_earnings(@coach, @now).includes(:lesson).to_a
+      pending = self.class.pending_earnings(@coach, @now).includes(lesson: :disagreement, group_class_place: :group_class).to_a
+      disagreed, dated = pending.partition { disagreed?(_1) }
       {
         available_cents: available,
         pending_cents: pending.sum(&:amount_cents),
-        pending: pending_lines(pending),
+        pending: pending_lines(dated),
+        disagreed_line: disagreed_line(disagreed),
         withdraw: withdraw(available),
         on_the_way: on_the_way,
         owed_line: owed_line(available),
@@ -72,15 +86,31 @@ module Coach
 
     private
 
+    # Pending until HiCoach decides, so with no day to name.
+    def disagreed?(earning)
+      disagreement = earning.lesson&.disagreement
+      earning.card_dispute_id.nil? && !disagreement.nil? && !disagreement.decided?
+    end
+
+    # "S$76.12 waits until HiCoach decides about a lesson."; nil when nothing does.
+    def disagreed_line(earnings)
+      return if earnings.empty?
+
+      lessons = earnings.map(&:lesson_id).uniq.size
+      "#{Copy.money(earnings.sum(&:amount_cents))} waits until HiCoach decides about #{lessons == 1 ? 'a lesson' : "#{lessons} lessons"}."
+    end
+
     def available_on(earning)
-      (earning.lesson.ends_at + CONTEST_HOURS.hours).in_time_zone.to_date
+      (earning.occasion.ends_at + CONTEST_HOURS.hours).in_time_zone.to_date
     end
 
     # One line for each day pending money becomes available: "S$160 available from Mon 14 Dec".
     def pending_lines(pending)
       pending.group_by { available_on(_1) }.sort.map do |date, earnings|
         cents = earnings.sum(&:amount_cents)
-        { amount_cents: cents, available_on: date.iso8601, line: "#{Copy.money(cents)} available from #{Copy.day(date)}" }
+        # Below zero when a lesson's payment went back whole: the coach bears the fee.
+        line = cents.negative? ? "#{Copy.money(-cents)} comes off on #{Copy.day(date)}" : "#{Copy.money(cents)} available from #{Copy.day(date)}"
+        { amount_cents: cents, available_on: date.iso8601, line: line }
       end
     end
 
@@ -103,11 +133,11 @@ module Coach
       { needed: false, line: "Paid to your #{account.line}." }
     end
 
-    # What a chargeback left the coach owing, when the wallet is below zero; else nil.
+    # What a chargeback or a refund left the coach owing, when the wallet is below zero; else nil.
     def owed_line(available)
       return nil unless available.negative?
 
-      "You owe #{Copy.money(-available)} for a disputed payment. It comes off your next earnings, and you can withdraw again once it's cleared."
+      "You owe #{Copy.money(-available)} for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared."
     end
 
     # Withdrawals asked for and not paid yet, as one amount; nil when there are none.
@@ -143,19 +173,36 @@ module Coach
       end
     end
 
-    # ", less S$80 for a disputed payment" for a withdrawal a chargeback was recovered from.
+    # ", less S$80 for a payment that went back" for a withdrawal a chargeback or a refund came off.
     def reduced(withdrawal)
-      ", less #{Copy.money(withdrawal.reduced_cents)} for a disputed payment" if withdrawal.reduced_cents.positive?
+      ", less #{Copy.money(withdrawal.reduced_cents)} for a payment that went back" if withdrawal.reduced_cents.positive?
     end
 
-    # The latest earnings, newest first; available_on is set while one is still pending.
+    # The latest earnings, newest first; available_on is set while one is still pending, and
+    # waiting_line instead while one waits for HiCoach's decision.
     def earnings
       limit = @now - CONTEST_HOURS.hours
-      @coach.coach_earnings.includes(lesson: :learner, package_purchase: :payer).order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
-        pending = earning.lesson && earning.card_dispute_id.nil? && earning.lesson.ends_at > limit
+      @coach.coach_earnings.includes(lesson: %i[learner disagreement], package_purchase: :payer,
+                                     group_class_place: [ :learner, { group_class: :sport } ])
+            .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
+        waits = disagreed?(earning)
+        pending = !waits && earning.occasion && earning.card_dispute_id.nil? && earning.occasion.ends_at > limit
         { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
-          earned_at: earning.earned_at.in_time_zone.iso8601, available_on: (available_on(earning).iso8601 if pending) }
+          earned_at: earning.earned_at.in_time_zone.iso8601, dated_on: dated_on(earning).iso8601,
+          available_on: (available_on(earning).iso8601 if pending),
+          waiting_line: ("waits for HiCoach's decision" if waits) }
       end
+    end
+
+    # Money taken when a lesson or class ends: its row shows that lesson's day (Singapore), not the
+    # charge's, which can be after midnight (issue #254).
+    AT_LESSON_END = %w[lesson_charge class_charge package_credit_used].freeze
+
+    # The day a row shows. Everything else (a cancellation charge, a chargeback, a refund, package
+    # money) shows the day it happened, so the dates follow the list's order.
+    def dated_on(earning)
+      at = AT_LESSON_END.include?(earning.source) && earning.occasion ? earning.occasion.starts_at : earning.earned_at
+      at.in_time_zone.to_date
     end
 
     # "Package paid upfront, Lisa Tan" when the purchase is known.
@@ -165,13 +212,15 @@ module Coach
     end
 
     def title(earning)
-      name = earning.lesson&.learner&.name
+      name = earning.learner&.name
       case earning.source
       when "lesson_charge" then name ? "Lesson with #{name}" : "Lesson"
       when "cancellation_charge" then name ? "Cancelled lesson, #{name}" : "Cancelled lesson"
+      when "class_charge", "class_month" then "#{earning.occasion&.shown_title || 'Group class'}#{", #{name}" if name}"
       when "package_credit_used" then name ? "Lesson with #{name}, from a package" : "Lesson from a package"
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
+      when "refund" then name ? "Given back, #{name}" : "Given back"
       when "package_credit_expired" then buyer(earning, "Package credit that expired unused")
       else buyer(earning, "Package paid upfront")
       end

@@ -52,8 +52,8 @@ class ReminderMailerTest < ActionMailer::TestCase
   test "a payment that couldn't be held: the lesson is cancelled, and a parent reads the child's name" do
     mail = email_for("lesson_hold_failed", series_ended: false)
     assert_equal "Your lesson on Sat 12 Dec is cancelled", mail.subject
-    assert_includes words(mail), "We couldn't hold the payment for your lesson with Daniel on Sat 12 Dec, 9:00 am, so the lesson is " \
-                                 "cancelled. Nothing was charged. Check your card, then book again."
+    assert_includes words(mail), "We couldn't hold the payment, so your lesson with Daniel on Sat 12 Dec, 9:00 am " \
+                                 "is cancelled. Nothing was charged. Check your card, then book again."
     assert_not_includes words(mail), "weekly lessons"
 
     lisa = nil
@@ -62,6 +62,21 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_equal [ [ users(:lisa).email ], "Chloe's lesson on Sat 12 Dec is cancelled" ], [ mail.to, mail.subject ]
     assert_includes words(mail), "It was the third time, so the weekly lessons have stopped too."
     assert lisa.reload.emailed_at
+  end
+
+  test "a card that failed: the email says so, and to book again with a new card" do
+    mail = email_for("lesson_hold_failed", series_ended: false, card_failed: true)
+    assert_includes words(mail), "Your card failed, so your lesson with Daniel on Sat 12 Dec, 9:00 am is cancelled. " \
+                                 "Nothing was charged. You can book it again with a new card."
+    assert_includes words(mail), "Add a new card: https://hicoach.app/account/card"
+  end
+
+  test "a hold lost close to the lesson: fix it, or the coach can call the lesson off" do
+    mail = email_for("lesson_hold_lost", amount_cents: 8000)
+    assert_equal "Fix the payment for your lesson on Sat 12 Dec", mail.subject
+    assert_includes words(mail), "We can't hold S$80 on your card any more for your lesson with Daniel on Sat 12 Dec, 9:00 am."
+    assert_includes words(mail), "Until it's held, Daniel can call the lesson off."
+    assert_includes words(mail), "Fix the payment: https://hicoach.app/account/pay/"
   end
 
   test "only the person paying is emailed: not the coach, and nothing for other notices" do
@@ -73,6 +88,22 @@ class ReminderMailerTest < ActionMailer::TestCase
     end
   end
 
+  test "the test server never emails its sample people, whose addresses are made up" do
+    ENV["HICOACH_STAGING"] = "1"
+    assert_no_enqueued_emails { record("lesson_unpaid", amount_cents: 8000) }
+    marcus.update!(email: "marcus@hicoach.app")
+    assert_enqueued_emails(1) { record("lesson_unpaid", amount_cents: 8000) }
+  ensure
+    ENV.delete("HICOACH_STAGING")
+  end
+
+  test "an email is tried again when the mail server can't be reached" do
+    assert_equal SendEmailJob, ReminderMailer.delivery_job
+    job = SendEmailJob.new("ReminderMailer", "urgent", "deliver_now", args: [])
+    job.define_singleton_method(:perform) { |*, **| raise Net::OpenTimeout }
+    assert_enqueued_with(job: SendEmailJob) { job.perform_now }
+  end
+
   test "someone who stopped reminder emails gets none, and the notice is still recorded" do
     marcus.update!(reminder_emails_stopped_at: Time.current)
     assert_no_enqueued_emails do
@@ -80,5 +111,64 @@ class ReminderMailerTest < ActionMailer::TestCase
       assert notice.persisted?
       assert_nil notice.emailed_at
     end
+  end
+
+  # Chloe's place in a class of Daniel's on Wed 16 Dec, paid by Lisa.
+  def class_place
+    group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), capacity: 4, min_students: 2,
+                                     starts_at: Time.zone.parse("2026-12-16T08:00:00+08:00"), ends_at: Time.zone.parse("2026-12-16T09:00:00+08:00"),
+                                     location_name: "Kallang Tennis Centre", title: "Beginners' clinic", cancellation_window_hours: 24,
+                                     rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+    group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+  end
+
+  def class_email(kind, **data)
+    place = class_place
+    assert_emails(1) do
+      perform_enqueued_jobs do
+        [ users(:lisa), users(:daniel) ].each { Notify.record(user: _1, kind: kind, data: GroupClasses.place_data(place).merge(data)) }
+      end
+    end
+    [ ActionMailer::Base.deliveries.last, place ]
+  end
+
+  test "a place in a class: approving its payment, losing it, and one that isn't paid for, to the payer only" do
+    mail, place = class_email("class_needs_approval", approve_by: "2026-12-15T08:00:00+08:00", amount_cents: 6000)
+    assert_equal [ users(:lisa).email ], mail.to
+    assert_includes words(mail), "Your bank wants to approve the payment for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am. " \
+                                 "Approve it by Tue 15 Dec, 8:00 am, or the place is given up."
+    assert_includes words(mail), "https://hicoach.app/account/pay/class/#{place.id}"
+
+    place.group_class.destroy!
+    mail, = class_email("class_place_lost", weekly_ended: false)
+    assert_equal "Chloe's place in the class on Wed 16 Dec is given up", mail.subject
+    assert_includes words(mail), "Nothing was charged."
+    assert_not_includes words(mail), "third time"
+
+    GroupClass.where(title: "Beginners' clinic").destroy_all
+    mail, = class_email("class_unpaid", amount_cents: 5000)
+    assert_includes words(mail), "S$50 for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am isn't paid for yet."
+  end
+
+  test "a month of a weekly class that isn't paid, and the place that went with it, to the payer only" do
+    first = class_place.group_class
+    series = GroupClassSeries.create!(coach_profile: first.coach_profile, sport: first.sport, weekday: 3, start_minute: 480, duration_minutes: 60,
+                                      starts_on: Date.new(2026, 12, 16), location_name: first.location_name, capacity: 4, min_students: 1,
+                                      rates: first.rates, title: first.title, cancellation_window_hours: 24, weather_step_minutes: 30,
+                                      monthly_price_cents: 18_000)
+    first.update!(group_class_series: series)
+    month = ClassMonth.create!(group_class_series: series, learner: learners(:chloe), payer: users(:lisa), month: Date.new(2027, 1, 1),
+                               joining: false, value_cents: 18_000, amount_cents: 18_000, status: "unpaid")
+    data = { group_class_id: first.id, class_month_id: month.id, amount_cents: 18_000, pay_by: "2027-01-05T08:00:00+08:00" }
+    written = [ [ "class_month_unpaid", data.merge(reason: "issuer_declined") ], [ "class_month_lost", data ] ].map do |kind, about|
+      assert_emails(1) do
+        perform_enqueued_jobs { [ users(:lisa), users(:daniel) ].each { Notify.record(user: _1, kind: kind, data: about) } }
+      end
+      words(ActionMailer::Base.deliveries.last)
+    end
+    assert_includes written.first, "Your card was declined, so S$180 for January isn't paid. It's for Chloe's place in Beginners' clinic with Daniel, every Wednesday."
+    assert_includes written.first, "Pay it by Tue 5 Jan, 8:00 am, or the place is given up."
+    assert_includes written.first, "https://hicoach.app/account/pay/month/#{month.id}"
+    assert_includes written.last, "January wasn't paid for in time, so Chloe's place in Beginners' clinic with Daniel is given up."
   end
 end

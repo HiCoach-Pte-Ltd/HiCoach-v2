@@ -110,7 +110,12 @@ class HcSideMenu extends StatelessWidget {
                   key: const ValueKey('side-menu-invite'),
                   onPressed: onInvite,
                   icon: const Icon(Symbols.person_add_rounded, size: 18),
-                  label: const Text('Invite'),
+                  // One line, the height of New lesson: with large text it
+                  // shrinks to fit rather than wrap.
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Invite students'),
+                  ),
                   style: OutlinedButton.styleFrom(
                     shape: const StadiumBorder(),
                     // The app's secondary button is light, made for Paper
@@ -200,6 +205,8 @@ class _Item extends StatelessWidget {
       onTap: onTap,
       child: HcPressable(
         onTap: onTap,
+        radius: radius,
+        onDark: true,
         builder: (context, pressed) => Container(
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: HiCoachShape.space12),

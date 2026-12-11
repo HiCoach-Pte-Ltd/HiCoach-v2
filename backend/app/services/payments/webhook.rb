@@ -7,7 +7,7 @@ module Payments
   # Airwallex itself, so a message that arrives twice, late or out of order does no harm:
   #
   # - payment_intent.*: the hold it is about is brought in line (Payments::Sync), or the package
-  #   purchase it pays for (Packages::Buy.settle).
+  #   purchase or the month of a weekly class it pays for (Packages::Buy.settle, GroupClasses::PayMonth.settle).
   # - payment_consent.disabled: the saved card can no longer be charged, so it stops being the
   #   login's card and they are asked for a card again when they next book.
   # - payment_dispute.*: a student disputed a charge with their bank; it is recorded and the
@@ -74,7 +74,10 @@ module Payments
       return Sync.new(payment, now: @now).call if payment
 
       purchase = PackagePurchase.find_by(intent_id: intent_id)
-      Packages::Buy.settle(purchase, now: @now) if purchase
+      return Packages::Buy.settle(purchase, now: @now) if purchase
+
+      month = ClassMonth.find_by(intent_id: intent_id)
+      GroupClasses::PayMonth.settle(month, now: @now) if month
     end
 
     # A transfer's message carries the transfer itself as its data. One HiCoach didn't make is left

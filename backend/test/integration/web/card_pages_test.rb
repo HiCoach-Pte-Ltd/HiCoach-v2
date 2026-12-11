@@ -91,7 +91,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       end
       assert_equal t("2026-12-12 08:45"), owed.reload.paid_at
       assert_equal [ 8000 ], fake.captured.map(&:last)
-      assert_equal 7628, coach_profiles(:daniel).coach_earnings.find_by!(lesson: owed.lesson).amount_cents
+      assert_equal 7612, coach_profiles(:daniel).coach_earnings.find_by!(lesson: owed.lesson).amount_cents
     end
   end
 

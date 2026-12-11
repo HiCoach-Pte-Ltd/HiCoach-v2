@@ -128,9 +128,9 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
 
       purchase = purchases.sole
       earning = CoachEarning.where(package_purchase: purchase).sole
-      assert_equal [ "package_upfront", 92_153, nil, t("2026-12-12 08:45") ],
+      assert_equal [ "package_upfront", 91_512, nil, t("2026-12-12 08:45") ],
                    [ earning.source, earning.amount_cents, earning.lesson_id, earning.earned_at ]
-      assert_equal [ "upfront", 92_153 ], [ purchase.payout, purchase.paid_out_cents ]
+      assert_equal [ "upfront", 91_512 ], [ purchase.payout, purchase.paid_out_cents ]
       assert purchase.settled?
     end
   end
@@ -341,5 +341,19 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_empty fake.captured
       assert_empty purchases
     end
+  end
+
+  test "a login HiCoach stopped from booking can't buy a package" do
+    BookingStop.create!(user: lisa, stopped_by: lisa, reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
+    at_sample_time do
+      sign_in
+      get path
+      assert_includes response.body, "Your account can&#39;t book right now. Message HiCoach on WhatsApp."
+      assert_not_includes response.body, "Get this package"
+
+      post "#{path}/buy"
+    end
+    assert_equal Copy.refusal("account_stopped"), flash[:buy_error]
+    assert_empty purchases
   end
 end

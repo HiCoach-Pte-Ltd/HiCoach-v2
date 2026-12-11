@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +12,21 @@ import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
 import '../lesson/lesson_support.dart';
 import 'links_test.dart'
-    show FakeSharing, enabled, field, linksApp, open, sentBody, tapText, typeIn;
+    show
+        FakeSharing,
+        boxText,
+        enabled,
+        field,
+        linksApp,
+        open,
+        pickSport,
+        pickleballId,
+        rateNeeded,
+        sentBody,
+        tapText,
+        tennisId,
+        twoSportsReply,
+        typeIn;
 
 /// The id of the class in docs/api/examples/coach_group_class.json.
 const classId = '0d6f8a44-1c2b-4e7a-9a53-6b1f2c3d4e5f';
@@ -48,8 +64,20 @@ const lateLine =
 const weatherLine = "No penalty point: weather cancellations don't count.";
 const toldLine = 'Its 2 students are told, and nobody is charged.';
 
+/// The coach's own reason, with its whys.
+const cantMakeIt = {
+  'reason': 'other',
+  'label': "I'm not able to make it",
+  'penalty_line': null,
+  'details': [
+    {'detail': 'unwell', 'label': 'Sick'},
+    {'detail': 'family_emergency', 'label': 'Family emergency'},
+    {'detail': 'cant_make_it', 'label': 'No longer able to make it'},
+  ],
+};
+
 /// The example with two students in it, less than 2 hours before it starts:
-/// cancelling asks why, and Other gets a penalty point.
+/// cancelling asks why, and the coach's own reason gets a penalty point.
 Map<String, dynamic> classWithStudents() {
   final j = classExample();
   (j['group_class'] as Map<String, dynamic>)
@@ -63,8 +91,9 @@ Map<String, dynamic> classWithStudents() {
             'reason': 'weather',
             'label': 'Weather',
             'penalty_line': weatherLine,
+            'details': <Map<String, dynamic>>[],
           },
-          {'reason': 'other', 'label': 'Other', 'penalty_line': lateLine},
+          {...cantMakeIt, 'penalty_line': lateLine},
         ],
       },
     ];
@@ -82,6 +111,27 @@ Map<String, dynamic> cancelledAnswer(String said) {
     ..['told_names'] = <String>[]
     ..['said'] = said;
 }
+
+/// A student who cancelled an hour before, with the coach's choice about them.
+const lateCancel = {
+  'id': 'place-1',
+  'learner_name': 'Priya Lim',
+  'line': r'Priya cancelled late and pays S$50.',
+  'question': 'What do the other 2 students pay?',
+  'answer_by_line':
+      "Choose before Wed 16 Dec, 8:00 am. If you don't, Priya still counts. "
+      "You can't change your answer afterwards.",
+  'choices': [
+    {'counts': true, 'label': r'S$50 each, as if Priya came'},
+    {'counts': false, 'label': r'S$60 each, the rate for 2'},
+  ],
+};
+const chosenLine =
+    r"Priya cancelled late and pays S$50. You chose that Priya doesn't count "
+    'towards the class size.';
+const stoppedLine =
+    'Weather stopped the class at 8:20 am. 30 min counts as played, so each '
+    r'student pays S$25.';
 
 /// What the form starts with after the coach's last class: 2 to 4 students.
 const lastClass = {
@@ -104,6 +154,27 @@ const noClassYet = {
     {'students': 1, 'hourly_rate_cents': 8000},
   ],
 };
+
+/// The usual rates of a coach of two sports: [lastClass] for Tennis, and 1 to
+/// 3 students for Pickleball.
+ResponseBody? twoSportClasses(RequestOptions o) {
+  final refused = twoSportsReply(o);
+  if (refused != null) return refused;
+  if (o.path != '$classesPath/defaults' ||
+      o.queryParameters['sport_id'] != pickleballId) {
+    return null;
+  }
+  return jsonReply(200, {
+    'sport_id': pickleballId,
+    'capacity': 3,
+    'min_students': 1,
+    'rates': [
+      {'students': 1, 'hourly_rate_cents': 7000},
+      {'students': 2, 'hourly_rate_cents': 4000},
+      {'students': 3, 'hourly_rate_cents': 3000},
+    ],
+  });
+}
 
 /// The signed-in coach's app, answering the group class calls from [reply]
 /// first, then as a coach whose last class was [defaults].
@@ -181,8 +252,13 @@ void main() {
     final details = GroupClassDetails.fromJson(classWithStudents());
     final reasons = details.cancelChoices.single.reasons;
     expect(reasons.map((r) => r.reason), ['weather', 'other']);
-    expect(reasons.map((r) => r.needsNote), [false, true]);
     expect(reasons.first.label, 'Weather');
+    expect(reasons.first.details, isEmpty);
+    expect(reasons.last.details, {
+      'unwell': 'Sick',
+      'family_emergency': 'Family emergency',
+      'cant_make_it': 'No longer able to make it',
+    });
     expect(reasons.last.penaltyLine, lateLine);
     // A server from before reasons sends none.
     expect(
@@ -198,10 +274,15 @@ void main() {
       ..remove('can_cancel')
       ..remove('cancel_choices')
       ..remove('cancel_line')
-      ..remove('cancelled_line');
+      ..remove('cancelled_line')
+      ..remove('waiting_list')
+      ..remove('waiting_line')
+      ..remove('listed')
+      ..remove('hidden_from');
     final details = GroupClassDetails.fromJson(old);
     expect(details.canCancel, isFalse);
     expect(details.students, isEmpty);
+    expect(details.listed, isNull);
   });
 
   test('a week of a weekly class says when it repeats', () {
@@ -211,6 +292,22 @@ void main() {
     final old = classExample();
     (old['group_class'] as Map<String, dynamic>).remove('repeats_line');
     expect(GroupClassDetails.fromJson(old).repeatsLine, isNull);
+  });
+
+  test('a class says what a month costs and who pays monthly', () {
+    final j = weeklyExample();
+    (j['group_class'] as Map<String, dynamic>)
+      ..['monthly_line'] = r'S$180 a month'
+      ..['students'] = [
+        {'learner_name': 'Priya', 'payer_name': null, 'pays_monthly': true},
+        {'learner_name': 'Ben', 'payer_name': null},
+      ];
+    final details = GroupClassDetails.fromJson(j);
+    expect(details.monthlyLine, r'S$180 a month');
+    expect(details.students.map((s) => s.paysMonthly), [true, false]);
+    // A server from before monthly payments does not send the line.
+    (j['group_class'] as Map<String, dynamic>).remove('monthly_line');
+    expect(GroupClassDetails.fromJson(j).monthlyLine, isNull);
   });
 
   group('New lesson, Group class', () {
@@ -235,6 +332,19 @@ void main() {
       await tapText(t, 'Group class');
       expect(find.text('Kallang Tennis Centre'), findsOneWidget);
       expect(app.requestsTo('GET', '$classesPath/defaults'), hasLength(1));
+    });
+
+    testPhone("starts at the coach's next free time", (t) async {
+      await openClassForm(
+        t,
+        classApp(
+          reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+              ? jsonReply(200, {'starts_at': '2026-12-14T17:00:00+08:00'})
+              : null,
+        ),
+      );
+      expect(find.text('Mon 14 Dec'), findsOneWidget);
+      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
     });
 
     testPhone('starts from the last class, makes the class and shares it', (
@@ -281,6 +391,7 @@ void main() {
         'title': "Beginners' clinic",
         'description': 'Grips, rallying and serving.',
         'prerequisite': '',
+        'listed': false,
       });
       // The class opens with "Share the link" up.
       expect(find.text("Beginners' clinic with Daniel Reyes"), findsOneWidget);
@@ -296,6 +407,122 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('0 of 4 joined'), findsOneWidget);
       expect(find.text('Share the link'), findsOneWidget);
+    });
+
+    testPhone('a coach of one sport is not asked which', (t) async {
+      final app = await openClassForm(t, classApp());
+      expect(find.text('Sport'), findsNothing);
+      final asked = app.requestsTo('GET', '$classesPath/defaults').single;
+      expect(asked.queryParameters, isEmpty);
+    });
+
+    testPhone('a coach of two sports picks one, and its usual rates load', (
+      t,
+    ) async {
+      final app = await openClassForm(t, classApp(reply: twoSportClasses));
+      expect(find.text('Tennis'), findsOneWidget);
+      expect(
+        app
+            .requestsTo('GET', '$classesPath/defaults')
+            .map((r) => r.queryParameters['sport_id']),
+        [tennisId],
+      );
+      expect(boxText(t, '4 students'), '55');
+
+      await pickSport(t, 'Pickleball');
+      expect(field('4 students'), findsNothing); // Pickleball takes up to 3
+      expect(boxText(t, '1 student'), '70');
+      expect(boxText(t, '2 students'), '40');
+      expect(boxText(t, '3 students'), '30');
+      expect(
+        app
+            .requestsTo('GET', '$classesPath/check')
+            .last
+            .queryParameters['sport_id'],
+        pickleballId,
+      );
+
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      final body = sentBody(app, 'POST', classesPath);
+      expect((body['sport_id'], body['capacity']), (pickleballId, 3));
+    });
+
+    testPhone('rates typed for the class stay when the sport changes', (
+      t,
+    ) async {
+      await openClassForm(t, classApp(reply: twoSportClasses));
+      await typeIn(t, '2 students', '65');
+      await pickSport(t, 'Pickleball');
+      expect(boxText(t, '2 students'), '65');
+      expect(boxText(t, '3 students'), '30');
+
+      await pickSport(t, 'Tennis');
+      expect(boxText(t, '2 students'), '65');
+      expect(boxText(t, '3 students'), '50');
+      expect(boxText(t, '4 students'), '55');
+    });
+
+    testPhone("a sport with no rate yet shows the server's sentence", (
+      t,
+    ) async {
+      await openClassForm(
+        t,
+        classApp(reply: (o) => twoSportsReply(o, pickleballRate: null)),
+      );
+      await pickSport(t, 'Pickleball');
+      expect(find.text(rateNeeded), findsOneWidget);
+      expect(boxText(t, '2 students'), isEmpty); // not Tennis's rates
+    });
+
+    testPhone("a late answer about the last sport doesn't fill the boxes", (
+      t,
+    ) async {
+      final app = await openClassForm(t, classApp(reply: twoSportClasses));
+      final answer = Completer<void>();
+      app.adapter.hold = answer.future;
+      for (final sport in ['Pickleball', 'Tennis']) {
+        await t.tap(find.byType(DropdownButtonFormField<String>));
+        await t.pump(const Duration(seconds: 1));
+        await t.tap(find.text(sport).last);
+        await t.pump(const Duration(seconds: 1));
+      }
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(boxText(t, '2 students'), '60');
+      expect(boxText(t, '4 students'), '55');
+    });
+
+    testPhone('the sport picked is the same on both sides', (t) async {
+      final app = await openClassForm(t, classApp(reply: twoSportClasses));
+      await tapText(t, 'Lesson');
+      await pickSport(t, 'Pickleball');
+      await tapText(t, 'Group class');
+      expect(find.text('Pickleball'), findsOneWidget);
+      expect(boxText(t, '2 students'), '40');
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      expect(sentBody(app, 'POST', classesPath)['sport_id'], pickleballId);
+    });
+
+    testPhone('a class can be opened to anyone, with what they need first', (
+      t,
+    ) async {
+      final app = await openClassForm(t, classApp());
+      expect(
+        find.text('The class is not on your booking page.'),
+        findsOneWidget,
+      );
+      await tapText(t, 'Anyone');
+      expect(
+        find.textContaining('Such as "Can hit 10 rallies in a row".'),
+        findsOneWidget,
+      );
+      await typeIn(t, 'What students need first', 'Can serve');
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      final body = sentBody(app, 'POST', classesPath);
+      expect((body['listed'], body['prerequisite']), (true, 'Can serve'));
     });
 
     testPhone('a first class needs a place and a rate for every size', (
@@ -342,6 +569,42 @@ void main() {
       // The API's sentence shows, and the form stays.
       expect(find.text('test message for time_taken'), findsOneWidget);
       expect(find.text('Create a group class'), findsOneWidget);
+    });
+
+    testPhone('the rate box the coach is in says what they receive from each '
+        'student', (t) async {
+      final app = await openClassForm(t, classApp());
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      // What was asked about a class's rates (the Lesson side asks about its
+      // own rate box).
+      Iterable<Map<String, dynamic>> asked() => app
+          .requestsTo('GET', priceAdvicePath)
+          .map((r) => r.queryParameters)
+          .where((q) => q['per'] == 'student');
+      // The rates of the last class are in the boxes; none is being changed.
+      expect(asked(), isEmpty);
+
+      await t.ensureVisible(field('3 students'));
+      await t.pumpAndSettle();
+      await t.tap(field('3 students'));
+      await t.pumpAndSettle();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(asked().single, {'rate_cents': '5000', 'per': 'student'});
+      expect(find.text(r'To receive S$80, charge S$85.'), findsOneWidget);
+
+      await tapText(t, r'Use S$85');
+      expect(t.widget<TextField>(field('3 students')).controller!.text, '85');
+      // Only that row: moving to another box moves the lines.
+      await t.ensureVisible(field('2 students'));
+      await t.pumpAndSettle();
+      await t.tap(field('2 students'));
+      await t.pumpAndSettle();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(find.text(r'To receive S$80, charge S$85.'), findsOneWidget);
+      expect(asked().last, {'rate_cents': '6000', 'per': 'student'});
     });
 
     testPhone('a smaller class asks for fewer rates', (t) async {
@@ -419,6 +682,35 @@ void main() {
       expect(body['repeats'], isTrue);
       expect(body['ends_on'], '2027-03-07');
       expect(body['starts_at'], '2026-12-13T09:00:00+08:00');
+    });
+
+    testPhone('a weekly class can have a price for a month', (t) async {
+      final app = await openClassForm(t, classApp());
+      const label = r'Price for a month (S$), if you want one';
+      expect(find.text(label), findsNothing);
+      await tapText(t, 'Repeats');
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await typeIn(t, label, 'lots');
+      await tapText(t, 'Create class link');
+      expect(
+        find.text('Type a monthly price, such as 180, or leave it empty.'),
+        findsOneWidget,
+      );
+      expect(app.requestsTo('POST', classesPath), isEmpty);
+
+      // More than an hourly rate can be.
+      await typeIn(t, label, '1,250');
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(
+        app
+            .requestsTo('GET', '/api/v1/coach/price_advice')
+            .last
+            .queryParameters,
+        {'rate_cents': '125000', 'per': 'month', 'duration_minutes': '60'},
+      );
+      await tapText(t, 'Create class link');
+      expect(sentBody(app, 'POST', classesPath)['monthly_price_cents'], 125000);
     });
 
     testPhone('a time the coach cannot use shows why', (t) async {
@@ -551,7 +843,9 @@ void main() {
       expect(find.text('Share the link'), findsNothing);
     });
 
-    testPhone('a class with students asks why; Other needs a note', (t) async {
+    testPhone('a class with students asks why, with an optional detail', (
+      t,
+    ) async {
       const said =
           'Class cancelled. Marcus Tan and Priya Lim have been told. You got '
           '1 penalty point.';
@@ -569,35 +863,34 @@ void main() {
       await tapText(t, 'Cancel class');
       expect(find.text('Why are you cancelling?'), findsOneWidget);
       expect(find.text('Cancel this class?'), findsNothing);
-      // Other is chosen to start with: its penalty point is said first.
+      // The coach's own reason is chosen to start with: its penalty point is
+      // said first, and the class can be cancelled with no why.
       expect(find.text(toldLine), findsOneWidget);
       expect(find.text(lateLine), findsOneWidget);
       expect(find.text('Your students and HiCoach see this.'), findsOneWidget);
-      expect(t.widget<OutlinedButton>(cancel).onPressed, isNull);
-
-      await t.tap(find.text('Weather'));
-      await t.pumpAndSettle();
-      expect(find.text(weatherLine), findsOneWidget);
-      expect(find.text(lateLine), findsNothing);
       expect(find.byType(TextField), findsNothing);
       expect(t.widget<OutlinedButton>(cancel).onPressed, isNotNull);
 
-      await t.tap(find.text('Other'));
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField), ' The court is closed ');
-      await t.pumpAndSettle();
+      await tapText(t, 'Weather');
+      expect(find.text(weatherLine), findsOneWidget);
+      expect(find.text(lateLine), findsNothing);
+      expect(find.text('Why? (optional)'), findsNothing);
+      expect(t.widget<OutlinedButton>(cancel).onPressed, isNotNull);
+
+      await tapText(t, "I'm not able to make it");
+      await tapText(t, 'Sick');
       await t.ensureVisible(cancel);
       await t.tap(cancel);
       await t.pumpAndSettle();
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
         'scope': 'this_class',
         'reason': 'other',
-        'note': 'The court is closed',
+        'detail': 'unwell',
       });
       expect(find.text(said), findsOneWidget);
     });
 
-    testPhone('weather sends no note', (t) async {
+    testPhone('weather sends no why, even after one was picked', (t) async {
       final app = await open(
         t,
         classApp(
@@ -609,8 +902,8 @@ void main() {
         Routes.groupClass(classId),
       );
       await tapText(t, 'Cancel class');
-      await t.tap(find.text('Weather'));
-      await t.pumpAndSettle();
+      await tapText(t, 'Family emergency');
+      await tapText(t, 'Weather');
       await t.tap(find.widgetWithText(OutlinedButton, 'Cancel class').last);
       await t.pumpAndSettle();
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
@@ -621,17 +914,16 @@ void main() {
 
     testPhone('a weekly class with students asks which, then why', (t) async {
       final details = weeklyExample();
-      const other = {'reason': 'other', 'label': 'Other', 'penalty_line': null};
       (details['group_class'] as Map<String, dynamic>)['cancel_choices'] = [
         {
           'scope': 'this_class',
           'label': 'Just this class (Wed 16 Dec)',
-          'reasons': [other],
+          'reasons': [cantMakeIt],
         },
         {
           'scope': 'all_later',
           'label': 'This and all future classes',
-          'reasons': [other],
+          'reasons': [cantMakeIt],
         },
       ];
       final app = await open(
@@ -652,13 +944,10 @@ void main() {
         findsOneWidget,
       );
       expect(app.requestsTo('POST', '$classesPath/$classId/cancel'), isEmpty);
-      await t.enterText(find.byType(TextField), 'Moving away');
-      await t.pumpAndSettle();
       await tapText(t, 'Cancel classes');
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
         'scope': 'all_later',
         'reason': 'other',
-        'note': 'Moving away',
       });
     });
 
@@ -731,6 +1020,196 @@ void main() {
       fail = false;
       await tapText(t, 'Try again');
       expect(find.text("Beginners' clinic"), findsOneWidget);
+    });
+
+    testPhone('asks what the others pay when a student cancels late', (
+      t,
+    ) async {
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['late_cancels'] = [
+        lateCancel,
+      ];
+      final answered = classExample();
+      (answered['group_class'] as Map<String, dynamic>)['late_cancels'] = [
+        {
+          ...lateCancel,
+          'line': chosenLine,
+          'question': null,
+          'answer_by_line': null,
+          'choices': <Map<String, dynamic>>[],
+        },
+      ];
+      final path = '$classesPath/$classId/late_cancels/place-1';
+      final app = await open(
+        t,
+        classApp(
+          details: details,
+          reply: (o) => o.method == 'POST' ? jsonReply(200, answered) : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      expect(find.text(r'Priya cancelled late and pays S$50.'), findsOneWidget);
+      expect(find.text('What do the other 2 students pay?'), findsOneWidget);
+      expect(find.text(r'S$50 each, as if Priya came'), findsOneWidget);
+
+      await tapText(t, r'S$60 each, the rate for 2');
+      expect(sentBody(app, 'POST', path), {'counts': false});
+      expect(find.text(chosenLine), findsOneWidget);
+      expect(find.text('What do the other 2 students pay?'), findsNothing);
+    });
+
+    testPhone('lets anyone find the class, or only people with the link', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.method != 'PATCH') return null;
+            final j = classExample();
+            (j['group_class'] as Map<String, dynamic>)['listed'] = true;
+            return jsonReply(200, j);
+          },
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Anyone');
+      expect(sentBody(app, 'PATCH', '$classesPath/$classId'), {'listed': true});
+      expect(find.text('The class is on your booking page.'), findsOneWidget);
+      expect(find.textContaining('Nobody sees who is in it.'), findsOneWidget);
+    });
+
+    testPhone('hides the class from the students the coach picks', (t) async {
+      final students = [
+        {
+          'learner_id': 'l1',
+          'learner_name': 'Chloe',
+          'learner_age': '9 this year',
+          'payer_name': 'Lisa Moh',
+          'hidden': false,
+          'why_not': null,
+        },
+        {
+          'learner_id': 'l2',
+          'learner_name': 'Marcus Tan',
+          'learner_age': null,
+          'payer_name': null,
+          'hidden': false,
+          'why_not': 'Has a place in it',
+        },
+        {
+          'learner_id': 'l3',
+          'learner_name': 'Nina Park',
+          'learner_age': null,
+          'payer_name': null,
+          'hidden': true,
+          'why_not': null,
+        },
+      ];
+      final app = await open(
+        t,
+        classApp(
+          reply: (o) {
+            if (!o.path.endsWith('/hiding')) return null;
+            if (o.method == 'GET') {
+              return jsonReply(200, {'students': students});
+            }
+            final j = classExample();
+            (j['group_class'] as Map<String, dynamic>)['hidden_from'] = [
+              'Chloe',
+              'Nina Park',
+            ];
+            return jsonReply(200, j);
+          },
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Hide from students');
+      expect(find.text('Hide this class from'), findsOneWidget);
+      // Someone in the class can't be picked.
+      await tapText(t, 'Marcus Tan · Has a place in it');
+      expect(
+        t
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .enabled,
+        isFalse,
+      );
+      await tapText(t, 'Chloe, 9 this year · Lisa Moh pays');
+      await tapText(t, 'Save');
+      expect(sentBody(app, 'PUT', '$classesPath/$classId/hiding'), {
+        'learner_ids': ['l1', 'l3'],
+      });
+      expect(find.text('Hidden from Chloe, Nina Park.'), findsOneWidget);
+    });
+
+    testPhone('shows who is on the waiting list, first in line first', (
+      t,
+    ) async {
+      const line =
+          'When a place opens, the first in line gets it, until 2 hours '
+          'before the class.';
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)
+        ..['waiting_list'] = [
+          {
+            'learner_name': 'Nina Park',
+            'learner_age': null,
+            'payer_name': null,
+          },
+          {
+            'learner_name': 'Chloe',
+            'learner_age': '9 this year',
+            'payer_name': 'Lisa Moh',
+          },
+        ]
+        ..['waiting_line'] = line;
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      await t.ensureVisible(find.text(line));
+      await t.pumpAndSettle();
+      expect(find.text('Waiting list'), findsOneWidget);
+      expect(
+        t.getTopLeft(find.text('Nina Park')).dy,
+        lessThan(t.getTopLeft(find.text('Chloe, 9 this year')).dy),
+      );
+    });
+
+    testPhone('reports the time weather stopped the class', (t) async {
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['can_report_weather'] =
+          true;
+      final reported = classExample();
+      (reported['group_class'] as Map<String, dynamic>)['weather_line'] =
+          stoppedLine;
+      final app = await open(
+        t,
+        classApp(
+          details: details,
+          reply: (o) => switch (o.path.split('/').last) {
+            'weather_options' => jsonReply(
+              200,
+              readExample('coach_group_class_weather_options')
+                  as Map<String, dynamic>,
+            ),
+            'weather_report' => jsonReply(201, reported),
+            _ => null,
+          },
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Weather stop');
+      expect(find.text('When did weather stop play?'), findsOneWidget);
+      expect(
+        find.text('Time played rounds up to the next 15 minutes.'),
+        findsOneWidget,
+      );
+      await tapText(t, '8:20 am');
+      expect(find.text('No credit is given for the rest.'), findsOneWidget);
+      await tapText(t, 'Weather stop at 8:20 am');
+      expect(sentBody(app, 'POST', '$classesPath/$classId/weather_report'), {
+        'stopped_at': '2026-12-16T08:20:00+08:00',
+      });
+      expect(find.text(stoppedLine), findsOneWidget);
+      expect(find.text('Weather stop'), findsNothing);
     });
   });
 }

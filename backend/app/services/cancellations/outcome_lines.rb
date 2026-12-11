@@ -17,6 +17,7 @@ module Cancellations
     def lines(coach_connected:, student_connected:)
       [ money_line, penalty_line,
         Copy.calendar_line(coach_connected: coach_connected, students: student_connected ? [ @payer ] : []) ].compact
+        .map { Copy.sentences(_1) }
     end
 
     private

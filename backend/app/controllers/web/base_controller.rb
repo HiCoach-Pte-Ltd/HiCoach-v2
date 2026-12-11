@@ -11,7 +11,7 @@ module Web
     REQUESTS_A_MINUTE = 30
 
     before_action :keep_private
-    helper_method :current_user, :google_client_id, :apple_client_id, :apple_return_url
+    helper_method :current_user, :google_client_id, :apple_client_id, :apple_return_url, :approval_path
 
     private
 
@@ -24,6 +24,8 @@ module Web
       return @current_user if defined?(@current_user)
 
       @current_user = session[:user_id] && User.find_by(id: session[:user_id])
+      @current_user&.seen!
+      @current_user
     end
 
     def sign_in(user)
@@ -65,6 +67,11 @@ module Web
 
     # The return address registered with Apple for the web (Apple answers the popup through it).
     def apple_return_url = WebAddress.url("auth/apple")
+
+    # "Approve your payment" for a lesson, or for a place in a group class.
+    def approval_path(subject, **query)
+      subject.is_a?(GroupClassPlace) ? class_payment_page_path(subject.id, **query) : payment_page_path(subject.id, **query)
+    end
 
     # Only an address on this site: "/l/K7QM4-XP2RD", never "//elsewhere" or "https://...".
     def safe_return_path(path)

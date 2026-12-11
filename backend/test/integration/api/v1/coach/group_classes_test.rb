@@ -51,6 +51,66 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal group_class, GroupClass.find_by_code(link["code"].downcase)
   end
 
+  test "a class is for people with the link until the coach lets anyone find it, every week of a weekly one" do
+    create_class(listed: true)
+    assert_equal true, response.parsed_body.dig("group_class", "listed")
+    create_class(repeats: true, starts_at: "2026-12-17T08:00:00+08:00")
+    body = response.parsed_body["group_class"]
+    assert_equal false, body["listed"]
+
+    later = GroupClass.find(body["id"]).group_class_series.group_classes.order(:starts_at).last
+    at_sample_time { patch "/api/v1/coach/group_classes/#{later.id}", params: { listed: true }, headers: auth(:daniel), as: :json }
+    assert_response :ok
+    assert_matches_example "coach_group_class.json", response.parsed_body
+    at_sample_time { get "/api/v1/coach/group_classes/#{body['id']}", headers: auth(:daniel) }
+    assert_equal true, response.parsed_body.dig("group_class", "listed")
+
+    at_sample_time { patch "/api/v1/coach/group_classes/#{later.id}", params: { listed: "maybe" }, headers: auth(:daniel), as: :json }
+    assert_response :bad_request
+    at_sample_time { patch "/api/v1/coach/group_classes/#{later.id}", params: { listed: false }, headers: auth(:other_coach), as: :json }
+    assert_response :not_found
+    travel_to(later.starts_at + 1.minute) { patch "/api/v1/coach/group_classes/#{later.id}", params: { listed: false }, headers: auth(:daniel), as: :json }
+    assert_equal "class_started", error_code
+  end
+
+  test "the coach hides a class from their own students" do
+    CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    create_class
+    path = "/api/v1/coach/group_classes/#{response.parsed_body.dig('group_class', 'id')}/hiding"
+    at_sample_time { get path, headers: auth(:daniel) }
+    assert_matches_example "coach_group_class_hiding.json", response.parsed_body
+    assert_equal [ [ learners(:chloe).id, "Chloe", "9 this year", "Lisa Moh", false, nil ] ],
+                 response.parsed_body["students"].map { _1.values_at("learner_id", "learner_name", "learner_age", "payer_name", "hidden", "why_not") }
+
+    at_sample_time { put path, params: { learner_ids: [ learners(:chloe).id ] }, headers: auth(:daniel), as: :json }
+    assert_response :ok
+    assert_equal [ "Chloe" ], response.parsed_body.dig("group_class", "hidden_from")
+    at_sample_time { put path, params: { learner_ids: [ learners(:alex).id ] }, headers: auth(:daniel), as: :json }
+    assert_equal "class_hide_student", error_code
+    at_sample_time { put path, headers: auth(:daniel), as: :json }
+    assert_response :bad_request
+    at_sample_time { get path, headers: auth(:other_coach) }
+    assert_response :not_found
+  end
+
+  test "Add to calendar: the class's calendar file opens without signing in, until the class is cancelled" do
+    create_class
+    body = response.parsed_body["group_class"]
+    file = URI(body["calendar_file_url"])
+    assert_equal "/calendar/class", file.path
+    at_sample_time { get "#{file.path}?#{file.query}" }
+    assert_response :ok
+    assert_equal "text/calendar", response.media_type
+    assert_includes response.body, "SUMMARY:[HiCoach] Beginners' clinic"
+    assert_includes response.headers["Content-Disposition"], "hicoach-class.ics"
+
+    GroupClass.find(body["id"]).update!(status: "cancelled")
+    at_sample_time { get "#{file.path}?#{file.query}" }
+    assert_response :not_found
+    at_sample_time { get "/api/v1/coach/group_classes/#{body['id']}", headers: auth(:daniel) }
+    assert_nil response.parsed_body.dig("group_class", "calendar_file_url")
+  end
+
   test "a weekly class answers its first week, says it repeats, and shares one link for every week" do
     create_class(repeats: true)
     assert_response :created
@@ -143,9 +203,11 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
 
     at_sample_time { get "/api/v1/coach/group_classes/#{id}", headers: auth(:daniel) }
     body = response.parsed_body["group_class"]
-    assert_equal [ [ { "learner_name" => "Marcus Tan", "learner_age" => nil, "payer_name" => nil } ], true,
+    whys = [ { "detail" => "unwell", "label" => "Sick" }, { "detail" => "family_emergency", "label" => "Family emergency" },
+             { "detail" => "cant_make_it", "label" => "No longer able to make it" } ]
+    assert_equal [ [ { "learner_name" => "Marcus Tan", "learner_age" => nil, "payer_name" => nil, "pays_monthly" => false } ], true,
                    [ { "scope" => "this_class", "label" => "Cancel this class",
-                       "reasons" => [ { "reason" => "other", "label" => "Other", "penalty_line" => nil } ] } ],
+                       "reasons" => [ { "reason" => "other", "label" => "I'm not able to make it", "penalty_line" => nil, "details" => whys } ] } ],
                    "Its student is told, and nobody is charged.", nil ],
                  body.values_at("students", "can_cancel", "cancel_choices", "cancel_line", "cancelled_line")
 
@@ -157,17 +219,17 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     at_sample_time { post "/api/v1/coach/group_classes/#{id}/cancel", headers: auth(:daniel), as: :json }
     assert_response :unprocessable_entity
     assert_equal "invalid_reason", error_code
-    at_sample_time { post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other" }, headers: auth(:daniel), as: :json }
+    at_sample_time { post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other", detail: "bored" }, headers: auth(:daniel), as: :json }
     assert_response :unprocessable_entity
-    assert_equal "reason_needed", error_code
+    assert_equal "invalid_reason", error_code
 
     at_sample_time do
-      post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other", note: "The court is closed" }, headers: auth(:daniel), as: :json
+      post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other", detail: "unwell" }, headers: auth(:daniel), as: :json
     end
     assert_response :ok
     assert_equal [ [ "Marcus Tan" ], 0, "Class cancelled. Marcus Tan has been told." ], response.parsed_body.values_at("told_names", "points", "said")
     assert_equal [ "cancelled", false, [],
-                   "You cancelled this class. The students were told, and nobody was charged. Your reason: \"The court is closed\"." ],
+                   "You cancelled this class. The students were told, and nobody was charged. Your reason: Sick." ],
                  response.parsed_body["group_class"].values_at("status", "can_cancel", "cancel_choices", "cancelled_line")
     at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
     assert_equal [], response.parsed_body["group_classes"]
@@ -215,6 +277,73 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     at_sample_time { get "/api/v1/coach/group_classes/defaults", params: { sport_id: SecureRandom.uuid }, headers: auth(:daniel) }
     assert_response :unprocessable_entity
     assert_equal "link_sport", error_code
+  end
+
+  def put_usual_rates(rates, id: daniel_tennis.id, as: :daniel)
+    put "/api/v1/coach/sports/#{id}/class_rates", params: { rates: rates }, headers: auth(as), as: :json
+  end
+
+  def daniel_tennis = coach_profiles(:daniel).coach_sports.find_by!(sport: sports(:tennis))
+
+  def defaults
+    at_sample_time { get "/api/v1/coach/group_classes/defaults", headers: auth(:daniel) }
+    assert_response :ok
+    response.parsed_body.slice("capacity", "min_students").merge(
+      "rates" => response.parsed_body["rates"].map { _1.values_at("students", "hourly_rate_cents") }
+    )
+  end
+
+  test "a new class starts with the usual rates from Settings, before the last class's" do
+    create_class
+    put_usual_rates [ { students: 2, hourly_rate_cents: 6500 }, { students: 3, hourly_rate_cents: 5500 } ]
+    assert_response :ok
+    assert_equal [ [ 2, 6500 ], [ 3, 5500 ] ],
+                 response.parsed_body["sports"].sole["class_rates"].map { _1.values_at("students", "hourly_rate_cents") }
+    assert_equal({ "capacity" => 3, "min_students" => 2, "rates" => [ [ 1, 8000 ], [ 2, 6500 ], [ 3, 5500 ] ] }, defaults)
+
+    # One student pays the hourly rate, whatever it is now.
+    daniel_tennis.update!(hourly_rate_cents: 9000)
+    assert_equal [ 1, 9000 ], defaults["rates"].first
+    # The class already made keeps its own rates.
+    assert_equal({ "1" => 10_000, "2" => 6000, "3" => 5000, "4" => 5500 }, GroupClass.sole.rates)
+
+    # "Needs at least" never passes the most the usual rates take.
+    GroupClass.sole.update!(min_students: 4)
+    assert_equal [ 3, 3 ], defaults.values_at("capacity", "min_students")
+
+    # None again: back to the last class.
+    put_usual_rates []
+    assert_response :ok
+    assert_empty response.parsed_body["sports"].sole["class_rates"]
+    assert_equal [ 4, [ 2, 6000 ] ], [ defaults["capacity"], defaults["rates"].second ]
+  end
+
+  test "usual rates run from 2 students up with no size missed, each within the limits" do
+    [ nil,
+      [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 6000 } ],
+      [ { students: 3, hourly_rate_cents: 5000 } ],
+      [ { students: 2, hourly_rate_cents: 6000 }, { students: 4, hourly_rate_cents: 5000 } ],
+      [ { students: 2, hourly_rate_cents: 6000 }, { students: 2, hourly_rate_cents: 5000 } ],
+      [ { students: 2, hourly_rate_cents: 103 } ],
+      [ { students: 2, hourly_rate_cents: 100_001 } ],
+      (2..31).map { { students: _1, hourly_rate_cents: 5000 } } ].each do |rates|
+      put_usual_rates rates
+      assert_equal [ 422, "usual_class_rates" ], [ response.status, error_code ], rates.inspect
+    end
+    assert_empty daniel_tennis.class_rates
+
+    put_usual_rates((2..30).map { { students: _1, hourly_rate_cents: 5000 } })
+    assert_response :ok
+    assert_equal 30, defaults["capacity"]
+  end
+
+  test "usual rates wait for the sport's hourly rate, and are only for the coach's own sports" do
+    daniel_tennis.update!(hourly_rate_cents: nil)
+    put_usual_rates [ { students: 2, hourly_rate_cents: 6000 } ]
+    assert_equal [ 409, "rate_needed" ], [ response.status, error_code ]
+
+    put_usual_rates [ { students: 2, hourly_rate_cents: 6000 } ], as: :new_coach
+    assert_equal [ 404, "not_found" ], [ response.status, error_code ]
   end
 
   test "checking a time answers what stops it and what only warns" do
@@ -281,5 +410,67 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_response :created
     assert_equal [ "2 students", "3 students" ], response.parsed_body.dig("group_class", "rates").pluck("label")
     assert_equal %w[2 3 5], GroupClass.sole.rates.keys
+  end
+
+  # The class, with Marcus, Priya and Sarah in it and paying by card.
+  def class_of_three
+    %i[marcus priya sarah_koh].each { give_card(users(_1)) }
+    create_class(duration_minutes: 60)
+    GroupClass.find(response.parsed_body.dig("group_class", "id")).tap do |group_class|
+      at_sample_time { %i[marcus priya sarah_koh].each { GroupClasses::Join.new(group_class, users(_1), now: Time.current, myself: true).call } }
+    end
+  end
+
+  test "a student who cancelled late waits in the requests, and the answer comes back on the class" do
+    with_payments do
+      group_class = class_of_three
+      travel_to(t("2026-12-16 07:00")) do
+        GroupClasses::Leave.new(group_class, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: Time.current).call
+        get "/api/v1/coach/requests", headers: auth(:daniel)
+        asked = response.parsed_body["late_class_cancels"].sole
+        assert_equal group_class.id, asked.dig("group_class", "id")
+        assert_equal "What do the other 2 students pay?", asked["question"]
+
+        answer = "/api/v1/coach/group_classes/#{group_class.id}/late_cancels/#{asked['id']}"
+        post answer, params: {}, headers: auth(:daniel), as: :json
+        assert_response :bad_request
+        post answer, params: { counts: "maybe" }, headers: auth(:daniel), as: :json
+        assert_response :bad_request
+        post answer, params: { counts: false }, headers: auth(:other_coach), as: :json
+        assert_response :not_found
+        post answer, params: { counts: false }, headers: auth(:daniel), as: :json
+        assert_response :ok
+        assert_equal "Priya cancelled late and pays S$50. You chose that Priya doesn't count towards the class size.",
+                     response.parsed_body.dig("group_class", "late_cancels").sole["line"]
+        post answer, params: { counts: true }, headers: auth(:daniel), as: :json
+        assert_response :conflict
+        assert_equal "not_waiting", error_code
+      end
+    end
+  end
+
+  test "reporting weather: the sheet's times, then the class with what each student pays" do
+    with_payments do
+      group_class = class_of_three
+      group_class.update!(weather_step_minutes: 15)
+      path = "/api/v1/coach/group_classes/#{group_class.id}"
+      at_sample_time { get "#{path}/weather_options", headers: auth(:daniel) }
+      assert_equal "not_reportable", error_code
+
+      travel_to(t("2026-12-16 08:22")) do
+        get "#{path}/weather_options", headers: auth(:other_coach)
+        assert_response :not_found
+        get "#{path}/weather_options", headers: auth(:daniel)
+        assert_response :ok
+        assert_matches_example "coach_group_class_weather_options.json", response.parsed_body
+        stop = response.parsed_body["stop_times"].last
+        post "#{path}/weather_report", params: { stopped_at: "soon" }, headers: auth(:daniel), as: :json
+        assert_equal "invalid_time", error_code
+        post "#{path}/weather_report", params: { stopped_at: stop["stopped_at"] }, headers: auth(:daniel), as: :json
+        assert_response :created
+        assert_equal [ "Weather stopped the class at 8:20 am. 30 min counts as played, so each student pays S$25.", false ],
+                     response.parsed_body["group_class"].values_at("weather_line", "can_report_weather")
+      end
+    end
   end
 end

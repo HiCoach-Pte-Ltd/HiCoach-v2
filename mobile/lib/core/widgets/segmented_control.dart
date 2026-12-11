@@ -47,24 +47,99 @@ class HcSegmentedControl extends StatelessWidget {
         border: Border.all(color: onDark ? c.lineDark : c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),
-      child: Row(
-        spacing: HiCoachShape.space4,
-        children: [
-          for (var i = 0; i < segments.length; i++)
-            Expanded(
-              child: _Segment(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          Widget segment(int i, double scale, {bool compact = false}) =>
+              _Segment(
                 key: ValueKey('hc-segment-$i'),
                 segment: segments[i],
                 selected: i == selectedIndex,
                 onDark: onDark,
+                scale: scale,
+                compact: compact,
                 onTap: segments[i].enabled ? () => onChanged(i) : null,
-              ),
-            ),
-        ],
+              );
+          const gap = HiCoachShape.space4;
+          final sizes = [
+            for (final s in segments) _Segment.measure(context, s),
+          ];
+          final room = box.maxWidth - gap * (segments.length - 1);
+          // Equal widths when every label fits at its full size.
+          if (!box.hasBoundedWidth ||
+              sizes.every((s) => s.text + s.rest <= room / segments.length)) {
+            return Row(
+              spacing: gap,
+              children: [
+                for (var i = 0; i < segments.length; i++)
+                  Expanded(child: segment(i, 1)),
+              ],
+            );
+          }
+          // Otherwise each segment is as wide as its label, with less padding
+          // at its sides, and every label shrinks by the same amount, so they
+          // stay one size; never below the caption size (12px).
+          final tight = [
+            for (final s in segments)
+              _Segment.measure(context, s, compact: true),
+          ];
+          final rest = tight.fold<double>(0, (a, s) => a + s.rest);
+          // Text does not shrink exactly in proportion (letter spacing stays
+          // the same), so the size is found against the measured widths, a
+          // few times over; a label must never be squeezed by a fraction.
+          var scale = 1.0;
+          var widths = [for (final s in tight) s.text];
+          for (var round = 0; round < 4; round++) {
+            final text = widths.fold<double>(0, (a, w) => a + w);
+            if (text + rest <= room || scale <= _minScale) break;
+            // Aim a pixel under: measured widths round up.
+            scale = (scale * (room - rest - 1) / text).clamp(_minScale, 1.0);
+            widths = [
+              for (final s in segments)
+                _Segment.measure(context, s, scale: scale, compact: true).text,
+            ];
+          }
+          final used = widths.fold<double>(0, (a, w) => a + w) + rest;
+          final spare = (room - used) / segments.length;
+          if (spare >= 0) {
+            return Row(
+              spacing: gap,
+              children: [
+                for (var i = 0; i < segments.length; i++)
+                  SizedBox(
+                    width: widths[i] + tight[i].rest + spare,
+                    child: segment(i, scale, compact: true),
+                  ),
+              ],
+            );
+          }
+          // A phone too narrow even for that: two rows, labels at full size,
+          // so every segment stays in sight.
+          final perRow = (segments.length / 2).ceil();
+          return Column(
+            spacing: gap,
+            children: [
+              for (var from = 0; from < segments.length; from += perRow)
+                Row(
+                  spacing: gap,
+                  children: [
+                    for (var i = from; i < from + perRow; i++)
+                      Expanded(
+                        child: i < segments.length
+                            ? segment(i, 1)
+                            : const SizedBox.shrink(),
+                      ),
+                  ],
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 }
+
+/// The smallest a label shrinks to: 12px, the caption size, from 14px.
+const _minScale = 12 / 14;
 
 class _Segment extends StatelessWidget {
   const _Segment({
@@ -73,12 +148,71 @@ class _Segment extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.onDark = false,
+    this.scale = 1,
+    this.compact = false,
   });
 
   final HcSegment segment;
   final bool selected;
   final bool onDark;
   final VoidCallback? onTap;
+
+  /// How much the label is shrunk to fit (1 is full size).
+  final double scale;
+
+  /// Less padding at the sides, tried before the label shrinks.
+  final bool compact;
+
+  static const _padX = 6.0;
+  static const _padXCompact = 4.0;
+  static final _labelStyle = HiCoachText.label.copyWith(
+    fontWeight: FontWeight.w600,
+  );
+
+  static double _width(BuildContext context, String text, TextStyle style) {
+    final painter = TextPainter(
+      // As a Text widget draws it: merged with the inherited style, which
+      // can carry letter spacing from the theme.
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  /// The label's width at full size, and the width of the rest (padding,
+  /// border and the count), which does not shrink.
+  static ({double text, double rest}) measure(
+    BuildContext context,
+    HcSegment segment, {
+    double scale = 1,
+    bool compact = false,
+  }) {
+    final count = segment.count;
+    final countWidth = count == null
+        ? 0.0
+        : HiCoachShape.space4 +
+              (_width(context, '$count', HiCoachText.badge) + 12).clamp(
+                20.0,
+                double.infinity,
+              );
+    // Padding, a 1px border each side, and one pixel to spare so rounding
+    // never squeezes a label.
+    return (
+      text: _width(
+        context,
+        segment.label,
+        _labelStyle.copyWith(fontSize: _labelStyle.fontSize! * scale),
+      ),
+      rest: 2 * (compact ? _padXCompact : _padX) + 2 + countWidth + 1,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,10 +230,12 @@ class _Segment extends StatelessWidget {
       onTap: onTap,
       child: HcPressable(
         onTap: onTap,
+        radius: radius,
+        onDark: onDark,
         builder: (context, pressed) => Container(
           constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 6,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? _padXCompact : _padX,
             vertical: HiCoachShape.space8,
           ),
           alignment: Alignment.center,
@@ -112,57 +248,55 @@ class _Segment extends StatelessWidget {
             ),
             borderRadius: radius,
           ),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: HiCoachShape.space4,
-            children: [
-              // A label never breaks mid-word; on a narrow phone it shrinks a
-              // little instead ("Completed" in four segments).
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
+          // One line: the label never breaks, and the count stays beside it.
+          // The control picks [scale] so this fits; scaleDown is only a guard.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: HiCoachShape.space4,
+              children: [
+                Text(
                   segment.label,
                   maxLines: 1,
                   softWrap: false,
-                  textAlign: TextAlign.center,
-                  style: HiCoachText.label.copyWith(
+                  style: _labelStyle.copyWith(
+                    fontSize: _labelStyle.fontSize! * scale,
                     color: !segment.enabled
                         ? c.grey2
                         : (selected || pressed
                               ? c.ink
                               : (onDark ? c.greyOnDark : c.grey)),
-                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-              if (segment.count != null)
-                Container(
-                  constraints: const BoxConstraints(
-                    minWidth: 20,
-                    minHeight: 20,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: c.emerald500,
-                    borderRadius: BorderRadius.circular(
-                      HiCoachShape.radiusPill,
+                if (segment.count != null)
+                  Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 20,
+                      minHeight: 20,
                     ),
-                  ),
-                  // Sized to the number, as the tab bar's badge.
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: Text(
-                      '${segment.count}',
-                      style: HiCoachText.badge.copyWith(
-                        color: c.ink,
-                        height: 1,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: c.emerald500,
+                      borderRadius: BorderRadius.circular(
+                        HiCoachShape.radiusPill,
+                      ),
+                    ),
+                    // Sized to the number, as the tab bar's badge.
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        '${segment.count}',
+                        style: HiCoachText.badge.copyWith(
+                          color: c.ink,
+                          height: 1,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

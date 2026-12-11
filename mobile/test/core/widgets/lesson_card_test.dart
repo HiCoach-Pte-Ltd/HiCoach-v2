@@ -62,7 +62,7 @@ void main() {
   });
 
   testWidgets('a card-paid lesson shows what it earns', (t) async {
-    const line = "S\$80 on Marcus's card · you receive S\$76.28";
+    const line = 'You earn S\$76.28';
     final paid = lesson({
       'money': {'line': line, 'card_cents': 8000, 'coach_receives_cents': 7628},
     });
@@ -70,7 +70,7 @@ void main() {
     expect(paid.money!.coachReceivesCents, 7628);
     await t.pumpWidget(wrap(HcLessonCard(lesson: paid)));
     expect(find.text(line), findsOneWidget);
-    expect(find.byIcon(Symbols.account_balance_wallet_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.credit_card_rounded), findsOneWidget);
   });
 
   testWidgets('no money line when the API sends none', (t) async {
@@ -320,15 +320,9 @@ void main() {
     await t.pumpWidget(wrap(HcLessonCard(lesson: chloe, onTap: () => taps++)));
     await t.tap(find.text('Chloe (Lisa Moh)'));
     expect(taps, 1);
+    // The card as a screen reader meets it: the node that reads its name.
     bool isButton() => t
-        .getSemantics(
-          find
-              .descendant(
-                of: find.byType(HcLessonCard),
-                matching: find.byType(Semantics),
-              )
-              .first,
-        )
+        .getSemantics(find.bySemanticsLabel(RegExp('Chloe \\(Lisa Moh\\)')))
         .flagsCollection
         .isButton;
     expect(isButton(), isTrue);
@@ -370,4 +364,21 @@ void main() {
       expect(blockOf(t), HiCoachColors.brand.paper2, reason: status);
     }
   });
+
+  testWidgets(
+    'a lesson weather stopped says so, even where Confirmed is quiet',
+    (t) async {
+      await t.pumpWidget(
+        wrap(
+          HcLessonCard(
+            lesson: lesson({'weather_stopped': true}),
+            quietWhenConfirmed: true,
+          ),
+        ),
+      );
+      expect(find.text('Stopped by weather'), findsOneWidget);
+      expect(find.text('Confirmed'), findsNothing);
+      expect(blockOf(t), HiCoachColors.brand.paper2);
+    },
+  );
 }

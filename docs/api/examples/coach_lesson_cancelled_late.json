@@ -11,6 +11,7 @@
     "private_note_from": null,
     "status": "cancelled",
     "late_cancellation": true,
+    "weather_stopped": false,
     "rain": null,
     "money": null,
     "credit": null,
@@ -42,6 +43,8 @@
   "cancellation": {
     "reason": "student",
     "note": null,
+    "detail": null,
+    "detail_label": null,
     "cancelled_at": "2026-12-12T08:30:00+08:00",
     "cancelled_by": "student",
     "inside_window": true,
@@ -167,11 +170,17 @@
     }
   },
   "weather": null,
+  "student_weather": null,
+  "no_show": null,
+  "lost_hold": null,
+  "disagreement": null,
+  "disagree": null,
   "refund": null,
   "cancel": null,
   "link": null,
   "edit": null,
   "learner": { "id": "ba6aa9d7-4883-51d2-b30a-bf3c076e184a", "name": "James Wong" },
+  "calendar_file_url": null,
   "actions": [
     "waive"
   ]

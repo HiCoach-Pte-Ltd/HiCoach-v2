@@ -300,7 +300,7 @@ void main() {
     ) async {
       final app = TestApp(
         reply: (o) => o.path == '/api/v1/sessions/apple'
-            ? jsonReply(201, sessionJson(roles: []))
+            ? jsonReply(201, sessionJson(sides: []))
             : errorReply(404, 'not_found'),
       );
       await app.pump(t);
@@ -310,10 +310,9 @@ void main() {
         'identity_token': 'apple-identity-token',
         'name': 'Mei Tan',
       });
-      // A new login is made a coach at once (here the call is refused, so the
-      // holding screen offers to try again).
-      expect(app.requestsTo('POST', '/api/v1/coach/profile'), hasLength(1));
-      expect(find.text("Couldn't set up your coach account"), findsOneWidget);
+      // A new login is asked first, and made a coach only if they say so.
+      expect(find.text('How will you use HiCoach?'), findsOneWidget);
+      expect(app.requestsTo('POST', '/api/v1/coach/profile'), isEmpty);
     });
 
     testOn(TargetPlatform.iOS, 'a 503 says the provider is unavailable', (

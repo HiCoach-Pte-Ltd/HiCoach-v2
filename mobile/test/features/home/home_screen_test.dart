@@ -2,17 +2,21 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hi_coach/app/providers.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/app.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/home/home_screen.dart';
+import 'package:hi_coach/features/home/ranked_avatar.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart'
     show
         Size,
         CircularProgressIndicator,
+        CustomPaint,
         FilledButton,
         FractionallySizedBox,
         OutlinedButton,
@@ -47,21 +51,36 @@ Object? deepCopy(Object? v) => switch (v) {
   _ => v,
 };
 
+/// Home with rain on Marcus's card: what the API sends after rain, or [dry].
+Map<String, dynamic> homeWithRain({bool dry = false}) {
+  final body = home();
+  final rain = deepCopy(readExample('lesson_rain')) as Map<String, dynamic>;
+  if (dry) rain['card_line'] = '60% · no rain as of 8:45 am';
+  (((body['today'] as Map)['lessons'] as List).first as Map)['rain'] = rain;
+  return body;
+}
+
 /// A signed-in coach whose Home answers with [body] (or [homeReply]). The
 /// requests list is [requests] (none unless given), and accepting or
 /// declining a booking answers with what is left of it.
 TestApp appWith(
   Object? body, {
   DateTime? now,
+  DateTime Function()? clock,
   ResponseBody Function(RequestOptions)? homeReply,
   Map<String, dynamic>? requests,
 }) => TestApp(
   token: 'tok',
-  now: now ?? saturdayMorning,
+  now: clock == null ? now ?? saturdayMorning : null,
+  overrides: [if (clock != null) clockProvider.overrideWithValue(clock)],
   reply: (o) => switch ((o.method, o.path)) {
     (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
     (_, '/api/v1/coach/home') =>
       homeReply != null ? homeReply(o) : jsonReply(200, body),
+    (_, '/api/v1/coach/earnings_trend') => jsonReply(
+      200,
+      readExample('coach_earnings_trend'),
+    ),
     ('GET', '/api/v1/coach/requests') => jsonReply(
       200,
       requests ?? {'requests': <Object?>[]},
@@ -90,6 +109,92 @@ void testPhone(String name, Future<void> Function(WidgetTester t) body) {
 }
 
 void main() {
+  testPhone('Home fills in the weather by itself once the server has read it', (
+    t,
+  ) async {
+    var loads = 0;
+    final app = appWith(
+      null,
+      homeReply: (_) {
+        loads++;
+        final body = home({'rain_loading': loads == 1});
+        final lessons = (body['today'] as Map)['lessons'] as List;
+        (lessons.first as Map)['rain'] = loads == 1
+            ? null
+            : readExample('lesson_rain');
+        return jsonReply(200, body);
+      },
+    );
+    await app.pump(t);
+    expect(find.text('60% · rain in the last hour'), findsNothing);
+
+    await t.pump(const Duration(seconds: 4));
+    // The lessons stay on screen while Home loads again.
+    expect(find.byType(HcLessonCard), findsNWidgets(2));
+    await t.pumpAndSettle();
+    expect(find.text('60% · rain in the last hour'), findsOneWidget);
+
+    await t.pump(const Duration(minutes: 1));
+    expect(loads, 2);
+  });
+
+  testPhone('Home loads again every 2 minutes while a lesson with rain on its '
+      'card starts within the hour, until it has started', (t) async {
+    var now = saturdayMorning; // Marcus's lesson is at 9:00 am.
+    var loads = 0;
+    var down = false;
+    final app = appWith(
+      null,
+      clock: () => now,
+      homeReply: (_) {
+        loads++;
+        if (down) return errorReply(503, 'unavailable');
+        return jsonReply(200, homeWithRain(dry: loads == 1));
+      },
+    );
+    await app.pump(t);
+    expect(find.text('60% · no rain as of 8:45 am'), findsOneWidget);
+
+    // Out of signal for a few minutes: what was there stays, and it goes on
+    // trying.
+    down = true;
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(seconds: 20));
+    }
+    expect(loads, greaterThan(1));
+    expect(find.text('60% · no rain as of 8:45 am'), findsOneWidget);
+    down = false;
+    for (var i = 0; i < 9; i++) {
+      await t.pump(const Duration(seconds: 20));
+    }
+    expect(find.text('60% · rain in the last hour'), findsOneWidget);
+
+    now = saturdayMorning.add(const Duration(minutes: 16));
+    await t.pump(const Duration(minutes: 2));
+    await t.pumpAndSettle();
+    final afterStart = loads;
+    await t.pump(const Duration(minutes: 30));
+    expect(loads, afterStart);
+  });
+
+  testPhone('Home opened earlier loads again when the hour before the lesson '
+      'begins', (t) async {
+    var loads = 0;
+    final app = appWith(
+      null,
+      now: saturdayMorning.subtract(const Duration(minutes: 75)), // 7:30 am
+      homeReply: (_) {
+        loads++;
+        return jsonReply(200, homeWithRain());
+      },
+    );
+    await app.pump(t);
+    await t.pump(const Duration(minutes: 29));
+    expect(loads, 1);
+    await t.pump(const Duration(minutes: 1));
+    expect(loads, 2);
+  });
+
   testPhone('Home draws the example', (t) async {
     final app = appWith(home());
     await app.pump(t);
@@ -100,18 +205,21 @@ void main() {
       'Marcus Tan',
       'Chloe (Lisa Moh)',
       'Month to date',
-      'S\$1,601.88',
-      'S\$381.40 expected from booked lessons',
-      'S\$1,486',
+      'S\$1,598.52',
+      'S\$380.60 expected from booked lessons',
+      'S\$1,399.56',
+      'S\$76.12 pending',
       'Withdraw by 11:59 pm tonight to be paid Sun 13 Dec',
       'December to date',
-      'S\$1,601.88 of your best month, S\$4,689.84',
+      'S\$1,598.52 of your best month, S\$4,683.36',
       'Today',
       'Invite',
       'Your students',
       'Top by earnings in December',
     ]) {
-      expect(find.text(s), findsOneWidget, reason: s);
+      // Marcus is today's lesson and 5th on the leaderboard.
+      final count = s == 'Marcus Tan' ? 2 : 1;
+      expect(find.text(s), findsNWidgets(count), reason: s);
     }
     expect(
       find.text('Wallet'),
@@ -124,12 +232,10 @@ void main() {
 
   testPhone("today's card-paid lesson shows what it earns", (t) async {
     await appWith(home()).pump(t);
-    expect(
-      find.text("S\$80 on Marcus's card · you receive S\$76.28"),
-      findsOneWidget,
-    );
-    // Chloe's lesson is paid with credit: no line.
-    expect(find.textContaining("on Lisa's card"), findsNothing);
+    expect(find.text('You earn S\$76.12'), findsOneWidget);
+    // Only what the coach earns: what the student's card pays is on the
+    // lesson's own page. Chloe's lesson is paid with credit: no line.
+    expect(find.textContaining('card'), findsNothing);
   });
 
   testPhone('the money sits in the dark band, with no section titles', (
@@ -150,6 +256,28 @@ void main() {
     );
     expect(
       find.descendant(of: next, matching: find.text('Marcus Tan')),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a lesson weather stopped is not Next: the 11 am one is', (
+    t,
+  ) async {
+    final body = home();
+    (((body['today'] as Map)['lessons'] as List).first
+            as Map)['weather_stopped'] =
+        true;
+    await appWith(
+      body,
+      now: DateTime.utc(2026, 12, 12, 1, 30), // 9:30 am in Singapore
+    ).pump(t);
+    expect(find.text('Stopped by weather'), findsOneWidget);
+    final next = find.ancestor(
+      of: find.text('Next'),
+      matching: find.byType(HcLessonCard),
+    );
+    expect(
+      find.descendant(of: next, matching: find.text('Chloe (Lisa Moh)')),
       findsOneWidget,
     );
   });
@@ -307,7 +435,7 @@ void main() {
     expect(find.textContaining('expected from booked'), findsNothing);
     expect(find.text('December to date'), findsNothing);
     expect(find.text('On your way'), findsNothing);
-    expect(find.text('S\$1,486'), findsOneWidget); // the wallet stays
+    expect(find.text('S\$1,399.56'), findsOneWidget); // the wallet stays
     expect(find.text('Invite a student'), findsOneWidget);
     expect(find.text('Money from lessons shows here.'), findsOneWidget);
   });
@@ -315,7 +443,7 @@ void main() {
   testPhone('the expected caption is hidden when nothing is booked', (t) async {
     await appWith(home({'month.booked_cents': 0})).pump(t);
     expect(find.textContaining('expected from booked'), findsNothing);
-    expect(find.text('S\$1,601.88'), findsOneWidget);
+    expect(find.text('S\$1,598.52'), findsOneWidget);
   });
 
   testPhone('a coach with no earnings and an empty wallet has no money', (
@@ -327,6 +455,8 @@ void main() {
         'month.best_month_cents': null,
         'month.booked_cents': 0,
         'money.wallet_cents': 0,
+        'money.pending_cents': 0,
+        'money.can_withdraw': false,
         'students': null,
       }),
     ).pump(t);
@@ -335,7 +465,7 @@ void main() {
     expect(
       find.byWidgetPredicate((w) {
         final text = w is Text ? w.data ?? '' : '';
-        return text.contains('S\$') && !text.contains("'s card");
+        return text.contains('S\$') && !text.startsWith('You earn ');
       }),
       findsNothing,
     );
@@ -414,6 +544,16 @@ void main() {
     expect(size.height, greaterThanOrEqualTo(44));
   });
 
+  testPhone('with nothing to withdraw, Home has no Withdraw prompt '
+      'but still shows what is pending', (t) async {
+    await appWith(home({'money.wallet_cents': 0, 'money.can_withdraw': false}))
+        .pump(t);
+    expect(find.widgetWithText(TextButton, 'Withdraw'), findsNothing);
+    expect(find.textContaining('Withdraw by'), findsNothing);
+    expect(find.text('S\$0'), findsOneWidget);
+    expect(find.text('S\$76.12 pending'), findsOneWidget);
+  });
+
   testPhone('the Invite pill has a 44px tap target', (t) async {
     await appWith(home()).pump(t);
     final size = t.getSize(find.bySemanticsLabel('Invite').first);
@@ -480,7 +620,7 @@ void main() {
       final bar = t.widget<FractionallySizedBox>(
         find.byKey(const ValueKey('milestone-bar-fill')),
       );
-      expect(bar.widthFactor, closeTo(160188 / 468984, 1e-9));
+      expect(bar.widthFactor, closeTo(159852 / 468336, 1e-9));
     });
 
     testPhone('the bar is capped at 100%', (t) async {
@@ -496,7 +636,7 @@ void main() {
       expect(find.text('December to date'), findsNothing);
       expect(find.text('On your way'), findsNothing);
       expect(find.byKey(const ValueKey('milestone-bar-fill')), findsNothing);
-      expect(find.text('S\$1,601.88'), findsOneWidget); // the stat
+      expect(find.text('S\$1,598.52'), findsOneWidget); // the stat
     });
 
     testPhone('never earned: no milestone', (t) async {
@@ -515,9 +655,11 @@ void main() {
       'top':
           top ??
           [
-            {'name': 'Alex Tan', 'earned_cents': 30512},
-            {'name': 'Priya Lim', 'earned_cents': 30512},
-            {'name': 'Chloe', 'earned_cents': 22884},
+            {'name': 'Alex Tan', 'earned_cents': 30448},
+            {'name': 'Priya Lim', 'earned_cents': 30448},
+            {'name': 'Chloe', 'earned_cents': 22836},
+            {'name': 'James Wong', 'earned_cents': 22836},
+            {'name': 'Marcus Tan', 'earned_cents': 22836},
           ],
       'lines': lines,
     };
@@ -528,42 +670,66 @@ void main() {
         )
         .widthFactor!;
 
-    String medal(WidgetTester t, int rank) => t
-        .widget<Text>(
-          find.descendant(
-            of: find.byKey(ValueKey('student-medal-$rank')),
-            matching: find.byType(Text),
-          ),
-        )
-        .data!;
+    /// The metal of the crown row [rank] wears.
+    CrownMetal crown(WidgetTester t, int rank) {
+      final paints = find.descendant(
+        of: find.byKey(ValueKey('student-crown-$rank')),
+        matching: find.byType(CustomPaint),
+      );
+      return t
+          .widgetList<CustomPaint>(paints)
+          .map((p) => p.painter)
+          .whereType<Crown>()
+          .single
+          .metal;
+    }
 
-    testPhone('the top three are a leaderboard; a tie shares its place', (
+    const byRow = [
+      CrownMetal.gold,
+      CrownMetal.silver,
+      CrownMetal.bronze,
+      CrownMetal.iron,
+      CrownMetal.iron,
+    ];
+
+    testPhone('the top five are a leaderboard; a tie shares its place', (
       t,
     ) async {
       final handle = t.ensureSemantics();
       await appWith(home()).pump(t);
-      for (final s in ['Alex Tan', 'Priya Lim', 'Chloe']) {
-        expect(find.text(s), findsOneWidget, reason: s);
-      }
-      expect(find.text('S\$305.12'), findsNWidgets(2));
-      expect(find.text('S\$228.84'), findsOneWidget);
+      expect(find.text('S\$304.48'), findsNWidgets(2));
+      expect(find.text('S\$228.36'), findsNWidgets(3));
       expect(fill(t, 1), 1.0);
       expect(fill(t, 2), 1.0);
-      expect(fill(t, 3), closeTo(22884 / 30512, 1e-9));
-      // Alex and Priya earned the same: both 1st, and Chloe is 3rd.
-      expect([medal(t, 1), medal(t, 2), medal(t, 3)], ['1', '1', '3']);
+      expect(fill(t, 3), closeTo(22836 / 30448, 1e-9));
+      expect(fill(t, 5), closeTo(22836 / 30448, 1e-9));
+      // Alex and Priya earned the same and share 1st in words, but the
+      // crowns go by row whatever the ties (Joshua, 9 Dec 2026): gold,
+      // silver, bronze, then iron circlets.
+      expect([for (var r = 1; r <= 5; r++) crown(t, r)], byRow);
       expect(find.text('Tied for the top spot'), findsOneWidget);
       expect(
         find.bySemanticsLabel(
-          'Joint 1st, Alex Tan, S\$305.12, Tied for the top spot',
+          'Joint 1st, Alex Tan, S\$304.48, Tied for the top spot',
         ),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel('Joint 1st, Priya Lim, S\$305.12'),
+        find.bySemanticsLabel('Joint 1st, Priya Lim, S\$304.48'),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel('3rd, Chloe, S\$228.84'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Joint 3rd, Chloe, S\$228.36'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Joint 3rd, James Wong, S\$228.36'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Joint 3rd, Marcus Tan, S\$228.36'),
+        findsOneWidget,
+      );
       handle.dispose();
     });
 
@@ -572,20 +738,24 @@ void main() {
         home({
           'students': card(
             top: [
-              {'name': 'Alex Tan', 'earned_cents': 30512},
-              {'name': 'Priya Lim', 'earned_cents': 22884},
-              {'name': 'Chloe', 'earned_cents': 7628},
+              {'name': 'Alex Tan', 'earned_cents': 30448},
+              {'name': 'Priya Lim', 'earned_cents': 22836},
+              {'name': 'Chloe', 'earned_cents': 7612},
+              {'name': 'Marcus Lee', 'earned_cents': 3814},
+              {'name': 'Ravi Nair', 'earned_cents': 1907},
             ],
           ),
         }),
       ).pump(t);
-      expect([medal(t, 1), medal(t, 2), medal(t, 3)], ['1', '2', '3']);
-      expect(find.text('S\$76.28 ahead of Priya'), findsOneWidget);
+      // Every place its own; the crowns are the same as with ties.
+      expect([for (var r = 1; r <= 5; r++) crown(t, r)], byRow);
+      expect(find.text('S\$76.12 ahead of Priya'), findsOneWidget);
     });
 
     testPhone("the card sits under the day's lessons", (t) async {
       await appWith(home()).pump(t);
-      final lesson = t.getTopLeft(find.text('Marcus Tan'));
+      // Marcus is today's lesson first, and on the leaderboard below.
+      final lesson = t.getTopLeft(find.text('Marcus Tan').first);
       final students = t.getTopLeft(find.text('Your students'));
       expect(students.dy, greaterThan(lesson.dy));
     });
@@ -621,7 +791,7 @@ void main() {
         home({
           'students': card(
             top: [
-              {'name': 'Chloe', 'earned_cents': 7628},
+              {'name': 'Chloe', 'earned_cents': 7612},
             ],
           ),
         }),
@@ -819,7 +989,7 @@ void main() {
       expect(find.text('S\$400'), findsOneWidget);
 
       wallet = 52000;
-      await t.fling(find.text('Marcus Tan'), const Offset(0, 400), 1000);
+      await t.fling(find.text('Marcus Tan').first, const Offset(0, 400), 1000);
       await t.pumpAndSettle();
       expect(app.requestsTo('GET', '/api/v1/coach/home'), hasLength(2));
       expect(find.text('S\$520'), findsOneWidget);
@@ -833,9 +1003,15 @@ void main() {
       );
       await app.pump(t);
       fail = true;
-      await t.fling(find.text('Marcus Tan'), const Offset(0, 400), 1000);
+      await t.fling(find.text('Marcus Tan').first, const Offset(0, 400), 1000);
       await t.pumpAndSettle();
-      expect(find.text('Marcus Tan'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(HcLessonCard),
+          matching: find.text('Marcus Tan'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 
@@ -862,7 +1038,8 @@ void main() {
       await appWith(dayOne()).pump(t);
       await t.tap(find.text('Photo and showcase video'));
       await t.pumpAndSettle();
-      expect(find.text('Step 3 of 6'), findsOneWidget);
+      expect(find.text('Photo and showcase video'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
     });
 
     testPhone('with no weekly hours, Today asks for them', (t) async {
@@ -871,23 +1048,23 @@ void main() {
       expect(find.text('Fill your week'), findsNothing);
       await t.tap(find.text('Set your hours'));
       await t.pumpAndSettle();
-      expect(find.text('Step 5 of 6'), findsOneWidget);
+      expect(find.text('Weekly hours'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
     });
   });
 
   group('tabs', () {
-    testPhone('Students opens a placeholder', (t) async {
-      await appWith(home()).pump(t);
-      for (final name in ['Students']) {
-        await t.tap(find.text(name));
-        await t.pumpAndSettle();
-        expect(
-          find.text('$name is coming in a later update.'),
-          findsOneWidget,
-          reason: name,
-        );
-        expect(find.text('Home'), findsOneWidget, reason: 'tab bar on $name');
-      }
+    testPhone('Students opens /students', (t) async {
+      final app = appWith(home());
+      await app.pump(t);
+      await t.tap(find.text('Students'));
+      await t.pumpAndSettle();
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.students,
+      );
+      expect(find.text('Students is coming in a later update.'), findsNothing);
+      expect(find.text('Home'), findsOneWidget, reason: 'tab bar on Students');
     });
 
     testPhone('Schedule opens /schedule', (t) async {

@@ -24,6 +24,12 @@ class FakeMediaPicker implements MediaPicker {
 
   @override
   Future<PickedVideo?> pickVideo() async => video;
+
+  @override
+  Future<PickedPhoto?> pickEvidencePhoto() async => null;
+
+  @override
+  Future<PickedPdf?> pickPdf() async => null;
 }
 
 /// A 300 by 200 PNG, as the picker would answer.
@@ -139,7 +145,7 @@ void main() {
   testPhone('with nothing added, it offers both', (t) async {
     final m = MediaApp(picker: FakeMediaPicker());
     await m.open(t);
-    expect(find.text('Step 3 of 6'), findsOneWidget);
+    expect(find.text('2 of 6 done'), findsOneWidget);
     expect(find.text('Add a photo'), findsOneWidget);
     expect(find.text('Add a video'), findsOneWidget);
     expect(

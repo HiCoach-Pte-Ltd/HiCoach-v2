@@ -2,12 +2,11 @@
 <% state = @page.state %>
 
 <section class="web-card">
+  <% if flash[:class_gone] %>
+    <p class="web-notice" role="status"><%= flash[:class_gone] %></p>
+  <% end %>
   <div class="web-center">
-    <% if @page.coach_photo_url.present? %>
-      <img class="web-avatar web-avatar-large" src="<%= @page.coach_photo_url %>" alt="" referrerpolicy="no-referrer">
-    <% else %>
-      <span class="web-avatar web-avatar-large web-avatar-initial" aria-hidden="true"><%= @page.coach_name.first %></span>
-    <% end %>
+    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name, large: true %>
     <h1 class="web-title"><%= @page.coach_name %></h1>
     <% @page.price_lines.each do |line| %>
       <p class="web-intro"><%= line %></p>
@@ -20,6 +19,19 @@
 
   <% if flash[:book_error] %>
     <p class="web-error web-notice-error" role="alert"><%= flash[:book_error] %></p>
+  <% end %>
+
+  <% if @page.classes.any? %>
+    <section class="web-classes">
+      <h2 class="web-subtitle">Group classes</h2>
+      <%= render "classes", classes: @page.classes.first(Student::BookingPage::CLASSES_SHOWN) %>
+      <% if (more = @page.classes.drop(Student::BookingPage::CLASSES_SHOWN)).any? %>
+        <details class="web-more">
+          <summary>Show <%= pluralize(more.size, "more class", plural: "more classes") %></summary>
+          <%= render "classes", classes: more %>
+        </details>
+      <% end %>
+    </section>
   <% end %>
 
   <% if state == :own %>
@@ -37,17 +49,22 @@
       <p class="web-intro"><%= @page.none_line %></p>
     <% elsif state == :signed_out %>
       <h2 class="web-subtitle">Free times</h2>
+      <% if @page.short_line %>
+        <p class="web-hint"><%= @page.short_line %></p>
+      <% end %>
       <% @page.days.each do |day| %>
         <div class="web-day">
           <p class="web-day-label"><%= day.label %></p>
           <div class="web-slots">
             <% day.slots.each do |slot| %>
-              <span class="web-slot web-slot-shown"><%= slot.label %></span>
+              <span class="web-slot web-slot-shown"><%= slot.label %><% if slot.length %> <span class="web-slot-length"><%= slot.length %></span><% end %></span>
             <% end %>
           </div>
         </div>
       <% end %>
       <%= render "web/shared/sign_in", heading: "Sign in to book", return_to: @page.path %>
+    <% elsif state == :stopped %>
+      <p class="web-error" role="alert"><%= @page.stopped_line %></p>
     <% elsif state == :owes %>
       <p class="web-error" role="alert"><%= @page.owes_line %></p>
       <a class="web-button" href="<%= @page.card_page %>">Your card</a>
@@ -57,6 +74,12 @@
     <% else %>
       <h2 class="web-subtitle">Book a lesson</h2>
       <p class="web-intro"><%= @page.pick_line %></p>
+      <% if @page.short_line %>
+        <p class="web-hint"><%= @page.short_line %></p>
+      <% end %>
+      <% if @page.days.any? { |day| day.slots.any?(&:busy) } %>
+        <p class="web-hint"><%= @page.busy_line %></p>
+      <% end %>
       <%= form_with url: @page.book_path, method: :post, class: "web-form" do %>
         <% if @page.choose_sport? %>
           <fieldset class="web-day">
@@ -71,15 +94,37 @@
             <legend><%= day.label %></legend>
             <div class="web-slots">
               <% day.slots.each do |slot| %>
-                <label class="web-slot">
+                <label class="web-slot<%= " web-slot-busy" if slot.busy %>">
                   <input type="checkbox" name="times[]" value="<%= slot.value %>">
                   <span><%= slot.label %></span>
+                  <% if slot.length %><span class="web-slot-length"><%= slot.length %></span><% end %>
+                  <% if slot.busy %><span class="web-slot-busy-note"><%= Student::BookingPage::BUSY_WORDS %></span><% end %>
                 </label>
               <% end %>
             </div>
           </fieldset>
         <% end %>
-        <label class="web-check"><input type="checkbox" name="repeat" value="1"> <span>Repeat every week</span></label>
+        <fieldset class="web-day">
+          <legend>How often?</legend>
+          <label class="web-check"><input type="radio" name="repeat" value="" checked> <span>Just once</span></label>
+          <label class="web-check"><input type="radio" name="repeat" value="1"> <span>Every week</span></label>
+        </fieldset>
+        <% if (choices = @page.class_choices).any? %>
+          <div class="web-field">
+            <label class="web-label" for="book-class-size">How many students?</label>
+            <select id="book-class-size" name="class_size" aria-describedby="book-class-lines">
+              <% choices.each do |value, label| %>
+                <option value="<%= value %>"><%= label %></option>
+              <% end %>
+            </select>
+            <div id="book-class-lines">
+              <% @page.class_price_lines.each do |line| %>
+                <p class="web-hint"><%= line %></p>
+              <% end %>
+              <p class="web-hint"><%= @page.class_line %></p>
+            </div>
+          </div>
+        <% end %>
         <fieldset class="web-day">
           <legend>Who is it for?</legend>
           <% @page.people.each_with_index do |(id, name), i| %>
@@ -143,6 +188,18 @@
         <% if @page.hold_line %>
           <p class="web-hint web-center"><%= @page.hold_line %></p>
         <% end %>
+      <% end %>
+      <% if @page.class_choices.any? %>
+        <%# A group class needs a place; a lesson's can be agreed later. The server checks it too. %>
+        <script>
+          (function () {
+            var size = document.getElementById("book-class-size");
+            var place = document.getElementById("book-place");
+            function need() { place.required = size.value !== ""; }
+            size.addEventListener("change", need);
+            need();
+          })();
+        </script>
       <% end %>
       <% if @page.place_search? %>
         <%= render "web/shared/place_search_script" %>

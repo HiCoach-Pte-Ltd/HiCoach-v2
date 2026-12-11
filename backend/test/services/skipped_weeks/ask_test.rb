@@ -34,6 +34,14 @@ module SkippedWeeks
       assert_equal week.id, boxing_day(at: t("2027-01-23 10:59")).id
     end
 
+    test "with travel time, a time next to another lesson is neither shown nor taken" do
+      next_to_chloe = t("2027-01-02 10:00")   # Chloe's own lesson is at 11:00 that day
+      assert_includes free_times(200), next_to_chloe
+      coach.update!(travel_minutes: 15)
+      assert_not_includes free_times(200), next_to_chloe
+      assert_equal "slot_not_offered", refusal([ next_to_chloe ]).code
+    end
+
     test "asking makes one booking that offers the times, and Daniel is told" do
       times = free_times(2)
       lesson = ask(times, note: "Any morning works")

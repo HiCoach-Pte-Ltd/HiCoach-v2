@@ -6,7 +6,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../format/sg_format.dart';
 import '../models/class_card.dart';
-import 'lesson_card.dart' show HcIconLine;
+import 'lesson_card.dart' show HcIconLine, HcRainLine;
 import 'pressable.dart';
 
 /// "Group class · 2 of 4 joined" ("Weekly class · ..." for a class that
@@ -75,7 +75,6 @@ class HcClassCard extends StatelessWidget {
     final c = context.colors;
     final start = SgFormat.toSingapore(groupClass.startsAt);
     final rain = groupClass.rain;
-    final rainCheck = rain?.check;
     final (blockFill, timeColor, lengthColor) = next
         ? (c.emerald500, c.ink, c.ink)
         : groupClass.held && !over
@@ -84,6 +83,7 @@ class HcClassCard extends StatelessWidget {
 
     return HcPressable(
       onTap: onTap,
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
       builder: (context, pressed) => Semantics(
         container: true,
         button: onTap != null,
@@ -142,18 +142,7 @@ class HcClassCard extends StatelessWidget {
                           text: groupClass.locationName,
                           textColor: c.grey,
                         ),
-                        if (rain?.line case final line?)
-                          HcIconLine(
-                            icon: Symbols.water_drop_rounded,
-                            text: line,
-                            textColor: c.grey,
-                          ),
-                        if (rainCheck != null)
-                          HcIconLine(
-                            icon: Symbols.umbrella_rounded,
-                            text: rainCheck.line,
-                            textColor: rainCheck.rained ? c.ink : c.grey,
-                          ),
+                        if (rain != null) HcRainLine(rain: rain),
                         const SizedBox(height: HiCoachShape.space12),
                         HcClassMark(groupClass: groupClass, over: over),
                       ],

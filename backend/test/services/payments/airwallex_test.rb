@@ -98,11 +98,25 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert sent(1)["request_id"].present?
   end
 
-  test "a refusal says Airwallex's code and never its message" do
-    @replies.push(signed_in, reply(400, code: "invalid_argument", message: "customer cus_1 has a private detail"))
+  test "a refused card payment says Airwallex's code and its sentence; a refused payout never its sentence" do
+    @replies.push(signed_in, reply(400, code: "validation_error", message: "card must be provided
+ when type is card"))
     error = assert_raises(Payments::Unavailable) { @gateway.card_setup("cus_1") }
-    assert_includes error.message, "400 invalid_argument"
-    assert_not_includes error.message, "private detail"
+    assert_equal "Airwallex answered 400 validation_error: card must be provided when type is card", error.message
+
+    @replies.push(reply(500, code: "internal_error", message: "account 123-456-789 has a private detail"))
+    error = assert_raises(Payments::Unavailable) { @gateway.payout("tra_1") }
+    assert_equal "Airwallex answered 500 internal_error", error.message
+  end
+
+  test "a refusal names the request field Airwallex faults, when it is a field's name" do
+    @replies.push(signed_in, reply(400, code: "validation_error", source: "payment_method.id", message: "must be provided"))
+    error = assert_raises(Payments::Unavailable) { @gateway.card_setup("cus_1") }
+    assert_equal "Airwallex answered 400 validation_error (payment_method.id): must be provided", error.message
+
+    @replies.push(reply(400, code: "validation_error", source: "a private detail"))
+    error = assert_raises(Payments::Unavailable) { @gateway.card_setup("cus_1") }
+    assert_equal "Airwallex answered 400 validation_error", error.message
   end
 
   test "wrong keys and an unreadable answer are both unavailable" do
@@ -138,42 +152,41 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
 
   test "a hold asks the saved card to set the money aside, with the student absent" do
     @replies.push(signed_in, reply(200, id: "int_9", status: "REQUIRES_CAPTURE"))
-    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     assert_equal [ "held", nil ], [ hold.status, hold.failure_code ]
     assert_equal "/api/v1/pa/payment_intents/int_9/confirm", @requests.last.path
-    assert_equal [ "cus_1", "cst_1", "merchant" ], sent(1).values_at("customer_id", "payment_consent_id", "triggered_by")
-    assert_equal({ "id" => "mtd_1", "type" => "card" }, sent(1)["payment_method"])
+    assert_equal %w[customer_id payment_consent_id payment_method_options request_id], sent(1).keys.sort
+    assert_equal [ "cus_1", "cst_1" ], sent(1).values_at("customer_id", "payment_consent_id")
     assert_equal false, sent(1).dig("payment_method_options", "card", "auto_capture")
   end
 
   test "a bank that wants the student's approval is needs_action" do
     @replies.push(signed_in, reply(200, id: "int_9", status: "REQUIRES_CUSTOMER_ACTION"))
-    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: nil)
+    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     assert_equal "needs_action", hold.status
-    assert_not sent(1).key?("payment_method")
   end
 
   test "the bank saying no is a declined hold with its reason" do
     @replies.push(signed_in, reply(400, code: "issuer_declined", message: "private detail"))
-    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+    hold = @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     assert_equal [ "declined", "issuer_declined" ], [ hold.status, hold.failure_code ]
   end
 
   test "any other refusal of a hold, or a status nobody expected, is not a decline" do
     @replies.push(signed_in, reply(400, code: "validation_error"))
     error = assert_raises(Payments::Unavailable) do
-      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     end
     assert_equal "validation_error", error.code
 
     @replies.push(reply(200, id: "int_9", status: "REQUIRES_PAYMENT_METHOD"))
     assert_raises(Payments::Unavailable) do
-      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     end
 
     @replies.push(reply(503, "down"))
     assert_raises(Payments::Unavailable) do
-      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1", payment_method_id: "mtd_1")
+      @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1")
     end
   end
 
@@ -258,6 +271,30 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal "/api/v1/beneficiaries/370d83d6-52e8-4bdd-97b6-56d18c5ba4d0/delete", @requests.last.path
     assert_equal "2025-06-30", @requests.last["x-api-version"]
     assert_raises(Payments::Unavailable) { @gateway.delete_recipient("../transfers") }
+  end
+
+  test "a refund goes back to the payment it came from, made once for its request" do
+    @replies.push(signed_in, reply(201, id: "rfd_1", status: "RECEIVED", request_id: "req-1"))
+    refund = @gateway.create_refund("int_1", amount_cents: 3999, request_id: "req-1")
+    assert_equal [ "rfd_1", "sent", "RECEIVED", nil ], [ refund.id, refund.status, refund.state, refund.failure_reason ]
+    assert_equal "/api/v1/pa/refunds/create", @requests.last.path
+    assert_equal({ "request_id" => "req-1", "payment_intent_id" => "int_1", "amount" => 39.99 }, sent(1))
+
+    @replies.push(reply(400, code: "amount_above_limit"), reply(500, code: "internal_error"))
+    assert_raises(Payments::RefundRefused) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
+    assert_raises(Payments::Unavailable) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
+  end
+
+  test "a refund is read as sent, done or failed, and found by its request" do
+    @replies.push(signed_in, reply(200, id: "rfd_1", status: "ACCEPTED"), reply(200, id: "rfd_1", status: "SETTLED"),
+                  reply(200, id: "rfd_1", status: "FAILED", failure_details: { code: "provider_declined", message: "Too old" }),
+                  reply(200, items: [ { id: "rfd_9", status: "RECEIVED", request_id: "req-9" } ]), reply(200, items: []))
+    assert_equal %w[done done], Array.new(2) { @gateway.refund("rfd_1").status }
+    assert_equal [ "failed", "provider_declined: Too old" ], @gateway.refund("rfd_1").then { [ _1.status, _1.failure_reason ] }
+    assert_equal "rfd_9", @gateway.find_refund("int_1", "req-9").id
+    assert_equal "/api/v1/pa/refunds?payment_intent_id=int_1&page_size=100", @requests.last.path
+    assert_nil @gateway.find_refund("int_1", "req-10")
+    assert_raises(Payments::Unavailable) { @gateway.refund("../accounts") }
   end
 
   test "a payout is a local transfer in Singapore dollars to a saved bank account, made once for its request" do

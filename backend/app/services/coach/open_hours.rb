@@ -1,0 +1,118 @@
+module Coach
+  # How a coach's open hours were, or will be, used (decided 10 Dec 2026): lessons and group classes,
+  # travel and free. Open hours are the weekly hours as they are set now, without the coach's holidays
+  # and the times they are busy in Google Calendar; a lesson given in such a time still counts as open
+  # and taken. Lessons outside the weekly hours count for none of it.
+  #
+  # Travel is what students can't book around each lesson: the coach's own travel time before and
+  # after it (CoachProfile#travel_minutes). Between lessons the coach put back to back there is none.
+  # A free gap too short for a lesson still counts as free.
+  class OpenHours
+    # Seconds of each.
+    Split = Data.define(:lessons, :travel, :free) do
+      def +(other) = with(lessons: lessons + other.lessons, travel: travel + other.travel, free: free + other.free)
+      def open = lessons + travel + free
+      # Whole percentages of the open hours, nil when no hour was open.
+      def lessons_percent = percent(lessons)
+      def travel_percent = percent(travel)
+
+      private
+
+      def percent(part) = ((part * 100.0 / open).round if open.positive?)
+    end
+    NONE = Split.new(lessons: 0, travel: 0, free: 0)
+
+    def initialize(coach_profile, taught:, now:)
+      @coach = coach_profile
+      @taught = taught
+      @now = now.in_time_zone
+      @travel = coach_profile.travel_minutes.minutes
+    end
+
+    # These Singapore dates up to now, from the coach's first lesson.
+    def past(from, to)
+      past_dates(from, to).sum(NONE) { |date| split(blocks(date, to: @now), lessons_on(date), busy_on(date)) }
+    end
+
+    # From now to the end of that date: what is booked, the weekly times series and classes hold too.
+    def ahead(to)
+      today = @now.to_date
+      diary = FreeSlots::Diary.new(@coach, from: today, to: to)
+      (today..to).sum(NONE) do |date|
+        booked = diary.commitments(date.in_time_zone - @travel, (date + 1).in_time_zone + @travel)
+        split(blocks(date, from: @now), lessons_on(date) + booked, busy_on(date))
+      end
+    end
+
+    # { [weekday 1 to 7, hour] => Split } for the same dates as past, in steps of so many hours.
+    def by_weekday_and_hour(from, to, step:)
+      past_dates(from, to).each_with_object(Hash.new(NONE)) do |date, totals|
+        (0...24).step(step) do |hour|
+          starts_at = date.in_time_zone + hour.hours
+          parts = clip(blocks(date, to: @now), starts_at, starts_at + step.hours)
+          totals[[ date.cwday, hour ]] += split(parts, lessons_on(date), busy_on(date)) if parts.any?
+        end
+      end
+    end
+
+    private
+
+    def past_dates(from, to)
+      first = @taught.first_on
+      first ? ([ from, first ].max..[ to, @now.to_date ].min) : []
+    end
+
+    # The weekly hours on that date as times, none on a holiday, cut to from and to.
+    def blocks(date, from: nil, to: nil)
+      return [] if holidays.any? { |starts_on, ends_on| (starts_on..ends_on).cover?(date) }
+
+      midnight = date.in_time_zone
+      clip(hours.fetch(date.cwday, []).map { [ midnight + _1.start_minute.minutes, midnight + _1.end_minute.minutes ] },
+           from || midnight, to || midnight + 1.day)
+    end
+
+    def split(blocks, lessons, busy)
+      taken = covered(blocks, lessons)
+      unavailable = covered(blocks, lessons + busy)
+      with_travel = @travel.zero? ? unavailable : covered(blocks, lessons.map { |a, b| [ a - @travel, b + @travel ] } + busy)
+      Split.new(lessons: taken, travel: with_travel - unavailable, free: blocks.sum { |a, b| b - a } - with_travel)
+    end
+
+    def clip(spans, from, to) = spans.map { |a, b| [ [ a, from ].max, [ b, to ].min ] }.select { |a, b| b > a }
+
+    # How many seconds of the blocks the spans cover, counting an overlap once.
+    def covered(blocks, spans)
+      blocks.sum do |from, to|
+        reached = from
+        clip(spans, from, to).sort.sum(0) do |a, b|
+          start = [ a, reached ].max
+          next 0 unless b > start
+
+          reached = b
+          b - start
+        end
+      end
+    end
+
+    def hours = @hours ||= @coach.weekly_availabilities.to_a.group_by(&:weekday)
+    def holidays = @holidays ||= CoachHoliday.where(coach_profile: @coach).pluck(:starts_on, :ends_on)
+
+    def lessons_on(date)
+      @lessons_on ||= @taught.rows.group_by { _1.starts_at.to_date }.transform_values { |rows| rows.map { [ _1.starts_at, _1.ends_at ] } }
+      @lessons_on.fetch(date, [])
+    end
+
+    def busy_on(date)
+      @busy_on ||= {}
+      @busy_on[date] ||= clip(busy, date.in_time_zone, (date + 1).in_time_zone)
+    end
+
+    def busy
+      @busy ||= if @coach.user.calendar_connections.exists?
+        @coach.user.calendar_busy_blocks.pluck(:starts_at, :ends_at).map { |a, b| [ a.in_time_zone, b.in_time_zone ] }
+      else
+        []
+      end
+    end
+  end
+end

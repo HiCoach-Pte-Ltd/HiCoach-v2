@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/media/bucket_upload.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/section_label.dart';
@@ -127,7 +128,6 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     final notifier = ref.read(mediaProvider.notifier);
     final both = media?.photoUrl != null && media?.videoUrl != null;
     return SetupStepScaffold(
-      stepNumber: 3,
       title: 'Photo and showcase video',
       line: 'What students see first when they choose a coach.',
       action: media == null || !both

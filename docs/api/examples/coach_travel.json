@@ -1,0 +1,107 @@
+{
+  "period": "2026-12",
+  "ready": false,
+  "line": "You can do this again from 1 January. The figures go when you close the app.",
+  "figures": {
+    "hourly": {
+      "with_travel": "S$58",
+      "teaching": "S$76",
+      "students": [
+        {
+          "name": "Priya Lim",
+          "cents": 6934,
+          "line": "S$69 an hour",
+          "note": "5 h taught, 30 min travel"
+        },
+        {
+          "name": "Ravi Nair",
+          "cents": 6102,
+          "line": "S$61 an hour",
+          "note": "4 h taught, 1 h travel"
+        },
+        {
+          "name": "Chloe Wong",
+          "cents": 5811,
+          "line": "S$58 an hour",
+          "note": "4 h taught, 1 h 15 min travel"
+        },
+        {
+          "name": "Marcus Lee",
+          "cents": 5384,
+          "line": "S$54 an hour",
+          "note": "3 h taught, 1 h 15 min travel"
+        },
+        {
+          "name": "Hui Min",
+          "cents": 4358,
+          "line": "S$44 an hour",
+          "note": "2 h taught, 1 h 30 min travel"
+        }
+      ],
+      "places": [
+        {
+          "name": "Kallang Tennis Centre",
+          "cents": 6597,
+          "line": "S$66 an hour",
+          "note": "8 h taught, 1 h 15 min travel"
+        },
+        {
+          "name": "Farrer Park Tennis Centre",
+          "cents": 5867,
+          "line": "S$59 an hour",
+          "note": "5 h taught, 1 h 30 min travel"
+        },
+        {
+          "name": "Burghley Tennis Centre",
+          "cents": 5384,
+          "line": "S$54 an hour",
+          "note": "3 h taught, 1 h 15 min travel"
+        },
+        {
+          "name": "East Coast Park",
+          "cents": 4358,
+          "line": "S$44 an hour",
+          "note": "2 h taught, 1 h 30 min travel"
+        }
+      ]
+    },
+    "distance": {
+      "line": "115 km",
+      "to": "to 18 lessons this month",
+      "rows": [
+        {
+          "name": "Hui Min",
+          "metres": 34000,
+          "line": "34 km",
+          "note": "2 lessons, about 17 km each"
+        },
+        {
+          "name": "Marcus Lee",
+          "metres": 28000,
+          "line": "28 km",
+          "note": "3 lessons, about 9 km each"
+        },
+        {
+          "name": "Chloe Wong",
+          "metres": 26000,
+          "line": "26 km",
+          "note": "4 lessons, about 6 km each"
+        },
+        {
+          "name": "Ravi Nair",
+          "metres": 19000,
+          "line": "19 km",
+          "note": "4 lessons, about 5 km each"
+        },
+        {
+          "name": "Priya Lim",
+          "metres": 8000,
+          "line": "8 km",
+          "note": "5 lessons, about 2 km each"
+        }
+      ]
+    },
+    "note": null,
+    "credit": "Driving distances and times from Google Maps, without traffic."
+  }
+}

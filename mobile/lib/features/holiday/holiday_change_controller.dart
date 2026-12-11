@@ -9,6 +9,7 @@ import '../lesson/reschedule_options.dart' show isoDate;
 import '../schedule/schedule_controller.dart';
 import '../schedule/schedule_models.dart';
 import '../schedule/week_view.dart' show sgDay;
+import 'coach_holidays.dart';
 import 'holiday_change.dart';
 
 /// One holiday being removed or given new dates, over the Dates, Review and
@@ -73,7 +74,11 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
   Future<HolidayChange>? _sending;
 
   @override
-  HolidayChangeDraft build() => const HolidayChangeDraft();
+  HolidayChangeDraft build() {
+    // Keeps the coach's holidays read, so their days can't be picked.
+    ref.listen(coachHolidaysProvider, (_, _) {});
+    return const HolidayChangeDraft();
+  }
 
   DateTime get _today => sgDay(ref.read(clockProvider)());
 
@@ -99,15 +104,11 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
   }
 
   /// Why [day] can't be picked, or null: a day before today, or a day of
-  /// another holiday the Schedule shows. For a holiday that has started only a
+  /// another of the coach's holidays. For a holiday that has started only a
   /// last day can be picked, so a day before its first is out too.
   String? unavailable(DateTime day) {
     if (day.isBefore(_today)) return 'past';
-    final id = state.holiday?.id;
-    final holidays = ref.read(scheduleProvider).value?.holidays ?? const [];
-    final taken = holidays.any(
-      (h) => h.id != id && !day.isBefore(h.startsOn) && !day.isAfter(h.endsOn),
-    );
+    final taken = holidayTaken(ref, day, exceptId: state.holiday?.id);
     return taken ? 'already a holiday' : null;
   }
 
@@ -189,7 +190,8 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
       // Lessons come back to, or leave, Schedule and Home.
       ref
         ..invalidate(scheduleProvider)
-        ..invalidate(homeControllerProvider);
+        ..invalidate(homeControllerProvider)
+        ..invalidate(coachHolidaysProvider);
     }
     return done;
   }

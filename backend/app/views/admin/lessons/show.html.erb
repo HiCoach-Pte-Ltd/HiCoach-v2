@@ -1,0 +1,6 @@
+<% content_for :title, "Lesson" %>
+<p><%= link_to "Lessons", admin_lessons_path %></p>
+<h1 class="admin-title"><%= @lesson.learner.name %> with <%= @lesson.coach_profile.user.name %></h1>
+<p class="admin-hint"><%= sg_time(@lesson.starts_at) %> · <%= @lesson.location_name %> ·
+  <%= @lesson.status.tr("_", " ").capitalize %><% if @lesson.payer %> · paid by <%= @lesson.payer.name %><% end %></p>
+<%= render "admin/lessons/timeline", rows: @rows %>

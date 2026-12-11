@@ -136,3 +136,33 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-compare thead th { font-size: 15px; color: var(--ink); }
 .admin-compare td .admin-muted { display: inline-block; margin-top: var(--space-1); }
 .admin-compare td p { margin: var(--space-2) 0 0; }
+
+/* Changing a lesson (admin/lesson_changes): a form of stacked parts, the day, time and length on one
+   line, which lessons as radio buttons, and place search whose suggestions are buttons in a list
+   (the script shared with the student pages names them web-place-option). */
+.admin-stack-form { display: flex; flex-direction: column; gap: var(--space-5); align-items: flex-start; }
+.admin-stack-form .admin-inline-form { margin: 0; }
+/* A long list or a text box stays inside the card on a phone. */
+.admin-stack-form > .admin-field { max-width: 100%; }
+.admin-stack-form > .admin-field:has(textarea) { width: min(100%, 560px); }
+.admin-stack-form > .admin-field textarea { min-width: 0; }
+.admin-field input[type="date"], .admin-field input[type="time"] { min-width: 0; }
+.admin-field input[type="radio"] { min-width: 0; min-height: 0; margin: 0 var(--space-2) 0 0; accent-color: var(--emerald-700); }
+.admin-field select {
+  font: 400 15px var(--font-body); color: var(--ink); background: var(--white);
+  border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); min-height: 44px; max-width: 100%;
+}
+fieldset.admin-field { border: 0; margin: 0; padding: 0; }
+fieldset.admin-field label { display: flex; align-items: center; min-height: 32px; }
+.admin-place p { margin: 0; }
+.admin-place [hidden] { display: none; }
+.admin-place-list { list-style: none; margin: 0; padding: 0; min-width: 320px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.admin-place-list li + li { border-top: 1px solid var(--line); }
+.admin-place-list .web-place-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px;
+  padding: var(--space-2) var(--space-3); border: 0; background: var(--white); font: 400 15px var(--font-body); color: var(--ink);
+  text-align: left; cursor: pointer;
+}
+.admin-place-list .web-place-option:hover, .admin-place-list .web-place-option:focus-visible { background: var(--emerald-50); }
+.admin-place-list .web-place-name { font-weight: 600; }
+.admin-place-list .web-hint { color: var(--grey); font-size: 13px; }

@@ -5,6 +5,15 @@
 # series' link. rates is the coach's hourly rate per student by class size (GroupClasses::Rates),
 # with a rate for every size from min_students to capacity.
 # It keeps the cancellation window the coach had when it was made, as a lesson does.
+# weather_step_minutes is kept the same way: how time played is rounded up when weather stops it.
+# weather_stopped_at, weather_played_minutes: when weather stopped it partway, and the minutes that
+# count as played (GroupClasses::WeatherStop); the students pay for those only.
+# listed: anyone can find it, on the coach's booking page (GroupClasses::Listed); otherwise only people
+# with the link. Read it with anyone?: a week of a weekly class goes by the weekly class's.
+# settled_at: when its students were charged, after it ended (GroupClasses::Settle).
+# started_by: the student who started it by booking the time (GroupClasses::FromRequest); nil for one the
+# coach made. surcharge_cents, surcharge_km, surcharge_when_no_trip: the coach's distance charge for its
+# place, kept as a lesson keeps its own (Surcharges) and split among the students (GroupClasses::Price).
 class GroupClass < ApplicationRecord
   include LinkCode
   include CancellationWindow
@@ -19,17 +28,22 @@ class GroupClass < ApplicationRecord
   # open: can be joined until it starts. taken: another booking took its time before anyone joined.
   # cancelled: it isn't happening, for one of CANCEL_REASONS.
   STATUSES = %w[open taken cancelled].freeze
-  # coach: the coach cancelled it (cancelled_note says why). weather: the coach cancelled it for the
+  # coach: the coach cancelled it (cancelled_why says why). weather: the coach cancelled it for the
   # weather. holiday: the coach set a holiday over it. too_few: fewer students than it needs were in
-  # it at one of its two checks (GroupClasses::MinimumCheck).
-  CANCEL_REASONS = %w[coach weather holiday too_few].freeze
+  # it at one of its two checks (GroupClasses::MinimumCheck). starter: the student who started it
+  # cancelled it (GroupClasses::GiveUp).
+  CANCEL_REASONS = %w[coach weather holiday too_few starter].freeze
 
   belongs_to :coach_profile
   belongs_to :sport
   belongs_to :group_class_series, optional: true
+  belongs_to :started_by, class_name: "Learner", optional: true
+  # The booking that asked for it, for one a student started.
+  has_one :asked_for, class_name: "Lesson", dependent: :nullify, inverse_of: :group_class
   # The place picked from Google's suggestions; nil for a place that was only typed.
   belongs_to :place, optional: true
   has_many :places, class_name: "GroupClassPlace", dependent: :destroy
+  has_many :month_shares, class_name: "ClassMonthShare", dependent: :destroy
   has_one :penalty_point, dependent: :destroy
 
   # Open classes with at least one student in.
@@ -46,9 +60,33 @@ class GroupClass < ApplicationRecord
   validates :min_students, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validates :status, inclusion: { in: STATUSES }
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
+  validates :cancelled_detail, inclusion: { in: Cancellation::DETAILS }, allow_nil: true
+  validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
   validate :minimum_fits, :ends_after_it_starts
 
+  # Its history, for the admin panel (LessonEvent): made, and cancelled.
+  has_many :events, -> { in_order }, class_name: "LessonEvent", dependent: :delete_all
+  after_create { LessonEvent.record!(self, "made", at: created_at) }
+  after_update do
+    if saved_change_to_status? && status == "cancelled"
+      LessonEvent.record!(self, "cancelled", at: cancelled_at || Time.current, user: canceller,
+                                             data: { reason: cancelled_reason, detail: cancelled_detail }.compact)
+    end
+    if saved_change_to_weather_stopped_at?
+      LessonEvent.record!(self, "weather", user: coach_profile.user, data: { stopped_at: weather_stopped_at, played_minutes: weather_played_minutes })
+    end
+  end
+
   def weekly? = group_class_series_id.present?
+
+  # Anyone can find it, not only people with the link.
+  def anyone? = (group_class_series || self).listed
+
+  # Why the coach cancelled it, as the students read it: "Sick", or the words typed for a class
+  # cancelled before 11 Dec 2026, in quotes. nil when the coach gave no why.
+  def cancelled_why
+    Copy.cancel_detail("coach", cancelled_detail) || (%("#{cancelled_note}") if cancelled_note)
+  end
 
   # Open and not started: it can still be joined, left or cancelled.
   def to_come?(now) = status == "open" && starts_at > now
@@ -80,12 +118,26 @@ class GroupClass < ApplicationRecord
   # How many students have joined.
   def joined = places.confirmed.count
 
+  # How many set what each student pays: those in it, and those who cancelled late and still count.
+  def counted = places.counted.count
+
   # "2 of 4 joined".
   def joined_line(count = joined) = "#{count} of #{capacity} joined"
 
   def rate_card = GroupClasses::Rates.new(rates)
 
+  # What the student asked for, for a class one started: the Lesson, or the RecurringSeries of a weekly one.
+  def request = weekly? ? group_class_series.asked_for : asked_for
+
   private
+
+  # Who cancelled it; nil when HiCoach did.
+  def canceller
+    case cancelled_reason
+    when "coach", "weather", "holiday" then coach_profile.user
+    when "starter" then places.find_by(learner_id: started_by_id)&.payer
+    end
+  end
 
   def minimum_fits
     errors.add(:min_students, "can't be more than the class takes") if min_students && capacity && min_students > capacity

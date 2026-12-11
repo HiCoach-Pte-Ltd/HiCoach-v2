@@ -25,6 +25,20 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Back from Google's "allow HiCoach" page (Google Calendar): the
+                 backend's page opens com.app.hicoach://app/settings/calendar,
+                 which the router takes to the calendar screen and nowhere
+                 else (appLinkScheme in router.dart). -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="true"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="com.app.hicoach" android:host="app"/>
+            </intent-filter>
         </activity>
         <!-- Sign in with Apple on Android: the backend redirects Apple's web
              sign-in result to signinwithapple://callback, which this activity

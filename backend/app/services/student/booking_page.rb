@@ -5,8 +5,13 @@ module Student
   # one. Every sentence is written here; the view shows it as given.
   class BookingPage
     Day = Data.define(:label, :slots)
-    # value: what the form sends (ISO 8601).
-    Slot = Data.define(:label, :value)
+    # value: what the form sends (ISO 8601: the start, or "start/end" for a time under an hour). length:
+    # "45 min" for a time the coach's travel time makes shorter than an hour, else nil. busy: the hour clashes with the signed-in student's own
+    # Google Calendar; it can still be picked (Joshua, 10 Dec 2026).
+    Slot = Data.define(:label, :value, :length, :busy) do
+      def initialize(label:, value:, length: nil, busy: false) = super
+    end
+    BUSY_WORDS = "Busy for you".freeze
 
     attr_reader :coach
 
@@ -25,20 +30,28 @@ module Student
     def reply_time_line = Chat::ResponseTime.new(@coach).line
 
     # :own (the coach looking at their own page), :closed (not taking bookings here yet), :signed_out
-    # (the times, and sign in to ask), :owes (a lesson still unpaid), :card (a card is needed first)
+    # (the times, and sign in to ask), :stopped (HiCoach stopped this login booking),
+    # :owes (a lesson still unpaid), :card (a card is needed first)
     # or :open.
     def state
       return :own if @user && @coach.user_id == @user.id
       return :closed unless Requests::Book.open?(@coach)
       return :signed_out unless @user
+      return :stopped if BookingStop.stopped?(@user)
       return :owes if Payments.on? && UnpaidCharge.owing_by?(@user)
       return :card if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
 
       :open
     end
 
+    # The coach's classes anyone can join, the first few open on the page and the rest behind a line.
+    CLASSES_SHOWN = 3
+
+    def classes = @classes ||= GroupClasses::Listed.call(@coach, @user, now: @now)
+
     def own_line = "This is your booking page. Students pick a time here; you answer in the coach app."
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
+    def stopped_line = Copy.refusal("account_stopped")
     def owes_line = "A lesson you've had isn't paid for yet. Pay for it on Your card, then book."
     def card_line = "Lessons are paid by card. Nothing is taken when you add it."
     def card_page = "/account/card?return_to=#{path}"
@@ -59,6 +72,41 @@ module Student
         ("Rescheduling is always free, if #{coach_first_name} accepts the new time." if Reschedules::Ask.taken_by?(@coach)) ].compact
     end
 
+    # Whether a student can start a group class with the coach (spec, "A student starts a class"): the coach
+    # has usual rates for one in a sport.
+    def self.classes?(coach_profile) = Requests::Book.coach_sports(coach_profile).any? { Requests::Book.class_sizes(_1).any? }
+
+    # [what the form sends, label] for "How many students?"; empty when the coach has no rates for
+    # classes. With several sports, every size any of them has.
+    def class_choices
+      sizes = class_sports.flat_map { Requests::Book.class_sizes(_1) }.uniq.sort
+      return [] if sizes.empty?
+
+      [ [ "", "Just one student" ], *sizes.map { [ _1.to_s, "A group class of up to #{_1}" ] } ]
+    end
+
+    # What each student pays in a class, for each sport with rates: "An hour of Tennis: S$80 alone, S$60
+    # each with 2, S$50 each with 3.", with "S$40 to S$80 each, by how many join" for many sizes.
+    def class_price_lines
+      class_sports.map do |coach_sport|
+        rates = GroupClasses::UsualRates.for(coach_sport).typed
+        cents = rates.map { _1[:hourly_rate_cents] }
+        each = if rates.size > 5 then "#{Copy.money(cents.min)} to #{Copy.money(cents.max)} each, by how many join"
+        else
+          rates.map { |rate| rate[:students] == 1 ? "#{Copy.money(rate[:hourly_rate_cents])} alone" : "#{Copy.money(rate[:hourly_rate_cents])} each with #{rate[:students]}" }.join(", ")
+        end
+        "An hour of #{coach_sport.sport.name}: #{each}."
+      end
+    end
+
+    def class_line
+      "Once #{coach_first_name} accepts, you get a link to send your friends, and they join without asking #{coach_first_name}. " \
+        "Each of you pays for yourself, by how many are in the class when it starts. A class needs a place."
+    end
+
+    def class_sports = @class_sports ||= Requests::Book.coach_sports(@coach).select { Requests::Book.class_sizes(_1).any? }
+    private :class_sports
+
     def pick_line = "Pick one or more times. Times next to each other make one longer lesson."
 
     # The days with a free time, earliest first.
@@ -67,14 +115,39 @@ module Student
         today = @now.in_time_zone.to_date
         last = Requests::Book.last_date(@now)
         diary = Coach::FreeSlots::Diary.new(@coach, from: today, to: last)
-        earliest = Requests::Book.earliest(@coach, @now)
         (today..last).filter_map do |date|
-          slots = Coach::FreeSlots.new(@coach, date: date, length_minutes: 60, now: @now, diary: diary).call[:slots]
-          free = slots.select { _1[:state] == "free" }.map { Time.iso8601(_1[:starts_at]) }.select { _1 >= earliest }
-          Day.new(label: Copy.day(date), slots: free.map { Slot.new(label: Copy.time(_1), value: _1.in_time_zone.iso8601) }) if free.any?
+          hours = Requests::Book.open_hours(@coach, date, now: @now, diary: diary)
+          Day.new(label: Copy.day(date), slots: hours.map { |from, to| slot(from, to) }) if hours.any?
         end
       end
     end
+
+    def slot(from, to)
+      minutes = ((to - from) / 60).round
+      short = minutes < 60
+      Slot.new(label: Copy.time(from), value: short ? "#{from.iso8601}/#{to.iso8601}" : from.iso8601,
+               length: ("#{minutes} min" if short), busy: busy_for_me?(from, to))
+    end
+    private :slot
+
+    # Said when a time under an hour is shown.
+    def short_line
+      return unless days.any? { |day| day.slots.any?(&:length) }
+
+      "Times marked in minutes are shorter, because #{coach_first_name} travels between lessons. You pay only for the minutes."
+    end
+
+    # Whether the student has connected Google Calendar: the page then says what "Busy for you" means.
+    def my_calendar? = @user.present? && @user.calendar_connections.readable.exists?
+
+    def busy_line = "#{BUSY_WORDS}: your Google Calendar has something then. You can still book it."
+
+    # The student's own busy times (their Google Calendar), over the weeks the page shows.
+    def busy_for_me?(starts_at, ends_at)
+      @my_busy ||= my_calendar? ? @user.calendar_busy_blocks.where("ends_at > ?", @now).to_a : []
+      @my_busy.any? { _1.starts_at < ends_at && _1.ends_at > starts_at }
+    end
+    private :busy_for_me?
 
     def none_line
       "#{coach_first_name} has no free times before #{Copy.day(Requests::Book.last_date(@now) + 1)}. Message #{coach_first_name} to find a time."
@@ -137,7 +210,7 @@ module Student
       return unless Payments.on?
 
       "For a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days, the price is held on your card when you ask, " \
-        "not taken. It is let go if the lesson isn't booked."
+        "not taken. It is let go if the lesson isn't booked.#{' For a group class, the most your place can cost is held.' if class_choices.any?}"
     end
 
     # What the next page says once the request is sent. made: lessons or series requests.

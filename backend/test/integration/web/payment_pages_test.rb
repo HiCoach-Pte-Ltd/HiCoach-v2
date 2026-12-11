@@ -239,8 +239,34 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
       end
       assert_equal t("2026-12-12 08:51"), owed.reload.paid_at
       assert_equal [ 8000 ], fake.captured.map(&:last)
-      assert_equal 7628, daniel.coach_earnings.find_by!(lesson: lesson).amount_cents
+      assert_equal 7612, daniel.coach_earnings.find_by!(lesson: lesson).amount_cents
       assert_equal "charged", lesson.card_payments.find_by!(status: "charged").status
+    end
+  end
+
+  test "a hold lost close to the lesson: Sarah pays with the form, and the lesson has its hold again" do
+    card = give_card(sarah)
+    lesson = sarahs_lesson
+    lost = CardPayment.create!(lesson: lesson, payer: sarah, payment_card: card, amount_cents: 8000, status: "released",
+                               held_at: t("2026-12-12 08:45"), settled_at: t("2026-12-14 15:00"))
+    with_payments do |fake|
+      at("2026-12-14 15:10") do
+        Payments::AskCoach.new(lesson, lost).call
+        sign_in_sarah
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Fix it now: until it's held, Daniel can call the lesson off."
+        get pay_path(lesson)
+        [ "Fix your payment", "S$80", "Enter card details" ].each { assert_includes response.body, _1 }
+        assert_not_includes response.body, "or the lesson is"
+
+        intent = start(lesson)
+        fake.approve(intent)
+        post pay_path(lesson), params: { intent_id: intent }, as: :json
+        assert_response :ok
+        get "/home/lessons/#{lesson.id}"
+        assert_not_includes response.body, "Fix the payment"
+        assert_empty LostHold.answerable
+      end
     end
   end
 end

@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/media/bucket_upload.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/models/json_fields.dart';
 import 'setup_controller.dart';
@@ -53,17 +53,6 @@ class MediaLimit {
     contentTypes: jsonStrings(json, 'content_types'),
     maxBytes: jsonInt(json, 'max_bytes'),
   );
-}
-
-/// An upload that didn't reach the bucket (the connection dropped, or the
-/// link ran out). [message] is for the coach.
-class UploadFailed implements Exception {
-  const UploadFailed(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
 }
 
 final mediaProvider =
@@ -125,34 +114,14 @@ class MediaController extends AsyncNotifier<CoachMedia> {
       body: {'kind': kind, 'content_type': contentType, 'byte_size': byteSize},
     );
     final key = jsonString(ticket, 'key');
-    final url = jsonString(ticket, 'upload_url');
-    final headers = jsonMap(ticket, 'headers');
-    try {
-      // The plain client: the bucket's link carries its own permission, so
-      // the coach's sign-in token is never sent there.
-      await ref
-          .read(dioProvider)
-          .put<void>(
-            url,
-            data: open(),
-            options: Options(
-              headers: {
-                ...headers,
-                // A browser sets the length itself (and refuses to be told).
-                if (!ref.read(isWebProvider))
-                  Headers.contentLengthHeader: byteSize,
-              },
-              sendTimeout: const Duration(minutes: 15),
-              receiveTimeout: const Duration(minutes: 2),
-            ),
-            onSendProgress: onProgress == null
-                ? null
-                : (sent, total) =>
-                      onProgress(total > 0 ? sent / total : sent / byteSize),
-          );
-    } on DioException {
-      throw const UploadFailed("The upload didn't finish. Try again.");
-    }
+    await sendToBucket(
+      ref.read(dioProvider),
+      ticket,
+      isWeb: ref.read(isWebProvider),
+      byteSize: byteSize,
+      open: open,
+      onProgress: onProgress,
+    );
     final json = await api.put('/api/v1/coach/media/$kind', body: {'key': key});
     _settle(json);
   }

@@ -19,6 +19,8 @@ module Credits
   #   what lessons have already taken from it.
   # - A lesson that was taught gives what the coach chose to give back (CreditRefund), as a batch
   #   of its own that follows the amount in the same way.
+  # - When HiCoach decides a disagreement for the student, the credit that goes back is a batch of its
+  #   own, and all of the above is taken back, down to what lessons have taken (Disagreements::GiveBack).
   #
   # lessons.reserved_credit_minutes is kept equal to what the lesson's uses take. A lesson with a
   # number there and no uses had it written straight on (sample data and tests from before credit
@@ -70,7 +72,8 @@ module Credits
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
-      wanted = Cancellations::Rules.free?(@lesson) ? 0 : @lesson.duration_minutes
+      # A booking that asks for a group class takes none: classes are paid by card.
+      wanted = Cancellations::Rules.free?(@lesson) || @lesson.for_class? ? 0 : @lesson.duration_minutes
       held = uses.sum(&:minutes)
       held -= let_go(held - wanted) if held > wanted
       held += take(wanted - held) if held < wanted
@@ -116,10 +119,12 @@ module Credits
     # rules give, one for what the coach waived. A lesson that was taught has one for what the coach
     # gave back (CreditRefund).
     def give_back
-      given = [ cancellation, weather_report ].compact
+      decided = Disagreement.find_by(lesson_id: @lesson.id, outcome: "refunded")
+      grant("decision", decided.refunded_credit_minutes, decided.decided_at) if decided
+      given = decided ? [] : [ cancellation, weather_report ].compact
       grant("weather", given.sum(&:rules_credit_back_minutes), given.filter_map { _1.try(:cancelled_at) || _1.try(:reported_at) }.min)
       grant("waiver", given.sum { _1.waived_minutes.to_i }, given.filter_map(&:waived_at).min)
-      grant("refund", credit_refund&.waived_minutes.to_i, credit_refund&.waived_at)
+      grant("refund", decided ? 0 : credit_refund&.waived_minutes.to_i, credit_refund&.waived_at)
     end
 
     def grant(source, minutes, added_at)

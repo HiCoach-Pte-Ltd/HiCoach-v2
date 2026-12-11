@@ -64,7 +64,11 @@ class HolidayHeader extends StatelessWidget {
 /// (design/canvas/project/Holiday-dates). How many lessons fall in the dates
 /// comes from the API's preview, read as soon as both days are picked.
 class HolidayDatesScreen extends ConsumerStatefulWidget {
-  const HolidayDatesScreen({super.key});
+  const HolidayDatesScreen({super.key, this.from, this.to});
+
+  /// Dates to open with (midnight UTC), picked as if the coach tapped them.
+  final DateTime? from;
+  final DateTime? to;
 
   @override
   ConsumerState<HolidayDatesScreen> createState() => _HolidayDatesScreenState();
@@ -73,6 +77,21 @@ class HolidayDatesScreen extends ConsumerStatefulWidget {
 class _HolidayDatesScreenState extends ConsumerState<HolidayDatesScreen> {
   /// The first day of the month shown; null is this month.
   DateTime? _month;
+
+  @override
+  void initState() {
+    super.initState();
+    final from = widget.from;
+    final to = widget.to;
+    if (from == null || to == null) return;
+    _month = DateTime.utc(from.year, from.month);
+    // A provider can't be changed while the screen is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final controller = ref.read(holidayControllerProvider.notifier);
+      if (controller.pick(from)) controller.pick(to);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

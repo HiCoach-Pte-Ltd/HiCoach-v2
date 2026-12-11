@@ -34,7 +34,15 @@ module Student
       when "completed" then "Completed"
       when "cancelled" then "Cancelled"
       when "declined" then "Not booked"
+      when "class_made" then "Booked"
       end
+    end
+
+    # In the lesson history: it has ended, or was cancelled with a charge.
+    def past?
+      return @past if defined?(@past)
+
+      @past = History.lists?(@lesson, now: @now)
     end
 
     def booked? = @lesson.status == "confirmed" && @lesson.ends_at > @now
@@ -93,6 +101,13 @@ module Student
       "/home/lessons/#{@lesson.id}/take_back" if Requests::TakeBack.open?(@lesson, @user)
     end
 
+    # A hold waiting for the student's bank: approve it in time or the lesson is cancelled (Payments::Approval).
+    # nil with nothing to approve.
+    def approve_line
+      by = Payments::Approval.new(@lesson, @user, now: @now).approve_by
+      "Your bank wants to approve the payment for this lesson. Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." if by
+    end
+
     # A booking whose hold the bank wants to approve with the person: the line above "Approve the
     # payment", or nil.
     def approve_booking_line
@@ -103,8 +118,22 @@ module Student
         "#{coach_first_name} accepts."
     end
 
-    # A lesson link still waiting for the student is confirmed on its own page.
+    # A lesson whose hold was lost close to it (LostHold): the line above "Fix the payment", or nil.
+    def lost_hold_line
+      record = @lesson.lost_hold
+      return if other_payer || !record&.unresolved?(@now)
+
+      next_step = if record.waiting? then "Fix it now: until it's held, #{coach_first_name} can call the lesson off."
+      else "#{coach_first_name} is still teaching it. Fix it now, or your card is tried again when the lesson ends."
+      end
+      "We can't hold the payment for this lesson any more. #{next_step}"
+    end
+
+    # A lesson link still waiting for the student is confirmed on its own page, and a booking that became
+    # a group class has the class's.
     def link_path
+      return "/g/#{@lesson.group_class.shared_code}" if @lesson.status == "class_made"
+
       link = @lesson.lesson_link || @lesson.recurring_series&.lesson_link
       "/l/#{link.display_code}" if link && @lesson.status == "waiting_for_student"
     end
@@ -118,6 +147,67 @@ module Student
       "Instead of #{whose} weekly lesson on #{Copy.day(@lesson.make_up_usual_starts_at)}, which was skipped."
     end
 
+    # The address of the page that reports weather; nil when it can't be reported now (from 1.5
+    # hours before the lesson until it ends, once).
+    def weather_path
+      "/home/lessons/#{@lesson.id}/weather" if Weather::StudentReport.open?(@lesson, now: @now)
+    end
+
+    # Weather on this lesson: a report waiting for the coach, the coach's answer, or weather that
+    # stopped play; nil with none. A weather cancellation is said by intro.
+    def weather_line
+      report = @lesson.student_weather_report
+      return waiting_weather_line(report) if report&.answerable?
+      return "#{coach_first_name} said no to the weather report, so the lesson is charged in full." if report&.status == "declined"
+
+      stopped_line(@lesson.weather_report) if @lesson.weather_report
+    end
+
+    # The address of the page that says the coach didn't show up; nil when that can't be reported now
+    # (from 10 minutes into the lesson until it ends).
+    def no_show_path
+      "/home/lessons/#{@lesson.id}/no-show" if NoShows::Report.open?(@lesson, now: @now)
+    end
+
+    # A report that the coach didn't show up: waiting for the coach, or the coach's no; else nil. One
+    # that was accepted is said by intro.
+    def no_show_line
+      report = @lesson.no_show_report
+      if report&.answerable?
+        who = report.reported_by_id == @user.id ? "You" : Copy.first_name(report.reported_by.name)
+        "#{who} reported that #{coach_first_name} didn't show up. #{coach_first_name} can answer until #{report.answer_by_words}. " \
+          "If #{coach_first_name} doesn't, the lesson is cancelled and nothing is charged."
+      elsif report&.status == "declined"
+        charge = Cancellations::Rules.free?(@lesson) ? "" : ", so it is charged in full"
+        "#{coach_first_name} says the lesson went ahead#{charge}."
+      end
+    end
+
+    # Where the button that takes the report back posts, while the coach hasn't answered; else nil.
+    def no_show_take_back_path
+      "/home/lessons/#{@lesson.id}/no-show/take_back" if @lesson.no_show_report&.answerable?
+    end
+
+    def no_show_take_back_label
+      @lesson.ends_at > @now ? "#{coach_first_name} is here now" : "#{coach_first_name} did come"
+    end
+
+    # What was written when one side disagrees about the lesson (Disagreements::Page), or the form to
+    # do it in.
+    def disagreement
+      @disagreement ||= Disagreements::Page.new(@lesson, side: "student", viewer: @user, now: @now)
+    end
+
+    # The address of the page for disagreeing, or for answering Daniel; nil when nothing can be sent now.
+    def disagree_path
+      "/home/lessons/#{@lesson.id}/disagree" if disagreement.writable?
+    end
+
+    # The address of the page for adding photos and PDFs to words already sent; nil when none can be.
+    def add_files_path
+      "/home/lessons/#{@lesson.id}/disagree/files" if !disagreement.writable? && disagreement.files_form
+    end
+
     # Label and value pairs.
     def rows
       [
@@ -128,9 +218,16 @@ module Student
         ([ "Court", court_line ] if court_line),
         ([ "For", @lesson.learner.name ] if @lesson.learner.user_id != @user.id),
         ([ "Paid by", other_payer.name ] if other_payer),
-        [ "Price", Copy.money(@lesson.price_cents) ],
-        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?)
+        *price_rows,
+        ([ "Payment", payment_line ] if payment_line)
       ].compact
+    end
+
+    def price_rows
+      return GroupClasses::AskedFor.student_rows(@lesson, coach_first_name) if @lesson.for_class?
+
+      [ [ "Price", Copy.money(@lesson.price_cents) ],
+        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?) ]
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence
@@ -148,6 +245,15 @@ module Student
       "#{other_payer ? "#{Copy.first_name(other_payer.name)}'s" : 'Your'} note for #{coach_first_name}"
     end
 
+    # How a past lesson was paid (PaymentLine); nil for one still to come.
+    def payment_line = @payment_line ||= (PaymentLine.new(@lesson, @user).call if past?)
+
+    # The other parent, who pays for this lesson, when the login doesn't; else nil.
+    def other_payer = Family.payer_for(@user, @lesson)
+
+    def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)
+    def repeats_line = "Every #{Copy.weekday_plural(@lesson.recurring_series.weekday).delete_suffix('s')}"
+
     private
 
     # Who cancelled, and whether it was charged. Other reasons (weather, a holiday, a failed hold) get
@@ -163,13 +269,48 @@ module Student
         else who_did(cancellation.cancelled_by)
         end
         charge = cancellation.charged? ? "It was a late cancellation, so the lesson is charged." : "Nothing is charged."
-        "#{who} cancelled this lesson on #{on}. #{charge}"
+        why = Copy.cancel_detail("student", cancellation.detail)
+        [ "#{who} cancelled this lesson on #{on}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
+      when "weather" then weather_cancelled_line(cancellation)
+      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. Nothing is charged."
       when "coach"
+        why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
         [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",
-          ("#{coach_first_name}'s reason: #{cancellation.note}" if cancellation.note.present?) ].compact.join(" ")
+          ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
       end
+    end
+
+    # "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged, and 1 h of credit
+    # comes back to book with Daniel again."
+    def weather_cancelled_line(cancellation)
+      back = cancellation.rules_credit_back_minutes
+      money = if !cancellation.charged? then "Nothing is charged."
+      elsif back.positive? then "It is charged, and #{Copy.credits(back)} comes back to book with #{coach_first_name} again."
+      else "It is charged."
+      end
+      "#{coach_first_name} cancelled this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}. #{money}"
+    end
+
+    # "You reported that weather stopped play at 10:20 am. Daniel can agree or say no until 12:00 pm.
+    # If Daniel doesn't answer by then, your report is accepted."
+    def waiting_weather_line(report)
+      who = report.reported_by_id == @user.id ? "You" : Copy.first_name(report.reported_by.name)
+      what = if report.before_start? then "#{who} asked #{coach_first_name} to cancel for the weather."
+      else "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)}."
+      end
+      "#{what} #{coach_first_name} can agree or say no until #{WeatherPage.at(report.answer_by, now: @now)}. " \
+        "If #{coach_first_name} doesn't answer by then, the report is accepted."
+    end
+
+    # "Weather stopped play at 10:20 am: 30 min played. 30 min of credit comes back to book with
+    # Daniel again."
+    def stopped_line(report)
+      played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
+      back = report.rules_credit_back_minutes
+      [ "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}.",
+        ("#{Copy.credits(back)} comes back to book with #{coach_first_name} again." if back.positive?) ].compact.join(" ")
     end
 
     # "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 2 Jan. Nothing is charged."
@@ -190,17 +331,10 @@ module Student
       "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the lesson isn't booked."
     end
 
-    # The other parent, who pays for this lesson, when the login doesn't; else nil.
-    def other_payer = Family.payer_for(@user, @lesson)
-
     # "You", or the other parent's first name.
     def who_did(person)
       person.nil? || person.id == @user.id ? "You" : Copy.first_name(person.name)
     end
-
-    def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)
-
-    def repeats_line = "Every #{Copy.weekday_plural(@lesson.recurring_series.weekday).delete_suffix('s')}"
 
     def court_line
       case @lesson.court_booker

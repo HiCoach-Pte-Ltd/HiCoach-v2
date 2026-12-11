@@ -2,7 +2,8 @@ module Payments
   # A lesson that went ahead but whose card payment didn't go through at its end (spec, "A lesson
   # that is still unpaid", decided 9 Dec 2026). No lesson goes ahead without its money held, so
   # this is the last resort: a lesson that still got to its end with no hold (the holds check wasn't
-  # running) and a card that then said no.
+  # running, or the hold was lost close to the lesson and the coach taught it: LostHold) and a card
+  # that then said no. A late cancellation that is charged can be unpaid the same way.
   #
   # - HiCoach's staff see it in the admin panel (Unpaid lessons).
   # - The payer is told (lesson_unpaid) and can't book again until it is paid.
@@ -13,15 +14,26 @@ module Payments
   # approve payouts can have HiCoach cover the coach, or mark it paid outside the app.
   module Unpaid
     APPROVERS_ONLY = "Only staff named to approve payouts can do this: it changes what a coach is paid.".freeze
-    # Records that the lesson's charge didn't go through; payment is the CardPayment that failed.
+    # Records that the lesson's charge didn't go through; payment is the CardPayment that failed, or nil
+    # when the payer has no card left to try.
     # Returns the UnpaidCharge, or nil when there is nothing to owe. Safe to call again.
     def self.record(lesson, payment, now:)
       cents = Lessons::Payment.new(lesson, now: now).card_cents
-      return nil unless cents.positive?
+      return nil if cents.zero? || lesson.card_payments.exists?(status: "charged")
 
-      reason = payment.status == "needs_action" ? "needs_approval" : payment.failure_code.presence || "declined"
-      charge = UnpaidCharge.create_with(payer: payment.payer, amount_cents: cents, reason: reason)
+      reason = payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
+      charge = UnpaidCharge.create_with(payer: payment&.payer || lesson.payer, amount_cents: cents, reason: reason)
                            .find_or_create_by!(lesson: lesson)
+      tell(charge) if charge.previously_new_record?
+      charge
+    end
+
+    # The same for a student's place in a group class that has ended. payment is nil when the payer
+    # has no card left to try.
+    def self.record_class(place, payment, now:)
+      reason = payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
+      charge = UnpaidCharge.create_with(payer: place.payer, amount_cents: GroupClasses::Price.place_cents(place), reason: reason)
+                           .find_or_create_by!(group_class_place: place)
       tell(charge) if charge.previously_new_record?
       charge
     end
@@ -30,15 +42,15 @@ module Payments
     # Returns the UnpaidCharges tried; paid? says which went through. Raises Unavailable when
     # Airwallex can't be reached: what was paid before that stays paid.
     def self.pay(user, now:)
-      UnpaidCharge.owing.where(payer: user).includes(:lesson).order(:created_at).to_a.each { settle(_1, now: now) }
+      UnpaidCharge.owing.where(payer: user).includes(:lesson, group_class_place: :group_class).order(:created_at).to_a.each { settle(_1, now: now) }
     end
 
-    # Tries one unpaid lesson again. Returns the UnpaidCharge.
+    # Tries one unpaid lesson, or place in a class, again. Returns the UnpaidCharge.
     def self.settle(charge, now:)
-      lesson = charge.lesson
+      lesson = charge.subject
       # A payment still waiting from an earlier try belongs to the card of that time.
       lesson.card_payments.open.where.not(status: "held").find_each { ReleaseHold.new(_1, now: now).call }
-      payment = Charge.new(lesson, now: now).call
+      payment = Charge.for(lesson, now: now).call
       charge.update!(paid_at: now) if payment&.status == "charged" || lesson.card_payments.exists?(status: "charged")
       charge
     end
@@ -52,7 +64,7 @@ module Payments
         raise Admin::Refused, "HiCoach has covered that lesson already." if charge.covered?
 
         charge.update!(covered_at: now, covered_by: by)
-        Charge.earn(charge.lesson, charge.amount_cents, now: now)
+        Charge.earn(charge.subject, charge.amount_cents, now: now)
       end
       charge
     end
@@ -65,7 +77,7 @@ module Payments
       approver!(by)
       raise ArgumentError, "paid to #{to.inspect}" unless UnpaidCharge::PAID_TO.include?(to)
 
-      lesson = charge.lesson
+      lesson = charge.subject
       lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: now).call }
       charge.with_lock do
         raise Admin::Refused, "That lesson is paid already." if charge.paid? || lesson.card_payments.exists?(status: "charged")
@@ -85,11 +97,14 @@ module Payments
     private_class_method :approver!
 
     def self.tell(charge)
-      lesson = charge.lesson
-      Rails.logger.error("Unpaid lesson #{lesson.id}: #{charge.amount_cents} cents owed (#{charge.reason})")
-      Notify.record(user: charge.payer, kind: "lesson_unpaid", lesson: lesson,
-                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
-                            amount_cents: charge.amount_cents, coach_name: lesson.coach_profile.user.name })
+      Rails.logger.error("Unpaid #{charge.noun} #{charge.subject.id}: #{charge.amount_cents} cents owed (#{charge.reason})")
+      data = { starts_at: charge.occasion.starts_at.in_time_zone.iso8601, ends_at: charge.occasion.ends_at.in_time_zone.iso8601,
+               amount_cents: charge.amount_cents, coach_name: charge.occasion.coach_profile.user.name }
+      if (place = charge.group_class_place)
+        Notify.record(user: charge.payer, kind: "class_unpaid", data: GroupClasses.place_data(place).merge(data))
+      else
+        Notify.record(user: charge.payer, kind: "lesson_unpaid", lesson: charge.lesson, data: data)
+      end
     end
     private_class_method :tell
   end

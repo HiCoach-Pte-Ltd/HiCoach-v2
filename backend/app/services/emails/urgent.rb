@@ -5,15 +5,19 @@ module Emails
   #
   #   lesson_needs_approval  the bank wants to approve the payment, by a time
   #   lesson_hold_failed     the payment couldn't be held, so the lesson is cancelled
+  #   lesson_hold_lost       the hold was lost close to the lesson, so the coach can call it off
   #   lesson_unpaid          the lesson went ahead and isn't paid for
+  #   class_needs_approval, class_place_lost, class_unpaid   the same for a place in a group class
+  #                          (UrgentClass)
+  #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
+  #                          for without being asked again, or passed them over
+  #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #
   # Only the person paying is emailed, never the coach, and not someone who stopped reminder emails
   # with the link at the foot of one. Once the phone app sends push, a person with the app can be
   # left out here.
   class Urgent
-    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_unpaid].freeze
-
-    Message = Struct.new(:subject, :lines, :button, :url, keyword_init: true)
+    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid].freeze
 
     # Queues the email for a notification that has just been recorded, when it is one of these.
     # A fault here never stops what recorded the notification.
@@ -28,13 +32,15 @@ module Emails
     end
 
     def self.wanted?(notification)
-      lesson = notification.lesson
+      about = UrgentClass::KINDS.include?(notification.kind) ? UrgentClass.place(notification) : notification.lesson
       user = notification.user
-      KINDS.include?(notification.kind) && lesson.present? && user.id == lesson.payer_id &&
-        user.email.present? && user.reminder_emails_stopped_at.nil? && Emails.on?
+      (KINDS + UrgentClass::KINDS).include?(notification.kind) && about.present? && user.id == about.payer_id &&
+        Emails.reminds?(user)
     end
 
-    def self.message(notification) = new(notification).message
+    def self.message(notification)
+      (UrgentClass::KINDS.include?(notification.kind) ? UrgentClass : self).new(notification).message
+    end
 
     def initialize(notification)
       @notification = notification
@@ -46,6 +52,7 @@ module Emails
       case @notification.kind
       when "lesson_needs_approval" then needs_approval
       when "lesson_hold_failed" then hold_failed
+      when "lesson_hold_lost" then hold_lost
       when "lesson_unpaid" then unpaid
       end
     end
@@ -56,11 +63,7 @@ module Emails
     def day_time = Copy.day_time(@lesson.starts_at)
     def coach = Copy.first_name(@lesson.coach_profile.user.name)
 
-    # "your lesson", or "Chloe's lesson" for a parent.
-    def whose
-      learner = @lesson.learner
-      learner.name == @notification.user.name ? "your" : "#{Copy.first_name(learner.name)}'s"
-    end
+    def whose = Emails.whose(@lesson.learner, @notification.user)
 
     def needs_approval
       by = Time.zone.parse(@data.fetch("approve_by"))
@@ -71,12 +74,22 @@ module Emails
     end
 
     def hold_failed
-      lines = [ "We couldn't hold the payment for #{whose} lesson with #{coach} on #{day_time}, so the lesson is cancelled. " \
-                "Nothing was charged." ]
+      # Not every failed hold is the card's fault: the bank's approval may be missing, or Airwallex down.
+      failed = @data["card_failed"]
+      why = failed ? "Your card failed" : "We couldn't hold the payment"
+      lines = [ "#{why}, so #{whose} lesson with #{coach} on #{day_time} is cancelled. Nothing was charged." ]
       lines << "It was the third time, so the weekly lessons have stopped too." if @data["series_ended"]
-      lines << "Check your card, then book again."
+      lines << (failed ? "You can book it again with a new card." : "Check your card, then book again.")
       Message.new(subject: "#{whose.upcase_first} lesson on #{day} is cancelled", lines: lines,
-                  button: "Check your card", url: WebAddress.url("account/card"))
+                  button: failed ? "Add a new card" : "Check your card", url: WebAddress.url("account/card"))
+    end
+
+    def hold_lost
+      Message.new(subject: "Fix the payment for #{whose} lesson on #{day}",
+                  lines: [ "We can't hold #{Copy.money(@data.fetch('amount_cents'))} on your card any more for #{whose} lesson " \
+                           "with #{coach} on #{day_time}.",
+                           "Fix it now. Until it's held, #{coach} can call the lesson off." ],
+                  button: "Fix the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
     end
 
     def unpaid

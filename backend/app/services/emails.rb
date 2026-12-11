@@ -1,5 +1,6 @@
-# Email from HiCoach (spec, "Notifications", 9 Dec 2026). Email is used for password changes and for
-# the few reminders a student loses a lesson without (Emails::Urgent); nothing else is emailed.
+# Email from HiCoach (spec, "Notifications", 9 Dec 2026). Email is used for password changes, for the
+# few reminders a student loses a lesson without (Emails::Urgent) and for a coach's price rises
+# (Emails::PriceChange); nothing else is emailed.
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
@@ -8,6 +9,18 @@ module Emails
   STOP_PURPOSE = :reminder_emails
 
   def self.on? = Rails.env.test? || ENV["SMTP_ADDRESS"].present?
+
+  # Whether reminder and price emails go to this person: not once they stopped them.
+  def self.reminds?(user)
+    on? && user.email.present? && user.reminder_emails_stopped_at.nil? && !sample?(user)
+  end
+
+  # The test server's sample people have made-up addresses (SampleWorld). Mail to them would bounce, and
+  # Amazon pauses an account that bounces too much.
+  def self.sample?(user) = ENV["HICOACH_STAGING"] == "1" && user.email.end_with?("@example.sg")
+
+  # "your" lesson, or "Chloe's" for a parent.
+  def self.whose(learner, user) = learner.name == user.name ? "your" : "#{Copy.first_name(learner.name)}'s"
 
   def self.from = ENV["EMAIL_FROM"].presence || FROM
 

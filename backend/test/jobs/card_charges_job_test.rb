@@ -31,12 +31,39 @@ class CardChargesJobTest < ActiveJob::TestCase
       run_at("2026-12-15 11:00")
       assert_equal "completed", booked.reload.status
       assert_equal [ "charged", 8000 ], [ booked.card_payments.sole.status, booked.card_payments.sole.charged_cents ]
-      assert_equal 7628, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
+      assert_equal 7612, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
 
       # A later run charges nothing more.
       run_at("2026-12-15 11:05")
       assert_equal 1, fake.captured.size
       assert_equal 1, CoachEarning.where(lesson: booked).count
+    end
+  end
+
+  test "a lesson whose student says the coach didn't show up waits for the answer before it is charged" do
+    give_card(sarah)
+    taught = lesson
+    missed = lesson(starts_at: t("2026-12-15 14:00"))
+    with_payments do |fake|
+      [ taught, missed ].each { Payments::PlaceHold.new(_1, now: booked_at).call }
+      NoShows::Report.new(sarah, taught, now: t("2026-12-15 10:12")).call
+      NoShows::Report.new(sarah, missed, now: t("2026-12-15 14:12")).call
+      run_at("2026-12-15 15:05")
+      assert_equal %w[confirmed confirmed], [ taught, missed ].map { _1.reload.status }
+      assert_empty fake.captured
+
+      # Daniel says the first went ahead, so it is charged; nobody answers the second.
+      NoShows::Answer.new(taught, agree: false, now: t("2026-12-15 16:00"), by: users(:daniel)).call
+      run_at("2026-12-15 16:05")
+      assert_equal "completed", taught.reload.status
+      assert_equal 1, fake.captured.size
+      travel_to(t("2026-12-16 00:00")) { LapseRequestsJob.perform_now }
+      run_at("2026-12-16 00:05")
+      assert_equal "cancelled", missed.reload.status
+      assert_equal 1, fake.captured.size
+      travel_to(t("2026-12-16 00:10")) { CardHoldsJob.perform_now }
+      assert_equal "released", missed.card_payments.sole.reload.status
+      assert_equal 1, CoachEarning.where(lesson: [ taught, missed ]).count
     end
   end
 
@@ -127,7 +154,7 @@ class CardChargesJobTest < ActiveJob::TestCase
       run_at("2026-12-16 09:05")
       assert_equal t("2026-12-16 09:05"), booked.unpaid_charge.reload.paid_at
       assert_equal %w[failed charged], booked.card_payments.order(:created_at).map(&:status)
-      assert_equal 7628, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
+      assert_equal 7612, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
     end
   end
 
@@ -161,8 +188,8 @@ class CardChargesJobTest < ActiveJob::TestCase
     %w[development production].each do |env|
       task = config.fetch(env).fetch("card_charges")
       assert_equal "CardChargesJob", task["class"]
-      next_run = Fugit.parse(task["schedule"]).next_time(t("2026-12-15 16:57:30")).to_t
-      assert_equal t("2026-12-15 17:00"), next_run.in_time_zone
+      runs = Fugit.parse(task["schedule"]).then { |cron| [ cron.next_time(t("2026-12-15 16:57:30")), cron.next_time(t("2026-12-15 17:01")) ] }
+      assert_equal [ t("2026-12-15 17:01"), t("2026-12-15 17:06") ], runs.map { _1.to_t.in_time_zone }
     end
   end
 end

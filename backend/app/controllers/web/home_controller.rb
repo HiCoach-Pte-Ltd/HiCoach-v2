@@ -12,6 +12,11 @@ module Web
       @home = ::Student::Home.new(current_user, now: Time.current) if current_user
     end
 
+    # GET /home/history {page}: past lessons and classes.
+    def history
+      @history = ::Student::History.new(current_user, now: Time.current, page: params[:page]) if current_user
+    end
+
     # GET /home/lessons/:id
     def lesson
       return redirect_to("/home") unless current_user
@@ -20,8 +25,8 @@ module Web
       return not_found unless lesson
 
       @page = ::Student::LessonPage.new(lesson, current_user, now: Time.current)
-      # A hold waiting for the student's bank: the page asks them to approve it (Payments::Approval).
-      @approve_by = Payments::Approval.new(lesson, current_user, now: Time.current).approve_by
+      # The student opening a lesson the coach cancelled is when they saw it (LessonEvent).
+      LessonEvent.seen!(lesson, current_user)
       @approve_path = payment_page_path(lesson.id, return_to: request.path)
       redirect_to @page.link_path if @page.link_path
     end
@@ -71,6 +76,7 @@ module Web
       return not_found unless series
 
       @page = ::Student::WeeklyRequestPage.new(series, current_user)
+      redirect_to @page.class_path if @page.class_path
     end
 
     # POST /home/requests/:id/take_back

@@ -31,6 +31,7 @@ class SettingsScreen extends ConsumerWidget {
     void leave() => context.canPop() ? context.pop() : context.go(Routes.home);
     final session = ref.watch(sessionControllerProvider);
     final name = session is SignedIn ? session.user.name : null;
+    final both = session is SignedIn && session.user.sides.length > 1;
     final number = session is SignedIn ? session.user.whatsappNumber : null;
     final calendar = ref.watch(calendarProvider).value;
     return Scaffold(
@@ -112,16 +113,8 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       HcListRow(
                         icon: Symbols.sports_tennis_rounded,
-                        title: 'Sports',
-                        sub: 'What you teach',
-                        onTap: () => context.push(
-                          Routes.fromSettings(Routes.setupSport),
-                        ),
-                      ),
-                      HcListRow(
-                        icon: Symbols.sell_rounded,
-                        title: 'Rates',
-                        sub: 'What an hour costs, for each sport',
+                        title: 'Sports and rates',
+                        sub: 'What you teach, and what an hour costs',
                         onTap: () => context.push(Routes.settingsRates),
                       ),
                       HcListRow(
@@ -164,6 +157,22 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: HiCoachShape.space24),
                   const HcSectionLabel('Account'),
                   const SizedBox(height: HiCoachShape.space8),
+                  if (both) ...[
+                    HcList(
+                      children: [
+                        HcListRow(
+                          key: const ValueKey('settings-student-side'),
+                          icon: Symbols.swap_horiz_rounded,
+                          title: 'Go to your student screens',
+                          sub: 'Lessons you booked for yourself or your child',
+                          onTap: () => ref
+                              .read(sessionControllerProvider.notifier)
+                              .useSide(Side.student),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: HiCoachShape.space12),
+                  ],
                   OutlinedButton.icon(
                     key: const ValueKey('settings-sign-out'),
                     onPressed: () =>

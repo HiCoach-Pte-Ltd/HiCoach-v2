@@ -1,0 +1,359 @@
+{
+  "period": "2026-12",
+  "title": "December 2026",
+  "earlier": {
+    "key": "2026-11",
+    "label": "November 2026"
+  },
+  "later": null,
+  "choices": [
+    {
+      "key": "2026-12",
+      "label": "This month"
+    },
+    {
+      "key": "3m",
+      "label": "Last 3 months"
+    },
+    {
+      "key": "12m",
+      "label": "Last 12 months"
+    },
+    {
+      "key": "2026",
+      "label": "2026"
+    },
+    {
+      "key": "all",
+      "label": "All time"
+    }
+  ],
+  "hours": {
+    "title": "Your open hours, December so far",
+    "line": "64% taken",
+    "parts": [
+      {
+        "key": "lessons",
+        "label": "Lessons",
+        "line": "18 h",
+        "percent": 64
+      },
+      {
+        "key": "travel",
+        "label": "Travel",
+        "line": "3 h",
+        "percent": 11
+      },
+      {
+        "key": "free",
+        "label": "Free",
+        "line": "7 h",
+        "percent": 25
+      }
+    ],
+    "note": "Your average month is 58%"
+  },
+  "rest": {
+    "title": "Rest of December",
+    "parts": [
+      {
+        "key": "lessons",
+        "label": "Lessons",
+        "line": "22 h",
+        "percent": 55
+      },
+      {
+        "key": "travel",
+        "label": "Travel",
+        "line": "4 h",
+        "percent": 10
+      },
+      {
+        "key": "free",
+        "label": "Still free",
+        "line": "14 h",
+        "percent": 35
+      }
+    ]
+  },
+  "busy_hours": {
+    "note": "How often each open hour was booked, in the 12 weeks to 12 Dec.",
+    "summary": "Fullest on Saturday mornings, emptiest on Saturday evenings.",
+    "rows": [
+      {
+        "label": "6 am",
+        "cells": [
+          {
+            "level": 2,
+            "line": "Monday, 6 am to 8 am: booked 50% of the time"
+          },
+          null,
+          {
+            "level": 1,
+            "line": "Wednesday, 6 am to 8 am: booked 25% of the time"
+          },
+          null,
+          null,
+          {
+            "level": 4,
+            "line": "Saturday, 6 am to 8 am: always booked"
+          },
+          {
+            "level": 2,
+            "line": "Sunday, 6 am to 8 am: booked 60% of the time"
+          }
+        ]
+      },
+      {
+        "label": "8 am",
+        "cells": [
+          {
+            "level": 1,
+            "line": "Monday, 8 am to 10 am: booked 33% of the time"
+          },
+          null,
+          {
+            "level": 2,
+            "line": "Wednesday, 8 am to 10 am: booked 50% of the time"
+          },
+          null,
+          null,
+          {
+            "level": 4,
+            "line": "Saturday, 8 am to 10 am: booked 92% of the time"
+          },
+          {
+            "level": 3,
+            "line": "Sunday, 8 am to 10 am: booked 75% of the time"
+          }
+        ]
+      },
+      {
+        "label": "10 am",
+        "cells": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          {
+            "level": 3,
+            "line": "Saturday, 10 am to 12 pm: booked 70% of the time"
+          },
+          {
+            "level": 2,
+            "line": "Sunday, 10 am to 12 pm: booked 40% of the time"
+          }
+        ]
+      },
+      {
+        "label": "12 pm",
+        "cells": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "label": "2 pm",
+        "cells": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "label": "4 pm",
+        "cells": [
+          {
+            "level": 2,
+            "line": "Monday, 4 pm to 6 pm: booked 60% of the time"
+          },
+          {
+            "level": 0,
+            "line": "Tuesday, 4 pm to 6 pm: never booked"
+          },
+          {
+            "level": 2,
+            "line": "Wednesday, 4 pm to 6 pm: booked 55% of the time"
+          },
+          {
+            "level": 1,
+            "line": "Thursday, 4 pm to 6 pm: booked 25% of the time"
+          },
+          null,
+          {
+            "level": 1,
+            "line": "Saturday, 4 pm to 6 pm: booked 30% of the time"
+          },
+          null
+        ]
+      },
+      {
+        "label": "6 pm",
+        "cells": [
+          {
+            "level": 3,
+            "line": "Monday, 6 pm to 8 pm: booked 85% of the time"
+          },
+          {
+            "level": 1,
+            "line": "Tuesday, 6 pm to 8 pm: booked 20% of the time"
+          },
+          {
+            "level": 4,
+            "line": "Wednesday, 6 pm to 8 pm: booked 90% of the time"
+          },
+          {
+            "level": 2,
+            "line": "Thursday, 6 pm to 8 pm: booked 45% of the time"
+          },
+          null,
+          {
+            "level": 0,
+            "line": "Saturday, 6 pm to 8 pm: never booked"
+          },
+          null
+        ]
+      },
+      {
+        "label": "8 pm",
+        "cells": [
+          {
+            "level": 2,
+            "line": "Monday, 8 pm to 10 pm: booked 40% of the time"
+          },
+          {
+            "level": 1,
+            "line": "Tuesday, 8 pm to 10 pm: booked 10% of the time"
+          },
+          {
+            "level": 3,
+            "line": "Wednesday, 8 pm to 10 pm: booked 65% of the time"
+          },
+          {
+            "level": 1,
+            "line": "Thursday, 8 pm to 10 pm: booked 30% of the time"
+          },
+          null,
+          null,
+          null
+        ]
+      }
+    ]
+  },
+  "lessons": {
+    "rows": [
+      {
+        "label": "You usually answer requests in",
+        "line": "42 min"
+      },
+      {
+        "label": "Requests not answered in time",
+        "line": "1"
+      },
+      {
+        "label": "Cancelled by students",
+        "line": "2"
+      },
+      {
+        "label": "Cancelled by you",
+        "line": "0"
+      },
+      {
+        "label": "Stopped by weather",
+        "line": "2"
+      }
+    ],
+    "note": "10 pm to 10 am doesn't count in your answer time, unless you answer at night."
+  },
+  "booking_page": {
+    "rows": [
+      {
+        "label": "Views",
+        "note": "from 52 people",
+        "line": "84",
+        "percent": 100
+      },
+      {
+        "label": "Asked to book",
+        "note": null,
+        "line": "9",
+        "percent": 11
+      },
+      {
+        "label": "Booked",
+        "note": null,
+        "line": "6",
+        "percent": 7
+      }
+    ],
+    "note": "Your own visits don't count."
+  },
+  "students": {
+    "new": 3,
+    "returning": 14,
+    "packages": {
+      "label": "Packages bought again",
+      "line": "3 of 4",
+      "note": "Within 30 days of finishing the last one"
+    }
+  },
+  "weather": {
+    "note": "Jan 2026 to Dec 2026",
+    "rows": [
+      {
+        "label": "Morning",
+        "note": "before 12 pm",
+        "line": "-S$76.12",
+        "lessons": "1 lesson",
+        "percent": 20
+      },
+      {
+        "label": "Afternoon",
+        "note": "12 pm to 5 pm",
+        "line": "-S$380.60",
+        "lessons": "5 lessons",
+        "percent": 100
+      },
+      {
+        "label": "Evening",
+        "note": "after 5 pm",
+        "line": "-S$152.24",
+        "lessons": "2 lessons",
+        "percent": 40
+      }
+    ]
+  },
+  "contacts": [
+    {
+      "name": "Ravi Nair",
+      "line": "3 h of credit, ends 4 Jan",
+      "action": "message",
+      "learner_id": "0b9d3c5e-0000-4000-8000-000000000001",
+      "payer_id": "0b9d3c5e-0000-4000-8000-000000000002"
+    },
+    {
+      "name": "Alex Tan",
+      "line": "2 h left in the package",
+      "action": "send_package",
+      "learner_id": "0b9d3c5e-0000-4000-8000-000000000003",
+      "payer_id": "0b9d3c5e-0000-4000-8000-000000000004"
+    },
+    {
+      "name": "Hui Min",
+      "line": "Last lesson 2 Nov",
+      "action": "message",
+      "learner_id": "0b9d3c5e-0000-4000-8000-000000000005",
+      "payer_id": "0b9d3c5e-0000-4000-8000-000000000006"
+    }
+  ]
+}

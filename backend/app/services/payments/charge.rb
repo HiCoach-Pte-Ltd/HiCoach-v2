@@ -13,11 +13,19 @@ module Payments
   # its charge with none: the holds check wasn't running, or the lesson was booked before payments
   # were on and the payer has saved a card since.
   class Charge
-    # Records the coach's earning for cents paid for the lesson: the cents less HiCoach's fee.
-    def self.earn(lesson, cents, now:)
-      CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, earned_at: now,
-                           source: lesson.status == "cancelled" ? "cancellation_charge" : "lesson_charge",
-                           amount_cents: Fees.coach_receives_cents(cents))
+    # The charge for a lesson, or for a student's place in a group class.
+    def self.for(subject, now:) = (subject.is_a?(GroupClassPlace) ? ClassCharge : self).new(subject, now: now)
+
+    # Records the coach's earning for cents paid for a lesson or a place in a class: the cents less
+    # HiCoach's fee.
+    def self.earn(subject, cents, now:)
+      what = if subject.is_a?(GroupClassPlace)
+        { coach_profile: subject.group_class.coach_profile, group_class_place: subject, source: "class_charge" }
+      else
+        { coach_profile: subject.coach_profile, lesson: subject,
+          source: subject.status == "cancelled" ? "cancellation_charge" : "lesson_charge" }
+      end
+      CoachEarning.create!(**what, earned_at: now, amount_cents: Fees.coach_receives_cents(cents))
     end
 
     def initialize(lesson, now:)
@@ -33,7 +41,7 @@ module Payments
     def call
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
-      payment = @lesson.card_payments.find_by(status: "held") || PlaceHold.new(@lesson, now: @now).call
+      payment = @lesson.card_payments.find_by(status: "held") || hold_now
       return payment unless payment&.held?
 
       take(payment)
@@ -42,6 +50,7 @@ module Payments
     private
 
     def amount = @amount ||= Lessons::Payment.new(@lesson, now: @now).card_cents
+    def hold_now = PlaceHold.new(@lesson, now: @now).call
 
     def take(payment)
       payment.with_lock do
@@ -51,7 +60,7 @@ module Payments
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
-        self.class.earn(@lesson, cents, now: @now) unless UnpaidCharge.where(lesson: @lesson).where.not(covered_at: nil).exists?
+        self.class.earn(@lesson, cents, now: @now) unless @lesson.reload_unpaid_charge&.covered?
         payment
       end
     end

@@ -1,16 +1,96 @@
 # One student's place in a group class: who learns and who pays (a parent takes a place for each
 # child who joins). Each student confirms separately (spec, "Group classes").
+#
+# - confirmed: they have the place.
+# - paying: they asked to join a class within 6 days and their card isn't held yet, for example
+#   because their bank wants to approve it (GroupClasses::Join). It doesn't take up space.
+# - giving: it is being given to them from the waiting list while their card is held
+#   (GroupClasses::GivePlaces). It doesn't take up space either.
+# - cancelled: given up, or never had; cancelled_reason "card" when it was given up because the
+#   payment couldn't be held (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
+#
+# A place given up after free cancellation ended (late?) is still paid for (GroupClasses::LateCancel):
+# - late_charge_cents: what it costs, for the whole class. nil when it was given up in time.
+# - still_counts: whether the coach chose that the student still counts towards the class size, which
+#   sets what the others pay. nil until the coach chooses; the student counts meanwhile.
+#
+# monthly: the student pays monthly, so the month's payment covers it (GroupClasses::Monthly). It is
+# never held or charged for, and giving it up never costs more. It goes by how they pay when they
+# take the place.
+#
+# free_until: a place from the waiting list can be given up free until then, however close the class is.
 class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
-  STATUSES = %w[confirmed cancelled].freeze
+  STATUSES = %w[confirmed paying giving cancelled].freeze
+  CANCEL_REASONS = %w[card].freeze
 
   belongs_to :group_class
   belongs_to :learner
   belongs_to :payer, class_name: "User"
+  has_many :card_payments, dependent: :destroy
+  has_many :coach_earnings, dependent: :nullify
+  has_one :unpaid_charge, dependent: :destroy
+  has_one :month_share, class_name: "ClassMonthShare", dependent: :nullify
 
   validates :status, inclusion: { in: STATUSES }
+  validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
   validates :learner_id, uniqueness: { scope: :group_class_id }
 
   scope :confirmed, -> { where(status: "confirmed") }
+  scope :paying, -> { where(status: "paying") }
+  scope :giving, -> { where(status: "giving") }
+  scope :late, -> { where(status: "cancelled").where.not(late_charge_cents: nil) }
+  # The places that are paid for, and those that set the class size (GroupClasses::Price).
+  scope :paid_for, -> { confirmed.or(late) }
+  scope :counted, -> { confirmed.or(late.where(still_counts: [ true, nil ])) }
+
+  # The money for it is held on the payer's card.
+  def held? = card_payments.exists?(status: "held")
+
+  # The place of the student who started the class.
+  def starter? = learner_id == group_class.started_by_id
+
+  # Whether it is paid for. In a cancelled class, only the place of the student who started it and
+  # cancelled it late (GroupClasses::GiveUp).
+  def to_pay?
+    return late? if group_class.cancelled_reason == "starter"
+
+    group_class.status == "open" && (status == "confirmed" || late?)
+  end
+
+  def late? = status == "cancelled" && !late_charge_cents.nil?
+  def counts? = status == "confirmed" || (late? && still_counts != false)
+
+  # The class's history (LessonEvent): a student joined, or left.
+  after_create { record_step("joined") if status == "confirmed" }
+  after_update do
+    before, after = saved_change_to_status
+    if after == "confirmed" then record_step("joined")
+    elsif before == "confirmed" then record_step("left")
+    end
+  end
+  # The first on the class's waiting list gets it.
+  after_update_commit { GroupClasses::WaitingList.place_opened(group_class) if saved_change_to_status? && status_before_last_save == "confirmed" }
+  before_save do
+    self.cancelled_reason = nil unless status == "cancelled"
+    # Joined again: what leaving late cost is gone.
+    self.late_charge_cents = self.still_counts = nil if status == "confirmed"
+    self.monthly = paid_monthly? if status == "confirmed"
+  end
+
+  private
+
+  def paid_monthly?
+    return false unless group_class.weekly?
+
+    member = GroupClassMember.monthly.find_by(group_class_series_id: group_class.group_class_series_id, learner_id: learner_id)
+    !member.nil? && member.there_on?(group_class.starts_at.in_time_zone.to_date)
+  end
+
+  # HiCoach, not the payer, gives up a place whose payment couldn't be held.
+  def record_step(kind)
+    LessonEvent.record!(group_class, kind, user: (payer unless cancelled_reason == "card"),
+                                           data: { learner: learner_id, reason: cancelled_reason, late_charge_cents: late_charge_cents }.compact)
+  end
 end

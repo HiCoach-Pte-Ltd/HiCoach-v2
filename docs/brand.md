@@ -78,6 +78,15 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
 - **The welcome ball rallies, then rests.** The tennis ball on the coach welcome screen plays its
   rally for about 5 seconds and then comes to rest, instead of looping for ever (this replaces the
   looping rally of 7 Dec 2026). It still holds still when motion is turned off.
+- **Crowns on the students leaderboard** (Joshua, 9 Dec 2026: "crowns but different crowns for
+  first second and third place (ranking by grandiose)", approved from a drawn preview). On the
+  coach's Home, the 1st row wears a gold crown with five points, pearls and emerald jewels, the 2nd
+  a lower silver crown with three points, the 3rd a lower bronze one, and the 4th and 5th an iron
+  circlet ("for 4 and 5 i want there to be like iron circlets"). The crowns go by row even when
+  students tie ("it should just be a gold silver bronze iron iron even if there are ties"); the tie
+  is still said in words. Silver, bronze and iron are colours for these crowns only (see the
+  palette); each metal's edge measures at least 3:1 on Paper.
+  The place is also said in words to screen readers, so it never rests on the crowns alone.
 - **Boxes to type or pick in have a Grey edge** (audit 001 of the student pages, finding 1). A text
   box, dropdown or time chip on a Paper card with a Line border measures 1.21:1, and 3:1 is the
   least a control's edge needs. On the student pages their border is Grey (5.31:1 on Paper), and
@@ -138,8 +147,26 @@ Define once (Flutter `ThemeExtension`, CSS custom properties) and reference toke
 | grey2 | #8A978F | Placeholder / disabled text only |
 | gold | #C6A86A | Premium cues only |
 | goldSoft | #E7D9BB | Premium tint backgrounds |
+| goldDeep | #9C7E42 | Edge of the gold crown only (3.64:1 on Paper) |
+| silver | #C9CFD3 | Fill of the silver crown only |
+| silverDeep | #808A90 | Edge of the silver crown only (3.35:1 on Paper) |
+| bronze | #C88A55 | Fill of the bronze crown only |
+| bronzeDeep | #8E5A32 | Edge of the bronze crown only (5.45:1 on Paper) |
+| bronzeSoft | #E9C9A6 | The bronze crown's pearl only |
+| iron | #7A858B | Fill of the iron circlet only (3.59:1 on Paper) |
+| ironDeep | #4E585D | Edge of the iron circlet only (6.93:1 on Paper) |
 
 Semantic (proposed): success = emerald700, danger = #B5443F; info not chosen yet.
+
+Money lost and nothing lost (Joshua, 11 Dec 2026, for "Students away"): money a coach loses is shown in red, and nothing lost reads as good news, in green with a tick. The values are Recommended.
+
+| Token | Hex | Role | Measured |
+| --- | --- | --- | --- |
+| danger | #B5443F | An amount lost on Paper; the fill where more is lost | 5.16:1 on Paper, and for Paper on it |
+| dangerSoft | #F6D5D1 | The fill of a day or week that loses money | |
+| dangerDeep | #7E2723 | Its text | 6.98:1 on dangerSoft |
+| dangerOnDark | #F29A92 | An amount lost on Ink | 8.80:1 on Ink |
+| emerald100 | #CFFCE3 | The fill of a day or week that loses nothing, with emerald800 text | 6.51:1 |
 
 Amber, for "this needs your answer" (Joshua asked for it on 9 Dec 2026, for a reschedule request the coach has to answer; the values are Recommended). It is used only where the coach must act, never as decoration, so it keeps its meaning. It is a clear orange-amber so it is never mistaken for Gold.
 

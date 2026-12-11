@@ -2,6 +2,7 @@ module LessonLinks
   # What the student's link page (hicoach.app/l/CODE) shows, and to whom (spec, "Payment links",
   # "New students" and "Lesson links and Invite: answers of 7 Dec 2026"). States:
   #   waiting        open: the lesson and its price; sign in, then confirm
+  #   yours          open, seen by the coach who sent it (who can't confirm it: issue #250)
   #   other_account  open, but for another account (the coach picked another student, or someone
   #                  else claimed it); sign out to switch
   #   confirmed      booked: the booking details, for the account it's for
@@ -58,6 +59,7 @@ module LessonLinks
     def title
       {
         waiting: heading,
+        yours: "Your lesson link",
         other_account: "This link is for another account",
         confirmed: @link.recurring_series ? "Your weekly lesson is booked" : "Your lesson is booked",
         booked: "This lesson is booked",
@@ -70,6 +72,7 @@ module LessonLinks
     # The sentence under the title, or nil.
     def intro
       {
+        yours: "This is what your student sees. They sign in and confirm it here.",
         other_account: "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with " \
                        "the account it was sent to.",
         booked: "Sign in with the account that booked it to see the details.",
@@ -167,6 +170,9 @@ module LessonLinks
     def card = @user&.usable_card(@now.in_time_zone("Asia/Singapore").to_date)
 
     def card_missing? = card_needed? && !@user.nil? && card.nil?
+
+    # A login HiCoach's staff stopped from booking (BookingStop).
+    def stopped? = BookingStop.stopped?(@user)
 
     # Someone with a lesson that is still unpaid can't book until it is paid.
     def owes? = Payments.on? && UnpaidCharge.owing_by?(@user)
@@ -267,6 +273,8 @@ module LessonLinks
 
     def find_state
       if self.class.open?(@link, @lesson, @now)
+        return :yours if @user && @user.id == @coach.user_id
+
         self.class.for_user?(@link, @lesson, @user) || @user.nil? ? :waiting : :other_account
       elsif booked?
         self.class.for_user?(@link, @lesson, @user) ? :confirmed : :booked

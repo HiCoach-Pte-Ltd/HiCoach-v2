@@ -31,6 +31,25 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   bool _busy = false;
   String? _problem;
 
+  /// Back in the phone app from Google's page, what was read before the coach
+  /// left is out of date. The address can't tell: the router ignores one that
+  /// is the same as last time, as when connecting again after disconnecting.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.invalidate(calendarProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     setState(() {
       _busy = true;
@@ -92,7 +111,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final c = context.colors;
     final state = ref.watch(calendarProvider);
     final page = state.value;
-    final result = calendarResultLine(widget.result);
+    // "Connected" goes once the coach disconnects.
+    final result = widget.result == 'connected' && page?.connected == false
+        ? null
+        : calendarResultLine(widget.result);
     final problem = _problem;
     return SettingsPage(
       title: 'Google Calendar',

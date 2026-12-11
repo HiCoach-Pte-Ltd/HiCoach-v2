@@ -1,0 +1,104 @@
+<% coach = @lesson.coach_profile.user %>
+<% payer = @lesson.payer %>
+<% weekly = @lesson.recurring_series&.status == "active" && @lesson.series_usual_starts_at %>
+<% content_for :title, "Change a lesson" %>
+<% if payer %><p class="admin-back"><%= link_to "← #{payer.name}", admin_student_path(payer, anchor: "upcoming") %></p><% end %>
+<h1 class="admin-title">Change a lesson</h1>
+<p class="admin-hint"><%= @lesson.learner.name %>'s <%= @lesson.sport.name.downcase %> with <%= coach.name %>:
+  <%= sg_time(@lesson.starts_at) %>, <%= Copy.duration(@lesson.duration_minutes) %>, at <%= @lesson.location_name.presence || "no place set" %>.
+  <%= Copy.money(@lesson.rate_cents) %> an hour<% if @lesson.surcharge_cents.positive? %>, plus <%= Copy.money(@lesson.surcharge_cents) %> for the distance<% end %>.</p>
+
+<section class="admin-card">
+  <%= form_with url: admin_lesson_change_path(@lesson), method: :post, id: "lesson-change", class: "admin-stack-form" do %>
+    <% if weekly %>
+      <fieldset class="admin-field">
+        <legend class="admin-label">Which lessons</legend>
+        <label><input type="radio" name="scope" value="this_lesson" checked> This lesson only</label>
+        <label><input type="radio" name="scope" value="all_later"> This and later lessons of the weekly lesson</label>
+      </fieldset>
+    <% end %>
+    <div class="admin-inline-form">
+      <label class="admin-field">
+        <span class="admin-label">Day</span>
+        <input type="date" name="date" required value="<%= @lesson.starts_at.in_time_zone.to_date.iso8601 %>">
+      </label>
+      <label class="admin-field">
+        <span class="admin-label">Start</span>
+        <input type="time" name="time" required step="900" value="<%= @lesson.starts_at.in_time_zone.strftime("%H:%M") %>">
+      </label>
+      <label class="admin-field">
+        <span class="admin-label">Length</span>
+        <select name="minutes">
+          <% Admin::ChangeLesson::LENGTHS.each do |minutes| %>
+            <option value="<%= minutes %>" <%= "selected" if minutes == @lesson.duration_minutes %>><%= Copy.duration(minutes) %></option>
+          <% end %>
+        </select>
+      </label>
+    </div>
+
+    <div class="admin-field admin-place">
+      <span class="admin-label" id="place-label">Place</span>
+      <p id="place-picked"><%= @lesson.location_name.presence || "No place set" %><% if @lesson.location_detail.present? %>, <%= @lesson.location_detail %><% end %></p>
+      <% if Places.on? %>
+        <input type="text" id="place-input" aria-labelledby="place-label" aria-describedby="place-status" maxlength="120"
+               autocomplete="off" placeholder="Search for a new court, condo or address">
+        <ul class="admin-place-list" id="place-list" aria-labelledby="place-label" hidden></ul>
+        <p class="admin-muted" id="place-status" role="status"></p>
+        <p class="admin-muted" id="place-credit" hidden><%= Places::CREDIT %></p>
+        <label class="admin-field" id="place-detail" hidden>
+          <span class="admin-label">Court or meeting point (optional)</span>
+          <input type="text" name="location_detail" maxlength="<%= Places::Choice::DETAIL_MAX %>">
+        </label>
+        <input type="hidden" name="place_ticket" id="place-ticket">
+        <input type="hidden" name="place_session" id="place-session">
+      <% else %>
+        <p class="admin-muted">Place search isn't working on this site, so the place can't be changed here.</p>
+      <% end %>
+    </div>
+
+    <label class="admin-field">
+      <span class="admin-label">Why? Kept for staff only</span>
+      <input type="text" name="reason" required maxlength="<%= Admin::ChangeLesson::REASON_MAX %>" placeholder="Both agreed in WhatsApp">
+    </label>
+    <p class="admin-hint">The price is <%= Copy.money(@lesson.rate_cents) %> an hour for the new length. A new place works out the distance charge again.
+      A time <%= coach.name %> isn't free for is refused. <%= coach.name %> and <%= payer&.name || "the student" %> are told.</p>
+    <button type="submit" class="admin-button">Change the lesson</button>
+  <% end %>
+</section>
+
+<% if @changes.any? %>
+  <section class="admin-card">
+    <h2 class="admin-subtitle">Changed before</h2>
+    <ul class="admin-list">
+      <% @changes.each do |change| %>
+        <li>By <%= change.staff.name %>, <%= sg_time(change.created_at) %><%= ", this and later lessons" if change.scope == "all_later" %>:
+          <%= sg_time(Time.zone.parse(change.was["starts_at"])) %> to <%= sg_time(Time.zone.parse(change.became["starts_at"])) %>.
+          <span class="admin-text"><%= change.reason %></span></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<% if Places.on? %>
+  <%= render "web/shared/place_search_script" %>
+  <script>
+    (function () {
+      var picked = document.getElementById("place-picked");
+      var current = picked.textContent;
+      hicoachPlaceSearch({
+        url: "<%= admin_places_path %>",
+        input: document.getElementById("place-input"), list: document.getElementById("place-list"),
+        status: document.getElementById("place-status"), credit: document.getElementById("place-credit"),
+        // The place is sent with the form; its distance charge is worked out when it is saved.
+        onPick: function (suggestion, session) {
+          document.getElementById("place-ticket").value = suggestion.ticket;
+          document.getElementById("place-session").value = session;
+          document.getElementById("place-detail").hidden = false;
+          picked.textContent = "New place: " + suggestion.name + (suggestion.address ? ", " + suggestion.address : "");
+        },
+        // Typing again drops a place picked before: the lesson keeps its place unless one is picked.
+        onType: function () { document.getElementById("place-ticket").value = ""; picked.textContent = current; }
+      });
+    })();
+  </script>
+<% end %>

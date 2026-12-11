@@ -15,7 +15,15 @@ const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 /// Decided 7 Dec 2026). Tests set it.
 final isWebProvider = Provider<bool>((_) => kIsWeb);
 
-final tokenStoreProvider = Provider<TokenStore>((_) => SecureTokenStore());
+final tokenStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore(),
+);
+
+/// The side of the app used last on this phone, for someone who is both a
+/// coach and a student or parent. Signing out keeps it.
+final lastSideStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_last_side'),
+);
 
 final socialSignInProvider = Provider<SocialSignIn>(
   (_) => PluginSocialSignIn(),

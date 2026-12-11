@@ -123,6 +123,44 @@ module Coach
       assert_raises(ArgumentError) { FreeSlots.new(coach, date: Date.new(2026, 12, 20), length_minutes: 60, now: now, diary: diary).call }
     end
 
+    # What a student can book that day, as "8:15-9:00".
+    def hours_to_book(date, travel:)
+      FreeSlots.new(coach, date: date, length_minutes: 60, now: now, travel_minutes: travel).hours_to_book
+               .map { |from, to| [ from, to ].map { _1.in_time_zone.strftime("%-H:%M") }.join("-") }
+    end
+
+    # Sat 19 Dec: hours 7:00 am to 12:00 pm and 4:00 to 7:00 pm, Chloe's lesson at 11:00.
+    EVENING = %w[16:00-17:00 17:00-18:00 18:00-19:00].freeze
+
+    test "the travel gap shortens the hour after a lesson and the hour before the next (the spec's example)" do
+      saturday = Date.new(2026, 12, 19)
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-19 07:00"), ends_at: t("2026-12-19 08:00"))
+      assert_equal %w[8:15-9:00 9:00-10:00 10:00-10:45] + EVENING, hours_to_book(saturday, travel: 15)
+
+      create_confirmed(learner: :priya, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+      assert_equal %w[8:15-8:45 10:15-10:45] + EVENING, hours_to_book(saturday, travel: 15)
+      assert_equal EVENING, hours_to_book(saturday, travel: 20), "20 minutes are left, under the shortest time"
+      assert_equal %w[8:00-9:00 10:00-11:00] + EVENING, hours_to_book(saturday, travel: 0)
+    end
+
+    test "a weekly lesson not made yet leaves the gap too; Google Calendar busy time doesn't" do
+      # Ravi's Mondays at 7:00 pm, made to 28 Dec.
+      assert_equal %w[7:00-8:00 8:00-9:00 9:00-10:00 17:00-18:00 18:00-18:45 20:15-21:00], hours_to_book(Date.new(2027, 1, 18), travel: 15)
+      # Busy from 7:00 pm on Tue 15 Dec.
+      assert_equal %w[17:00-18:00 18:00-19:00], hours_to_book(Date.new(2026, 12, 15), travel: 15)
+    end
+
+    test "a slot too close to a lesson is the travel gap's, except for the lesson being moved" do
+      saturday = Date.new(2026, 12, 19)
+      states = ->(**options) { FreeSlots.new(coach, date: saturday, length_minutes: 60, now: now, travel_minutes: 15, **options).call[:slots].map { _1[:state] } }
+      assert_equal %w[free free free travel lesson free free free], states.call
+      assert_equal %w[free free free free current free free free], states.call(ignore_lesson: lessons(:chloe_dec_19))
+      assert_equal %w[free free free free lesson free free free], slots(saturday).map { _1[:state] }
+      travel = FreeSlots.new(coach, date: saturday, length_minutes: 60, now: now, travel_minutes: 15)
+      assert travel.free?(t("2026-12-19 09:45"), t("2026-12-19 10:45"))
+      refute travel.free?(t("2026-12-19 09:50"), t("2026-12-19 10:50"))
+    end
+
     def free?(starts_at, ends_at, date: starts_at.in_time_zone.to_date, at: now, ignore_lesson: nil)
       FreeSlots.new(coach, date: date, length_minutes: 60, now: at, ignore_lesson: ignore_lesson).free?(starts_at, ends_at)
     end

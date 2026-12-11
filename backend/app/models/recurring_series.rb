@@ -1,10 +1,12 @@
 class RecurringSeries < ApplicationRecord
   include CancellationWindow
+  include AsksForClass
 
   REPEATS = %w[weekly].freeze
   # waiting_for_student: sent by the coach as a lesson link, not confirmed yet. ended: its end date
-  # has passed and none of its lessons is still to come (Series::Extend).
-  STATUSES = %w[waiting_for_coach waiting_for_student active declined cancelled ended].freeze
+  # has passed and none of its lessons is still to come (Series::Extend). class_made: it asked for a
+  # weekly group class, and the coach accepted it (AsksForClass).
+  STATUSES = %w[waiting_for_coach waiting_for_student active declined cancelled ended class_made].freeze
 
   belongs_to :coach_profile
   belongs_to :sport
@@ -16,6 +18,8 @@ class RecurringSeries < ApplicationRecord
   belongs_to :price_change, optional: true
   # The place picked from Google's suggestions; nil for a place that was only typed.
   belongs_to :place, optional: true
+  # The weekly group class the request became.
+  belongs_to :group_class_series, optional: true
   has_many :lessons, dependent: :nullify
   has_one :lesson_link, dependent: :destroy
   has_many :series_periods, dependent: :destroy

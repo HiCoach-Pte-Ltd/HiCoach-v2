@@ -79,11 +79,12 @@ module Payments
     end
 
     # Asks the saved card to set the amount aside without taking it (auto_capture false), with the
-    # student absent (triggered_by merchant).
-    def confirm_hold(intent_id, customer_id:, consent_id:, payment_method_id:)
+    # student absent. The card's saved permission (its PaymentConsent) says both which card and that
+    # HiCoach may charge it alone, so nothing else is sent: with the permission's id, Airwallex
+    # refuses a request that also has triggered_by ("triggered_by should not be set", 9 Dec 2026).
+    def confirm_hold(intent_id, customer_id:, consent_id:)
       body = { request_id: SecureRandom.uuid, customer_id: customer_id, payment_consent_id: consent_id,
-               triggered_by: "merchant", payment_method_options: { card: { auto_capture: false } } }
-      body[:payment_method] = { id: payment_method_id, type: "card" } if payment_method_id
+               payment_method_options: { card: { auto_capture: false } } }
       status = post("/api/v1/pa/payment_intents/#{path_part(intent_id)}/confirm", body)["status"]
       case status
       when "REQUIRES_CAPTURE" then Hold.new(status: "held", failure_code: nil)
@@ -115,6 +116,23 @@ module Payments
       raise unless e.code == "invalid_status_for_operation" && intent(intent_id).status == "CANCELLED"
 
       nil
+    end
+
+    # Sends money back to the card it was taken from: all of the payment or part of it.
+    def create_refund(intent_id, amount_cents:, request_id:)
+      refund_from(post("/api/v1/pa/refunds/create", request_id: request_id, payment_intent_id: intent_id, amount: amount_cents / 100.0))
+    rescue Unavailable => e
+      raise unless e.status == 400
+
+      raise RefundRefused, e.message
+    end
+
+    def refund(id) = refund_from(get("/api/v1/pa/refunds/#{path_part(id)}"))
+
+    def find_refund(intent_id, request_id)
+      found = get("/api/v1/pa/refunds?payment_intent_id=#{path_part(intent_id)}&page_size=100")
+      item = Array(found.is_a?(Hash) ? found["items"] : nil).find { _1["request_id"] == request_id }
+      item && refund_from(item)
     end
 
     def dispute(id)
@@ -190,6 +208,12 @@ module Payments
       Transfer.of(id: answer.fetch("id"), state: answer["status"], failure_reason: reason.to_s.first(200).presence)
     end
 
+    def refund_from(answer)
+      details = answer["failure_details"]
+      reason = details.values_at("code", "message").compact.join(": ") if details.is_a?(Hash)
+      Refund.of(id: answer.fetch("id"), state: answer["status"], failure_reason: reason.to_s.first(200).presence)
+    end
+
     # Where a card was issued, as Airwallex's two-letter code; nil when it gives none.
     def country(card)
       code = card.is_a?(Hash) ? card["issuer_country_code"].to_s.strip.upcase : ""
@@ -220,7 +244,7 @@ module Payments
         request["Content-Type"] = "application/json"
         request.body = body.to_json
       end
-      parse(@http.call(request))
+      parse(@http.call(request), explain: path.start_with?("/api/v1/pa/"))
     end
 
     def token
@@ -242,12 +266,19 @@ module Payments
       20.minutes.from_now
     end
 
-    # Only Airwallex's error code goes into the message (and so the logs), never the body.
-    def parse(response)
+    # Only Airwallex's error code and the name of the request field it faults go into the message
+    # (and so the logs), never the rest of the body. explain: Airwallex's own sentence is added, for
+    # card payments only, whose requests hold ids and amounts and nothing about a person. A payout's
+    # can repeat a bank account number.
+    def parse(response, explain: false)
       body = JSON.parse(response.body.presence || "{}")
       unless response.is_a?(Net::HTTPSuccess)
         code = body.is_a?(Hash) ? body["code"].to_s.presence : nil
-        raise Unavailable.new("Airwallex answered #{response.code} #{code}".strip, code: code, status: response.code.to_i)
+        field = body.is_a?(Hash) ? body["source"].to_s[/\A[\w.\[\]]{1,60}\z/] : nil
+        said = [ "Airwallex answered #{response.code}", code, field && "(#{field})" ].compact.join(" ")
+        why = explain && body.is_a?(Hash) ? body["message"].to_s.squish.first(200).presence : nil
+        said = "#{said}: #{why}" if why
+        raise Unavailable.new(said, code: code, status: response.code.to_i)
       end
 
       body

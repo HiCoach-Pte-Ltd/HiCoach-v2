@@ -101,16 +101,23 @@ String rateBoxText(int cents) => cents % 100 == 0
 /// What the coach typed in the rate box, in cents ("80", "92.5", "S$1,000"),
 /// or null when it isn't a rate from S$1.04 to S$1,000.
 int? parseRateCents(String text) {
+  final cents = parsePriceCents(text);
+  return cents != null && cents >= minRateCents && cents <= maxRateCents
+      ? cents
+      : null;
+}
+
+/// An amount the coach typed, in cents, or null when it isn't one. What it
+/// may be is the API's to say.
+int? parsePriceCents(String text) {
   final plain = text
       .trim()
       .replaceFirst(RegExp(r'^(S\$|\$)', caseSensitive: false), '')
       .replaceAll(',', '')
       .trim();
-  final m = RegExp(r'^(\d{1,4})(?:\.(\d{1,2}))?$').firstMatch(plain);
+  final m = RegExp(r'^(\d{1,5})(?:\.(\d{1,2}))?$').firstMatch(plain);
   if (m == null) return null;
-  final cents =
-      int.parse(m[1]!) * 100 + int.parse((m[2] ?? '0').padRight(2, '0'));
-  return cents >= minRateCents && cents <= maxRateCents ? cents : null;
+  return int.parse(m[1]!) * 100 + int.parse((m[2] ?? '0').padRight(2, '0'));
 }
 
 /// How to share a lesson link: its address and the ready-made message.

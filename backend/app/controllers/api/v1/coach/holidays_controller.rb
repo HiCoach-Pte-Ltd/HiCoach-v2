@@ -5,6 +5,11 @@ module Api
       class HolidaysController < CoachController
         include HolidayDates
 
+        # GET /api/v1/coach/holidays: the coach's holidays that haven't ended, soonest first.
+        def index
+          render json: { holidays: ::Coach::HolidayList.new(coach_profile, now: Time.current).call }
+        end
+
         # GET /api/v1/coach/holidays/preview?starts_on=2026-12-24&ends_on=2026-12-27
         def preview
           render json: ::Coach::HolidayPreview.new(coach_profile, **dates, now: Time.current).call
