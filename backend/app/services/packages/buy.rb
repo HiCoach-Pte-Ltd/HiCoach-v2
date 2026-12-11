@@ -150,9 +150,11 @@ module Packages
                     data: { payer_name: payer.name, hours: purchase.hours, sport_name: purchase.sport.name,
                             price_cents: purchase.price_cents, payout: purchase.payout })
       if purchase.renewed_from
+        paid = PayOwed.call(purchase, now: now)
         Notify.record(user: payer, kind: "package_renewed",
                       data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours,
-                              sport_name: purchase.sport.name, price_cents: purchase.charged_cents })
+                              sport_name: purchase.sport.name, price_cents: purchase.charged_cents, paid_lessons: paid,
+                              minutes_left: purchase.credit_batch.reload.left_minutes })
       end
       purchase
     end

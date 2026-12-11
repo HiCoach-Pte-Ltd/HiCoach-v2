@@ -11,7 +11,9 @@ module Packages
   # - It is tried once. It doesn't go ahead, and the student is told why (package_renewal_stopped),
   #   when the coach has paused or deleted the package, changed its hours or raised its price (the
   #   student is asked first: a fresh link to buy it at the new price), or the student has no saved
-  #   card, owes for a lesson or is stopped from booking.
+  #   card or is stopped from booking.
+  # - A student who owes for a lesson is still renewed, and the new credit pays off their unpaid
+  #   lessons with that coach in that sport (PayOwed, from Buy.grant).
   # - A card that is declined buys nothing: auto-renew is turned off and the student is emailed a link
   #   to buy it again with another card (package_renewal_declined).
   # - When the bank wants the student to approve the payment (3-D Secure), nothing is taken yet: the
@@ -81,7 +83,6 @@ module Packages
       return "price_changed" if package.hours != @purchase.hours || package.price_cents > @purchase.price_cents
       return "account_stopped" if BookingStop.stopped?(payer)
       return unless Payments.on?
-      return "owing" if UnpaidCharge.owing_by?(payer)
 
       "no_card" unless payer.usable_card(Credits.today(@now)) && payer.airwallex_customer_id
     end

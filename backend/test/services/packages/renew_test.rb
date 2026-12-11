@@ -172,6 +172,39 @@ module Packages
       end
     end
 
+    test "a student who owes is still renewed, and the new credit pays off her unpaid lessons with Daniel" do
+      with_payments do |fake|
+        first = buy(fake)
+        ended = ->(day, **more) do
+          lesson = create_confirmed(learner: :sarah_koh, starts_at: t("#{day} 09:00"), ends_at: t("#{day} 10:00"), status: "completed", **more)
+          Payments::Unpaid.record(lesson, nil, now: lesson.ends_at)
+          lesson
+        end
+        plain = ended.("2026-12-08")
+        far = ended.("2026-12-09", surcharge_cents: 1_500)
+        with_mei = ended.("2026-12-10", coach_profile: coach_profiles(:mei))
+
+        book(3, 3, 3, 1)
+        renewal = first.reload.renewal
+        assert_equal "paid", renewal.status
+
+        # Paid with the new credit, as if it had been there: the coach earns at the package's rate.
+        assert_nil plain.reload.unpaid_charge
+        assert_equal 60, plain.reserved_credit_minutes
+        assert_equal [ renewal.hour_cents ], CoachEarning.where(lesson: plain, source: "package_credit_used").pluck(:amount_cents)
+        # The distance charge is still owed by card; the other coach's lesson isn't touched.
+        assert_equal Fees.charge_cents(1_500), far.reload.unpaid_charge.amount_cents
+        assert_equal 8_000, with_mei.reload.unpaid_charge.amount_cents
+        assert UnpaidCharge.owing_by?(sarah)
+
+        assert_equal 480, renewal.credit_batch.left_minutes
+        renewed = told("package_renewed").sole
+        assert_equal [ [ plain.starts_at.iso8601, 60 ], [ far.starts_at.iso8601, 60 ] ],
+                     renewed.data["paid_lessons"].map { _1.values_at("starts_at", "minutes") }
+        assert_equal 480, renewed.data["minutes_left"]
+      end
+    end
+
     test "with payments off the credit is given again without paying" do
       Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now).call
       book(3, 3, 3, 1)
