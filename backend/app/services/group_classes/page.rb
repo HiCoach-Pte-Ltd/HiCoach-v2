@@ -192,6 +192,29 @@ module GroupClasses
     # The learners this account has a place for: in this class, or in a weekly class's other weeks.
     def my_names = (my_places.map(&:learner) + my_members.map(&:learner)).uniq.map(&:name)
 
+    # "Invite a friend" for a student with a place, while a friend could still join (Joshua, 11 Dec
+    # 2026). The friend opens the class's own link, so whatever the page says to anyone applies.
+    #   line     "2 places are left. Send your friends the link and they can join the class themselves."
+    #   message  "I've booked a place in Daniel's tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis
+    #            Centre. 2 places are left. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
+    #            (with a title: "...in Daniel's group class, Beginners' clinic: ..."; weekly: "...in
+    #            Daniel's weekly tennis group class: every Wednesday, 8:00 am at ...")
+    Invite = Data.define(:line, :heading, :summary, :url, :shown, :message, :whatsapp_url)
+
+    def invite
+      return unless state == :joined && can_join?
+
+      shown = WebAddress.shown(@group_class.url)
+      left = spaces_left == 1 ? "1 place is left" : "#{spaces_left} places are left"
+      message = "I've booked a place in #{coach_first_name}'s #{Share.what(@group_class)}: " \
+                "#{Share.time_of(@group_class)} at #{@group_class.location_name}. #{left}. See the details and join here: #{shown}"
+      Invite.new(line: "#{left}. Send your friends the link and they can join the class themselves.",
+                 heading: "#{@group_class.shown_title} with #{coach_name}",
+                 summary: "#{Share.time_of(@group_class).upcase_first} · #{@group_class.location_name}",
+                 url: @group_class.url, shown: shown, message: message,
+                 whatsapp_url: "https://wa.me/?text=#{ERB::Util.url_encode(message)}")
+    end
+
     private
 
     def my_learner(learner, in_this_class:)

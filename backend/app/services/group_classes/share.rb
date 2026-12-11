@@ -18,6 +18,7 @@ module GroupClasses
                  "See the details and join here: #{shown}" }
     end
 
+    # "tennis group class", "weekly tennis group class", or with a title "group class, Beginners' clinic".
     def self.what(group_class)
       title = group_class.title.presence
       weekly = "weekly " if group_class.weekly?
@@ -30,6 +31,5 @@ module GroupClasses
 
       "every #{group_class.group_class_series.weekday_name}, #{Copy.time(group_class.starts_at)}"
     end
-    private_class_method :what, :time_of
   end
 end
