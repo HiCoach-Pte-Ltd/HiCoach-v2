@@ -1,0 +1,35 @@
+<%# Forgotten password, step 2 (Web::PasswordResetsController): the emailed code and the new password. %>
+<% content_for :title, "Set a new password · HiCoach" %>
+<% reset = Identity::PasswordReset %>
+
+<section class="web-card">
+  <p class="web-back"><a href="<%= forgot_password_page_path(return_to: return_path) %>">Use another email</a></p>
+  <h1 class="web-title">Set a new password</h1>
+  <p class="web-intro" role="status">If <strong><%= session[:reset_email] %></strong> has a HiCoach password, a code is on its way
+    to it. The code lasts <%= EmailCodes::LASTS.in_minutes.to_i %> minutes.</p>
+  <p class="web-hint web-reset-hint">Signed up with Google or Apple? There is no password to set. Go back and continue with Google or Apple.</p>
+  <%= form_with url: reset_password_page_path, method: :post, class: "web-form" do %>
+    <%= hidden_field_tag :return_to, return_path %>
+    <% if flash[:reset_error] %>
+      <p class="web-error" role="alert"><%= flash[:reset_error] %></p>
+    <% end %>
+    <label class="web-field">
+      <span class="web-label">Code from the email</span>
+      <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code"
+             maxlength="<%= EmailCodes::DIGITS %>" aria-describedby="code-rule">
+      <span class="web-hint" id="code-rule"><%= EmailCodes::DIGITS %> digits.</span>
+    </label>
+    <label class="web-field">
+      <span class="web-label">New password</span>
+      <input type="password" name="password" required autocomplete="new-password"
+             minlength="<%= reset::PASSWORD_MIN %>" maxlength="<%= reset::PASSWORD_MAX_BYTES %>" aria-describedby="password-rule">
+      <span class="web-hint" id="password-rule"><%= reset::PASSWORD_MIN %> characters or more.</span>
+    </label>
+    <button type="submit" class="web-button">Set password and sign in</button>
+  <% end %>
+  <%= form_with url: forgot_password_page_path, method: :post, class: "web-center" do %>
+    <%= hidden_field_tag :return_to, return_path %>
+    <%= hidden_field_tag :email, session[:reset_email] %>
+    <button type="submit" class="web-link-button">Send a new code</button>
+  <% end %>
+</section>

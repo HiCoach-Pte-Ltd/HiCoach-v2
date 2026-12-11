@@ -1,0 +1,19 @@
+<%# Forgotten password, step 1 (Web::PasswordResetsController): the email the code goes to. %>
+<% content_for :title, "Forgot your password · HiCoach" %>
+
+<section class="web-card">
+  <p class="web-back"><a href="<%= return_path %>">Back</a></p>
+  <h1 class="web-title">Forgot your password?</h1>
+  <p class="web-intro">Enter the email you sign in with. HiCoach emails you a code to set a new password.</p>
+  <%= form_with url: forgot_password_page_path, method: :post, class: "web-form" do %>
+    <%= hidden_field_tag :return_to, return_path %>
+    <% if flash[:reset_error] %>
+      <p class="web-error" role="alert"><%= flash[:reset_error] %></p>
+    <% end %>
+    <label class="web-field">
+      <span class="web-label">Email</span>
+      <input type="email" name="email" required autocomplete="email" maxlength="254">
+    </label>
+    <button type="submit" class="web-button">Email me a code</button>
+  <% end %>
+</section>

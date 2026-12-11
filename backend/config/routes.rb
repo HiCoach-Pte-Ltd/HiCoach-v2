@@ -22,6 +22,9 @@ Rails.application.routes.draw do
         end
       end
       resource :session, only: :destroy, format: false
+      resources :password_resets, only: :create, format: false do
+        post :finish, on: :collection
+      end
       resource :me, only: %i[show update], controller: "me", format: false
       resource :live_ticket, only: :create, format: false
       resources :places, only: %i[index create], format: false
@@ -308,6 +311,11 @@ Rails.application.routes.draw do
     post "auth/apple", to: "sessions#apple"
     get "auth/apple", to: "sessions#apple_return"
     delete "auth", to: "sessions#destroy"
+    # Forgotten password: ask for a code by email, then type it in with a new password.
+    get "auth/forgot", to: "password_resets#new", as: :forgot_password_page
+    post "auth/forgot", to: "password_resets#create"
+    get "auth/reset", to: "password_resets#edit", as: :reset_password_page
+    post "auth/reset", to: "password_resets#finish"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page

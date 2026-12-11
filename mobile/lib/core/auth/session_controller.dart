@@ -55,6 +55,14 @@ class GooglePasswordNeeded implements Exception {
   String toString() => 'GooglePasswordNeeded($email)';
 }
 
+/// What the API says when a forgotten-password code is asked for: how many
+/// digits the code has, how long it lasts and the shortest password it takes.
+typedef PasswordCodeRules = ({
+  int codeDigits,
+  int codeLastsMinutes,
+  int passwordMinLength,
+});
+
 sealed class SessionState {
   const SessionState();
 }
@@ -147,6 +155,30 @@ class SessionController extends Notifier<SessionState> {
     '/api/v1/sessions',
     {'email': email.trim(), 'password': password},
   );
+
+  /// Asks for a forgotten-password code by email. The API answers the same
+  /// whether or not the email has an account. Throws [ApiError]
+  /// (`too_many_tries`, `network_error`).
+  Future<PasswordCodeRules> askForPasswordCode(String email) async {
+    final answer = await ref
+        .read(apiClientProvider)
+        .post('/api/v1/password_resets', body: {'email': email.trim()});
+    return (
+      codeDigits: answer['code_digits'] as int,
+      codeLastsMinutes: answer['code_lasts_minutes'] as int,
+      passwordMinLength: answer['password_min_length'] as int,
+    );
+  }
+
+  /// Sets a new password with the emailed code, which signs in. Throws
+  /// [ApiError] (`invalid_code`, `invalid_password`, `too_many_tries`). The
+  /// code and the password are never logged.
+  Future<void> resetPassword(String email, String code, String password) =>
+      _signIn('/api/v1/password_resets/finish', {
+        'email': email.trim(),
+        'code': code,
+        'password': password,
+      });
 
   /// Returns false when the person cancelled the Google sheet. Throws
   /// [GooglePasswordNeeded] when the existing login's password is needed

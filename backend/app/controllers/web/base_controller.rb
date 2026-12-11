@@ -24,6 +24,8 @@ module Web
       return @current_user if defined?(@current_user)
 
       @current_user = session[:user_id] && User.find_by(id: session[:user_id])
+      # Signed in before the password was changed (a forgotten-password reset): signed out now.
+      @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
       @current_user&.seen!
       @current_user
     end
@@ -31,6 +33,7 @@ module Web
     def sign_in(user)
       reset_session
       session[:user_id] = user.id
+      session[:password_stamp] = user.authenticatable_salt
       @current_user = user
     end
 
