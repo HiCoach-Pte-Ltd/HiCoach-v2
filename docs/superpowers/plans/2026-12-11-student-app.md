@@ -48,7 +48,7 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
 5. **A5, the card.** First a trial on a real iPhone and a real Android phone with Airwallex's test
    keys (see "The card trial"). Then "Your card", paying what is owed, and approving a payment with
    the bank.
-6. **A6, booking.** The length first (1 h, 1 h 30 min, 2 h or 3 h), then start times on the hour and
+6. **A6, booking.** The length first (30 min, 1 h, 1 h 30 min or 2 h), then start times on the hour and
    the half hour (spec, "The length of a booked lesson, 11 Dec 2026"); for me or a child, every
    week, the place, the price, and the weekly request's page. It comes after the card, because
    booking needs a saved card while payments are on. The server work (`Coach::FreeSlots`,
@@ -125,5 +125,5 @@ goes back to Joshua, with the website's page as the way out.
   drawings.
 - 11 Dec 2026: A1 drawn. Fifteen screens in `design/student/`, published at
   https://claude.ai/artifact/DjJfJcMLj1xogPEHFWybQg. Waiting for Joshua to agree them or change them.
-- 11 Dec 2026: Joshua chose booking by length first, with half-hour starts. Booking, Home and Lessons
+- 11 Dec 2026: Joshua chose booking by length first (30 min, 1 h, 1 h 30 min or 2 h), with half-hour starts. Booking, Home and Lessons
   redrawn to match; the app and website are unchanged.

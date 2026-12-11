@@ -1623,7 +1623,7 @@ Details (Recommended: Claude's choices, for Joshua to change):
 
 Joshua asked how a student books 1.5 or 2 hours. Until now 2 hours meant picking two times next to each other, and 1.5 hours couldn't be booked by a student at all, though a coach could make such a lesson and send its link. Not built yet: it changes hicoach.app's booking page and the phone app together.
 
-- Length first (Decided, Joshua, 11 Dec 2026): the student picks how long the lesson is, 1 h, 1 h 30 min, 2 h or 3 h, and then a start time. This replaces "picking two slots next to each other makes one 2-hour lesson".
+- Length first (Decided, Joshua, 11 Dec 2026): the student picks how long the lesson is, 30 min, 1 h, 1 h 30 min or 2 h, and then a start time. Joshua chose these four the same day, because "sometimes a user might only want to do a 30 min lesson"; the first drawing had 1 h to 3 h. A coach can still make a lesson of up to 3 hours with a lesson link. This replaces "picking two slots next to each other makes one 2-hour lesson".
 - Half-hour starts (Decided, Joshua, 11 Dec 2026, who asked for lessons that start at 10:30): start times are on the hour and the half hour. A start is offered only when the whole lesson fits in the coach's free time. Example: if Daniel is free from 10:30 am to 12:00 pm, a lesson of 1 h 30 min can start at 10:30 am, and one of 2 h can't.
 - Several lessons (Decided with the same answer): the student can pick more than one start time, and each becomes its own lesson of that length, even when one starts as another ends.
 - The price shows before they go on: the hourly rate for the lesson's length, S$120 for 1 h 30 min at S$80 an hour.
@@ -1632,10 +1632,10 @@ Details (Recommended: Claude's choices, for Joshua to change):
 
 - The page opens on 1 h. Changing the length clears the start times picked.
 - Once a start is picked, the starts that would overlap it can't be picked too. Two lessons in one request never overlap.
-- One request can still ask for up to 12 lessons, each up to 3 hours.
+- One request can still ask for up to 12 lessons.
 - A student who moves a lesson, or picks another time for a skipped week, gets starts on the hour and the half hour too.
 
-Open: how this fits with the coach's travel time. Today a 1-hour time beside a lesson is shortened ("2:15 pm, 45 min") and costs less, down to 30 minutes (see "Smart scheduling with travel time"). Once the student has picked a length, a shorter lesson isn't what they asked for. Recommended: lessons keep the length picked, and the first start after the travel gap is offered as well (2:15 pm after a lesson that ends at 2:00 pm, with 15 minutes of travel), so the coach loses no more than the gap itself. A space shorter than 1 hour would then no longer be offered.
+Open: how this fits with the coach's travel time. Today a 1-hour time beside a lesson is shortened ("2:15 pm, 45 min") and costs less, down to 30 minutes (see "Smart scheduling with travel time"). Once the student has picked a length, a shorter lesson isn't what they asked for. Recommended: lessons keep the length picked, and the first start after the travel gap is offered as well (2:15 pm after a lesson that ends at 2:00 pm, with 15 minutes of travel), so the coach loses no more than the gap itself. A space of 30 minutes or more can still be booked, as a 30 min lesson.
 
 ## Data migration
 
