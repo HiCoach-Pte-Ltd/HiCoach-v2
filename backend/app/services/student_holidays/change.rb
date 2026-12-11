@@ -274,7 +274,7 @@ module StudentHolidays
     # The learner's places that were given up since the holiday was set, in open classes in the
     # freed days that are still to start.
     def given_up_places
-      @given_up_places ||= GroupClassPlace.where(learner_id: @learner.id, status: "cancelled").joins(:group_class)
+      @given_up_places ||= GroupClassPlace.where(learner_id: @learner.id, status: "cancelled", cancelled_reason: nil).joins(:group_class)
                                           .where(group_classes: { status: "open", **with_coach }).where("group_classes.starts_at > ?", @now)
                                           .where("group_class_places.cancelled_at >= ?", @holiday.created_at)
                                           .includes(group_class: [ :group_class_series, :places, { coach_profile: :user } ])

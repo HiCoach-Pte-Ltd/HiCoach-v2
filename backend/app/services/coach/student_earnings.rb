@@ -1,7 +1,7 @@
 module Coach
   # What the coach earned from each student, after HiCoach's fee: { learner id => cents }. Shared by
   # Home's "Your students" (this month) and the Students tab (all time), so the two always agree.
-  # Money from a lesson counts for the lesson's student, a chargeback taking its amount off; package
+  # Money from a lesson or a place in a group class counts for its student, a chargeback taking its amount off; package
   # money with no lesson (paid upfront, or for credit that expired unused) counts for the student the
   # package was sent to, or else the first student its buyer booked for with the coach. Until they
   # book, it is in nobody's total.
@@ -13,6 +13,8 @@ module Coach
     # earned_at: a range of times, or nil for all time.
     def by_learner(earned_at: nil)
       totals = scope(earned_at).joins(:lesson).group("lessons.learner_id").sum(:amount_cents)
+      from_classes = scope(earned_at).joins(:group_class_place).group("group_class_places.learner_id").sum(:amount_cents)
+      totals.merge!(from_classes) { |_learner_id, lessons, classes| lessons + classes }
       package_totals(earned_at).each { |learner_id, cents| totals[learner_id] = totals.fetch(learner_id, 0) + cents }
       totals
     end

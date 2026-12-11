@@ -4,15 +4,16 @@
   <h1 class="web-title"><%= @approval&.hold_lost? ? "Fix your payment" : "Approve your payment" %></h1>
 
   <% if current_user.nil? %>
-    <p class="web-intro">Sign in to approve a payment for your lesson.</p>
+    <p class="web-intro">Sign in to approve a payment.</p>
     <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
   <% else %>
-    <% lesson = @approval.lesson %>
+    <% about = @approval.occasion %>
+    <% noun = @approval.noun %>
     <dl class="web-rows">
-      <div class="web-row"><dt>Lesson</dt><dd><%= lesson.sport.name %> with <%= lesson.coach_profile.user.name %></dd></div>
-      <div class="web-row"><dt>When</dt><dd><%= Copy.day_time(lesson.starts_at) %></dd></div>
-      <% if lesson.payer_id %>
-        <div class="web-row"><dt>For</dt><dd><%= lesson.learner.name %></dd></div>
+      <div class="web-row"><dt><%= noun.capitalize %></dt><dd><%= noun == "class" ? about.shown_title : about.sport.name %> with <%= about.coach_profile.user.name %></dd></div>
+      <div class="web-row"><dt>When</dt><dd><%= Copy.day_time(about.starts_at) %></dd></div>
+      <% if @approval.learner_name %>
+        <div class="web-row"><dt>For</dt><dd><%= @approval.learner_name %></dd></div>
       <% end %>
       <% if @approval.reason %>
         <div class="web-row"><dt>Amount</dt><dd><%= Copy.money(@approval.amount_cents) %></dd></div>
@@ -20,27 +21,28 @@
     </dl>
 
     <% if @approval.reason.nil? %>
-      <p class="web-intro">There is nothing to approve for this lesson.</p>
+      <p class="web-intro">There is nothing to approve for this <%= noun %>.</p>
       <p class="web-center web-card-back"><a href="<%= @return_to %>">Back</a></p>
     <% else %>
       <% if @approval.reason == :unpaid %>
-        <p class="web-intro">This lesson isn't paid for yet. Pay for it here, and your bank can approve the payment with
+        <p class="web-intro">This <%= noun %> isn't paid for yet. Pay for it here, and your bank can approve the payment with
           you. <%= Copy.money(@approval.amount_cents) %> is taken from your card.</p>
       <% elsif @approval.hold_lost? %>
         <p class="web-intro">We can't hold the payment for this lesson any more. Use a different card here, or try yours
           again. <%= Copy.money(@approval.amount_cents) %> is held, not taken. It is charged when the lesson ends.</p>
       <% else %>
         <p class="web-intro">Your bank wants to approve this payment with you. <%= Copy.money(@approval.amount_cents) %>
-          is held on your card, not taken. It is charged when the lesson ends.</p>
+          is held on your card, not taken. <% if noun == "class" %>It is the most this place can cost. When the class ends you
+          pay the price for the number of students in it, and the rest goes back to your card.<% else %>It is charged when the
+          lesson ends.<% end %></p>
         <% if @approval.approve_by %>
-          <p class="web-error" role="alert">Approve it by <%= Copy.day_time(@approval.approve_by) %>, or the lesson is
-            cancelled.</p>
+          <p class="web-error" role="alert">Approve it by <%= Copy.day_time(@approval.approve_by) %>, or the <%= noun == "class" ? "place is given up" : "lesson is cancelled" %>.</p>
         <% end %>
       <% end %>
 
       <p class="web-error" id="pay-error" role="alert" hidden></p>
       <div id="pay-form" class="web-card-form" hidden></div>
-      <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-lesson="<%= lesson.id %>"
+      <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= request.path %>"
               data-return="<%= @return_to %>"><%= @approval.hold_lost? ? "Enter card details" : "Approve with your bank" %></button>
       <p class="web-hint web-center">Your card details go straight to Airwallex, the payment company HiCoach uses.
         HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
@@ -54,7 +56,7 @@
           var error = document.getElementById("pay-error");
           if (!button || !window.fetch || !window.Promise) return;
           var token = document.querySelector('meta[name="csrf-token"]');
-          var path = "/account/pay/" + button.getAttribute("data-lesson");
+          var path = button.getAttribute("data-path");
           var back = button.getAttribute("data-return") || "/home";
           var sorry = "<%= j Copy.refusal("card_hold_unavailable") %>";
           var setup = null, finished = false;
@@ -97,7 +99,7 @@
             if (finished) return;
             finished = true;
             send(path, { intent_id: setup.intent_id })
-              .then(function () { window.location.assign(back); })
+              .then(function (j) { window.location.assign(j.next || back); })
               .catch(function (e) { finished = false; say(e.message); });
           }
 

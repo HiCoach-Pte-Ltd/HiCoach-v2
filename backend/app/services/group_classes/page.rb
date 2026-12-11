@@ -88,7 +88,8 @@ module GroupClasses
       learners.map { my_learner(_1, in_this_class: in_class.include?(_1.id)) }
     end
 
-    # Under the choices in the pop-up, until payments are built.
+    # Under the choices in the pop-up.
+    # ponytail: cancelling late is charged as a lesson is once that is built (plan, G9).
     def leave_line
       "You aren't charged for cancelling. #{coach_first_name} is told."
     end
@@ -141,9 +142,37 @@ module GroupClasses
     def description = @group_class.description.presence
     def prerequisite = @group_class.prerequisite.presence
 
-    # Shown under the join button until payments are built (as a lesson link's page).
+    # Under the join button: what happens on the card (spec, "Paying per class, the hold").
     def payment_line
-      "Payment comes in a later update: on this test site you join without paying."
+      return "Payment comes in a later update: on this test site you join without paying." unless Payments.on?
+
+      most = Copy.money(Price.most_cents(@group_class))
+      held = Payments::ClassHold.due?(@group_class, @now) ? "We hold #{most} on your card for each student now" : "Nothing is taken now. We hold #{most} on your card for each student 6 days before #{@series ? 'each' : 'the'} class"
+      "#{held}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card."
+    end
+
+    # Joining needs a saved card while payments are on, as confirming a lesson link does.
+    def card = @user&.usable_card(@now.in_time_zone.to_date)
+    def card_missing? = Payments.on? && !@user.nil? && card.nil?
+    def card_page = "/account/card?return_to=/g/#{@group_class.shared_code}"
+
+    # Someone who owes for something they had can't join until it is paid.
+    def owes? = Payments.on? && UnpaidCharge.owing_by?(@user)
+
+    # A place this account has whose payment its bank wants to approve: whose it is, and by when.
+    Waiting = Data.define(:place_id, :line)
+
+    def waiting_for_bank
+      return [] unless Payments.on?
+
+      my_places.filter_map do |place|
+        by = Payments::ClassApproval.new(place, @user, now: @now).approve_by
+        next unless by
+
+        whose = place.learner.user_id == @user.id ? "your" : "#{Copy.first_name(place.learner.name)}'s"
+        Waiting.new(place_id: place.id, line: "Your bank wants to approve the payment for #{whose} place. Approve it by " \
+                                              "#{Copy.day_time(by)}, or the place is given up.")
+      end
     end
 
     # Whether the join form shows: open, with space, to anyone (signed in or not yet).

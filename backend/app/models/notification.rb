@@ -6,7 +6,7 @@ class Notification < ApplicationRecord
     reschedule_proposed reschedule_accepted reschedule_declined lesson_cancelled_by_coach coach_holiday
     cancellation_waived reschedule_withdrawn weather_reported weather_waived reschedule_lapsed
     coach_holiday_removed coach_holiday_changed link_confirmed link_taken class_joined class_taken
-    class_left class_cancelled class_too_few
+    class_left class_cancelled class_too_few class_place_lost class_needs_approval class_unpaid
     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings lesson_hold_failed lesson_unpaid lesson_needs_approval
     lesson_hold_lost
     lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested

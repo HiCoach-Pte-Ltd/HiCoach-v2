@@ -92,6 +92,9 @@ module Copy
     "class_full" => "There aren't enough places left for everyone you added.",
     "class_who" => "Tick yourself, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
+    "class_card_needed" => "Add a card before you join.",
+    "class_card_declined" => "Your card was declined, so nobody has joined. Change your card, then join again.",
+    "class_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then join.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
     "calendar_busy" => "Your Google Calendar is busy then.",
