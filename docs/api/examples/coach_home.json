@@ -79,7 +79,9 @@
     "next_class": null
   },
   "money": {
-    "wallet_cents": 147568,
+    "wallet_cents": 139956,
+    "pending_cents": 7612,
+    "can_withdraw": true,
     "withdraw_by": "2026-12-12T23:59:00+08:00",
     "paid_on": "2026-12-13"
   },

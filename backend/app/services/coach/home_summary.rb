@@ -34,10 +34,16 @@ module Coach
       @now.to_date
     end
 
+    # The same figures the Wallet tab leads with (issue #248): what can be withdrawn now, and what is
+    # pending beside it. can_withdraw is false when there is nothing to withdraw, so Home drops its
+    # Withdraw prompt (issue #249).
     def money
       withdraw_on = today + ((SATURDAY - today.cwday) % 7)
+      available = Wallet.available_cents(@coach, @now)
       {
-        wallet_cents: @coach.coach_earnings.sum(:amount_cents) - @coach.withdrawals.sum(:amount_cents),
+        wallet_cents: available,
+        pending_cents: Wallet.pending_earnings(@coach, @now).sum("coach_earnings.amount_cents"),
+        can_withdraw: available.positive?,
         withdraw_by: Time.zone.local(withdraw_on.year, withdraw_on.month, withdraw_on.day, 23, 59).iso8601,
         paid_on: (withdraw_on + 1).iso8601
       }

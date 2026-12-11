@@ -1209,7 +1209,13 @@ class _MoneyBand extends StatelessWidget {
   /// Shown once the coach has earned something or has money in the wallet;
   /// before that, Home shows "Invite a student" instead.
   static bool shows(HomeSummary s) =>
-      s.earnedCents != null || s.walletCents > 0;
+      s.earnedCents != null || s.walletCents > 0 || s.pendingCents > 0;
+
+  /// "S$76.12 pending" under the wallet, so Home's figure reads as the
+  /// Wallet tab's available amount; null with nothing pending.
+  String? get _pendingLine => summary.pendingCents > 0
+      ? '${SgFormat.money(summary.pendingCents)} pending'
+      : null;
 
   /// "Withdraw by 11:59 pm tonight to be paid Sun 13 Dec", or with the day
   /// ("... 11:59 pm Sat 19 Dec to be paid Sun 20 Dec") when it is not today.
@@ -1251,7 +1257,12 @@ class _MoneyBand extends StatelessWidget {
         children: [
           // With something earned, the month opens "Earnings".
           if (earned == null)
-            _Figure(label: 'Wallet', amount: wallet, big: true)
+            _Figure(
+              label: 'Wallet',
+              amount: wallet,
+              big: true,
+              caption: _pendingLine,
+            )
           else
             Semantics(
               button: true,
@@ -1282,6 +1293,7 @@ class _MoneyBand extends StatelessWidget {
                           _Figure(
                             label: 'Wallet',
                             amount: wallet,
+                            caption: _pendingLine,
                             alignEnd: true,
                           ),
                         ],
@@ -1306,43 +1318,47 @@ class _MoneyBand extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: HiCoachShape.space16),
-          Container(
-            padding: const EdgeInsets.only(
-              left: HiCoachShape.space16,
-              right: HiCoachShape.space4,
-            ),
-            decoration: BoxDecoration(
-              color: c.ink2,
-              border: Border.all(color: c.lineDark),
-              borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _withdrawLine,
-                    style: HiCoachText.caption.copyWith(color: c.greyOnDark),
-                  ),
-                ),
-                const SizedBox(width: HiCoachShape.space8),
-                // To the Wallet tab, where the withdrawal is made.
-                TextButton(
-                  onPressed: () => context.go(Routes.wallet),
-                  style: TextButton.styleFrom(
-                    foregroundColor: c.emerald400,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: HiCoachShape.space12,
-                      vertical: 10,
+          // Only with something to withdraw; the Wallet tab says when
+          // pending money becomes available.
+          if (summary.canWithdraw) ...[
+            const SizedBox(height: HiCoachShape.space16),
+            Container(
+              padding: const EdgeInsets.only(
+                left: HiCoachShape.space16,
+                right: HiCoachShape.space4,
+              ),
+              decoration: BoxDecoration(
+                color: c.ink2,
+                border: Border.all(color: c.lineDark),
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _withdrawLine,
+                      style: HiCoachText.caption.copyWith(color: c.greyOnDark),
                     ),
-                    minimumSize: const Size(44, 44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: const Text('Withdraw'),
-                ),
-              ],
+                  const SizedBox(width: HiCoachShape.space8),
+                  // To the Wallet tab, where the withdrawal is made.
+                  TextButton(
+                    onPressed: () => context.go(Routes.wallet),
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.emerald400,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: HiCoachShape.space12,
+                        vertical: 10,
+                      ),
+                      minimumSize: const Size(44, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Withdraw'),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
