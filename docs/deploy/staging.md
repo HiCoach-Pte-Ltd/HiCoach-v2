@@ -409,7 +409,7 @@ address is reached. A real hold on a lesson, made through a lesson link, is the 
 
 Until this is done, the test site sends no email at all. HiCoach emails a student only when a lesson
 needs them (their bank wants to approve a payment, a payment couldn't be held, a lesson isn't paid
-for), and each email ends with "I no longer want to receive reminders".
+for) or their coach's price goes up, and each email ends with "I no longer want to receive reminders".
 
 The mail is sent by Amazon SES, Amazon's service for sending email. Set it up once:
 

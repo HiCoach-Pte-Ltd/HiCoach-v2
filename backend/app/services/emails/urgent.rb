@@ -16,8 +16,6 @@ module Emails
   class Urgent
     KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid].freeze
 
-    Message = Struct.new(:subject, :lines, :button, :url, keyword_init: true)
-
     # Queues the email for a notification that has just been recorded, when it is one of these.
     # A fault here never stops what recorded the notification.
     def self.send_for(notification)
@@ -34,7 +32,7 @@ module Emails
       about = UrgentClass::KINDS.include?(notification.kind) ? UrgentClass.place(notification) : notification.lesson
       user = notification.user
       (KINDS + UrgentClass::KINDS).include?(notification.kind) && about.present? && user.id == about.payer_id &&
-        user.email.present? && user.reminder_emails_stopped_at.nil? && Emails.on?
+        Emails.reminds?(user)
     end
 
     def self.message(notification)
@@ -62,11 +60,7 @@ module Emails
     def day_time = Copy.day_time(@lesson.starts_at)
     def coach = Copy.first_name(@lesson.coach_profile.user.name)
 
-    # "your lesson", or "Chloe's lesson" for a parent.
-    def whose
-      learner = @lesson.learner
-      learner.name == @notification.user.name ? "your" : "#{Copy.first_name(learner.name)}'s"
-    end
+    def whose = Emails.whose(@lesson.learner, @notification.user)
 
     def needs_approval
       by = Time.zone.parse(@data.fetch("approve_by"))

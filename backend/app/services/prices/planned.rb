@@ -22,13 +22,14 @@ module Prices
         waiting = change.waiting_series.where("next_rate_from > ?", @now).to_a
         raise ::Requests::Refused.new("not_planned", Copy.refusal("not_planned")) if change.cancelled_at || waiting.empty?
 
-        waiting.each do |series|
+        told = waiting.map do |series|
           planned_rate = series.next_rate_cents
           SeriesRates.undo_rise(series)
           Notify.record(user: series.payer, kind: "price_rise_cancelled", series: series,
                         data: { rate_cents: series.rate_cents, cancelled_rate_cents: planned_rate })
         end
         change.update!(cancelled_at: @now)
+        Emails::PriceChange.send_for(@coach, change.sport, told)
       end
       call
     end

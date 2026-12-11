@@ -1,13 +1,23 @@
-# The reminders that are emailed (Emails::Urgent). Each one ends with the link that stops them, and
+# The reminders and price changes that are emailed (Emails::Urgent, Emails::PriceChange). Each one ends with the link that stops them, and
 # carries the headers a mail app's own "unsubscribe" button uses.
 class ReminderMailer < ApplicationMailer
   def urgent(notification)
-    user = notification.user
-    @message = Emails::Urgent.message(notification)
+    write(notification.user, Emails::Urgent.message(notification))
+  end
+
+  # notifications: what one price change told one person.
+  def price_change(coach_profile, sport, notifications)
+    write(notifications.first.user, Emails::PriceChange.new(coach_profile, sport, notifications).message)
+  end
+
+  private
+
+  def write(user, message)
+    @message = message
     @name = Copy.first_name(user.name)
     @stop_url = Emails.stop_url(user)
     headers["List-Unsubscribe"] = "<#{@stop_url}>"
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
-    mail(to: user.email, subject: @message.subject)
+    mail(to: user.email, subject: @message.subject, template_name: "reminder")
   end
 end

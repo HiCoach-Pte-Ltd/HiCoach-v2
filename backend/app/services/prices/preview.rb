@@ -38,6 +38,7 @@ module Prices
       kinds = @plan.series.map { @plan.kind(_1) }
       [ ("Students in a recurring class you pick are told today. A rise reaches their class from " \
          "#{Copy.day(@plan.rises_from)}, and they can cancel the series free." if kinds.include?("rise")),
+        ("Students in a recurring class you don't pick are told the new rate isn't for them." if kinds.include?("rise") && @plan.rise_for_new_bookings?),
         ("A lower price reaches a recurring class you pick from its next lesson." if kinds.include?("drop")),
         Lines.one_offs_keep(@plan.one_off_lessons.size, told: @plan.rise_for_new_bookings?),
         "Lesson links already sent keep their price." ].compact
