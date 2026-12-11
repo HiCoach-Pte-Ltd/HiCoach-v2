@@ -48,6 +48,9 @@ class HcAvatar extends StatelessWidget {
             : Image.network(
                 photoUrl!,
                 fit: BoxFit.cover,
+                // In a browser, a photo from another site that doesn't allow
+                // its bytes to be read is still shown, as a plain picture.
+                webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                 errorBuilder: (_, _, _) => fallback,
               ),
       ),

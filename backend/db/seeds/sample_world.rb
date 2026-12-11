@@ -12,6 +12,11 @@ module SampleWorld
   ZONE = ActiveSupport::TimeZone["Asia/Singapore"]
   DESIGN_SATURDAY = Date.new(2026, 12, 12)
   COACH_EMAIL = "daniel@example.sg"
+  # The sample people's photos: files the website serves (website/public/assets/img/people).
+  PHOTOS = { daniel: "https://hicoach.app/assets/img/people/daniel-reyes.webp",
+             james_wu: "https://hicoach.app/assets/img/people/james-wu.webp" }.freeze
+  # Where the photos were said to be before 12 Dec 2026: nothing was ever there.
+  OLD_PHOTOS = "https://hicoach.app/images".freeze
 
   # name, email, roles. Only the coach and a parent, Lisa, can sign in (SIGN_IN), and only when a password is given.
   PEOPLE = {
@@ -110,6 +115,15 @@ module SampleWorld
     lisa.update!(password: password)
   end
 
+  # Points sample photos loaded before 12 Dec 2026 at files that exist (issue #253): their addresses
+  # were made up, so the app showed a letter instead. Returns how many it changed.
+  def self.mend_photos!
+    return 0 unless allowed_here?
+
+    CoachProfile.where(photo_url: "#{OLD_PHOTOS}/coaches/daniel-reyes.jpg").update_all(photo_url: PHOTOS.fetch(:daniel)) +
+      Learner.where(photo_url: "#{OLD_PHOTOS}/learners/james-wu.jpg").update_all(photo_url: PHOTOS.fetch(:james_wu))
+  end
+
   # Never on the live server. The test server (staging) runs in production mode with HICOACH_STAGING=1 and
   # holds only made-up people, so the sample week may go there.
   def self.allowed_here?
@@ -191,8 +205,8 @@ module SampleWorld
         james_wong: learner("James Wong", :james_wong), marcus: learner("Marcus Tan", :marcus),
         # Lisa Moh's daughter: no login of her own, Lisa pays. Born in 2017: "9 this year" in 2026.
         chloe: Learner.create!(name: "Chloe", birth_year: 2017),
-        # A sample picture address so the Requests screen has a photo to show; not a real file.
-        james_wu: Learner.create!(name: "James Wu", user: @users[:james_wu], photo_url: "https://hicoach.app/images/learners/james-wu.jpg"),
+        # A photo, so the Requests screen has one to show.
+        james_wu: Learner.create!(name: "James Wu", user: @users[:james_wu], photo_url: PHOTOS.fetch(:james_wu)),
         sarah_koh: learner("Sarah Koh", :sarah_koh), ravi_nair: learner("Ravi Nair", :ravi_nair),
         sarah_chen: learner("Sarah Chen", :sarah_chen)
       }
@@ -203,7 +217,7 @@ module SampleWorld
 
     def create_coach
       @coach = CoachProfile.create!(user: @users[:daniel], slug: "daniel-reyes",
-                                    photo_url: "https://hicoach.app/images/coaches/daniel-reyes.jpg")
+                                    photo_url: PHOTOS.fetch(:daniel))
       @tennis = Sport.find_by("lower(name) = ?", "tennis") || Sport.create!(name: "Tennis")
       CoachSport.create!(coach_profile: @coach, sport: @tennis, hourly_rate_cents: HOURLY_RATE_CENTS)
       Package.create!(coach_profile: @coach, sport: @tennis, **PACKAGE)

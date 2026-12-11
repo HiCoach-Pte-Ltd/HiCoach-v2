@@ -121,6 +121,21 @@ class SampleWorldTest < ActiveSupport::TestCase
     assert lisa.reload.valid_password?("sample-only-password")
   end
 
+  test "the sample photos are files the website serves, and old made-up addresses are mended" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    james_wu = Learner.find_by!(name: "James Wu")
+    assert_equal SampleWorld::PHOTOS, { daniel: daniel.photo_url, james_wu: james_wu.photo_url }
+    SampleWorld::PHOTOS.each_value do |address|
+      assert Rails.root.join("../website/public", URI(address).path.delete_prefix("/")).file?, "#{address} is not on the website"
+    end
+    assert_equal 0, SampleWorld.mend_photos!
+
+    daniel.update_columns(photo_url: "https://hicoach.app/images/coaches/daniel-reyes.jpg")
+    james_wu.update_columns(photo_url: "https://hicoach.app/images/learners/james-wu.jpg")
+    assert_equal 2, SampleWorld.mend_photos!
+    assert_equal SampleWorld::PHOTOS, { daniel: daniel.reload.photo_url, james_wu: james_wu.reload.photo_url }
+  end
+
   test "the sample places are put on Google Maps while place search works, so their lessons can show rain" do
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     marcus = Lesson.find_by!(coach_profile: daniel, starts_at: t("2026-12-12 09:00"))

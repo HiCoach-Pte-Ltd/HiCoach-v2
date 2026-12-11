@@ -288,6 +288,7 @@ class _PhotoPreview extends StatelessWidget {
                 url!,
                 fit: BoxFit.cover,
                 semanticLabel: 'Your photo',
+                webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                 errorBuilder: (_, _, _) => placeholder,
               ),
       ),

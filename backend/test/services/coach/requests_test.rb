@@ -197,7 +197,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal "You earn S$76.12", james.dig(:lesson, :money, :line)
     assert_equal "waiting_for_coach", james.dig(:lesson, :status)
     assert_equal "First lesson. I'd like to work on my serve.", james[:student_note]
-    assert_equal "https://hicoach.app/images/learners/james-wu.jpg", james[:learner_photo_url]
+    assert_equal "https://hicoach.app/assets/img/people/james-wu.webp", james[:learner_photo_url]
     assert_nil james[:series]
     assert_nil entry("Priya Lim")[:learner_photo_url]
     assert_nil entry("Priya Lim")[:student_note]
