@@ -198,6 +198,7 @@ class WalletEarning {
     required this.amountCents,
     required this.title,
     required this.earnedAt,
+    required this.datedOn,
     required this.availableOn,
     this.waitingLine,
   });
@@ -210,6 +211,10 @@ class WalletEarning {
   /// "Lesson with Alex Tan", "Cancelled lesson, James Wong".
   final String title;
   final DateTime earnedAt;
+
+  /// The day the row shows (midnight UTC of that date): the lesson's or
+  /// class's own day, which a charge after midnight would otherwise move on.
+  final DateTime datedOn;
 
   /// The day it can be withdrawn, while it is still pending (midnight UTC of
   /// that date); null once it is available.
@@ -226,6 +231,7 @@ class WalletEarning {
     amountCents: jsonInt(json, 'amount_cents'),
     title: jsonString(json, 'title'),
     earnedAt: jsonInstant(json, 'earned_at'),
+    datedOn: jsonDate(json, 'dated_on'),
     availableOn: jsonOptDate(json, 'available_on'),
     waitingLine: json.containsKey('waiting_line')
         ? jsonOptString(json, 'waiting_line')
