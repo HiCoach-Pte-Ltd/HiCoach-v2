@@ -25,6 +25,9 @@ Rails.application.routes.draw do
       resource :me, only: %i[show update], controller: "me", format: false
       resource :live_ticket, only: :create, format: false
       resources :places, only: %i[index create], format: false
+      namespace :student do
+        resource :profile, only: :create, format: false
+      end
       namespace :coach do
         resource :profile, only: :create, format: false
         resource :setup, only: :show, format: false do
