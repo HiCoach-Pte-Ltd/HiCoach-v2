@@ -1,9 +1,10 @@
-# HiCoach data retention policy (draft for Joshua, 6 Dec 2026)
+# HiCoach data retention policy (drafted 6 Dec 2026; approved by Joshua, 11 Dec 2026)
 
 How long HiCoach keeps each kind of data, and what happens when that time ends. Written to keep the cost
 per customer flat over time and to meet Singapore law. It is also the written retention policy that the
-Data Protection Trustmark (DPTM) audit asks for. **This is not legal advice: have HiCoach's accountant or
-lawyer confirm the two legal periods (money records and closed accounts) before launch.**
+Data Protection Trustmark (DPTM) audit asks for. Joshua decided on 11 Dec 2026 that no accountant's or
+lawyer's review is needed (spec, open decisions 12 and 14), and that older records leave the live database
+for cheaper storage ("Where older records go").
 
 ## The rules this follows
 
@@ -33,8 +34,8 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 
 | Data | Kept for | Then | Why |
 |---|---|---|---|
-| Payments, refunds, HiCoach fees, earnings, wallet entries, withdrawals and payouts, promo code use, invoices | 7 years from the transaction | Anonymised: the amounts stay for HiCoach's own totals, the link to the person is removed | Companies Act s 199, IRAS, GST (5 years from the later of the financial year and the Year of Assessment) |
-| Lessons, series, cancellations, waivers, penalty points, credit and package records | 7 years from the lesson (or the package's last use) | Anonymised with the money records they explain | They are the supporting documents for the money records; penalty points stop counting after 14 days but the record stays with its lesson |
+| Payments, refunds, HiCoach fees, earnings, wallet entries, withdrawals and payouts, promo code use, invoices | 7 years from the transaction: 2 years in the live database, then in the archive ("Where older records go") | Anonymised: the amounts stay for HiCoach's own totals, the link to the person is removed | Companies Act s 199, IRAS, GST (5 years from the later of the financial year and the Year of Assessment) |
+| Lessons, series, cancellations, waivers, penalty points, credit and package records | 7 years from the lesson (or the package's last use): 2 years in the live database, then in the archive | Anonymised with the money records they explain | They are the supporting documents for the money records; penalty points stop counting after 14 days but the record stays with its lesson |
 | Monthly totals per coach (best month, insights) | As long as the coach's account exists | Deleted with the account | Small; replace reading history |
 | Active accounts: profile, WhatsApp number, coach profile, weekly hours, students, settings | While the account is open | See "Closed accounts" | Needed to run the service |
 | Chat messages (text) | 2 years from the message | Deleted | Covers disputes and contests; card disputes can be raised for up to about 18 months |
@@ -53,6 +54,27 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Error reports (Sentry) | 90 days | Deleted by Sentry | Debugging |
 | App analytics (Firebase Analytics) | 2 months at user level (Firebase's shortest setting); aggregate reports are unaffected | Deleted by Google | Not needed per person |
 | Database backups | 14 days (point-in-time recovery inside that) | Overwritten | Disaster recovery; a deleted record is gone from backups within 14 days |
+
+## Where older records go (Decided, Joshua, 11 Dec 2026)
+
+Joshua asked that records not sit in paid cloud storage for years, so recurring fees don't grow. The live
+database (Cloud SQL) keeps the last 2 years of money, lesson, credit and package records: enough for every
+screen, dispute and chargeback (card disputes can come up to about 18 months later).
+
+- **After 2 years**, a monthly job exports those records to an encrypted file in a Google Cloud Storage
+  bucket on the Archive storage class (about US$1.20 per terabyte a month, the cheapest Google offers),
+  then removes them from the live database. Monthly totals stay in the database, so Home and insights
+  still show past months.
+- **At 7 years** from the transaction, a lifecycle rule deletes the archive file. Anonymised totals stay.
+- **Reading the archive** is for staff only, for an audit or a tax question; every opening is written to
+  the security log. Archive storage charges to read a file back and keeps each file at least a year,
+  which suits files read rarely.
+- **A copy on HiCoach's own computers** is allowed only as an extra backup, never the only copy: an
+  encrypted drive, kept locked away, with the same 7-year end. PDPA's protection duty applies to it as
+  much as to the cloud, and a lost drive is a breach to report.
+
+For scale: a busy coach adds about 3 MB a year, so 1,000 coaches over 7 years is about 21 GB. Most of the
+saving is in not keeping logs, media and backups long, which the schedule above already does.
 
 ## Closed accounts
 
