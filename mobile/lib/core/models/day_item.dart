@@ -8,8 +8,10 @@ class DayItem {
     : groupClass = null,
       startsAt = lesson.startsAt,
       endsAt = lesson.endsAt,
+      // A lesson weather stopped stays confirmed until its end time, but it
+      // won't happen any more, so it is never what is next.
       on =
-          lesson.status == LessonStatus.confirmed ||
+          (lesson.status == LessonStatus.confirmed && !lesson.weatherStopped) ||
           lesson.status == LessonStatus.waitingForStudent;
 
   /// A class nobody has joined does not hold the time, so it is never what

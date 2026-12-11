@@ -25,7 +25,7 @@ class StopTime {
   final int playedMinutes;
   final int unplayedMinutes;
 
-  /// "Report weather at 9:20 am".
+  /// "Weather stop at 9:20 am".
   final String button;
 
   /// What happens, shown as given.

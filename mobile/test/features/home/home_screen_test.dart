@@ -260,6 +260,28 @@ void main() {
     );
   });
 
+  testPhone('a lesson weather stopped is not Next: the 11 am one is', (
+    t,
+  ) async {
+    final body = home();
+    (((body['today'] as Map)['lessons'] as List).first
+            as Map)['weather_stopped'] =
+        true;
+    await appWith(
+      body,
+      now: DateTime.utc(2026, 12, 12, 1, 30), // 9:30 am in Singapore
+    ).pump(t);
+    expect(find.text('Stopped by weather'), findsOneWidget);
+    final next = find.ancestor(
+      of: find.text('Next'),
+      matching: find.byType(HcLessonCard),
+    );
+    expect(
+      find.descendant(of: next, matching: find.text('Chloe (Lisa Moh)')),
+      findsOneWidget,
+    );
+  });
+
   testPhone('after the 9 am lesson ends, the 11 am one is Next', (t) async {
     await appWith(
       home(),
