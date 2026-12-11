@@ -1,0 +1,58 @@
+module Import
+  module V1
+    # One run of the import from v1 (docs/superpowers/plans/2026-12-12-v1-import.md).
+    #
+    # - It loads into a v2 that holds no import yet, and refuses a second load (AlreadyImported): to
+    #   import again, v2's database is emptied first. So a run never changes or deletes a row. v2 may
+    #   hold logins of its own already (staff who signed in before the import): those are left as they are.
+    # - Every step runs inside one transaction: a run that stops anywhere leaves v2 as it was.
+    # - A dry run does the same work and then undoes it, so its counts are exactly what a real run
+    #   would write, and it finds the rows v2's database would refuse.
+    # - Quiet is on throughout: nothing reaches a person and no money or credit moves.
+    module Run
+      class AlreadyImported < StandardError; end
+      # A v1 row was recorded both as written and as left out.
+      class WrittenAndLeftOut < StandardError; end
+
+      # A run that failed. A database error's own message can quote a person's row, so only the kind of
+      # error, the database rule that was broken and the place in the code are kept.
+      class Stopped < StandardError
+        def initialize(error)
+          rule = error.cause.try(:result)&.error_field(PG::PG_DIAG_CONSTRAINT_NAME)
+          place = error.backtrace_locations&.find { _1.path.start_with?(Rails.root.to_s) }
+          super([ "The v1 import stopped and nothing was written: #{error.class}", rule, place ].compact.join(", "))
+        end
+      end
+
+      # steps: what a test puts in place of the real ones.
+      def self.call(write: false, test_accounts: People::TEST_ACCOUNTS, steps: [ People.new(test_accounts:) ])
+        raise AlreadyImported, "v2 already holds an import from v1. Empty v2's database before importing again." if V1Import.exists?
+
+        report = Report.new(wrote: write)
+        Quiet.during do
+          without_sql_log do
+            ApplicationRecord.transaction(requires_new: true) do
+              steps.each { _1.call(report) }
+              raise WrittenAndLeftOut if V1Import.group(:v1_table, :v1_id).having("count(*) > 1 AND bool_or(v2_table IS NULL)").exists?
+              raise ActiveRecord::Rollback unless write
+            end
+          end
+        end
+        report
+      rescue AlreadyImported
+        raise
+      rescue StandardError => error
+        raise Stopped.new(error), cause: nil
+      end
+
+      # The SQL log would hold every email and password hash the import reads and writes.
+      def self.without_sql_log
+        logger, ActiveRecord::Base.logger = ActiveRecord::Base.logger, nil
+        yield
+      ensure
+        ActiveRecord::Base.logger = logger
+      end
+      private_class_method :without_sql_log
+    end
+  end
+end

@@ -25,6 +25,11 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   hold business logic themselves.
 - `app/jobs/` – timed work run by Solid Queue: holds 6 days before a lesson, charges at
   lesson end time, the end-of-day 3-D Secure cutoff, reminders, weekly Sunday payouts.
+- `app/services/import/v1/` – the one-time import from v1 (`bin/rails v1:import`; plan in
+  `docs/superpowers/plans/2026-12-12-v1-import.md`). It reads a copy of v1 over a read-only
+  connection, writes with `insert_all` only, and runs under `Import::V1::Quiet`, which stops it if it
+  tries to reach a person or save a record with callbacks. Its tests read a made-up v1
+  (`test/support/v1/`); no real v1 data ever goes into this repo.
 
 ## Stack
 

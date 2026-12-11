@@ -1863,6 +1863,23 @@ What carries over:
 - Does not carry over: coach payout accounts (coaches add their bank account in v2; see Payouts and earnings) and push-notification tokens (registered again when users open v2). Stripe's export leaves out payment history, which stays readable in the Stripe dashboard as long as the account is not closed.
 - Store listings (Decided): v2 keeps the same App Store and Google Play listings (bundle ID com.app.hiCoach), so it arrives as an update. Users keep the app installed, and the store ratings and reviews stay.
 
+### How the import script runs (Recommended: Claude's choice, 12 Dec 2026)
+
+The plan is `docs/superpowers/plans/2026-12-12-v1-import.md`. It builds on the recommendations in `docs/migration/v1-findings.md`, section 9. Everything here is for Joshua to change.
+
+- The script reads a restored copy of v1's database, never the live one, over a connection that can only read.
+- It runs as a dry run unless told to write. A dry run prints the same counts as a real run and writes nothing.
+- A real run writes everything or nothing.
+- It loads into a v2 that holds no import yet and refuses to load a second time. To import again, v2's database is emptied first. A second load on top of the first could keep credit v1 has since deleted.
+- While it runs, the import itself reaches no person and moves no money or credit: no email, push notification, calendar change, Airwallex or Stripe call, and none of v2's own booking, cancelling or credit rules. This covers the import itself, not v2's job workers. Those run on their own and would hold cards, charge, book weeks and pay coaches on imported rows as soon as they are written, so they stay off from the import until the go or no-go check has passed.
+- It prints counts only: for each v1 table, the rows in v1, the rows written, the rows joined to a row v2 already has, and the rows left out with a reason. Never a person's details.
+- Where each v1 row went, or why it was left out, is kept in v2 (`v1_imports`), so support can find a v1 record in v2.
+- Accounts that are not moved by the script: accounts the person deleted; accounts whose email was never confirmed; v1's admin accounts that are neither a coach nor a student (v2's staff are on its own staff list; an admin who also coaches or learns is moved, without the admin role); HiCoach's own test accounts; accounts with no valid email; and accounts whose emails differ only by capital letters, which a person settles in v1 first.
+- Accounts an admin switched off in v1 are not moved yet. This departs from recommendation 9.15 for now, which is to import them unable to sign in or book: v2 has no switched-off state yet, and an imported one could sign in. The plan's piece 2 builds that state, and then the script imports them with it.
+- A v1 account whose email v2 already has is joined to that login. Nothing on the login is changed, and what v1 holds for the person (coach profile, credit, lessons) is attached to it by the later pieces.
+- Passwords carry over as they are, so an email-and-password login keeps working. An account with no name gets the part of its email before the "@".
+- The Google and Apple ids v1 holds are kept aside and are not trusted. v2 links a Google or Apple sign-in to a moved account only after checking the sign-in itself. Until the sign-in work in the plan's piece 2 is built, that means the email Google or Apple confirms must be the account's email, under the same rule as for everyone ("Linking Google sign-in to an existing account").
+
 ### Cutover plan (Decided)
 
 Cutover is the moment users switch from the old system on AWS to v2 on Google Cloud. It runs in four stages.

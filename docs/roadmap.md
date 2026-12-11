@@ -37,7 +37,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 12: coach insights | Built | One question for Joshua (student no-shows) |
 | Slice 13: admin panel | Mostly built | Promo codes, banners and settings (with slice 11); removing a coach |
 | Slice 14: group classes | Built | Two changes decided on 11 Dec (see To build) |
-| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec) | The live counts (its section 8 needs read-only access to v1's database), Joshua's answers to its section 9, the import script, the rehearsal copy and the cutover night |
+| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Tried on a made-up v1 only | The live counts (the findings' section 8 needs read-only access to v1's database), Joshua's answers to its section 9, pieces 2 to 13 of the import (sign-in with Google and Apple for moved accounts, coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night |
 
 ### To fix
 
@@ -98,19 +98,17 @@ Smaller, found while building:
 - **Slice 11:** hicoach.app/explore and "Find a coach"; reviews and ratings; favourites; coach tags; the
   verified badge shown to students; coaches at 5 penalty points left out of search; promo codes, HiCoach's
   and coaches' own; banners.
-- **Slice 15:** the import from v1 and its rehearsals; moving saved cards from Stripe; cards that don't
-  move; closing an account; the clean-up jobs and the 2-year archive in `docs/data-retention.md`; the terms
-  and privacy policy, with the line that HiCoach keeps the interest; the cutover night.
+- **Slice 15:** the import from v1, pieces 2 to 13 of `docs/superpowers/plans/2026-12-12-v1-import.md`
+  (piece 1, the frame and logins, is built), and its rehearsals; moving saved cards from Stripe; cards that
+  don't move; closing an account, and an account HiCoach has switched off; the clean-up jobs and the 2-year
+  archive in `docs/data-retention.md`; the terms and privacy policy, with the line that HiCoach keeps the
+  interest; the cutover night.
 - **The app itself:** the last loaded Home and Schedule kept for when there is no signal; crash reports
   (Sentry) and Firebase Analytics; the "Update required" screen.
 
-### Decisions made for Joshua
-
-- Booking by length, 12 Dec 2026: where the spec is silent (what is crossed out, an "Afternoon" heading, the price line, the row of days, the extra start after travel only with travel time), Claude chose; each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "The length of a booked lesson" and "Simpler booking screens".
-
 ### Questions for Joshua
 
-- The move from v1: `docs/migration/v1-findings.md`, section 9, has 20 questions, each with a recommendation. The import is built on the recommendations until he changes one.
+- The move from v1: `docs/migration/v1-findings.md`, section 9, has 20 questions, each with a recommendation. The import is built on the recommendations until he changes one. Piece 1 rests on 9.12 and 9.14, and on 9.15 for accounts the person deleted. For accounts an admin switched off it departs from 9.15 for now (see "Decisions made for Joshua").
 - The rehearsal copy of v1 on Google Cloud: `docs/migration/rehearsal-copy-plan.md` asks for a yes or no, and who does the AWS steps. Nothing is copied until he answers.
 - v1's security weaknesses (reported privately 12 Dec; details in the private HiCoach-v1 repository, `docs/security-notes.md`): who patches the live app, and when?
 - Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
@@ -123,8 +121,28 @@ Smaller, found while building:
   #263). Recommended: light none, since New lesson and Invite belong to no tab.
 - The points still marked Recommended in open decisions 32, 33 and 34 stand until he changes one.
 
+### Decisions made for Joshua
+
+Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
+
+- Booking by length, 12 Dec 2026: where the spec is silent (what is crossed out, an "Afternoon" heading, the price line, the row of days, the extra start after travel only with travel time), Claude chose; each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "The length of a booked lesson" and "Simpler booking screens".
+- 12 Dec 2026: the import loads into a v2 that holds no import yet and refuses to load a second time; to import again, v2's database is emptied first. It never updates or deletes a row in v2.
+- 12 Dec 2026: the import is a dry run unless it is told to write. The dry run does the work and undoes it, so its counts are the real ones.
+- 12 Dec 2026: where each v1 row went, or why it was left out, is kept in one table in v2 (`v1_imports`). v2 makes new ids; v1's ids are not reused.
+- 12 Dec 2026: these v1 accounts are not moved by the import: deleted by the person; email never confirmed; v1 admins who have neither the coach nor the student role (an admin who also coaches or learns is moved, without the admin role); every `@hicoach.com` address, as HiCoach's own test accounts; no valid email.
+- 12 Dec 2026: accounts an admin switched off in v1 are not moved yet. This departs from recommendation 9.15, which is to import them unable to sign in or book. v2 has no switched-off state yet, so an imported one could sign in. Piece 2 of the plan builds that state, and then the import brings them in with it.
+- 12 Dec 2026: when two live v1 accounts have the same email apart from capital letters, neither is moved until a person has settled it in v1.
+- 12 Dec 2026: a v1 account whose email v2 already has (a staff member who signed in to v2 before the import and is also a v1 coach) is joined to that login and counted. Nothing on the login is changed; later pieces attach the coach profile, credit and lessons to it.
+- 12 Dec 2026: the Google and Apple ids v1 holds are kept beside the login and not trusted. A moved person signs in with Google or Apple when the email Google or Apple confirms is the account's email, under v2's rule for everyone. The findings' fuller rule (9.12, a code by email when the email differs) is piece 2 of the plan.
+- 12 Dec 2026: no role is copied from v1. A moved login becomes a coach when its coach profile is imported and a student when its learner is. v1's admin role is never copied.
+- 12 Dec 2026: a password is carried only when it is a bcrypt hash; anything else is dropped and counted.
+- 12 Dec 2026: while the import runs, every record save, queued job, email, web request and live message in that process is refused. The checks sit in v2's own code and do nothing at any other time. They cover the import itself, not v2's job workers, which stay off until the go or no-go check has passed (plan, piece 13).
+- 12 Dec 2026: the import's report and errors never quote a row, and the SQL log is off during a run.
+
 ### Not tried for real yet
 
+- The import from v1 has only run on a made-up v1 database. No copy of the real one has been read, and no
+  real v1 password has been tried in v2.
 - Anything on a real phone: no try of a Codemagic build of v2 is recorded.
 - In Airwallex's test system, saving a card and holding it for a lesson have worked (pull request #186). Still to
   try: the charge at a lesson's end, buying a package, a refund and its fee, a payout, and Airwallex's
@@ -285,6 +303,8 @@ paying per class (monthly subscriptions were built, then dropped by Joshua on 11
 taken out). Built 8 to 11 Dec 2026: `docs/superpowers/plans/2026-12-08-group-classes.md`.
 
 ### Slice 15: the move from v1
+
+The plan for the import is `docs/superpowers/plans/2026-12-12-v1-import.md`; its piece 1 is built.
 
 The import script and its rehearsals on a copy of the live data; the Stripe card export to Airwallex;
 cards that don't transfer; coaches setting up payout accounts; account closing and the data retention
