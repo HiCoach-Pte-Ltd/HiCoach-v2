@@ -96,4 +96,41 @@ class ReminderMailerTest < ActionMailer::TestCase
       assert_nil notice.emailed_at
     end
   end
+
+  # Chloe's place in a class of Daniel's on Wed 16 Dec, paid by Lisa.
+  def class_place
+    group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), capacity: 4, min_students: 2,
+                                     starts_at: Time.zone.parse("2026-12-16T08:00:00+08:00"), ends_at: Time.zone.parse("2026-12-16T09:00:00+08:00"),
+                                     location_name: "Kallang Tennis Centre", title: "Beginners' clinic", cancellation_window_hours: 24,
+                                     rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+    group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+  end
+
+  def class_email(kind, **data)
+    place = class_place
+    assert_emails(1) do
+      perform_enqueued_jobs do
+        [ users(:lisa), users(:daniel) ].each { Notify.record(user: _1, kind: kind, data: GroupClasses.place_data(place).merge(data)) }
+      end
+    end
+    [ ActionMailer::Base.deliveries.last, place ]
+  end
+
+  test "a place in a class: approving its payment, losing it, and one that isn't paid for, to the payer only" do
+    mail, place = class_email("class_needs_approval", approve_by: "2026-12-15T08:00:00+08:00", amount_cents: 6000)
+    assert_equal [ users(:lisa).email ], mail.to
+    assert_includes words(mail), "Your bank wants to approve the payment for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am. " \
+                                 "Approve it by Tue 15 Dec, 8:00 am, or the place is given up."
+    assert_includes words(mail), "https://hicoach.app/account/pay/class/#{place.id}"
+
+    place.group_class.destroy!
+    mail, = class_email("class_place_lost", weekly_ended: false)
+    assert_equal "Chloe's place in the class on Wed 16 Dec is given up", mail.subject
+    assert_includes words(mail), "Nothing was charged."
+    assert_not_includes words(mail), "third time"
+
+    GroupClass.where(title: "Beginners' clinic").destroy_all
+    mail, = class_email("class_unpaid", amount_cents: 5000)
+    assert_includes words(mail), "S$50 for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am isn't paid for yet."
+  end
 end

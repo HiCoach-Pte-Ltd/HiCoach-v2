@@ -5,6 +5,7 @@ module Coach
   # - Pending: money from a lesson (a lesson charge, a charged cancellation, a package credit used)
   #   until 48 hours after that lesson's end time, the contest window; and, while the student or the
   #   coach disagrees about the lesson, until HiCoach decides (Disagreement; Joshua, 11 Dec 2026).
+  #   A student's payment for a group class is pending for 48 hours from the class's end.
   # - Available: everything else, less what has been withdrawn. Upfront package money has no lesson
   #   and is available at once. A withdrawal takes all of it.
   # - A chargeback (spec, "Chargebacks") is an earning below zero that counts at once, and so does
@@ -29,18 +30,20 @@ module Coach
       Payments.on? && !coach.bank_accounts.current.exists?
     end
 
+    # When the lesson or the group class an earning is for ended; null for upfront package money.
+    ENDED_AT = "COALESCE(lessons.ends_at, group_classes.ends_at)".freeze
     # An earning whose lesson is disagreed about and not decided.
     DISAGREED = "EXISTS (SELECT 1 FROM disagreements d WHERE d.lesson_id = lessons.id AND d.decided_at IS NULL)".freeze
 
     def self.available_earnings(coach, now)
-      coach.coach_earnings.left_joins(:lesson)
-           .where("lessons.id IS NULL OR coach_earnings.card_dispute_id IS NOT NULL OR (lessons.ends_at <= ? AND NOT #{DISAGREED})",
+      coach.coach_earnings.left_joins(:lesson, group_class_place: :group_class)
+           .where("#{ENDED_AT} IS NULL OR coach_earnings.card_dispute_id IS NOT NULL OR (#{ENDED_AT} <= ? AND NOT #{DISAGREED})",
                   now - CONTEST_HOURS.hours)
     end
 
     def self.pending_earnings(coach, now)
-      coach.coach_earnings.joins(:lesson).where(card_dispute_id: nil)
-           .where("lessons.ends_at > ? OR #{DISAGREED}", now - CONTEST_HOURS.hours)
+      coach.coach_earnings.left_joins(:lesson, group_class_place: :group_class).where(card_dispute_id: nil)
+           .where("#{ENDED_AT} > ? OR #{DISAGREED}", now - CONTEST_HOURS.hours)
     end
 
     # Below zero after a chargeback the wallet couldn't cover; then nothing can be withdrawn.
@@ -61,7 +64,7 @@ module Coach
 
     def call
       available = self.class.available_cents(@coach, @now)
-      pending = self.class.pending_earnings(@coach, @now).includes(lesson: :disagreement).to_a
+      pending = self.class.pending_earnings(@coach, @now).includes(lesson: :disagreement, group_class_place: :group_class).to_a
       disagreed, dated = pending.partition { disagreed?(_1) }
       {
         available_cents: available,
@@ -95,7 +98,7 @@ module Coach
     end
 
     def available_on(earning)
-      (earning.lesson.ends_at + CONTEST_HOURS.hours).in_time_zone.to_date
+      (earning.occasion.ends_at + CONTEST_HOURS.hours).in_time_zone.to_date
     end
 
     # One line for each day pending money becomes available: "S$160 available from Mon 14 Dec".
@@ -174,9 +177,11 @@ module Coach
     # waiting_line instead while one waits for HiCoach's decision.
     def earnings
       limit = @now - CONTEST_HOURS.hours
-      @coach.coach_earnings.includes(lesson: %i[learner disagreement], package_purchase: :payer).order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
+      @coach.coach_earnings.includes(lesson: %i[learner disagreement], package_purchase: :payer,
+                                     group_class_place: [ :learner, { group_class: :sport } ])
+            .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
         waits = disagreed?(earning)
-        pending = !waits && earning.lesson && earning.card_dispute_id.nil? && earning.lesson.ends_at > limit
+        pending = !waits && earning.occasion && earning.card_dispute_id.nil? && earning.occasion.ends_at > limit
         { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
           earned_at: earning.earned_at.in_time_zone.iso8601, available_on: (available_on(earning).iso8601 if pending),
           waiting_line: ("waits for HiCoach's decision" if waits) }
@@ -190,10 +195,11 @@ module Coach
     end
 
     def title(earning)
-      name = earning.lesson&.learner&.name
+      name = earning.learner&.name
       case earning.source
       when "lesson_charge" then name ? "Lesson with #{name}" : "Lesson"
       when "cancellation_charge" then name ? "Cancelled lesson, #{name}" : "Cancelled lesson"
+      when "class_charge" then "#{earning.occasion&.shown_title || 'Group class'}#{", #{name}" if name}"
       when "package_credit_used" then name ? "Lesson with #{name}, from a package" : "Lesson from a package"
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"

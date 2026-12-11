@@ -1,0 +1,141 @@
+require "test_helper"
+require_relative "../admin/admin_test_helper"
+
+# Paying for a group class in a browser (spec, "Paying per class, the hold"): the class page says
+# what is held, joining holds it, and the bank's approval finishes the joining.
+class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+
+  def coach = coach_profiles(:daniel)
+  def now = t("2026-12-12 08:45")
+  def lisa = users(:lisa)
+  def path = "/g/#{@class.display_code}"
+  def shown = CGI.unescapeHTML(response.body).squish
+
+  setup do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    @class = make_class("2026-12-16T08:00:00+08:00")
+  end
+
+  def make_class(starts_at)
+    params = { starts_at: starts_at, duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4, min_students: 2,
+               title: "Beginners' clinic",
+               rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 },
+                        { students: 4, hourly_rate_cents: 5500 } ] }
+    GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+  end
+
+  def sign_in_lisa = post("/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: path })
+
+  test "the page asks for a card, then says what is held, and joining holds it" do
+    with_payments do |fake|
+      travel_to(now) do
+        sign_in_lisa
+        get path
+        assert_includes shown, "Add a card to join"
+        assert_not_includes shown, "Who is joining?"
+        post "#{path}/join", params: { myself: "1" }
+        follow_redirect!
+        assert_includes shown, "Add a card before you join."
+
+        give_card(lisa)
+        get path
+        assert_includes shown, "Who is joining?"
+        assert_includes shown, "Visa ending 4242"
+        assert_includes shown, "We hold S$60 on your card for each student now. When the class ends you pay the price above for the " \
+                               "number of students in it, and the rest goes back to your card."
+
+        post "#{path}/join", params: { myself: "1" }
+        follow_redirect!
+        assert_includes shown, "Your place is booked"
+        assert_equal [ 6000 ], fake.held.map(&:last)
+      end
+    end
+  end
+
+  test "a class more than 6 days away says when the money is held" do
+    @class = make_class("2026-12-23T08:00:00+08:00")
+    give_card(lisa)
+    with_payments do
+      travel_to(now) do
+        sign_in_lisa
+        get path
+        assert_includes shown, "Nothing is taken now. We hold S$60 on your card for each student 6 days before the class."
+      end
+    end
+  end
+
+  test "the bank's approval has its own page, and approving it joins the class" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      travel_to(now) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1", child_names: [ "Chloe" ] }
+        page = URI(response.location)
+        assert_match %r{\A/account/pay/class/}, page.path
+        follow_redirect!
+        assert_response :ok
+        assert_includes shown, "Beginners' clinic with Daniel Reyes"
+        assert_includes shown, "S$60 is held on your card, not taken. It is the most this place can cost."
+
+        first = approve_on(fake, page.path)
+        assert_equal 0, @class.joined
+        second = approve_on(fake, URI(first.fetch("next")).path)
+        assert_equal({ "done" => true }, second)
+        assert_equal 2, @class.joined
+
+        get path
+        assert_includes shown, "Your places are booked"
+      end
+    end
+  end
+
+  # What the page's script does: starts the form, the bank approves, and HiCoach is told.
+  def approve_on(fake, page_path)
+    post "#{page_path}/setup", as: :json
+    assert_response :ok
+    intent = response.parsed_body.fetch("intent_id")
+    fake.approve(intent)
+    post page_path, params: { intent_id: intent }, as: :json
+    assert_response :ok
+    response.parsed_body
+  end
+
+  test "someone else's place has no approval page" do
+    give_card(users(:marcus))
+    with_payments do |fake|
+      fake.needs_action = true
+      place = travel_to(now) { GroupClasses::Join.new(@class, users(:marcus), now: now, myself: true).call.place }
+      travel_to(now) do
+        sign_in_lisa
+        get "/account/pay/class/#{place.id}"
+        assert_response :not_found
+      end
+    end
+  end
+
+  test "a class that isn't paid for shows on Your card, the class page and the admin panel" do
+    give_card(lisa)
+    place = @class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    charge = UnpaidCharge.create!(group_class_place: place, payer: lisa, amount_cents: 6000, reason: "needs_approval")
+    with_payments do
+      travel_to(now) do
+        sign_in_lisa
+        get "/account/card"
+        assert_includes shown, "S$60 for your class on Wed 16 Dec, 8:00 am isn't paid"
+        assert_includes response.body, "/account/pay/class/#{place.id}"
+        get path
+        assert_includes shown, "Pay for it before you join."
+      end
+      sign_in_staff
+      get admin_unpaid_lessons_path
+      assert_response :ok
+      assert_includes shown, "Wed 16 Dec 2026, 8:00 am (class)"
+      assert_includes shown, "Chloe"
+      get admin_student_path(lisa)
+      assert_includes shown, "S$60 for the class on"
+    end
+    assert_not charge.paid?
+  end
+end

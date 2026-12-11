@@ -324,6 +324,10 @@ Rails.application.routes.draw do
     get "account/pay/:lesson_id", to: "payments#show", as: :payment_page
     post "account/pay/:lesson_id/setup", to: "payments#setup"
     post "account/pay/:lesson_id", to: "payments#create"
+    # The same for a student's place in a group class.
+    get "account/pay/class/:place_id", to: "payments#show", as: :class_payment_page
+    post "account/pay/class/:place_id/setup", to: "payments#setup"
+    post "account/pay/class/:place_id", to: "payments#create"
 
     # The student's chat with a coach, hicoach.app/chat/daniel-reyes.
     scope "chat/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do

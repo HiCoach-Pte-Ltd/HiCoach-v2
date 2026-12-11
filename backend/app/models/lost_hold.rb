@@ -18,7 +18,7 @@ class LostHold < ApplicationRecord
   # Those the coach is asked to answer: until the lesson starts, unless the money is held again.
   scope :answerable, -> {
     waiting.joins(:lesson).where(lessons: { status: "confirmed" }).where("lessons.starts_at > ?", Time.current)
-           .where.not(lesson_id: CardPayment.where(status: "held").select(:lesson_id))
+           .where.not(lesson_id: CardPayment.where(status: "held").for_lessons.select(:lesson_id))
   }
 
   # The hold the lesson lost after its deadline, the latest; nil when it lost none.
