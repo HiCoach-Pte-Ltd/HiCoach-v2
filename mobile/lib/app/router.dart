@@ -354,12 +354,16 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.signInGooglePassword,
-        // Without the pending Google sign-in (e.g. a restored route) there is
-        // nothing to link: show Sign in.
+        // Without the pending Google sign-in there is nothing to link: show
+        // Sign in. The builder checks too, as the code screen's does below.
         redirect: (_, state) =>
             state.extra is GooglePasswordNeeded ? null : Routes.signIn,
-        builder: (_, state) =>
-            GooglePasswordScreen(pending: state.extra! as GooglePasswordNeeded),
+        builder: (_, state) => switch (state.extra) {
+          final GooglePasswordNeeded pending => GooglePasswordScreen(
+            pending: pending,
+          ),
+          _ => const SignInScreen(),
+        },
       ),
       GoRoute(
         path: Routes.signInCode,

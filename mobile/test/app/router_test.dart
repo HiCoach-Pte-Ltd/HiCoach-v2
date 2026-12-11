@@ -96,6 +96,30 @@ void main() {
     expect(find.text('Enter your code'), findsNothing);
     expect(find.text('Continue with Google'), findsOneWidget);
   });
+
+  testWidgets('the Google password screen handed back by the browser '
+      'without its pending sign-in shows Sign in', (t) async {
+    final app = TestApp(reply: (o) => _meAs(o, ['coach']));
+    await app.pump(t);
+    unawaited(
+      app.container
+          .read(routerProvider)
+          .push(
+            Routes.signInGooglePassword,
+            extra: const GooglePasswordNeeded(
+              email: 'daniel@example.sg',
+              idToken: 'google-id-token',
+            ),
+          ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Enter your HiCoach password'), findsOneWidget);
+
+    await _handedBackByTheBrowser(t, app);
+    expect(t.takeException(), isNull);
+    expect(find.text('Enter your HiCoach password'), findsNothing);
+    expect(find.text('Continue with Google'), findsOneWidget);
+  });
 }
 
 // The browser hands a pushed screen back without what travelled beside it
