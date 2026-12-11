@@ -41,6 +41,8 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
    as a student or parent). A login with neither is asked once. The four student tabs, the
    changeover in Account and in the coach's settings, and the last side used, kept on the phone.
    `BecomeCoach` runs only when someone picks "I'm a coach" or sets up coaching themselves.
+   Server done 11 Dec 2026: `sides` on every user, and `POST /api/v1/student/profile`. The screens are
+   next; until they are merged the app still makes every new login a coach.
 3. **A3, looking.** Home, the Lessons tab (Coming up and History), and a lesson's page with nothing
    to press yet except opening the map.
 4. **A4, changing a lesson.** Cancel with its cost said first, move, answer the coach's request, take

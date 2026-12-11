@@ -128,7 +128,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 
 ## Endpoints
 
-The user object everywhere is `{"id": "<uuid>", "name": "...", "roles": ["coach"], "whatsapp_number": "+6591234567"}`. `roles` is a list of `student`, `coach`, `parent`, `admin`; it is empty for a brand-new Google or Apple login until the person picks a role. `whatsapp_number` is `null` until the person gives one; the coach app asks for it before showing anything else (spec, Chat, 8 Dec 2026).
+The user object everywhere is `{"id": "<uuid>", "name": "...", "roles": ["coach"], "sides": ["coach"], "whatsapp_number": "+6591234567"}`. `roles` is a list of `student`, `coach`, `parent`, `admin`; it is empty for a brand-new Google or Apple login until the person picks a role. `sides` says which screens the login gets, `coach` first when it has both: `coach` with a coach profile, `student` when it is a student or parent (it has a lesson, a request, a child, credit, a class place, a link or a chat with a coach, or it answered "I'm a student or parent"). `[]` means a new person: the app asks once and sends `POST /api/v1/coach/profile` or `POST /api/v1/student/profile`. Go by `sides`, not `roles`: someone who has only asked for a lesson on a booking page has no role. `whatsapp_number` is `null` until the person gives one; the coach app asks for it before showing anything else (spec, Chat, 8 Dec 2026).
 
 ### POST /api/v1/sessions
 
@@ -189,6 +189,10 @@ The signed-in user. The app calls this on launch to restore a saved session: `20
 ### PATCH /api/v1/me
 
 Sets the signed-in user's WhatsApp number. Body: `{"whatsapp_number": "9123 4567"}`, as the person typed it: 8 digits are taken as a Singapore number; any other number needs its country code (`"+60 12 345 6789"`). Spaces, dashes and brackets are ignored. It is stored as `+` and 8 to 15 digits (`"+6591234567"`). `200` `{"user": {...}}` with the stored number; `422 invalid_number` when it can't be read as a number, with a message to show as it is; `401 unauthorized` without a valid token.
+
+### POST /api/v1/student/profile
+
+A new person answered "I'm a student or parent" (slice 7). No body. `200` `{"user": {as everywhere}}`, now with `student` in `sides`, so the question isn't asked again on another phone. Sending it twice, or for someone who is already a student or parent, changes nothing. `401 unauthorized` without a valid token.
 
 ### GET /api/v1/coach/conversations
 
