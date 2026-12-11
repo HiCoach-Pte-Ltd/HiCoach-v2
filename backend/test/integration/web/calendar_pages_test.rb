@@ -68,7 +68,7 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
       sign_in_as(lisa, return_to: BOOKING)
       get BOOKING
       assert_includes response.body, "Busy for you: your Google Calendar has something then. You can still book it."
-      assert_equal 1, response.body.scan("web-slot web-slot-busy").size
+      assert_equal 1, response.body.scan("web-start web-start-busy").size
     end
   end
 

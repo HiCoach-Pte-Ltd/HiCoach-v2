@@ -6,6 +6,8 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal [ "1 h of credit", "45 min of credit", "1 h 30 min of credit" ], [ Copy.credits(60), Copy.credits(45), Copy.credits(90) ]
     assert_equal [ "5 min", "35 min", "1 h", "1 h 15 min", "1 h 30 min" ], [ 5, 35, 60, 75, 90 ].map { Copy.duration(_1) }
     assert_equal "Thu 31 Dec", Copy.day(Date.new(2026, 12, 31))
+    assert_equal [ "6:00 to 7:00 pm", "11:30 am to 12:30 pm", "9:15 to 9:45 am" ],
+                 [ %w[18:00 19:00], %w[11:30 12:30], %w[09:15 09:45] ].map { |from, to| Copy.times(t("2026-12-16 #{from}"), t("2026-12-16 #{to}")) }
   end
 
   test "more money and credit formats" do

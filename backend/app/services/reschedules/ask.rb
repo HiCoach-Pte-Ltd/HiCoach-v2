@@ -45,7 +45,9 @@ module Reschedules
     # Whether the student's picker offers this time for moving the lesson.
     def self.offered?(lesson, starts_at, now:)
       coach = lesson.coach_profile
-      starts_at >= earliest(coach, now) && Coach::RescheduleOptions.offered?(coach, lesson, starts_at, now: now, travel_minutes: coach.travel_minutes)
+      starts_at >= earliest(coach, now) &&
+        Coach::RescheduleOptions.offered?(coach, lesson, starts_at, now: now, travel_minutes: coach.travel_minutes,
+                                                                    step_minutes: Coach::FreeSlots::STUDENT_STEP)
     end
 
     SERIES_SCOPES = Coach::SeriesChangeOptions::SCOPES
@@ -107,7 +109,8 @@ module Reschedules
       taken = Series::TakenWeeks.new(@lesson.recurring_series, from_lesson: @lesson, until_on: @until_on, now: @now)
       offered = starts_at && starts_at >= self.class.earliest(@coach, @now) &&
                 Coach::SeriesChangeOptions.offered?(@coach, @lesson, starts_at, scope: @scope, until_on: @until_on, now: @now, taken_weeks: taken,
-                                                                                         travel_minutes: @coach.travel_minutes)
+                                                                                         travel_minutes: @coach.travel_minutes,
+                                                                                         step_minutes: Coach::FreeSlots::STUDENT_STEP)
       refuse("slot_not_offered", Copy.refusal("slot_not_offered")) unless offered
 
       dates = taken.for_offset(Coach::SeriesChangeOptions.offset_minutes(@lesson, starts_at))

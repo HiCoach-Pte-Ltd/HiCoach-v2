@@ -8,9 +8,9 @@ module Web
     before_action :find_coach
     before_action -> { ask_for_number("/#{@coach.slug}") }
 
-    # GET /:slug
+    # GET /:slug?length=90 (the length in minutes; 1 h when there is none)
     def show
-      @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current)
+      @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
       count_view
     end
 
@@ -29,13 +29,14 @@ module Web
       render json: { error: { code: e.code, message: e.message } }, status: :unprocessable_entity
     end
 
-    # POST /:slug/book {times: [ISO 8601 start, or "start/end" for one under an hour], sport_id, repeat,
+    # POST /:slug/book {length (minutes), times: [ISO 8601 start], sport_id, repeat,
     # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
     # court_booker, note}
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
-      result = ::Requests::Book.new(current_user, @coach, times: times_param, now: Time.current, sport_id: params[:sport_id],
+      result = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: Time.current,
+                                                          sport_id: params[:sport_id],
                                                           repeat: params[:repeat], learner_id: params[:learner_id],
                                                           child_name: params[:child_name], child_birth_year: params[:child_birth_year],
                                                           location_name: params[:location_name], court_booker: params[:court_booker],
@@ -55,7 +56,8 @@ module Web
       redirect_to(result.lessons.one? ? "/home/lessons/#{result.lessons.first.id}" : "/home")
     rescue Requests::Refused => e
       flash[:book_error] = e.message
-      redirect_to "/#{@coach.slug}"
+      # Back to the length they picked.
+      redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)))
     end
 
     private
@@ -80,13 +82,10 @@ module Web
       not_found
     end
 
-    # The times ticked: a Time for each, [start, end] for one under an hour, nil for one that can't be read.
+    # The starts ticked: a Time for each, nil for one that can't be read.
     def times_param
       Array(params[:times]).first(50).map do |value|
-        next unless value.is_a?(String)
-
-        from, to = value.split("/", 2).map { Time.zone.iso8601(_1) }
-        to ? [ from, to ] : from
+        Time.zone.iso8601(value) if value.is_a?(String)
       rescue ArgumentError
         nil
       end

@@ -164,6 +164,9 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     values = sheet["days"].flat_map { |day| day["slots"].map { _1["value"] } }
     assert_includes values, "2026-12-13T09:00:00+08:00"
     assert_not_includes values, "2026-12-13T08:00:00+08:00"
+    # On the hour and the half hour (spec, "The length of a booked lesson, 11 Dec 2026").
+    assert_equal %w[2026-12-16T07:00:00+08:00 2026-12-16T07:30:00+08:00 2026-12-16T08:00:00+08:00],
+                 sheet["days"].find { _1["label"] == "Wed 16 Dec" }["slots"].map { _1["value"] }.first(3)
   end
 
   test "asking to move sends Daniel the request once; Lisa can take it back once" do

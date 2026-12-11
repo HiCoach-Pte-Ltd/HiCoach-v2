@@ -42,6 +42,14 @@ module SkippedWeeks
       assert_equal "slot_not_offered", refusal([ next_to_chloe ]).code
     end
 
+    # Spec, "The length of a booked lesson, 11 Dec 2026".
+    test "the times start on the hour and the half hour, as long as the weekly lesson" do
+      half_past = t("2026-12-16 07:30")
+      assert_includes free_times(200), half_past
+      assert_equal "slot_not_offered", refusal([ t("2026-12-16 07:15") ]).code
+      assert_equal [ half_past, half_past + 1.hour ], ask([ half_past ]).then { [ _1.starts_at, _1.ends_at ] }
+    end
+
     test "asking makes one booking that offers the times, and Daniel is told" do
       times = free_times(2)
       lesson = ask(times, note: "Any morning works")

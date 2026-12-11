@@ -1,0 +1,62 @@
+<%# The row of days shows one day's starts at a time; a taken start says when the coach isn't free;
+    once a start is ticked, the starts whose lessons would overlap it can't be ticked, nor more than
+    the most one request takes. The server checks all of it again. %>
+<script>
+  (function () {
+    var strip = document.querySelector("[data-book-days]");
+    var panels = Array.prototype.slice.call(document.querySelectorAll("[data-book-panel]"));
+    var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-day]"));
+
+    function show(id) {
+      panels.forEach(function (panel) { panel.hidden = panel.id !== id; });
+      buttons.forEach(function (button) { button.setAttribute("aria-pressed", String(button.getAttribute("data-day") === id)); });
+    }
+
+    if (strip && panels.length) {
+      strip.hidden = false;
+      strip.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-day]");
+        if (button && !button.disabled) show(button.getAttribute("data-day"));
+      });
+      show(strip.getAttribute("data-open"));
+    }
+
+    document.addEventListener("click", function (event) {
+      var taken = event.target.closest("[data-taken]");
+      if (!taken) return;
+      var said = taken.closest("[data-book-panel]").querySelector("[data-book-said]");
+      said.textContent = taken.getAttribute("data-taken");
+    });
+
+    var form = document.querySelector("[data-book-form]");
+    if (!form) return;
+    var max = Number(form.getAttribute("data-max"));
+    var boxes = Array.prototype.slice.call(form.querySelectorAll("[data-from]"));
+    var picked = form.querySelector("[data-book-picked]");
+    var list = form.querySelector("[data-book-picked-list]");
+
+    function overlaps(a, b) {
+      return Number(a.getAttribute("data-from")) < Number(b.getAttribute("data-to")) &&
+        Number(b.getAttribute("data-from")) < Number(a.getAttribute("data-to"));
+    }
+
+    function update() {
+      var ticked = boxes.filter(function (box) { return box.checked; });
+      boxes.forEach(function (box) {
+        if (box.checked) { box.disabled = false; return; }
+        box.disabled = ticked.length >= max || ticked.some(function (other) { return overlaps(box, other); });
+      });
+      list.textContent = "";
+      ticked.sort(function (a, b) { return Number(a.getAttribute("data-from")) - Number(b.getAttribute("data-from")); })
+        .forEach(function (box) {
+          var item = document.createElement("li");
+          item.textContent = box.getAttribute("data-span");
+          list.appendChild(item);
+        });
+      picked.hidden = ticked.length === 0;
+    }
+
+    form.addEventListener("change", function (event) { if (event.target.hasAttribute("data-from")) update(); });
+    update();
+  })();
+</script>

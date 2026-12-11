@@ -1,6 +1,6 @@
 module Coach
   # The coach's slots on one Singapore date, as the reschedule picker shows them (plan, "Calls
-  # made"): they start on the hour inside the coach's weekly hours, are as long as the lesson, fit in
+  # made"): they start on the hour (step_minutes) inside the coach's weekly hours, are as long as the lesson, fit in
   # one block of hours, and have not started. Each says what takes it:
   #   free     nothing
   #   lesson   a confirmed lesson or a lesson link waiting for the student (named), or a group class
@@ -20,18 +20,21 @@ module Coach
   # with travel time"). Where a student picks a time it is the coach's setting; the coach's own
   # pickers leave it at 0, since a coach may put lessons back to back. Google Calendar busy time has
   # no gap. Minimum notice is the caller's to apply.
+  # step_minutes: how far apart the slots start. The coach's pickers keep the hour; where a student
+  # moves a lesson or picks another time for a skipped week it is STUDENT_STEP, the hour and the half
+  # hour (spec, "The length of a booked lesson, 11 Dec 2026").
   class FreeSlots
     LESSON_STATUSES = %w[confirmed waiting_for_student].freeze
-    # The shortest time hours_to_book offers (Joshua, 11 Dec 2026).
-    SHORTEST = 30.minutes
+    STUDENT_STEP = 30
 
     # diary: a Diary covering the date, to read many dates with one set of queries.
     def initialize(coach_profile, date:, length_minutes:, now:, ignore_lesson: nil, ignore_series: nil, ignore_lessons: [], diary: nil,
-                   travel_minutes: 0)
+                   travel_minutes: 0, step_minutes: 60)
       @coach = coach_profile
       @date = date
       @length = length_minutes
       @travel = travel_minutes.minutes
+      @step = step_minutes
       @now = now
       @ignore_lesson = ignore_lesson
       @diary = diary || Diary.new(coach_profile, from: date, to: date, except_series: ignore_series, except_lessons: ignore_lessons)
@@ -42,7 +45,7 @@ module Coach
     def call
       blocks = @diary.hours_on(@date)
       { hours: blocks.map { |from, to| { starts_at: iso(at(from)), ends_at: iso(at(to)) } },
-        slots: slot_times(blocks).map { |starts_at| slot(starts_at, starts_at + @length.minutes) } }
+        slots: slot_times(blocks, step: @step).map { |starts_at| slot(starts_at, starts_at + @length.minutes) } }
     end
 
     # Whether the time, at any minute and of any length, could be had: on this date, inside one block
@@ -56,22 +59,34 @@ module Coach
       state_of(starts_at, ends_at).first == "free"
     end
 
-    # What a student can book: the free slots as [starts_at, ends_at], each shortened where the travel
-    # gap runs into it ("2 pm to 3 pm" after a lesson that ends at 2 pm, with 15 minutes of travel, is
-    # 2:15 pm to 3 pm). One left with less than SHORTEST isn't offered.
-    def hours_to_book
-      slot_times(@diary.hours_on(@date)).filter_map do |starts_at|
-        ends_at = starts_at + @length.minutes
-        next unless [ "free", "travel" ].include?(state_of(starts_at, ends_at).first)
-
-        before, after = commitments_near(starts_at, ends_at).partition { |from, _| from < starts_at }
-        from = [ starts_at, *before.map { |_, ended_at| ended_at + @travel } ].max
-        to = [ ends_at, *after.map { |next_at, _| next_at - @travel } ].min
-        [ from, to ] if to - from >= SHORTEST
-      end
+    # The starts a student sees for a lesson of this length (spec, "The length of a booked lesson, 11
+    # Dec 2026"): every start on the hour and the half hour whose whole lesson fits in one block of
+    # the weekly hours and hasn't started, and, when the coach has travel time, the first start after
+    # the gap that follows each lesson or class ("2:15 pm" after a lesson that ends at 2 pm, with 15
+    # minutes of travel). [[starts_at, ends_at, free]], earliest first. free is false where something
+    # takes the time, the travel gap before or after a lesson included; a start after the gap is
+    # listed only when it is free. The lesson always keeps its length.
+    def starts_to_book
+      blocks = @diary.hours_on(@date)
+      grid = slot_times(blocks, step: STUDENT_STEP)
+      after_gaps = gap_starts(blocks).reject { grid.include?(_1) }
+      (grid.map { [ _1, free_start?(_1) ] } + after_gaps.select { free_start?(_1) }.map { [ _1, true ] })
+        .sort_by(&:first).map { |starts_at, free| [ starts_at, starts_at + @length.minutes, free ] }
     end
 
     private
+
+    def free_start?(starts_at) = state_of(starts_at, starts_at + @length.minutes).first == "free"
+
+    # The first start after the travel gap that follows each lesson, class and weekly time on the
+    # date, where the whole lesson fits in one block and hasn't started.
+    def gap_starts(blocks)
+      return [] if @travel.zero?
+
+      day = @date.in_time_zone
+      @diary.commitments(day, day + 1.day).map { |_, ends_at| ends_at + @travel }
+            .select { _1.in_time_zone.to_date == @date && _1 > @now && fits_in_one_block?(blocks, _1, _1 + @length.minutes) }.uniq
+    end
 
     # The lessons and classes less than the travel time away from the time.
     def commitments_near(starts_at, ends_at)
@@ -83,9 +98,10 @@ module Coach
     def at(minute) = @date.in_time_zone + minute.minutes
     def iso(time) = LessonCard.iso(time)
 
-    # Every on-the-hour start whose whole length fits in one block, not started, earliest first.
-    def slot_times(blocks)
-      blocks.flat_map { |from, to| ((from + 59) / 60 * 60).step(to - 1, 60).map { at(_1) } }
+    # Every start on the hour (or every step minutes from it) whose whole length fits in one block,
+    # not started, earliest first.
+    def slot_times(blocks, step: 60)
+      blocks.flat_map { |from, to| ((from + step - 1) / step * step).step(to - 1, step).map { at(_1) } }
             .uniq.select { _1 > @now && fits_in_one_block?(blocks, _1, _1 + @length.minutes) }.sort
     end
 
