@@ -67,6 +67,22 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_includes users(:lisa).reload.roles, "parent"
   end
 
+  test "the coach sees what their student sees, and can't confirm their own link" do
+    at_sample_time do
+      post "/auth/password", params: { email: users(:daniel).email, password: "correct-horse", return_to: path }
+      get path
+      assert_includes response.body, "Your lesson link"
+      assert_includes response.body, "This is what your student sees."
+      assert_includes response.body, "S$80"
+      assert_not_includes response.body, "Confirm lesson"
+
+      post "#{path}/confirm"
+      assert_redirected_to path
+    end
+    assert_equal "waiting_for_student", @link.lesson.reload.status
+    assert_nil @link.reload.claimed_by
+  end
+
   test "with payments on, Lisa needs a card before she can confirm" do
     with_payments do
       at_sample_time do
