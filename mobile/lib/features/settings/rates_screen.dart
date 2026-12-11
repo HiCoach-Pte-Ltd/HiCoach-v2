@@ -8,15 +8,30 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
 import 'price_controller.dart';
 import 'price_models.dart';
 
+/// "2 to 4 students, S$50 to S$60 each", or "Not set yet".
+String classRatesLine(Map<int, int> rates) {
+  if (rates.isEmpty) return 'Not set yet';
+  final sizes = rates.keys.toList()..sort();
+  final cents = rates.values.toList()..sort();
+  final students = sizes.length == 1
+      ? studentsLabel(sizes.single)
+      : '${sizes.first} to ${studentsLabel(sizes.last)}';
+  final low = SgFormat.money(cents.first);
+  final high = SgFormat.money(cents.last);
+  return '$students, ${low == high ? low : '$low to $high'} each';
+}
+
 /// Settings' Rates: each sport's rate, opening the price sheet to change it,
-/// and the planned rises, each of which can be called off (spec, "New
+/// its usual rates by group class size, and the planned rises, each of which can be called off (spec, "New
 /// prices, Joshua's answers of 8 Dec 2026").
 class RatesScreen extends ConsumerStatefulWidget {
   const RatesScreen({super.key});
@@ -75,6 +90,30 @@ class _RatesScreenState extends ConsumerState<RatesScreen> {
                 ),
             ],
           ),
+        if (value != null &&
+            value.sports.any((s) => s.hourlyRateCents != null)) ...[
+          const SizedBox(height: HiCoachShape.space24),
+          const HcSectionLabel('Group classes'),
+          const SizedBox(height: HiCoachShape.space4),
+          Text(
+            'What each student pays an hour, by how many are in the class.',
+            style: HiCoachText.label.copyWith(color: c.grey),
+          ),
+          const SizedBox(height: HiCoachShape.space8),
+          HcList(
+            children: [
+              for (final s in value.sports)
+                if (s.hourlyRateCents != null)
+                  HcListRow(
+                    key: ValueKey('class-rates-${s.id}'),
+                    icon: Symbols.groups_rounded,
+                    title: s.name,
+                    sub: classRatesLine(s.classRates),
+                    onTap: () => context.push(Routes.classRates(s.id)),
+                  ),
+            ],
+          ),
+        ],
         const SizedBox(height: HiCoachShape.space24),
         const HcSectionLabel('Planned rises'),
         const SizedBox(height: HiCoachShape.space8),

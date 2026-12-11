@@ -2,8 +2,9 @@ module Api
   module V1
     module Coach
       # The sports the coach teaches and their rates, and adding a sport (Coach::Sports); a new rate,
-      # previewed first, and the recurring classes it reaches (Prices::Preview, Prices::Change). An id
-      # that isn't one of the coach's sports is not found.
+      # previewed first, and the recurring classes it reaches (Prices::Preview, Prices::Change); and the
+      # usual rates by group class size (GroupClasses::UsualRates). An id that isn't one of the coach's
+      # sports is not found.
       class SportsController < CoachController
         rescue_from ::Requests::Refused do |e|
           e.code == "not_found" ? render_error(:not_found, e.code, e.message) : render_error(e.http_status, e.code, e.message)
@@ -31,6 +32,12 @@ module Api
         def update
           lines = ::Prices::Change.new(coach_profile, params[:id], params, now: Time.current).call
           render json: sports.call.merge(lines: lines)
+        end
+
+        # PUT /api/v1/coach/sports/:id/class_rates {rates: [{students: 2, hourly_rate_cents: 6000}, ...]}
+        def class_rates
+          ::GroupClasses::UsualRates.set!(coach_profile, params[:id], params[:rates])
+          render json: sports.call
         end
 
         # DELETE /api/v1/coach/sports/:id
