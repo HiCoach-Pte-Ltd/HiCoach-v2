@@ -111,11 +111,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(name="child_name")
     assert_includes response.body, %(<select name="child_birth_year">)
     assert_includes response.body, %(<option value="2009">2009</option>)
-    assert_includes response.body, "Where? (optional)"
     assert_includes response.body, "Daniel books the court"
-    assert_includes response.body, "Note for Daniel (optional)"
     assert_includes response.body, "Ask Daniel"
-    assert_includes response.body, "Your lesson is booked once Daniel accepts."
     assert_not_includes response.body, "Sign in to book"
     assert_not_includes response.body, "Sport</legend>"
   end
@@ -181,7 +178,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       sign_in_as_lisa
       get PAGE
     end
-    assert_includes response.body, "Free to cancel until 48 hours before the lesson."
+    assert_equal "Free to cancel until 48 hours before.", css_select("[data-book-money-line]").sole.text
     assert_not_includes response.body, "Rescheduling is always free"
     # Nothing sooner than 24 hours from now: Sun 13 Dec 8:45 am.
     assert_not_includes response.body, %(value="2026-12-12)
@@ -368,7 +365,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         sign_in_as_lisa
         give_card(lisa)
         get PAGE
-        assert_includes response.body, "For a lesson in the next 6 days, the price is held on your card when you ask, not taken."
+        assert_equal "The price of a lesson in the next 6 days is held on your card, not taken. Free to cancel until 24 hours before.",
+                     css_select("[data-book-money-line]").sole.text
 
         fake.decline_with = "card_declined"
         post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }

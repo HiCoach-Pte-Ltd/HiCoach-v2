@@ -175,3 +175,8 @@ goes back to Joshua, with the website's page as the way out.
   `/:slug/custom/check` as the time changes, "Outside your weekly hours" on the coach's request, and the
   coach's `custom_times` setting with its switch in the coach app. Not yet: the booking page's details
   step, a booking API for the app, and the app's booking screens with the custom time.
+- 12 Dec 2026: the booking page's details step on hicoach.app: "Place", "Court booking" and "Note" as
+  three rows that open (`<details>`), and one money line above "Ask Daniel" that the page asks
+  `/:slug/money` for as starts are picked. The line comes from `Requests::Book#held_cents`, which builds
+  the same lessons `call` makes and asks `Payments::PlaceHold.due?` and `Lessons::Payment` as the hold
+  does. Not yet: a booking API for the app, and the app's booking screens.

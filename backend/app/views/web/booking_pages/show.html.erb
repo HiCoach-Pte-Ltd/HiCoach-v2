@@ -60,7 +60,8 @@
       <% if !@custom && @page.days.any? { |day| day.parts.any? { |part| part.starts.any?(&:busy) } } %>
         <p class="web-hint"><%= @page.busy_line %></p>
       <% end %>
-      <%= form_with url: @page.book_path, method: :post, class: "web-form", data: { book_form: true, max: @page.max_times } do %>
+      <%= form_with url: @page.book_path, method: :post, class: "web-form",
+                    data: { book_form: true, max: @page.max_times, money: @page.money_path, money_general: @page.money_line } do %>
         <% if @custom %>
           <%= render "custom_picked", custom: @custom %>
         <% else %>
@@ -109,72 +110,100 @@
             <label class="web-check"><input type="radio" name="learner_id" value="<%= id %>" <%= "checked" if i.zero? %>> <span><%= name %></span></label>
           <% end %>
         </fieldset>
-        <label class="web-field">
-          <span class="web-label">New child's name</span>
-          <input type="text" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off">
-          <span class="web-hint">Only if you chose "A new child".</span>
-        </label>
-        <label class="web-field">
-          <span class="web-label">New child's birth year</span>
-          <select name="child_birth_year">
-            <option value="">Choose a year</option>
-            <% @page.birth_years.each do |year| %>
-              <option value="<%= year %>"><%= year %></option>
-            <% end %>
-          </select>
-        </label>
-        <div class="web-field web-place-field">
-          <label class="web-label" for="book-place"><%= @page.place_label %></label>
-          <input type="text" id="book-place" name="location_name" maxlength="<%= @page.place_max %>"
-                 placeholder="<%= @page.place_placeholder %>" <%= 'autocomplete="off" aria-describedby="book-place-status"'.html_safe if @page.place_search? %>>
-          <% if @page.place_search? %>
-            <ul class="web-place-list" id="book-place-list" aria-label="Places found" hidden></ul>
-            <p class="web-hint" id="book-place-status" role="status"></p>
-            <p class="web-hint web-place-credit" id="book-place-credit" hidden><%= Places::CREDIT %></p>
-            <div class="web-place-picked" id="book-place-picked" hidden>
-              <div>
-                <p class="web-hint" id="book-place-address"></p>
-                <p class="web-place-charge" id="book-place-charge"></p>
-              </div>
-            </div>
-            <input type="hidden" name="place_ticket" id="book-place-ticket">
-            <input type="hidden" name="place_charge_cents" id="book-place-cents">
-            <input type="hidden" name="place_session" id="book-place-session">
-          <% end %>
-          <span class="web-hint"><%= @page.place_hint %></span>
-          <% if @page.place_search? && @page.place_charge_hint %>
-            <span class="web-hint"><%= @page.place_charge_hint %></span>
-          <% end %>
+        <%# Shown only once "A new child" is picked; without JavaScript always, with its hint. %>
+        <div class="web-book-child" data-book-child>
+          <label class="web-field">
+            <span class="web-label">New child's name</span>
+            <input type="text" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off">
+            <span class="web-hint">Only if you chose "A new child".</span>
+          </label>
+          <label class="web-field">
+            <span class="web-label">New child's birth year</span>
+            <select name="child_birth_year">
+              <option value="">Choose a year</option>
+              <% @page.birth_years.each do |year| %>
+                <option value="<%= year %>"><%= year %></option>
+              <% end %>
+            </select>
+          </label>
         </div>
-        <label class="web-field">
-          <span class="web-label">Court or meeting point (optional)</span>
-          <input type="text" name="location_detail" maxlength="<%= @page.detail_max %>" autocomplete="off"
-                 placeholder="For example, Court 3, or the lobby of Block B">
-        </label>
-        <fieldset class="web-day">
-          <legend>Who books the court?</legend>
-          <% @page.court_choices.each_with_index do |(value, label), i| %>
-            <label class="web-check"><input type="radio" name="court_booker" value="<%= value %>" <%= "checked" if i.zero? %>> <span><%= label %></span></label>
-          <% end %>
-        </fieldset>
-        <label class="web-field">
-          <span class="web-label"><%= @page.note_label %></span>
-          <textarea name="note" rows="2" maxlength="<%= @page.note_max %>"></textarea>
-        </label>
-        <%= render "policy", page: @page %>
+        <%# The details as three rows that show what is set and open when tapped (spec, "Simpler booking
+            screens", 11 Dec 2026). Without JavaScript a row keeps its opening words. %>
+        <div class="web-picks">
+          <details class="web-pick">
+            <summary>
+              <span class="web-pick-name"><%= @page.place_row %></span>
+              <span class="web-pick-value" data-book-row="place" data-empty="<%= @page.place_unset %>" data-needed="<%= @page.place_needed %>"><%= @page.place_unset %></span>
+              <%= render "pick_chevron" %>
+            </summary>
+            <div class="web-field web-place-field web-pick-body">
+              <label class="web-label" for="book-place"><%= @page.place_label %></label>
+              <input type="text" id="book-place" name="location_name" maxlength="<%= @page.place_max %>"
+                     placeholder="<%= @page.place_placeholder %>" <%= 'autocomplete="off" aria-describedby="book-place-status"'.html_safe if @page.place_search? %>>
+              <% if @page.place_search? %>
+                <ul class="web-place-list" id="book-place-list" aria-label="Places found" hidden></ul>
+                <p class="web-hint" id="book-place-status" role="status"></p>
+                <p class="web-hint web-place-credit" id="book-place-credit" hidden><%= Places::CREDIT %></p>
+                <div class="web-place-picked" id="book-place-picked" hidden>
+                  <div>
+                    <p class="web-hint" id="book-place-address"></p>
+                    <p class="web-place-charge" id="book-place-charge"></p>
+                  </div>
+                </div>
+                <input type="hidden" name="place_ticket" id="book-place-ticket">
+                <input type="hidden" name="place_charge_cents" id="book-place-cents">
+                <input type="hidden" name="place_session" id="book-place-session">
+              <% end %>
+              <span class="web-hint"><%= @page.place_hint %></span>
+              <% if @page.place_search? && @page.place_charge_hint %>
+                <span class="web-hint"><%= @page.place_charge_hint %></span>
+              <% end %>
+              <label class="web-field">
+                <span class="web-label">Court or meeting point (optional)</span>
+                <input type="text" name="location_detail" maxlength="<%= @page.detail_max %>" autocomplete="off"
+                       placeholder="For example, Court 3, or the lobby of Block B">
+              </label>
+            </div>
+          </details>
+          <details class="web-pick">
+            <summary>
+              <span class="web-pick-name"><%= @page.court_row %></span>
+              <span class="web-pick-value" data-book-row="court" data-empty="<%= @page.court_unset %>"><%= @page.court_unset %></span>
+              <%= render "pick_chevron" %>
+            </summary>
+            <fieldset class="web-day web-pick-body">
+              <legend>Who books the court?</legend>
+              <% @page.court_choices.each_with_index do |(value, label), i| %>
+                <label class="web-check"><input type="radio" name="court_booker" value="<%= value %>" <%= "checked" if i.zero? %>> <span><%= label %></span></label>
+              <% end %>
+            </fieldset>
+          </details>
+          <details class="web-pick">
+            <summary>
+              <span class="web-pick-name"><%= @page.note_row %></span>
+              <span class="web-pick-value" data-book-row="note" data-empty="<%= @page.note_unset %>"><%= @page.note_unset %></span>
+              <%= render "pick_chevron" %>
+            </summary>
+            <div class="web-field web-pick-body">
+              <label class="web-label" for="book-note"><%= @page.note_label %></label>
+              <textarea id="book-note" name="note" rows="3" maxlength="<%= @page.note_max %>"></textarea>
+            </div>
+          </details>
+        </div>
+        <%= render "money", line: @page.money_line %>
         <button type="submit" class="web-button"><%= @page.button %></button>
-        <p class="web-hint web-center"><%= @page.waiting_line %></p>
-        <% if @page.hold_line %>
-          <p class="web-hint web-center"><%= @page.hold_line %></p>
-        <% end %>
       <% end %>
+      <%= render "details_script" %>
       <% if @page.class_choices.any? %>
         <%# A group class needs a place; a lesson's can be agreed later. The server checks it too. %>
         <script>
           (function () {
             var size = document.getElementById("book-class-size");
             var place = document.getElementById("book-place");
-            function need() { place.required = size.value !== ""; }
+            function need() {
+              place.required = size.value !== "";
+              if (place.required) place.closest("details").open = true;
+            }
             size.addEventListener("change", need);
             need();
           })();
@@ -194,7 +223,13 @@
             var token = document.querySelector('meta[name="csrf-token"]');
             var unchecked = "The place couldn't be checked. Search for it again.";
 
-            function unpick() { ticket.value = ""; cents.value = ""; picked.hidden = true; }
+            // The money line is asked for again when the distance charge comes or goes.
+            function charged() { ticket.dispatchEvent(new Event("change", { bubbles: true })); }
+            function unpick() {
+              var had = ticket.value;
+              ticket.value = ""; cents.value = ""; picked.hidden = true;
+              if (had) charged();
+            }
 
             var search = hicoachPlaceSearch({
               input: input, list: document.getElementById("book-place-list"),
@@ -224,6 +259,7 @@
                     address.textContent = answer.body.address || "";
                     charge.textContent = answer.body.charge_line || "";
                     picked.hidden = !(answer.body.address || answer.body.charge_line);
+                    charged();
                   })
                   .catch(function () { if (input.value === suggestion.name) search.say(unchecked); });
               }
@@ -236,6 +272,7 @@
               if (search.off() || !input.value.trim() || ticket.value) return;
               event.preventDefault();
               search.say("Pick the place from the suggestions, or leave the box empty.");
+              input.closest("details").open = true;
               input.focus();
             });
           })();

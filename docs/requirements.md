@@ -1817,7 +1817,17 @@ On hicoach.app (built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, fo
 - The starts are under "Morning" (before 12 pm), "Afternoon" (12 to 5 pm) and "Evening" (from 5 pm), the parts "Lost to weather, by time of day" uses. The drawing has only Morning and Evening because Daniel's sample hours have no afternoon.
 - The starts picked are listed under the starts ("Wed 16 Dec, 7:30 to 8:30 pm").
 - The cancellation rule moved from above the times to just above "Ask Daniel". The sentence about picking several times is gone.
-- Not built yet on hicoach.app: the details step's three rows ("Place", "Court booking", "Note") and its one money line. The form keeps its fields and its sentences about the hold.
+- The details step (built 12 Dec 2026): "Place", "Court booking" and "Note" are three rows in one box, each showing what is set (the place or note typed, who books the court) and opening when tapped, with the keyboard too and without JavaScript. Their fields are the ones the form always had. The one money line sits above "Ask Daniel" and changes as starts are picked; the server works it out from what the booking itself would hold. The green box with the cancellation rule, the sentences about the hold and "Your lesson is booked once Daniel accepts" are gone from the form, as in the drawing. The new child's name and birth year show only once "A new child" is picked.
+
+The money line where the points above are silent (Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
+
+- Several lessons: the line adds up what is held when asking, "S$160 is held on your card, not taken." A lesson more than 6 days away isn't counted; it is held 6 days before, as any lesson is.
+- Part covered by credit: credit pays for the earliest lesson first, as booking takes it, and the line names what the card holds for the rest ("S$40 is held on your card, not taken."). When credit covers all of it, the line is only "Free to cancel until 24 hours before."
+- Weekly: nothing is held when asking (the first lessons are held once Daniel accepts), so the line is only "Free to cancel until 24 hours before." The weekly drawing shows the card part behind its sheet.
+- A group class names the most a place can cost, which is what is held; credit doesn't pay for classes. A distance charge shown for the place picked is part of the amount.
+- Before a start is picked, or without JavaScript: "The price of a lesson in the next 6 days is held on your card, not taken. Free to cancel until 24 hours before." While payments are off (the test site) nothing is held, so the line is only the cancelling.
+- A coach whose free cancelling ends the night before: "Free to cancel until 8 pm the night before."
+- With a group class picked, "Place" says "Needed for a class" until a place is set, and opens.
 
 ### Simpler student screens, 11 Dec 2026
 
