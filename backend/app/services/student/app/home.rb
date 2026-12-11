@@ -1,0 +1,46 @@
+module Student
+  module App
+    # The app's student Home (spec, "Student screens in the phone app"): the next lesson, what waits for the
+    # family, what waits for their coach, and each coach with the credit they have left.
+    class Home
+      def initialize(user, now:)
+        @user = user
+        @now = now
+        @agenda = Agenda.new(user, now: now)
+        @cards = Cards.new(user, now: now)
+      end
+
+      def call
+        { first_name: Copy.first_name(@user.name), today: Copy.day(@now),
+          next_lesson: @agenda.upcoming.first&.then { @cards.booked(_1) },
+          waiting_for_you: waiting_for_you, waiting_for_coach: waiting_for_coach, coaches: coaches }
+      end
+
+      private
+
+      def waiting_for_you
+        Cards.by_date(@agenda.disagreements.map { @cards.disagreement(_1) } + @agenda.open_links.map { @cards.link(_1) } +
+                      @agenda.coach_moves.map { @cards.coach_move(_1) })
+      end
+
+      def waiting_for_coach
+        Cards.by_date(@agenda.requests.map { @cards.request(_1) } + @agenda.own_moves.map { @cards.own_move(_1) })
+      end
+
+      # slug: the coach's address, hicoach.app/daniel-reyes.
+      def coaches
+        @agenda.coaches.map do |coach|
+          name = coach.user.name
+          { id: coach.id, slug: coach.slug, name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
+            credit_lines: credit_lines(coach) }
+        end
+      end
+
+      # "3 h of credit until 1 Oct 2027"; with credit in more than one sport each names its own.
+      def credit_lines(coach)
+        credit = @agenda.credit(coach)
+        credit.map { |sport_name, balance| Credits.short_line(balance, sport_name: (sport_name if credit.many?), now: @now) }
+      end
+    end
+  end
+end

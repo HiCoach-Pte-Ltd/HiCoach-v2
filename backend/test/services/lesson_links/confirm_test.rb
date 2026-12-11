@@ -70,6 +70,16 @@ module LessonLinks
       assert_equal :booked, page(link, nil).state
     end
 
+    test "the coach can't confirm their own link and sees what the student will see" do
+      link = make_link(student: { new: true })
+      assert_equal "link_own", refusal_code { confirm(link, users(:daniel), learner_name: "Daniel Reyes") }
+      assert_equal "waiting_for_student", link.lesson.reload.status
+      assert_nil link.reload.claimed_by
+      assert_not CoachStudent.exists?(coach_profile: coach, payer: users(:daniel))
+      assert_equal [ :yours, "Your lesson link" ], [ page(link, users(:daniel)).state, page(link, users(:daniel)).title ]
+      assert_equal :waiting, page(link, tom).state, "anyone else can still claim it"
+    end
+
     test "a student who already learns under their account keeps that learner" do
       link = make_link(student: { new: true })
       confirm(link, users(:priya), learner_name: "Priya")

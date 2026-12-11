@@ -274,7 +274,7 @@ Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead o
 - A tier is reached at its exact distance: 5.0 km reaches a 5 km tier and 4.9 km doesn't. Nothing is rounded.
 - What is kept: Google's terms allow its content to be stored only where they say so, and they don't say so for a distance (Routes API policies, read 9 Dec 2026). So a lesson keeps the charge and the distance that charge starts at ("5 km or more"), not Google's distance. Google's answer is remembered for 10 minutes only, so the New lesson form and the save that follows ask once.
 - Where it applies now: a lesson or weekly lesson the coach makes on New lesson with a place picked from the suggestions, and a lesson whose place the coach changes in "Edit details". A weekly lesson has the charge on every week, as each week is a trip. Since 9 Dec 2026 it also applies to a place the student picks on a lesson link or on the coach's booking page (see the two blocks below).
-- Where it doesn't: group classes have none. Lessons booked before this was built have none.
+- Where it doesn't: a group class the coach makes has none. One a student starts has it, split among the students (Decided, Joshua, 11 Dec 2026; see "A student starts a class"). Lessons booked before this was built have none.
 - No charge when there is nothing to measure: the coach has set no tiers, where their trips start isn't picked from the suggestions, or the place was only typed. Settings and the New lesson form say which.
 - When Google can't measure the distance: a new lesson is made with no distance charge, and the form says so before the link is sent ("Try again in a minute to include it"), just as a place can be typed while place search is down. A change of place on a lesson already made is refused until the distance can be measured, so a charge is never dropped or missed by accident.
 - The coach's choice for a lesson with no trip is fixed at booking, with the tiers.
@@ -436,7 +436,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - A weather cancellation gives back the lesson's length in credit (a 90-minute lesson gives 1 h 30 min of credit), not always 1 credit.
 - A coach can waive a late cancellation, or the charge for any cancellation where the student is still charged, until 2 weeks after the lesson's end time.
 - A waiver can be partial (Decided, 6 Dec 2026; steps and changes refined the same day): the coach chooses how much to give back, in steps of 5 minutes of the lesson (1/12 of a credit). What is given back goes to the student as credit with that coach. The total the student gets back for a lesson (credit the rules already give back, plus every waiver) can never be more than the lesson's length. So a late cancellation, or "the student asked" inside the window, can be waived up to the whole lesson; a weather cancellation already gives the whole lesson back and has nothing left to waive; "the student asked" before the window is not charged since 7 Dec 2026, so it has nothing to waive either; weather stopping a lesson can be waived up to the time played. The coach can waive again, or change the amount given back, until 2 weeks after the lesson's end.
-- Weather, not rain (Decided, 6 Dec 2026): the app says "weather", never "rain", because haze and the like stop lessons too. A cancellation for it is a "weather cancellation"; during a lesson the coach or student reports weather ("Report weather", "Weather stopped play at 9:20 am"). The lesson card's forecast and rain check are the exception: they may say "rain" (Decided, 8 Dec 2026).
+- Weather, not rain (Decided, 6 Dec 2026): the app says "weather", never "rain", because haze and the like stop lessons too. A cancellation for it is a "weather cancellation"; during a lesson the coach or student reports weather ("Report weather"; the coach's button is "Weather stop" since 11 Dec 2026; "Weather stopped play at 9:20 am"). The lesson card's forecast and rain check are the exception: they may say "rain" (Decided, 8 Dec 2026).
 - Amounts of credit are shown in hours and minutes (Decided, 6 Dec 2026): "1 h of credit", "1 h 30 min of credit", "35 min of credit", never as decimal credits ("1.5 credits", "0.58 credit") or "credit hours". One credit is 1 hour.
 - Skipping a future series week (Decided, 6 Dec 2026): from a series, the coach can skip any future week, including weeks more than 4 weeks ahead whose lesson isn't created yet. It is a skipped week like any other: the student is told and can pick another time for that week. This is how a coach frees a held time for a lesson link. The coach can tick several weeks and skip them together (Decided, Joshua, 9 Dec 2026). (Recommended:) they are skipped all together or not at all: if one can no longer be skipped, none is, and the coach is told why. The student is told of each week, and can pick another time for each. The coach sees one line naming them all: "Ravi Nair's Mon 18 Jan, Mon 25 Jan and Mon 1 Feb lessons are skipped. Ravi Nair is told and can pick another time for each of those weeks."
 - During a "From this lesson until…" period the series holds its new time, and its usual time is free for others; after the period it holds the usual time again (Decided, 6 Dec 2026).
@@ -454,6 +454,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 - Time played is rounded up to the next step each coach sets: 15, 20 or 30 minutes, or an hour. The default is 15 minutes (Decided). This replaces the earlier half-hour rule. Or the coach chooses "Whole lesson": the whole lesson counts as played however early weather stops it, so no credit comes back (Decided, 7 Dec 2026).
 - Example with the default: a 1pm to 3pm lesson stopped by weather at 1:20pm counts 30 minutes played; the student is credited 1 h 30 min.
 - Weather stops are counted month by month in coach insights (Decided).
+- How a stopped lesson shows (Decided, Joshua, 11 Dec 2026): the coach's button is "Weather stop" (the sheet's button "Weather stop at 9:20 am"), for lessons and classes; the student's stays "Report weather", because before the start it asks for a cancellation. Once weather stopped a lesson, its status chip says "Stopped by weather" from then on, in place of "Confirmed" and, after the lesson's end time, of "Completed", so the lesson's history says what happened. Underneath, the lesson is confirmed and then charged and completed at its end time like any other. Nothing about the charge or the credit changes.
 - The coach's lesson card shows the chance of rain, and whether rain fell at the lesson's place in the hour before it starts, with a button to ask the student about the conditions (Decided, 8 Dec 2026; see Coach Home, lesson cards and earnings data, 8 Dec 2026).
 - Weather reports by the coach, with the credit for time not played worked out automatically, are built with the coach journeys (slice 2, 6 Dec 2026); student reports and the coach's approval come with the student side.
 
@@ -852,7 +853,20 @@ Joshua's answers of 8 Dec 2026 (Decided unless marked):
   - The sizes a student can choose are the sizes the coach has a rate for in that sport (Decided, Joshua, 8 Dec 2026), so the coach's usual rates by class size are kept in Settings. A coach with a rate for one student only offers one-to-one lessons.
   - The coach accepts the booking as they accept any booking request, seeing the class size asked for; friends who then join through the link are confirmed without the coach accepting each one (Decided, Joshua, 8 Dec 2026).
   - Each student pays the rate for the number who have joined, as in a class the coach creates; with nobody else joined, the student pays the one-student rate (Decided, Joshua, 8 Dec 2026).
-  - Built with the booking page where students pick a time (slice 7).
+  - The distance charge is split among the group (Decided, Joshua, 11 Dec 2026). With a S$30 charge, two students pay S$15 each on top of their rate, and one student alone pays all S$30.
+  - When the student who started the class cancels, the class is cancelled for everyone (Decided, Joshua, 11 Dec 2026). Their friends are told and pay nothing. The student who started it pays nothing in time, and for their own place only when they cancel late. For a weekly class they choose "Just this class" or "The entire series", and that is what is cancelled for everyone.
+  - Built on 11 Dec 2026. Details settled while building (Recommended):
+    - The booking page asks "How many students?" when the coach has rates for classes: "Just one student", or "A group class of up to 2", up to the largest. It says what an hour costs each student by class size.
+    - A group class needs a place when it is asked for, so friends know where to go. A lesson's place can still be agreed later.
+    - The link to share comes once the coach accepts. Until then there is no class to join.
+    - The class needs one student, so it always goes ahead, and only people with the link can find it.
+    - While the coach decides, the most a place can cost is held on the student's card, as for any place in a class. Lesson credit isn't used, because classes are paid by card.
+    - Each student's part of the distance charge is rounded up to the cent. It counts as part of the price, so weather that stops a class partway lowers it with the rest.
+    - The student who started the class and cancels it late pays for their place by how many were in it, without their part of the distance charge, because nobody travels. With "Charge it even when no trip happens" on, their part is included.
+    - That late charge is taken at once, because nobody can take the place in a cancelled class. A friend who had cancelled late before then pays nothing after all.
+    - A holiday of the student who started it cancels the classes in it for everyone, as if they had cancelled each one, and a weekly class makes no new week in their holiday.
+    - If their card is declined, only their own place is lost, and the class goes on for the others.
+    - The coach's class screen says who started the class, who books the court and the student's note.
 - Parents: a parent joins for a child, as with lesson links. A parent with two children can take one place or two, one for each child who joins.
 - The coach's time: a group class holds its time only once at least one student has confirmed. Until then other students can still book that time, as with a lesson link; if someone does, the class link says the time has been taken (Recommended, the lesson link rule).
 - Where payments are off (a site with no Airwallex keys), students join without paying, as with lesson links. Paying is under "Paying for a class" below.
@@ -948,7 +962,7 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
     - A student who never saved a card isn't charged, as with the hold.
 - Weather. Cancelled for weather before it starts: nobody pays, and the coach earns nothing for it. Stopped partway: students pay for the time played, rounded up by the coach's own weather step ("variable to the coach's weather rules"). Stopped after 20 minutes at S$50: with a 15-minute step 30 minutes count, so S$25; with a 20-minute step, S$16.67; with "Whole lesson", S$50. No credit is given, because an hour of one-to-one lesson isn't worth the same as a place in a class. This differs from lessons, which are charged in full and give credit.
   - Built 11 Dec 2026, with these details (Recommended):
-    - The coach reports it on the class's screen with "Report weather", from the start of the class until it ends, at one of the 5-minute times a lesson offers. It can be reported once. The sheet says what each student pays and what the coach earns before the coach confirms.
+    - The coach reports it on the class's screen with "Weather stop" ("Report weather" until 11 Dec 2026), from the start of the class until it ends, at one of the 5-minute times a lesson offers. It can be reported once. The sheet says what each student pays and what the coach earns before the coach confirms.
     - A class keeps the weather step the coach had when it was made, as it keeps the cancellation window.
     - The price is the minutes that count out of the class's length, with half a cent rounded up, and never under the S$1.04 least charge. If nothing was played, nobody is charged.
     - The students are charged when the class would have ended. Each is told what they pay, and the class page says it.
@@ -1742,6 +1756,17 @@ What that changes in the drawings (Recommended: Claude's choices, for Joshua to 
 - History shows what each lesson cost at the right: "1 h of credit", "S$80" or "Cancelled". A late cancellation that was charged says "Cancelled, S$80".
 - "Your card" keeps three facts: nothing is taken when a card is added, only Singapore cards are taken, and HiCoach never sees the number. With a lesson unpaid it also says that the amount is taken from a new card.
 - Account shows each setting on one line, with what it is set to at the right.
+
+What the app's Home and Lessons say where the drawings don't (Recommended: Claude's choices, 11 Dec 2026, for Joshua to change):
+
+- A lesson with a title of its own uses it in place of the sport: "Chloe's backhand with Daniel". Any other is "Tennis with Daniel".
+- A lesson the family asked to move says "Asked to move to Sun 13 Dec, 7:00 am." Daniel's request about a weekly lesson asks "Move to Sun 20 Dec, 7:00 am, with every later lesson?". With several times offered: "Move to one of 3 new times?" and "2 other times offered."
+- A weekly lesson that waits for an answer says "Every Wednesday.", and one the coach sent asks "Accept this weekly lesson?" A lesson the coach disagrees about says "Daniel disagrees. Send your side."
+- The waiting list of a full class is under Lessons, with the rest by date: "Full. You're on the waiting list."
+- Like the website, Lessons shows what is booked in the next 4 weeks, and everything that waits for an answer however far ahead.
+- A coach's credit reads "3 h of credit until 1 Oct 2027". The sport is named only when the student has credit in more than one with that coach.
+- A lesson's page: "Price" shows what will be paid, "30 min of credit, S$40" when credit covers part of it. Once the lesson is over, "Payment" says what was really paid, as on the website. A cancelled lesson shows no price.
+- History adds what went back: "S$80, S$40 back". A lesson not paid yet says "S$80 to pay".
 
 Open: whether hicoach.app's pages get the same shorter words. Until Joshua answers, the website keeps its wording and the app's is shorter, so for these screens "the same wording as hicoach.app" no longer holds; the rules stay the same.
 

@@ -25,7 +25,7 @@
       <h1 class="web-title">Hi <%= @home.first_name %></h1>
       <p class="web-intro">You have no lessons yet. Open the link your coach sent you, or ask them for their HiCoach booking page.</p>
     <% else %>
-      <p class="web-intro">Nothing booked in the next <%= Student::Home::WEEKS_AHEAD %> weeks.</p>
+      <p class="web-intro">Nothing booked in the next <%= Student::Agenda::WEEKS_AHEAD %> weeks.</p>
     <% end %>
   </section>
 

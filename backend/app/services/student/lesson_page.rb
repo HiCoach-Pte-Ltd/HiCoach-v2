@@ -34,6 +34,7 @@ module Student
       when "completed" then "Completed"
       when "cancelled" then "Cancelled"
       when "declined" then "Not booked"
+      when "class_made" then "Booked"
       end
     end
 
@@ -100,6 +101,13 @@ module Student
       "/home/lessons/#{@lesson.id}/take_back" if Requests::TakeBack.open?(@lesson, @user)
     end
 
+    # A hold waiting for the student's bank: approve it in time or the lesson is cancelled (Payments::Approval).
+    # nil with nothing to approve.
+    def approve_line
+      by = Payments::Approval.new(@lesson, @user, now: @now).approve_by
+      "Your bank wants to approve the payment for this lesson. Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." if by
+    end
+
     # A booking whose hold the bank wants to approve with the person: the line above "Approve the
     # payment", or nil.
     def approve_booking_line
@@ -121,8 +129,11 @@ module Student
       "We can't hold the payment for this lesson any more. #{next_step}"
     end
 
-    # A lesson link still waiting for the student is confirmed on its own page.
+    # A lesson link still waiting for the student is confirmed on its own page, and a booking that became
+    # a group class has the class's.
     def link_path
+      return "/g/#{@lesson.group_class.shared_code}" if @lesson.status == "class_made"
+
       link = @lesson.lesson_link || @lesson.recurring_series&.lesson_link
       "/l/#{link.display_code}" if link && @lesson.status == "waiting_for_student"
     end
@@ -207,10 +218,16 @@ module Student
         ([ "Court", court_line ] if court_line),
         ([ "For", @lesson.learner.name ] if @lesson.learner.user_id != @user.id),
         ([ "Paid by", other_payer.name ] if other_payer),
-        [ "Price", Copy.money(@lesson.price_cents) ],
-        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?),
+        *price_rows,
         ([ "Payment", payment_line ] if payment_line)
       ].compact
+    end
+
+    def price_rows
+      return GroupClasses::AskedFor.student_rows(@lesson, coach_first_name) if @lesson.for_class?
+
+      [ [ "Price", Copy.money(@lesson.price_cents) ],
+        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?) ]
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence
@@ -228,10 +245,16 @@ module Student
       "#{other_payer ? "#{Copy.first_name(other_payer.name)}'s" : 'Your'} note for #{coach_first_name}"
     end
 
-    private
-
     # How a past lesson was paid (PaymentLine); nil for one still to come.
     def payment_line = @payment_line ||= (PaymentLine.new(@lesson, @user).call if past?)
+
+    # The other parent, who pays for this lesson, when the login doesn't; else nil.
+    def other_payer = Family.payer_for(@user, @lesson)
+
+    def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)
+    def repeats_line = "Every #{Copy.weekday_plural(@lesson.recurring_series.weekday).delete_suffix('s')}"
+
+    private
 
     # Who cancelled, and whether it was charged. Other reasons (weather, a holiday, a failed hold) get
     # their own wording with the pieces that build them.
@@ -308,17 +331,10 @@ module Student
       "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the lesson isn't booked."
     end
 
-    # The other parent, who pays for this lesson, when the login doesn't; else nil.
-    def other_payer = Family.payer_for(@user, @lesson)
-
     # "You", or the other parent's first name.
     def who_did(person)
       person.nil? || person.id == @user.id ? "You" : Copy.first_name(person.name)
     end
-
-    def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)
-
-    def repeats_line = "Every #{Copy.weekday_plural(@lesson.recurring_series.weekday).delete_suffix('s')}"
 
     def court_line
       case @lesson.court_booker

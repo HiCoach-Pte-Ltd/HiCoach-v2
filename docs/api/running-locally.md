@@ -28,7 +28,7 @@ bin/rails server
 
 The seed loads Daniel Reyes, a Singapore tennis coach, with his students, lessons, four waiting requests, a holiday (Thu 24 to Sun 27 Dec), a busy block, earnings and a withdrawal (full list in [README.md](README.md#development-login-sample-week)).
 
-- Sign in as `daniel@example.sg` with `SAMPLE_COACH_PASSWORD`. Only the coach can sign in.
+- Sign in as `daniel@example.sg` with `SAMPLE_COACH_PASSWORD`. To see the student side, sign in as `lisa.moh@example.sg` with the same password. Nobody else in the sample week can sign in.
 - As designed, the sample week is Mon 7 to Sun 13 Dec 2026 and its "now" is Sat 12 Dec 2026, 8:45 am (Singapore time). That is the time the example files in [`examples/`](examples/) and the backend tests use.
 - The seed does not use those dates as they are. It takes the Saturday of the current week (Monday to Sunday, in Singapore time) as the anchor and moves every date by whole weeks to it. Weekdays and clock times never change, so the lessons, requests and holiday sit in the same places in the current week, and the money figures are the same (wallet S$1,486.00, four requests waiting).
 - The app shows the real current time, not 8:45 am. Home's "today" is the actual day, so Saturday's two lessons (Marcus Tan 9:00, Chloe 11:00) show on Saturdays only; on other days it shows that day's lessons. To see the design exactly, run the seed and the app on a Saturday morning.
@@ -53,7 +53,7 @@ The server works with the real time, not the sample's 8:45 am on Saturday. A few
 - **Card hold:** a card lesson is held 6 days before it starts. Further away, the cancel sheet says "Nothing is taken from the card." instead of "The S$80 hold on the card is released."
 - **Series lessons created ahead:** an accepted series has lessons for the next 4 weeks counted from today. Accept Sarah Koh's Wednesday series on a Saturday and four Wednesdays appear; on a Monday only three do (the fourth is created by the daily job later in the week).
 
-### A lesson in progress, to try "Report weather"
+### A lesson in progress, to try "Weather stop"
 
 The sample week has no lesson happening right now. Make one that started 25 minutes ago (a copy of Marcus Tan's Saturday lesson):
 
@@ -68,7 +68,7 @@ lesson.save!
 puts lesson.id'
 ```
 
-It shows in today's lessons. Open it and tap "Report weather"; the times offered run from its start to now, in 5-minute steps. Afterwards "Make an exception for Marcus" gives back up to the time played. `bin/rails db:seed` removes it.
+It shows in today's lessons. Open it and tap "Weather stop"; the times offered run from its start to now, in 5-minute steps. Afterwards "Make an exception for Marcus" gives back up to the time played. `bin/rails db:seed` removes it.
 
 ### Trying the journeys with curl
 

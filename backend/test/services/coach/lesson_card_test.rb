@@ -12,6 +12,17 @@ class Coach::LessonCardTest < ActiveSupport::TestCase
     assert_not Coach::LessonCard.call(lessons(:james_wong_cancelled))[:late_cancellation]
   end
 
+  test "a lesson weather stopped stays confirmed and says weather stopped it" do
+    lesson = lessons(:marcus_today)
+    assert_not Coach::LessonCard.call(lesson)[:weather_stopped]
+
+    WeatherReport.create!(lesson: lesson, reported_by: users(:daniel), stopped_at: t("2026-12-12 09:20"), step_minutes: 15,
+                          played_minutes: 30, unplayed_minutes: 30, reported_at: t("2026-12-12 09:25"))
+    card = Coach::LessonCard.call(lesson.reload)
+    assert card[:weather_stopped]
+    assert_equal "confirmed", card[:status]
+  end
+
   test "a waiting reschedule request shows the proposed time, and that the student asked" do
     card = Coach::LessonCard.call(lessons(:alex_next_sunday))
     assert_equal({ new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00", requested_by: "student" },

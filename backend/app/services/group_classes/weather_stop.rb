@@ -82,7 +82,7 @@ module GroupClasses
     def stop_time(stop)
       label = Copy.time(stop[:stopped_at])
       { stopped_at: stop[:stopped_at].in_time_zone.iso8601, label: label, played_minutes: stop[:played_minutes],
-        unplayed_minutes: stop[:unplayed_minutes], button: "Report weather at #{label}", lines: lines(stop[:played_minutes]) }
+        unplayed_minutes: stop[:unplayed_minutes], button: "Weather stop at #{label}", lines: lines(stop[:played_minutes]) }
     end
 
     # "30 min counts as played. Each student pays S$25 instead of S$50.", "You earn S$69.30 instead of

@@ -9,6 +9,8 @@ module Requests
   # one that can't be taken any more (its own deadline has passed, or the time is taken, held by a
   # series or in a holiday), time_not_free, and the others can still be picked. The lesson moves to
   # the time picked before it is confirmed.
+  #
+  # A booking that asks for a group class becomes that class (GroupClasses::FromRequest).
   class AcceptBooking
     Result = Data.define(:lesson, :declined_names)
 
@@ -38,10 +40,17 @@ module Requests
         pick_time! if @lesson.several_times?
         TimeCheck.refuse_unless_free!(@coach, @lesson.starts_at, @lesson.ends_at, except_lesson: @lesson)
 
-        @lesson.update!(status: "confirmed")
-        CoachStudent.join!(@coach, payer: @lesson.payer, learner: @lesson.learner, on: @now.in_time_zone.to_date)
+        made = GroupClasses::FromRequest.one_off(@lesson, now: @now) if @lesson.for_class?
+        unless made
+          @lesson.update!(status: "confirmed")
+          # A class made from the request adds the student itself (GroupClasses::TakePlaces).
+          CoachStudent.join!(@coach, payer: @lesson.payer, learner: @lesson.learner, on: @now.in_time_zone.to_date)
+        end
         Notify.record(user: @lesson.payer, kind: "booking_accepted", lesson: @lesson,
-                      data: { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601 })
+                      data: { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
+                              group_class_id: made&.made&.id }.compact)
+        next Result.new(lesson: @lesson, declined_names: made.declined_names) if made
+
         declined = DeclineCompeting.call(@coach, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, except: @lesson, now: @now)
         Result.new(lesson: @lesson, declined_names: declined)
       end

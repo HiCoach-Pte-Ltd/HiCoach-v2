@@ -17,7 +17,7 @@ module Coach
 
     def call
       # One lesson more than a page, to know whether there is a next page.
-      found = scope.includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
+      found = scope.includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests)
                    .offset((@page - 1) * PER_PAGE).limit(PER_PAGE + 1).to_a
       { lessons: LessonCard.for_list(found.first(PER_PAGE), now: @now), next_page: (@page + 1 if found.size > PER_PAGE) }
     end

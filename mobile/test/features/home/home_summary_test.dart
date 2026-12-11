@@ -16,7 +16,9 @@ void main() {
     expect(s.lessons.map((l) => l.learnerName), ['Marcus Tan', 'Chloe']);
     expect(s.earnedCents, 159852);
     expect(s.bookedCents, 38060);
-    expect(s.walletCents, 147568);
+    expect(s.walletCents, 139956);
+    expect(s.pendingCents, 7612);
+    expect(s.canWithdraw, isTrue);
     expect(s.withdrawBy, DateTime.utc(2026, 12, 12, 15, 59));
     expect(s.paidOn, DateTime.utc(2026, 12, 13));
     expect(s.monthName, 'December');

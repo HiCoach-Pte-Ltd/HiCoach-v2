@@ -207,7 +207,8 @@ void main() {
       'Month to date',
       'S\$1,598.52',
       'S\$380.60 expected from booked lessons',
-      'S\$1,475.68',
+      'S\$1,399.56',
+      'S\$76.12 pending',
       'Withdraw by 11:59 pm tonight to be paid Sun 13 Dec',
       'December to date',
       'S\$1,598.52 of your best month, S\$4,683.36',
@@ -412,7 +413,7 @@ void main() {
     expect(find.textContaining('expected from booked'), findsNothing);
     expect(find.text('December to date'), findsNothing);
     expect(find.text('On your way'), findsNothing);
-    expect(find.text('S\$1,475.68'), findsOneWidget); // the wallet stays
+    expect(find.text('S\$1,399.56'), findsOneWidget); // the wallet stays
     expect(find.text('Invite a student'), findsOneWidget);
     expect(find.text('Money from lessons shows here.'), findsOneWidget);
   });
@@ -432,6 +433,8 @@ void main() {
         'month.best_month_cents': null,
         'month.booked_cents': 0,
         'money.wallet_cents': 0,
+        'money.pending_cents': 0,
+        'money.can_withdraw': false,
         'students': null,
       }),
     ).pump(t);
@@ -517,6 +520,16 @@ void main() {
     expect(find.byType(FilledButton), findsNothing);
     final size = t.getSize(find.widgetWithText(TextButton, 'Withdraw'));
     expect(size.height, greaterThanOrEqualTo(44));
+  });
+
+  testPhone('with nothing to withdraw, Home has no Withdraw prompt '
+      'but still shows what is pending', (t) async {
+    await appWith(home({'money.wallet_cents': 0, 'money.can_withdraw': false}))
+        .pump(t);
+    expect(find.widgetWithText(TextButton, 'Withdraw'), findsNothing);
+    expect(find.textContaining('Withdraw by'), findsNothing);
+    expect(find.text('S\$0'), findsOneWidget);
+    expect(find.text('S\$76.12 pending'), findsOneWidget);
   });
 
   testPhone('the Invite pill has a 44px tap target', (t) async {

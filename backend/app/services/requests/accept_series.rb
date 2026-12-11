@@ -23,6 +23,9 @@ module Requests
   # has its time with no room before it: the class has started by the series' first week, or fewer
   # than two weeks come before it (held_by_class).
   #
+  # A request that asks for a weekly group class becomes that class (GroupClasses::FromRequest), by the
+  # rules for a weekly class the coach makes: its first week must be free.
+  #
   # from_link: the student confirms a series lesson link (LessonLinks::Confirm), which runs the same
   # steps: the series must be waiting for the student, there is no answer deadline (the link closes
   # at its first lesson's end), its lessons waiting for the student are confirmed, and the payer
@@ -42,6 +45,8 @@ module Requests
       CoachLock.with(@coach) do
         @series.reload
         refuse_unless_waiting!
+        next start_class if @series.for_class?
+
         stop_before_weekly_class!
         held = held_weeks!
 
@@ -71,6 +76,14 @@ module Requests
         Answering.refuse("not_waiting") unless Coach::Requests.waiting_series(@coach).exists?(id: @series.id)
         Answering.refuse_if_late!(@series.answer_by, @now)
       end
+    end
+
+    def start_class
+      made = GroupClasses::FromRequest.weekly(@series, now: @now)
+      skipped = made.skipped_on.map(&:iso8601)
+      Notify.record(user: @series.payer, kind: "series_accepted", series: @series,
+                    data: { starts_at: made.made.starts_at.in_time_zone.iso8601, skipped_dates: skipped, group_class_id: made.made.id })
+      Result.new(series: @series, lessons: [], skipped_dates: skipped, declined_names: made.declined_names, ending: nil)
     end
 
     def occurrences

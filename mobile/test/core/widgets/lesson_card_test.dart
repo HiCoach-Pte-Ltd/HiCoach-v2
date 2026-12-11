@@ -364,4 +364,21 @@ void main() {
       expect(blockOf(t), HiCoachColors.brand.paper2, reason: status);
     }
   });
+
+  testWidgets(
+    'a lesson weather stopped says so, even where Confirmed is quiet',
+    (t) async {
+      await t.pumpWidget(
+        wrap(
+          HcLessonCard(
+            lesson: lesson({'weather_stopped': true}),
+            quietWhenConfirmed: true,
+          ),
+        ),
+      );
+      expect(find.text('Stopped by weather'), findsOneWidget);
+      expect(find.text('Confirmed'), findsNothing);
+      expect(blockOf(t), HiCoachColors.brand.paper2);
+    },
+  );
 }

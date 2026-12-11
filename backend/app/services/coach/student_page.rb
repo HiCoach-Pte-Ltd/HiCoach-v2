@@ -37,7 +37,7 @@ module Coach
       lessons.where(status: Lesson::OPEN_STATUSES).where("starts_at >= ?", @now)
              .or(lessons.where(status: "confirmed").where("ends_at > ?", @now))
              .order(:starts_at, :id)
-             .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests).to_a
+             .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests).to_a
     end
   end
 end
