@@ -118,28 +118,21 @@ List<CoachRequest> _ringing(List<CoachRequest>? requests) => [
     if (r.alarms) r,
 ];
 
-/// The alarm in an overlay of its own: the app's own is below this widget,
-/// inside the navigator.
-class _AlarmOverlay extends StatefulWidget {
+/// The alarm in a navigator of its own: the app's own is below this widget.
+/// Its own navigator (and so its own overlay) lets the alarm's cards open a
+/// sheet, such as the question before accepting one of several requests for
+/// the same time.
+class _AlarmOverlay extends StatelessWidget {
   const _AlarmOverlay();
 
   @override
-  State<_AlarmOverlay> createState() => _AlarmOverlayState();
-}
-
-class _AlarmOverlayState extends State<_AlarmOverlay> {
-  final _entry = OverlayEntry(builder: (_) => const _AlarmPanel());
-
-  @override
-  void dispose() {
-    _entry
-      ..remove()
-      ..dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Overlay(initialEntries: [_entry]);
+  Widget build(BuildContext context) => Navigator(
+    onGenerateRoute: (_) => PageRouteBuilder<void>(
+      opaque: false,
+      transitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) => const _AlarmPanel(),
+    ),
+  );
 }
 
 class _AlarmPanel extends ConsumerStatefulWidget {

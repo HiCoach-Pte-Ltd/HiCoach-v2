@@ -3,7 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/settings/settings_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show CheckboxListTile, Size, TextField, ValueKey;
+    show
+        CheckboxListTile,
+        Scrollable,
+        Size,
+        SwitchListTile,
+        TextField,
+        ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -73,6 +79,18 @@ void testPhone(String name, Future<void> Function(WidgetTester t) body) {
   });
 }
 
+/// Scrolls Settings down to Sign out, at the end of the page.
+Future<void> toSignOut(WidgetTester t) async {
+  final signOut = find.byKey(const ValueKey('settings-sign-out'));
+  await t.scrollUntilVisible(
+    signOut,
+    300,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await t.ensureVisible(signOut);
+  await t.pumpAndSettle();
+}
+
 Map<String, dynamic>? patchSent(TestApp app) =>
     app.requestsTo('PATCH', '/api/v1/coach/settings').lastOrNull?.data
         as Map<String, dynamic>?;
@@ -134,6 +152,7 @@ void main() {
         if (tile.value ?? false) (tile.key! as ValueKey<String>).value,
     ];
     expect(ticked, ['tag-balls_provided', 'tag-kid_friendly']);
+    await toSignOut(t);
     expect(find.text('Sign out'), findsOneWidget);
   });
 
@@ -288,6 +307,59 @@ void main() {
     await t.pumpAndSettle();
     expect(patchSent(app), {
       'tags': ['balls_provided', 'trial_class'],
+    });
+  });
+
+  group('asking before accepting one of several same-time requests', () {
+    const off =
+        'When students ask for the same time, Accept answers at once and '
+        'declines the others.';
+    SwitchListTile row(WidgetTester t) => t.widget<SwitchListTile>(
+      find.byKey(const ValueKey('setting-confirm-same-time')),
+    );
+
+    testPhone('is on, with what Accept does, and turns off', (t) async {
+      final app = settingsApp(
+        replies: {
+          ('PATCH', '/api/v1/coach/settings'): (_) => jsonReply(
+            200,
+            settingsWith(
+              settings: {'confirm_same_time_accept': false},
+              lines: {'confirm_same_time_accept': off},
+            ),
+          ),
+        },
+      );
+      await openSettings(t, app);
+      expect(row(t).value, isTrue);
+      expect(
+        find.text(
+          "When students ask for the same time, you're asked before "
+          'accepting one, because the others are declined.',
+        ),
+        findsOneWidget,
+      );
+      await t.tap(find.byKey(const ValueKey('setting-confirm-same-time')));
+      await t.pumpAndSettle();
+      expect(patchSent(app), {'confirm_same_time_accept': false});
+      expect(row(t).value, isFalse);
+      expect(find.text(off), findsOneWidget);
+    });
+
+    testPhone('is not shown by a backend from before it', (t) async {
+      final body = settingsWith();
+      (body['settings'] as Map).remove('confirm_same_time_accept');
+      (body['lines'] as Map).remove('confirm_same_time_accept');
+      await openSettings(
+        t,
+        settingsApp(
+          replies: {
+            ('GET', '/api/v1/coach/settings'): (_) => jsonReply(200, body),
+          },
+        ),
+      );
+      expect(find.text('Same-time requests'), findsNothing);
+      expect(find.text('24 hours before'), findsOneWidget);
     });
   });
 
@@ -515,6 +587,7 @@ void main() {
   testPhone('Sign out signs out', (t) async {
     final app = settingsApp();
     await openSettings(t, app);
+    await toSignOut(t);
     await t.tap(find.byKey(const ValueKey('settings-sign-out')));
     await t.pumpAndSettle();
     expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));

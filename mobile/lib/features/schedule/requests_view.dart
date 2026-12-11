@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -19,6 +21,8 @@ import '../lesson/disagreement.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart';
 import '../links/late_cancel.dart';
+import '../settings/settings_controller.dart';
+import 'same_time_stack.dart';
 import 'schedule_controller.dart';
 import 'schedule_models.dart';
 
@@ -86,6 +90,17 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
 
   Future<void> _answer(CoachRequest request, {required bool accept}) async {
     if (_sending) return;
+    // Accepting one of several requests for a time declines the others, so
+    // the coach is asked first unless they said not to (spec, Joshua, 11 Dec
+    // 2026).
+    if (accept &&
+        request.sameTime?.confirm == true &&
+        request.alsoRequestedBy.isNotEmpty) {
+      final answer = await showSameTimeConfirm(context, request);
+      if (answer == null || !mounted) return;
+      if (answer.dontAskAgain) await _stopAsking();
+      if (!mounted) return;
+    }
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
     final result = await ref
@@ -102,40 +117,87 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
       ..showSnackBar(SnackBar(content: Text(result.message)));
   }
 
+  /// "Don't ask me again": saved before the answer is sent, so the requests
+  /// it reloads already accept at once. If it can't be saved the coach is
+  /// simply asked again next time, so the answer still goes ahead.
+  Future<void> _stopAsking() async {
+    try {
+      await ref
+          .read(apiClientProvider)
+          .patch(
+            '/api/v1/coach/settings',
+            body: {'confirm_same_time_accept': false},
+          );
+      ref.invalidate(settingsProvider);
+    } on ApiError {
+      // Asked again next time; nothing else depends on it.
+    }
+  }
+
+  Widget _card(CoachRequest request, {bool inStack = false}) {
+    if (request.classCancel case final gone?) {
+      return _ClassCancelCard(
+        key: ValueKey(request.id),
+        gone: gone,
+        photoUrl: request.learnerPhotoUrl,
+        sending: _sending,
+        opens: widget.openLessons,
+        onAnswer: (counts) => _answer(request, accept: counts),
+      );
+    }
+    return _RequestCard(
+      key: ValueKey(request.id),
+      request: request,
+      inStack: inStack,
+      sending: _sending,
+      opens: widget.openLessons,
+      picked: _picked[request.id],
+      onPick: (t) => setState(() => _picked[request.id] = t),
+      onAnswer: (accept) => _answer(request, accept: accept),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final limit = widget.limit;
-    final requests = limit == null
-        ? widget.requests
-        : widget.requests.take(limit).toList();
+    final all = sameTimeStacks(widget.requests);
+    final items = limit == null ? all : all.take(limit).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < requests.length; i++) ...[
+        for (var i = 0; i < items.length; i++) ...[
           if (i > 0) const SizedBox(height: HiCoachShape.space12),
-          if (requests[i].classCancel case final gone?)
-            _ClassCancelCard(
-              key: ValueKey(requests[i].id),
-              gone: gone,
-              photoUrl: requests[i].learnerPhotoUrl,
-              sending: _sending,
-              opens: widget.openLessons,
-              onAnswer: (counts) => _answer(requests[i], accept: counts),
-            )
+          if (items[i].length == 1)
+            _card(items[i].single)
           else
-            _RequestCard(
-              key: ValueKey(requests[i].id),
-              request: requests[i],
-              sending: _sending,
-              opens: widget.openLessons,
-              picked: _picked[requests[i].id],
-              onPick: (t) => setState(() => _picked[requests[i].id] = t),
-              onAnswer: (accept) => _answer(requests[i], accept: accept),
+            SameTimeStack(
+              key: ValueKey('stack-${items[i].first.sameTime!.id}'),
+              requests: items[i],
+              cardFor: (r) => _card(r, inStack: true),
             ),
         ],
       ],
     );
   }
+}
+
+/// The requests as they are shown, in order: one per request, except that
+/// requests competing for one time are one stack, where the oldest of them
+/// is. A stack counts as one towards a limit.
+List<List<CoachRequest>> sameTimeStacks(List<CoachRequest> requests) {
+  final items = <List<CoachRequest>>[];
+  final stacks = <String, List<CoachRequest>>{};
+  for (final request in requests) {
+    final id = request.sameTime?.id;
+    if (id == null) {
+      items.add([request]);
+    } else if (stacks[id] case final stack?) {
+      stack.add(request);
+    } else {
+      items.add(stacks[id] = [request]);
+    }
+  }
+  return items;
 }
 
 String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
@@ -149,10 +211,17 @@ class _RequestCard extends StatelessWidget {
     required this.picked,
     required this.onPick,
     required this.onAnswer,
+    this.inStack = false,
   });
 
   final CoachRequest request;
   final bool sending;
+
+  /// In a stack of requests for the same time (SameTimeStack): the card is
+  /// raised, says how long the student has had lessons with the coach and how
+  /// the request compares, and leaves out "also asked for this time", which
+  /// the stack says.
+  final bool inStack;
 
   /// Whether a tap opens the lesson.
   final bool opens;
@@ -197,6 +266,7 @@ class _RequestCard extends StatelessWidget {
     final reschedule = report == null && disagreement == null
         ? lesson.reschedule
         : null;
+    final sameTime = inStack ? request.sameTime : null;
     // A series request has no lesson yet (its card carries the series id), so
     // only a booking or a reschedule request opens a lesson.
     return HcPressable(
@@ -220,6 +290,7 @@ class _RequestCard extends StatelessWidget {
             color: pressed ? c.emerald50 : c.paper,
             border: Border.all(color: pressed ? c.emerald600 : c.line),
             borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+            boxShadow: inStack ? const [HiCoachShape.shadowCard] : null,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,12 +317,19 @@ class _RequestCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (sameTime != null)
+                          Text(
+                            sameTime.historyLine,
+                            style: HiCoachText.caption.copyWith(color: c.grey),
+                          ),
                         HcStatusChip.forLesson(lesson),
                       ],
                     ),
                   ),
                 ],
               ),
+              if (sameTime?.compareLine case final line?)
+                _CompareLine(text: line),
               if (series != null)
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -351,7 +429,7 @@ class _RequestCard extends StatelessWidget {
                   label: "${_firstName(lesson.learnerName)}'s note",
                   text: note,
                 ),
-              if (request.alsoRequestedBy.isNotEmpty)
+              if (request.alsoRequestedBy.isNotEmpty && !inStack)
                 Text(
                   _sameTime,
                   style: HiCoachText.caption.copyWith(color: c.grey),
@@ -643,6 +721,47 @@ class _TimeOption extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: free && enabled ? onPick : () {},
         child: row,
+      ),
+    );
+  }
+}
+
+/// How a request in a stack compares with the others ("S$7.72 more than
+/// Priya"), in words the API wrote. Grey, not green or red: it states a fact
+/// and doesn't pick a student for the coach.
+class _CompareLine extends StatelessWidget {
+  const _CompareLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space12,
+        vertical: HiCoachShape.space8,
+      ),
+      decoration: BoxDecoration(
+        color: c.paper2,
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [
+          ExcludeSemantics(
+            child: Icon(
+              Symbols.compare_arrows_rounded,
+              size: 18,
+              color: c.grey,
+            ),
+          ),
+          Expanded(
+            child: Text(text, style: HiCoachText.label.copyWith(color: c.ink)),
+          ),
+        ],
       ),
     );
   }

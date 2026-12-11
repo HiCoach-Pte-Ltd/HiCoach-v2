@@ -4,6 +4,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:hi_coach/features/schedule/requests_view.dart';
+import 'package:hi_coach/features/schedule/same_time_stack.dart';
+import 'package:hi_coach/features/schedule/schedule_models.dart';
+
 import '../../support/fake_api.dart';
 import 'schedule_support.dart';
 
@@ -53,12 +57,32 @@ Finder buttonOn(String name, String label) => find.descendant(
   matching: find.widgetWithText(OutlinedButton, label),
 );
 
+/// "Accept James" on the question asked before accepting one of several
+/// requests for the same time.
+Future<void> confirmAccept(WidgetTester t) async {
+  await t.pumpAndSettle();
+  await t.tap(find.byKey(const ValueKey('same-time-accept')));
+  await t.pumpAndSettle();
+}
+
+/// The example requests with James's and Priya's same-time question off, as
+/// after "Don't ask me again".
+Map<String, dynamic> notAsking() {
+  final body = example('coach_requests');
+  for (final r in (body['requests'] as List).cast<Map>()) {
+    if (r['same_time'] case final Map<String, dynamic> st) {
+      st['confirm'] = false;
+    }
+  }
+  return body;
+}
+
 void main() {
   testPhone('a request shows what the lesson earns', (t) async {
     await openRequests(t, scheduleApp());
-    // James's, Priya's and Alex's requests; Sarah's weekly request has no
-    // line.
-    expect(find.text('You earn S\$76.12'), findsNWidgets(3));
+    // James's and Alex's requests; Sarah's weekly request has no line, and
+    // Priya's is behind James's in their stack.
+    expect(find.text('You earn S\$76.12'), findsNWidgets(2));
   });
 
   testPhone('Accept is live and posts to the booking', (t) async {
@@ -80,7 +104,7 @@ void main() {
     final reads = app.requestsTo('GET', '/api/v1/coach/requests').length;
     expect(semantic('Schedule, 4 requests waiting'), findsOneWidget);
     await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
-    await t.pumpAndSettle();
+    await confirmAccept(t);
     final posts = app.adapter.requests.where((r) => r.method == 'POST');
     expect(posts.single.path, '/api/v1/coach/bookings/$james/accept');
     expect(
@@ -105,7 +129,7 @@ void main() {
     final app = scheduleApp(answerReply: (_) => answered({james}));
     await openRequests(t, app);
     await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
-    await t.pumpAndSettle();
+    await confirmAccept(t);
     expect(find.text('Lesson confirmed.'), findsOneWidget);
   });
 
@@ -126,7 +150,7 @@ void main() {
         );
         await openRequests(t, app);
         await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
-        await t.pumpAndSettle();
+        await confirmAccept(t);
         expect(find.text('Lesson confirmed. $sentence'), findsOneWidget);
       });
     }
@@ -422,7 +446,7 @@ void main() {
       await t.tap(find.text('Mon 28 Dec, 9:00 am'));
       await t.pumpAndSettle();
       await t.tap(buttonOn('James Wu', 'Accept'));
-      await t.pumpAndSettle();
+      await confirmAccept(t);
       final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
       expect(post.path, '/api/v1/coach/bookings/$james/accept');
       expect(post.data, {'starts_at': '2026-12-28T09:00:00+08:00'});
@@ -438,7 +462,7 @@ void main() {
     await openRequests(t, app);
     final reads = app.requestsTo('GET', '/api/v1/coach/requests').length;
     await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
-    await t.pumpAndSettle();
+    await confirmAccept(t);
     expect(find.text('test message for held_by_series'), findsOneWidget);
     expect(
       app.requestsTo('GET', '/api/v1/coach/requests'),
@@ -468,12 +492,17 @@ void main() {
 
   testPhone('buttons are disabled while sending', (t) async {
     final reply = Completer<ResponseBody>();
-    final app = scheduleApp(answerReply: (_) => reply.future);
+    // Not asked first, so Accept sends at once.
+    final app = scheduleApp(
+      requests: notAsking(),
+      answerReply: (_) => reply.future,
+    );
     await openRequests(t, app);
     await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
     await t.pump(const Duration(milliseconds: 10));
     final buttons = find.byType(OutlinedButton);
-    expect(buttons, findsNWidgets(8));
+    // James's, Sarah's and Alex's cards; Priya's is behind James's.
+    expect(buttons, findsNWidgets(6));
     for (final b in t.widgetList<OutlinedButton>(buttons)) {
       expect(b.onPressed, isNull);
     }
@@ -507,14 +536,166 @@ void main() {
     final handle = t.ensureSemantics();
     await openRequests(t, scheduleApp());
     expect(find.bySemanticsLabel(RegExp('Coming soon')), findsNothing);
-    expect(semantic('Accept'), findsNWidgets(3));
+    // Priya's card is behind James's: only the front card is read out.
+    expect(semantic('Accept'), findsNWidgets(2));
     expect(semantic('Accept every Wed'), findsOneWidget);
-    expect(semantic('Decline'), findsNWidgets(4));
+    expect(semantic('Decline'), findsNWidgets(3));
+    expect(semantic('Show Priya Lim'), findsOneWidget);
     // A card that opens a lesson is a button; a series request opens nothing.
     final card = find.bySemanticsLabel(
       RegExp('^Booking request from James Wu'),
     );
     expect(t.getSemantics(card), isSemantics(isButton: true));
     handle.dispose();
+  });
+
+  group('students asking for the same time', () {
+    Finder inStack(String text) => find.descendant(
+      of: find.byType(SameTimeStack),
+      matching: find.text(text),
+    );
+
+    testPhone('are one stack: James in front, Priya behind', (t) async {
+      await openRequests(t, scheduleApp());
+      expect(find.byType(SameTimeStack), findsOneWidget);
+      expect(find.text('2 students asked for this time'), findsOneWidget);
+      expect(find.text('1 of 2'), findsOneWidget);
+      expect(inStack('James'), findsOneWidget);
+      expect(inStack('Priya'), findsOneWidget);
+      expect(inStack('James Wu'), findsOneWidget);
+      expect(inStack('Priya Lim'), findsNothing);
+      expect(inStack('New student'), findsOneWidget);
+      expect(inStack('Earns the same as Priya'), findsOneWidget);
+      // The stack says it; the old caption under the card does not repeat it.
+      expect(find.textContaining('also asked for this time'), findsNothing);
+    });
+
+    testPhone("a name brings that student's card to the front", (t) async {
+      await openRequests(t, scheduleApp());
+      await t.tap(inStack('Priya'));
+      await t.pumpAndSettle();
+      expect(inStack('Priya Lim'), findsOneWidget);
+      expect(inStack('James Wu'), findsNothing);
+      expect(inStack('4 lessons with you since Dec 2026'), findsOneWidget);
+      expect(inStack('Earns the same as James'), findsOneWidget);
+      expect(find.text('2 of 2'), findsOneWidget);
+    });
+
+    testPhone(
+      'a swipe left shows the next card, a swipe right the one before',
+      (t) async {
+        await openRequests(t, scheduleApp());
+        await t.drag(inStack('James Wu'), const Offset(-200, 0));
+        await t.pumpAndSettle();
+        expect(inStack('Priya Lim'), findsOneWidget);
+        await t.drag(inStack('Priya Lim'), const Offset(200, 0));
+        await t.pumpAndSettle();
+        expect(inStack('James Wu'), findsOneWidget);
+      },
+    );
+
+    testPhone('a short drag springs back', (t) async {
+      await openRequests(t, scheduleApp());
+      await t.timedDrag(
+        inStack('James Wu'),
+        const Offset(-30, 0),
+        const Duration(seconds: 1),
+      );
+      await t.pumpAndSettle();
+      expect(inStack('James Wu'), findsOneWidget);
+    });
+
+    testPhone('Accept asks first and says what HiCoach does', (t) async {
+      final app = scheduleApp(answerReply: (_) => answered({james, priya}));
+      await openRequests(t, app);
+      await t.tap(buttonOn('James Wu', 'Accept'));
+      await t.pumpAndSettle();
+      expect(find.text('Accept James Wu?'), findsOneWidget);
+      expect(
+        find.text(
+          "Priya Lim also asked for this time. You don't need to do anything "
+          "else: HiCoach declines Priya's request, tells Priya the time is "
+          'taken and suggests your other open times.',
+        ),
+        findsOneWidget,
+      );
+      expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+    });
+
+    testPhone('Cancel sends nothing', (t) async {
+      final app = scheduleApp(answerReply: (_) => answered({james}));
+      await openRequests(t, app);
+      await t.tap(buttonOn('James Wu', 'Accept'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+      await t.pumpAndSettle();
+      expect(find.text('Accept James Wu?'), findsNothing);
+      expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+      expect(app.adapter.requests.where((r) => r.method == 'PATCH'), isEmpty);
+    });
+
+    testPhone("Don't ask me again turns the question off, then accepts", (
+      t,
+    ) async {
+      final app = scheduleApp(answerReply: (_) => answered({james}));
+      await openRequests(t, app);
+      await t.tap(buttonOn('James Wu', 'Accept'));
+      await t.pumpAndSettle();
+      await t.tap(find.text("Don't ask me again"));
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          'Next time, Accept answers at once. You can turn this back on in '
+          'Settings.',
+        ),
+        findsOneWidget,
+      );
+      await t.tap(find.byKey(const ValueKey('same-time-accept')));
+      await t.pumpAndSettle();
+      final patch = app.adapter.requests.singleWhere(
+        (r) => r.method == 'PATCH',
+      );
+      expect(patch.path, '/api/v1/coach/settings');
+      expect(patch.data, {'confirm_same_time_accept': false});
+      final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
+      expect(post.path, '/api/v1/coach/bookings/$james/accept');
+    });
+
+    testPhone('with the question off, Accept sends at once', (t) async {
+      final app = scheduleApp(
+        requests: notAsking(),
+        answerReply: (_) => answered({james}),
+      );
+      await openRequests(t, app);
+      await t.tap(buttonOn('James Wu', 'Accept'));
+      await t.pumpAndSettle();
+      expect(find.text('Accept James Wu?'), findsNothing);
+      final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
+      expect(post.path, '/api/v1/coach/bookings/$james/accept');
+    });
+
+    testPhone('Decline asks nothing', (t) async {
+      final app = scheduleApp(answerReply: (_) => answered({james}));
+      await openRequests(t, app);
+      await t.tap(buttonOn('James Wu', 'Decline'));
+      await t.pumpAndSettle();
+      expect(find.text('Accept James Wu?'), findsNothing);
+      expect(
+        app.adapter.requests.where((r) => r.method == 'POST'),
+        hasLength(1),
+      );
+    });
+
+    test('a stack counts as one and sits where its oldest request is', () {
+      final requests = [
+        for (final r in example('coach_requests')['requests'] as List)
+          CoachRequest.fromJson(r as Map<String, dynamic>),
+      ];
+      final items = sameTimeStacks(requests);
+      expect(
+        [for (final i in items) i.map((r) => r.learnerName).join(' + ')],
+        ['James Wu + Priya Lim', 'Sarah Koh', 'Alex Tan'],
+      );
+    });
   });
 }

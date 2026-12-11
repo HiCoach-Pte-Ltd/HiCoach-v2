@@ -150,6 +150,10 @@ void main() {
     await app.pump(t);
     await t.tap(inAlarm(find.widgetWithText(OutlinedButton, 'Accept')).first);
     await t.pumpAndSettle();
+    // James's time was asked for by Priya too, so the alarm asks first.
+    expect(find.text('Accept James Wu?'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('same-time-accept')));
+    await t.pumpAndSettle();
     expect(alarm, findsNothing);
     expect(find.textContaining('Lesson confirmed.'), findsWidgets);
     expect(

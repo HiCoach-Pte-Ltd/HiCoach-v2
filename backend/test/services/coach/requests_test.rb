@@ -20,6 +20,46 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [ "James Wu" ], entry("Priya Lim")[:also_requested_by]
   end
 
+  test "requests for the same time form one stack, named by the oldest of them" do
+    james, priya = entry("James Wu")[:same_time], entry("Priya Lim")[:same_time]
+    assert_equal lessons(:james_wu_request).id, james[:id]
+    assert_equal james[:id], priya[:id]
+    assert_nil entry("Sarah Koh")[:same_time]
+    assert_nil entry("Alex Tan")[:same_time]
+  end
+
+  test "a request that competes with one of the stack through another joins the same stack" do
+    lessons(:priya_request).update!(starts_at: t("2026-12-15 18:30"), ends_at: t("2026-12-15 19:30"))
+    create_request(learner: :marcus, starts_at: t("2026-12-15 19:15"), ends_at: t("2026-12-15 20:15"), created_at: t("2026-12-11 10:00"))
+    assert_equal [ "Priya Lim" ], entry("Marcus Tan")[:also_requested_by], "Marcus overlaps Priya only"
+    assert_equal [ entry("James Wu")[:same_time][:id] ] * 3,
+                 [ "James Wu", "Priya Lim", "Marcus Tan" ].map { entry(_1)[:same_time][:id] }
+  end
+
+  test "each card in a stack says how long the student has had lessons with the coach" do
+    assert_equal "New student", entry("James Wu")[:same_time][:history_line]
+    assert_equal "4 lessons with you since Dec 2026", entry("Priya Lim")[:same_time][:history_line]
+  end
+
+  test "each card compares what the coach earns with the highest-earning other request" do
+    lessons(:priya_request).update!(rate_cents: 7000)
+    assert_equal "S$9.64 more than Priya", entry("James Wu")[:same_time][:compare_line]
+    assert_equal "S$9.64 less than James", entry("Priya Lim")[:same_time][:compare_line]
+    create_request(learner: :marcus, starts_at: t("2026-12-15 18:00"), ends_at: t("2026-12-15 19:00"), rate_cents: 9000)
+    assert_equal "S$9.64 less than Marcus", entry("James Wu")[:same_time][:compare_line], "against the one earning most"
+    assert_equal "S$9.64 more than James", entry("Marcus Tan")[:same_time][:compare_line]
+  end
+
+  test "two requests earning the same say so" do
+    assert_equal "Earns the same as Priya", entry("James Wu")[:same_time][:compare_line]
+  end
+
+  test "accepting from a stack asks first until the coach says not to" do
+    assert entry("James Wu")[:same_time][:confirm]
+    coach.update!(confirm_same_time_accept: false)
+    assert_not entry("James Wu")[:same_time][:confirm]
+  end
+
   test "requests that merely touch do not overlap" do
     lessons(:priya_request).update!(starts_at: t("2026-12-15 19:00"), ends_at: t("2026-12-15 20:00"))
     assert_equal [], entry("James Wu")[:also_requested_by]
@@ -258,8 +298,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # 19: one more since a booking can offer several times (BookingTime, read once for all).
     # 21 with students' weather reports and no-show reports: one more query each for the whole list.
     # 22 with lost card holds: one more. 23 with students' disagreements: one more.
-    # 24 with classes cancelled late: one more.
-    assert_operator count, :<=, 24
+    # 24 with classes cancelled late: one more. 25 with the lessons taught to students in a same-time
+    # stack: one more for the whole list.
+    assert_operator count, :<=, 25
   end
 
   test "another series request adds no query" do

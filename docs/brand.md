@@ -92,6 +92,11 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   least a control's edge needs. On the student pages their border is Grey (5.31:1 on Paper), and
   example text inside a box is Grey too, not Grey 2 (3.04:1). Cards keep the Line border. The
   coach app's boxes are checked when the app is audited.
+- **Same-time requests fly off like flash cards** (Joshua, 11 Dec 2026). He asked for "a card
+  swiping style where one is placed behind the other" with "a flash card style animation". It is
+  the one larger motion in the coach app, above MOTION 1: the front card slides and turns off
+  the side and fades in about 0.3 seconds while the next one grows into place. With reduced
+  motion on, the card just changes. See "Booking a lesson" in `docs/requirements.md`.
 
 The skill's three dials, which say how bold a screen should be (Recommended, read from "The app's
 look" below; Joshua has not been asked): ENERGY 2 (balanced: one Ink band and large numbers, not

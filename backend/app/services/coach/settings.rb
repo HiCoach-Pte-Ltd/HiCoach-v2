@@ -10,7 +10,7 @@ module Coach
   # lesson's place, so the distance to a lesson can be measured from it.
   class Settings
     FIELDS = %w[cancellation_window_hours cancellation_night_before minimum_notice_hours travel_minutes weather_step_minutes
-                reschedule_times_limit trips_start_from surcharge_tiers surcharge_when_no_trip tags].freeze
+                reschedule_times_limit trips_start_from surcharge_tiers surcharge_when_no_trip tags confirm_same_time_accept].freeze
 
     # The message for a setting the model refuses, by the attribute it names.
     REFUSALS = {
@@ -24,7 +24,8 @@ module Coach
       surcharge_tiers: "Use up to #{CoachProfile::MAX_SURCHARGE_TIERS} distances in whole km, each a different distance, " \
                        "with a whole-dollar amount from S$1 to S$500.",
       surcharge_when_no_trip: "Choose whether the distance charge applies when no trip happens.",
-      tags: "Pick from the six tags."
+      tags: "Pick from the six tags.",
+      confirm_same_time_accept: "Choose whether to be asked before accepting one of several requests for the same time."
     }.freeze
 
     def initialize(coach_profile)
@@ -61,7 +62,8 @@ module Coach
         trips_start_address: c.trips_start_place&.address,
         surcharge_tiers: c.surcharge_tiers.map { { km: _1["km"], dollars: _1["cents"] / 100 } },
         surcharge_when_no_trip: c.surcharge_when_no_trip,
-        tags: CoachProfile::TAGS.keys & c.tags }
+        tags: CoachProfile::TAGS.keys & c.tags,
+        confirm_same_time_accept: c.confirm_same_time_accept }
     end
 
     def choices
@@ -90,7 +92,12 @@ module Coach
                 end,
         weather_step: weather_step_line,
         reschedule_times: reschedule_line,
-        surcharges: surcharges_line }
+        surcharges: surcharges_line,
+        confirm_same_time_accept: if c.confirm_same_time_accept
+                                    "When students ask for the same time, you're asked before accepting one, because the others are declined."
+                                  else
+                                    "When students ask for the same time, Accept answers at once and declines the others."
+                                  end }
     end
 
     def window_phrase
@@ -163,6 +170,9 @@ module Coach
         when "surcharge_when_no_trip"
           refuse(REFUSALS[:surcharge_when_no_trip]) unless [ true, false ].include?(value)
           attributes[:surcharge_when_no_trip] = value
+        when "confirm_same_time_accept"
+          refuse(REFUSALS[:confirm_same_time_accept]) unless [ true, false ].include?(value)
+          attributes[:confirm_same_time_accept] = value
         when "tags"
           refuse(REFUSALS[:tags]) unless value.is_a?(Array) && value.all?(String)
           attributes[:tags] = value

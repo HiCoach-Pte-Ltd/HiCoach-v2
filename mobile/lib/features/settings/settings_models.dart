@@ -18,7 +18,12 @@ class CoachSettings {
     required this.surchargeWhenNoTrip,
     required this.lines,
     required this.responseTime,
+    this.confirmSameTimeAccept,
   });
+
+  /// Whether Accept asks first when other students asked for the same time.
+  /// Null from a backend from before it existed: the row is then not shown.
+  final bool? confirmSameTimeAccept;
 
   /// "Usually replies within 1 hour": how fast the coach answers chat
   /// messages, as students see it. Null until the coach has replied 5 times.
@@ -132,6 +137,9 @@ class CoachSettings {
         final String line => line,
         _ => null,
       },
+      confirmSameTimeAccept: s.containsKey('confirm_same_time_accept')
+          ? jsonBool(s, 'confirm_same_time_accept')
+          : null,
     );
   }
 }
@@ -196,7 +204,12 @@ class SettingsLines {
     required this.weatherStep,
     required this.rescheduleTimes,
     required this.surcharges,
+    this.confirmSameTimeAccept,
   });
+
+  /// What Accept does when students ask for the same time; null when not
+  /// sent.
+  final String? confirmSameTimeAccept;
 
   final String cancellation;
   final String minimumNotice;
@@ -212,5 +225,9 @@ class SettingsLines {
     weatherStep: jsonString(json, 'weather_step'),
     rescheduleTimes: jsonString(json, 'reschedule_times'),
     surcharges: jsonString(json, 'surcharges'),
+    // Read only when sent, so an answer from before it existed loads.
+    confirmSameTimeAccept: json.containsKey('confirm_same_time_accept')
+        ? jsonOptString(json, 'confirm_same_time_accept')
+        : null,
   );
 }

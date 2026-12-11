@@ -29,7 +29,13 @@
       "make_up_line": null,
       "also_requested_by": [
         "Priya Lim"
-      ]
+      ],
+      "same_time": {
+        "id": "4e57bce6-9a07-5033-b826-857ac6b2bae0",
+        "history_line": "New student",
+        "compare_line": "Earns the same as Priya",
+        "confirm": true
+      }
     },
     {
       "kind": "series",
@@ -64,7 +70,8 @@
       "change": null,
       "times": null,
       "make_up_line": null,
-      "also_requested_by": []
+      "also_requested_by": [],
+      "same_time": null
     },
     {
       "kind": "booking",
@@ -95,7 +102,13 @@
       "make_up_line": null,
       "also_requested_by": [
         "James Wu"
-      ]
+      ],
+      "same_time": {
+        "id": "4e57bce6-9a07-5033-b826-857ac6b2bae0",
+        "history_line": "4 lessons with you since Dec 2026",
+        "compare_line": "Earns the same as James",
+        "confirm": true
+      }
     },
     {
       "kind": "reschedule",
@@ -128,7 +141,8 @@
       "change": null,
       "times": null,
       "make_up_line": null,
-      "also_requested_by": []
+      "also_requested_by": [],
+      "same_time": null
     }
   ],
   "weather_reports": [],

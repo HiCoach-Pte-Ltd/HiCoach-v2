@@ -158,6 +158,7 @@ class CoachRequest {
     required this.studentNote,
     required this.series,
     required this.alsoRequestedBy,
+    this.sameTime,
     this.times,
     this.makeUpLine,
     this.report,
@@ -188,6 +189,10 @@ class CoachRequest {
 
   /// Names of other learners waiting for an overlapping time.
   final List<String> alsoRequestedBy;
+
+  /// For a request that competes with others for its time: the stack it is
+  /// shown in, with them. Null for any other request.
+  final SameTime? sameTime;
 
   /// The times a reschedule request, or a booking, offers when it offers
   /// several (the coach picks one); null for one time and for a series.
@@ -274,6 +279,14 @@ class CoachRequest {
           ? null
           : LessonSeries.fromJson(series as Map<String, dynamic>),
       alsoRequestedBy: List<String>.from(also),
+      // Newer than the rest: a backend from before it sends none.
+      sameTime: switch (json['same_time']) {
+        null => null,
+        final Map<String, dynamic> m => SameTime.fromJson(m),
+        final other => throw FormatException(
+          '"same_time" must be an object or null, got $other',
+        ),
+      },
       makeUpLine: _optString(json, 'make_up_line'),
       times: switch (json['times']) {
         null => null,
@@ -312,6 +325,36 @@ class CoachRequest {
     if (json.containsKey('disagreements'))
       ..._list(json, 'disagreements', CoachRequest.disagreementFromJson),
   ];
+}
+
+/// What a request that competes with others for its time adds, so the app
+/// shows them as one stack of cards (`same_time` in the API).
+class SameTime {
+  const SameTime({
+    required this.id,
+    required this.historyLine,
+    required this.compareLine,
+    required this.confirm,
+  });
+
+  factory SameTime.fromJson(Map<String, dynamic> json) => SameTime(
+    id: _string(json, 'id'),
+    historyLine: _string(json, 'history_line'),
+    compareLine: _optString(json, 'compare_line'),
+    confirm: json['confirm'] == true,
+  );
+
+  /// The stack's id: the same for every request in it.
+  final String id;
+
+  /// "New student", or "14 lessons with you since Mar 2026".
+  final String historyLine;
+
+  /// "S$7.72 more than Priya"; null when there is nothing to compare.
+  final String? compareLine;
+
+  /// Whether accepting asks the coach first, since it declines the others.
+  final bool confirm;
 }
 
 /// One of the times a reschedule request offers. [free] is false, with [line]

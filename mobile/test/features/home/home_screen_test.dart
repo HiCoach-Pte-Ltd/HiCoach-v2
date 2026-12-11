@@ -366,6 +366,9 @@ void main() {
 
     await t.tap(find.text('Accept'));
     await t.pumpAndSettle();
+    // Priya asked for James's time too, so Home asks first.
+    await t.tap(find.byKey(const ValueKey('same-time-accept')));
+    await t.pumpAndSettle();
     final first = (requests['requests'] as List<Object?>).first as Map;
     expect(
       app.requestsTo('POST', '/api/v1/coach/bookings/${first['id']}/accept'),

@@ -90,6 +90,8 @@ module Coach
     def call(now: Time.current)
       @now = now
       entries = (bookings + series_requests + reschedules).sort_by { [ _1.made_at, _1.card[:id] ] }
+      @groups = same_time_groups(entries)
+      @taught = taught(@groups.values.flatten.map(&:learner))
       { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports, no_show_reports: no_show_reports,
         lost_holds: lost_holds, disagreements: disagreements, late_class_cancels: late_class_cancels }
     end
@@ -209,8 +211,73 @@ module Coach
     def present(entry, all)
       { kind: entry.kind, id: entry.id, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
         student_note: entry.note.presence, series: entry.series, change: entry.change, times: times(entry),
-        make_up_line: make_up_line(entry), also_requested_by: also_requested_by(entry, all) }
+        make_up_line: make_up_line(entry), also_requested_by: also_requested_by(entry, all), same_time: same_time(entry) }
     end
+
+    # For a request that competes with others, what the app needs to show them as one stack of cards
+    # (spec, "Booking a lesson", Joshua, 11 Dec 2026); nil for any other request.
+    #   id            the stack's, the same for every request in it: the oldest one's id
+    #   history_line  "New student", or "14 lessons with you since Mar 2026"
+    #   compare_line  how it differs from the highest-earning other request in the stack, or nil
+    #   confirm       whether accepting it asks the coach first (CoachProfile#confirm_same_time_accept)
+    def same_time(entry)
+      members = @groups[entry] or return
+      { id: members.first.id, history_line: history_line(entry.learner), compare_line: compare_line(entry, members),
+        confirm: @coach.confirm_same_time_accept }
+    end
+
+    # Requests that compete, directly or through another, are one stack: entry => its stack, oldest
+    # first. A request that competes with none is left out.
+    def same_time_groups(entries)
+      stack = entries.each_index.to_a
+      root = ->(i) { stack[i] == i ? i : (stack[i] = root.(stack[i])) }
+      entries.each_index.to_a.combination(2).each do |i, j|
+        a, b = entries.values_at(i, j)
+        stack[root.(j)] = root.(i) if a.learner != b.learner && compete?(a, b)
+      end
+      entries.each_index.group_by { root.(_1) }.values.select { _1.size > 1 }
+             .flat_map { |indexes| members = entries.values_at(*indexes); members.map { [ _1, members ] } }.to_h
+    end
+
+    # learner id => [lessons taught, the first one's start], for these learners with this coach.
+    def taught(learners)
+      return {} if learners.empty?
+
+      Lesson.completed.where(coach_profile: @coach, learner_id: learners.map(&:id))
+            .group(:learner_id).pluck(:learner_id, Arel.sql("COUNT(*)"), Arel.sql("MIN(starts_at)"))
+            .to_h { |id, count, first| [ id, [ count, first ] ] }
+    end
+
+    def history_line(learner)
+      count, first = @taught[learner.id]
+      return "New student" unless count
+
+      "#{count} #{count == 1 ? 'lesson' : 'lessons'} with you since #{first.in_time_zone.strftime('%b %Y')}"
+    end
+
+    # Against the other request that earns the most: what the coach earns, when a card alone pays for
+    # both ("S$7.72 more than Priya"); else how each pays, when one uses package credit and the other
+    # doesn't. Earnings are compared only between card-paid lessons, because what a credit lesson earns
+    # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request.
+    def compare_line(entry, members)
+      other = (members - [ entry ]).max_by { earns(_1) || -1 }
+      name = Copy.first_name(other.learner.name)
+      mine, theirs = earns(entry), earns(other)
+      if mine && theirs && !credit?(entry) && !credit?(other)
+        difference = mine - theirs
+        return "Earns the same as #{name}" if difference.zero?
+
+        "#{Copy.money(difference.abs)} #{difference.positive? ? 'more' : 'less'} than #{name}"
+      elsif credit?(entry) && !credit?(other) && theirs
+        "Paid from package credit; #{name} pays by card"
+      elsif !credit?(entry) && credit?(other) && mine
+        "Pays by card; #{name} pays from package credit"
+      end
+    end
+
+    def earns(entry) = entry.card.dig(:money, :coach_receives_cents)
+
+    def credit?(entry) = entry.card[:credit].present?
 
     # For a booking in place of a skipped week: "Instead of Chloe's Sat 26 Dec lesson, which was
     # skipped."; nil for any other request.
