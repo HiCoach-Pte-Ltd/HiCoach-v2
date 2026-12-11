@@ -50,7 +50,7 @@ module GroupClasses
       @now = now
     end
 
-    # The "Report weather" sheet: how time is rounded, and the times play could have stopped, each
+    # The "Weather stop" sheet: how time is rounded, and the times play could have stopped, each
     # with what it means: {stopped_at, label, played_minutes, unplayed_minutes, button, lines}.
     def options
       check_open!
