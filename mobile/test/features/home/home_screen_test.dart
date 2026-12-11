@@ -483,11 +483,14 @@ void main() {
     expect(find.text('Your booking page'), findsOneWidget); // Invite
   });
 
-  testPhone('no lessons today shows the next lesson', (t) async {
+  // A free day never shows the next lesson under "Today" (Joshua, 12 Dec
+  // 2026): its own day heads it.
+  testPhone('no lessons today shows the next lesson under Tomorrow', (t) async {
     await appWith(home({'today.lessons': <Object?>[]})).pump(t);
-    expect(find.text('Today'), findsOneWidget);
-    expect(find.text('Free today'), findsOneWidget);
-    expect(find.text('Next lesson · Sun 13 Dec'), findsOneWidget);
+    expect(find.text('Tomorrow'), findsOneWidget);
+    expect(find.text('Today'), findsNothing);
+    expect(find.textContaining('Free today'), findsNothing);
+    expect(find.textContaining('Next lesson'), findsNothing);
     expect(
       find.descendant(
         of: find.byType(HcLessonCard),
@@ -498,6 +501,19 @@ void main() {
     expect(find.text('No lessons today'), findsNothing);
     expect(find.text('Fill your week'), findsNothing);
     expect(find.textContaining('0 lessons'), findsNothing);
+  });
+
+  testPhone('a next lesson after tomorrow is headed by its date', (t) async {
+    await appWith(
+      home({
+        'today.lessons': <Object?>[],
+        'today.next_lesson.starts_at': '2026-12-14T08:00:00+08:00',
+        'today.next_lesson.ends_at': '2026-12-14T09:00:00+08:00',
+      }),
+    ).pump(t);
+    expect(find.text('Mon 14 Dec'), findsOneWidget);
+    expect(find.text('Today'), findsNothing);
+    expect(find.byType(HcLessonCard), findsOneWidget);
   });
 
   testPhone('no lessons today and none ahead says Fill your week', (t) async {
@@ -876,8 +892,9 @@ void main() {
           ),
         }),
       ).pump(t);
-      expect(find.text('Free today'), findsOneWidget);
-      expect(find.text('Next class · Sun 13 Dec'), findsOneWidget);
+      expect(find.text('Tomorrow'), findsOneWidget);
+      expect(find.text('Today'), findsNothing);
+      expect(find.textContaining('Next class'), findsNothing);
       expect(
         find.descendant(
           of: find.byType(HcClassCard),

@@ -1085,6 +1085,18 @@ class _Today extends StatelessWidget {
   /// False on day one: with no weekly hours, students can't book yet.
   final bool hoursSet;
 
+  /// "Tomorrow" when [start] is the day after [now] in Singapore, else
+  /// "Sun 13 Dec".
+  String _dayOf(DateTime start) {
+    final day = SgFormat.toSingapore(start);
+    final tomorrow = SgFormat.toSingapore(now).add(const Duration(days: 1));
+    final isTomorrow =
+        day.year == tomorrow.year &&
+        day.month == tomorrow.month &&
+        day.day == tomorrow.day;
+    return isTomorrow ? 'Tomorrow' : SgFormat.day(day);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -1094,6 +1106,10 @@ class _Today extends StatelessWidget {
     final nextIndex = DayItem.nextIndex(items, now);
     final count = lessonsAndClasses(lessons.length, groupClasses.length);
     final later = nextClass?.startsAt ?? nextLesson?.startsAt;
+    // A free day shows the next lesson or class under its own day, never
+    // under "Today" (Joshua, 12 Dec 2026): "Tomorrow", else "Sun 13 Dec".
+    final showsLater = items.isEmpty && later != null;
+    final heading = showsLater ? _dayOf(later) : 'Today';
     // A card below shows a forecast or a rain check: its sources are named.
     final showsRain = items.isEmpty
         ? (nextClass != null ? nextClass.rain : nextLesson?.rain) != null
@@ -1107,24 +1123,13 @@ class _Today extends StatelessWidget {
           textBaseline: TextBaseline.alphabetic,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const HcSectionLabel('Today'),
+            HcSectionLabel(heading),
             if (count != null)
-              Text(count, style: HiCoachText.caption.copyWith(color: c.grey))
-            else if (later != null)
-              Text(
-                'Free today',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
+              Text(count, style: HiCoachText.caption.copyWith(color: c.grey)),
           ],
         ),
         const SizedBox(height: HiCoachShape.space8),
-        if (items.isEmpty && later != null) ...[
-          Text(
-            '${nextClass != null ? 'Next class' : 'Next lesson'} · '
-            '${SgFormat.day(SgFormat.toSingapore(later))}',
-            style: HiCoachText.caption.copyWith(color: c.grey),
-          ),
-          const SizedBox(height: HiCoachShape.space8),
+        if (showsLater) ...[
           if (nextClass != null)
             HcClassCard(
               groupClass: nextClass,
