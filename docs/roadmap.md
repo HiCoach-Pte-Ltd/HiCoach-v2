@@ -37,7 +37,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 12: coach insights | Built | One question for Joshua (student no-shows) |
 | Slice 13: admin panel | Mostly built | Promo codes, banners and settings (with slice 11); removing a coach |
 | Slice 14: group classes | Built | Two changes decided on 11 Dec (see To build) |
-| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Tried on a made-up v1 only | The live counts (the findings' section 8 needs read-only access to v1's database), Joshua's answers to its section 9, pieces 2 to 13 of the import (sign-in with Google and Apple for moved accounts, coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night |
+| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Tried on a made-up v1 and made-up people only | The live counts (the findings' section 8 needs read-only access to v1's database), Joshua's answers to its section 9, the rest of piece 2 (accounts that are switched off or closed, asking for a real name) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night |
 
 ### To fix
 
@@ -101,8 +101,9 @@ Smaller, found while building:
 - **Slice 11:** hicoach.app/explore and "Find a coach"; reviews and ratings; favourites; coach tags; the
   verified badge shown to students; coaches at 5 penalty points left out of search; promo codes, HiCoach's
   and coaches' own; banners.
-- **Slice 15:** the import from v1, pieces 2 to 13 of `docs/superpowers/plans/2026-12-12-v1-import.md`
-  (piece 1, the frame and logins, is built), and its rehearsals; moving saved cards from Stripe; cards that
+- **Slice 15:** the import from v1, the rest of piece 2 and pieces 3 to 13 of
+  `docs/superpowers/plans/2026-12-12-v1-import.md` (piece 1, the frame and logins, and piece 2's Google and
+  Apple sign-in are built), and its rehearsals; moving saved cards from Stripe; cards that
   don't move; closing an account, and an account HiCoach has switched off; the clean-up jobs and the 2-year
   archive in `docs/data-retention.md`; the terms and privacy policy, with the line that HiCoach keeps the
   interest; the cutover night.
@@ -142,7 +143,20 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - 12 Dec 2026: accounts an admin switched off in v1 are not moved yet. This departs from recommendation 9.15, which is to import them unable to sign in or book. v2 has no switched-off state yet, so an imported one could sign in. Piece 2 of the plan builds that state, and then the import brings them in with it.
 - 12 Dec 2026: when two live v1 accounts have the same email apart from capital letters, neither is moved until a person has settled it in v1.
 - 12 Dec 2026: a v1 account whose email v2 already has (a staff member who signed in to v2 before the import and is also a v1 coach) is joined to that login and counted. Nothing on the login is changed; later pieces attach the coach profile, credit and lessons to it.
-- 12 Dec 2026: the Google and Apple ids v1 holds are kept beside the login and not trusted. A moved person signs in with Google or Apple when the email Google or Apple confirms is the account's email, under v2's rule for everyone. The findings' fuller rule (9.12, a code by email when the email differs) is piece 2 of the plan.
+- 12 Dec 2026: the Google and Apple ids v1 holds are kept beside the login and not trusted. v2 checks every sign-in itself; a kept id only says which account a checked sign-in may belong to (9.12).
+- Google and Apple for moved accounts, 12 Dec 2026 (each is marked "Recommended: Claude's choice (12 Dec 2026)" in the spec under "Google and Apple for accounts moved from v1"):
+  - A moved account's old password stays valid after Google or Apple is linked. The other choice: drop the password of every moved account that has a Google or Apple id.
+  - When the email differs, the person sees only a hint of where the code went ("t•••@o•••.example"), never the address. The other choice: show nothing of it.
+  - An account whose email is one of Apple's private addresses is sent its code there. The other choice: refuse, and send the person to email and password.
+  - Two moved accounts with the same kept id, or a kept id on an account that already has another Google or Apple account linked: refused, nobody signed in, no new account. The other choice: pick one, which would be a guess.
+  - The email comes first: a sign-in whose email is a HiCoach account's is about that account, also when another account holds the kept id. The other choice: send a code to the account holding the kept id.
+  - The code is tied to one sign-in by a sealed note that lasts 30 minutes. The other choice: send Google's or Apple's token again with the code.
+  - The limits are forgotten password's (5 codes a day for one account, 20 asks and 30 tries an hour from one connection), counted apart from it. The other choice: one shared count.
+  - Signing in sends no email by itself; the app or the page asks for the code straight after. The other choice: send the code as part of the sign-in.
+  - The right code sent twice signs in both times. The other choice: refuse the second.
+  - No email tells the person that Google or Apple was linked. The other choice: a second email, like the one after a password change.
+  - The kept ids stay on the account after linking. The other choice: clear them.
+- 12 Dec 2026: the app's Google password screen and its new code screen show Sign in when a browser hands them back without the sign-in they were opened for (Forward after Back, a window resize). Before, the Google password screen broke there. The other choice: leave that screen as it was, for its own change.
 - 12 Dec 2026: no role is copied from v1. A moved login becomes a coach when its coach profile is imported and a student when its learner is. v1's admin role is never copied.
 - 12 Dec 2026: a password is carried only when it is a bcrypt hash; anything else is dropped and counted.
 - 12 Dec 2026: while the import runs, every record save, queued job, email, web request and live message in that process is refused. The checks sit in v2's own code and do nothing at any other time. They cover the import itself, not v2's job workers, which stay off until the go or no-go check has passed (plan, piece 13).
@@ -166,6 +180,13 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - Anything on a real phone: no try of a Codemagic build of v2 is recorded.
 - Forgotten password has sent its email only to a mail server on the developer's machine that delivers
   nowhere. No real email has gone out through Amazon SES.
+- Google and Apple for moved accounts has only met made-up people, with Google's and Apple's checks stood
+  in. No real Google or Apple token, button or sheet has been through it, on a phone or in a browser. On
+  hicoach.app the page for the code was clicked through in Chrome on the developer's machine; the app's
+  screen was clicked through as a browser build, never on a phone.
+- A code sent to one of Apple's private addresses relies on Apple passing HiCoach's email on. Apple only
+  does that for a sending address registered with it (Apple Developer, "Sign in with Apple for Email
+  Communication"). Check that hicoach.app's sending address is registered before the cutover, and try one.
 - Forgotten password's limits for one connection count by the address Rails takes to be the person's
   (`request.remote_ip`). That has to be the real person's address behind Google's front end on Cloud Run.
   Check it on the test site before launch, and again if a load balancer or a Firebase Hosting rewrite is
@@ -330,7 +351,8 @@ taken out). Built 8 to 11 Dec 2026: `docs/superpowers/plans/2026-12-08-group-cla
 
 ### Slice 15: the move from v1
 
-The plan for the import is `docs/superpowers/plans/2026-12-12-v1-import.md`; its piece 1 is built.
+The plan for the import is `docs/superpowers/plans/2026-12-12-v1-import.md`; its piece 1 and the first
+part of piece 2 (Google and Apple sign-in for moved accounts) are built.
 
 The import script and its rehearsals on a copy of the live data; the Stripe card export to Airwallex;
 cards that don't transfer; coaches setting up payout accounts; account closing and the data retention
