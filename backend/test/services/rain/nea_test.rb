@@ -25,37 +25,36 @@ class RainNeaTest < ActiveSupport::TestCase
     { id: id, deviceId: id, name: "Station #{id}", location: { latitude: latitude, longitude: longitude } }
   end
 
-  test "rain readings keep each station's position and only the stations where rain fell" do
+  test "rain readings keep each station's position and what every station that reported measured" do
     @replies << reply(200, code: 0, errorMsg: "", data: {
       stations: [ station("S218", 1.36491, 103.75065), station("S50", 1.3337, 103.7768), { id: "S0" } ],
       readings: [ { timestamp: "2026-12-09T01:30:00+08:00",
-                    data: [ { stationId: "S218", value: 0 }, { stationId: "S50", value: 0.4 } ] } ],
+                    data: [ { stationId: "S218", value: 0 }, { stationId: "S50", value: 0.4 }, { stationId: "S0", value: nil } ] } ],
       readingType: "TB1 Rainfall 5 Minute Total F", readingUnit: "mm"
     })
-    rain = @nea.rainfall
+    rain = @nea.rainfall(date: Date.new(2026, 12, 9))
 
     request = @requests.sole
-    assert_equal [ "api-open.data.gov.sg", "/v2/real-time/api/rainfall", nil ], [ request.uri.host, request.uri.path, request.uri.query ]
+    assert_equal [ "api-open.data.gov.sg", "/v2/real-time/api/rainfall", "date=2026-12-09" ], [ request.uri.host, request.uri.path, request.uri.query ]
     assert_nil request["x-api-key"]
     assert_equal({ "stations" => { "S218" => [ 1.36491, 103.75065 ], "S50" => [ 1.3337, 103.7768 ] },
-                   "readings" => [ { "at" => "2026-12-09T01:30:00+08:00", "wet" => { "S50" => 0.4 } } ] }, rain)
+                   "readings" => [ { "at" => "2026-12-09T01:30:00+08:00", "mm" => { "S218" => 0, "S50" => 0.4 } } ] }, rain)
   end
 
-  test "a day's readings are asked for by date, and a key is sent when there is one" do
+  test "a key is sent when there is one" do
     nea = Rain::Nea.new(api_key: "the-key", http: method(:answer))
     @replies << reply(200, code: 0, data: { stations: [], readings: [] })
     nea.rainfall(date: Date.new(2026, 12, 9))
-    assert_equal "date=2026-12-09", @requests.sole.uri.query
     assert_equal "the-key", @requests.sole["x-api-key"]
   end
 
   test "a refusal, an unreadable answer or an answer without data is Unavailable" do
     @replies << reply(429, code: 4, errorMsg: "Too many requests")
-    assert_raises(Rain::Unavailable) { @nea.rainfall }
+    assert_raises(Rain::Unavailable) { @nea.rainfall(date: Date.new(2026, 12, 9)) }
     @replies << reply(200, "<html>")
-    assert_raises(Rain::Unavailable) { @nea.rainfall }
+    assert_raises(Rain::Unavailable) { @nea.rainfall(date: Date.new(2026, 12, 9)) }
     @replies << reply(200, code: 0, data: nil)
-    assert_raises(Rain::Unavailable) { @nea.rainfall }
+    assert_raises(Rain::Unavailable) { @nea.rainfall(date: Date.new(2026, 12, 9)) }
   end
 
   test "NEA's forecasts in words aren't read (Joshua, 9 Dec 2026)" do

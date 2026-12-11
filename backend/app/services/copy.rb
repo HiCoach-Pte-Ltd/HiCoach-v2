@@ -468,17 +468,21 @@ module Copy
   end
 
   # The card's one line, beside a rain-cloud icon (Joshua, 9 Dec 2026: only the chance of rain, no
-  # forecast words): "60% · no rain in the last hour", "60%", or "Rain in the last hour" alone. The
-  # place is left out: it is on the line above. Once the lesson has started: "60% · no rain in the
-  # hour before".
-  def self.rain_card_line(chance, rained, started: false)
-    check = "#{"no " unless rained}rain in the #{started ? "hour before" : "last hour"}" unless rained.nil?
+  # forecast words): "60% · rain in the last hour", "60%", or "No rain as of 3:55 pm" alone. NEA's
+  # readings come some minutes late, so a dry card says which time it is for (Joshua, 11 Dec 2026).
+  # The place is left out: it is on the line above. Once the lesson has started: "60% · no rain in
+  # the hour before".
+  def self.rain_card_line(chance, rained, as_of: nil, started: false)
+    check = "#{"no " unless rained}rain #{started ? "in the hour before" : rain_when(rained, as_of)}" unless rained.nil?
     [ ("#{chance}%" if chance), check ].compact.join(" · ").upcase_first.presence
   end
 
-  def self.rain_check_line(place, rained, started: false)
-    "#{rained ? "Rain" : "No rain"} near #{place} in the #{started ? "hour before the start" : "last hour"}"
+  def self.rain_check_line(place, rained, as_of: nil, started: false)
+    "#{rained ? "Rain" : "No rain"} near #{place} #{started ? "in the hour before the start" : rain_when(rained, as_of)}"
   end
+
+  def self.rain_when(rained, as_of) = rained ? "in the last hour" : "as of #{time(as_of)}"
+  private_class_method :rain_when
 
   def self.rain_ask_label(first_name)
     "Ask #{first_name} about the court"

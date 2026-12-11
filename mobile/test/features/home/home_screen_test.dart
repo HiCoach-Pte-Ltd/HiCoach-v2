@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/app.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,17 +51,28 @@ Object? deepCopy(Object? v) => switch (v) {
   _ => v,
 };
 
+/// Home with rain on Marcus's card: what the API sends after rain, or [dry].
+Map<String, dynamic> homeWithRain({bool dry = false}) {
+  final body = home();
+  final rain = deepCopy(readExample('lesson_rain')) as Map<String, dynamic>;
+  if (dry) rain['card_line'] = '60% · no rain as of 8:45 am';
+  (((body['today'] as Map)['lessons'] as List).first as Map)['rain'] = rain;
+  return body;
+}
+
 /// A signed-in coach whose Home answers with [body] (or [homeReply]). The
 /// requests list is [requests] (none unless given), and accepting or
 /// declining a booking answers with what is left of it.
 TestApp appWith(
   Object? body, {
   DateTime? now,
+  DateTime Function()? clock,
   ResponseBody Function(RequestOptions)? homeReply,
   Map<String, dynamic>? requests,
 }) => TestApp(
   token: 'tok',
-  now: now ?? saturdayMorning,
+  now: clock == null ? now ?? saturdayMorning : null,
+  overrides: [if (clock != null) clockProvider.overrideWithValue(clock)],
   reply: (o) => switch ((o.method, o.path)) {
     (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
     (_, '/api/v1/coach/home') =>
@@ -122,6 +134,63 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('60% · rain in the last hour'), findsOneWidget);
 
+    await t.pump(const Duration(minutes: 1));
+    expect(loads, 2);
+  });
+
+  testPhone('Home loads again every 2 minutes while a lesson with rain on its '
+      'card starts within the hour, until it has started', (t) async {
+    var now = saturdayMorning; // Marcus's lesson is at 9:00 am.
+    var loads = 0;
+    var down = false;
+    final app = appWith(
+      null,
+      clock: () => now,
+      homeReply: (_) {
+        loads++;
+        if (down) return errorReply(503, 'unavailable');
+        return jsonReply(200, homeWithRain(dry: loads == 1));
+      },
+    );
+    await app.pump(t);
+    expect(find.text('60% · no rain as of 8:45 am'), findsOneWidget);
+
+    // Out of signal for a few minutes: what was there stays, and it goes on
+    // trying.
+    down = true;
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(seconds: 20));
+    }
+    expect(loads, greaterThan(1));
+    expect(find.text('60% · no rain as of 8:45 am'), findsOneWidget);
+    down = false;
+    for (var i = 0; i < 9; i++) {
+      await t.pump(const Duration(seconds: 20));
+    }
+    expect(find.text('60% · rain in the last hour'), findsOneWidget);
+
+    now = saturdayMorning.add(const Duration(minutes: 16));
+    await t.pump(const Duration(minutes: 2));
+    await t.pumpAndSettle();
+    final afterStart = loads;
+    await t.pump(const Duration(minutes: 30));
+    expect(loads, afterStart);
+  });
+
+  testPhone('Home opened earlier loads again when the hour before the lesson '
+      'begins', (t) async {
+    var loads = 0;
+    final app = appWith(
+      null,
+      now: saturdayMorning.subtract(const Duration(minutes: 75)), // 7:30 am
+      homeReply: (_) {
+        loads++;
+        return jsonReply(200, homeWithRain());
+      },
+    );
+    await app.pump(t);
+    await t.pump(const Duration(minutes: 29));
+    expect(loads, 1);
     await t.pump(const Duration(minutes: 1));
     expect(loads, 2);
   });

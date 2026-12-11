@@ -12,7 +12,7 @@
 #
 # The sources answer:
 #   forecaster.forecast(latitude, longitude) -> [Block]: the chance of rain in 3-hour blocks
-#   nea.rainfall(date:) -> a WeatherFeed payload
+#   nea.rainfall(date:) -> a WeatherFeed payload: the readings of that day's last 2 hours or so
 module Rain
   # A source couldn't be reached, or refused the request.
   class Unavailable < StandardError; end

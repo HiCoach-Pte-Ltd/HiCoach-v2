@@ -272,7 +272,7 @@ class _AskButton extends StatelessWidget {
 }
 
 /// A card's rain, on one line beside a rain cloud (Joshua, 9 Dec 2026: only
-/// whether it will rain): "60% · no rain in the last hour". The text is
+/// whether it will rain): "60% · no rain as of 8:45 am". The text is
 /// Ink when it has rained. A screen reader hears the full sentences.
 class HcRainLine extends StatelessWidget {
   const HcRainLine({super.key, required this.rain});

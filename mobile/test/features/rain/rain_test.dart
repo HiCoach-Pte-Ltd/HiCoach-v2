@@ -24,7 +24,7 @@ const _chats = '/api/v1/coach/conversations';
 const _forecast = '60% chance of rain';
 const _rained = 'Rain near Farrer Park Tennis Centre in the last hour';
 const _cardRained = '60% · rain in the last hour';
-const _cardDry = '60% · no rain in the last hour';
+const _cardDry = '60% · no rain as of 8:45 am';
 const _ask = 'Ask Marcus about the court';
 const _message =
     'Hi Marcus, it has rained near Farrer Park Tennis Centre in the last '
@@ -38,7 +38,7 @@ Map<String, dynamic> _dry() => _rain()
   ..['card_line'] = _cardDry
   ..['check'] = {
     'rained': false,
-    'line': 'No rain near Farrer Park Tennis Centre in the last hour',
+    'line': 'No rain near Farrer Park Tennis Centre as of 8:45 am',
     'ask': null,
   };
 

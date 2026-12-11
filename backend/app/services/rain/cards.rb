@@ -9,8 +9,8 @@ module Rain
   #   its 3 hours start or end, so the card takes the highest chance among the blocks on either
   #   side: every block given for a time within 3 hours of the lesson.
   # - line: "60% chance of rain", for the lesson's page.
-  # - card_line: the card's one line, the chance and the rain check together, "60% · no rain in the
-  #   last hour" (Copy.rain_card_line). NEA's forecast in words is no longer shown (Joshua, 9 Dec
+  # - card_line: the card's one line, the chance and the rain check together, "60% · no rain as of
+  #   3:55 pm" (Copy.rain_card_line). NEA's forecast in words is no longer shown (Joshua, 9 Dec
   #   2026: only whether it will rain).
   # - check: from 1 hour before the start, whether rain fell in the last hour at a station within 2 km
   #   of the place (or at the nearest station), with the message the coach can send the student when
@@ -70,7 +70,8 @@ module Rain
       return nil unless chance || check
 
       { chance: chance, line: Copy.rain_line(chance),
-        card_line: Copy.rain_card_line(chance, check&.fetch(:rained), started: started?(lesson)), check: check }
+        card_line: Copy.rain_card_line(chance, check&.fetch(:rained), as_of: check&.fetch(:as_of), started: started?(lesson)),
+        check: check&.except(:as_of) }
     end
 
     def chance(lesson)
@@ -92,10 +93,21 @@ module Rain
       return nil unless readings.any? { time(_1["at"]) > at - READING_LIFE }
 
       stations = near_stations(rain["stations"] || {}, place)
-      rained = readings.any? { |reading| stations.any? { (reading["wet"] || {})[_1].to_f.positive? } }
+      readings = readings.map { { at: time(_1["at"]), mm: (_1["mm"] || {}).slice(*stations) } }.reject { _1[:mm].empty? }
+      return nil if readings.empty?
+
+      rained = readings.any? { |reading| reading[:mm].values.any?(&:positive?) }
+      as_of = as_of(readings)
       started = started?(lesson)
-      { rained: rained, line: Copy.rain_check_line(lesson.location_name, rained, started: started),
+      { rained: rained, as_of: as_of, line: Copy.rain_check_line(lesson.location_name, rained, as_of: as_of, started: started),
         ask: (ask(lesson) if rained && !started) }
+    end
+
+    # The time a dry card speaks for: the newest reading, or the one before while some of the nearby
+    # stations in it are still to come. readings are in time order.
+    def as_of(readings)
+      newest, before = readings.reverse
+      (before && newest[:mm].size < before[:mm].size ? before : newest)[:at]
     end
 
     def started?(lesson) = @now >= lesson.starts_at

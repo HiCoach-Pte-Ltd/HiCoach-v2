@@ -15,10 +15,11 @@ module Rain
       @http = http || method(:send_request)
     end
 
-    # The newest reading, or with date: every reading of that day so far, newest first (as much of
-    # it as NEA sends at once). A reading keeps only the stations where rain fell.
-    def rainfall(date: nil)
-      data = get("rainfall", date && { date: date.iso8601 })
+    # The day's newest readings, as many as NEA sends at once (the last 2 hours, seen 11 Dec 2026).
+    # The newest one starts with a few stations and gets the rest some minutes later. NEA's answer
+    # without a date leaves that one out until it is complete, so it isn't used.
+    def rainfall(date:)
+      data = get("rainfall", date: date.iso8601)
       stations = Array(data["stations"]).each_with_object({}) do |station, out|
         latitude, longitude = station.dig("location", "latitude"), station.dig("location", "longitude")
         out[station["id"]] = [ latitude, longitude ] if station["id"].present? && latitude.is_a?(Numeric) && longitude.is_a?(Numeric)
@@ -32,10 +33,10 @@ module Rain
       at = time(reading["timestamp"])
       return nil unless at
 
-      wet = Array(reading["data"]).each_with_object({}) do |station, out|
-        out[station["stationId"]] = station["value"] if station["value"].is_a?(Numeric) && station["value"].positive?
+      mm = Array(reading["data"]).each_with_object({}) do |station, out|
+        out[station["stationId"]] = station["value"] if station["value"].is_a?(Numeric)
       end
-      { "at" => at.iso8601, "wet" => wet }
+      { "at" => at.iso8601, "mm" => mm }
     end
 
     def time(text)
@@ -44,8 +45,8 @@ module Rain
       nil
     end
 
-    def get(feed, query = nil)
-      request = Net::HTTP::Get.new(URI("#{BASE}/v2/real-time/api/#{feed}#{"?#{query.to_query}" if query}"))
+    def get(feed, query)
+      request = Net::HTTP::Get.new(URI("#{BASE}/v2/real-time/api/#{feed}?#{query.to_query}"))
       request["x-api-key"] = @api_key if @api_key
       response = @http.call(request)
       raise Unavailable, "NEA answered #{response.code} for #{feed}" unless response.is_a?(Net::HTTPSuccess)

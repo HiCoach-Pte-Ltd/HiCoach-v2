@@ -24,10 +24,13 @@ class RainCardsTest < ActiveSupport::TestCase
                          blocks: chances.map { |at, chance| { "at" => t("2026-12-12 #{at}").iso8601, "chance" => chance } })
   end
 
-  # stations: id => position; readings: time => { id => mm }
+  # stations: id => position; readings: time => { id => mm }, every other station dry. A station given
+  # nil hasn't reported yet.
   def rain(stations, readings, fetched_at = "2026-12-12 08:45")
     WeatherFeed.create!(name: "nea_rain", fetched_at: t(fetched_at), payload: {
-      "stations" => stations, "readings" => readings.map { |at, wet| { "at" => t("2026-12-12 #{at}").iso8601, "wet" => wet } }
+      "stations" => stations, "readings" => readings.map do |at, mm|
+        { "at" => t("2026-12-12 #{at}").iso8601, "mm" => stations.transform_values { 0 }.merge(mm).compact }
+      end
     })
   end
 
@@ -64,11 +67,11 @@ class RainCardsTest < ActiveSupport::TestCase
   end
 
   test "the card's one line puts the chance and the rain check together, without the place" do
-    assert_equal "60% · no rain in the last hour", Copy.rain_card_line(60, false)
+    assert_equal "60% · no rain as of 8:45 am", Copy.rain_card_line(60, false, as_of: t("2026-12-12 08:45"))
     assert_equal "60% · rain in the last hour", Copy.rain_card_line(60, true)
     assert_equal "0%", Copy.rain_card_line(0, nil)
     assert_equal "Rain in the last hour", Copy.rain_card_line(nil, true)
-    assert_equal "No rain in the last hour", Copy.rain_card_line(nil, false)
+    assert_equal "No rain as of 8:45 am", Copy.rain_card_line(nil, false, as_of: t("2026-12-12 08:45"))
     assert_nil Copy.rain_card_line(nil, nil)
   end
 
@@ -83,8 +86,36 @@ class RainCardsTest < ActiveSupport::TestCase
 
   test "rain only far away, or more than an hour ago, is no rain near the place" do
     rain({ "S1" => NEAR, "S2" => FAR }, "07:40" => { "S1" => 2.0 }, "08:10" => { "S2" => 5.0 }, "08:45" => {})
-    assert_equal({ rained: false, line: "No rain near Farrer Park Tennis Centre in the last hour", ask: nil },
+    assert_equal({ rained: false, line: "No rain near Farrer Park Tennis Centre as of 8:45 am", ask: nil },
                  card("2026-12-12 08:45")[:check])
+  end
+
+  test "a dry card says when the newest reading was for, not when it is looked at" do
+    rain({ "S1" => NEAR }, "08:30" => {}, "08:35" => {})
+    assert_equal "No rain as of 8:35 am", card("2026-12-12 08:44")[:card_line]
+  end
+
+  # On 11 Dec 2026 one station near a court gave its 4:00 pm reading, dry, minutes before the one
+  # beside it gave 4.8 mm.
+  test "a reading some stations near the place haven't given yet isn't called dry" do
+    rain({ "S1" => NEAR, "S3" => [ 1.3140, 103.852 ] }, "08:35" => {}, "08:40" => { "S1" => nil })
+    assert_equal "No rain as of 8:35 am", card("2026-12-12 08:44")[:card_line]
+  end
+
+  test "rain at the first station to report shows before the others have" do
+    rain({ "S1" => NEAR, "S3" => [ 1.3140, 103.852 ] }, "08:35" => {}, "08:40" => { "S1" => nil, "S3" => 2.2 })
+    assert_equal "Rain in the last hour", card("2026-12-12 08:44")[:card_line]
+  end
+
+  test "a station that stops reporting doesn't hold the time back" do
+    rain({ "S1" => NEAR, "S3" => [ 1.3140, 103.852 ] },
+         "08:30" => {}, "08:35" => { "S1" => nil }, "08:40" => { "S1" => nil })
+    assert_equal "No rain as of 8:40 am", card("2026-12-12 08:44")[:card_line]
+  end
+
+  test "with no reading from a station near the place, there is no rain check" do
+    rain({ "S1" => NEAR, "S2" => FAR }, "08:40" => { "S1" => nil })
+    assert_nil card("2026-12-12 08:44")
   end
 
   test "with no station within 2 km, the nearest one counts" do
