@@ -8,11 +8,16 @@ module Import
     #   closed_in_v1         the person deleted their account (findings 9.15)
     #   switched_off_in_v1   an admin switched it off: v2 has no such state yet (findings 9.15)
     #   never_confirmed      the email was never confirmed, so nobody ever signed in with it
-    #   staff_account        a v1 admin: v2's staff are on its own staff list
+    #   staff_account        a v1 admin who is neither a coach nor a student: v2's staff are on its own
+    #                        staff list. An admin who also coaches or learns is moved like anyone else.
     #   no_valid_email       no email, or not the shape of one
     #   test_account         a made-up account of HiCoach's own (findings, "Test data")
     #   email_shared_in_v1   several live accounts whose emails differ only by capital letters
-    #   email_already_in_v2  v2 already has a login with this email
+    #
+    # Joined, not written: joined_existing_login, when v2 already has a login with this email (a staff
+    # member who signed in to v2 before the import and is also a v1 coach). The v1 id is recorded
+    # against that login, so later pieces attach the coach profile, credit and lessons to it, and
+    # nothing on the login is changed.
     class People
       # An "@domain" entry is every address on that domain; any other entry is one address.
       TEST_ACCOUNTS = %w[@hicoach.com].freeze
@@ -27,7 +32,11 @@ module Import
                active, confirmed_at, deleted_at, deactivate_at, created_at, updated_at
         FROM users ORDER BY created_at, id
       SQL
-      STAFF = "SELECT DISTINCT ur.user_id FROM users_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'admin'".freeze
+      STAFF = <<~SQL.freeze
+        SELECT ur.user_id FROM users_roles ur JOIN roles r ON r.id = ur.role_id
+        GROUP BY ur.user_id
+        HAVING bool_or(r.name = 'admin') AND NOT bool_or(r.name IN ('coach', 'student'))
+      SQL
       COUNT = "SELECT count(*) FROM users".freeze
 
       def initialize(test_accounts: TEST_ACCOUNTS)
@@ -38,14 +47,16 @@ module Import
         people = Source.rows(USERS).each { _1["email"] = _1["email"].to_s.strip.downcase }
         staff = Source.rows(STAFF).to_set { _1["user_id"] }
         skipped = people.to_h { [ _1["id"], own_reason(_1, staff) ] }.compact
-        skipped.merge!(email_clashes(people.reject { skipped.key?(_1["id"]) }))
+        skipped.merge!(shared_emails(people.reject { skipped.key?(_1["id"]) }))
+        joined = existing_logins(people.reject { skipped.key?(_1["id"]) })
 
-        kept = people.reject { skipped.key?(_1["id"]) }
+        kept = people.reject { skipped.key?(_1["id"]) || joined.key?(_1["id"]) }
         users = kept.map { user(_1) }
         users.each_slice(1000) { User.insert_all!(_1) }
-        record(kept.zip(users).to_h { |person, user| [ person["id"], user[:id] ] }, skipped)
+        record(kept.zip(users).to_h { |person, user| [ person["id"], user[:id] ] }.merge(joined), skipped)
 
         report.add("users", in_v1: Source.rows(COUNT).first["count"], written: users.size, skipped: skipped.values.tally,
+                            joined: { "joined_existing_login" => joined.size }.reject { |_, count| count.zero? },
                             notes: notes(kept, users))
       end
 
@@ -67,15 +78,14 @@ module Import
 
       # v2 keeps one login per email, in small letters. Which of two v1 accounts is the real one can't
       # be told from the data, so neither is written: a person settles it in v1 before the last run.
-      def email_clashes(people)
-        shared = people.group_by { _1["email"] }.select { |_, same| same.many? }.keys.to_set
-        taken = User.where("lower(email) IN (?)", people.map { _1["email"] }).pluck(Arel.sql("lower(email)")).to_set
-        people.filter_map do |person|
-          reason = if shared.include?(person["email"]) then "email_shared_in_v1"
-          elsif taken.include?(person["email"]) then "email_already_in_v2"
-          end
-          [ person["id"], reason ] if reason
-        end.to_h
+      def shared_emails(people)
+        people.group_by { _1["email"] }.values.select(&:many?).flatten.to_h { [ _1["id"], "email_shared_in_v1" ] }
+      end
+
+      # v1 id => the id of the login v2 already has for that email.
+      def existing_logins(people)
+        logins = User.where("lower(email) IN (?)", people.map { _1["email"] }).pluck(Arel.sql("lower(email)"), :id).to_h
+        people.filter_map { |person| [ person["id"], logins[person["email"]] ] if logins.key?(person["email"]) }.to_h
       end
 
       # google_uid and apple_uid stay empty: v2 fills them only after checking a sign-in itself. What

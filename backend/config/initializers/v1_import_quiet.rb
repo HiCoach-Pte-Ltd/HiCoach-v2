@@ -2,17 +2,28 @@
 # reaching a person or a payment company. Outside the import they do nothing.
 require "net/http"
 
+# A job is refused when it is handed over, not when it reaches the queue: a job that waits for the
+# commit (enqueue_after_transaction_commit) reaches its before_enqueue callbacks and the queue adapter
+# only after the import's transaction has committed, which is too late.
 ActiveSupport.on_load(:active_job) do
-  before_enqueue { Import::V1::Quiet.refuse!("queue a job") }
-end
+  prepend(Module.new do
+    def enqueue(...)
+      Import::V1::Quiet.refuse!("queue a job")
+      super
+    end
+  end)
 
-# Queueing several jobs at once runs no before_enqueue.
-ActiveJob.singleton_class.prepend(Module.new do
-  def perform_all_later(...)
-    Import::V1::Quiet.refuse!("queue jobs")
-    super
+  # Several jobs at once don't go through enqueue. Rails wraps perform_all_later to wait for the commit
+  # when Active Record loads; this is added after that, in the same order of hooks, so it is outermost.
+  ActiveSupport.on_load(:active_record) do
+    ActiveJob.singleton_class.prepend(Module.new do
+      def perform_all_later(...)
+        Import::V1::Quiet.refuse!("queue jobs")
+        super
+      end
+    end)
   end
-end)
+end
 
 ActiveSupport.on_load(:action_mailer) do
   register_interceptor(Class.new { def self.delivering_email(_message) = Import::V1::Quiet.refuse!("send an email") })

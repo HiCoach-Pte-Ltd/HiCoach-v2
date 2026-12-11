@@ -1236,6 +1236,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100000) do
     t.string "skip_reason"
     t.datetime "created_at", null: false
     t.index ["v1_table", "v1_id", "v2_table"], name: "index_v1_imports_on_v1_table_and_v1_id_and_v2_table", unique: true
+    t.index ["v1_table", "v1_id"], name: "index_v1_imports_on_v1_table_and_v1_id", unique: true, where: "(v2_table IS NULL)"
     t.check_constraint "(v2_table IS NULL) = (v2_id IS NULL) AND (v2_id IS NULL) <> (skip_reason IS NULL)", name: "v1_imports_written_or_skipped"
   end
 

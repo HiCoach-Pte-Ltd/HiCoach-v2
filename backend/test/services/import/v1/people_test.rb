@@ -84,8 +84,7 @@ class Import::V1::PeopleTest < ActiveSupport::TestCase
 
     reasons = { closed: "closed_in_v1", switched_off: "switched_off_in_v1", inactive: "switched_off_in_v1",
                 unconfirmed: "never_confirmed", staff: "staff_account", seeded: "test_account",
-                james: "email_shared_in_v1", james_capitals: "email_shared_in_v1", no_email: "no_valid_email",
-                in_v2_already: "email_already_in_v2" }
+                james: "email_shared_in_v1", james_capitals: "email_shared_in_v1", no_email: "no_valid_email" }
     reasons.each do |name, reason|
       assert_equal reason, left_out(name), name
       assert_nil moved(name), name
@@ -96,12 +95,30 @@ class Import::V1::PeopleTest < ActiveSupport::TestCase
     assert_empty User.where("email LIKE '%_deleted@%'")
   end
 
-  test "a login v2 already has is left as it is" do
+  test "a v1 person whose email v2 already has is joined to that login, which is left as it is" do
     priya = users(:priya).attributes
+    logins = User.where("lower(email) = 'priya@example.sg'").count
 
     import
 
+    assert_equal users(:priya), moved(:in_v2_already)
+    assert_nil left_out(:in_v2_already)
     assert_equal priya, users(:priya).reload.attributes
+    assert_equal logins, User.where("lower(email) = 'priya@example.sg'").count
+  end
+
+  test "a v1 admin who also coaches is moved, without the admin role; one who doesn't is left out" do
+    import
+
+    assert_equal "maya@oldapp.example", moved(:maya).email
+    assert_equal [], moved(:maya).roles
+    assert_equal "staff_account", left_out(:staff)
+  end
+
+  test "spaces around a v1 email are dropped" do
+    import
+
+    assert_equal "nora.tan@oldapp.example", moved(:nora).email
   end
 
   test "the run can be told of more made-up accounts to leave out" do
@@ -115,9 +132,10 @@ class Import::V1::PeopleTest < ActiveSupport::TestCase
   test "the report counts each case" do
     users = import.tables["users"]
 
-    assert_equal 15, users.in_v1
-    assert_equal 5, users.written
-    assert_equal({ "closed_in_v1" => 1, "email_already_in_v2" => 1, "email_shared_in_v1" => 2, "never_confirmed" => 1,
+    assert_equal 17, users.in_v1
+    assert_equal 7, users.written
+    assert_equal({ "joined_existing_login" => 1 }, users.joined)
+    assert_equal({ "closed_in_v1" => 1, "email_shared_in_v1" => 2, "never_confirmed" => 1,
                    "no_valid_email" => 1, "staff_account" => 1, "switched_off_in_v1" => 2, "test_account" => 1 }, users.skipped)
     assert_equal({ "apple_id_kept_aside" => 1, "google_id_kept_aside" => 2, "name_from_email" => 1, "password_not_carried" => 1 },
                  users.notes)

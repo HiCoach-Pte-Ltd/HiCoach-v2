@@ -108,7 +108,7 @@ Smaller, found while building:
 
 ### Questions for Joshua
 
-- The move from v1: `docs/migration/v1-findings.md`, section 9, has 20 questions, each with a recommendation. The import is built on the recommendations until he changes one. Piece 1 rests on 9.12, 9.14 and 9.15.
+- The move from v1: `docs/migration/v1-findings.md`, section 9, has 20 questions, each with a recommendation. The import is built on the recommendations until he changes one. Piece 1 rests on 9.12 and 9.14, and on 9.15 for accounts the person deleted. For accounts an admin switched off it departs from 9.15 for now (see "Decisions made for Joshua").
 - The rehearsal copy of v1 on Google Cloud: `docs/migration/rehearsal-copy-plan.md` asks for a yes or no, and who does the AWS steps. Nothing is copied until he answers.
 - v1's security weaknesses (reported privately 12 Dec; details in the private HiCoach-v1 repository, `docs/security-notes.md`): who patches the live app, and when?
 - Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
@@ -125,16 +125,17 @@ Smaller, found while building:
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
-- 12 Dec 2026: the import loads into an empty v2 and refuses to load a second time; to import again, v2's database is emptied first. It never updates or deletes a row in v2.
+- 12 Dec 2026: the import loads into a v2 that holds no import yet and refuses to load a second time; to import again, v2's database is emptied first. It never updates or deletes a row in v2.
 - 12 Dec 2026: the import is a dry run unless it is told to write. The dry run does the work and undoes it, so its counts are the real ones.
 - 12 Dec 2026: where each v1 row went, or why it was left out, is kept in one table in v2 (`v1_imports`). v2 makes new ids; v1's ids are not reused.
-- 12 Dec 2026: these v1 accounts are not moved by the import: deleted by the person; switched off by an admin (until v2 can switch an account off); email never confirmed; v1 admins; every `@hicoach.com` address, as HiCoach's own test accounts; no valid email.
+- 12 Dec 2026: these v1 accounts are not moved by the import: deleted by the person; email never confirmed; v1 admins who have neither the coach nor the student role (an admin who also coaches or learns is moved, without the admin role); every `@hicoach.com` address, as HiCoach's own test accounts; no valid email.
+- 12 Dec 2026: accounts an admin switched off in v1 are not moved yet. This departs from recommendation 9.15, which is to import them unable to sign in or book. v2 has no switched-off state yet, so an imported one could sign in. Piece 2 of the plan builds that state, and then the import brings them in with it.
 - 12 Dec 2026: when two live v1 accounts have the same email apart from capital letters, neither is moved until a person has settled it in v1.
-- 12 Dec 2026: a v1 account whose email v2 already has is left out and counted, not merged.
+- 12 Dec 2026: a v1 account whose email v2 already has (a staff member who signed in to v2 before the import and is also a v1 coach) is joined to that login and counted. Nothing on the login is changed; later pieces attach the coach profile, credit and lessons to it.
 - 12 Dec 2026: the Google and Apple ids v1 holds are kept beside the login and not trusted. A moved person signs in with Google or Apple when the email Google or Apple confirms is the account's email, under v2's rule for everyone. The findings' fuller rule (9.12, a code by email when the email differs) is piece 2 of the plan.
 - 12 Dec 2026: no role is copied from v1. A moved login becomes a coach when its coach profile is imported and a student when its learner is. v1's admin role is never copied.
 - 12 Dec 2026: a password is carried only when it is a bcrypt hash; anything else is dropped and counted.
-- 12 Dec 2026: while the import runs, every record save, queued job, email, web request and live message in that process is refused. The checks sit in v2's own code and do nothing at any other time.
+- 12 Dec 2026: while the import runs, every record save, queued job, email, web request and live message in that process is refused. The checks sit in v2's own code and do nothing at any other time. They cover the import itself, not v2's job workers, which stay off until the go or no-go check has passed (plan, piece 13).
 - 12 Dec 2026: the import's report and errors never quote a row, and the SQL log is off during a run.
 
 ### Not tried for real yet

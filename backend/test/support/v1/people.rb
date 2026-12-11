@@ -22,6 +22,9 @@ module V1Database
     # v1 has no rule against two logins with one Google id.
     person.call(:chloe, "chloe@oldapp.example", "Chloe", "Moh", google_uid: "google-daniel"),
     person.call(:ben, "ben@oldapp.example", "Ben", "Ong", encrypted_password: ""),
+    person.call(:nora, "  Nora.Tan@oldapp.example ", "Nora", "Tan"),
+    # A v1 admin who also coaches.
+    person.call(:maya, "maya@oldapp.example", "Maya", "Goh"),
     # Left out.
     person.call(:closed, "priya_#{id(:closed)}_deleted@oldapp.example", "Priya", "Lim", deleted_at: Time.utc(2026, 1, 9)),
     person.call(:switched_off, "alex@oldapp.example", "Alex", "Tan", deactivate_at: Time.utc(2026, 2, 1)),
@@ -32,7 +35,7 @@ module V1Database
     person.call(:james, "james.wong@oldapp.example", "James", "Wong"),
     person.call(:james_capitals, "James.Wong@oldapp.example", "James", "Wong"),
     person.call(:no_email, "", "Ravi", "Nair"),
-    # priya@example.sg is already a login in v2's own test data.
+    # Joined: priya@example.sg is already a login in v2's own test data.
     person.call(:in_v2_already, "Priya@Example.sg", "Priya", "Lim")
   ]
 
@@ -43,7 +46,8 @@ module V1Database
   add "users_roles", [
     role.call(:lisa, :student), role.call(:lisa, :student), # the same role twice
     role.call(:daniel, :coach), role.call(:tom, :student), role.call(:chloe, :student), role.call(:ben, :student),
-    role.call(:staff, :admin), role.call(:seeded, :coach),
+    role.call(:staff, :admin), role.call(:seeded, :coach), role.call(:maya, :admin), role.call(:maya, :coach),
+    role.call(:in_v2_already, :coach),
     { user_id: id(:nobody), role_id: id("role-admin") },    # a login that doesn't exist
     { user_id: id(:tom), role_id: id("role-gone") }         # a role that doesn't exist
   ]

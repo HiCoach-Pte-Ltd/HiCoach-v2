@@ -18,6 +18,22 @@ class Import::V1::QuietTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs
   end
 
+  class AfterCommitJob < ApplicationJob
+    self.enqueue_after_transaction_commit = true
+    def perform = nil
+  end
+
+  test "a job that waits for the commit is stopped when it is handed over, not after the commit" do
+    ApplicationRecord.transaction(requires_new: true) do
+      quietly do
+        assert_raises(Reached) { AfterCommitJob.perform_later }
+        assert_raises(Reached) { ActiveJob.perform_all_later(AfterCommitJob.new, AfterCommitJob.new) }
+      end
+    end
+
+    assert_no_enqueued_jobs
+  end
+
   test "sending an email is stopped, now or later" do
     assert_raises(Reached) { quietly { email.deliver_now } }
     assert_raises(Reached) { quietly { email.deliver_later } }

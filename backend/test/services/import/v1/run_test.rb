@@ -38,10 +38,28 @@ class Import::V1::RunTest < ActiveSupport::TestCase
     report = Run.call(write: true)
 
     users = report.tables["users"]
-    assert_equal 15, users.in_v1
-    assert_equal 15, V1Import.where(v1_table: "users").count
-    assert_equal users.written, V1Import.where(v2_table: "users").count
+    assert_equal 17, users.in_v1
+    assert_equal 17, V1Import.where(v1_table: "users").distinct.count(:v1_id)
+    assert_equal 17, V1Import.where(v1_table: "users").count
+    assert_equal users.written + users.joined.values.sum, V1Import.where(v2_table: "users").count
     assert_equal users.skipped, V1Import.where(v2_id: nil).group(:skip_reason).count
+  end
+
+  test "the database refuses a v1 row left out twice" do
+    left_out = { v1_table: "users", v1_id: V1Database.id(:closed), skip_reason: "closed_in_v1", created_at: Time.current }
+
+    assert_raises(ActiveRecord::RecordNotUnique) { V1Import.insert_all!([ left_out, left_out.merge(skip_reason: "test_account") ]) }
+  end
+
+  test "a run that records a v1 row as both written and left out stops, and nothing it wrote stays" do
+    before = v2_state
+    both = step do
+      V1Import.insert_all!([ { v1_table: "users", v1_id: V1Database.id(:lisa), skip_reason: "test_account", created_at: Time.current } ])
+    end
+
+    error = assert_raises(Run::Stopped) { Run.call(write: true, steps: [ Import::V1::People.new, both ]) }
+    assert_match "WrittenAndLeftOut", error.message
+    assert_equal before, v2_state
   end
 
   test "a second run is refused and changes nothing" do
@@ -89,7 +107,9 @@ class Import::V1::RunTest < ActiveSupport::TestCase
   end
 
   test "a step whose counts don't add up stops the run" do
-    lossy = Class.new { def call(report) = report.add("users", in_v1: 15, written: 5, skipped: { "closed_in_v1" => 9 }) }.new
+    lossy = Class.new do
+      def call(report) = report.add("users", in_v1: 15, written: 5, joined: { "joined_existing_login" => 1 }, skipped: { "closed_in_v1" => 8 })
+    end.new
 
     assert_raises(Run::Stopped) { Run.call(write: true, steps: [ lossy ]) }
   end
@@ -110,7 +130,8 @@ class Import::V1::RunTest < ActiveSupport::TestCase
       assert_not_includes text.downcase, detail
       assert_not_includes log.string.downcase, detail
     end
-    assert_match "users: 15 in v1, 5 written to v2, 10 left out", text
+    assert_match "users: 17 in v1, 7 written to v2, 1 joined to a row v2 already has, 9 left out", text
+    assert_match "joined, joined_existing_login: 1", text
     assert_match(/"users"/, log.string)
   end
 end

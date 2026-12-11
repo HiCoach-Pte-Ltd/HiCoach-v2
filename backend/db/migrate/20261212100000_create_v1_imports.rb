@@ -11,8 +11,10 @@ class CreateV1Imports < ActiveRecord::Migration[8.1]
       t.string :skip_reason
       t.datetime :created_at, null: false
 
-      # One v1 row gives at most one row in a v2 table.
+      # One v1 row gives at most one row in a v2 table, and is left out at most once. That a row isn't
+      # both written and left out is checked at the end of a run (Import::V1::Run): an index can't say it.
       t.index %i[v1_table v1_id v2_table], unique: true
+      t.index %i[v1_table v1_id], unique: true, where: "v2_table IS NULL"
       t.check_constraint "(v2_table IS NULL) = (v2_id IS NULL) AND (v2_id IS NULL) <> (skip_reason IS NULL)",
                          name: "v1_imports_written_or_skipped"
     end
