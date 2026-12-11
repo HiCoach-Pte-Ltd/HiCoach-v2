@@ -65,6 +65,9 @@ Rails.application.routes.draw do
         resources :requests, only: :index, format: false do
           post :snooze, on: :collection
         end
+        resources :rain_notices, only: [], format: false do
+          post :read, on: :member
+        end
         resources :students, only: %i[index show], format: false do
           # The Students tab: every student with their lessons, earnings and credit.
           get :overview, on: :collection

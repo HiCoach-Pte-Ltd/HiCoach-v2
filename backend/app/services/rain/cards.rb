@@ -46,6 +46,11 @@ module Rain
 
     def call
       nudge if @lessons.any? && behind?
+      cards
+    end
+
+    # The same without asking for a run, for what the run itself reads (Rain::Notices).
+    def cards
       @lessons.each_with_object({}) do |lesson, out|
         card = card(lesson)
         out[lesson.id] = card if card

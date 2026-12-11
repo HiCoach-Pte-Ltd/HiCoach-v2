@@ -2,12 +2,13 @@ module Api
   module V1
     module Coach
       # Everything waiting for the coach's answer, and the snooze of the alarm-style pop-up that shows
-      # it (spec, "Notifications").
+      # it (spec, "Notifications"). The app asks for this every minute, so the rain notices come along.
       class RequestsController < CoachController
         # GET /api/v1/coach/requests
         def index
           now = Time.current
-          render json: ::Coach::Requests.new(coach_profile).call(now: now).merge(snoozed_until: snoozed_until(now))
+          render json: ::Coach::Requests.new(coach_profile).call(now: now)
+            .merge(rain_notices: ::Rain::Notices.open_for(coach_profile, now: now), snoozed_until: snoozed_until(now))
         end
 
         # POST /api/v1/coach/requests/snooze
