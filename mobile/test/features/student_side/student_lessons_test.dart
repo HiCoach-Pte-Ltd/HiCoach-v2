@@ -1,0 +1,564 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/ink_band.dart';
+import 'package:hi_coach/features/student_side/agenda_card.dart';
+import 'package:hi_coach/features/student_side/student_models.dart';
+import 'package:hi_coach/features/student_side/student_page.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+
+// Home, Lessons and a lesson's page for a student or parent, on the API's
+// example answers (docs/api/examples/student_*.json).
+
+const _homePath = '/api/v1/student/home';
+const _lessonsPath = '/api/v1/student/lessons';
+const _historyPath = '/api/v1/student/lessons/history';
+const _colors = HiCoachColors.brand;
+
+Map<String, dynamic> _example(String name) =>
+    readExample('student_$name')! as Map<String, dynamic>;
+
+/// A card of the example's shape, with [changes].
+Map<String, dynamic> _card(Map<String, dynamic> changes) => {
+  ...(_example('lessons')['lessons'] as List).first as Map<String, dynamic>,
+  ...changes,
+};
+
+class _FakeSharing implements Sharing {
+  final opened = <Uri>[];
+
+  @override
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// A parent's phone. [reply] answers first; the examples answer the rest.
+TestApp _app({
+  ResponseBody? Function(RequestOptions)? reply,
+  Sharing? sharing,
+}) => TestApp(
+  token: 'tok',
+  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
+  reply: (o) =>
+      reply?.call(o) ??
+      switch (o.path) {
+        '/api/v1/me' => jsonReply(200, {
+          'user': userJson(sides: ['student']),
+        }),
+        _homePath => jsonReply(200, _example('home')),
+        _lessonsPath => jsonReply(200, _example('lessons')),
+        _historyPath => jsonReply(200, _example('history')),
+        _ when o.path.startsWith('$_lessonsPath/') => jsonReply(
+          200,
+          _example('lesson'),
+        ),
+        _ => errorReply(404, 'not_found'),
+      },
+);
+
+/// Answers [path] with [body], and leaves the rest to the examples.
+ResponseBody? Function(RequestOptions) _only(String path, Object body) =>
+    (o) => o.path == path ? jsonReply(200, body) : null;
+
+void testPhone(
+  String name,
+  Future<void> Function(WidgetTester t) body, {
+  double height = 1600,
+}) => testWidgets(name, (t) async {
+  // Tall enough for the whole list, so nothing has to be scrolled to.
+  t.view.physicalSize = Size(390, height);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await body(t);
+});
+
+String _path(TestApp app) => app.container.read(routerProvider).state.uri.path;
+
+Future<void> _open(WidgetTester t, TestApp app, String path) async {
+  app.container.read(routerProvider).go(path);
+  await t.pumpAndSettle();
+}
+
+Finder _cardOn(String day) =>
+    find.ancestor(of: find.text(day), matching: find.byType(AgendaCardView));
+
+Color? _blockOf(WidgetTester t, Finder card) => t
+    .widget<Container>(
+      find.descendant(
+        of: card,
+        matching: find.byKey(const ValueKey('agenda-time-block')),
+      ),
+    )
+    .color;
+
+double _top(WidgetTester t, Finder f) => t.getTopLeft(f).dy;
+
+void main() {
+  group('Home', () {
+    testPhone('shows the next lesson, what waits, and the coach', (t) async {
+      final app = _app();
+      await app.pump(t);
+      expect(find.text('Hi Mei'), findsOneWidget);
+      expect(find.text('Sat 12 Dec'), findsOneWidget);
+      expect(find.text("Chloe's backhand with Daniel"), findsOneWidget);
+      expect(_blockOf(t, _cardOn('Today')), _colors.emerald500);
+
+      final names = [
+        'Next lesson',
+        'Waiting for you',
+        'Waiting for your coach',
+        'Your coach',
+      ];
+      for (final name in names) {
+        expect(find.text(name), findsOneWidget);
+      }
+      for (var i = 1; i < names.length; i++) {
+        expect(
+          _top(t, find.text(names[i - 1])),
+          lessThan(_top(t, find.text(names[i]))),
+        );
+      }
+      expect(find.text('Move to Mon 14 Dec, 5:00 pm?'), findsOneWidget);
+      expect(find.text('Accept this lesson?'), findsOneWidget);
+      expect(_blockOf(t, _cardOn('Sat 19 Dec')), _colors.amberSoft);
+      // The section's name already says who it waits for.
+      expect(find.text('Waiting for Daniel'), findsNothing);
+      expect(find.text('Daniel Reyes'), findsOneWidget);
+      expect(find.text('3 h of credit until 1 Oct 2027'), findsOneWidget);
+    });
+
+    testPhone('tells someone new where to start', (t) async {
+      final app = _app(
+        reply: _only(_homePath, {
+          ..._example('home'),
+          'next_lesson': null,
+          'waiting_for_you': [],
+          'waiting_for_coach': [],
+          'coaches': [],
+        }),
+      );
+      await app.pump(t);
+      expect(find.text('No lessons yet'), findsOneWidget);
+      expect(
+        find.text("Open your coach's link, or ask for one."),
+        findsOneWidget,
+      );
+      expect(find.text('Next lesson'), findsNothing);
+    });
+
+    testPhone('says so when nothing is booked, and names two coaches', (
+      t,
+    ) async {
+      final home = _example('home');
+      final coach = (home['coaches'] as List).first as Map<String, dynamic>;
+      final app = _app(
+        reply: _only(_homePath, {
+          ...home,
+          'next_lesson': null,
+          'waiting_for_you': [],
+          'waiting_for_coach': [],
+          'coaches': [
+            coach,
+            {
+              ...coach,
+              'name': 'Aisha Rahman',
+              'photo_url': null,
+              'credit_lines': [],
+            },
+          ],
+        }),
+      );
+      await app.pump(t);
+      expect(find.text('Nothing booked in the next 4 weeks.'), findsOneWidget);
+      expect(find.text('Waiting for you'), findsNothing);
+      expect(find.text('Your coaches'), findsOneWidget);
+      expect(find.text('Aisha Rahman'), findsOneWidget);
+    });
+
+    testPhone('can try again, and keeps what it had when a refresh fails', (
+      t,
+    ) async {
+      var up = false;
+      final app = _app(
+        reply: (o) =>
+            o.path == _homePath && !up ? errorReply(503, 'server_error') : null,
+      );
+      await app.pump(t);
+      expect(find.text('Hi Mei'), findsOneWidget);
+      expect(find.text("Couldn't load your lessons."), findsOneWidget);
+      up = true;
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.text('Next lesson'), findsOneWidget);
+
+      up = false;
+      await t.fling(find.text('Next lesson'), const Offset(0, 500), 1500);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _homePath), hasLength(3));
+      expect(find.text('Daniel Reyes'), findsOneWidget);
+    });
+
+    testPhone('keeps the clock readable once the dark band has scrolled away', (
+      t,
+    ) async {
+      t.view.padding = const FakeViewPadding(top: 47);
+      final app = _app();
+      await app.pump(t);
+      SystemUiOverlayStyle shown() => t.binding.renderViews.first.debugLayer!
+          .find<SystemUiOverlayStyle>(const Offset(10, 20))!;
+      expect(shown(), lightStatusBar);
+      await t.drag(find.text('Waiting for you'), const Offset(0, -400));
+      await t.pumpAndSettle();
+      expect(_top(t, find.text('Waiting for you')), lessThan(60));
+      expect(shown(), lightStatusBar);
+    }, height: 600);
+  });
+
+  group('Coming up', () {
+    testPhone('puts what needs an answer first, however far off it is', (
+      t,
+    ) async {
+      final app = _app(
+        reply: _only(_lessonsPath, {
+          'lessons': [
+            for (final day in ['Sat 12 Dec', 'Sat 19 Dec', 'Sat 26 Dec'])
+              _card({'id': day, 'day': day}),
+            _card({
+              'kind': 'lesson_link',
+              'id': 'far',
+              'state': 'waiting_for_you',
+              'day': 'Sat 20 Mar',
+              'line': 'Accept this lesson?',
+            }),
+          ],
+        }),
+      );
+      await app.pump(t);
+      await t.tap(find.text('Lessons'));
+      await t.pumpAndSettle();
+      expect(
+        _top(t, find.text('Waiting for you')),
+        lessThan(_top(t, find.text('Sat 20 Mar'))),
+      );
+      expect(
+        _top(t, find.text('Sat 20 Mar')),
+        lessThan(_top(t, find.text('By date'))),
+      );
+      expect(
+        _top(t, find.text('By date')),
+        lessThan(_top(t, find.text('Sat 12 Dec'))),
+      );
+      // Once, not in both places.
+      expect(find.text('Sat 20 Mar'), findsOneWidget);
+    });
+
+    testPhone('lists the rest by date, each in its own colour', (t) async {
+      final app = _app();
+      await app.pump(t);
+      await _open(t, app, Routes.studentLessons);
+      final days = [
+        'Sat 19 Dec',
+        'Tue 22 Dec',
+        'Today',
+        'Wed 16 Dec',
+        'Sat 26 Dec',
+        'Sat 2 Jan',
+      ];
+      for (var i = 1; i < days.length; i++) {
+        expect(
+          _top(t, find.text(days[i - 1])),
+          lessThan(_top(t, find.text(days[i]))),
+        );
+      }
+      expect(_blockOf(t, _cardOn('Today')), _colors.emerald500);
+      expect(_blockOf(t, _cardOn('Wed 16 Dec')), _colors.paper2);
+      expect(_blockOf(t, _cardOn('Sat 26 Dec')), _colors.paper2);
+      expect(_blockOf(t, _cardOn('Sat 2 Jan')), _colors.emerald50);
+      expect(find.text('Waiting for Daniel'), findsOneWidget);
+      expect(find.text('No lesson'), findsOneWidget);
+      expect(find.text('Pick another time by Sat 23 Jan.'), findsOneWidget);
+    });
+
+    testPhone('has no extra names when nothing needs an answer', (t) async {
+      final app = _app(
+        reply: _only(_lessonsPath, {
+          'lessons': [_card({})],
+        }),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLessons);
+      expect(find.text('Waiting for you'), findsNothing);
+      expect(find.text('By date'), findsNothing);
+      expect(find.text('Today'), findsOneWidget);
+    });
+
+    testPhone("doesn't call a lesson the next one when one comes before it", (
+      t,
+    ) async {
+      // Booked, but Lisa asked to move it: Home's next lesson is this one.
+      final app = _app(
+        reply: _only(_lessonsPath, {
+          'lessons': [
+            _card({
+              'state': 'waiting_for_coach',
+              'line': 'Asked to move to Sun 13 Dec, 7:00 am.',
+              'status': 'Waiting for Daniel',
+            }),
+            _card({'id': 'later', 'day': 'Sat 19 Dec'}),
+          ],
+        }),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLessons);
+      expect(_blockOf(t, _cardOn('Sat 19 Dec')), _colors.emerald50);
+    });
+
+    testPhone('says so when nothing is coming up', (t) async {
+      final app = _app(reply: _only(_lessonsPath, {'lessons': []}));
+      await app.pump(t);
+      await _open(t, app, Routes.studentLessons);
+      expect(find.text('Nothing coming up'), findsOneWidget);
+    });
+
+    testPhone('opens only what has a page in the app', (t) async {
+      final app = _app();
+      await app.pump(t);
+      await _open(t, app, Routes.studentLessons);
+      // The lesson Daniel sent, and the skipped week: not built yet.
+      for (final day in ['Tue 22 Dec', 'Sat 26 Dec']) {
+        await t.tap(_cardOn(day));
+        await t.pumpAndSettle();
+        expect(_path(app), Routes.studentLessons);
+      }
+      await t.tap(_cardOn('Sat 19 Dec'));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo(
+          'GET',
+          '$_lessonsPath/00000000-0000-4000-8000-000000000003',
+        ),
+        hasLength(1),
+      );
+      expect(find.text('Today, 11:00 am'), findsOneWidget);
+    });
+  });
+
+  group('History', () {
+    Future<TestApp> open(
+      WidgetTester t, {
+      ResponseBody? Function(RequestOptions)? reply,
+    }) async {
+      final app = _app(reply: reply);
+      await app.pump(t);
+      await _open(t, app, Routes.studentLessons);
+      await t.tap(find.text('History'));
+      await t.pumpAndSettle();
+      return app;
+    }
+
+    testPhone('has each month with what its lessons cost', (t) async {
+      final app = await open(t);
+      expect(
+        _top(t, find.text('December')),
+        lessThan(_top(t, find.text('November'))),
+      );
+      for (final cost in ['S\$80', 'Cancelled', 'S\$50']) {
+        expect(find.text(cost), findsOneWidget);
+      }
+      expect(find.text('Show more'), findsNothing);
+      // A class has no page.
+      await t.tap(find.text("Beginners' clinic with Daniel"));
+      await t.pumpAndSettle();
+      expect(find.text('History'), findsOneWidget);
+      await t.tap(find.text('Wed 2 Dec, 8:00 pm'));
+      await t.pumpAndSettle();
+      expect(find.text('Today, 11:00 am'), findsOneWidget);
+      // Back to the history, not to Coming up.
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentLessons);
+      expect(find.text('December'), findsOneWidget);
+    });
+
+    testPhone('adds the next page, and says when it cannot', (t) async {
+      Map<String, dynamic> row(String id, String when) => {
+        'id': id,
+        'when': when,
+        'title': 'Tennis with Daniel',
+        'who': 'Chloe',
+        'cost': null,
+      };
+      var up = false;
+      await open(
+        t,
+        reply: (o) {
+          if (o.path != _historyPath) return null;
+          if (o.queryParameters['page'] == '1') {
+            return jsonReply(200, {
+              'months': [
+                {
+                  'name': 'November',
+                  'lessons': [row('a', 'Sat 28 Nov, 11:00 am')],
+                },
+              ],
+              'next_page': 2,
+            });
+          }
+          return up
+              ? jsonReply(200, {
+                  'months': [
+                    {
+                      'name': 'November',
+                      'lessons': [
+                        row('a', 'Sat 28 Nov, 11:00 am'),
+                        row('b', 'Sat 21 Nov, 11:00 am'),
+                      ],
+                    },
+                    {
+                      'name': 'October',
+                      'lessons': [row('c', 'Sat 31 Oct, 11:00 am')],
+                    },
+                  ],
+                  'next_page': null,
+                })
+              : errorReply(429, 'slow_down');
+        },
+      );
+      await t.tap(find.text('Show more'));
+      await t.pumpAndSettle();
+      expect(find.text('test message for slow_down'), findsOneWidget);
+      up = true;
+      await t.tap(find.text('Show more'));
+      await t.pumpAndSettle();
+      expect(find.text('November'), findsOneWidget);
+      expect(find.text('Sat 28 Nov, 11:00 am'), findsOneWidget);
+      expect(find.text('Sat 21 Nov, 11:00 am'), findsOneWidget);
+      expect(find.text('October'), findsOneWidget);
+      expect(find.text('Show more'), findsNothing);
+    });
+
+    testPhone('says so when there is none', (t) async {
+      await open(
+        t,
+        reply: _only(_historyPath, {'months': [], 'next_page': null}),
+      );
+      expect(find.text('No past lessons'), findsOneWidget);
+    });
+  });
+
+  group("A lesson's page", () {
+    testPhone('says what it is, and opens the map', (t) async {
+      final sharing = _FakeSharing();
+      final app = _app(sharing: sharing);
+      await app.pump(t);
+      await t.tap(find.text("Chloe's backhand with Daniel"));
+      await t.pumpAndSettle();
+      expect(find.text('Booked'), findsOneWidget);
+      expect(
+        find.text("Chloe's backhand with Daniel\nChloe, 1 h"),
+        findsOneWidget,
+      );
+      for (final text in [
+        'Every Saturday',
+        'You book it',
+        '1 h of credit',
+        'From Daniel',
+        'From you',
+        changeOnTheWebsite,
+      ]) {
+        expect(find.text(text), findsOneWidget);
+      }
+      await t.tap(
+        find.textContaining('Condo court, East Coast', findRichText: true),
+      );
+      await t.pumpAndSettle();
+      expect(sharing.opened.single.host, 'www.google.com');
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentHome);
+    });
+
+    testPhone('that was cancelled offers no change', (t) async {
+      const id = 'gone';
+      final app = _app(
+        reply: _only('$_lessonsPath/$id', {
+          ..._example('lesson'),
+          'status': 'Cancelled',
+          'booked': false,
+          'lines': ['Daniel cancelled this lesson.'],
+          'notes': [],
+        }),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson(id));
+      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.text('Daniel cancelled this lesson.'), findsOneWidget);
+      expect(find.text(changeOnTheWebsite), findsNothing);
+      // Opened by its address: Back goes to Lessons.
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentLessons);
+    });
+
+    testPhone('says where to sort out a payment', (t) async {
+      final app = _app(
+        reply: _only('$_lessonsPath/pay', {
+          ..._example('lesson'),
+          'alerts': ['Your bank wants to approve the payment.'],
+        }),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('pay'));
+      expect(
+        find.text('Your bank wants to approve the payment. $fixOnTheWebsite'),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('that is not theirs shows no lesson', (t) async {
+      final app = _app(
+        reply: (o) => o.path == '$_lessonsPath/other'
+            ? errorReply(404, 'not_found')
+            : null,
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('other'));
+      expect(find.text("Couldn't load this lesson."), findsOneWidget);
+      expect(find.byTooltip('Back'), findsOneWidget);
+    });
+  });
+
+  testPhone('every screen fits a small phone with large text', (t) async {
+    t.view.physicalSize = const Size(320, 640);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = _app();
+    await app.pump(t);
+    expect(t.takeException(), isNull);
+    await _open(t, app, Routes.studentLessons);
+    expect(t.takeException(), isNull);
+    await t.tap(find.text('History'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await _open(t, app, Routes.studentLesson('x'));
+    expect(t.takeException(), isNull);
+  });
+
+  test('a state the app does not know is refused, not guessed', () {
+    expect(
+      () => AgendaCard.fromJson(_card({'state': 'paused'})),
+      throwsFormatException,
+    );
+  });
+}

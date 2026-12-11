@@ -1,0 +1,171 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/auth/session_controller.dart';
+import '../../core/widgets/avatar.dart';
+import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/ink_band.dart';
+import 'agenda_card.dart';
+import 'student_models.dart';
+import 'student_page.dart';
+import 'student_providers.dart';
+
+/// The student's Home (design/student, Home and Home-new): the next lesson,
+/// what waits for an answer, and their coaches.
+class StudentHomeScreen extends ConsumerWidget {
+  const StudentHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionControllerProvider);
+    final state = ref.watch(studentHomeProvider);
+    final home = state.value;
+    return StudentBandPage(
+      tab: 0,
+      onRefresh: () => ref.refresh(studentHomeProvider.future),
+      band: _Band(
+        firstName: session is SignedIn ? session.user.firstName : null,
+        home: home,
+      ),
+      children: home == null
+          ? [
+              StudentNotLoaded(
+                state: state,
+                failed: "Couldn't load your lessons.",
+                onRetry: () => ref.invalidate(studentHomeProvider),
+              ),
+            ]
+          : home.isNew
+          ? const [
+              HcEmptyStateCard(
+                title: 'No lessons yet',
+                text: "Open your coach's link, or ask for one.",
+              ),
+            ]
+          : [
+              if (home.waitingForYou.isNotEmpty)
+                WaitingForYou(home.waitingForYou),
+              if (home.waitingForCoach.isNotEmpty)
+                AgendaSection(
+                  'Waiting for your coach',
+                  cards: [
+                    for (final card in home.waitingForCoach)
+                      AgendaCardView(card, showStatus: false),
+                  ],
+                ),
+              if (home.coaches.isNotEmpty)
+                AgendaSection(
+                  home.coaches.length == 1 ? 'Your coach' : 'Your coaches',
+                  cards: [for (final coach in home.coaches) _Coach(coach)],
+                ),
+            ],
+    );
+  }
+}
+
+class _Band extends StatelessWidget {
+  const _Band({required this.firstName, required this.home});
+
+  final String? firstName;
+  final StudentHome? home;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final home = this.home;
+    final showsLesson = home != null && !home.isNew;
+    return HcInkBand(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // A long name, or large text, puts the day on the next line.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: HiCoachShape.space12,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  firstName == null ? 'Hi' : 'Hi $firstName',
+                  style: HiCoachText.title1.copyWith(color: c.paper),
+                ),
+              ),
+              if (showsLesson)
+                Text(
+                  home.today,
+                  style: HiCoachText.label.copyWith(color: c.greyOnDark),
+                ),
+            ],
+          ),
+          if (showsLesson) ...[
+            const SizedBox(height: HiCoachShape.space16),
+            Semantics(
+              header: true,
+              child: Text(
+                'Next lesson',
+                style: HiCoachText.labelStrong.copyWith(color: c.greyOnDark),
+              ),
+            ),
+            const SizedBox(height: HiCoachShape.space8),
+            if (home.nextLesson case final next?)
+              AgendaCardView(next, next: true)
+            else
+              Text(
+                'Nothing booked in the next 4 weeks.',
+                style: HiCoachText.bodyText.copyWith(color: c.paper),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A coach, with the credit the student has left with them. Book and Message
+/// come with pieces A6 and A8 of the student app plan.
+class _Coach extends StatelessWidget {
+  const _Coach(this.coach);
+
+  final StudentCoach coach;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.all(HiCoachShape.space16),
+        decoration: BoxDecoration(
+          color: c.paper,
+          border: Border.all(color: c.line),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        ),
+        child: Row(
+          spacing: HiCoachShape.space12,
+          children: [
+            HcAvatar(name: coach.name, photoUrl: coach.photoUrl, size: 56),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    coach.name,
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
+                  for (final line in coach.creditLines)
+                    Text(
+                      line,
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

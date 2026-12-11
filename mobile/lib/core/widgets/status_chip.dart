@@ -66,12 +66,15 @@ enum StatusChipKind {
 
 /// A word plus an icon, never colour alone. Wraps rather than cutting its word.
 class HcStatusChip extends StatelessWidget {
-  const HcStatusChip({super.key, required this.kind});
+  const HcStatusChip({super.key, required this.kind, this.label});
 
   factory HcStatusChip.forLesson(LessonCard lesson, {Key? key}) =>
       HcStatusChip(key: key, kind: StatusChipKind.forLesson(lesson));
 
   final StatusChipKind kind;
+
+  /// The student side's own words ("Waiting for Daniel"); null is the kind's.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +137,7 @@ class HcStatusChip extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              kind.label,
+              label ?? kind.label,
               style: HiCoachText.caption.copyWith(
                 color: textColor,
                 fontWeight: FontWeight.w600,

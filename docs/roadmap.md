@@ -133,9 +133,8 @@ hicoach.app come first, in seven pieces, and the app's student screens follow. T
 `docs/superpowers/plans/2026-12-08-slice-7-student-side.md`. The web pages, pieces 1
 to 6, are built (11 Dec 2026). Next are the app's student screens, in ten pieces that start with
 drawings for Joshua to agree: `docs/superpowers/plans/2026-12-11-student-app.md`. The drawings are
-agreed, signing in to either side is built, and so is the server for Home, Lessons and a lesson's
-page (11 Dec 2026); their screens are next. Piece 7, links that open the app,
-comes after them.
+agreed, and signing in to either side, Home, Lessons and a lesson's page are built (11 Dec 2026).
+Changing a lesson is next. Piece 7, links that open the app, comes after them.
 
 The student's "my coach" home; booking from the booking page, several lessons in one go, for me or a
 child; parent accounts and children; the student rescheduling and cancelling, with the early-cancel
