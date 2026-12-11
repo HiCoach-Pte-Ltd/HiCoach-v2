@@ -7,16 +7,21 @@ class PlaceSuggestion {
     required this.googlePlaceId,
     required this.name,
     required this.address,
+    this.ticket,
   });
 
   final String googlePlaceId;
   final String name;
   final String? address;
 
+  /// What a student's booking sends back for the one picked (an hour long).
+  final String? ticket;
+
   factory PlaceSuggestion.fromJson(Map<String, dynamic> j) => PlaceSuggestion(
     googlePlaceId: jsonString(j, 'google_place_id'),
     name: jsonString(j, 'name'),
     address: jsonOptString(j, 'address'),
+    ticket: jsonOptString(j, 'ticket'),
   );
 }
 

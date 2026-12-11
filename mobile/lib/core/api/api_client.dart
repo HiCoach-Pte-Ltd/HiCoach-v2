@@ -29,7 +29,9 @@ class ApiClient {
 
   final Dio _dio;
 
-  Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) =>
+  /// A list in [query] is sent once for each value, under a key that ends
+  /// in `[]` (`times[]`), as Rails reads it.
+  Future<Map<String, dynamic>> get(String path, {Map<String, Object>? query}) =>
       _send('GET', path, query: query);
 
   Future<Map<String, dynamic>> post(
@@ -69,7 +71,7 @@ class ApiClient {
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
-    Map<String, String>? query,
+    Map<String, Object>? query,
     Map<String, dynamic>? body,
   }) async {
     final token = await tokens.read();
