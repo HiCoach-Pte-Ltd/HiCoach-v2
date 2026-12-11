@@ -44,6 +44,21 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "2026-12-10T00:15:00+08:00", "2026-12-09" ], row.values_at("earned_at", "dated_on")
   end
 
+  test "a refund or chargeback for an older lesson is dated the day it happened, as the list is ordered" do
+    lesson = lessons(:priya_done)
+    refund = CoachEarning.create!(coach_profile: daniel, lesson: lesson, amount_cents: -2_000, source: "refund",
+                                  earned_at: t("2026-12-12 08:40"))
+    body = wallet_at("2026-12-12 08:45")
+    row = body["earnings"].find { _1["id"] == refund.id }
+    assert_equal "2026-12-12", row["dated_on"]
+    assert_operator lesson.starts_at.in_time_zone.to_date, :<, Date.new(2026, 12, 12)
+  end
+
+  test "a cancellation charge is dated the day the lesson was called off" do
+    first = wallet_at("2026-12-12 08:45")["earnings"].first
+    assert_equal [ "Cancelled lesson, James Wong", "2026-12-12" ], first.values_at("title", "dated_on")
+  end
+
   test "package money has no lesson, so its row is dated the day it was earned" do
     earning = CoachEarning.create!(coach_profile: daniel, amount_cents: 96_500, source: "package_upfront", earned_at: t("2026-12-12 08:40"))
     row = wallet_at("2026-12-12 08:45")["earnings"].find { _1["id"] == earning.id }

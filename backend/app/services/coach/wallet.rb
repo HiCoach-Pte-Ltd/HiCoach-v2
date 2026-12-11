@@ -187,14 +187,22 @@ module Coach
             .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
         waits = disagreed?(earning)
         pending = !waits && earning.occasion && earning.card_dispute_id.nil? && earning.occasion.ends_at > limit
-        # The day the row shows: a lesson's or class's own day (Singapore), not when it was charged,
-        # which can be after midnight (issue #254); package money has no lesson, so its earned day.
-        dated_on = (earning.occasion&.starts_at || earning.earned_at).in_time_zone.to_date
         { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
-          earned_at: earning.earned_at.in_time_zone.iso8601, dated_on: dated_on.iso8601,
+          earned_at: earning.earned_at.in_time_zone.iso8601, dated_on: dated_on(earning).iso8601,
           available_on: (available_on(earning).iso8601 if pending),
           waiting_line: ("waits for HiCoach's decision" if waits) }
       end
+    end
+
+    # Money taken when a lesson or class ends: its row shows that lesson's day (Singapore), not the
+    # charge's, which can be after midnight (issue #254).
+    AT_LESSON_END = %w[lesson_charge class_charge package_credit_used].freeze
+
+    # The day a row shows. Everything else (a cancellation charge, a chargeback, a refund, package
+    # money) shows the day it happened, so the dates follow the list's order.
+    def dated_on(earning)
+      at = AT_LESSON_END.include?(earning.source) && earning.occasion ? earning.occasion.starts_at : earning.earned_at
+      at.in_time_zone.to_date
     end
 
     # "Package paid upfront, Lisa Tan" when the purchase is known.
