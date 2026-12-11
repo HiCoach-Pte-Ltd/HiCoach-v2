@@ -42,6 +42,10 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Paid since"
     assert_includes response.body, "Sat 12 Dec 2026, 9:00 am"
     assert_includes response.body, ">Unpaid</a>"
+
+    owed.update!(paid_to: UnpaidCharge::CREDIT)
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "With credit from a renewed package"
   end
 
   def page

@@ -66,6 +66,7 @@
                 when "hicoach" then "To HiCoach, marked by #{charge.marked_paid_by&.name}"
                 when UnpaidCharge::NOBODY then "Not paid: let go after a disagreement, by #{charge.marked_paid_by&.name}"
                 when "coach" then "To the coach in person, marked by #{charge.marked_paid_by&.name}"
+                when UnpaidCharge::CREDIT then "With credit from a renewed package"
                 else "By card"
                 end %>
             <% if charge.covered? %><br>HiCoach paid the coach first<% end %>

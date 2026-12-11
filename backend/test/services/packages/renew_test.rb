@@ -189,7 +189,9 @@ module Packages
         assert_equal "paid", renewal.status
 
         # Paid with the new credit, as if it had been there: the coach earns at the package's rate.
-        assert_nil plain.reload.unpaid_charge
+        # The record of what she owed is kept, marked paid with credit.
+        paid = plain.reload.unpaid_charge
+        assert_equal [ UnpaidCharge::CREDIT, Time.current ], [ paid.paid_to, paid.paid_at ]
         assert_equal 60, plain.reserved_credit_minutes
         assert_equal [ renewal.hour_cents ], CoachEarning.where(lesson: plain, source: "package_credit_used").pluck(:amount_cents)
         # The distance charge is still owed by card; the other coach's lesson isn't touched.
@@ -202,6 +204,26 @@ module Packages
         assert_equal [ [ plain.starts_at.iso8601, 60 ], [ far.starts_at.iso8601, 60 ] ],
                      renewed.data["paid_lessons"].map { _1.values_at("starts_at", "minutes") }
         assert_equal 480, renewed.data["minutes_left"]
+      end
+    end
+
+    test "a lesson HiCoach has already paid Daniel for isn't paid again from the new credit" do
+      with_payments do |fake|
+        first = buy(fake)
+        lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-08 09:00"), ends_at: t("2026-12-08 10:00"), status: "completed")
+        owed = Payments::Unpaid.record(lesson, nil, now: lesson.ends_at)
+        lisa = users(:lisa)
+        StaffMember.create!(email: "lisa@hicoach.app", user: lisa, approves_payouts: true)
+        Payments::Unpaid.cover(owed, by: lisa, now: now)
+
+        book(3, 3, 3, 1)
+        renewal = first.reload.renewal
+        assert_equal "paid", renewal.status
+        assert_not owed.reload.paid?
+        assert_equal 0, lesson.reload.reserved_credit_minutes
+        assert_empty CoachEarning.where(lesson: lesson, source: "package_credit_used")
+        assert_equal 600, renewal.credit_batch.left_minutes
+        assert_empty told("package_renewed").sole.data["paid_lessons"]
       end
     end
 

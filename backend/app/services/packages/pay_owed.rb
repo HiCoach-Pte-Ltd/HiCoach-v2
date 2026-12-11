@@ -6,8 +6,8 @@ module Packages
   # - The lesson's unpaid minutes are taken from the new credit as used credit, and the coach is paid
   #   for them at the package's rate, like any lesson paid with credit (Earn.used).
   # - A distance charge is always paid by card, so it stays owed; the UnpaidCharge is brought down to
-  #   it. When nothing is left to pay, the UnpaidCharge goes: the lesson then reads as paid with credit
-  #   everywhere, and a bank approval still open for it is let go.
+  #   it. When nothing is left to pay, the UnpaidCharge is kept as paid to "credit" (a money record),
+  #   the lesson reads as paid with credit, and a bank approval still open for it is let go.
   # - Not touched: lessons with another coach or in another sport, places in group classes (credit
   #   doesn't pay for them), and lessons HiCoach has already paid the coach for (covered), whose
   #   money is HiCoach's.
@@ -32,7 +32,7 @@ module Packages
       Earn.used(use, lesson, now: now)
       cents = Lessons::Payment.new(lesson, now: now).card_cents
       if cents.zero?
-        charge.destroy!
+        charge.update!(paid_at: now, paid_to: UnpaidCharge::CREDIT)
         let_go_approvals(lesson, now)
       else
         charge.update!(amount_cents: cents)
