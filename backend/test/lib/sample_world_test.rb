@@ -37,7 +37,7 @@ class SampleWorldTest < ActiveSupport::TestCase
   test "the sample week, moved to a given Saturday, matches the designs" do
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     home = Coach::HomeSummary.new(daniel, now: t("2026-12-12 08:45")).call
-    assert_equal 147_568, home.dig(:money, :wallet_cents)
+    assert_equal [ 139_956, 7_612 ], home[:money].values_at(:wallet_cents, :pending_cents)
     assert_equal 4, home[:requests_waiting]
     assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336 }, home[:month])
   end
@@ -68,7 +68,7 @@ class SampleWorldTest < ActiveSupport::TestCase
     anchor = Date.new(2027, 3, 6)
     SampleWorld.load!(anchor_saturday: anchor)
     home = Coach::HomeSummary.new(daniel, now: now_for(anchor)).call
-    assert_equal 147_568, home.dig(:money, :wallet_cents)
+    assert_equal [ 139_956, 7_612 ], home[:money].values_at(:wallet_cents, :pending_cents)
     assert_equal 4, home[:requests_waiting]
     assert_equal "March", home.dig(:month, :name)
     assert_equal Date.new(2027, 3, 6), home.dig(:today, :date).then { Date.iso8601(_1) }
@@ -92,12 +92,22 @@ class SampleWorldTest < ActiveSupport::TestCase
                  daniel.packages.map { [ _1.sport.name, _1.hours, _1.price_cents, _1.expiry_weeks, _1.payout, _1.status ] }
   end
 
-  test "the coach can sign in with the password given, and only then" do
+  test "the coach and Lisa can sign in with the password given, and only then; nobody else can" do
+    can_sign_in = -> { User.where(email: SampleWorld::EMAILS).select { _1.valid_password?("sample-only-password") }.map(&:name).sort }
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY, coach_password: "sample-only-password")
-    user = User.find_by!(email: "daniel@example.sg")
-    assert user.valid_password?("sample-only-password")
+    assert_equal [ "Daniel Reyes", "Lisa Moh" ], can_sign_in.call
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
-    assert_not User.find_by!(email: "daniel@example.sg").valid_password?("sample-only-password")
+    assert_empty can_sign_in.call
+  end
+
+  test "Lisa gets the password where the sample week was loaded before she had one, and keeps the one she has" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    lisa = User.find_by!(email: "lisa.moh@example.sg")
+    assert_not SampleWorld.let_lisa_sign_in!("")
+    assert SampleWorld.let_lisa_sign_in!("sample-only-password")
+    assert lisa.reload.valid_password?("sample-only-password")
+    assert_not SampleWorld.let_lisa_sign_in!("another-password")
+    assert lisa.reload.valid_password?("sample-only-password")
   end
 
   test "the sample places are put on Google Maps while place search works, so their lessons can show rain" do

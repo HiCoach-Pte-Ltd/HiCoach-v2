@@ -83,8 +83,10 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
       assert_equal "nothing_to_withdraw", response.parsed_body.dig("error", "code")
       assert_equal 1, daniel.withdrawals.where(status: "requested").count
 
+      # Home's wallet is what can be withdrawn now, as the Wallet tab (issue #248): nothing, with
+      # James Wong's cancellation still pending.
       get "/api/v1/coach/home", headers: headers
-      assert_equal 7612, response.parsed_body.dig("money", "wallet_cents")
+      assert_equal [ 0, 7612, false ], response.parsed_body["money"].values_at("wallet_cents", "pending_cents", "can_withdraw")
     end
   end
 

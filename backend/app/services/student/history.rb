@@ -44,8 +44,14 @@ module Student
       @page = page.to_i.clamp(1, LAST_PAGE)
     end
 
+    # [start, Lesson or GroupClassPlace] for this page, newest first.
+    def records = rows.first(PER_PAGE)
+
+    # The number of the page before these in time, or nil.
+    def older_page = (@page + 1 if rows.size > PER_PAGE)
+
     def months
-      @months ||= rows.first(PER_PAGE).group_by { |starts_at, _| starts_at.in_time_zone.strftime("%B %Y") }
+      @months ||= records.group_by { |starts_at, _| starts_at.in_time_zone.strftime("%B %Y") }
                       .map { |name, found| Month.new(name: name, items: found.map { |_, record| item(record) }) }
     end
 
@@ -53,7 +59,7 @@ module Student
       @page == 1 ? "Nothing here yet. A lesson is listed here once it has ended." : "There are no older lessons."
     end
 
-    def older_path = ("#{PATH}?page=#{@page + 1}" if rows.size > PER_PAGE)
+    def older_path = ("#{PATH}?page=#{older_page}" if older_page)
 
     def newer_path
       return if @page == 1

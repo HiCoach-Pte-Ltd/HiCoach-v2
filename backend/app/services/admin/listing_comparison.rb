@@ -40,7 +40,7 @@ module Admin
         sport: sport, listing: listing, rate_cents: listing.hourly_rate_cents, added_at: listing.created_at,
         lessons_to_come: to_come.count, next_lesson_at: to_come.minimum(:starts_at),
         lessons_done: done.count, last_lesson_at: done.maximum(:starts_at),
-        students: lessons.where.not(status: %w[cancelled declined]).distinct.count(:learner_id),
+        students: lessons.where.not(status: %w[cancelled declined class_made]).distinct.count(:learner_id),
         weekly_lessons: RecurringSeries.where(coach_profile: @coach, sport: sport, status: %w[waiting_for_coach waiting_for_student active]).count,
         classes_to_come: GroupClass.where(coach_profile: @coach, sport: sport, status: "open").where("starts_at > ?", @now).count,
         waiting_rise: rise

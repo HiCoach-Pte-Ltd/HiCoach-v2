@@ -24,13 +24,14 @@ module Web
 
       pick = ::Places::Chosen.read(@coach, params[:ticket], now: Time.current, session: params[:session])
       render json: { name: pick.name, address: pick.place.address, charge_cents: pick.quote.cents,
-                     charge_line: Copy.surcharge_booking_line(@coach, pick.quote) }
+                     charge_line: Copy.surcharge_booking_line(@coach, pick.quote, classes: ::Student::BookingPage.classes?(@coach)) }
     rescue Requests::Refused => e
       render json: { error: { code: e.code, message: e.message } }, status: :unprocessable_entity
     end
 
     # POST /:slug/book {times: [ISO 8601 start, or "start/end" for one under an hour], sport_id, repeat,
-    # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, court_booker, note}
+    # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
+    # court_booker, note}
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
@@ -41,7 +42,8 @@ module Web
                                                           note: params[:note], place_ticket: params[:place_ticket],
                                                           place_charge_cents: params[:place_charge_cents],
                                                           place_session: params[:place_session],
-                                                          location_detail: params[:location_detail]).call
+                                                          location_detail: params[:location_detail],
+                                                          class_size: params[:class_size]).call
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.
       if result.approve
         return redirect_to(payment_page_path(result.approve.id, return_to: "/home/lessons/#{result.approve.id}"))

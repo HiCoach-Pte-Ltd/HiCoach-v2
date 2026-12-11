@@ -72,6 +72,41 @@ module Student
         ("Rescheduling is always free, if #{coach_first_name} accepts the new time." if Reschedules::Ask.taken_by?(@coach)) ].compact
     end
 
+    # Whether a student can start a group class with the coach (spec, "A student starts a class"): the coach
+    # has usual rates for one in a sport.
+    def self.classes?(coach_profile) = Requests::Book.coach_sports(coach_profile).any? { Requests::Book.class_sizes(_1).any? }
+
+    # [what the form sends, label] for "How many students?"; empty when the coach has no rates for
+    # classes. With several sports, every size any of them has.
+    def class_choices
+      sizes = class_sports.flat_map { Requests::Book.class_sizes(_1) }.uniq.sort
+      return [] if sizes.empty?
+
+      [ [ "", "Just one student" ], *sizes.map { [ _1.to_s, "A group class of up to #{_1}" ] } ]
+    end
+
+    # What each student pays in a class, for each sport with rates: "An hour of Tennis: S$80 alone, S$60
+    # each with 2, S$50 each with 3.", with "S$40 to S$80 each, by how many join" for many sizes.
+    def class_price_lines
+      class_sports.map do |coach_sport|
+        rates = GroupClasses::UsualRates.for(coach_sport).typed
+        cents = rates.map { _1[:hourly_rate_cents] }
+        each = if rates.size > 5 then "#{Copy.money(cents.min)} to #{Copy.money(cents.max)} each, by how many join"
+        else
+          rates.map { |rate| rate[:students] == 1 ? "#{Copy.money(rate[:hourly_rate_cents])} alone" : "#{Copy.money(rate[:hourly_rate_cents])} each with #{rate[:students]}" }.join(", ")
+        end
+        "An hour of #{coach_sport.sport.name}: #{each}."
+      end
+    end
+
+    def class_line
+      "Once #{coach_first_name} accepts, you get a link to send your friends, and they join without asking #{coach_first_name}. " \
+        "Each of you pays for yourself, by how many are in the class when it starts. A class needs a place."
+    end
+
+    def class_sports = @class_sports ||= Requests::Book.coach_sports(@coach).select { Requests::Book.class_sizes(_1).any? }
+    private :class_sports
+
     def pick_line = "Pick one or more times. Times next to each other make one longer lesson."
 
     # The days with a free time, earliest first.
@@ -175,7 +210,7 @@ module Student
       return unless Payments.on?
 
       "For a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days, the price is held on your card when you ask, " \
-        "not taken. It is let go if the lesson isn't booked."
+        "not taken. It is let go if the lesson isn't booked.#{' For a group class, the most your place can cost is held.' if class_choices.any?}"
     end
 
     # What the next page says once the request is sent. made: lessons or series requests.

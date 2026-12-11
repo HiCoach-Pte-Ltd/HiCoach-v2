@@ -47,6 +47,9 @@ module Student
       end
     end
 
+    # The class a request for a weekly group class became.
+    def class_path = ("/g/#{@series.group_class_series.display_code}" if @series.status == "class_made")
+
     def take_back_path = ("#{path}/take_back" if waiting?)
 
     # Label and value pairs.
@@ -54,18 +57,24 @@ module Student
       first = @series.first_starts_at
       [
         [ "When", "#{Copy.weekday_plural(@series.weekday)} at #{Copy.time(first)}" ],
-        [ "First lesson", Copy.day(first) ],
+        [ @series.for_class? ? "First class" : "First lesson", Copy.day(first) ],
         [ "Length", Copy.duration(@series.duration_minutes) ],
         [ "Place", @series.location_name || "To be agreed with #{coach_first_name}" ],
         ([ "Court", court_line ] if court_line),
         ([ "For", @series.learner.name ] if @series.learner.user_id != @user.id),
-        [ "Price", "#{Copy.money(Lesson.price_cents_for(@series.rate_cents, @series.duration_minutes))} a lesson" ]
+        *price_rows
       ].compact
     end
 
     def note_for_coach = @series.student_note_for_coach.presence
 
     private
+
+    def price_rows
+      return GroupClasses::AskedFor.student_rows(@series, coach_first_name) if @series.for_class?
+
+      [ [ "Price", "#{Copy.money(Lesson.price_cents_for(@series.rate_cents, @series.duration_minutes))} a lesson" ] ]
+    end
 
     def court_line
       case @series.court_booker

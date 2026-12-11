@@ -117,6 +117,20 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal example("coach_holidays.json"), response.parsed_body
   end
 
+  test "a holiday that runs straight into the next one says the coach is back after the last" do
+    # The fixture holiday is Thu 24 – Sun 27 Dec; these two lead up to it, one day after another.
+    CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-21", ends_on: "2026-12-22")
+    CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-23", ends_on: "2026-12-23")
+    CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2027-01-04", ends_on: "2027-01-05")
+    list = get_list
+    assert_equal [ "You're back Mon 28 Dec." ] * 3 + [ "You're back Wed 6 Jan." ], list.map { _1["back"] }
+  end
+
+  test "another coach's holiday the next day doesn't change when this coach is back" do
+    CoachHoliday.create!(coach_profile: coach_profiles(:new_coach), starts_on: "2026-12-28", ends_on: "2026-12-30")
+    assert_equal "You're back Mon 28 Dec.", get_list.find { _1["dates"] == "Thu 24 – Sun 27 Dec" }["back"]
+  end
+
   test "the list has every holiday that hasn't ended, soonest first, and only the coach's own" do
     CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2027-02-01", ends_on: "2027-02-05")
     CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-14", ends_on: "2026-12-14")

@@ -13,7 +13,7 @@ module SampleWorld
   DESIGN_SATURDAY = Date.new(2026, 12, 12)
   COACH_EMAIL = "daniel@example.sg"
 
-  # name, email, roles. Only the coach can sign in (and only when a password is given).
+  # name, email, roles. Only the coach and a parent, Lisa, can sign in (SIGN_IN), and only when a password is given.
   PEOPLE = {
     daniel: [ "Daniel Reyes", COACH_EMAIL, %w[coach] ],
     priya: [ "Priya Lim", "priya@example.sg", %w[student] ],
@@ -27,6 +27,7 @@ module SampleWorld
     sarah_chen: [ "Sarah Chen", "sarah.chen@example.sg", %w[student] ]
   }.freeze
   EMAILS = PEOPLE.values.map { _1[1] }.freeze
+  SIGN_IN = %i[daniel lisa].freeze
 
   # Daniel's weekly hours: weekday (1 = Monday ... 7 = Sunday) => [from hour, to hour] spans.
   WEEKLY_HOURS = {
@@ -100,6 +101,15 @@ module SampleWorld
     end
   end
 
+  # Lets Lisa sign in with the coach's password where the sample week was loaded before she could (11 Dec
+  # 2026). Returns whether it changed anything.
+  def self.let_lisa_sign_in!(password)
+    lisa = User.find_by(email: PEOPLE.dig(:lisa, 1))
+    return false unless allowed_here? && password.present? && lisa && lisa.encrypted_password.blank?
+
+    lisa.update!(password: password)
+  end
+
   # Never on the live server. The test server (staging) runs in production mode with HICOACH_STAGING=1 and
   # holds only made-up people, so the sample week may go there.
   def self.allowed_here?
@@ -171,7 +181,7 @@ module SampleWorld
     def create_people
       @users = PEOPLE.to_h do |key, (name, email, roles)|
         user = User.new(name: name, email: email, roles: roles)
-        user.password = @coach_password if key == :daniel && @coach_password.present?
+        user.password = @coach_password if SIGN_IN.include?(key) && @coach_password.present?
         user.save!
         [ key, user ]
       end

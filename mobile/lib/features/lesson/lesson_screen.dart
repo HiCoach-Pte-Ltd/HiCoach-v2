@@ -378,7 +378,7 @@ class _Body extends ConsumerWidget {
     final (icon, label) = switch (a) {
       LessonAction.reschedule => (Symbols.edit_calendar_rounded, 'Reschedule'),
       LessonAction.message => (Symbols.chat_bubble_rounded, 'Message'),
-      LessonAction.reportWeather => (Symbols.cloud_rounded, 'Report weather'),
+      LessonAction.reportWeather => (Symbols.cloud_rounded, 'Weather stop'),
       LessonAction.cancel => (Symbols.cancel_rounded, 'Cancel'),
       LessonAction.waive => (Symbols.undo_rounded, 'Give credit back'),
       LessonAction.skipWeek => (Symbols.event_busy_rounded, 'Skip a week'),

@@ -152,12 +152,15 @@ module Copy
     "calendar_pick" => "Pick calendars from your list.",
     "card_needed" => "Add a card before you confirm.",
     "book_own_page" => "This is your own booking page. Students book here.",
+    "link_own" => "This is your own lesson link. Send it to your student to confirm.",
     "book_closed" => "This coach isn't taking bookings here yet.",
     "book_sport" => "Pick one of the sports this coach teaches.",
     "book_court" => "Choose who books the court, or leave it for later.",
     "book_who" => "Pick who the lesson is for.",
     "book_times" => "Pick at least one time, and no more than 12.",
     "book_too_long" => "A lesson can be up to 3 hours. Pick no more than 3 times in a row.",
+    "book_class_size" => "Pick a class size this coach has for the sport.",
+    "book_class_place" => "Pick the place for a group class, so your friends know where to go.",
     "book_asked_already" => "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.",
     "book_card_needed" => "Add a card before you book.",
     "child_name" => "Type your child's name, up to 80 characters.",
@@ -189,6 +192,7 @@ module Copy
     "travel_none_left" => "HiCoach has used its free look-ups on Google Maps for this month. Try again next month.",
     "travel_used" => "You've already worked out your travel this month.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
+    "slow_down" => "That's a lot at once. Wait a minute, then try again.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "places_sign_in" => "Sign in again to search for a place.",
     "price_applies_to" => "Pick who the new price is for.",
@@ -353,11 +357,13 @@ module Copy
   # Under the place picked on the coach's booking page: "Daniel adds a S$30 distance charge to each
   # lesson here, because the place is 5 km or more from where Daniel's trips start. It isn't charged
   # if the lesson is cancelled." nil when the coach charges nothing for any place.
-  def self.surcharge_booking_line(coach_profile, quote)
+  # classes: the coach has group classes a student can start, which split the charge.
+  def self.surcharge_booking_line(coach_profile, quote, classes: false)
     first = first_name(coach_profile.user.name)
     if quote.charged?
       "#{first} adds a #{money(quote.cents)} distance charge to each lesson here, because the place is " \
-        "#{surcharge_band(quote.km, "#{first}'s")}. " + surcharge_no_trip_line(coach_profile, late: "you cancel late")
+        "#{surcharge_band(quote.km, "#{first}'s")}. " + surcharge_no_trip_line(coach_profile, late: "you cancel late") +
+        (classes ? " A group class splits it among the students." : "")
     elsif %i[near no_route].include?(quote.why)
       "No distance charge for this place."
     end

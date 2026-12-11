@@ -12,6 +12,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
@@ -30,6 +31,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {
@@ -59,6 +61,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
@@ -77,6 +80,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
@@ -99,6 +103,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {
@@ -128,6 +133,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
@@ -148,6 +154,7 @@
       "private_note_from": "Sat 12 Dec",
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {
@@ -177,6 +184,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {
@@ -206,6 +214,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {
@@ -235,6 +244,7 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
@@ -255,6 +265,7 @@
       "private_note_from": "Sat 12 Dec",
       "status": "confirmed",
       "late_cancellation": false,
+      "weather_stopped": false,
       "rain": null,
       "money": null,
       "credit": {

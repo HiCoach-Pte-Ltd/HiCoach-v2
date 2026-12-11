@@ -48,6 +48,17 @@ class GroupClassPlace < ApplicationRecord
   # The money for it is held on the payer's card.
   def held? = card_payments.exists?(status: "held")
 
+  # The place of the student who started the class.
+  def starter? = learner_id == group_class.started_by_id
+
+  # Whether it is paid for. In a cancelled class, only the place of the student who started it and
+  # cancelled it late (GroupClasses::GiveUp).
+  def to_pay?
+    return late? if group_class.cancelled_reason == "starter"
+
+    group_class.status == "open" && (status == "confirmed" || late?)
+  end
+
   def late? = status == "cancelled" && !late_charge_cents.nil?
   def counts? = status == "confirmed" || (late? && still_counts != false)
 

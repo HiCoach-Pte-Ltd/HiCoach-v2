@@ -89,7 +89,7 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
       options = GroupClasses::WeatherStop.new(group_class, now: t("2026-12-16 08:22")).options
       assert_equal "Time played rounds up to the next 15 minutes.", options[:step_line]
       assert_equal [ "8:00 am", "8:05 am", "8:10 am", "8:15 am", "8:20 am" ], options[:stop_times].map { _1[:label] }
-      assert_equal [ "2026-12-16T08:20:00+08:00", 30, 30, "Report weather at 8:20 am" ],
+      assert_equal [ "2026-12-16T08:20:00+08:00", 30, 30, "Weather stop at 8:20 am" ],
                    options[:stop_times].last.values_at(:stopped_at, :played_minutes, :unplayed_minutes, :button)
       assert_equal [ "30 min counts as played. Each student pays S$25 instead of S$50.", "You earn S$69.30 instead of S$141.60.",
                      "No credit is given for the rest." ], options[:stop_times].last[:lines]

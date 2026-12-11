@@ -18,9 +18,14 @@ module GroupClasses
         now > group_class.cancellation_window_closes_at && !(place.free_until && now <= place.free_until)
     end
 
-    # What giving up this place now costs, in cents; nil when it is free.
+    # What giving up this place now costs, in cents; nil when it is free. The student who started the
+    # class cancels it for everyone, so nobody travels: their share of the distance charge is in it only
+    # when the coach charges it all the same, as for a lesson.
     def self.cost_cents(place, now:)
-      Price.cents(place.group_class, place.group_class.counted) if late?(place, now: now)
+      return unless late?(place, now: now)
+
+      group_class = place.group_class
+      Price.cents(group_class, group_class.counted, trip: !place.starter? || group_class.surcharge_when_no_trip)
     end
 
     # Gives up the place, and tells the payer when it costs them (class_late_charge): another parent,
