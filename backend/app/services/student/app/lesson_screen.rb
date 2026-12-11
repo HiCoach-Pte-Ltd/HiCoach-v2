@@ -39,8 +39,7 @@ module Student
           [ "Place", @lesson.location_name || "Agree with #{@page.coach_first_name}", Places.maps_url(@lesson) ],
           ([ "Court", court ] if court),
           ([ "Paid by", @page.other_payer.name ] if @page.other_payer),
-          ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if price && @lesson.surcharge_cents.positive?),
-          ([ "Price", price ] if price),
+          *price_rows,
           ([ "Payment", @page.payment_line ] if @page.payment_line)
         ].compact
       end
@@ -50,6 +49,13 @@ module Student
         when "student" then "You book it"
         when "coach" then "#{@page.coach_first_name} books it"
         end
+      end
+
+      # A booking that asks for a group class has the price for each number of students instead.
+      def price_rows
+        return GroupClasses::AskedFor.student_rows(@lesson, @page.coach_first_name) if @lesson.for_class? && @lesson.status == "waiting_for_coach"
+
+        [ ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if price && @lesson.surcharge_cents.positive?), ([ "Price", price ] if price) ]
       end
 
       # How a lesson still to be paid is paid: "1 h of credit", "S$80", or "30 min of credit, S$40". A past

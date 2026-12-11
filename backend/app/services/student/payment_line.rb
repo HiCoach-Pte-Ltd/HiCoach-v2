@@ -77,6 +77,8 @@ module Student
       "Paid monthly, #{Copy.money(share.cents)} #{went}"
     end
 
+    def cancelled? = @subject.status == "cancelled" || (!lesson? && @subject.group_class.status == "cancelled")
+
     # A lesson or class that went ahead, or a cancellation that is charged.
     def to_pay?
       return @subject.to_pay? unless lesson?

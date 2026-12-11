@@ -221,7 +221,7 @@ The Lessons tab, "History": the lessons and group classes that ended, and the bo
 
 ### GET /api/v1/student/lessons/:id
 
-A lesson's own page. `200` with `status` ("Booked", "Waiting for Daniel", "Cancelled"), `booked` (whether it is still to come and booked), `when` ("Today, 11:00 am", or "3 times offered"), `title`, `who` ("Chloe, 1 h"), `coach`, `alerts` (a payment that needs the person now), `lines` (other sentences about the lesson), `rows` (`label`, `value` and, for a place picked from Google Maps, `maps_url`) and `notes` (`label`, `text`). Show the words as they are. `404 not_found` for a lesson that is neither the login's nor their child's. Opening a lesson the coach cancelled records that the person has seen it. Example: [`examples/student_lesson.json`](examples/student_lesson.json).
+A lesson's own page. `200` with `status` ("Booked", "Waiting for Daniel", "Cancelled"), `booked` (whether it is still to come and booked), `when` ("Today, 11:00 am", or "3 times offered"), `title`, `who` ("Chloe, 1 h"), `coach`, `alerts` (a payment that needs the person now), `lines` (other sentences about the lesson), `rows` (`label`, `value` and, for a place picked from Google Maps, `maps_url`) and `notes` (`label`, `text`). Show the words as they are. `404 not_found` for a lesson that is neither the login's nor their child's, or a booking that became a group class. A booking that asks for a group class has the rows `Class` and `Price`, with what each student pays for each number in it. Opening a lesson the coach cancelled records that the person has seen it. Example: [`examples/student_lesson.json`](examples/student_lesson.json).
 
 ### GET /api/v1/coach/conversations
 

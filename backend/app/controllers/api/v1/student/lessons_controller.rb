@@ -13,10 +13,10 @@ module Api
         end
 
         # GET /api/v1/student/lessons/:id. A lesson that is neither the login's nor their child's is "not
-        # found", the same as one that doesn't exist.
+        # found", the same as one that doesn't exist, and so is a booking that became a group class.
         def show
           lesson = ::Student::LessonPage.find(current_user, params[:id])
-          return not_found unless lesson
+          return not_found if lesson.nil? || lesson.status == "class_made"
 
           # The student opening a lesson the coach cancelled is when they saw it (LessonEvent).
           LessonEvent.seen!(lesson, current_user)
