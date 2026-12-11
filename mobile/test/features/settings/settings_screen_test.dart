@@ -369,6 +369,59 @@ void main() {
     });
   });
 
+  group('asking before accepting one of several same-time requests', () {
+    const off =
+        'When students ask for the same time, Accept answers at once and '
+        'declines the others.';
+    SwitchListTile row(WidgetTester t) => t.widget<SwitchListTile>(
+      find.byKey(const ValueKey('setting-confirm-same-time')),
+    );
+
+    testPhone('is on, with what Accept does, and turns off', (t) async {
+      final app = settingsApp(
+        replies: {
+          ('PATCH', '/api/v1/coach/settings'): (_) => jsonReply(
+            200,
+            settingsWith(
+              settings: {'confirm_same_time_accept': false},
+              lines: {'confirm_same_time_accept': off},
+            ),
+          ),
+        },
+      );
+      await openSettings(t, app);
+      expect(row(t).value, isTrue);
+      expect(
+        find.text(
+          "When students ask for the same time, you're asked before "
+          'accepting one, because the others are declined.',
+        ),
+        findsOneWidget,
+      );
+      await t.tap(find.byKey(const ValueKey('setting-confirm-same-time')));
+      await t.pumpAndSettle();
+      expect(patchSent(app), {'confirm_same_time_accept': false});
+      expect(row(t).value, isFalse);
+      expect(find.text(off), findsOneWidget);
+    });
+
+    testPhone('is not shown by a backend from before it', (t) async {
+      final body = settingsWith();
+      (body['settings'] as Map).remove('confirm_same_time_accept');
+      (body['lines'] as Map).remove('confirm_same_time_accept');
+      await openSettings(
+        t,
+        settingsApp(
+          replies: {
+            ('GET', '/api/v1/coach/settings'): (_) => jsonReply(200, body),
+          },
+        ),
+      );
+      expect(find.text('Same-time requests'), findsNothing);
+      expect(find.text('24 hours before'), findsOneWidget);
+    });
+  });
+
   testPhone('distance surcharges are saved together', (t) async {
     final app = settingsApp(
       replies: {

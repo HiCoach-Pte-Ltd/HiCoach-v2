@@ -51,7 +51,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "cancellation_window_hours" => 24, "cancellation_night_before" => nil, "minimum_notice_hours" => 0,
                    "travel_minutes" => 0, "weather_step_minutes" => 15, "reschedule_times_limit" => nil,
                    "trips_start_from" => nil, "trips_start_place_id" => nil, "trips_start_address" => nil, "surcharge_tiers" => [], "surcharge_when_no_trip" => false, "tags" => [],
-                   "custom_times" => true }, body["settings"])
+                   "custom_times" => true, "confirm_same_time_accept" => true }, body["settings"])
     assert_equal [ "2 hours before", "4 hours before", "6 hours before", "12 hours before", "24 hours before", "48 hours before",
                    "72 hours before", "6 pm the night before", "7 pm the night before", "8 pm the night before",
                    "9 pm the night before", "10 pm the night before" ], body.dig("choices", "cancellation").map { _1["label"] }
@@ -95,10 +95,20 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
                  [ body.dig("settings", "custom_times"), body.dig("lines", "custom_times") ]
   end
 
+  test "the coach turns off, and back on, being asked before accepting one of several requests for a time" do
+    patch_settings(:new_coach, confirm_same_time_accept: false)
+    assert_response :ok
+    assert_equal false, body.dig("settings", "confirm_same_time_accept")
+    assert_equal "When students ask for the same time, Accept answers at once and declines the others.",
+                 body.dig("lines", "confirm_same_time_accept")
+    patch_settings(:new_coach, confirm_same_time_accept: true)
+    assert_equal true, body.dig("settings", "confirm_same_time_accept")
+  end
+
   test "a setting that isn't one of its choices is 422 invalid_setting and nothing changes" do
     [ { travel_minutes: 7 }, { cancellation_window_hours: 3 }, { cancellation_night_before: "17:00" }, { cancellation_night_before: "8pm" },
       { weather_step_minutes: "soon" }, { reschedule_times_limit: 4 }, { tags: [ "free_coffee" ] }, { surcharge_when_no_trip: "yes" },
-      { trips_start_from: "x" * 121 }, { custom_times: "off" }, { custom_times: nil } ].each do |change|
+      { trips_start_from: "x" * 121 }, { custom_times: "off" }, { custom_times: nil }, { confirm_same_time_accept: "no" } ].each do |change|
       patch_settings(:new_coach, **change)
       assert_response :unprocessable_entity, change.inspect
       assert_equal "invalid_setting", error_code

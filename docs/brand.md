@@ -101,6 +101,11 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   the Ink band on Home, the agenda card with its time block, the rows, the switch, the chips and
   the empty card. They share one spacing scale and one button height (`web.css`). A page that has
   no drawing yet still sits in the same frame and uses the same parts.
+- **Same-time requests fly off like flash cards** (Joshua, 11 Dec 2026). He asked for "a card
+  swiping style where one is placed behind the other" with "a flash card style animation". It is
+  the one larger motion in the coach app, above MOTION 1: the front card slides and turns off
+  the side and fades in about 0.3 seconds while the next one grows into place. With reduced
+  motion on, the card just changes. See "Booking a lesson" in `docs/requirements.md`.
 
 The skill's three dials, which say how bold a screen should be (Recommended, read from "The app's
 look" below; Joshua has not been asked): ENERGY 2 (balanced: one Ink band and large numbers, not
