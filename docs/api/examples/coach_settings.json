@@ -14,6 +14,7 @@
       { "km": 10, "dollars": 40 }
     ],
     "surcharge_when_no_trip": false,
+    "custom_times": true,
     "tags": ["balls_provided", "kid_friendly"]
   },
   "choices": {
@@ -79,7 +80,8 @@
     "travel": "Students can't book the 15 minutes before or after a lesson, so you have time to travel.",
     "weather_step": "If weather stops a lesson, time played rounds up to the next 15 minutes. Lessons already booked keep their choice.",
     "reschedule_times": "A student asking to move a lesson can offer as many times as they like.",
-    "surcharges": "Saved for when distance charges are added to prices. Until then no distance charge is added."
+    "surcharges": "Saved for when distance charges are added to prices. Until then no distance charge is added.",
+    "custom_times": "Students can ask for a time of their own, even outside your weekly hours. You accept or decline it."
   },
   "response_time": null
 }

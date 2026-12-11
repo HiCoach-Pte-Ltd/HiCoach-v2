@@ -400,4 +400,6 @@ Rails.application.routes.draw do
   get ":slug", to: "web/booking_pages#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }, as: :booking_page
   post ":slug/book", to: "web/booking_pages#create", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   post ":slug/place", to: "web/booking_pages#place", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  get ":slug/custom", to: "web/booking_pages#custom", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  get ":slug/custom/check", to: "web/booking_pages#check", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
 end

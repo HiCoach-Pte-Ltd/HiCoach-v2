@@ -169,3 +169,9 @@ goes back to Joshua, with the website's page as the way out.
   another time for a skipped week start on the half hour too, on the website and in
   `GET /api/v1/student/lessons/:id/move`. Not yet: the custom time, the booking page's details step, a
   booking API for the app, and the app's booking screens.
+- 12 Dec 2026: the custom time on the server and hicoach.app: `Requests::CustomTime` (15-minute steps,
+  30 minutes to 2 hours, outside the weekly hours allowed, nothing of the coach's in the way, the travel
+  time, notice and 4 weeks), `Requests::Book` with `custom`, the page `/:slug/custom` that asks
+  `/:slug/custom/check` as the time changes, "Outside your weekly hours" on the coach's request, and the
+  coach's `custom_times` setting with its switch in the coach app. Not yet: the booking page's details
+  step, a booking API for the app, and the app's booking screens with the custom time.

@@ -18,7 +18,12 @@ class CoachSettings {
     required this.surchargeWhenNoTrip,
     required this.lines,
     required this.responseTime,
+    this.customTimes = true,
   });
+
+  /// Whether students can ask for a custom time on the booking page (spec,
+  /// "A custom time, 11 Dec 2026"). On until the coach turns it off.
+  final bool customTimes;
 
   /// "Usually replies within 1 hour": how fast the coach answers chat
   /// messages, as students see it. Null until the coach has replied 5 times.
@@ -127,6 +132,10 @@ class CoachSettings {
           ? jsonOptString(s, 'trips_start_address')
           : null,
       surchargeWhenNoTrip: jsonBool(s, 'surcharge_when_no_trip'),
+      // Read only when sent, so an answer from before the switch loads.
+      customTimes: s.containsKey('custom_times')
+          ? jsonBool(s, 'custom_times')
+          : true,
       lines: SettingsLines.fromJson(jsonMap(json, 'lines')),
       responseTime: switch (json['response_time']) {
         final String line => line,
@@ -196,6 +205,7 @@ class SettingsLines {
     required this.weatherStep,
     required this.rescheduleTimes,
     required this.surcharges,
+    this.customTimes,
   });
 
   final String cancellation;
@@ -205,6 +215,9 @@ class SettingsLines {
   final String rescheduleTimes;
   final String surcharges;
 
+  /// Under the custom times switch; null from a server from before it.
+  final String? customTimes;
+
   factory SettingsLines.fromJson(Map<String, dynamic> json) => SettingsLines(
     cancellation: jsonString(json, 'cancellation'),
     minimumNotice: jsonString(json, 'minimum_notice'),
@@ -212,5 +225,8 @@ class SettingsLines {
     weatherStep: jsonString(json, 'weather_step'),
     rescheduleTimes: jsonString(json, 'reschedule_times'),
     surcharges: jsonString(json, 'surcharges'),
+    customTimes: json.containsKey('custom_times')
+        ? jsonString(json, 'custom_times')
+        : null,
   );
 }

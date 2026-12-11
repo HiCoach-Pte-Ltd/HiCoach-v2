@@ -368,6 +368,24 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-book-picked ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
 .web-book-picked[hidden] { display: none; }
 
+/* A custom time (spec, "A custom time, 11 Dec 2026"): "Custom time" sits under the starts as the
+   secondary button, so the starts stay the first choice. Its page stacks Day, Starts and Ends, then
+   the answer in the drawing's colours: Emerald on Emerald 50 when the coach is free, Danger on Paper
+   when not. The words say which, so colour is never the only sign. */
+.web-book-custom { color: var(--ink); }
+.web-book-custom:hover { background: var(--line); }
+.web-book-custom-change { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; }
+.web-custom-picks { display: flex; flex-direction: column; gap: var(--space-3); }
+.web-custom-picks select { width: 100%; color: var(--ink); cursor: pointer; }
+.web-custom-said {
+  margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--emerald-600); border-radius: var(--radius-md);
+  background: var(--emerald-50); color: var(--emerald-800); font-size: 14px; font-weight: 600;
+}
+.web-custom-said-clash { border-color: var(--danger); background: var(--paper); color: var(--danger); }
+.web-custom-sum .web-book-price { margin: 0; }
+/* The price under the time is read before "Next", so it gets the body's 14px, as in the drawing. */
+.web-custom-price { font-size: 14px; line-height: 20px; }
+
 .web-field .web-hint { margin: 0; }
 
 /* "Your children": each child with their own small form. */

@@ -1,0 +1,6 @@
+<%# "Custom time" under the starts (spec, "A custom time, 11 Dec 2026"). Not there when the coach has
+    custom times off. The row of days changes the day it opens on (data-book-custom). %>
+<% if page.custom_times? %>
+  <a class="web-button web-button-secondary web-book-custom" href="<%= page.custom_path %>"
+     data-book-custom="<%= page.custom_base_path %>"><%= page.custom_label %></a>
+<% end %>
