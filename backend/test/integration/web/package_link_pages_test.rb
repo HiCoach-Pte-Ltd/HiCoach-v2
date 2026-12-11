@@ -4,6 +4,8 @@ require "test_helper"
 # "Lesson packages" and "Package money"). Daniel sends Lisa, who pays for Chloe, his package of
 # 10 hours of tennis for S$955.
 class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   def coach = coach_profiles(:daniel)
   def lisa = users(:lisa)
   def sarah = users(:sarah_koh)
@@ -114,6 +116,104 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_equal 600, credit.sole.minutes
       # Paid per lesson: nothing reaches the wallet until the credit is used.
       assert_empty CoachEarning.where(package_purchase: purchase)
+    end
+  end
+
+  test "Renew automatically is checked; Lisa can uncheck it when she buys, and turn it off later on her home page" do
+    give_card(lisa)
+    with_payments do
+      at_sample_time do
+        sign_in
+        get path
+        assert_select "input[type=checkbox][name=auto_renew][checked]"
+        assert_includes response.body, "We tell you when you have 1 hour left."
+
+        post "#{path}/buy", params: { auto_renew: "0" }
+        assert_not purchases.sole.auto_renew
+
+        # A second package an hour later, bought with the box left checked. The two are told apart
+        # by when each was bought.
+        travel 1.hour
+        @link = PackageLink.create!(coach_profile: coach, package: @link.package)
+        post "#{path}/buy", params: { auto_renew: "1" }
+        renewing = purchases.sole
+        assert renewing.auto_renew
+
+        get "/home"
+        assert_includes response.body, "Your 10 hours of tennis bought Sat 12 Dec, 8:45 am doesn&#39;t renew automatically."
+        assert_includes response.body, "Your 10 hours of tennis bought Sat 12 Dec, 9:45 am renews automatically."
+        post "/account/packages/#{renewing.id}/auto_renew_off"
+        assert_redirected_to "/home"
+        assert_not renewing.reload.auto_renew
+        follow_redirect!
+        assert_includes response.body, "Your 10 hours of tennis won&#39;t renew automatically."
+        assert_not_includes response.body, "renews automatically."
+      end
+    end
+  end
+
+  test "an unchecked box is kept when the bank asks Lisa to approve the payment" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in
+        post "#{path}/buy", params: { auto_renew: "0" }
+        get path
+        assert_select "#pay-start[data-auto-renew='0']"
+        post "#{path}/setup", params: { auto_renew: "0" }, as: :json
+        assert_not PackagePurchase.find_by!(intent_id: response.parsed_body["intent_id"]).auto_renew
+      end
+    end
+  end
+
+  test "a package bought before auto-renew existed starts off, and Lisa can turn it on from her home page" do
+    with_payments do
+      at_sample_time do
+        sign_in
+        give_card(lisa)
+        post "#{path}/buy", params: { auto_renew: "1" }
+        older = purchases.sole
+        older.update!(auto_renew: false)
+
+        get "/home"
+        assert_includes response.body, "Your 10 hours of tennis doesn&#39;t renew automatically."
+        assert_enqueued_with(job: RenewPackageJob, args: [ older.id ]) do
+          post "/account/packages/#{older.id}/auto_renew_on"
+        end
+        assert older.reload.auto_renew
+        follow_redirect!
+        assert_includes response.body, "Your 10 hours of tennis renews automatically."
+
+        # Without a saved card she is sent to add one, and turning it on does nothing.
+        older.update!(auto_renew: false)
+        lisa.payment_cards.each { _1.update!(expiry_year: 2025) }
+        get "/home"
+        assert_select "a[href='/account/card']", text: "Add a card to turn it on"
+        post "/account/packages/#{older.id}/auto_renew_on"
+        assert_not older.reload.auto_renew
+
+        # A package the coach paused can't renew, so there is no switch.
+        @package.update!(status: "paused")
+        get "/home"
+        assert_not_includes response.body, "renew automatically"
+      end
+    end
+  end
+
+  test "only the student who bought a package can turn its renewal off" do
+    give_card(lisa)
+    with_payments do
+      at_sample_time do
+        sign_in
+        post "#{path}/buy"
+        purchase = purchases.sole
+        delete "/auth"
+        sign_in(sarah)
+        post "/account/packages/#{purchase.id}/auto_renew_off"
+        assert_response :not_found
+        assert purchase.reload.auto_renew
+      end
     end
   end
 

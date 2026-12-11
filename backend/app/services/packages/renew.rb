@@ -1,0 +1,171 @@
+module Packages
+  # Package auto-renew (spec, "Lesson packages", Joshua, 11 Dec 2026). A package bought with the box
+  # checked renews by itself:
+  #
+  # - With 1 hour of its credit left, the student is told it will renew and for how much
+  #   (package_renews_soon), once.
+  # - As soon as the last of its credit is reserved for a lesson, the same package is bought again at
+  #   its current price with the student's saved card, as a new purchase with no link (renewed_from
+  #   says which one it follows). A lesson request waiting for the coach doesn't count until the coach
+  #   accepts it: one they decline gives its credit back and nothing is bought (Joshua, 11 Dec 2026). Buy.grant gives the credit, tells the coach (package_bought) and
+  #   tells the student (package_renewed). The new purchase renews in turn.
+  # - It is tried once. It doesn't go ahead, and the student is told why (package_renewal_stopped),
+  #   when the coach has paused or deleted the package, changed its hours or raised its price (the
+  #   student is asked first: a fresh link to buy it at the new price), or the student has no saved
+  #   card or is stopped from booking.
+  # - A student who owes for a lesson is still renewed, and the new credit pays off their unpaid
+  #   lessons with that coach in that sport (PayOwed, from Buy.grant).
+  # - A card that is declined buys nothing: auto-renew is turned off and the student is emailed a link
+  #   to buy it again with another card (package_renewal_declined).
+  # - When the bank wants the student to approve the payment (3-D Secure), nothing is taken yet: the
+  #   student is emailed a link to the package, where they pay and their bank asks them to approve
+  #   (package_renewal_needs_approval). "Renew automatically" stays checked there, so the package
+  #   they buy renews in turn.
+  #
+  # Credits::Settle asks for this as soon as a lesson's reservation leaves a package with an hour or
+  # less, and when the coach accepts a request that took some of it (RenewPackageJob);
+  # PackageCreditsJob runs it every hour too, in case that was missed.
+  class Renew
+    NOTICE_MINUTES = 60
+
+    # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, and its
+    # credit still bookable.
+    def self.switchable?(purchase, now:)
+      batch = purchase.credit_batch
+      purchase.paid? && purchase.renewed_at.nil? && purchase.package.active? && batch.present? &&
+        batch.expires_on >= Credits.today(now)
+    end
+
+    def self.sweep(now:)
+      PackagePurchase.paid.where(auto_renew: true, renewed_at: nil).find_each do |purchase|
+        new(purchase, now: now).call
+      rescue Payments::Unavailable => e
+        Rails.logger.warn("Package renewal #{purchase.id}: #{e.message}")
+      end
+    end
+
+    def initialize(purchase, now:)
+      @purchase = purchase
+      @now = now
+    end
+
+    # Raises Payments::Unavailable when Airwallex can't be reached before a payment was made; the
+    # renewal is then tried again later.
+    def call
+      batch = @purchase.credit_batch
+      return unless @purchase.paid? && @purchase.auto_renew && @purchase.renewed_at.nil?
+      return if batch.nil? || batch.expires_on < Credits.today(@now)
+
+      left = batch.left_minutes
+      if left.zero? && !waiting_for_coach?(batch) then renew
+      elsif left <= NOTICE_MINUTES then tell_soon
+      end
+    end
+
+    private
+
+    def package = @purchase.package
+    def payer = @purchase.payer
+    def gateway = Payments.gateway
+
+    # shortcut: checked outside the coach lock, so a coach declining in the same second as the
+    # renewal still renews it (the credit stays usable). Move it into the lock in renew if seen.
+    def waiting_for_coach?(batch)
+      batch.credit_uses.where(status: "reserved").joins(:lesson).exists?(lessons: { status: "waiting_for_coach" })
+    end
+
+    def tell_soon
+      return unless @purchase.renew_notice_at.nil? && package.active?
+
+      @purchase.update!(renew_notice_at: @now)
+      tell("package_renews_soon", price_cents: package.price_cents)
+    end
+
+    def renew
+      claimed = CoachLock.with(@purchase.coach_profile) do
+        @purchase.reload
+        next false unless @purchase.auto_renew && @purchase.renewed_at.nil?
+
+        @purchase.update!(renewed_at: @now)
+      end
+      return unless claimed
+
+      reason = why_not
+      reason ? stop(reason) : charge
+    end
+
+    def why_not
+      return "package_#{package.status}" unless package.active?
+      return "price_changed" if package.hours != @purchase.hours || package.price_cents > @purchase.price_cents
+      return "account_stopped" if BookingStop.stopped?(payer)
+      return unless Payments.on?
+
+      "no_card" unless payer.usable_card(Credits.today(@now)) && payer.airwallex_customer_id
+    end
+
+    def stop(reason)
+      link = fresh_link if package.active?
+      tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url)
+    end
+
+    def charge
+      purchase = PackagePurchase.create!(snapshot)
+      return Buy.grant(purchase, charged_cents: 0, now: @now) unless Payments.on?
+
+      begin
+        purchase.update!(intent_id: gateway.create_payment(customer_id: payer.airwallex_customer_id, amount_cents: purchase.price_cents,
+                                                           order_id: "package-#{purchase.id}"))
+      rescue Payments::Unavailable
+        # Nothing was asked of the card: try again later.
+        purchase.update!(status: "failed", failure_code: "unavailable")
+        @purchase.update!(renewed_at: nil)
+        raise
+      end
+      card = payer.usable_card(Credits.today(@now))
+      # shortcut: when Airwallex can't be reached from here on, the purchase stays "starting" and
+      # Buy.sweep settles it within the hour (the credit is given if the card was held); one it gives
+      # up after 2 days leaves the student without a renewal and without being told. Tell them if
+      # that is ever seen.
+      hold = gateway.confirm_hold(purchase.intent_id, customer_id: payer.airwallex_customer_id, consent_id: card.consent_id)
+      if hold.status == "held"
+        Buy.settle(purchase, now: @now)
+        return if purchase.reload.paid?
+      end
+      return needs_approval(purchase) if hold.status == "needs_action"
+
+      declined(purchase, hold.failure_code.presence || hold.status)
+    end
+
+    def needs_approval(purchase)
+      purchase.update!(status: "failed", failure_code: "needs_approval")
+      gateway.release(purchase.intent_id)
+      tell("package_renewal_needs_approval", price_cents: purchase.price_cents, link_url: fresh_link.url)
+    end
+
+    def declined(purchase, code)
+      if purchase.status == "starting"
+        purchase.update!(status: "failed", failure_code: code)
+        gateway.release(purchase.intent_id)
+      end
+      @purchase.update!(auto_renew: false)
+      tell("package_renewal_declined", price_cents: purchase.price_cents, link_url: fresh_link.url)
+    end
+
+    # A link only this student can buy the package through, as the coach would send.
+    def fresh_link
+      PackageLink.create!(coach_profile: @purchase.coach_profile, package: package, payer: payer)
+    end
+
+    def snapshot
+      { package: package, coach_profile: @purchase.coach_profile, sport: package.sport, payer: payer, hours: package.hours,
+        price_cents: package.price_cents, expiry_weeks: package.expiry_weeks, payout: package.payout,
+        renewed_from: @purchase, auto_renew: true }
+    end
+
+    def tell(kind, **data)
+      Notify.record(user: payer, kind: kind,
+                    data: { purchase_id: @purchase.id, coach_name: @purchase.coach_profile.user.name, hours: @purchase.hours,
+                            sport_name: @purchase.sport.name }.merge(data))
+    end
+  end
+end

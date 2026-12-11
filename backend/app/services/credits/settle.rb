@@ -78,6 +78,8 @@ module Credits
       held -= let_go(held - wanted) if held > wanted
       held += take(wanted - held) if held < wanted
       @lesson.update_columns(reserved_credit_minutes: held) if @lesson.reserved_credit_minutes != held
+      # A request that took the last of a package renews it once the coach accepts (Packages::Renew).
+      uses.map(&:credit_batch).uniq.each { renew_soon(_1) } if @lesson.saved_change_to_status == %w[waiting_for_coach confirmed]
     end
 
     # Takes up to `minutes` from the payer's batches, soonest expiry first. The batches are locked,
@@ -96,10 +98,18 @@ module Credits
         if use then use.update!(minutes: use.minutes + part)
         else uses << CreditUse.create!(credit_batch: batch, lesson: @lesson, minutes: part, status: "reserved")
         end
+        renew_soon(batch) if batch.left_minutes - part <= Packages::Renew::NOTICE_MINUTES
         taken += part
         break if taken == minutes
       end
       taken
+    end
+
+    # A package nearly used up is told about, or renewed, once this is saved (Packages::Renew).
+    def renew_soon(batch)
+      return if batch.package_purchase_id.nil?
+
+      ActiveRecord.after_all_transactions_commit { RenewPackageJob.perform_later(batch.package_purchase_id) }
     end
 
     # Gives `minutes` back, to the batch that expires last first. Returns the minutes given back.
