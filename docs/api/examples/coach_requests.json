@@ -31,7 +31,8 @@
       "class_lines": [],
       "also_requested_by": [
         "Priya Lim"
-      ]
+      ],
+      "outside_hours_line": null
     },
     {
       "kind": "series",
@@ -68,7 +69,8 @@
       "times": null,
       "make_up_line": null,
       "class_lines": [],
-      "also_requested_by": []
+      "also_requested_by": [],
+      "outside_hours_line": null
     },
     {
       "kind": "booking",
@@ -101,7 +103,8 @@
       "class_lines": [],
       "also_requested_by": [
         "James Wu"
-      ]
+      ],
+      "outside_hours_line": null
     },
     {
       "kind": "reschedule",
@@ -136,7 +139,8 @@
       "times": null,
       "make_up_line": null,
       "class_lines": [],
-      "also_requested_by": []
+      "also_requested_by": [],
+      "outside_hours_line": null
     }
   ],
   "weather_reports": [],

@@ -4,14 +4,42 @@ module Web
   # asking needs a sign-in. An address the coach used before forwards to the current one.
   class BookingPagesController < BaseController
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create place]
+    # The custom time asks the server each time the day, start or end changes: its own count, so
+    # trying times never stops the booking itself.
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+               only: %i[custom check], name: "custom"
 
     before_action :find_coach
     before_action -> { ask_for_number("/#{@coach.slug}") }
 
-    # GET /:slug?length=90 (the length in minutes; 1 h when there is none)
+    # GET /:slug?length=90 (the length in minutes; 1 h when there is none). With a custom time
+    # (?day=2026-12-16&starts=06:00&minutes=75) the form asks for it in place of the starts; a time
+    # that can't be asked for goes back to the custom time page, which says why.
     def show
+      if params.key?(:day)
+        @custom = custom_page
+        return redirect_to(@custom.time_path) unless @custom.open? && @custom.picked? && @custom.free?
+      end
       @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
-      count_view
+      # Coming back from the custom time isn't a new view.
+      count_view unless @custom
+    end
+
+    # GET /:slug/custom?day=&starts=&minutes= (spec, "A custom time, 11 Dec 2026"): the day, the start
+    # and the end, and whether the coach is free then. Only for someone who can book here now, while
+    # the coach takes custom times.
+    def custom
+      @custom = custom_page
+      redirect_to("/#{@coach.slug}") unless @custom.open?
+    end
+
+    # GET /:slug/custom/check?day=&starts=&minutes=: the same page's form part for that time, which
+    # the page puts in place as the time changes. Nothing is saved.
+    def check
+      @custom = custom_page
+      return head(:not_found) unless @custom.open?
+
+      render partial: "custom_panel", locals: { custom: @custom }
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers
@@ -31,11 +59,12 @@ module Web
 
     # POST /:slug/book {length (minutes), times: [ISO 8601 start], sport_id, repeat,
     # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
-    # court_booker, note}
+    # court_booker, note}; for a custom time {day, starts, minutes} in place of length and times.
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
       result = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: Time.current,
+                                                          custom: custom_param,
                                                           sport_id: params[:sport_id],
                                                           repeat: params[:repeat], learner_id: params[:learner_id],
                                                           child_name: params[:child_name], child_birth_year: params[:child_birth_year],
@@ -56,11 +85,21 @@ module Web
       redirect_to(result.lessons.one? ? "/home/lessons/#{result.lessons.first.id}" : "/home")
     rescue Requests::Refused => e
       flash[:book_error] = e.message
-      # Back to the length they picked.
-      redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)))
+      # Back to the custom time, or to the length they picked.
+      next_page = custom_param ? custom_page.time_path : booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)))
+      redirect_to next_page
     end
 
     private
+
+    def custom_page
+      ::Student::CustomTimePage.new(@coach, current_user, now: Time.current, day: params[:day], starts: params[:starts], minutes: params[:minutes])
+    end
+
+    # The custom time sent, as Requests::Book reads it; nil when there is none.
+    def custom_param
+      { day: params[:day], starts: params[:starts], minutes: params[:minutes] } if params.key?(:day)
+    end
 
     # A view of the page, for the coach's Stats (BookingPageView). The visitor is a random number kept
     # in the browser for a year. Coming back to the page after a refused booking isn't a new view.

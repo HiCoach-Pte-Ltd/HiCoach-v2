@@ -48,19 +48,24 @@
     <p class="web-hint web-center"><%= @page.card_line %></p>
   <% else %>
     <h2 class="web-subtitle web-book-heading" id="book"><%= state == :signed_out ? "Free times" : "Book a lesson" %></h2>
-    <%= render "length", page: @page %>
+    <%= render "length", page: @page unless @custom %>
 
-    <% if !@page.any_free? %>
+    <% if !@custom && !@page.any_free? %>
       <p class="web-intro"><%= @page.none_line %></p>
+      <%= render "custom_button", page: @page %>
     <% elsif state == :signed_out %>
       <%= render "starts", page: @page, pick: false %>
       <%= render "web/shared/sign_in", heading: "Sign in to book", return_to: @page.path %>
     <% else %>
-      <% if @page.days.any? { |day| day.parts.any? { |part| part.starts.any?(&:busy) } } %>
+      <% if !@custom && @page.days.any? { |day| day.parts.any? { |part| part.starts.any?(&:busy) } } %>
         <p class="web-hint"><%= @page.busy_line %></p>
       <% end %>
       <%= form_with url: @page.book_path, method: :post, class: "web-form", data: { book_form: true, max: @page.max_times } do %>
-        <input type="hidden" name="length" value="<%= @page.length %>">
+        <% if @custom %>
+          <%= render "custom_picked", custom: @custom %>
+        <% else %>
+          <input type="hidden" name="length" value="<%= @page.length %>">
+        <% end %>
         <% if @page.choose_sport? %>
           <fieldset class="web-day">
             <legend>Sport</legend>
@@ -69,16 +74,19 @@
             <% end %>
           </fieldset>
         <% end %>
-        <%= render "starts", page: @page, pick: true %>
-        <div class="web-book-picked" data-book-picked hidden>
-          <p class="web-label"><%= @page.picked_label %></p>
-          <ul data-book-picked-list></ul>
-        </div>
-        <fieldset class="web-day">
-          <legend>How often?</legend>
-          <label class="web-check"><input type="radio" name="repeat" value="" checked> <span>Just once</span></label>
-          <label class="web-check"><input type="radio" name="repeat" value="1"> <span>Every week</span></label>
-        </fieldset>
+        <% unless @custom %>
+          <%= render "starts", page: @page, pick: true %>
+          <div class="web-book-picked" data-book-picked hidden>
+            <p class="web-label"><%= @page.picked_label %></p>
+            <ul data-book-picked-list></ul>
+          </div>
+          <%= render "custom_button", page: @page %>
+          <fieldset class="web-day">
+            <legend>How often?</legend>
+            <label class="web-check"><input type="radio" name="repeat" value="" checked> <span>Just once</span></label>
+            <label class="web-check"><input type="radio" name="repeat" value="1"> <span>Every week</span></label>
+          </fieldset>
+        <% end %>
         <% if (choices = @page.class_choices).any? %>
           <div class="web-field">
             <label class="web-label" for="book-class-size">How many students?</label>
@@ -234,10 +242,10 @@
         </script>
       <% end %>
     <% end %>
-    <% if state == :signed_out || !@page.any_free? %>
+    <% if state == :signed_out || (!@custom && !@page.any_free?) %>
       <%= render "policy", page: @page %>
     <% end %>
-    <% if @page.any_free? %>
+    <% if !@custom && @page.any_free? %>
       <%= render "starts_script" %>
     <% end %>
   <% end %>

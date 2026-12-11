@@ -160,6 +160,8 @@ module Copy
     "book_times" => "Pick at least one time, and no more than 12.",
     "book_length" => "Pick how long the lesson is: 30 min, 1 h, 1 h 30 min or 2 h.",
     "book_overlap" => "Two of the times you picked overlap. Pick times that don't.",
+    "book_custom_off" => "This coach doesn't take custom times. Pick one of the times shown.",
+    "book_custom_time" => "Pick a custom time in 15-minute steps, 30 minutes to 2 hours long, for one lesson.",
     "book_class_size" => "Pick a class size this coach has for the sport.",
     "book_class_place" => "Pick the place for a group class, so your friends know where to go.",
     "book_asked_already" => "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.",

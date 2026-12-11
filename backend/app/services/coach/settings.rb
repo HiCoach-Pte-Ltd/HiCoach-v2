@@ -1,7 +1,8 @@
 module Coach
   # The coach's settings and the choices for each (spec, "Coach set-up, 7 Dec 2026"): the cancellation
   # window, minimum booking notice, travel time, weather step, how many times a reschedule request can
-  # offer, distance surcharges and the coach tags. Lessons and series already booked keep the window
+  # offer, distance surcharges, the coach tags, and whether students can ask for a custom time (spec,
+  # "A custom time, 11 Dec 2026"; on to start with). Lessons and series already booked keep the window
   # and weather step they were booked with (CoachProfile#booked_settings).
   #
   # Travel time and minimum notice shape the times students can book, from the student booking page
@@ -10,7 +11,7 @@ module Coach
   # lesson's place, so the distance to a lesson can be measured from it.
   class Settings
     FIELDS = %w[cancellation_window_hours cancellation_night_before minimum_notice_hours travel_minutes weather_step_minutes
-                reschedule_times_limit trips_start_from surcharge_tiers surcharge_when_no_trip tags].freeze
+                reschedule_times_limit trips_start_from surcharge_tiers surcharge_when_no_trip tags custom_times].freeze
 
     # The message for a setting the model refuses, by the attribute it names.
     REFUSALS = {
@@ -24,6 +25,7 @@ module Coach
       surcharge_tiers: "Use up to #{CoachProfile::MAX_SURCHARGE_TIERS} distances in whole km, each a different distance, " \
                        "with a whole-dollar amount from S$1 to S$500.",
       surcharge_when_no_trip: "Choose whether the distance charge applies when no trip happens.",
+      custom_times: "Choose whether students can ask for a custom time.",
       tags: "Pick from the six tags."
     }.freeze
 
@@ -61,6 +63,7 @@ module Coach
         trips_start_address: c.trips_start_place&.address,
         surcharge_tiers: c.surcharge_tiers.map { { km: _1["km"], dollars: _1["cents"] / 100 } },
         surcharge_when_no_trip: c.surcharge_when_no_trip,
+        custom_times: c.custom_times,
         tags: CoachProfile::TAGS.keys & c.tags }
     end
 
@@ -90,7 +93,12 @@ module Coach
                 end,
         weather_step: weather_step_line,
         reschedule_times: reschedule_line,
-        surcharges: surcharges_line }
+        surcharges: surcharges_line,
+        custom_times: if c.custom_times
+                        "Students can ask for a time of their own, even outside your weekly hours. You accept or decline it."
+                      else
+                        "Students pick from the times in your weekly hours."
+                      end }
     end
 
     def window_phrase
@@ -163,6 +171,9 @@ module Coach
         when "surcharge_when_no_trip"
           refuse(REFUSALS[:surcharge_when_no_trip]) unless [ true, false ].include?(value)
           attributes[:surcharge_when_no_trip] = value
+        when "custom_times"
+          refuse(REFUSALS[:custom_times]) unless [ true, false ].include?(value)
+          attributes[:custom_times] = value
         when "tags"
           refuse(REFUSALS[:tags]) unless value.is_a?(Array) && value.all?(String)
           attributes[:tags] = value

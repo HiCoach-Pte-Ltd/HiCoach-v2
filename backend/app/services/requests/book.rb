@@ -3,7 +3,9 @@ module Requests
   # lesson", "Student side, 8 Dec 2026" and "The length of a booked lesson, 11 Dec 2026"). They pick
   # the length (LENGTHS; 1 h when none is sent) and then one or more starts the page offers
   # (Book.starts): each becomes its own lesson of that length, even when one starts as another ends,
-  # and two never overlap. Each lesson asked for waits for the coach (waiting_for_coach, created_via student_booking), who
+  # and two never overlap. Or they set a custom time (CustomTime; spec, "A custom time, 11 Dec 2026"),
+  # which is one lesson, may be outside the weekly hours, and is never weekly.
+  # Each lesson asked for waits for the coach (waiting_for_coach, created_via student_booking), who
   # accepts or declines each on its own (AcceptBooking, DeclineBooking). With "Repeat every week"
   # each becomes a weekly series request instead (AcceptSeries), which has no lesson until the
   # coach accepts. A request doesn't hold its time: others can ask for it until the coach accepts
@@ -42,7 +44,10 @@ module Requests
   # book_times (none, more than 12, or one that can't be read), book_length (not one of LENGTHS),
   # book_overlap (two starts picked whose lessons overlap), slot_not_offered (a start the page
   # doesn't offer now: taken, too close to a lesson for the travel time, past the 4 weeks, or sooner
-  # than the coach's minimum notice), book_asked_already (a request of theirs already waits for that time),
+  # than the coach's minimum notice; for a custom time, any time that isn't CustomTime :free),
+  # book_custom_off (the coach has custom times off), book_custom_time (a custom time that can't be
+  # read, isn't in 15-minute steps of 30 minutes to 2 hours, or is sent with starts or weekly),
+  # book_asked_already (a request of theirs already waits for that time),
   # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
   # place_pick, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed.
   class Book
@@ -102,13 +107,16 @@ module Requests
     # birth year (Children.find_or_add: child_name, child_birth_year). place_ticket: the suggestion
     # picked for the place, with place_charge_cents, the distance charge the page showed for it;
     # location_detail: the optional "Court or meeting point" line. class_size: the most students, to start
-    # a group class; blank for a lesson.
+    # a group class; blank for a lesson. custom: a custom time as the page sends it ({day:, starts:,
+    # minutes:}, CustomTime.read), in place of times and length; nil for none.
     def initialize(user, coach_profile, times:, now:, length: nil, sport_id: nil, repeat: false, learner_id: nil,
                    child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, note: nil,
-                   place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil)
+                   place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil,
+                   custom: nil)
       @user = user
       @coach = coach_profile
       @times = Array(times)
+      @custom = custom
       @length = length.to_s.presence || DEFAULT_LENGTH.to_s
       @now = now
       @sport_id = sport_id
@@ -198,6 +206,8 @@ module Requests
     # each start picked. The same start twice is one lesson; two that overlap are refused, and every
     # one must be a free start the page offers now.
     def runs!
+      return custom_run! if @custom
+
       length = LENGTHS.find { _1.to_s == @length } || refuse("book_length")
       refuse("book_times") if @times.empty? || @times.size > MAX_TIMES || @times.any?(&:nil?)
 
@@ -205,6 +215,17 @@ module Requests
       refuse("book_overlap") if runs.each_cons(2).any? { |(_, ends_at), (next_at, _)| next_at < ends_at }
       refuse("slot_not_offered") unless runs.all? { |starts_at, _| offered?(starts_at, length) }
       runs
+    end
+
+    # [[starts_at, ends_at]] of the one lesson a custom time asks for, while the coach takes custom
+    # times and nothing of theirs takes it now.
+    def custom_run!
+      refuse("book_custom_off") unless @coach.custom_times
+      time = CustomTime.read(**@custom.slice(:day, :starts, :minutes)) || refuse("book_custom_time")
+      refuse("book_custom_time") if @repeat || @times.any?
+      refuse("slot_not_offered") unless time.check(@coach, now: @now) == :free
+
+      [ [ time.starts_at, time.ends_at ] ]
     end
 
     # Whether the page offers this start, free, for a lesson of that length now.

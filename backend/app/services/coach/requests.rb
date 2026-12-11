@@ -83,6 +83,8 @@ module Coach
 
     # Under a time that can't be picked any more (decided 7 Dec 2026).
     NO_LONGER_FREE = "No longer free".freeze
+    # On a booking that isn't inside the coach's weekly hours: a custom time (spec, 11 Dec 2026).
+    OUTSIDE_HOURS = "Outside your weekly hours".freeze
 
     def initialize(coach_profile)
       @coach = coach_profile
@@ -210,7 +212,17 @@ module Coach
     def present(entry, all)
       { kind: entry.kind, id: entry.id, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
         student_note: entry.note.presence, series: entry.series, change: entry.change, times: times(entry),
-        make_up_line: make_up_line(entry), class_lines: class_lines(entry), also_requested_by: also_requested_by(entry, all) }
+        make_up_line: make_up_line(entry), class_lines: class_lines(entry), also_requested_by: also_requested_by(entry, all),
+        outside_hours_line: outside_hours_line(entry) }
+    end
+
+    # OUTSIDE_HOURS for a booking whose time isn't inside one block of the coach's weekly hours as
+    # they are now; nil for any other request.
+    def outside_hours_line(entry)
+      return unless entry.kind == "booking"
+
+      @hours ||= @coach.weekly_availabilities.to_a
+      OUTSIDE_HOURS if ::Requests::CustomTime.outside_hours?(@hours, entry.starts_at, entry.ends_at)
     end
 
     # For a booking in place of a skipped week: "Instead of Chloe's Sat 26 Dec lesson, which was

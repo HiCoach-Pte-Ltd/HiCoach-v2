@@ -259,8 +259,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # 21 with students' weather reports and no-show reports: one more query each for the whole list.
     # 22 with lost card holds: one more. 23 with students' disagreements: one more.
     # 24 with classes cancelled late: one more. 26 with whether weather stopped each lesson: one more
-    # for the bookings and one for the reschedule requests.
-    assert_operator count, :<=, 26
+    # for the bookings and one for the reschedule requests. 27 with "Outside your weekly hours": the
+    # weekly hours, read once for all the bookings.
+    assert_operator count, :<=, 27
   end
 
   test "another series request adds no query" do

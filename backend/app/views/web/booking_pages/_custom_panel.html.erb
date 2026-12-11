@@ -1,0 +1,41 @@
+<%# The custom time's form: the day, the start and the end, whether the coach is free then, the
+    price, and "Next". The page asks GET .../custom/check for this again whenever the time changes
+    and copies each data-part across; the server writes every word. Without JavaScript, "Check this
+    time" reloads the page with the time, and "Next" is checked again by the booking page. %>
+<div class="web-custom-picks">
+  <div class="web-field">
+    <label class="web-label" for="custom-day">Day</label>
+    <select id="custom-day" name="day" data-custom-pick>
+      <% custom.days.each do |choice| %>
+        <option value="<%= choice.value %>" <%= "selected" if choice.current %>><%= choice.label %></option>
+      <% end %>
+    </select>
+  </div>
+  <div class="web-field">
+    <label class="web-label" for="custom-starts">Starts</label>
+    <select id="custom-starts" name="starts" data-custom-pick>
+      <% custom.starts.each do |choice| %>
+        <option value="<%= choice.value %>" <%= "selected" if choice.current %>><%= choice.label %></option>
+      <% end %>
+    </select>
+  </div>
+  <div class="web-field">
+    <label class="web-label" for="custom-ends">Ends</label>
+    <select id="custom-ends" name="minutes" data-custom-pick data-part="ends">
+      <% custom.ends.each do |choice| %>
+        <option value="<%= choice.value %>" <%= "selected" if choice.current %>><%= choice.label %></option>
+      <% end %>
+    </select>
+  </div>
+</div>
+<p class="web-custom-said<%= " web-custom-said-clash" unless custom.free? %>" role="status" data-part="said"><%= custom.said_line %></p>
+<div class="web-custom-sum" data-part="sum">
+  <p class="web-book-price"><%= custom.span %></p>
+  <% custom.price_lines.each do |line| %>
+    <p class="web-hint web-custom-price"><%= line %></p>
+  <% end %>
+</div>
+<button type="submit" class="web-button" data-part="next" <%= "disabled" unless custom.free? %>><%= custom.next_label %></button>
+<noscript>
+  <button type="submit" class="web-button web-button-secondary" formaction="<%= custom.path %>"><%= custom.check_label %></button>
+</noscript>
