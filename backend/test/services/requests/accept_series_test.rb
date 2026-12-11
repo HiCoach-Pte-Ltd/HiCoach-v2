@@ -35,6 +35,12 @@ module Requests
       assert_equal [ sarah_koh, [], [] ], [ r.series, r.skipped_dates, r.declined_names ]
     end
 
+    test "accepting Sarah Koh's Wednesdays makes her one of Daniel's students" do
+      assert_not CoachStudent.exists?(coach_profile: coach, learner: sarah_koh.learner)
+      accept
+      assert CoachStudent.exists?(coach_profile: coach, payer: sarah_koh.payer, learner: sarah_koh.learner, joined_on: Date.new(2026, 12, 12))
+    end
+
     test "Sarah Koh is told the series is accepted" do
       accept
       n = Notification.find_by!(user: users(:sarah_koh), kind: "series_accepted")

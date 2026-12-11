@@ -39,6 +39,7 @@ module Requests
         TimeCheck.refuse_unless_free!(@coach, @lesson.starts_at, @lesson.ends_at, except_lesson: @lesson)
 
         @lesson.update!(status: "confirmed")
+        CoachStudent.join!(@coach, payer: @lesson.payer, learner: @lesson.learner, on: @now.in_time_zone.to_date)
         Notify.record(user: @lesson.payer, kind: "booking_accepted", lesson: @lesson,
                       data: { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601 })
         declined = DeclineCompeting.call(@coach, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, except: @lesson, now: @now)

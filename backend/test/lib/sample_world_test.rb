@@ -76,6 +76,17 @@ class SampleWorldTest < ActiveSupport::TestCase
     assert_equal "2027-03-06T09:00:00+08:00", Lesson.find_by!(location_name: "Farrer Park Tennis Centre", coach_private_note: "Bring the ball machine").starts_at.in_time_zone.iso8601
   end
 
+  test "the coach's Students are everyone with a booked lesson or an accepted series, and not Daniel himself" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    names = Coach::StudentSearch.new(daniel, query: nil, now: now_for(DESIGN_SATURDAY)).call[:students].map { _1[:learner_name] }
+    assert_includes names, "Alex Tan"
+    assert_includes names, "Ravi Nair"
+    assert_not_includes names, "Daniel Reyes"
+    waiting = Lesson.where(coach_profile: daniel, status: "waiting_for_coach").map { _1.learner.name }
+    assert_empty waiting & names - Lesson.where(coach_profile: daniel, status: %w[confirmed completed]).map { _1.learner.name },
+                 "someone whose only booking is waiting for an answer isn't a student yet"
+  end
+
   test "every sample lesson sits inside Daniel's weekly hours" do
     SampleWorld.load!(anchor_saturday: Date.new(2027, 3, 6))
     assert_operator Lesson.where(coach_profile: daniel).count, :>, 70

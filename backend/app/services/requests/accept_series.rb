@@ -46,6 +46,7 @@ module Requests
         held = held_weeks!
 
         @series.update!(status: "active")
+        CoachStudent.join!(@coach, payer: @series.payer, learner: @series.learner, on: @now.in_time_zone.to_date)
         skipped = (skip_weeks(held) + skip_taken_weeks).uniq.sort
         confirmed = confirm_own_waiting_lessons
         # Extend skips the holiday weeks (a lesson link doesn't take a week here); then every request
