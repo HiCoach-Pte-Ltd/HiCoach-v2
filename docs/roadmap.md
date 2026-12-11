@@ -106,10 +106,6 @@ Smaller, found while building:
 - **The app itself:** the last loaded Home and Schedule kept for when there is no signal; crash reports
   (Sentry) and Firebase Analytics; the "Update required" screen.
 
-### Decisions made for Joshua
-
-- Booking by length, 12 Dec 2026: where the spec is silent (what is crossed out, an "Afternoon" heading, the price line, the row of days, the extra start after travel only with travel time), Claude chose; each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "The length of a booked lesson" and "Simpler booking screens".
-
 ### Questions for Joshua
 
 - The move from v1: `docs/migration/v1-findings.md`, section 9, has 20 questions, each with a recommendation. The import is built on the recommendations until he changes one. Piece 1 rests on 9.12 and 9.14, and on 9.15 for accounts the person deleted. For accounts an admin switched off it departs from 9.15 for now (see "Decisions made for Joshua").
@@ -129,6 +125,7 @@ Smaller, found while building:
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
+- Booking by length, 12 Dec 2026: where the spec is silent (what is crossed out, an "Afternoon" heading, the price line, the row of days, the extra start after travel only with travel time), Claude chose; each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "The length of a booked lesson" and "Simpler booking screens".
 - 12 Dec 2026: the import loads into a v2 that holds no import yet and refuses to load a second time; to import again, v2's database is emptied first. It never updates or deletes a row in v2.
 - 12 Dec 2026: the import is a dry run unless it is told to write. The dry run does the work and undoes it, so its counts are the real ones.
 - 12 Dec 2026: where each v1 row went, or why it was left out, is kept in one table in v2 (`v1_imports`). v2 makes new ids; v1's ids are not reused.
@@ -146,7 +143,6 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 - The import from v1 has only run on a made-up v1 database. No copy of the real one has been read, and no
   real v1 password has been tried in v2.
-
 - Anything on a real phone: no try of a Codemagic build of v2 is recorded.
 - In Airwallex's test system, saving a card and holding it for a lesson have worked (pull request #186). Still to
   try: the charge at a lesson's end, buying a package, a refund and its fee, a payout, and Airwallex's
