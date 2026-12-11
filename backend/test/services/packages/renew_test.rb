@@ -62,6 +62,43 @@ module Packages
       end
     end
 
+    # Joshua, 11 Dec 2026: a request waiting for Daniel doesn't renew the package until he accepts it.
+    def request_last_hour
+      day = t("2026-12-17 09:00")
+      perform_enqueued_jobs(only: RenewPackageJob) do
+        create_request(learner: :sarah_koh, starts_at: day, ends_at: day + 1.hour, created_at: now)
+      end
+    end
+
+    test "a request for her last hour renews the package only once Daniel accepts it" do
+      with_payments do |fake|
+        first = buy(fake)
+        book(3, 3, 3)
+        request = request_last_hour
+        assert_equal 0, first.credit_batch.reload.left_minutes
+        assert_nil first.reload.renewal
+        assert_empty fake.captured
+
+        perform_enqueued_jobs(only: RenewPackageJob) { ::Requests::AcceptBooking.new(daniel, request, now: now).call }
+        assert_equal "paid", first.reload.renewal.status
+        assert_equal [ 95_500 ], fake.captured.map(&:last)
+      end
+    end
+
+    test "a request for her last hour that Daniel declines buys nothing, and the hour comes back" do
+      with_payments do |fake|
+        first = buy(fake)
+        book(3, 3, 3)
+        request = request_last_hour
+
+        perform_enqueued_jobs(only: RenewPackageJob) { ::Requests::DeclineBooking.new(daniel, request, now: now).call }
+        Renew.sweep(now: now)
+        assert_nil first.reload.renewal
+        assert_empty fake.captured
+        assert_equal 60, first.credit_batch.reload.left_minutes
+      end
+    end
+
     test "unchecked when she bought it, it never renews" do
       with_payments do |fake|
         buy(fake, auto_renew: false)

@@ -1,7 +1,7 @@
 module Packages
   # A renewed package pays off what the student still owes for lessons with that coach in that sport
   # (spec, "Lesson packages", auto-renew, Joshua, 11 Dec 2026): as if the credit had been there when
-  # the lesson ended. Oldest first, as far as the new credit goes.
+  # the lesson ended. Earliest lesson first, as far as the new credit goes.
   #
   # - The lesson's unpaid minutes are taken from the new credit as used credit, and the coach is paid
   #   for them at the package's rate, like any lesson paid with credit (Earn.used).
@@ -17,7 +17,7 @@ module Packages
       batch = purchase.credit_batch
       charges = UnpaidCharge.owing.where(payer_id: purchase.payer_id, covered_at: nil).joins(:lesson)
                             .where(lessons: { coach_profile_id: purchase.coach_profile_id, sport_id: purchase.sport_id })
-                            .includes(:lesson).order(:created_at)
+                            .includes(:lesson).order("lessons.starts_at")
       charges.filter_map { pay(_1, batch.reload, now) }
     end
 

@@ -6,7 +6,8 @@ module Packages
   #   (package_renews_soon), once.
   # - As soon as the last of its credit is reserved for a lesson, the same package is bought again at
   #   its current price with the student's saved card, as a new purchase with no link (renewed_from
-  #   says which one it follows). Buy.grant gives the credit, tells the coach (package_bought) and
+  #   says which one it follows). A lesson request waiting for the coach doesn't count until the coach
+  #   accepts it: one they decline gives its credit back and nothing is bought (Joshua, 11 Dec 2026). Buy.grant gives the credit, tells the coach (package_bought) and
   #   tells the student (package_renewed). The new purchase renews in turn.
   # - It is tried once. It doesn't go ahead, and the student is told why (package_renewal_stopped),
   #   when the coach has paused or deleted the package, changed its hours or raised its price (the
@@ -22,7 +23,8 @@ module Packages
   #   they buy renews in turn.
   #
   # Credits::Settle asks for this as soon as a lesson's reservation leaves a package with an hour or
-  # less (RenewPackageJob); PackageCreditsJob runs it every hour too, in case that was missed.
+  # less, and when the coach accepts a request that took some of it (RenewPackageJob);
+  # PackageCreditsJob runs it every hour too, in case that was missed.
   class Renew
     NOTICE_MINUTES = 60
 
@@ -55,7 +57,7 @@ module Packages
       return if batch.nil? || batch.expires_on < Credits.today(@now)
 
       left = batch.left_minutes
-      if left.zero? then renew
+      if left.zero? && !waiting_for_coach?(batch) then renew
       elsif left <= NOTICE_MINUTES then tell_soon
       end
     end
@@ -65,6 +67,12 @@ module Packages
     def package = @purchase.package
     def payer = @purchase.payer
     def gateway = Payments.gateway
+
+    # shortcut: checked outside the coach lock, so a coach declining in the same second as the
+    # renewal still renews it (the credit stays usable). Move it into the lock in renew if seen.
+    def waiting_for_coach?(batch)
+      batch.credit_uses.where(status: "reserved").joins(:lesson).exists?(lessons: { status: "waiting_for_coach" })
+    end
 
     def tell_soon
       return unless @purchase.renew_notice_at.nil? && package.active?

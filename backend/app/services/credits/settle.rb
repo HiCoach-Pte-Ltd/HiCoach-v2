@@ -77,6 +77,8 @@ module Credits
       held -= let_go(held - wanted) if held > wanted
       held += take(wanted - held) if held < wanted
       @lesson.update_columns(reserved_credit_minutes: held) if @lesson.reserved_credit_minutes != held
+      # A request that took the last of a package renews it once the coach accepts (Packages::Renew).
+      uses.map(&:credit_batch).uniq.each { renew_soon(_1) } if @lesson.saved_change_to_status == %w[waiting_for_coach confirmed]
     end
 
     # Takes up to `minutes` from the payer's batches, soonest expiry first. The batches are locked,
