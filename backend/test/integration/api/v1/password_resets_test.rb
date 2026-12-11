@@ -16,15 +16,19 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     [ response.status, response.parsed_body ]
   end
 
-  # The six digits in the newest email, which must be to this address.
+  # The eight digits in the newest email, which must be to this address.
   def emailed_code(to: DANIEL)
     mail = ActionMailer::Base.deliveries.last
     assert_equal [ to ], mail.to
-    mail.text_part.body.to_s[/^\d{6}$/]
+    mail.text_part.body.to_s[/^\d{8}$/]
   end
 
-  def finish(code, password: "new-horse-battery", email: DANIEL)
-    post "/api/v1/password_resets/finish", params: { email: email, code: code, password: password }, as: :json
+  # A code that is not the one in the email.
+  def wrong_code = emailed_code == "11111111" ? "22222222" : "11111111"
+
+  def finish(code, password: "new-horse-battery", email: DANIEL, from: nil)
+    post "/api/v1/password_resets/finish", params: { email: email, code: code, password: password }, as: :json,
+                                           env: { "REMOTE_ADDR" => from }.compact
   end
 
   def signs_in?(password)
@@ -44,7 +48,7 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
 
   test "the right code sets the password, signs the person in and ends every session they had" do
     old_token = sign_in(:daniel)
-    assert_equal [ 202, { "code_lasts_minutes" => 15, "password_min_length" => 6 } ], ask("  Daniel@Example.SG ")
+    assert_equal [ 202, { "code_digits" => 8, "code_lasts_minutes" => 15, "password_min_length" => 8 } ], ask("  Daniel@Example.SG ")
     assert_emails 1
 
     finish(emailed_code)
@@ -67,17 +71,37 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
       text = part.body.to_s
       assert_includes text, "Hi Daniel,"
       assert_includes text, emailed_code
-      assert_includes text, "It lasts 15 minutes and works once."
+      assert_includes text, "It lasts 15 minutes and works once. HiCoach will never ask you for this code."
       assert_includes text, "If you didn't ask for this, ignore this email."
       refute_match(%r{https?://|href}, text)
     end
+  end
+
+  test "after a reset the account's address is told the password was changed, with no code and no link" do
+    ask(DANIEL)
+    code = emailed_code
+    assert_emails(1) { perform_enqueued_jobs { finish(code) } }
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal [ [ DANIEL ], "Your HiCoach password was changed" ], [ mail.to, mail.subject ]
+    [ mail.text_part, mail.html_part ].each do |part|
+      text = part.body.to_s
+      assert_includes text, "Hi Daniel,"
+      assert_includes text, "Your HiCoach password was changed"
+      assert_includes text, "If this wasn't you, set a new password"
+      refute_includes text, code
+      refute_match(%r{https?://|href}, text)
+    end
+
+    # A try that fails tells nobody anything.
+    ask(DANIEL)
+    assert_no_emails { perform_enqueued_jobs { finish(wrong_code) } }
   end
 
   # The answer to a try, and the database work it took (the SQL, without its values).
   def try_code(email)
     sql = []
     note = ->(*, payload) { sql << payload[:sql] }
-    ActiveSupport::Notifications.subscribed(note, "sql.active_record") { finish("000000", email: email) }
+    ActiveSupport::Notifications.subscribed(note, "sql.active_record") { finish("00000000", email: email) }
     [ response.status, response.parsed_body, sql ]
   end
 
@@ -102,8 +126,7 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
 
   test "a wrong code is refused and the password stays" do
     ask(DANIEL)
-    wrong = emailed_code == "111111" ? "222222" : "111111"
-    finish(wrong)
+    finish(wrong_code)
     assert_refused "invalid_code"
     assert_equal "That code is not right or has run out. Ask for a new one.", response.parsed_body.dig("error", "message")
     assert signs_in?("correct-horse")
@@ -144,22 +167,52 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
   test "five wrong tries burn the code: the right one is then refused" do
     ask(DANIEL)
     right = emailed_code
-    wrong = right == "111111" ? "222222" : "111111"
-    4.times { finish(wrong) }
+    4.times { finish(wrong_code) }
     assert EmailCode.exists?(email: DANIEL), "four wrong tries leave the code alive"
-    finish(wrong)
+    finish(wrong_code)
     finish(right)
     assert_refused "invalid_code"
     assert signs_in?("correct-horse")
   end
 
-  test "a password that is too short is refused before the code is tried, so the code still works" do
+  test "a new password of under 8 characters, or over 72 bytes, is refused before the code is tried, so the code still works" do
     ask(DANIEL)
-    finish(emailed_code, password: "short")
+    finish(emailed_code, password: "seven77")
     assert_refused "invalid_password"
-    assert_equal "Use a password of 6 to 128 characters.", response.parsed_body.dig("error", "message")
-    finish(emailed_code)
+    assert_equal "Use a password of 8 characters or more.", response.parsed_body.dig("error", "message")
+
+    # 72 is counted in bytes: 25 Chinese characters are 75.
+    [ "a" * 73, "球" * 25 ].each do |long|
+      finish(emailed_code, password: long)
+      assert_refused "invalid_password"
+      assert_equal "That password is too long. Use a shorter one.", response.parsed_body.dig("error", "message")
+    end
+
+    finish(emailed_code, password: "a" * 72)
     assert_response :created
+  end
+
+  test "a password of exactly 8 characters is taken, and a shorter one set before still signs in" do
+    users(:daniel).update!(password: "abc123")
+    assert signs_in?("abc123")
+
+    ask(DANIEL)
+    finish(emailed_code, password: "eight888")
+    assert_response :created
+    assert signs_in?("eight888")
+  end
+
+  test "a list or an object where the email, the code or the password should be is refused" do
+    post "/api/v1/password_resets", params: { email: [ DANIEL ] }, as: :json
+    assert_response :bad_request
+    assert_no_enqueued_jobs
+
+    ask(DANIEL)
+    [ { email: { a: DANIEL } }, { code: [ emailed_code ] }, { password: [ "new-horse-battery" ] } ].each do |odd|
+      post "/api/v1/password_resets/finish", params: { email: DANIEL, code: emailed_code, password: "new-horse-battery" }.merge(odd), as: :json
+      assert_equal [ 400, "bad_request" ], [ response.status, response.parsed_body.dig("error", "code") ]
+    end
+    assert signs_in?("correct-horse")
   end
 
   test "an account whose other details break a newer rule can still reset" do
@@ -187,10 +240,51 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
       assert_equal 429, ask("person20@example.sg").first
       assert_equal "Too many tries from this connection. Try again in an hour.", response.parsed_body.dig("error", "message")
 
-      30.times { finish("000000", email: "nobody@example.sg") }
+      30.times { finish("00000000", email: "nobody@example.sg") }
       assert_refused "invalid_code"
-      finish("000000", email: "nobody@example.sg")
+      finish("00000000", email: "nobody@example.sg")
       assert_response :too_many_requests
+    end
+  end
+
+  test "the app and hicoach.app share one count for a connection" do
+    with_counting do
+      10.times { |i| post "/api/v1/password_resets", params: { email: "app#{i}@example.sg" }, as: :json }
+      10.times { |i| post "/auth/forgot", params: { email: "page#{i}@example.sg" } }
+      assert_redirected_to "/auth/reset?return_to=%2F"
+
+      post "/api/v1/password_resets", params: { email: "one-more@example.sg" }, as: :json
+      assert_response :too_many_requests
+      post "/auth/forgot", params: { email: "one-more@example.sg" }
+      assert_redirected_to "/auth/forgot?return_to=%2F"
+    end
+  end
+
+  test "one email written in capitals or with spaces is one email, in the app and on hicoach.app together" do
+    with_counting do
+      [ DANIEL, " DANIEL@EXAMPLE.SG " ].each { |email| 2.times { post "/api/v1/password_resets", params: { email: email }, as: :json } }
+      post "/auth/forgot", params: { email: "Daniel@Example.sg" }
+      assert_redirected_to "/auth/reset?return_to=%2F"
+
+      post "/api/v1/password_resets", params: { email: "daniel@Example.SG" }, as: :json
+      assert_response :too_many_requests
+      post "/auth/forgot", params: { email: "  daniel@example.sg" }
+      assert_redirected_to "/auth/forgot?return_to=%2F"
+    end
+  end
+
+  test "every address in one IPv6 /64 is one connection, and another /64 is another" do
+    with_counting do
+      30.times { |i| finish("00000000", email: "nobody@example.sg", from: "2001:db8:1:2::#{i + 1}") }
+      assert_refused "invalid_code"
+      finish("00000000", email: "nobody@example.sg", from: "2001:db8:1:2:ffff::9")
+      assert_response :too_many_requests
+
+      finish("00000000", email: "nobody@example.sg", from: "2001:db8:1:3::1")
+      assert_refused "invalid_code"
+      # IPv4 is counted address by address.
+      finish("00000000", email: "nobody@example.sg", from: "203.0.113.7")
+      assert_refused "invalid_code"
     end
   end
 
@@ -205,7 +299,7 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     Rails.logger.stop_broadcasting_to(logger)
 
     assert_includes log.string, "Performed PasswordResetCodeJob", "the log was being read"
-    # The six digits standing alone, not six digits inside an id or a time.
+    # The eight digits standing alone, not eight digits inside an id or a time.
     refute_match(/(?<![\w.:-])#{code}(?![\w-])/, log.string)
     [ asked, response.body ].each { refute_includes _1, code }
   end
@@ -217,5 +311,15 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     EmailCode.delete_all
     Emails.stub(:on?, false) { assert_no_emails { ask(DANIEL) } }
     assert_equal 0, EmailCode.count
+  end
+
+  test "codes that ran out are cleared once a day, and one still alive stays" do
+    nightly = YAML.load_file(Rails.root.join("config/recurring.yml")).dig("production", "clear_email_codes", "command")
+    ask(DANIEL)
+    travel(10.minutes) { ask("nobody@example.sg") }
+    travel(20.minutes) do
+      eval(nightly) # what the timer runs
+      assert_equal [ "nobody@example.sg" ], EmailCode.pluck(:email)
+    end
   end
 end

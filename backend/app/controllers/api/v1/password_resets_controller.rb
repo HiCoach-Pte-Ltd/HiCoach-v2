@@ -10,14 +10,14 @@ module Api
       # POST /api/v1/password_resets {email}. The same answer for every email: what the screen that
       # takes the code tells the person.
       def create
-        Identity::PasswordReset.ask(params[:email])
-        render json: { code_lasts_minutes: EmailCodes::LASTS.in_minutes.to_i, password_min_length: Devise.password_length.min },
-               status: :accepted
+        Identity::PasswordReset.ask(text(:email))
+        render json: { code_digits: EmailCodes::DIGITS, code_lasts_minutes: EmailCodes::LASTS.in_minutes.to_i,
+                       password_min_length: Identity::PasswordReset::PASSWORD_MIN }, status: :accepted
       end
 
       # POST /api/v1/password_resets/finish {email, code, password}. Answers as a sign-in does.
       def finish
-        render_signed_in Identity::PasswordReset.finish(email: params[:email], code: params[:code], password: params[:password])
+        render_signed_in Identity::PasswordReset.finish(email: text(:email), code: text(:code), password: text(:password))
       end
 
       private

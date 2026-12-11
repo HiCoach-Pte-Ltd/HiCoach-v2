@@ -1,12 +1,12 @@
 # A one-time code emailed to an address for a named purpose: "password_reset" now, and confirming a
 # moved account next (docs/superpowers/plans/2026-12-12-v1-import.md, piece 2).
 #
-# The code is 6 digits from SecureRandom, lasts 15 minutes and works once. Only its HMAC under the
+# The code is 8 digits from SecureRandom, lasts 15 minutes and works once. Only its HMAC under the
 # app's secret is kept, one row per address and purpose, so a new code replaces the one before. Five
 # wrong tries burn it. The code is never logged and never a job's argument. Who may be sent a code,
 # and how often, is the caller's rule (Identity::PasswordReset, PasswordResetLimits).
 module EmailCodes
-  DIGITS = 6
+  DIGITS = 8
   LASTS = 15.minutes
   WRONG_TRIES = 5
 
@@ -16,18 +16,22 @@ module EmailCodes
                           line: "Here is your code to set a new HiCoach password." }
   }.freeze
 
+  # How an address is kept and looked up: every caller's " Lisa@Example.SG " is lisa@example.sg here.
+  def self.normal(email) = email.to_s.strip.downcase.first(254)
+
   # Emails a new code to the address. Where email is off (Emails.on?) no code is made.
   # Call it from a job, never from a web request: it talks to the mail server.
+  #
+  # The code is saved first, on its own, and the email leaves afterwards with no transaction open. A
+  # try at a code never waits for the mail server, and a send that fails leaves a row no email matches,
+  # as an address that is sent nothing has (decoy). The next send makes a new code.
   def self.send_to(email, purpose:, name:, now: Time.current)
     return unless Emails.on?
 
     code = SecureRandom.random_number(10**DIGITS).to_s.rjust(DIGITS, "0")
-    # One transaction: when the mail server refuses the email, the code before stays as it was.
-    EmailCode.transaction do
-      keep(purpose, email, code, now)
-      # At debug level Rails writes a whole email to the log as it leaves, and this one holds the code.
-      Rails.logger.silence { CodeMailer.code(email, name, code, PURPOSES.fetch(purpose)).deliver_now }
-    end
+    keep(purpose, email, code, now)
+    # At debug level Rails writes a whole email to the log as it leaves, and this one holds the code.
+    Rails.logger.silence { CodeMailer.code(email, name, code, PURPOSES.fetch(purpose)).deliver_now }
   end
 
   # For an address that is sent nothing: a row no code matches. Trying a code against it is the same
@@ -39,6 +43,7 @@ module EmailCodes
   # True when this is the live code for the address and purpose. A code that is redeemed is gone;
   # a wrong try counts against it. Inside a caller's transaction, a rollback undoes both.
   def self.redeem(email, code, purpose:, now: Time.current)
+    email = normal(email)
     EmailCode.transaction do
       row = EmailCode.lock.find_by(purpose: purpose, email: email)
       next false unless row && row.expires_at > now && row.wrong_tries < WRONG_TRIES
@@ -53,9 +58,13 @@ module EmailCodes
     end
   end
 
-  def self.keep(purpose, email, code, now)
-    # shortcut: codes that ran out are swept when anyone asks for a new one; add a nightly job if the last ones must not wait.
+  # Codes that ran out are deleted once a day (config/recurring.yml), with the addresses they were for.
+  def self.sweep(now: Time.current)
     EmailCode.where(expires_at: ...now).delete_all
+  end
+
+  def self.keep(purpose, email, code, now)
+    email = normal(email)
     EmailCode.upsert({ purpose: purpose, email: email, code_digest: digest(purpose, email, code),
                        expires_at: now + LASTS, wrong_tries: 0 }, unique_by: %i[purpose email])
   end

@@ -177,7 +177,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         textInputAction: TextInputAction.next,
         autofillHints: const [AutofillHints.oneTimeCode],
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        maxLength: asked.codeDigits,
         onChanged: (_) => setState(() {}),
+      ),
+      const SizedBox(height: HiCoachShape.space4),
+      Text(
+        '${asked.codeDigits} digits.',
+        style: HiCoachText.caption.copyWith(color: c.grey),
       ),
       const SizedBox(height: HiCoachShape.space16),
       HcTextField(

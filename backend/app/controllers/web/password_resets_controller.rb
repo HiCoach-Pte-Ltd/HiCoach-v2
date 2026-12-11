@@ -12,8 +12,8 @@ module Web
 
     # POST /auth/forgot {email, return_to}. The same answer for every email.
     def create
-      ::Identity::PasswordReset.ask(params[:email])
-      session[:reset_email] = params[:email].to_s.strip.first(254)
+      ::Identity::PasswordReset.ask(text(:email))
+      session[:reset_email] = text(:email).strip.first(254)
       redirect_to reset_password_page_path(return_to: return_path), status: :see_other
     end
 
@@ -24,7 +24,7 @@ module Web
 
     # POST /auth/reset {code, password, return_to}
     def finish
-      sign_in ::Identity::PasswordReset.finish(email: session[:reset_email], code: params[:code], password: params[:password])
+      sign_in ::Identity::PasswordReset.finish(email: session[:reset_email].to_s, code: text(:code), password: text(:password))
       redirect_to return_path, status: :see_other
     rescue ::Identity::PasswordReset::Refused => e
       refuse(e.message)

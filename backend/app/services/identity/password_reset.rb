@@ -8,6 +8,9 @@ module Identity
   module PasswordReset
     PURPOSE = "password_reset".freeze
     WRONG_CODE = "That code is not right or has run out. Ask for a new one.".freeze
+    # For a new password only. A password set before, or moved from v1, works as it is.
+    PASSWORD_MIN = 8
+    PASSWORD_MAX_BYTES = 72 # bcrypt reads no further
 
     # The code or the new password was refused: `code` for apps, the message for people.
     class Refused < StandardError
@@ -22,42 +25,40 @@ module Identity
     # The work is left to a job, so the request does the same thing, in the same time, whether or
     # not the email has an account.
     def self.ask(email)
-      PasswordResetCodeJob.perform_later(normal(email))
+      PasswordResetCodeJob.perform_later(EmailCodes.normal(email))
     end
 
     # The job's work. The test server's sample people have made-up addresses (Emails.sample?).
     def self.send_code(email)
-      user = User.find_by(email: email)
+      user = User.find_by(email: EmailCodes.normal(email))
       if user&.encrypted_password.present? && !Emails.sample?(user)
-        EmailCodes.send_to(email, purpose: PURPOSE, name: Copy.first_name(user.name))
+        EmailCodes.send_to(user.email, purpose: PURPOSE, name: Copy.first_name(user.name))
       else
         EmailCodes.decoy(email, purpose: PURPOSE)
       end
     end
 
     # Sets the password and returns the user, or raises Refused. Every token the person had stops
-    # working; the student pages' cookie stops with the password (Web::BaseController).
+    # working; the student pages' cookie stops with the password (Web::BaseController). The account's
+    # address is then told the password changed.
     def self.finish(email:, code:, password:)
-      length = Devise.password_length
-      unless length.cover?(password.to_s.length)
-        raise Refused.new("invalid_password", "Use a password of #{length.min} to #{length.max} characters.")
-      end
+      raise Refused.new("invalid_password", "Use a password of #{PASSWORD_MIN} characters or more.") if password.length < PASSWORD_MIN
+      raise Refused.new("invalid_password", "That password is too long. Use a shorter one.") if password.bytesize > PASSWORD_MAX_BYTES
 
-      email = normal(email)
       user = User.transaction do
-        next unless EmailCodes.redeem(email, code.to_s.strip, purpose: PURPOSE)
+        next unless EmailCodes.redeem(email, code.strip, purpose: PURPOSE)
 
-        user = User.find_by(email: email) or next
+        user = User.find_by(email: EmailCodes.normal(email)) or next
         # Only the password is checked (above). A moved account that breaks some other rule can still reset.
-        user.password = password.to_s
+        user.password = password
         user.save!(validate: false)
         user.allowlisted_jwts.delete_all
         user
       end
-      user or raise Refused.new("invalid_code", WRONG_CODE)
-    end
+      raise Refused.new("invalid_code", WRONG_CODE) unless user
 
-    def self.normal(email) = email.to_s.strip.downcase.first(254)
-    private_class_method :normal
+      CodeMailer.password_changed(user).deliver_later if Emails.on? && !Emails.sample?(user)
+      user
+    end
   end
 end

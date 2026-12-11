@@ -55,9 +55,13 @@ class GooglePasswordNeeded implements Exception {
   String toString() => 'GooglePasswordNeeded($email)';
 }
 
-/// What the API says when a forgotten-password code is asked for: how long
-/// the code lasts and the shortest password it takes.
-typedef PasswordCodeRules = ({int codeLastsMinutes, int passwordMinLength});
+/// What the API says when a forgotten-password code is asked for: how many
+/// digits the code has, how long it lasts and the shortest password it takes.
+typedef PasswordCodeRules = ({
+  int codeDigits,
+  int codeLastsMinutes,
+  int passwordMinLength,
+});
 
 sealed class SessionState {
   const SessionState();
@@ -160,6 +164,7 @@ class SessionController extends Notifier<SessionState> {
         .read(apiClientProvider)
         .post('/api/v1/password_resets', body: {'email': email.trim()});
     return (
+      codeDigits: answer['code_digits'] as int,
       codeLastsMinutes: answer['code_lasts_minutes'] as int,
       passwordMinLength: answer['password_min_length'] as int,
     );

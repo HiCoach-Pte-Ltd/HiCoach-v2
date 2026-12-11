@@ -188,23 +188,26 @@ Forgotten password, step one: asks for a code by email. No sign-in is needed.
 
 Body: `{"email": "..."}` (matched ignoring case and spaces)
 
-`202` `{"code_lasts_minutes": 15, "password_min_length": 6}`, the same for every email: one with an account, one without, and an account that only signs in with Google or Apple. Only an account that has a password is emailed a code (6 digits, good for 15 minutes, once; a new code replaces the one before). The email is sent a moment later, by a job, so the answer takes the same time either way. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made.
+`202` `{"code_digits": 8, "code_lasts_minutes": 15, "password_min_length": 8}`, the same for every email: one with an account, one without, and an account that only signs in with Google or Apple. Only an account that has a password is emailed a code (8 digits, good for 15 minutes, once; a new code replaces the one before). The email is sent a moment later, by a job, so the answer takes the same time either way. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made.
 
-`429 too_many_tries`, with a sentence to show: more than 5 asks for one email in a day (counted for every email alike), or more than 20 asks from one connection in an hour. The app and hicoach.app share the count.
+`429 too_many_tries`, with a sentence to show: more than 5 asks for one email in a day (counted for every email alike), or more than 20 asks from one connection in an hour. The app and hicoach.app share the count. A connection is an IPv4 address or an IPv6 /64.
+
+`400 bad_request` when `email` is a list or an object, not text.
 
 ### POST /api/v1/password_resets/finish
 
 Forgotten password, step two: the emailed code and the new password. No sign-in is needed.
 
-Body: `{"email": "...", "code": "123456", "password": "..."}`
+Body: `{"email": "...", "code": "12345678", "password": "..."}`
 
-`201` `{"token": "...", "user": {...}}`, as a sign-in answers: the password is set and the person is signed in. Every token the account had before stops working, and so does its sign-in on hicoach.app.
+`201` `{"token": "...", "user": {...}}`, as a sign-in answers: the password is set and the person is signed in. Every token the account had before stops working, and so does its sign-in on hicoach.app. The account's address is then emailed "Your HiCoach password was changed".
 
-- `422 invalid_password`: the password is shorter than 6 or longer than 128 characters. The code is not tried, so it still works.
+- `400 bad_request`: `email`, `code` or `password` is a list or an object, not text.
+- `422 invalid_password`: the password is shorter than 8 characters or longer than 72 bytes. The code is not tried, so it still works.
 - `422 invalid_code`: the code is wrong, ran out, was used, was replaced by a newer one, or has had 5 wrong tries (the fifth burns it). The same answer when the email has no account or was sent no code.
 - `429 too_many_tries`: more than 30 tries from one connection in an hour.
 
-Show `error.message` for all three. The logs hide `email`, `code` and `password`.
+Show `error.message` for the last three. The logs hide `email`, `code` and `password`.
 
 ### DELETE /api/v1/session
 

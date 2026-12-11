@@ -9,7 +9,11 @@ import '../../support/fake_api.dart';
 
 const _ask = '/api/v1/password_resets';
 const _finish = '/api/v1/password_resets/finish';
-const _rules = {'code_lasts_minutes': 15, 'password_min_length': 6};
+const _rules = {
+  'code_digits': 8,
+  'code_lasts_minutes': 15,
+  'password_min_length': 8,
+};
 
 /// The API when all goes well: a code is "sent", and any code signs in.
 ResponseBody _ok(RequestOptions o) => switch (o.path) {
@@ -63,7 +67,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('6 characters or more.'), findsOneWidget);
+    expect(find.text('8 digits.'), findsOneWidget);
+    expect(find.text('8 characters or more.'), findsOneWidget);
   });
 
   testWidgets('nothing is sent without an email, and the button waits while '
@@ -122,17 +127,31 @@ void main() {
     await app.pump(t);
     await _open(t, email: 'mei@example.com');
     await _askForCode(t);
-    await _fill(t, '123456', 'new-secret-pw');
+    await _fill(t, '12345678', 'new-secret-pw');
     await t.tap(find.text('Set password and sign in'));
     await t.pumpAndSettle();
 
     expect(app.requestsTo('POST', _finish).single.data, {
       'email': 'mei@example.com',
-      'code': '123456',
+      'code': '12345678',
       'password': 'new-secret-pw',
     });
     expect(await app.tokens.read(), 'new-token');
     expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('the code box takes digits only, and no more than the code has', (
+    t,
+  ) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    await _open(t, email: 'mei@example.com');
+    await _askForCode(t);
+    await _fill(t, '12 34-56x7890', 'new-secret-pw');
+    await t.tap(find.text('Set password and sign in'));
+    await t.pumpAndSettle();
+
+    expect(app.requestsTo('POST', _finish).single.data['code'], '12345678');
   });
 
   for (final code in ['invalid_code', 'invalid_password', 'too_many_tries']) {
@@ -145,7 +164,7 @@ void main() {
       await app.pump(t);
       await _open(t, email: 'mei@example.com');
       await _askForCode(t);
-      await _fill(t, '000000', 'new-secret-pw');
+      await _fill(t, '00000000', 'new-secret-pw');
       await t.tap(find.text('Set password and sign in'));
       await t.pumpAndSettle();
 

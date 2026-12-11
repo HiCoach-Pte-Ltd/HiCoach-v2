@@ -1,6 +1,6 @@
 <%# Forgotten password, step 2 (Web::PasswordResetsController): the emailed code and the new password. %>
 <% content_for :title, "Set a new password · HiCoach" %>
-<% password = Devise.password_length %>
+<% reset = Identity::PasswordReset %>
 
 <section class="web-card">
   <p class="web-back"><a href="<%= forgot_password_page_path(return_to: return_path) %>">Use another email</a></p>
@@ -15,13 +15,15 @@
     <% end %>
     <label class="web-field">
       <span class="web-label">Code from the email</span>
-      <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="<%= EmailCodes::DIGITS %>">
+      <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code"
+             maxlength="<%= EmailCodes::DIGITS %>" aria-describedby="code-rule">
+      <span class="web-hint" id="code-rule"><%= EmailCodes::DIGITS %> digits.</span>
     </label>
     <label class="web-field">
       <span class="web-label">New password</span>
       <input type="password" name="password" required autocomplete="new-password"
-             minlength="<%= password.min %>" maxlength="<%= password.max %>" aria-describedby="password-rule">
-      <span class="web-hint" id="password-rule"><%= password.min %> characters or more.</span>
+             minlength="<%= reset::PASSWORD_MIN %>" maxlength="<%= reset::PASSWORD_MAX_BYTES %>" aria-describedby="password-rule">
+      <span class="web-hint" id="password-rule"><%= reset::PASSWORD_MIN %> characters or more.</span>
     </label>
     <button type="submit" class="web-button">Set password and sign in</button>
   <% end %>
