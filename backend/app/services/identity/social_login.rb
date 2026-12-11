@@ -1,13 +1,21 @@
 module Identity
   # Finds or creates the user for a verified Google or Apple login.
   # Order: the provider uid; else an existing user with the same email (the uid is linked to it,
-  # so email and social logins are one account); else a new user with no role and no password.
+  # so email and social logins are one account); else a moved account that v1 kept this uid for
+  # (the person confirms with an emailed code, Identity::SignInCode); else a new user with no role
+  # and no password.
   #
   # Google links to an existing email only when Google vouches for the inbox (a Gmail address or a
   # Google Workspace account); otherwise the account's password is needed once (docs/requirements.md,
-  # "Linking Google sign-in to an existing account").
+  # "Linking Google sign-in to an existing account"). An account that v1 kept this very uid for is
+  # linked without that question ("Google and Apple for accounts moved from v1").
+  #
+  # A uid kept from v1 (users.v1_google_uid, v1_apple_uid) is never proof of anything. It only says
+  # which account a login that v2 has verified may belong to.
   module SocialLogin
     GMAIL_DOMAINS = %w[gmail.com googlemail.com].freeze
+    NO_ONE_ACCOUNT = "HiCoach can't match this sign-in to one account. Sign in with your email and password. " \
+                     "\"Forgot password?\" sets a new one.".freeze
 
     # The email belongs to an account that has a password, and Google does not vouch for the inbox.
     class PasswordNeeded < StandardError
@@ -19,14 +27,16 @@ module Identity
       end
     end
 
-    # The email belongs to an account with no password (made with Apple): it is not linked.
-    class SignInAnotherWay < StandardError; end
+    # The login is not linked to an account that exists: the message says how to get in instead.
+    class SignInAnotherWay < StandardError
+      def initialize(message = "This email already has a HiCoach account. Sign in the way you did before.") = super
+    end
 
     # The password sent to link Google is not the account's password.
     class WrongPassword < StandardError; end
 
     def self.google(claims, password: nil)
-      resolve(:google_uid, claims[:uid], claims[:email], claims[:name]) do |user|
+      resolve("google", claims[:uid], claims[:email], claims[:name]) do |user|
         next if google_vouches?(claims[:email], claims[:hd])
         raise SignInAnotherWay if user.encrypted_password.blank?
         raise PasswordNeeded, user.email if password.blank?
@@ -36,7 +46,7 @@ module Identity
     end
 
     def self.apple(claims, name:)
-      resolve(:apple_uid, claims[:uid], claims[:email], name)
+      resolve("apple", claims[:uid], claims[:email], name)
     end
 
     def self.google_vouches?(email, hd)
@@ -45,23 +55,40 @@ module Identity
     private_class_method :google_vouches?
 
     # Yields the existing user found by email before linking it, so a caller can refuse the link.
-    def self.resolve(uid_column, uid, email, name)
+    def self.resolve(provider, uid, email, name)
+      raise InvalidToken, "no id in the sign-in" if uid.blank?
+
+      uid_column = :"#{provider}_uid"
+      kept_column = :"v1_#{provider}_uid"
       user = User.find_by(uid_column => uid)
       return user if user
 
-      raise InvalidToken, "no email on first sign-in" if email.blank?
-
-      user = User.find_by(email: email.strip.downcase)
+      user = User.find_by(email: email.strip.downcase) if email.present?
       if user
         # Never overwrite a uid that is already linked to a different provider account.
         raise InvalidToken, "email belongs to another account" if user[uid_column].present?
 
-        yield user if block_given?
+        # v1 kept this uid for this account and the email is the account's: nothing more is asked.
+        yield user if block_given? && user[kept_column] != uid
         user.update!(uid_column => uid)
-      else
-        user = User.create!(uid_column => uid, email: email, name: name.presence || email.split("@").first, roles: [])
+        return user
       end
-      user
+
+      # shortcut: no index on the kept ids, a few thousand moved accounts and one look for each new
+      # sign-in; add one if `users` grows past about 100,000 rows.
+      kept = User.where(kept_column => uid).limit(2).to_a
+      if kept.empty?
+        raise InvalidToken, "no email on first sign-in" if email.blank?
+
+        return User.create!(uid_column => uid, email: email, name: name.presence || email.split("@").first, roles: [])
+      end
+
+      # v1 kept the uid for an account with another email. No new account is made. With one such
+      # account that has no uid of this provider yet, its inbox settles it; otherwise nobody can tell
+      # whose the sign-in is, and it is refused.
+      raise SignInAnotherWay, NO_ONE_ACCOUNT unless kept.one? && kept.first[uid_column].nil?
+
+      raise SignInCode::Needed, SignInCode.seal(provider, uid, kept.first)
     end
     private_class_method :resolve
   end

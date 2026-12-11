@@ -19,22 +19,14 @@ module Web
     # POST /auth/google {credential}: the ID token from Sign in with Google.
     def google
       claims = Identity::GoogleToken.verify(params.require(:credential))
-      signed_in Identity::SocialLogin.google(claims)
-    rescue Identity::SocialLogin::PasswordNeeded
-      refused "This email already has a HiCoach account. Sign in with its email and password below."
-    rescue Identity::SocialLogin::SignInAnotherWay
-      refused "This email already has a HiCoach account. Sign in the way you did before."
-    rescue Identity::InvalidToken, Identity::ProviderUnavailable
-      refused "That sign-in didn't work. Try again."
+      social_sign_in { Identity::SocialLogin.google(claims) }
     end
 
     # POST /auth/apple {id_token, name}: the token from Sign in with Apple, and the name Apple gives
     # on the first sign-in only.
     def apple
       claims = Identity::AppleToken.verify(params.require(:id_token))
-      signed_in Identity::SocialLogin.apple(claims, name: params[:name])
-    rescue Identity::InvalidToken, Identity::ProviderUnavailable
-      refused "That sign-in didn't work. Try again."
+      social_sign_in { Identity::SocialLogin.apple(claims, name: params[:name]) }
     end
 
     # GET /auth/apple: the return address Apple needs registered; the popup answers the page itself.
@@ -52,9 +44,21 @@ module Web
 
     def return_path = safe_return_path(params[:return_to]) || "/"
 
-    def signed_in(user)
-      sign_in(user)
+    # Signs in whoever the block finds and tells the page to reload, or says why not. A moved account
+    # under another email is not signed in: the sign-in waits in the session cookie and the page goes
+    # on to ask for a code (SignInCodesController).
+    def social_sign_in
+      sign_in(yield)
       render json: { ok: true }
+    rescue Identity::SignInCode::Needed => e
+      session[:sign_in_confirmation] = e.confirmation
+      render json: { code_needed: true }
+    rescue Identity::SocialLogin::PasswordNeeded
+      refused "This email already has a HiCoach account. Sign in with its email and password below."
+    rescue Identity::SocialLogin::SignInAnotherWay => e
+      refused e.message
+    rescue Identity::InvalidToken, Identity::ProviderUnavailable
+      refused "That sign-in didn't work. Try again."
     end
 
     def refused(message)
