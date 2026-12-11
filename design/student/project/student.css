@@ -85,6 +85,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 textarea.hc-field__input { min-height: 72px; }
 .hc-seg { background: var(--paper2); border-color: var(--grey2); }
 .hc-seg__item[aria-pressed="true"], .hc-seg__item[aria-selected="true"] { border-color: var(--grey); }
+/* four lengths, each as wide as its words need */
+.st-seg--fit .hc-seg__item { flex: 1 0 auto; padding-inline: var(--space-8); }
 .st-radios { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
 .st-radios > * + * { border-top: 1px solid var(--line); }
 

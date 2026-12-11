@@ -63,7 +63,7 @@ https://claude.ai/artifact/DjJfJcMLj1xogPEHFWybQg. `design/test_student.py` chec
   the same thing.
 - The same sample Saturday, as Lisa Moh sees it. Two things happen only here: Daniel asked to move
   Chloe's Sat 19 Dec lesson to Mon 14 Dec, 5:00 pm, and Lisa asked for a lesson of her own on Wed
-  16 Dec, 8:00 pm.
+  16 Dec, 7:30 pm, for 1 h 30 min.
 - Airwallex's own card screen isn't drawn: Airwallex designs it.
 
 ## The four journeys

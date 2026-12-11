@@ -124,7 +124,8 @@ class StudentDrawingTests(unittest.TestCase):
         slots = [n.all_text() for n in nodes(CANVAS / "Book-times.dc.html") if "hc-slot__time" in n.classes()]
         self.assertTrue(slots)
         for start in slots:
-            self.assertTrue(inside_hours(hours, "Wed", start), start)
+            self.assertTrue(inside_hours(hours, "Wed", start, 90), f"1 h 30 min from {start}")
+            self.assertRegex(start, r":(00|30) ", "on the hour or the half hour")
 
     def test_design_system_copy_is_current(self):
         with tempfile.TemporaryDirectory() as tmp:

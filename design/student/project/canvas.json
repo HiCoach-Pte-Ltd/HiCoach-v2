@@ -85,7 +85,7 @@
       "w": 390,
       "h": 844,
       "page": "student",
-      "title": "Booking · choosing a time",
+      "title": "Booking · the length, then the time",
       "is_interactive": true
     },
     "Book-details.dc.html": {
@@ -225,6 +225,14 @@
       "page": "student",
       "fill": "gray",
       "text": "Someone who also coaches sees \"Go to your coach screens\" here, where Lisa sees \"Start coaching on HiCoach\"."
+    },
+    "starts": {
+      "x": 940,
+      "y": 2828,
+      "w": 320,
+      "page": "student",
+      "fill": "gray",
+      "text": "Start times are on the hour and the half hour. A start shows only when the whole lesson fits in Daniel's free time. If Daniel is free from 10:30 am to 12:00 pm, a lesson of 1 h 30 min can start at 10:30 am."
     }
   },
   "designSystems": [
