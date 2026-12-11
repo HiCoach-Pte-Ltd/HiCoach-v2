@@ -905,7 +905,7 @@ Classes in Schedule and Home (Decided, Joshua, 8 Dec 2026):
 - Home: today's classes sit in today's list with the lessons, by start time. A class with at least one student can be what is next, today or on a later day.
 - Money on Home ("booked this month"): a class counts what the students who have joined would pay at the current class size, after HiCoach's fee. An empty class counts nothing. A class with fewer students than it needs counts nothing either, since it is cancelled the night before unless more join (Decided, Joshua, 8 Dec 2026).
 
-Paying for a class, the waiting list, finding a class and subscriptions (Joshua's answers of 11 Dec 2026; Decided unless marked Recommended). "Paying per class, the hold", cancelling late, weather and the waiting list are built (11 Dec 2026); the rest isn't yet. The figures use a 1-hour class that needs at least 2 students, at S$60 each for two, S$50 each for three and S$55 each for four.
+Paying for a class, the waiting list, finding a class and subscriptions (Joshua's answers of 11 Dec 2026; Decided unless marked Recommended). "Paying per class, the hold", cancelling late, weather, the waiting list, who can find a class and hiding one are built (11 Dec 2026); the monthly subscription isn't yet, nor is "Find a coach". The figures use a 1-hour class that needs at least 2 students, at S$60 each for two, S$50 each for three and S$55 each for four.
 
 - Paying per class, the hold. The price is only known when the class starts, so the most a place could cost is held, and the real price is charged: S$60 is held, three students come, and each pays S$50.
   - The most it could cost is the highest price among the class sizes it can run at, from "Needs at least N students" to its capacity (Recommended).
@@ -959,8 +959,20 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
   - A group class section lists the "Anyone" classes: on the coach's booking page, and in "Find a coach" when that is built.
   - For an "Anyone" class the coach can say what a student needs to join, such as a level of play: "Can hit 10 rallies in a row". Recommended: this is the class form's "What students need first", which the app offers right under "Anyone" with that example; the student reads it before joining, and HiCoach doesn't check it.
   - Recommended: the list shows the class, its time and place, how many places are left, the price by class size and what students need first. It never shows who is in the class.
+  - Built 11 Dec 2026, with these details (Recommended):
+    - The coach can change the choice later, on the class's screen, until the class starts. For a weekly class it counts for every week. A new class always starts on "Only people with the link", whatever the last class had.
+    - "Group classes" is above the free lesson times on the booking page, soonest first. A weekly class is listed once. Three classes show, and "Show 2 more classes" opens the rest.
+    - A full class stays on the list and says "Full. You can join the waiting list.". A class the student is in says "Your place is booked".
+    - With up to four class sizes the price is said for each: "Each student pays S$90 with 2 in the class, S$75 with 3 or S$82.50 with 4.". With more sizes it is the lowest and the highest.
+    - The coach sees the list on their own booking page too.
 - Hiding a class from a student. The class is left off what that student sees. If they open its link, they are told it is no longer available and taken to the coach's booking page. Nothing says it was hidden from them.
   - Recommended details: the words are "This class is no longer available.", at the top of the booking page. The coach picks the students on the class's screen, and for a weekly class it counts for every week. A student who already has a place can't be hidden from; the coach cancels the class or talks to them.
+  - Built 11 Dec 2026, with these details (Recommended):
+    - A class hidden from a child is hidden from the child's parents, because they are the ones who open it. So Lisa can't open a class hidden from Chloe for Chloe's brother either. For the same reason it can't be hidden from Chloe while anyone in her family has a place in it.
+    - Someone who cancelled late and pays for their place keeps the class's page, so it can't be hidden from them either.
+    - Hiding a class takes the student off its waiting list, and they aren't told.
+    - Someone who isn't signed in can still see the class, on the booking page and through its link, because HiCoach doesn't know who they are. It is gone for them once they sign in.
+    - The coach can show the class to them again on the same screen.
 - The coach's reasons for cancelling a class are a lesson's new ones: "Weather" and "I'm not able to make it", with its optional why ("Sick", "Family emergency" or "No longer able to make it"). This replaces "Other" with a typed reason. The students see the why ("Daniel's reason: Sick"), and the penalty point rules stay as they are. Built (11 Dec 2026). Classes cancelled before then keep the words the coach typed.
 - Monthly subscriptions (wanted at launch, as Joshua answered their questions; built after paying per class).
   - What it covers: every week of one weekly class, for a monthly price the coach sets, such as S$180. The price is the same in a month with four classes and in one with five.
@@ -1634,7 +1646,7 @@ Details (Recommended: Claude's choices, for Joshua to change):
 - A login is a coach when it has a coach profile. It is a student or parent when it has a lesson, a request, a link, a class place, credit, a child or a chat with a coach. Someone who is both and has no last side on this phone starts on the coach side.
 - Someone who picks "I'm a student or parent" and has no coach yet sees Home with "You have no lessons yet. Open the link your coach sent you, or ask them for their HiCoach booking page."
 - A student can become a coach later from Account, with "Start coaching on HiCoach", which opens the set-up path.
-- The drawings (11 Dec 2026, `design/student/`) choose these, until Joshua changes one: the new person's question lists "I'm a student or parent" first, because most people are; skipped weeks are listed under Lessons, in date order with the rest, and not on Home; a booking is two steps, the length and time, and then the details; a lesson that uses credit says so on its page before it happens ("Payment: 1 h of your credit"), where the website shows only the price until it is over.
+- The drawings (11 Dec 2026, `design/student/`) choose these, until Joshua changes one: the new person's question lists "I'm a student or parent" first, because most people are; skipped weeks are listed under Lessons, in date order with the rest, and not on Home; a booking is two steps, the length and time, and then the details; a lesson that uses credit says so on its page before it happens ("Price: 1 h of credit"), where the website shows only the price until it is over.
 - Asked about a weekly lesson (Decided, Joshua, 11 Dec 2026, as a comment on the drawing): when "Repeat every week" is off, the app asks before the request is sent: "Make this a weekly lesson?" Details (Recommended): it names the day, the times, the price of each lesson and how to cancel; "Repeat every week" sends the weekly request and "Just this lesson" sends the single one; with the switch on it isn't asked; it asks on every booking.
 - The card number is typed into Airwallex's own screen inside the app, so HiCoach never sees it. A trial on real phones comes first, because Airwallex's guide doesn't say how the bank's approval works in the app. If the trial fails, Joshua is asked again.
 - The browser version of the app shows the student side on the test site, for trying it out. At cutover a student or parent who signs in at coach.hicoach.app is sent to hicoach.app/home, which has every page, the card included.
@@ -1654,9 +1666,53 @@ Details (Recommended: Claude's choices, for Joshua to change):
 - Once a start is picked, the starts that would overlap it can't be picked too. Two lessons in one request never overlap.
 - One request can still ask for up to 12 lessons.
 - A student who moves a lesson, or picks another time for a skipped week, gets starts on the hour and the half hour too.
-- A time that isn't listed (Joshua asked, 11 Dec 2026: "what if they want to ask for a custom time?"): under the start times, "Need a different time?" with "Message Daniel", which opens the chat. The coach can then send a lesson link for any hour or half hour, outside their weekly hours too, and the student confirms it. The other way, a form that sends the coach a request for a time the page doesn't list, isn't drawn; Joshua can ask for it.
 
 Open: how this fits with the coach's travel time. Today a 1-hour time beside a lesson is shortened ("2:15 pm, 45 min") and costs less, down to 30 minutes (see "Smart scheduling with travel time"). Once the student has picked a length, a shorter lesson isn't what they asked for. Recommended: lessons keep the length picked, and the first start after the travel gap is offered as well (2:15 pm after a lesson that ends at 2:00 pm, with 15 minutes of travel), so the coach loses no more than the gap itself. A space of 30 minutes or more can still be booked, as a 30 min lesson.
+
+### A custom time, 11 Dec 2026
+
+Joshua's answer to "what if they want to ask for a custom time?". It replaces "Need a different time? Message Daniel", which was drawn the same day. Not built yet: it is built with booking by length, for hicoach.app and the phone app together.
+
+- Custom time (Decided, Joshua, 11 Dec 2026: "it can be like a custom lesson, where they can select their own timing as long as it doesnt clash with already booked lessons and also as long as it doesnt clash with the coach's schedule in the calendar"): a "Custom time" button under the start times opens a screen with the day, the start and the end. It says at once whether the coach is free, and a time that clashes can't be sent.
+- Outside the coach's weekly hours is allowed (Decided, Joshua, 11 Dec 2026). A coach can turn custom times off with a switch in their settings (Decided, Joshua, 11 Dec 2026).
+- The coach still accepts or declines, as for any booking on the page.
+
+Details (Recommended: Claude's choices, shown to Joshua; he can change them):
+
+- Starts and ends go in 15-minute steps, and the lesson is 30 minutes to 2 hours long.
+- The coach's travel time, holidays and minimum notice still apply, and the page still goes up to 4 weeks ahead.
+- The wording: "Daniel has nothing on then.", or "Daniel isn't free 6:00 to 7:00 pm." with "Next" off until the time changes. It never says why the coach isn't free, or who has the time.
+- The coach's request says "Outside your weekly hours" when it is.
+- The switch starts on. When it is off, the button isn't shown.
+- With no Google Calendar connected, only lessons, classes and holidays in HiCoach can be checked; the coach sees the request and can decline it.
+
+### Simpler booking screens, 11 Dec 2026
+
+Joshua: "I feel like the screens are too messy and crowded. Too much words". The booking screens were redrawn with fewer words (Decided, Joshua, 11 Dec 2026, after seeing them):
+
+- Choosing a time: "Length", the days, then "Morning" and "Evening". A start inside the coach's hours that is taken is shown crossed out, so the student sees that it exists and can't be had. The sentences about picking several times and about cancelling are gone from this screen; several times can still be picked.
+- The details: "Place", "Court booking" and "Note" are three short rows that show what is set ("Agree with Daniel", "Not sure yet", "Add") and open when tapped. One line says what happens to the money: "S$80 is held on your card, not taken. Free to cancel until 24 hours before."
+
+Details (Recommended: Claude's choices, for Joshua to change):
+
+- Tapping a crossed-out time says "Daniel isn't free 6:00 to 7:00 pm.", as on the custom time, never why or who.
+- What the rows open is what the first drawing had: "Place" searches for a court, condo or address, or is left to agree with the coach; "Court booking" asks who books the court (not sure yet, the student, the coach); "Note" is a message for the coach of up to 300 characters.
+- The part about the card shows only when the price is held at booking: a lesson in the next 6 days that credit doesn't cover. Otherwise the line is only "Free to cancel until 24 hours before."
+
+### Simpler student screens, 11 Dec 2026
+
+Joshua agreed the same day to the same style on the other student screens (Decided, 11 Dec 2026). Three rules: show only what is needed for the next tap; put what is optional behind a row that opens; keep explanations to one short line, and only about money or cancelling.
+
+What that changes in the drawings (Recommended: Claude's choices, for Joshua to change):
+
+- A lesson is named by the sport and the coach, with the student's name on the line below: "Tennis with Daniel", then "Chloe" (Decided, Joshua, 11 Dec 2026; the first version said "Chloe, with Daniel"). For Lisa's own lesson the name is "Lisa" (Recommended).
+- A lesson's page doesn't repeat the day, the length or the child below the top. "Price" says how it is paid: "1 h of credit", or "S$80".
+- A coach's request to move a lesson is asked as a question: "Move to Mon 14 Dec, 5:00 pm?", with "Daniel asked. If you don't answer by Mon 14 Dec, 4:00 pm, nothing changes."
+- History shows what each lesson cost at the right: "1 h of credit", "S$80" or "Cancelled". A late cancellation that was charged says "Cancelled, S$80".
+- "Your card" keeps three facts: nothing is taken when a card is added, only Singapore cards are taken, and HiCoach never sees the number. With a lesson unpaid it also says that the amount is taken from a new card.
+- Account shows each setting on one line, with what it is set to at the right.
+
+Open: whether hicoach.app's pages get the same shorter words. Until Joshua answers, the website keeps its wording and the app's is shorter, so for these screens "the same wording as hicoach.app" no longer holds; the rules stay the same.
 
 ## Data migration
 
@@ -1779,3 +1835,4 @@ Updated 11 Dec 2026. Each item is Joshua's to decide; the slice that builds it c
 | 31 | Answered 11 Dec 2026: the fee is 3.6% + S$1 on a payment, and 3.6% + S$0.50 + S$0.50 for each hour on a package, so an hour paid by card leaves HiCoach the same whichever way the student pays. A package's price can't be under its own fee. The fee and what the coach receives show wherever a coach types a price, with a suggested price | Fees and payments |
 | 32 | Student screens in the phone app: the Recommended details (how the app tells a coach from a student, "Start coaching on HiCoach" in Account, Airwallex's own screen for the card number after a trial on real phones, and sending students who sign in at coach.hicoach.app to hicoach.app at cutover) stand until Joshua changes one | Student screens in the phone app, 11 Dec 2026 |
 | 33 | Booking by length: what happens beside a lesson when the coach has travel time. Today the time is shortened and costs less; Recommended: lessons keep the length picked, and the first start after the travel gap is offered as well. The other Recommended details stand until Joshua changes one | The length of a booked lesson, 11 Dec 2026 |
+| 34 | Custom time and the simpler booking screens: the Recommended details (15-minute steps, what still applies, the switch starting on, what a crossed-out time says, what the three rows open) stand until Joshua changes one. The other student screens are simpler the same way; whether hicoach.app's pages get the shorter words too is for Joshua to answer | A custom time, Simpler booking screens, and Simpler student screens, 11 Dec 2026 |

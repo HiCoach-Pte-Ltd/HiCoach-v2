@@ -34,6 +34,8 @@
     "late_cancels": [],
     "waiting_list": [],
     "waiting_line": null,
+    "listed": false,
+    "hidden_from": [],
     "can_report_weather": false,
     "weather_line": null,
     "calendar_file_url": null,

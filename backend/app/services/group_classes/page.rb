@@ -208,6 +208,18 @@ module GroupClasses
       rates.map { "#{_1[:label]}: #{_1[:price]} each (#{_1[:hourly_rate]} an hour)" }
     end
 
+    # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
+    # with 2 in the class, S$75 with 3 or S$82.50 with 4.", or with many sizes "Each student pays
+    # S$40 to S$90, by how many are in the class.".
+    def price_line
+      low, high = rates.map { _1[:price_cents] }.minmax
+      return "Each student pays #{Copy.money(low)}." if low == high
+      return "Each student pays #{Copy.money(low)} to #{Copy.money(high)}, by how many are in the class." if rates.size > 4
+
+      sizes = rates.each_with_index.map { |rate, i| "#{rate[:price]} with #{rate[:students]}#{' in the class' if i.zero?}" }
+      "Each student pays #{sizes.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')}."
+    end
+
     def price_note
       return "Each week you pay the price for the number of students in that week's class." if @series
 

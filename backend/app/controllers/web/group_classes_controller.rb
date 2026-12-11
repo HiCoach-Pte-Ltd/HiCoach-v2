@@ -8,6 +8,7 @@ module Web
 
     before_action :find_class
     before_action -> { ask_for_number(page_path) }
+    before_action :turn_away
 
     # GET /g/:code
     def show
@@ -78,6 +79,15 @@ module Web
     end
 
     private
+
+    # The coach hid the class from this login (GroupClasses::Hiding): the booking page says it is no
+    # longer available, and nothing about why.
+    def turn_away
+      return unless GroupClasses::Hiding.hidden_from?(@group_class, current_user, now: Time.current)
+
+      flash[:class_gone] = Copy.refusal("class_gone")
+      redirect_to "/#{@group_class.coach_profile.slug}"
+    end
 
     def find_class
       series = GroupClassSeries.find_by_code(params[:code]) || GroupClass.find_by_code(params[:code])&.group_class_series

@@ -18,6 +18,7 @@ import 'group_class_models.dart';
 import 'link_form_widgets.dart';
 import 'link_models.dart';
 import 'link_times.dart';
+import 'who_can_find.dart';
 
 const _rateHint = r'Type a rate from S$1.04 to S$1,000 an hour, such as 60.';
 
@@ -59,6 +60,9 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   /// The class runs every week, until [_endsOn] when the coach set one.
   bool _repeats = false;
   DateTime? _endsOn;
+
+  /// Anyone can find the class, not only people with the link.
+  bool _listed = false;
 
   int _capacity = firstClassSize;
   int _minimum = 1;
@@ -236,6 +240,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
               'title': _title.text.trim(),
               'description': _description.text.trim(),
               'prerequisite': _prerequisite.text.trim(),
+              'listed': _listed,
             },
           );
       final made = GroupClassDetails.fromJson(json);
@@ -544,6 +549,15 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         maxLines: 5,
         textCapitalization: TextCapitalization.sentences,
       ),
+      const SizedBox(height: HiCoachShape.space4),
+      Text(
+        'Who can find it?',
+        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+      ),
+      WhoCanFind(
+        listed: _listed,
+        onChanged: (v) => setState(() => _listed = v),
+      ),
       HcTextField(
         label: 'What students need first',
         controller: _prerequisite,
@@ -552,7 +566,11 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         textCapitalization: TextCapitalization.sentences,
       ),
       Text(
-        'Such as a level, or what to bring. Leave it empty if anyone can join.',
+        _listed
+            ? 'Such as "Can hit 10 rallies in a row". Students read it before '
+                  "they join; HiCoach doesn't check it."
+            : 'Such as a level, or what to bring. Leave it empty if it suits '
+                  'everyone.',
         style: HiCoachText.caption.copyWith(color: c.grey),
       ),
     ];

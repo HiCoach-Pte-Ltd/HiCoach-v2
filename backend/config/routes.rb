@@ -93,7 +93,7 @@ Rails.application.routes.draw do
         resources :lesson_links, only: :create, format: false do
           get :check, on: :collection
         end
-        resources :group_classes, only: %i[index create show], format: false do
+        resources :group_classes, only: %i[index create show update], format: false do
           collection do
             get :defaults
             get :check
@@ -103,6 +103,8 @@ Rails.application.routes.draw do
             post "late_cancels/:place_id", action: :late_cancel, as: :late_cancel
             get :weather_options
             post :weather_report
+            get :hiding
+            put :hiding, action: :hide
           end
         end
         resource :booking_page, only: %i[show update], format: false

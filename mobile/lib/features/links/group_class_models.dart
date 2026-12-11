@@ -175,6 +175,33 @@ class CancelChoice {
   );
 }
 
+/// One of the coach's students, for "Hide from students"
+/// (`GET /api/v1/coach/group_classes/:id/hiding`).
+class HidingStudent {
+  const HidingStudent({
+    required this.id,
+    required this.student,
+    required this.hidden,
+    this.whyNot,
+  });
+
+  final String id;
+  final ClassStudent student;
+
+  /// The class is hidden from them now.
+  final bool hidden;
+
+  /// Why it can't be hidden from them ("Has a place in it"), or null.
+  final String? whyNot;
+
+  factory HidingStudent.fromJson(Map<String, dynamic> j) => HidingStudent(
+    id: jsonString(j, 'learner_id'),
+    student: ClassStudent.fromJson(j),
+    hidden: jsonBool(j, 'hidden'),
+    whyNot: _text(j, 'why_not'),
+  );
+}
+
 /// One group class of the coach (`GET /api/v1/coach/group_classes/:id`, and
 /// the answer to making one).
 class GroupClassDetails {
@@ -197,6 +224,8 @@ class GroupClassDetails {
     this.students = const [],
     this.waitingList = const [],
     this.waitingLine,
+    this.listed,
+    this.hiddenFrom = const [],
     this.cancelChoices = const [],
     this.cancelLine,
     this.cancelledLine,
@@ -251,6 +280,13 @@ class GroupClassDetails {
   /// How the waiting list works, or null when nobody is on it.
   final String? waitingLine;
 
+  /// Anyone can find the class, on the coach's booking page; false when only
+  /// people with the link can. Null from a server that can't list it yet.
+  final bool? listed;
+
+  /// The students the class is hidden from, by name.
+  final List<String> hiddenFrom;
+
   /// What "Cancel class" asks: one choice for a one-off class, two for a week
   /// of a weekly class; empty when the class can't be cancelled any more.
   final List<CancelChoice> cancelChoices;
@@ -301,7 +337,11 @@ class GroupClassDetails {
       repeatsLine: j.containsKey('repeats_line')
           ? _text(j, 'repeats_line')
           : null,
-      // Not sent by a server from before classes could be cancelled.
+      // Not sent by a server from before "Anyone" classes.
+      listed: j.containsKey('listed') ? jsonBool(j, 'listed') : null,
+      hiddenFrom: j.containsKey('hidden_from')
+          ? jsonStrings(j, 'hidden_from')
+          : const [],
       // Not sent by a server from before the waiting list.
       waitingList: j.containsKey('waiting_list')
           ? jsonList(j, 'waiting_list', ClassStudent.fromJson)
@@ -309,6 +349,7 @@ class GroupClassDetails {
       waitingLine: j.containsKey('waiting_line')
           ? _text(j, 'waiting_line')
           : null,
+      // Not sent by a server from before classes could be cancelled.
       students: j.containsKey('students')
           ? jsonList(j, 'students', ClassStudent.fromJson)
           : const [],

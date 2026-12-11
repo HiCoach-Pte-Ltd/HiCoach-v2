@@ -239,10 +239,13 @@ void main() {
       ..remove('cancel_line')
       ..remove('cancelled_line')
       ..remove('waiting_list')
-      ..remove('waiting_line');
+      ..remove('waiting_line')
+      ..remove('listed')
+      ..remove('hidden_from');
     final details = GroupClassDetails.fromJson(old);
     expect(details.canCancel, isFalse);
     expect(details.students, isEmpty);
+    expect(details.listed, isNull);
   });
 
   test('a week of a weekly class says when it repeats', () {
@@ -322,6 +325,7 @@ void main() {
         'title': "Beginners' clinic",
         'description': 'Grips, rallying and serving.',
         'prerequisite': '',
+        'listed': false,
       });
       // The class opens with "Share the link" up.
       expect(find.text("Beginners' clinic with Daniel Reyes"), findsOneWidget);
@@ -337,6 +341,26 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('0 of 4 joined'), findsOneWidget);
       expect(find.text('Share the link'), findsOneWidget);
+    });
+
+    testPhone('a class can be opened to anyone, with what they need first', (
+      t,
+    ) async {
+      final app = await openClassForm(t, classApp());
+      expect(
+        find.text('The class is not on your booking page.'),
+        findsOneWidget,
+      );
+      await tapText(t, 'Anyone');
+      expect(
+        find.textContaining('Such as "Can hit 10 rallies in a row".'),
+        findsOneWidget,
+      );
+      await typeIn(t, 'What students need first', 'Can serve');
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      final body = sentBody(app, 'POST', classesPath);
+      expect((body['listed'], body['prerequisite']), (true, 'Can serve'));
     });
 
     testPhone('a first class needs a place and a rate for every size', (
@@ -841,6 +865,90 @@ void main() {
       expect(sentBody(app, 'POST', path), {'counts': false});
       expect(find.text(chosenLine), findsOneWidget);
       expect(find.text('What do the other 2 students pay?'), findsNothing);
+    });
+
+    testPhone('lets anyone find the class, or only people with the link', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.method != 'PATCH') return null;
+            final j = classExample();
+            (j['group_class'] as Map<String, dynamic>)['listed'] = true;
+            return jsonReply(200, j);
+          },
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Anyone');
+      expect(sentBody(app, 'PATCH', '$classesPath/$classId'), {'listed': true});
+      expect(find.text('The class is on your booking page.'), findsOneWidget);
+      expect(find.textContaining('Nobody sees who is in it.'), findsOneWidget);
+    });
+
+    testPhone('hides the class from the students the coach picks', (t) async {
+      final students = [
+        {
+          'learner_id': 'l1',
+          'learner_name': 'Chloe',
+          'learner_age': '9 this year',
+          'payer_name': 'Lisa Moh',
+          'hidden': false,
+          'why_not': null,
+        },
+        {
+          'learner_id': 'l2',
+          'learner_name': 'Marcus Tan',
+          'learner_age': null,
+          'payer_name': null,
+          'hidden': false,
+          'why_not': 'Has a place in it',
+        },
+        {
+          'learner_id': 'l3',
+          'learner_name': 'Nina Park',
+          'learner_age': null,
+          'payer_name': null,
+          'hidden': true,
+          'why_not': null,
+        },
+      ];
+      final app = await open(
+        t,
+        classApp(
+          reply: (o) {
+            if (!o.path.endsWith('/hiding')) return null;
+            if (o.method == 'GET') {
+              return jsonReply(200, {'students': students});
+            }
+            final j = classExample();
+            (j['group_class'] as Map<String, dynamic>)['hidden_from'] = [
+              'Chloe',
+              'Nina Park',
+            ];
+            return jsonReply(200, j);
+          },
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Hide from students');
+      expect(find.text('Hide this class from'), findsOneWidget);
+      // Someone in the class can't be picked.
+      await tapText(t, 'Marcus Tan · Has a place in it');
+      expect(
+        t
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .enabled,
+        isFalse,
+      );
+      await tapText(t, 'Chloe, 9 this year · Lisa Moh pays');
+      await tapText(t, 'Save');
+      expect(sentBody(app, 'PUT', '$classesPath/$classId/hiding'), {
+        'learner_ids': ['l1', 'l3'],
+      });
+      expect(find.text('Hidden from Chloe, Nina Park.'), findsOneWidget);
     });
 
     testPhone('shows who is on the waiting list, first in line first', (

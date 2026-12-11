@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from design import build_ds_copy
-from design.test_canvas import StrictTags, inside_hours, weekly_hours
+from design.test_canvas import StrictTags, inside_hours, minutes, weekly_hours
 from design.test_design import COLOUR_FUNCS, HEX, parse_html, visible_html_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,6 +18,8 @@ CANVAS = ROOT / "design" / "student" / "project"
 TABS = ["Home", "Lessons", "Messages", "Account"]
 TAB_SCREENS = ["Home", "Home-new", "Lessons", "Lessons-history", "Messages", "Account"]
 STYLESHEETS = ["ds/hicoach/tokens.css", "ds/hicoach/components/bundle.css", "student.css"]
+# When Daniel isn't free on the sample Wednesday, inside the weekly hours.
+TAKEN = [("8:00 am", "9:00 am"), ("6:00 pm", "7:00 pm")]
 MONTHS = {"Nov": 11, "Dec": 12, "Jan": 1}
 
 
@@ -121,13 +123,30 @@ class StudentDrawingTests(unittest.TestCase):
             text = re.sub(r"answer by \w+ \d+ \w+, \S+ [ap]m", "", visible_html_text(read(path)))
             for day, start in re.findall(r"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} (?:Nov|Dec|Jan),? (\d{1,2}:\d{2} [ap]m)", text):
                 self.assertTrue(inside_hours(hours, day, start), f"{path.name}: {day} {start}")
-        slots = [n.all_text() for n in nodes(CANVAS / "Book-times.dc.html") if "hc-slot__time" in n.classes()]
-        self.assertTrue(slots)
-        for start in slots:
-            self.assertTrue(inside_hours(hours, "Wed", start, 90), f"1 h 30 min from {start}")
+        # A 1 h lesson on Wed 16 Dec: every half hour inside the hours is drawn, and the ones that run
+        # into Daniel's 8:00 to 9:00 am or 6:00 to 7:00 pm are crossed out.
+        starts = [n for n in nodes(CANVAS / "Book-times.dc.html") if "hc-slot" in n.classes()]
+        self.assertEqual(len(starts), 12)
+        for n in starts:
+            start = re.search(r"\d{1,2}:\d{2} [ap]m", n.all_text()).group(0)
+            self.assertTrue(inside_hours(hours, "Wed", start), start)
             self.assertRegex(start, r":(00|30) ", "on the hour or the half hour")
+            taken = any(minutes(start) < minutes(to) and minutes(frm) < minutes(start) + 60 for frm, to in TAKEN)
+            self.assertEqual(n.attrs.get("aria-disabled") == "true", taken, start)
         lengths = [n.all_text() for n in nodes(CANVAS / "Book-times.dc.html") if "hc-seg__item" in n.classes()]
         self.assertEqual(lengths, ["30 min", "1 h", "1 h 30 min", "2 h"], "Joshua, 11 Dec 2026")
+
+    def test_custom_times(self):
+        for name, clash in [("Book-custom", False), ("Book-custom-clash", True)]:
+            path = CANVAS / f"{name}.dc.html"
+            text = visible_html_text(read(path))
+            start, end = (minutes(re.search(rf"{word} (\d{{1,2}}:\d{{2}} [ap]m)", text).group(1)) for word in ["Starts", "Ends"])
+            self.assertEqual((start % 15, end % 15), (0, 0), "15-minute steps")
+            self.assertTrue(30 <= end - start <= 120, name)
+            self.assertIn(f"S${80 * (end - start) // 60}", text.split("Ends")[1], name)
+            self.assertEqual(any(start < minutes(to) and minutes(frm) < end for frm, to in TAKEN), clash, name)
+            off = [n for n in nodes(path) if "hc-btn--primary" in n.classes() and "disabled" in n.attrs]
+            self.assertEqual(bool(off), clash, f"{name}: Next is off only when the time clashes")
 
     def test_design_system_copy_is_current(self):
         with tempfile.TemporaryDirectory() as tmp:

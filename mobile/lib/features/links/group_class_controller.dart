@@ -60,6 +60,26 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
     ref.invalidate(requestsProvider);
   }
 
+  /// Lets anyone find the class, or only people with the link. For a weekly
+  /// class it counts for every week.
+  Future<void> list({required bool listed}) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .patch('/api/v1/coach/group_classes/$id', body: {'listed': listed});
+    _show(json);
+  }
+
+  /// Hides the class from these students (learner ids) and nobody else.
+  Future<void> hideFrom(List<String> learnerIds) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .put(
+          '/api/v1/coach/group_classes/$id/hiding',
+          body: {'learner_ids': learnerIds},
+        );
+    _show(json);
+  }
+
   /// Weather stopped the class at [stoppedAt], one of the times its sheet
   /// offers, as the API takes it.
   Future<void> reportWeather(String stoppedAt) async {

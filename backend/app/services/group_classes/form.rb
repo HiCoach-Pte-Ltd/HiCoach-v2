@@ -2,7 +2,8 @@ module GroupClasses
   # What the coach fills in for a group class (spec, "Group classes", answers of 8 Dec 2026): the
   # sport, date, time and length, the place, the hourly rate per student by class size, how many
   # students it takes (the largest size with a rate when not sent), the fewest it needs, a title, a
-  # description and any prerequisite. repeats makes it a weekly class (spec, "Weekly classes"): it
+  # description and any prerequisite, and whether anyone can find it (listed) or only people with the
+  # link, which it is when not sent. repeats makes it a weekly class (spec, "Weekly classes"): it
   # runs every week until the coach stops it, or until ends_on (a date on or after the first class)
   # when one is sent. The sport and
   # time are read as a lesson link's (LessonLinks::Form: on the hour or half hour, 30 minutes to 3
@@ -12,7 +13,7 @@ module GroupClasses
     PREREQUISITE_MAX = 300
     TIME_KEYS = %i[sport_id starts_at duration_minutes repeats].freeze
 
-    attr_reader :coach, :time, :ends_on, :location_name, :place, :location_detail, :capacity, :min_students, :rates, :title, :description, :prerequisite
+    attr_reader :coach, :time, :ends_on, :location_name, :place, :location_detail, :capacity, :min_students, :rates, :title, :description, :prerequisite, :listed
 
     delegate :sport, :starts_at, :ends_at, :duration_minutes, :repeats, to: :time
 
@@ -48,6 +49,7 @@ module GroupClasses
       @title = text(:title, LessonLinks::Form::TITLE_MAX)
       @description = text(:description, DESCRIPTION_MAX)
       @prerequisite = text(:prerequisite, PREREQUISITE_MAX)
+      @listed = ActiveModel::Type::Boolean.new.cast(@params[:listed]) || false
     end
 
     private

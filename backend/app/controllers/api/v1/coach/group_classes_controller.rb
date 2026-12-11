@@ -31,7 +31,7 @@ module Api
         end
 
         # POST /api/v1/coach/group_classes {sport_id, starts_at, duration_minutes, repeats, ends_on, location_name,
-        # capacity, min_students, rates, title, description, prerequisite}
+        # capacity, min_students, rates, title, description, prerequisite, listed}
         def create
           group_class = ::GroupClasses::Create.new(coach_profile, params, now: Time.current).call
           render json: { group_class: ::GroupClasses::Details.call(group_class) }, status: :created
@@ -41,6 +41,33 @@ module Api
         def show
           LessonEvent.seen!(group_class, current_user)
           render json: { group_class: ::GroupClasses::Details.call(group_class) }
+        end
+
+        # PATCH /api/v1/coach/group_classes/:id {listed}: true when anyone can find the class, false when
+        # only people with the link can; for a weekly class, every week. Answers the class as it is now.
+        def update
+          listed = params[:listed]
+          raise ActionController::ParameterMissing.new(:listed) unless [ true, false ].include?(listed)
+          raise ::Requests::Refused.new("class_started", Copy.refusal("class_started")) unless group_class.to_come?(Time.current)
+
+          (group_class.group_class_series || group_class).update!(listed: listed)
+          render json: { group_class: ::GroupClasses::Details.call(group_class) }
+        end
+
+        # GET /api/v1/coach/group_classes/:id/hiding: the coach's students, and which of them the class is
+        # hidden from.
+        def hiding
+          render json: { students: ::GroupClasses::Hiding.new(group_class, now: Time.current).students }
+        end
+
+        # PUT /api/v1/coach/group_classes/:id/hiding {learner_ids: []}: hides the class from these students
+        # and nobody else. Answers the class as it is now.
+        def hide
+          ids = params[:learner_ids]
+          raise ActionController::ParameterMissing.new(:learner_ids) unless ids.is_a?(Array)
+
+          ::GroupClasses::Hiding.new(group_class, now: Time.current).save(ids)
+          render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
         end
 
         # POST /api/v1/coach/group_classes/:id/cancel {scope, reason, detail}: scope "this_class" (the

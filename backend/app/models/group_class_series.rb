@@ -3,7 +3,7 @@
 # the one link students join through, and what every week's class is made from. Each week is a
 # GroupClass row, made 4 weeks ahead (GroupClasses::ExtendWeekly); a week past weeks_created_until
 # has no row yet and holds its time all the same (GroupClasses::WeeklyHolds). A student who joins
-# is a member, with a place in every week's class.
+# is a member, with a place in every week's class. listed: anyone can find it (GroupClass#anyone?).
 class GroupClassSeries < ApplicationRecord
   include LinkCode
   include CancellationWindow

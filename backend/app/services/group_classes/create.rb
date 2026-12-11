@@ -36,7 +36,7 @@ module GroupClasses
 
     def shared(form)
       { location_name: form.location_name, place: form.place, location_detail: form.location_detail, capacity: form.capacity, min_students: form.min_students, rates: form.rates.to_h,
-        title: form.title, description: form.description, prerequisite: form.prerequisite,
+        title: form.title, description: form.description, prerequisite: form.prerequisite, listed: form.listed,
         **@coach.booked_settings.slice(:cancellation_window_hours, :cancellation_night_before_minute, :weather_step_minutes) }
     end
 
