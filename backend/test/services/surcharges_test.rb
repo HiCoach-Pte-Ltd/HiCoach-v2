@@ -149,7 +149,7 @@ class SurchargesTest < ActiveSupport::TestCase
 
     priya.update!(surcharge_when_no_trip: true)
     assert_equal 11_000, payment(priya).no_trip_card_cents
-    assert_equal "Priya is charged S$110 and gets 1 h of credit to book with you again.", preview.("weather", t("2026-12-13 06:00"))
+    assert_equal "Priya is charged S$110 and gets 1 h of credit for this weather cancellation.", preview.("weather", t("2026-12-13 06:00"))
 
     priya.update!(status: "cancelled")
     assert_equal 11_000, payment(priya).card_cents

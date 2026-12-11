@@ -22,8 +22,7 @@ module Coach
     end
 
     test "Weather and The student asked, for Priya" do
-      assert_equal [ "Priya is charged S$80 and gets 1 h of credit to book with you again.",
-                     "No penalty point: weather cancellations don't count.",
+      assert_equal [ "Priya is charged S$80 and gets 1 h of credit for this weather cancellation.",
                      "The lesson leaves your Google Calendar and Priya's." ], outcome(:priya_next_sunday, "weather", now: t("2026-12-13 06:00"))
       assert_not preview(:priya_next_sunday, "student_asked")[:note_needed]
       assert_equal [ "Priya is charged S$80: the lesson is inside your 24-hour cancellation window. You can waive some or all of it afterwards.",
