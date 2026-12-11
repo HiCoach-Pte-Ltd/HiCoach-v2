@@ -17,7 +17,8 @@ module Admin
                                             { coach_profile: :user } ])
       @open = all.undecided.order(:opened_at)
       @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(DECIDED_SHOWN)
-      @failed = CardRefund.failed.includes(lesson: [ :payer, :disagreement, { coach_profile: :user } ]).order(:created_at)
+      @failed = CardRefund.failed.includes(class_month: [ :payer, { group_class_series: { coach_profile: :user } } ],
+                                           lesson: [ :payer, :disagreement, { coach_profile: :user } ]).order(:created_at)
       @now = Time.current
       @approver = StaffMember.approves_payouts?(current_staff)
       @earned = CoachEarning.where(lesson_id: @open.map(&:lesson_id), card_dispute_id: nil).group(:lesson_id).sum(:amount_cents)
@@ -49,6 +50,15 @@ module Admin
     # POST /disagreements/:id/refund_again: a refund that didn't go through.
     def refund_again
       refund = CardRefund.failed.joins(:card_payment).find_by!(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
+      Payments::SendRefund.again!(refund, by: current_staff)
+      redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
+    rescue Refused => e
+      redirect_to admin_disagreements_path, alert: e.message
+    end
+
+    # POST /disagreements/months/:refund_id/refund_again: the same for a class the coach cancelled, paid monthly.
+    def month_refund_again
+      refund = CardRefund.failed.where.not(class_month_id: nil).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e

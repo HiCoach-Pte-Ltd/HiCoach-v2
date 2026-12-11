@@ -24,6 +24,7 @@
       { "students": 3, "label": "3 students", "hourly_rate_cents": 5000, "hourly_rate": "S$50", "price_cents": 7500, "price": "S$75" },
       { "students": 4, "label": "4 students", "hourly_rate_cents": 5500, "hourly_rate": "S$55", "price_cents": 8250, "price": "S$82.50" }
     ],
+    "monthly_line": null,
     "students": [],
     "can_cancel": true,
     "cancel_choices": [

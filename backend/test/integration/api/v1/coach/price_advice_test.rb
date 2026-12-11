@@ -23,6 +23,19 @@ class CoachPriceAdviceApiTest < ActionDispatch::IntegrationTest
                  body.values_at("receive_line", "advice_line", "suggested_cents", "use_label")
   end
 
+  test "a monthly price says what comes in from a month with five classes and with four" do
+    advice(rate_cents: 18_000, per: "month", duration_minutes: 60)
+    assert_response :ok
+    assert_equal [ "From each student you receive S$170.52 in a month with 5 classes and S$171.02 in one with 4, after " \
+                   "HiCoach's fee (3.6% + S$0.50 + S$0.50 an hour).",
+                   "To receive S$180 from each student, charge S$190.", 19_000, "Use S$190" ],
+                 body.values_at("receive_line", "advice_line", "suggested_cents", "use_label")
+
+    advice(rate_cents: 100, per: "month", duration_minutes: 60)
+    assert_response :unprocessable_entity
+    assert_equal "class_monthly_price", body.dig("error", "code")
+  end
+
   test "a rate outside S$1.04 to S$1,000, or none, is refused" do
     [ { rate_cents: 103 }, { rate_cents: 100_001 }, { rate_cents: "lots" }, {} ].each do |params|
       advice(**params)

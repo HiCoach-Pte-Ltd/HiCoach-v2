@@ -7,7 +7,7 @@ module Student
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
                        { card_payments: %i[card_refunds card_disputes] } ].freeze
-    PLACE_RECORDS = [ :payer, :unpaid_charge, { card_payments: %i[card_refunds card_disputes] } ].freeze
+    PLACE_RECORDS = [ :payer, :unpaid_charge, :month_share, { card_payments: %i[card_refunds card_disputes] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
     def initialize(subject, user)
@@ -17,6 +17,8 @@ module Student
 
     # The line, or nil when there is nothing to say: payments are off and nothing was recorded.
     def call
+      return monthly if !lesson? && @subject.monthly
+
       parts = [ credit_used, *card, *owed ].compact
       parts << credit_back if credit_back
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
@@ -29,6 +31,20 @@ module Student
     def payer_name = Copy.first_name(@subject.payer.name)
     def coach_name = Copy.first_name((lesson? ? @subject : @subject.group_class).coach_profile.user.name)
     def charged = @charged ||= @subject.card_payments.find { _1.status == "charged" }
+
+    # A class the month's payment covers: "Paid monthly", or with the coach cancelling it "Paid monthly, S$45 came off a
+    # later month".
+    def monthly
+      share = @subject.month_share
+      return "Paid monthly" unless share&.status == "back"
+
+      went = if share.taken_off_id then "came off a later month"
+      elsif share.refunded_at then "went back to #{yours? ? 'your' : "#{payer_name}'s"} card"
+      else "comes off a later month"
+      end
+      "Paid monthly, #{Copy.money(share.cents)} #{went}"
+    end
+
     def cancelled? = @subject.status == "cancelled" || (!lesson? && @subject.group_class.status == "cancelled")
 
     # A lesson that went ahead, or a cancellation that is charged.

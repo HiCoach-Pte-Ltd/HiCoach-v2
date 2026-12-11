@@ -5,7 +5,8 @@ module Coach
   # - Pending: money from a lesson (a lesson charge, a charged cancellation, a package credit used)
   #   until 48 hours after that lesson's end time, the contest window; and, while the student or the
   #   coach disagrees about the lesson, until HiCoach decides (Disagreement; Joshua, 11 Dec 2026).
-  #   A student's payment for a group class is pending for 48 hours from the class's end.
+  #   A student's payment for a group class is pending for 48 hours from the class's end, and so is
+  #   that class's share of a month paid monthly.
   # - Available: everything else, less what has been withdrawn. Upfront package money has no lesson
   #   and is available at once. A withdrawal takes all of it.
   # - A chargeback (spec, "Chargebacks") is an earning below zero that counts at once, and so does
@@ -203,7 +204,7 @@ module Coach
       case earning.source
       when "lesson_charge" then name ? "Lesson with #{name}" : "Lesson"
       when "cancellation_charge" then name ? "Cancelled lesson, #{name}" : "Cancelled lesson"
-      when "class_charge" then "#{earning.occasion&.shown_title || 'Group class'}#{", #{name}" if name}"
+      when "class_charge", "class_month" then "#{earning.occasion&.shown_title || 'Group class'}#{", #{name}" if name}"
       when "package_credit_used" then name ? "Lesson with #{name}, from a package" : "Lesson from a package"
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"

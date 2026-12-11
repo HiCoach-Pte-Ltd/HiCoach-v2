@@ -104,6 +104,8 @@ module Copy
     "class_name" => "Keep each name to 80 characters.",
     "class_card_needed" => "Add a card before you join.",
     "class_card_declined" => "Your card was declined, so nobody has joined. Change your card, then join again.",
+    "class_month_declined" => "Your card was declined. Change your card, then join again.",
+    "class_not_monthly" => "This class is paid for each time, not monthly.",
     "class_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then join.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
@@ -213,6 +215,10 @@ module Copy
   end
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
+  def self.class_monthly_price(range)
+    "Set a monthly price from #{money(range.min)} to #{money(range.max)}."
+  end
+
   def self.package_price(min_cents, max_cents)
     "Set a price from #{money(min_cents)} to #{money(max_cents)}."
   end

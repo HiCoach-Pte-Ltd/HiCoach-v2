@@ -14,6 +14,10 @@
 # - still_counts: whether the coach chose that the student still counts towards the class size, which
 #   sets what the others pay. nil until the coach chooses; the student counts meanwhile.
 #
+# monthly: the student pays monthly, so the month's payment covers it (GroupClasses::Monthly). It is
+# never held or charged for, and giving it up never costs more. It goes by how they pay when they
+# take the place.
+#
 # free_until: a place from the waiting list can be given up free until then, however close the class is.
 class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
@@ -27,6 +31,7 @@ class GroupClassPlace < ApplicationRecord
   has_many :card_payments, dependent: :destroy
   has_many :coach_earnings, dependent: :nullify
   has_one :unpaid_charge, dependent: :destroy
+  has_one :month_share, class_name: "ClassMonthShare", dependent: :nullify
 
   validates :status, inclusion: { in: STATUSES }
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
@@ -60,9 +65,17 @@ class GroupClassPlace < ApplicationRecord
     self.cancelled_reason = nil unless status == "cancelled"
     # Joined again: what leaving late cost is gone.
     self.late_charge_cents = self.still_counts = nil if status == "confirmed"
+    self.monthly = paid_monthly? if status == "confirmed"
   end
 
   private
+
+  def paid_monthly?
+    return false unless group_class.weekly?
+
+    member = GroupClassMember.monthly.find_by(group_class_series_id: group_class.group_class_series_id, learner_id: learner_id)
+    !member.nil? && member.there_on?(group_class.starts_at.in_time_zone.to_date)
+  end
 
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.
   def record_step(kind)

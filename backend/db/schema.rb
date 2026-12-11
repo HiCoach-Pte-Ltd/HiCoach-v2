@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -157,7 +157,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_140000) do
   end
 
   create_table "card_refunds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "card_payment_id", null: false
+    t.uuid "card_payment_id"
     t.integer "amount_cents", null: false
     t.string "status", default: "starting", null: false
     t.string "request_id", null: false
@@ -166,8 +166,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_140000) do
     t.string "failure_reason"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "class_month_id"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
+    t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
     t.index ["request_id"], name: "index_card_refunds_on_request_id", unique: true
     t.index ["status"], name: "index_card_refunds_on_status"
   end
@@ -193,6 +195,44 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_140000) do
     t.index ["conversation_id"], name: "index_chat_reports_on_conversation_id"
     t.index ["dealt_with_by_id"], name: "index_chat_reports_on_dealt_with_by_id"
     t.index ["reporter_id"], name: "index_chat_reports_on_reporter_id"
+  end
+
+  create_table "class_month_shares", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "class_month_id", null: false
+    t.uuid "group_class_id", null: false
+    t.uuid "group_class_place_id"
+    t.uuid "taken_off_id"
+    t.integer "cents", null: false
+    t.integer "coach_cents", null: false
+    t.string "status", default: "kept", null: false
+    t.datetime "refunded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["class_month_id"], name: "index_class_month_shares_on_class_month_id"
+    t.index ["group_class_id"], name: "index_class_month_shares_on_group_class_id"
+    t.index ["group_class_place_id"], name: "index_class_month_shares_on_group_class_place_id"
+    t.index ["taken_off_id"], name: "index_class_month_shares_on_taken_off_id"
+  end
+
+  create_table "class_months", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "group_class_series_id", null: false
+    t.uuid "learner_id", null: false
+    t.uuid "payer_id", null: false
+    t.date "month", null: false
+    t.boolean "joining", default: false, null: false
+    t.integer "value_cents", null: false
+    t.integer "amount_cents", null: false
+    t.string "status", default: "starting", null: false
+    t.string "intent_id"
+    t.string "failure_code"
+    t.datetime "paid_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["group_class_series_id", "learner_id", "month"], name: "index_class_months_on_one_for_a_learner", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'unpaid'::character varying, 'paid'::character varying])::text[]))"
+    t.index ["group_class_series_id"], name: "index_class_months_on_group_class_series_id"
+    t.index ["intent_id"], name: "index_class_months_on_intent_id", unique: true
+    t.index ["learner_id"], name: "index_class_months_on_learner_id"
+    t.index ["payer_id"], name: "index_class_months_on_payer_id"
   end
 
   create_table "coach_bank_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -447,6 +487,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_140000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "cancelled_at"
+    t.boolean "pays_monthly", default: false, null: false
+    t.date "leaves_on"
     t.index ["group_class_series_id", "learner_id"], name: "index_group_class_members_on_series_and_learner", unique: true
     t.index ["group_class_series_id"], name: "index_group_class_members_on_group_class_series_id"
     t.index ["learner_id"], name: "index_group_class_members_on_learner_id"
@@ -465,6 +507,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_140000) do
     t.integer "late_charge_cents"
     t.boolean "still_counts"
     t.datetime "free_until"
+    t.boolean "monthly", default: false, null: false
     t.index ["group_class_id", "learner_id"], name: "index_group_class_places_on_group_class_id_and_learner_id", unique: true
     t.index ["group_class_id"], name: "index_group_class_places_on_group_class_id"
     t.index ["learner_id"], name: "index_group_class_places_on_learner_id"
@@ -497,6 +540,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_140000) do
     t.string "location_detail"
     t.integer "weather_step_minutes", default: 15, null: false
     t.boolean "listed", default: false, null: false
+    t.integer "monthly_price_cents"
     t.index ["coach_profile_id"], name: "index_group_class_series_on_coach_profile_id"
     t.index ["code"], name: "index_group_class_series_on_code", unique: true
     t.index ["sport_id"], name: "index_group_class_series_on_sport_id"
@@ -1233,11 +1277,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_140000) do
   add_foreign_key "card_payments", "payment_cards"
   add_foreign_key "card_payments", "users", column: "payer_id"
   add_foreign_key "card_refunds", "card_payments"
+  add_foreign_key "card_refunds", "class_months"
   add_foreign_key "chat_openings", "conversations"
   add_foreign_key "chat_openings", "users", column: "staff_id"
   add_foreign_key "chat_reports", "conversations"
   add_foreign_key "chat_reports", "users", column: "dealt_with_by_id"
   add_foreign_key "chat_reports", "users", column: "reporter_id"
+  add_foreign_key "class_month_shares", "class_months"
+  add_foreign_key "class_month_shares", "class_months", column: "taken_off_id"
+  add_foreign_key "class_month_shares", "group_class_places"
+  add_foreign_key "class_month_shares", "group_classes"
+  add_foreign_key "class_months", "group_class_series"
+  add_foreign_key "class_months", "learners"
+  add_foreign_key "class_months", "users", column: "payer_id"
   add_foreign_key "coach_bank_accounts", "coach_profiles"
   add_foreign_key "coach_earnings", "card_disputes"
   add_foreign_key "coach_earnings", "coach_profiles"

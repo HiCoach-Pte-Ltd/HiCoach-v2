@@ -36,6 +36,7 @@ class GroupClass < ApplicationRecord
   # The place picked from Google's suggestions; nil for a place that was only typed.
   belongs_to :place, optional: true
   has_many :places, class_name: "GroupClassPlace", dependent: :destroy
+  has_many :month_shares, class_name: "ClassMonthShare", dependent: :destroy
   has_one :penalty_point, dependent: :destroy
 
   # Open classes with at least one student in.

@@ -5,7 +5,8 @@ module GroupClasses
   # one-off class), counts the students in that week, and shares the weekly class's one link.
   #   students        who is in it, in the order they joined: learner_name, learner_age ("9 this
   #                   year" for a child whose birth year is known), and payer_name when a
-  #                   parent pays
+  #                   parent pays; pays_monthly when they pay by the month
+  #   monthly_line    "S$180 a month" for a weekly class students can pay for monthly, else null
   #   can_cancel      whether the coach can still cancel it: open and not started
   #   cancel_choices  what Cancel asks, each {scope, label, reasons}: "this_class", and for a
   #                   weekly class "all_later" too; empty when it can't be cancelled. reasons are
@@ -57,10 +58,10 @@ module GroupClasses
         joined_line: group_class.joined_line(joined), lines: lines(group_class, joined).compact,
         rates: group_class.rate_card.rows(from: group_class.min_students, up_to: group_class.capacity,
                                           minutes: group_class.duration_minutes),
-        students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now) },
+        monthly_line: monthly_line(group_class), students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now) },
         waiting_line: waiting_line(group_class, waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
-        cancel_line: cancel_line(joined + late.size, group_class.weekly? ? 0 : waiting.size), cancelled_line: cancelled_line(group_class),
+        cancel_line: cancel_line(joined + late.size, group_class.weekly? ? 0 : waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
         late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
         calendar_file_url: (LessonCalendarFile.url(group_class) if LessonCalendarFile.offered?(group_class, now: now)),
@@ -70,7 +71,13 @@ module GroupClasses
     # who: a place in the class, or someone in line for one.
     def self.student(who, now)
       { learner_name: who.learner.name, learner_age: Copy.learner_age(who.learner, now),
-        payer_name: (who.payer.name if who.learner.user_id != who.payer_id) }
+        payer_name: (who.payer.name if who.learner.user_id != who.payer_id),
+        pays_monthly: who.is_a?(GroupClassPlace) && who.monthly }
+    end
+
+    def self.monthly_line(group_class)
+      cents = group_class.group_class_series&.monthly_price_cents
+      "#{Copy.money(cents)} a month" if cents
     end
 
     # "When a place opens, the first in line gets it, until 2 hours before the class."
@@ -102,11 +109,13 @@ module GroupClasses
 
     # "Its 3 students are told, and nobody is charged.", or "Nobody has joined yet, so nobody is told."
     # told: the students in it, and those who cancelled late, who then don't pay either. waiting: how
-    # many are on the list that ends with it ("The 2 on the waiting list are told too.").
-    def self.cancel_line(told, waiting)
+    # many are on the list that ends with it ("The 2 on the waiting list are told too."). monthly:
+    # someone in it pays monthly.
+    def self.cancel_line(told, waiting, monthly:)
       return "Nobody has joined yet, so nobody is told." if told.zero?
 
-      line = "#{told == 1 ? 'Its student is' : "Its #{told} students are"} told, and nobody is charged."
+      line = "#{told == 1 ? 'Its student is' : "Its #{told} students are"} told, and nobody is charged#{' for it' if monthly}."
+      line += " Anyone who pays monthly gets that part of their month back, unless you cancel for the weather." if monthly
       return line if waiting.zero?
 
       "#{line} The #{waiting == 1 ? 'one' : waiting} on the waiting list #{waiting == 1 ? 'is' : 'are'} told too."
@@ -116,14 +125,23 @@ module GroupClasses
       return unless group_class.status == "cancelled"
 
       point = " You got 1 penalty point." if group_class.penalty_point
+      back = monthly_back_line(group_class)
       case group_class.cancelled_reason
-      when "holiday" then "Cancelled for your holiday. The students were told, and nobody was charged.#{point}"
-      when "too_few" then too_few_line(group_class)
-      when "weather" then "You cancelled this class for the weather. The students were told, and nobody was charged."
+      when "holiday" then "Cancelled for your holiday. The students were told, and nobody was charged.#{back}#{point}"
+      when "too_few" then "#{too_few_line(group_class)}#{back}"
+      when "weather" then "You cancelled this class for the weather. The students were told, and nobody was charged.#{back}"
       else
         why = " Your reason: #{group_class.cancelled_why}." if group_class.cancelled_why
-        "You cancelled this class. The students were told, and nobody was charged.#{point}#{why}"
+        "You cancelled this class. The students were told, and nobody was charged.#{back}#{point}#{why}"
       end
+    end
+
+    # What a cancelled class means for the students in it who pay monthly, or nil when nobody does.
+    def self.monthly_back_line(group_class)
+      return unless group_class.places.confirmed.where(monthly: true).exists?
+      return " Students who pay monthly get nothing back for it." if group_class.cancelled_reason == "weather"
+
+      " Students who pay monthly get that part of their month back."
     end
 
     # "Cancelled: fewer than 3 students had joined by 8 pm the night before. Nobody was charged.",
@@ -162,6 +180,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :student, :waiting_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :too_few_line
+    private_class_method :student, :waiting_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :monthly_line, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line
   end
 end

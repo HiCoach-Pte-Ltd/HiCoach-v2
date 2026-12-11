@@ -170,7 +170,8 @@ module GroupClasses
         TakePlaces.call([ wait.learner ], payer: wait.payer, classes: offer.classes, now: @now, every_week: offer.every_week, free_until: free_until)
       else
         # They have every week made so far already, or those are full: the weeks made later are theirs.
-        @series.members.find_or_initialize_by(learner: wait.learner).update!(payer: wait.payer, status: "confirmed")
+        @series.members.find_or_initialize_by(learner: wait.learner)
+               .update!(payer: wait.payer, status: "confirmed", pays_monthly: false, leaves_on: nil)
         GroupClassWait.where(id: wait.id).finish!("given", now: @now)
       end
       tell_given(offer, free_until)

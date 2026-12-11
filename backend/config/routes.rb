@@ -246,6 +246,7 @@ Rails.application.routes.draw do
           post :refund_again
         end
         get "files/:file_id", on: :collection, action: :file, as: :file
+        post "months/:refund_id/refund_again", on: :collection, action: :month_refund_again, as: :month_refund_again
       end
     end
   end
@@ -275,6 +276,7 @@ Rails.application.routes.draw do
     post "p/:code/pay", to: "package_links#pay"
     get "g/:code", to: "group_classes#show", as: :group_class_page
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
+    post "g/:code/pay_monthly", to: "group_classes#pay_monthly", as: :pay_monthly_group_class_page
     post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page
     post "g/:code/wait", to: "group_classes#wait", as: :wait_for_group_class_page
     post "g/:code/stop_waiting", to: "group_classes#stop_waiting", as: :stop_waiting_for_group_class_page
@@ -351,6 +353,10 @@ Rails.application.routes.draw do
     get "account/pay/class/:place_id", to: "payments#show", as: :class_payment_page
     post "account/pay/class/:place_id/setup", to: "payments#setup"
     post "account/pay/class/:place_id", to: "payments#create"
+    # The same for a month of a weekly class.
+    get "account/pay/month/:month_id", to: "payments#show", as: :month_payment_page
+    post "account/pay/month/:month_id/setup", to: "payments#setup"
+    post "account/pay/month/:month_id", to: "payments#create"
 
     # The student's chat with a coach, hicoach.app/chat/daniel-reyes.
     scope "chat/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do

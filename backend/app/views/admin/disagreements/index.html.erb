@@ -10,11 +10,16 @@
   <h2 class="admin-subtitle">Refunds that didn't go through</h2>
   <% @failed.each do |refund| %>
     <section class="admin-card">
-      <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.lesson.payer.name %>'s card</strong>, for the lesson with
-        <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. It is already off the coach's wallet.</p>
+      <% if (month = refund.class_month) %>
+        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= month.payer.name %>'s card</strong>, for a class
+          <%= month.coach_profile.user.name %> cancelled in <%= month.name %>, which was paid monthly. The coach isn't paid for it.</p>
+      <% else %>
+        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.lesson.payer.name %>'s card</strong>, for the lesson with
+          <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. It is already off the coach's wallet.</p>
+      <% end %>
       <p class="admin-text"><%= refund.failure_reason %></p>
       <% if @approver %>
-        <%= button_to "Send it again", refund_again_admin_disagreement_path(refund.lesson.disagreement), class: "admin-button" %>
+        <%= button_to "Send it again", month ? month_refund_again_admin_disagreements_path(refund.id) : refund_again_admin_disagreement_path(refund.lesson.disagreement), class: "admin-button" %>
       <% end %>
     </section>
   <% end %>

@@ -1,0 +1,7 @@
+<%# What paying monthly means, and what isn't refunded. %>
+<div class="web-note">
+  <p class="web-note-label">If you pay monthly</p>
+  <% @page.month_notes.each do |line| %>
+    <p><%= line %></p>
+  <% end %>
+</div>

@@ -44,7 +44,8 @@ module GroupClasses
       first = form.starts_at.in_time_zone
       series = GroupClassSeries.create!(coach_profile: @coach, sport: form.sport, weekday: first.to_date.cwday,
                                         start_minute: first.hour * 60 + first.min, duration_minutes: form.duration_minutes,
-                                        starts_on: first.to_date, ends_on: ends_on, **shared(form))
+                                        starts_on: first.to_date, ends_on: ends_on, monthly_price_cents: form.monthly_price_cents,
+                                        **shared(form))
       weeks = ExtendWeekly.new(series, now: @now).call
       keep = requests_with_room
       weeks.each { Requests::DeclineCompeting.call(@coach, starts_at: _1.starts_at, ends_at: _1.ends_at, except: keep, now: @now) }

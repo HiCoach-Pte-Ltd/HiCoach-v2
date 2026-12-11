@@ -34,7 +34,7 @@ module Payments
 
     private
 
-    def intent_id = @refund.card_payment.intent_id
+    def intent_id = @refund.intent_id
     def find = Payments.gateway.find_refund(intent_id, @refund.request_id)
 
     # The Refund; nil once it has been recorded as refused.

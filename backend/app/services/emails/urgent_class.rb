@@ -1,19 +1,24 @@
 module Emails
   # The emailed reminders about a student's place in a group class (Urgent says who gets them).
   class UrgentClass
-    KINDS = %w[class_needs_approval class_place_lost class_unpaid class_place_given class_place_missed].freeze
+    KINDS = %w[class_needs_approval class_place_lost class_unpaid class_place_given class_place_missed
+               class_month_unpaid class_month_lost].freeze
 
-    # The place it is about; or the place in line, for someone the waiting list passed over, or who
-    # has every week from now on but none of the weeks made so far. Either names who learns and pays.
+    # The place it is about, or the month of a weekly class (ClassMonth); or the place in line, for
+    # someone the waiting list passed over, or who has every week from now on but none of the weeks made
+    # so far. Each names who learns and pays.
     def self.place(notification)
-      GroupClassPlace.find_by(id: notification.data["place_id"]) || GroupClassWait.find_by(id: notification.data["wait_id"])
+      data = notification.data
+      return ClassMonth.find_by(id: data["class_month_id"]) if data["class_month_id"]
+
+      GroupClassPlace.find_by(id: data["place_id"]) || GroupClassWait.find_by(id: data["wait_id"])
     end
 
     def initialize(notification)
       @notification = notification
       @data = notification.data
       @place = self.class.place(notification)
-      @class = @place.is_a?(GroupClassWait) ? GroupClass.find(@data.fetch("group_class_id")) : @place.group_class
+      @class = @place.is_a?(GroupClassPlace) ? @place.group_class : GroupClass.find(@data.fetch("group_class_id"))
     end
 
     def message
@@ -23,6 +28,8 @@ module Emails
       when "class_unpaid" then unpaid
       when "class_place_given" then place_given
       when "class_place_missed" then place_missed
+      when "class_month_unpaid" then month_unpaid
+      when "class_month_lost" then month_lost
       end
     end
 
@@ -89,6 +96,28 @@ module Emails
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} went to the next in line",
                   lines: [ "A place opened in #{title} on #{day_time}. #{why}, so it went to the next in line. Nothing was charged.",
                            "#{who_is.upcase_first} off the waiting list now. Check your card, then join the list again." ],
+                  button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
+    end
+
+    # @place is the ClassMonth. It is said at once, on the 1st (spec, "Monthly subscriptions").
+    def month_unpaid
+      month = @place.name
+      money = Copy.money(@data.fetch("amount_cents"))
+      why = case @data["reason"]
+      when "approval" then "Your bank wants to approve #{money} for #{month}"
+      when "no_card" then "There's no card on your account that can be charged #{money} for #{month}"
+      else "Your card was declined, so #{money} for #{month} isn't paid"
+      end
+      Message.new(subject: "Pay for #{month} to keep #{whose} place in the class",
+                  lines: [ "#{why}. It's for #{whose} place in #{title}, every #{@class.group_class_series.weekday_name}.",
+                           "Pay it by #{Copy.day_time(Time.zone.parse(@data.fetch('pay_by')))}, or the place is given up." ],
+                  button: "Pay for #{month}", url: WebAddress.url("account/pay/month/#{@place.id}"))
+    end
+
+    def month_lost
+      Message.new(subject: "#{whose.upcase_first} place in the weekly class is given up",
+                  lines: [ "#{@place.name} wasn't paid for in time, so #{whose} place in #{title} is given up. Nothing was charged for #{@place.name}.",
+                           "Check your card, then join again if there is still space." ],
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
     end
 
