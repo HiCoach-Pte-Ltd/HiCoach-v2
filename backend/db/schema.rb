@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1220,10 +1220,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_180000) do
     t.string "airwallex_customer_id"
     t.datetime "reminder_emails_stopped_at"
     t.datetime "last_seen_at"
+    t.string "v1_google_uid"
+    t.string "v1_apple_uid"
     t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true
     t.index ["apple_uid"], name: "index_users_on_apple_uid", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["google_uid"], name: "index_users_on_google_uid", unique: true
+  end
+
+  create_table "v1_imports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "v1_table", null: false
+    t.uuid "v1_id", null: false
+    t.string "v2_table"
+    t.uuid "v2_id"
+    t.string "skip_reason"
+    t.datetime "created_at", null: false
+    t.index ["v1_table", "v1_id", "v2_table"], name: "index_v1_imports_on_v1_table_and_v1_id_and_v2_table", unique: true
+    t.check_constraint "(v2_table IS NULL) = (v2_id IS NULL) AND (v2_id IS NULL) <> (skip_reason IS NULL)", name: "v1_imports_written_or_skipped"
   end
 
   create_table "weather_feeds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
