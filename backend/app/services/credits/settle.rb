@@ -26,6 +26,10 @@ module Credits
   # number there and no uses had it written straight on (sample data and tests from before credit
   # was recorded): it is left as it is.
   class Settle
+    # What a booked lesson reserves from the payer's credit: its length, or nothing for a free lesson
+    # or a booking that asks for a group class (classes are paid by card).
+    def self.wanted_minutes(lesson) = Cancellations::Rules.free?(lesson) || lesson.for_class? ? 0 : lesson.duration_minutes
+
     def initialize(lesson, now:)
       @lesson = lesson
       @now = now
@@ -72,8 +76,7 @@ module Credits
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
-      # A booking that asks for a group class takes none: classes are paid by card.
-      wanted = Cancellations::Rules.free?(@lesson) || @lesson.for_class? ? 0 : @lesson.duration_minutes
+      wanted = self.class.wanted_minutes(@lesson)
       held = uses.sum(&:minutes)
       held -= let_go(held - wanted) if held > wanted
       held += take(wanted - held) if held < wanted

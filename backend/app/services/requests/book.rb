@@ -137,8 +137,7 @@ module Requests
     def call
       refuse("book_own_page") if @coach.user_id == @user.id
       refuse("book_closed") unless self.class.open?(@coach)
-      coach_sport = self.class.coach_sports(@coach).then { |list| list.one? && @sport_id.blank? ? list.first : list.find { _1.sport_id == @sport_id.to_s } }
-      refuse("book_sport") unless coach_sport
+      coach_sport = coach_sport!
       refuse("text_too_long") if (@location_name && @location_name.length > PLACE_MAX) || (@note && @note.length > NOTE_MAX)
       refuse("book_court") unless @court_booker.nil? || COURT_BOOKERS.include?(@court_booker)
       refuse("account_stopped") if BookingStop.stopped?(@user)
@@ -164,7 +163,38 @@ module Requests
       @repeat ? Result.new(lessons: [], series: made, approve: nil) : Result.new(lessons: made, series: [], approve: approve)
     end
 
+    # What asking holds on the card at once, in cents, for the booking page's money line (spec,
+    # "Simpler booking screens", 11 Dec 2026). The lessons this request would make, each with the
+    # credit saving it would reserve (Credits::Settle: the payer's credit with the coach for the
+    # sport, the earliest lesson first), summed over those whose hold is due now, as `call` holds
+    # them (BookingHolds, Payments::PlaceHold.due?). 0 when nothing is held at booking: payments
+    # off, a weekly request (its first lessons are held once the coach accepts), credit covers it,
+    # or every lesson is more than 6 days away. nil while the request would be refused (no start
+    # picked yet, a start no longer free). Nothing is saved and nobody is asked: the place's
+    # distance charge is the one the page showed (place_charge_cents).
+    def held_cents
+      return 0 if @repeat || !Payments.on?
+
+      coach_sport = coach_sport!
+      @class_rates = class_rates!(coach_sport)
+      credit = Credits.balance(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: coach_sport.sport_id, now: @now).minutes
+      runs!.sum do |starts_at, ends_at|
+        lesson = Lesson.new(**lesson_columns(coach_sport, nil, starts_at, ends_at), surcharge_cents: (@place_ticket ? [ @shown_charge_cents, 0 ].max : 0))
+        lesson.reserved_credit_minutes = [ Credits::Settle.wanted_minutes(lesson), credit ].min
+        credit -= lesson.reserved_credit_minutes
+        Payments::PlaceHold.due?(lesson, @now) ? Lessons::Payment.new(lesson, now: @now).card_cents : 0
+      end
+    rescue Refused
+      nil
+    end
+
     private
+
+    # The coach's sport asked for: the only one when none is sent.
+    def coach_sport!
+      list = self.class.coach_sports(@coach)
+      (list.one? && @sport_id.blank? ? list.first : list.find { _1.sport_id == @sport_id.to_s }) || refuse("book_sport")
+    end
 
     # Holds the price of each lesson that starts within 6 days (BookingHolds); the first lesson whose
     # hold the bank wants to approve with the person, or nil.
@@ -263,10 +293,15 @@ module Requests
     def minute_of_day(time) = time.hour * 60 + time.min
 
     def make_lesson(coach_sport, learner, starts_at, ends_at)
-      Lesson.create!(coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
-                     starts_at: starts_at, ends_at: ends_at, court_booker: @court_booker,
-                     student_note_for_coach: @note, status: "waiting_for_coach", created_via: "student_booking", class_rates: @class_rates,
-                     rate_cents: coach_sport.hourly_rate_cents, created_at: @now, **@coach.booked_settings, **place_columns)
+      Lesson.create!(**lesson_columns(coach_sport, learner, starts_at, ends_at), **place_columns)
+    end
+
+    # What a lesson asked for keeps, but its place: held_cents builds the same lesson.
+    def lesson_columns(coach_sport, learner, starts_at, ends_at)
+      { coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
+        starts_at: starts_at, ends_at: ends_at, court_booker: @court_booker,
+        student_note_for_coach: @note, status: "waiting_for_coach", created_via: "student_booking", class_rates: @class_rates,
+        rate_cents: coach_sport.hourly_rate_cents, created_at: @now, **@coach.booked_settings }
     end
 
     def make_series(coach_sport, learner, starts_at, ends_at)

@@ -8,6 +8,9 @@ module Web
     # trying times never stops the booking itself.
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
                only: %i[custom check], name: "custom"
+    # The money line is asked for again as starts are picked: its own count too.
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+               only: :money, name: "money"
 
     before_action :find_coach
     before_action -> { ask_for_number("/#{@coach.slug}") }
@@ -40,6 +43,21 @@ module Web
       return head(:not_found) unless @custom.open?
 
       render partial: "custom_panel", locals: { custom: @custom }
+    end
+
+    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=
+    # (or day, starts and minutes for a custom time): the line above "Ask Daniel" about the money and
+    # cancelling, from what Requests::Book would hold for that request. The page puts it in place as
+    # the form changes. Nothing is saved.
+    def money
+      now = Time.current
+      page = ::Student::BookingPage.new(@coach, current_user, now: now)
+      return head(:not_found) unless page.state == :open
+
+      held = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: now, custom: custom_param,
+                                                        sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
+                                                        place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents]).held_cents
+      render partial: "money", locals: { line: page.money_line(held) }
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers

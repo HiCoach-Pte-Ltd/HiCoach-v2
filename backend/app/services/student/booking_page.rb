@@ -216,7 +216,18 @@ module Student
       [ [ "", "Not sure yet" ], [ "student", "I book the court" ], [ "coach", "#{coach_first_name} books the court" ] ]
     end
 
-    def place_label = "Where? (optional)"
+    # The details as three rows that open (spec, "Simpler booking screens", 11 Dec 2026): each row's
+    # name, and what it says while nothing is set. The page shows what is set once it is.
+    def place_row = "Place"
+    def court_row = "Court booking"
+    def note_row = "Note"
+    def place_unset = "Agree with #{coach_first_name}"
+    # While a group class is picked: a class needs a place.
+    def place_needed = "Needed for a class"
+    def court_unset = court_choices.first.last
+    def note_unset = "Add"
+
+    def place_label = "Where?"
     def place_hint = "Leave it empty to agree the place with #{coach_first_name}."
     def place_max = Requests::Book::PLACE_MAX
     def detail_max = Requests::Book::DETAIL_MAX
@@ -241,22 +252,25 @@ module Student
 
       "#{coach_first_name} adds a distance charge for a place #{nearest} km or more away. It shows here when you pick the place."
     end
-    def note_label = "Note for #{coach_first_name} (optional)"
+    def note_label = "Note for #{coach_first_name}"
     def note_max = Requests::Book::NOTE_MAX
     def button = "Ask #{coach_first_name}"
 
-    def waiting_line
-      "Your lesson is booked once #{coach_first_name} accepts. If someone else is booked for a time first, " \
-        "we'll tell you and you can pick another time."
+    # The one line above the button about the money and cancelling (spec, "Simpler booking screens",
+    # 11 Dec 2026). held_cents: what asking holds on the card at once (Requests::Book#held_cents),
+    # or nil while that isn't known (nothing picked yet, or no JavaScript to ask): then the line
+    # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
+    # hours before." only when something is held at booking; else only the cancelling.
+    def money_line(held_cents = nil)
+      free = "Free to cancel until #{window_line}."
+      return free if held_cents&.zero? || !Payments.on?
+      return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
+
+      "The price of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
     end
 
-    # While payments are on: what asking does to the card for a lesson that is near. Else nil.
-    def hold_line
-      return unless Payments.on?
-
-      "For a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days, the price is held on your card when you ask, " \
-        "not taken. It is let go if the lesson isn't booked.#{' For a group class, the most your place can cost is held.' if class_choices.any?}"
-    end
+    # Where the form asks for the money line again as it changes.
+    def money_path = "#{path}/money"
 
     # What the next page says once the request is sent. made: lessons or series requests.
     def self.sent_notice(coach_profile, made, weekly:)
