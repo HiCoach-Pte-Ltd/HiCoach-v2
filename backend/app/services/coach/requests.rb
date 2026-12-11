@@ -4,13 +4,15 @@ module Coach
   #   series     a repeating lesson waiting for the coach; it has no lesson yet, so its card is the first one
   #   reschedule a student asking to move a lesson that is booked
   # Students' weather reports (weather_reports), reports that the coach didn't show up
-  # (no_show_reports) and lessons whose card hold was lost close to them (lost_holds) are lists of their own, because an installed app from before them refuses a
-  # request kind it doesn't know.
+  # (no_show_reports), lessons whose card hold was lost close to them (lost_holds) and disagreements
+  # about a lesson that wait for the coach's side (disagreements) are lists of their own, because an
+  # installed app from before them refuses a request kind it doesn't know.
   class Requests
-    # How many requests wait, the reports and lost holds included; the Home and Schedule screens show this number.
+    # How many requests wait, all of those included; the Home and Schedule screens show this number.
     def self.waiting_count(coach)
       waiting_bookings(coach).count + waiting_series(coach).count + waiting_reschedules(coach).count +
-        waiting_weather(coach).count + waiting_no_shows(coach).count + waiting_lost_holds(coach).count
+        waiting_weather(coach).count + waiting_no_shows(coach).count + waiting_lost_holds(coach).count +
+        waiting_disagreements(coach).count
     end
 
     # The six selections below are the only definition of "waiting": the list and the count both use them.
@@ -39,6 +41,12 @@ module Coach
     # Students' reports that the coach didn't show up, not answered yet (the same part of the spec).
     def self.waiting_no_shows(coach)
       NoShowReport.answerable.where(lessons: { coach_profile_id: coach.id })
+    end
+
+    # Students' disagreements the coach hasn't answered and HiCoach hasn't decided (the same part of
+    # the spec, 11 Dec 2026).
+    def self.waiting_disagreements(coach)
+      Disagreement.for_coach_to_answer.joins(:lesson).where(lessons: { coach_profile_id: coach.id })
     end
 
     # Lessons whose card hold was lost close to them, for the coach to teach or call off (spec, "A hold
@@ -76,7 +84,7 @@ module Coach
       @now = now
       entries = (bookings + series_requests + reschedules).sort_by { [ _1.made_at, _1.card[:id] ] }
       { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports, no_show_reports: no_show_reports,
-        lost_holds: lost_holds }
+        lost_holds: lost_holds, disagreements: disagreements }
     end
 
     private
@@ -92,6 +100,18 @@ module Coach
       reports(self.class.waiting_no_shows(@coach).includes(:reported_by)) do |report, payment|
         payer = payment.payer_first_name
         [ report.answer_by, LessonDetailLines.no_show(report, payer: payer), LessonDetailLines.no_show_answer_by(report) ]
+      end
+    end
+
+    # Oldest first. line says whose; text is what they wrote.
+    def disagreements
+      found = self.class.waiting_disagreements(@coach)
+                  .includes(:opened_by, lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
+      found.sort_by { [ _1.opened_at, _1.id ] }.map do |disagreement|
+        lesson = disagreement.lesson
+        { id: disagreement.id, lesson: LessonCard.call(lesson, now: @now), learner_photo_url: lesson.learner.photo_url,
+          line: "#{Copy.first_name(disagreement.opened_by.name)} disagrees about this lesson. Send your side, then HiCoach decides.",
+          text: disagreement.reason }
       end
     end
 

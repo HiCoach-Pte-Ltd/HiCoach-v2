@@ -30,6 +30,8 @@ module Coach
         student_weather: student_weather,
         no_show: no_show,
         lost_hold: lost_hold,
+        disagreement: disagreement,
+        disagree: disagree,
         refund: refund,
         cancel: cancel,
         link: link,
@@ -236,6 +238,28 @@ module Coach
     def waiting_no_show
       report = @lesson.no_show_report
       report if report&.answerable?
+    end
+
+    def disagreement_page
+      @disagreement_page ||= Disagreements::Page.new(@lesson, side: "coach", viewer: @coach.user, now: @now)
+    end
+
+    # What was written when one side disagrees about the lesson, and HiCoach's decision; nil when
+    # nobody does.
+    def disagreement
+      page = disagreement_page
+      return unless page.any?
+
+      { title: Disagreements::Page::TITLE, line: page.line, messages: page.messages.map(&:to_h) }
+    end
+
+    # The form the coach writes in, while they can disagree or answer the student; nil otherwise.
+    def disagree
+      page = disagreement_page
+      return unless page.writable?
+
+      { label: page.open_label, title: page.form_title, lines: page.form_lines, field: Disagreements::Page::FIELD,
+        max_length: Disagreement::MAX_LENGTH }
     end
 
     # A hold lost close to the lesson, waiting for the coach to teach it or call it off (the lost_hold

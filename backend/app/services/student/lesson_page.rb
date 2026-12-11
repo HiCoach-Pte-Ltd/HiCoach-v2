@@ -174,6 +174,17 @@ module Student
       @lesson.ends_at > @now ? "#{coach_first_name} is here now" : "#{coach_first_name} did come"
     end
 
+    # What was written when one side disagrees about the lesson (Disagreements::Page), or the form to
+    # do it in.
+    def disagreement
+      @disagreement ||= Disagreements::Page.new(@lesson, side: "student", viewer: @user, now: @now)
+    end
+
+    # The address of the page for disagreeing, or for answering Daniel; nil when nothing can be sent now.
+    def disagree_path
+      "/home/lessons/#{@lesson.id}/disagree" if disagreement.writable?
+    end
+
     # Label and value pairs.
     def rows
       [

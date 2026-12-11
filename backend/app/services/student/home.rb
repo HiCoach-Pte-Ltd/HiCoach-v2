@@ -26,9 +26,10 @@ module Student
     # The confirmed lessons and group classes after the next one, up to 4 weeks from now.
     def later_lessons = upcoming.drop(1)
 
-    # Lesson links to confirm and the coach's reschedule requests to answer.
+    # The coach's disagreements about a lesson, lesson links to confirm and the coach's reschedule
+    # requests to answer.
     def waiting_for_you
-      @waiting_for_you ||= open_links.map { link_item(_1) } + reschedule_items(from_coach: true)
+      @waiting_for_you ||= disagreement_items + open_links.map { link_item(_1) } + reschedule_items(from_coach: true)
     end
 
     # The student's own requests the coach hasn't answered: bookings, weekly lessons, new times.
@@ -120,6 +121,14 @@ module Student
         lesson = link.first_lesson
         LessonLinks::Page.open?(link, lesson, @now) && LessonLinks::Page.for_user?(link, lesson, @user)
       end.sort_by { _1.first_lesson.starts_at }
+    end
+
+    # Lessons the coach disagrees about, while the family can still send their side.
+    def disagreement_items
+      ids = Disagreement.undecided.where(side: "coach", replied_at: nil).select(:lesson_id)
+      lessons.where(id: ids).order(:starts_at).map do |lesson|
+        lesson_item(lesson, detail: "#{coach_first_name(lesson.coach_profile)} disagrees about this lesson. Send your side.")
+      end
     end
 
     def link_item(link)

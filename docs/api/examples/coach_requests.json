@@ -134,5 +134,6 @@
   "weather_reports": [],
   "no_show_reports": [],
   "lost_holds": [],
+  "disagreements": [],
   "snoozed_until": null
 }
