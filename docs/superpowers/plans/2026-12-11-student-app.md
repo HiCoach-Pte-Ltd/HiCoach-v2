@@ -131,5 +131,6 @@ goes back to Joshua, with the website's page as the way out.
 - 11 Dec 2026: from Joshua's comments on the canvas: "Who is it for?" on one line with an add-child
   icon, and a sixteenth screen that asks about a weekly lesson when "Repeat every week" is off.
 - 11 Dec 2026: the drawings merged (PR 241). Then Joshua asked for fewer words and for a custom time:
-  the booking screens redrawn simpler, and two screens added. Still open: the travel-time question, and
-  whether the other screens are made simpler too.
+  the booking screens redrawn simpler, and two screens added. Then the other 13 screens made
+  simpler the same way. Still open: the travel-time question, and whether hicoach.app's pages get the
+  shorter words too.

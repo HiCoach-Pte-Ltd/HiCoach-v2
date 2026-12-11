@@ -1626,7 +1626,7 @@ Details (Recommended: Claude's choices, for Joshua to change):
 - A login is a coach when it has a coach profile. It is a student or parent when it has a lesson, a request, a link, a class place, credit, a child or a chat with a coach. Someone who is both and has no last side on this phone starts on the coach side.
 - Someone who picks "I'm a student or parent" and has no coach yet sees Home with "You have no lessons yet. Open the link your coach sent you, or ask them for their HiCoach booking page."
 - A student can become a coach later from Account, with "Start coaching on HiCoach", which opens the set-up path.
-- The drawings (11 Dec 2026, `design/student/`) choose these, until Joshua changes one: the new person's question lists "I'm a student or parent" first, because most people are; skipped weeks are listed under Lessons, in date order with the rest, and not on Home; a booking is two steps, the length and time, and then the details; a lesson that uses credit says so on its page before it happens ("Payment: 1 h of your credit"), where the website shows only the price until it is over.
+- The drawings (11 Dec 2026, `design/student/`) choose these, until Joshua changes one: the new person's question lists "I'm a student or parent" first, because most people are; skipped weeks are listed under Lessons, in date order with the rest, and not on Home; a booking is two steps, the length and time, and then the details; a lesson that uses credit says so on its page before it happens ("Price: 1 h of credit"), where the website shows only the price until it is over.
 - Asked about a weekly lesson (Decided, Joshua, 11 Dec 2026, as a comment on the drawing): when "Repeat every week" is off, the app asks before the request is sent: "Make this a weekly lesson?" Details (Recommended): it names the day, the times, the price of each lesson and how to cancel; "Repeat every week" sends the weekly request and "Just this lesson" sends the single one; with the switch on it isn't asked; it asks on every booking.
 - The card number is typed into Airwallex's own screen inside the app, so HiCoach never sees it. A trial on real phones comes first, because Airwallex's guide doesn't say how the bank's approval works in the app. If the trial fails, Joshua is asked again.
 - The browser version of the app shows the student side on the test site, for trying it out. At cutover a student or parent who signs in at coach.hicoach.app is sent to hicoach.app/home, which has every page, the card included.
@@ -1679,7 +1679,20 @@ Details (Recommended: Claude's choices, for Joshua to change):
 - What the rows open is what the first drawing had: "Place" searches for a court, condo or address, or is left to agree with the coach; "Court booking" asks who books the court (not sure yet, the student, the coach); "Note" is a message for the coach of up to 300 characters.
 - The part about the card shows only when the price is held at booking: a lesson in the next 6 days that credit doesn't cover. Otherwise the line is only "Free to cancel until 24 hours before."
 
-Open: whether the other student screens get the same style. Joshua hasn't answered yet.
+### Simpler student screens, 11 Dec 2026
+
+Joshua agreed the same day to the same style on the other student screens (Decided, 11 Dec 2026). Three rules: show only what is needed for the next tap; put what is optional behind a row that opens; keep explanations to one short line, and only about money or cancelling.
+
+What that changes in the drawings (Recommended: Claude's choices, for Joshua to change):
+
+- A lesson is named by who it is for and the coach: "Chloe, with Daniel", or "You, with Daniel". The sport is added only for someone with lessons in more than one sport.
+- A lesson's page doesn't repeat the day, the length or the child below the top. "Price" says how it is paid: "1 h of credit", or "S$80".
+- A coach's request to move a lesson is asked as a question: "Move to Mon 14 Dec, 5:00 pm?", with "Daniel asked. If you don't answer by Mon 14 Dec, 4:00 pm, nothing changes."
+- History shows what each lesson cost at the right: "1 h of credit", "S$80" or "Cancelled". A late cancellation that was charged says "Cancelled, S$80".
+- "Your card" keeps three facts: nothing is taken when a card is added, only Singapore cards are taken, and HiCoach never sees the number. With a lesson unpaid it also says that the amount is taken from a new card.
+- Account shows each setting on one line, with what it is set to at the right.
+
+Open: whether hicoach.app's pages get the same shorter words. Until Joshua answers, the website keeps its wording and the app's is shorter, so for these screens "the same wording as hicoach.app" no longer holds; the rules stay the same.
 
 ## Data migration
 
@@ -1802,4 +1815,4 @@ Updated 11 Dec 2026. Each item is Joshua's to decide; the slice that builds it c
 | 31 | Answered 11 Dec 2026: the fee is 3.6% + S$1 on a payment, and 3.6% + S$0.50 + S$0.50 for each hour on a package, so an hour paid by card leaves HiCoach the same whichever way the student pays. A package's price can't be under its own fee. The fee and what the coach receives show wherever a coach types a price, with a suggested price | Fees and payments |
 | 32 | Student screens in the phone app: the Recommended details (how the app tells a coach from a student, "Start coaching on HiCoach" in Account, Airwallex's own screen for the card number after a trial on real phones, and sending students who sign in at coach.hicoach.app to hicoach.app at cutover) stand until Joshua changes one | Student screens in the phone app, 11 Dec 2026 |
 | 33 | Booking by length: what happens beside a lesson when the coach has travel time. Today the time is shortened and costs less; Recommended: lessons keep the length picked, and the first start after the travel gap is offered as well. The other Recommended details stand until Joshua changes one | The length of a booked lesson, 11 Dec 2026 |
-| 34 | Custom time and the simpler booking screens: the Recommended details (15-minute steps, what still applies, the switch starting on, what a crossed-out time says, what the three rows open) stand until Joshua changes one. Whether the other student screens are made simpler the same way is for Joshua to answer | A custom time, and Simpler booking screens, 11 Dec 2026 |
+| 34 | Custom time and the simpler booking screens: the Recommended details (15-minute steps, what still applies, the switch starting on, what a crossed-out time says, what the three rows open) stand until Joshua changes one. The other student screens are simpler the same way; whether hicoach.app's pages get the shorter words too is for Joshua to answer | A custom time, Simpler booking screens, and Simpler student screens, 11 Dec 2026 |

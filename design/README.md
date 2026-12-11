@@ -59,8 +59,8 @@ https://claude.ai/artifact/DjJfJcMLj1xogPEHFWybQg. `design/test_student.py` chec
   answer". `student.css` holds those parts; everything else comes from the design system.
 - Amber is the app's own (`hicoach_colors.dart`) and isn't in the design system yet, so `student.css`
   defines it.
-- The words are the website's, from `backend/app/services/student/`, so the app and hicoach.app say
-  the same thing.
+- The words started as the website's (`backend/app/services/student/`) and were cut on 11 Dec 2026, when
+  Joshua found the screens crowded. The rules are the same; the sentences are shorter.
 - The same sample Saturday, as Lisa Moh sees it. Two things happen only here: Daniel asked to move
   Chloe's Sat 19 Dec lesson to Mon 14 Dec, 5:00 pm, and Lisa asked for a lesson of her own on Wed
   16 Dec, 7:30 pm, for 1 h. That day Daniel isn't free 8:00 to 9:00 am or 6:00 to 7:00 pm.
