@@ -113,7 +113,7 @@ module Coach
     # Oldest first. line says whose; text is what they wrote.
     def disagreements
       found = self.class.waiting_disagreements(@coach)
-                  .includes(:opened_by, lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
+                  .includes(:opened_by, lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
       found.sort_by { [ _1.opened_at, _1.id ] }.map do |disagreement|
         lesson = disagreement.lesson
         { id: disagreement.id, lesson: LessonCard.call(lesson, now: @now), learner_photo_url: lesson.learner.photo_url,
@@ -143,7 +143,7 @@ module Coach
     # The soonest to run out unanswered first. id is the report's; the lesson's id answers it.
     # The block gives until when a report can be answered and its two sentences.
     def reports(waiting)
-      found = waiting.includes(lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
+      found = waiting.includes(lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
       found.map do |report|
         lesson = report.lesson
         answer_by, line, answer_by_line = yield(report, Lessons::Payment.new(lesson, now: @now))
@@ -154,7 +154,7 @@ module Coach
 
     def bookings
       self.class.waiting_bookings(@coach)
-          .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests, :booking_times)
+          .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests, :booking_times)
           .map do |lesson|
         Entry.new(kind: "booking", id: lesson.id, made_at: lesson.created_at, learner: lesson.learner,
                   starts_at: lesson.starts_at, ends_at: lesson.ends_at,
@@ -176,7 +176,7 @@ module Coach
 
     def reschedules
       self.class.waiting_reschedules(@coach)
-                       .includes(:reschedule_request_times, lesson: [ :learner, :payer, :recurring_series, :cancellation, :reschedule_requests ])
+                       .includes(:reschedule_request_times, lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
                        .map do |request|
         lesson = request.lesson
         series_change = request.scope != "this_lesson"

@@ -208,7 +208,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     series = recurring_series(:sarah_koh_wednesdays)
     assert_equal({ id: series.id, starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00",
                    learner_name: "Sarah Koh", learner_age: nil, payer_name: nil, location_name: "Condo court, Tiong Bahru",
-                   private_note: nil, private_note_from: nil, status: "waiting_for_coach", late_cancellation: false,
+                   private_note: nil, private_note_from: nil, status: "waiting_for_coach", late_cancellation: false, weather_stopped: false,
                    rain: nil, money: nil, credit: nil, series: { weekday: 3, starts_on: "2026-12-16" }, reschedule: nil },
                  sarah[:lesson])
     assert_equal({ weekday: 3, starts_on: "2026-12-16" }, sarah[:series])
@@ -258,8 +258,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # 19: one more since a booking can offer several times (BookingTime, read once for all).
     # 21 with students' weather reports and no-show reports: one more query each for the whole list.
     # 22 with lost card holds: one more. 23 with students' disagreements: one more.
-    # 24 with classes cancelled late: one more.
-    assert_operator count, :<=, 24
+    # 24 with classes cancelled late: one more. 26 with whether weather stopped each lesson: one more
+    # for the bookings and one for the reschedule requests.
+    assert_operator count, :<=, 26
   end
 
   test "another series request adds no query" do
