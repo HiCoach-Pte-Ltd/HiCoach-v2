@@ -92,6 +92,14 @@ void main() {
       ),
       findsOneWidget,
     );
+    // The way on for someone new, in words.
+    expect(
+      find.text(
+        "New to HiCoach, and that address isn't yours? Go back and start "
+        'with a different Google or Apple account.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Code from the email'), findsOneWidget);
     expect(find.text('8 digits.'), findsOneWidget);
     expect(_signIn(t).onPressed, isNull, reason: 'no code yet');
@@ -246,6 +254,40 @@ void main() {
 
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(await app.tokens.read(), isNull);
+  });
+
+  _onIos('leaving the screen drops the sign-in it held: the next one uses '
+      'its own', (t) async {
+    var signIns = 0;
+    final api = _api();
+    final app = TestApp(
+      reply: (o) => o.path == _google
+          ? jsonReply(409, {
+              'error': {
+                'code': 'email_code_needed',
+                'message': 'test message for email_code_needed',
+                'confirmation': 'note-${++signIns}',
+              },
+            })
+          : api(o),
+    );
+    await _open(t, app);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Continue with Google'));
+    await t.pumpAndSettle();
+    await _type(t, '12345678');
+    await t.tap(find.text('Sign in'));
+    await t.pumpAndSettle();
+
+    expect(app.requestsTo('POST', _ask).map((r) => r.data), [
+      {'confirmation': 'note-1'},
+      {'confirmation': 'note-2'},
+    ]);
+    expect(app.requestsTo('POST', _finish).single.data, {
+      'confirmation': 'note-2',
+      'code': '12345678',
+    });
   });
 
   _onIos('the code box asks for a number pad and the emailed code, and '

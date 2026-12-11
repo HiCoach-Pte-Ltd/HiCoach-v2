@@ -132,6 +132,14 @@ class _SignInCodeScreenState extends ConsumerState<SignInCodeScreen> {
                   'with your email and password.',
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
+                const SizedBox(height: HiCoachShape.space8),
+                // The way on for someone new whose Google or Apple account the
+                // old app held for another person.
+                Text(
+                  "New to HiCoach, and that address isn't yours? Go back and "
+                  'start with a different Google or Apple account.',
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
                 const SizedBox(height: HiCoachShape.space24),
                 HcTextField(
                   label: 'Code from the email',

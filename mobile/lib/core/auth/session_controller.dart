@@ -70,7 +70,8 @@ class EmailCodeNeeded implements Exception {
   /// "Google" or "Apple".
   final String provider;
 
-  /// What the API gave for this sign-in; it stands for 30 minutes.
+  /// What the API gave for this sign-in; it stands for 30 minutes, or until
+  /// the sign-in is finished. Kept in memory only, by the code screen.
   final String confirmation;
   final SignInCodeRules rules;
 
@@ -247,8 +248,8 @@ class SessionController extends Notifier<SessionState> {
   }
 
   /// Asks for a sign-in code, which goes to the account's email. Throws
-  /// [ApiError] (`sign_in_again` once the sign-in is over 30 minutes old,
-  /// `too_many_tries`, `network_error`).
+  /// [ApiError] (`sign_in_again` once the sign-in has ended: over 30 minutes
+  /// old, or finished already; `too_many_tries`, `network_error`).
   Future<SignInCodeRules> askForSignInCode(String confirmation) async {
     final answer = await ref
         .read(apiClientProvider)
