@@ -1,0 +1,520 @@
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/pressable.dart';
+import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/segmented_control.dart';
+import '../links/link_form_widgets.dart' show LinkDropdown;
+import '../places/place_field.dart';
+import '../places/place_models.dart';
+import 'booking_models.dart';
+import 'student_page.dart';
+
+/// The three rows of the details step (design/student, Book-details).
+enum BookingRow { place, court, note }
+
+/// Where a refusal is said: on the times, under the place, under the new
+/// child, or above the button.
+enum BookingAt { times, place, child, send }
+
+/// What the details step holds. Everything sent is made from it, so a
+/// request sent again after a dropped connection is the same request.
+class BookingForm {
+  BookingForm({required VoidCallback onPlaceChanged}) {
+    // Other words typed over a picked place leave it only typed: its
+    // ticket and charge go, and the money line is read again.
+    place.addListener(() {
+      if (picked != null && place.placeId != picked!.ticket) {
+        picked = null;
+        onPlaceChanged();
+      }
+    });
+  }
+
+  /// Sent as `sport_id`; the first is picked, as on hicoach.app.
+  String? sport;
+  String classSize = '';
+  String who = '';
+  final childName = TextEditingController();
+  int? childYear;
+  bool repeat = false;
+  final place = PlaceFieldController();
+
+  /// The place picked from the suggestions, with its charge.
+  PickedPlace? picked;
+  String court = '';
+  final note = TextEditingController();
+
+  /// The row open now.
+  BookingRow? open;
+
+  bool _started = false;
+
+  /// The first time the details step opens: the first of each choice.
+  void startFor(BookingScreen screen) {
+    if (_started) return;
+    _started = true;
+    sport = screen.sports.firstOrNull?.value;
+    classSize = screen.classChoices.firstOrNull?.value ?? '';
+    who = screen.people.firstOrNull?.value ?? '';
+    court = screen.courtChoices.firstOrNull?.value ?? '';
+  }
+
+  /// What the money line and the heading depend on.
+  Map<String, Object> detailsQuery() => {
+    'sport_id': ?sport,
+    if (repeat) 'repeat': 'true',
+    if (classSize.isNotEmpty) 'class_size': classSize,
+    if (picked case final p?) ...{
+      'place_ticket': p.ticket,
+      'place_charge_cents': '${p.chargeCents}',
+    },
+  };
+
+  /// Everything but the times and the length.
+  Map<String, Object> body() {
+    final childName = this.childName.text.trim();
+    final note = this.note.text.trim();
+    return {
+      'sport_id': ?sport,
+      'repeat': repeat,
+      'learner_id': who,
+      if (who == BookingScreen.newChildId) ...{
+        'child_name': childName,
+        'child_birth_year': ?childYear,
+      },
+      if (place.name.isNotEmpty) 'location_name': place.name,
+      if (picked case final p?) ...{
+        'place_ticket': p.ticket,
+        'place_charge_cents': p.chargeCents,
+        'place_session': p.session,
+      },
+      if (place.detailText.isNotEmpty) 'location_detail': place.detailText,
+      if (classSize.isNotEmpty) 'class_size': classSize,
+      if (court.isNotEmpty) 'court_booker': court,
+      if (note.isNotEmpty) 'note': note,
+    };
+  }
+
+  void dispose() {
+    childName.dispose();
+    place.dispose();
+    note.dispose();
+  }
+}
+
+/// Who it is for, every week or not, and the three rows: Place, Court
+/// booking and Note, each saying what is set and opening when tapped. The
+/// sport and the class size come first when the coach offers a choice.
+class BookingDetailsStep extends StatelessWidget {
+  const BookingDetailsStep({
+    super.key,
+    required this.screen,
+    required this.form,
+    required this.enabled,
+    required this.refusal,
+    required this.onPickPlace,
+    required this.onChanged,
+    required this.onRequestChanged,
+  });
+
+  final BookingScreen screen;
+  final BookingForm form;
+  final bool enabled;
+  final ({String message, BookingAt at})? refusal;
+  final Future<String> Function(PlaceSuggestion, String session) onPickPlace;
+
+  /// Something changed that only the form shows.
+  final VoidCallback onChanged;
+
+  /// Something changed that the money line depends on.
+  final VoidCallback onRequestChanged;
+
+  String? _refusalAt(BookingAt at) =>
+      refusal?.at == at ? refusal!.message : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space20,
+      children: [
+        if (screen.sports.isNotEmpty)
+          _Choice(
+            label: 'Sport',
+            choices: screen.sports,
+            value: form.sport,
+            onChanged: enabled
+                ? (v) {
+                    form.sport = v;
+                    onRequestChanged();
+                  }
+                : null,
+          ),
+        if (screen.classChoices.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space8,
+            children: [
+              _Choice(
+                label: screen.classLabel ?? '',
+                choices: screen.classChoices,
+                value: form.classSize,
+                onChanged: enabled
+                    ? (v) {
+                        form.classSize = v;
+                        onRequestChanged();
+                      }
+                    : null,
+              ),
+              for (final line in screen.classLines)
+                Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+            ],
+          ),
+        _Choice(
+          label: screen.whoLabel,
+          choices: screen.people,
+          value: form.who,
+          onChanged: enabled
+              ? (v) {
+                  form.who = v;
+                  onChanged();
+                }
+              : null,
+        ),
+        if (form.who == BookingScreen.newChildId) ..._newChild(),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: form.repeat,
+          onChanged: enabled
+              ? (on) {
+                  form.repeat = on;
+                  onRequestChanged();
+                }
+              : null,
+          title: Text(
+            screen.repeatLabel,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+        ),
+        _rows(context),
+      ],
+    );
+  }
+
+  List<Widget> _newChild() => [
+    HcTextField(
+      label: screen.newChild.nameLabel,
+      controller: form.childName,
+      enabled: enabled,
+      maxLength: screen.newChild.nameMax,
+      textCapitalization: TextCapitalization.words,
+    ),
+    LinkDropdown<int?>(
+      label: screen.newChild.yearLabel,
+      value: form.childYear,
+      items: {
+        null: 'Choose a year',
+        for (final year in screen.newChild.years) year: '$year',
+      },
+      onChanged: (year) {
+        form.childYear = year;
+        onChanged();
+      },
+    ),
+    if (_refusalAt(BookingAt.child) case final message?)
+      StudentRefusal(message),
+  ];
+
+  Widget _rows(BuildContext context) {
+    final c = context.colors;
+    void toggle(BookingRow row) {
+      form.open = form.open == row ? null : row;
+      onChanged();
+    }
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([form.place, form.place.text, form.note]),
+      builder: (context, _) {
+        final place = form.place.name;
+        final court = screen.courtChoices
+            .where((choice) => choice.value == form.court)
+            .firstOrNull;
+        final note = form.note.text.trim();
+        final rows = [
+          (
+            row: BookingRow.place,
+            name: screen.placeRow,
+            value: place.isNotEmpty
+                ? place
+                : form.classSize.isNotEmpty
+                ? screen.place.needed
+                : screen.place.unset,
+            set: place.isNotEmpty,
+            body: _placeBody,
+          ),
+          (
+            row: BookingRow.court,
+            name: screen.courtRow,
+            value: court?.label ?? screen.courtUnset,
+            set: form.court.isNotEmpty,
+            body: _courtBody,
+          ),
+          (
+            row: BookingRow.note,
+            name: screen.noteRow,
+            value: note.isNotEmpty ? note : screen.noteUnset,
+            set: note.isNotEmpty,
+            body: _noteBody,
+          ),
+        ];
+        return Container(
+          decoration: BoxDecoration(
+            color: c.paper,
+            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, r) in rows.indexed) ...[
+                if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
+                _RowHead(
+                  key: Key('booking-row-${r.row.name}'),
+                  name: r.name,
+                  value: r.value,
+                  set: r.set,
+                  open: form.open == r.row,
+                  onTap: () => toggle(r.row),
+                ),
+                if (form.open == r.row)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      HiCoachShape.space16,
+                      0,
+                      HiCoachShape.space16,
+                      HiCoachShape.space16,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: HiCoachShape.space8,
+                      children: r.body(context),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _placeBody(BuildContext context) {
+    final c = context.colors;
+    final p = screen.place;
+    final hint = HiCoachText.label.copyWith(color: c.grey);
+    return [
+      if (p.search) ...[
+        HcPlaceField(
+          controller: form.place,
+          label: p.label,
+          withRecent: false,
+          onPick: onPickPlace,
+        ),
+        Text(p.hint, style: hint),
+        if (form.picked?.chargeLine case final charge?)
+          Text(charge, style: HiCoachText.labelStrong.copyWith(color: c.ink))
+        else if (p.chargeHint case final charge?)
+          Text(charge, style: hint),
+      ] else ...[
+        HcTextField(
+          label: p.label,
+          controller: form.place.text,
+          enabled: enabled,
+          maxLength: p.max,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        Text(p.hint, style: hint),
+        HcTextField(
+          label: p.detailLabel,
+          controller: form.place.detail,
+          enabled: enabled,
+          maxLength: p.detailMax,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+      ],
+      if (_refusalAt(BookingAt.place) case final message?)
+        StudentRefusal(message),
+    ];
+  }
+
+  List<Widget> _courtBody(BuildContext context) => [
+    Text(
+      screen.courtQuestion,
+      style: HiCoachText.label.copyWith(color: context.colors.ink),
+    ),
+    HcRadioList(
+      label: screen.courtQuestion,
+      children: [
+        for (final choice in screen.courtChoices)
+          HcRadioRow(
+            label: choice.label,
+            selected: form.court == choice.value,
+            onTap: enabled
+                ? () {
+                    form.court = choice.value;
+                    onChanged();
+                  }
+                : null,
+          ),
+      ],
+    ),
+  ];
+
+  List<Widget> _noteBody(BuildContext context) => [
+    HcTextField(
+      label: screen.noteLabel,
+      controller: form.note,
+      enabled: enabled,
+      maxLength: screen.noteMax,
+      maxLines: 4,
+      keyboardType: TextInputType.multiline,
+      textCapitalization: TextCapitalization.sentences,
+    ),
+  ];
+}
+
+/// One answer from a few: segments for two to four, a list for more.
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.label,
+    required this.choices,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final List<BookingChoice> choices;
+  final String? value;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final onChanged = this.onChanged;
+    final picked = choices.indexWhere((choice) => choice.value == value);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        if (choices.length >= 2 && choices.length <= 4)
+          Semantics(
+            label: label,
+            container: true,
+            child: HcSegmentedControl(
+              segments: [
+                for (final choice in choices)
+                  HcSegment(choice.label, enabled: onChanged != null),
+              ],
+              selectedIndex: picked < 0 ? 0 : picked,
+              onChanged: (i) => onChanged?.call(choices[i].value),
+            ),
+          )
+        else
+          HcRadioList(
+            label: label,
+            children: [
+              for (final choice in choices)
+                HcRadioRow(
+                  label: choice.label,
+                  selected: choice.value == value,
+                  onTap: onChanged == null
+                      ? null
+                      : () => onChanged(choice.value),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// A row's name, what is set, and a chevron; tapped, it opens or closes.
+class _RowHead extends StatelessWidget {
+  const _RowHead({
+    super.key,
+    required this.name,
+    required this.value,
+    required this.set,
+    required this.open,
+    required this.onTap,
+  });
+
+  final String name;
+  final String value;
+  final bool set;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      expanded: open,
+      label: '$name, $value',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: HcPressable(
+        onTap: onTap,
+        builder: (context, pressed) => Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          color: pressed ? c.emerald50 : null,
+          padding: const EdgeInsets.fromLTRB(
+            HiCoachShape.space16,
+            HiCoachShape.space8,
+            HiCoachShape.space12,
+            HiCoachShape.space8,
+          ),
+          child: Row(
+            spacing: HiCoachShape.space8,
+            children: [
+              // Large text wraps the name rather than pushing the row off.
+              Flexible(
+                child: Text(
+                  name,
+                  style: HiCoachText.labelStrong.copyWith(color: c.ink),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: HiCoachText.label.copyWith(
+                    color: set ? c.ink : c.grey,
+                  ),
+                ),
+              ),
+              Icon(
+                open
+                    ? Symbols.expand_less_rounded
+                    : Symbols.chevron_right_rounded,
+                size: 20,
+                color: c.grey,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/models/json_fields.dart';
+import 'booking_models.dart';
 import 'student_models.dart';
 
 // Each is dropped when its screen is left, so every visit starts from the API.
@@ -82,6 +83,23 @@ final moveSheetProvider = FutureProvider.autoDispose
             .get(
               '$_lessons/${key.id}/move',
               query: {'scope': ?key.scope, 'until_on': ?key.untilOn},
+            ),
+      ),
+    );
+
+/// Where booking coach [slug] is asked.
+String bookingPath(String slug) => '/api/v1/student/coaches/$slug/booking';
+
+/// The booking screen of coach [slug] at [minutes] (null: the API's 1 h).
+final bookingScreenProvider = FutureProvider.autoDispose
+    .family<BookingScreen, ({String slug, int? minutes})>(
+      retry: (_, _) => null,
+      (ref, key) async => BookingScreen.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get(
+              bookingPath(key.slug),
+              query: {'length': ?key.minutes?.toString()},
             ),
       ),
     );
