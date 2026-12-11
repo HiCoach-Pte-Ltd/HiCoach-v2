@@ -182,6 +182,12 @@ p.web-label { margin: 0; }
 .web-popover .web-form { margin-top: var(--space-4); }
 .web-popover .web-popover-close { display: block; width: 100%; margin-top: var(--space-2); padding-left: var(--space-2); color: var(--emerald-700); text-align: center; }
 .web-button-danger:active { background: var(--paper-2); }
+/* Invite a friend on a class page: the card under the booked title, and its pop-up. */
+.web-invite .web-button { margin-top: var(--space-3); }
+.web-invite-class { margin: 0; font-weight: 600; }
+.web-invite-message { margin: var(--space-4) 0 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--paper-2); font-size: 14px; }
+.web-invite-link { margin: var(--space-3) 0 0; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.web-popover .web-button[hidden] { display: none; }
 .web-reply-time { margin-top: var(--space-2); }
 .web-message-coach { margin: var(--space-4) 0 0; }
 
@@ -216,6 +222,11 @@ p.web-label { margin: 0; }
 .web-item-when { font-size: 14px; color: var(--grey); }
 .web-item-title { font-weight: 600; }
 .web-item-detail { font-size: 14px; color: var(--grey); }
+.web-item-state { font-size: 14px; font-weight: 600; color: var(--ink); }
+/* Lesson history (web/home/history): a heading for each month, and the links to older and newer. */
+.web-history-month { margin-top: var(--space-5); }
+.web-history-pages { display: flex; justify-content: space-between; gap: var(--space-4); margin: var(--space-4) 0 0; }
+.web-history-older { margin-left: auto; }
 .web-coach-card { margin-top: var(--space-4); }
 .web-coach-card .web-coach { margin-bottom: var(--space-3); }
 .web-coach-actions { display: flex; gap: var(--space-3); }

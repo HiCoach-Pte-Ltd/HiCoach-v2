@@ -787,7 +787,7 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 - Distance surcharges (Decided): slice 6 saves the coach's tiers (up to 5, whole km, whole dollars), where their trips start (an address or postal code) and whether the surcharge is charged when no trip happens. Picking lesson places from Google Maps and adding the surcharge to prices come in their own piece, now that Joshua has made a Google Maps Platform key (8 Dec 2026; see "Lesson places from Google Maps, 8 Dec 2026").
 - Reschedule requests (Decided, with "no reschedules" added by Joshua): the coach's limit is on how many times one reschedule request for one lesson can offer. The choices are no reschedules, 1, 2, 3 or 5 times, or no limit (the default). Decided (confirmed by Joshua, 7 Dec 2026): with "no reschedules" a student can't ask to move that coach's lessons (they can still cancel, under the window), and the coach can still propose one new time.
 - Weather step (already Decided, 5 Dec 2026, rule 11 of the plan review): a lesson keeps the step it was booked with, like its rate and window. The choices are 15, 20, 30 or 60 minutes (see Weather). Joshua added on 7 Dec 2026 a fifth choice, "Whole lesson" (Decided): when weather stops a lesson, however early, even 1 minute in, the whole lesson counts as played and no credit comes back. A weather cancellation before the lesson starts is unchanged (the lesson's length comes back as credit), and the coach can still waive.
-- Becoming a coach (Decided: confirmed by Joshua, 7 Dec 2026): a new Google or Apple login that signs in to the coach app is made a coach with a coach profile at once; the set-up path's first step, "Account", is that sign-in. Coaches are not reviewed before they can be booked; the verified badge is separate.
+- Becoming a coach (Decided: confirmed by Joshua, 7 Dec 2026; changed by Joshua, 11 Dec 2026): a new Google or Apple login that signs in to the app is asked "I'm a coach" or "I'm a student or parent", and picking coach makes it a coach with a coach profile (see "Student screens in the phone app, 11 Dec 2026"). Until that is built, the app still makes every login a coach at once. The set-up path's first step, "Account", is that sign-in. Coaches are not reviewed before they can be booked; the verified badge is separate.
 
 ### Requests on Home, 8 Dec 2026
 
@@ -861,6 +861,7 @@ Built next (8 Dec 2026), the link page where students join (`hicoach.app/g/CODE`
 - The first student to join takes the coach's time. From then the class blocks that time as a confirmed lesson does: a lesson link, booking or reschedule there is refused, a recurring class skips that week, and requests waiting for the time are declined.
 - If someone books the time before anyone has joined, the class closes: its page says the time has been taken and shows the coach's booking page, and the coach is told.
 - Once a class is full its page says so. Once it has started nobody can join.
+- Invite a friend (Decided, Joshua, 11 Dec 2026: students can invite their friends to a group class; the details are Recommended, as built). A student with a place sees "Bring a friend" on the class page while there is space and the class hasn't started. "Invite a friend" opens a pop-up with the class, a ready-made message and "Send on WhatsApp", "Copy link" and, on a phone, "More ways to send" (the phone's share sheet). The message reads "I've booked a place in Daniel's tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis Centre. 2 places are left. See the details and join here: hicoach.app/g/K7QM4-XP2RD". The friend opens the class's own link, so joining, paying and a class hidden from them work as for anyone. Who invited whom isn't recorded and there is no reward for inviting; both wait for Joshua.
 - A student leaving a class, the coach cancelling one, a coach's holiday over a class and the checks for too few students are under "Leaving and cancelling a class" below.
 
 Leaving and cancelling a class (8 Dec 2026):
@@ -1598,6 +1599,36 @@ Details of weather reports, no-shows and contests (Recommended: Claude's choices
 - Can't be given back from the page: a payment the student has also disputed with their bank (it is settled on Disputes), and a lesson paid outside the app (staff give that money back themselves, and nothing comes off the wallet).
 - Not covered: if a student gets a refund and their bank then takes the payment back as well, both come off the coach's wallet until HiCoach wins the dispute with the refund as proof. Whether Airwallex keeps its own fee on a payment that is refunded isn't in its public documents, and needs asking.
 
+Lesson history (piece 6e; Joshua's answers of 11 Dec 2026):
+
+- Where (Decided): a page of its own, "Lesson history", at `hicoach.app/home/history`, linked from the student's home.
+- Which lessons (Decided): lessons and group classes that went ahead, and booked ones that were cancelled, marked "Cancelled". Requests that were never booked are left out.
+- Payment (Decided): each one says how it was paid, in the list and on the lesson's own page: "S$80 charged to your card", "1 h of credit used", "Nothing charged", "S$80 charged to your card, S$40 went back". If Tom paid, Lisa sees "S$80 charged to Tom's card".
+
+Details of the lesson history (Recommended: Claude's choices, for Joshua to change):
+
+- It covers what the home covers: everything the login pays for, and every lesson and class of a child it is a parent of. Newest first, under a heading for each month, 20 to a page, with no limit on how far back.
+- A lesson moves there as soon as it ends, so Lisa can open it and press Disagree within the 48 hours. A cancellation that is charged is listed at once, because she can disagree straight away. A free one is listed once the lesson's time has passed, so that ending a weekly lesson doesn't fill the top of the list with weeks to come.
+- The payment line says what really happened, never the price: "Not charged yet" until the charge goes through (normally within 5 minutes of the end, or once the coach has answered a report), "S$80 not paid yet" for an unpaid lesson, and "S$80 paid to Daniel" or "S$80 paid to HiCoach" when staff marked it paid outside the app. Credit given back for the lesson is added ("30 min of credit came back").
+- A lesson opens its own page, which leads back to the history. A group class doesn't open anything: its link is for joining, and a weekly class's link shows the next class.
+
+### Student screens in the phone app, 11 Dec 2026
+
+What each screen does follows "Student side, 8 Dec 2026": the app uses the same server rules and the same wording as hicoach.app. The plan is `docs/superpowers/plans/2026-12-11-student-app.md`. Joshua's answers of 11 Dec 2026:
+
+- Signing in (Decided): the app works out which side someone belongs on. Lisa, who has lessons as a parent, goes straight to her lessons; Daniel goes straight to his coach screens. Someone completely new is asked once: "I'm a coach" or "I'm a student or parent". Someone who is both changes over from their profile, and the app remembers the side they used last. This replaces "a new login that signs in to the coach app is made a coach at once" (7 Dec 2026).
+- The tabs (Decided): a student or parent sees Home, Lessons, Messages and Account along the bottom. Home: the next lesson, what is waiting, and each coach with Book and Message. Lessons: coming up and history. Messages: the chats with their coaches. Account: card, children, holidays, Google Calendar, and changing over to the coach side.
+- The card (Decided): adding a card and approving a payment with the bank happen on screens inside the app. The app doesn't open the website's page for them.
+- Drawings first (Decided): the main student screens are drawn, and agreed by Joshua, before any app code is written.
+
+Details (Recommended: Claude's choices, for Joshua to change):
+
+- A login is a coach when it has a coach profile. It is a student or parent when it has a lesson, a request, a link, a class place, credit, a child or a chat with a coach. Someone who is both and has no last side on this phone starts on the coach side.
+- Someone who picks "I'm a student or parent" and has no coach yet sees Home with "You have no lessons yet. Open the link your coach sent you, or ask them for their HiCoach booking page."
+- A student can become a coach later from Account, with "Start coaching on HiCoach", which opens the set-up path.
+- The card number is typed into Airwallex's own screen inside the app, so HiCoach never sees it. A trial on real phones comes first, because Airwallex's guide doesn't say how the bank's approval works in the app. If the trial fails, Joshua is asked again.
+- The browser version of the app shows the student side on the test site, for trying it out. At cutover a student or parent who signs in at coach.hicoach.app is sent to hicoach.app/home, which has every page, the card included.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
@@ -1717,3 +1748,4 @@ Updated 11 Dec 2026. Each item is Joshua's to decide; the slice that builds it c
 | 29 | Student side: the Recommended details of parents and children (the "Your children" page and its address, the list of birth years back 17 years, one name once for each parent, children added earlier keep working without a birth year, "A new child" on the booking page) stand until Joshua changes one | Student side, 8 Dec 2026 |
 | 30 | Answered 9 Dec 2026: the icon style is Material Symbols Rounded, not Lucide. Joshua compared five styles drawn on the coach Home and lesson screens and picked it: it has all 77 icons the app uses, tennis included, and its names match today's Material icons. The swap is built (9 Dec 2026), with the decorative icons Joshua picked removed and duplicate drawings merged (72 icons now, counting those added since); the line weight 360 stays Recommended until he has looked at the trial build | `docs/brand.md`, "Design rules" and "Shape, spacing, elevation, icons" |
 | 31 | Answered 11 Dec 2026: the fee is 3.6% + S$1 on a payment, and 3.6% + S$0.50 + S$0.50 for each hour on a package, so an hour paid by card leaves HiCoach the same whichever way the student pays. A package's price can't be under its own fee. The fee and what the coach receives show wherever a coach types a price, with a suggested price | Fees and payments |
+| 32 | Student screens in the phone app: the Recommended details (how the app tells a coach from a student, "Start coaching on HiCoach" in Account, Airwallex's own screen for the card number after a trial on real phones, and sending students who sign in at coach.hicoach.app to hicoach.app at cutover) stand until Joshua changes one | Student screens in the phone app, 11 Dec 2026 |

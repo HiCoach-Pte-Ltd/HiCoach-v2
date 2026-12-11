@@ -347,4 +347,51 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal Copy.refusal("account_stopped"), flash[:join_error]
     assert_empty @class.places.confirmed
   end
+
+  test "a student with a place can invite a friend by WhatsApp or the link, while there is space" do
+    at_sample_time do
+      get path
+      assert_not_includes response.body, "Invite a friend"
+
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { child_names: [ "Chloe" ] }
+      get path
+    end
+    shown = WebAddress.shown(@class.url)
+    message = "I've booked a place in Daniel's group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis " \
+              "Centre. 3 places are left. See the details and join here: #{shown}"
+    [ "Bring a friend", "3 places are left. Send your friends the link and they can join the class themselves.",
+      "Invite a friend", "Wed 16 Dec, 8:00 am · Kallang Tennis Centre", ERB::Util.html_escape(message),
+      "https://wa.me/?text=#{ERB::Util.url_encode(message)}", "Copy link", "More ways to send", ">#{shown}</a>" ]
+      .each { assert_includes response.body, _1 }
+  end
+
+  test "a weekly class's invite says when it runs each week" do
+    series = make_class(repeats: true, title: "").group_class_series
+    weekly_path = "/g/#{series.display_code}"
+    at_sample_time do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: weekly_path }
+      post "#{weekly_path}/join", params: { child_names: [ "Chloe" ] }
+      get weekly_path
+    end
+    assert_includes response.body, "I&#39;ve booked a place in Daniel&#39;s weekly tennis group class: every Wednesday, " \
+                                   "8:00 am at Kallang Tennis Centre. 3 places are left."
+    assert_includes response.body, "Every Wednesday, 8:00 am · Kallang Tennis Centre"
+  end
+
+  test "no invite once the class is full: a friend couldn't join" do
+    small = make_class(capacity: 2, min_students: 1, starts_at: "2026-12-17T08:00:00+08:00")
+    small_path = "/g/#{small.display_code}"
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{small_path}/join", params: { child_names: [ "Chloe" ] }
+      get small_path
+      assert_includes response.body, "1 place is left. Send your friends the link"
+
+      post "#{small_path}/join", params: { child_names: %w[Chloe Ethan], child_birth_years: [ "", "2019" ] }
+      get small_path
+    end
+    assert_includes response.body, "Your places are booked"
+    assert_not_includes response.body, "Invite a friend"
+  end
 end

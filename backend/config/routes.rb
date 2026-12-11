@@ -310,6 +310,7 @@ Rails.application.routes.draw do
     post "parent/:code/join", to: "parent_links#join"
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").
     get "home", to: "home#show", as: :student_home_page
+    get "home/history", to: "home#history", as: :student_history_page
     get "home/lessons/:id", to: "home#lesson", as: :student_lesson_page
     get "home/lessons/:id/cancel", to: "home#cancel", as: :student_cancel_page
     post "home/lessons/:id/cancel", to: "home#cancel_lesson"
