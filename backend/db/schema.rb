@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -542,10 +542,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
     t.integer "weather_step_minutes", default: 15, null: false
     t.boolean "listed", default: false, null: false
     t.integer "monthly_price_cents"
+    t.uuid "started_by_id"
+    t.integer "surcharge_cents", default: 0, null: false
+    t.integer "surcharge_km"
+    t.boolean "surcharge_when_no_trip", default: false, null: false
     t.index ["coach_profile_id"], name: "index_group_class_series_on_coach_profile_id"
     t.index ["code"], name: "index_group_class_series_on_code", unique: true
     t.index ["sport_id"], name: "index_group_class_series_on_sport_id"
     t.index ["place_id"], name: "index_group_class_series_on_place_id"
+    t.index ["started_by_id"], name: "index_group_class_series_on_started_by_id"
   end
 
   create_table "group_class_waits", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -597,12 +602,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
     t.datetime "weather_stopped_at"
     t.integer "weather_played_minutes"
     t.boolean "listed", default: false, null: false
+    t.uuid "started_by_id"
+    t.integer "surcharge_cents", default: 0, null: false
+    t.integer "surcharge_km"
+    t.boolean "surcharge_when_no_trip", default: false, null: false
     t.index ["coach_profile_id", "starts_at"], name: "index_group_classes_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_group_classes_on_coach_profile_id"
     t.index ["code"], name: "index_group_classes_on_code", unique: true
     t.index ["group_class_series_id"], name: "index_group_classes_on_group_class_series_id"
     t.index ["sport_id"], name: "index_group_classes_on_sport_id"
     t.index ["place_id"], name: "index_group_classes_on_place_id"
+    t.index ["started_by_id"], name: "index_group_classes_on_started_by_id"
   end
 
   create_table "guardian_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -727,6 +737,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
     t.boolean "surcharge_when_no_trip", default: false, null: false
     t.uuid "make_up_series_id"
     t.datetime "make_up_usual_starts_at"
+    t.jsonb "class_rates", default: {}, null: false
+    t.uuid "group_class_id"
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -737,6 +749,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
     t.index ["sport_id"], name: "index_lessons_on_sport_id"
     t.index ["status"], name: "index_lessons_on_status"
     t.index ["place_id"], name: "index_lessons_on_place_id"
+    t.index ["group_class_id"], name: "index_lessons_on_group_class_id"
   end
 
   create_table "lost_holds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1011,6 +1024,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
     t.integer "surcharge_km"
     t.jsonb "surcharge_tiers", default: [], null: false
     t.boolean "surcharge_when_no_trip", default: false, null: false
+    t.jsonb "class_rates", default: {}, null: false
+    t.uuid "group_class_series_id"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"
@@ -1018,6 +1033,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
     t.index ["sport_id"], name: "index_recurring_series_on_sport_id"
     t.index ["starts_on"], name: "index_recurring_series_waiting_on_starts_on", where: "((status)::text = 'waiting_for_coach'::text)"
     t.index ["place_id"], name: "index_recurring_series_on_place_id"
+    t.index ["group_class_series_id"], name: "index_recurring_series_on_group_class_series_id"
   end
 
   create_table "reschedule_request_times", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1346,6 +1362,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
   add_foreign_key "group_class_series", "coach_profiles"
   add_foreign_key "group_class_series", "places"
   add_foreign_key "group_class_series", "sports"
+  add_foreign_key "group_class_series", "learners", column: "started_by_id"
   add_foreign_key "group_class_waits", "group_class_series"
   add_foreign_key "group_class_waits", "group_classes"
   add_foreign_key "group_class_waits", "learners"
@@ -1354,6 +1371,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
   add_foreign_key "group_classes", "group_class_series"
   add_foreign_key "group_classes", "places"
   add_foreign_key "group_classes", "sports"
+  add_foreign_key "group_classes", "learners", column: "started_by_id"
   add_foreign_key "guardian_links", "learners"
   add_foreign_key "guardian_links", "users", column: "invited_by_id", on_delete: :nullify
   add_foreign_key "guardian_links", "users", column: "parent_id"
@@ -1375,6 +1393,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
   add_foreign_key "lessons", "recurring_series", column: "make_up_series_id"
   add_foreign_key "lessons", "sports"
   add_foreign_key "lessons", "users", column: "payer_id"
+  add_foreign_key "lessons", "group_classes"
   add_foreign_key "lost_holds", "card_payments"
   add_foreign_key "lost_holds", "lessons"
   add_foreign_key "lost_holds", "users", column: "answered_by_id"
@@ -1421,6 +1440,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
   add_foreign_key "recurring_series", "price_changes"
   add_foreign_key "recurring_series", "sports"
   add_foreign_key "recurring_series", "users", column: "payer_id"
+  add_foreign_key "recurring_series", "group_class_series"
   add_foreign_key "reschedule_request_times", "reschedule_requests"
   add_foreign_key "reschedule_request_weeks", "reschedule_requests"
   add_foreign_key "reschedule_requests", "lessons"

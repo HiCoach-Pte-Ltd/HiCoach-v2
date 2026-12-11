@@ -334,6 +334,19 @@ void main() {
       expect(app.requestsTo('GET', '$classesPath/defaults'), hasLength(1));
     });
 
+    testPhone("starts at the coach's next free time", (t) async {
+      await openClassForm(
+        t,
+        classApp(
+          reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+              ? jsonReply(200, {'starts_at': '2026-12-14T17:00:00+08:00'})
+              : null,
+        ),
+      );
+      expect(find.text('Mon 14 Dec'), findsOneWidget);
+      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+    });
+
     testPhone('starts from the last class, makes the class and shares it', (
       t,
     ) async {
@@ -1183,7 +1196,7 @@ void main() {
         ),
         Routes.groupClass(classId),
       );
-      await tapText(t, 'Report weather');
+      await tapText(t, 'Weather stop');
       expect(find.text('When did weather stop play?'), findsOneWidget);
       expect(
         find.text('Time played rounds up to the next 15 minutes.'),
@@ -1191,12 +1204,12 @@ void main() {
       );
       await tapText(t, '8:20 am');
       expect(find.text('No credit is given for the rest.'), findsOneWidget);
-      await tapText(t, 'Report weather at 8:20 am');
+      await tapText(t, 'Weather stop at 8:20 am');
       expect(sentBody(app, 'POST', '$classesPath/$classId/weather_report'), {
         'stopped_at': '2026-12-16T08:20:00+08:00',
       });
       expect(find.text(stoppedLine), findsOneWidget);
-      expect(find.text('Report weather'), findsNothing);
+      expect(find.text('Weather stop'), findsNothing);
     });
   });
 }

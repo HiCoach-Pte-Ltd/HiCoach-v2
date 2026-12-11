@@ -118,6 +118,7 @@ void main() {
     ]);
     expect(wallet.earnings[0].availableOn, DateTime.utc(2026, 12, 14));
     expect(wallet.earnings[1].availableOn, isNull);
+    expect(wallet.earnings[1].datedOn, DateTime.utc(2026, 12, 6));
 
     final after = Wallet.fromJson(_withdrawn());
     expect(after.canWithdraw, isFalse);
@@ -242,6 +243,20 @@ void main() {
     expect(find.text('Withdrawal made.'), findsNothing);
     expect(app.requestsTo('GET', _wallet), hasLength(2));
     expect(find.text(r'S$1,399.56'), findsOneWidget);
+  });
+
+  testPhone('a lesson charged after midnight shows its own day', (t) async {
+    final json = _example('coach_wallet');
+    // Wed 9 Dec's late lesson, charged at 12:15 am on Thu 10 Dec.
+    (json['earnings'] as List).last
+      ..['earned_at'] = '2026-12-10T00:15:00+08:00'
+      ..['dated_on'] = '2026-12-09';
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
+    );
+    expect(find.text('Wed 9 Dec'), findsOneWidget);
+    expect(find.text('Thu 10 Dec'), findsNothing);
   });
 
   testPhone('with nothing pending and nothing on the way it says when money '

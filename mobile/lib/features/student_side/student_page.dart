@@ -1,0 +1,168 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/tab_bar.dart';
+
+// Where to do what the app can't do yet. Pieces A4, A5 and A7 of the student
+// app plan take these lines away.
+const answerOnTheWebsite = 'Answer on hicoach.app for now.';
+const changeOnTheWebsite = 'To move or cancel, use hicoach.app for now.';
+const fixOnTheWebsite = 'Do this on hicoach.app for now.';
+
+/// A student screen that scrolls: the dark [band] at its top, then [children].
+/// The strip behind the phone's clock stays dark as the band scrolls away.
+class StudentBandPage extends StatelessWidget {
+  const StudentBandPage({
+    super.key,
+    required this.band,
+    required this.children,
+    required this.onRefresh,
+    this.tab,
+  });
+
+  final Widget band;
+  final List<Widget> children;
+  final Future<void> Function() onRefresh;
+
+  /// The tab to light; null on a page opened from one.
+  final int? tab;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.colors.paper2,
+    body: Column(
+      children: [
+        AnnotatedRegion<SystemUiOverlayStyle>(
+          value: lightStatusBar,
+          child: Container(
+            height: MediaQuery.paddingOf(context).top,
+            color: context.colors.ink,
+          ),
+        ),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: StudentList(
+              onRefresh: onRefresh,
+              padding: EdgeInsets.zero,
+              children: [
+                band,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    HiCoachShape.space20,
+                    HiCoachShape.space16,
+                    HiCoachShape.space20,
+                    HiCoachShape.space32,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: HiCoachShape.space16,
+                    children: children,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+    bottomNavigationBar: switch (tab) {
+      final index? => HcStudentTabBar(
+        currentIndex: index,
+        onSelected: (i) => context.go(Routes.forStudentTab(i)),
+      ),
+      null => null,
+    },
+  );
+}
+
+/// A list that is read again when it is pulled down.
+class StudentList extends StatelessWidget {
+  const StudentList({
+    super.key,
+    required this.onRefresh,
+    required this.padding,
+    required this.children,
+  });
+
+  final Future<void> Function() onRefresh;
+  final EdgeInsets padding;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    color: context.colors.emerald700,
+    backgroundColor: context.colors.paper,
+    onRefresh: () async {
+      try {
+        await onRefresh();
+      } on Object {
+        // The screen shows the failure, or keeps what it had.
+      }
+    },
+    child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: padding,
+      children: children,
+    ),
+  );
+}
+
+/// What stands in for a screen's content until there is some: the wait, or
+/// what went wrong with a way to try again.
+class StudentNotLoaded extends StatelessWidget {
+  const StudentNotLoaded({
+    super.key,
+    required this.state,
+    required this.failed,
+    required this.onRetry,
+  });
+
+  final AsyncValue<Object?> state;
+
+  /// "Couldn't load your lessons."
+  final String failed;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final error = state.error;
+    // A 401 is a sign-out the session is already acting on.
+    final waiting =
+        state.isLoading || (error is ApiError && error.status == 401);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space40),
+      child: Column(
+        children: waiting
+            ? [
+                CircularProgressIndicator(
+                  color: c.emerald700,
+                  semanticsLabel: 'Loading',
+                ),
+              ]
+            : [
+                Text(
+                  failed,
+                  textAlign: TextAlign.center,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+                const SizedBox(height: HiCoachShape.space16),
+                OutlinedButton(
+                  onPressed: onRetry,
+                  child: const Text('Try again'),
+                ),
+              ],
+      ),
+    );
+  }
+}

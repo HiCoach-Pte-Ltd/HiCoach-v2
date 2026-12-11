@@ -9,6 +9,8 @@ module Student
     def items(user = sarah, **options) = History.new(user, now: Time.current, **options).months.flat_map(&:items)
     def item(record, user = sarah) = items(user).find { _1.path == "/home/lessons/#{record.id}" }
     def payment(user = sarah) = item(lesson, user).payment
+    # What the app's History says at the right.
+    def cost(record = lesson.reload, user = sarah) = PaymentLine.new(record, user).short
 
     attr_reader :lesson
 
@@ -41,7 +43,9 @@ module Student
 
         travel_to t("2026-12-15 11:00")
         assert_equal "Not charged yet", payment
+        assert_equal "Not charged yet", cost
         CardChargesJob.perform_now
+        assert_equal "S$80", cost
         shown = item(lesson)
         assert_equal [ "Tue 15 Dec, 10:00 am", "Tennis lesson with Daniel", "Kallang Tennis Centre", nil, "S$80 charged to your card" ],
                      [ shown.when_line, shown.title, shown.place, shown.state, shown.payment ]
@@ -90,8 +94,10 @@ module Student
       with_payments do
         teach(credit: 30)
         assert_equal "30 min of credit used, S$40 charged to your card", payment
+        assert_equal "30 min of credit, S$40", cost
         Waivers::Set.new(daniel, lesson, minutes: 30, now: Time.current).call
         assert_equal "30 min of credit used, S$40 charged to your card, 30 min of credit came back", payment
+        assert_equal "30 min of credit, S$40, 30 min of credit back", cost
       end
     end
 
@@ -102,6 +108,7 @@ module Student
         assert_equal "S$80 charged to your card, S$40 is going back", payment
         refund.update!(status: "done")
         assert_equal "S$80 charged to your card, S$40 went back", payment
+        assert_equal "S$80, S$40 back", cost
       end
     end
 
@@ -113,10 +120,12 @@ module Student
         travel_to t("2026-12-15 11:01")
         CardChargesJob.perform_now
         assert_equal "S$80 not paid yet", payment
+        assert_equal "S$80 to pay", cost
         { "hicoach" => "S$80 paid to HiCoach", "coach" => "S$80 paid to Daniel", "nobody" => "Nothing to pay" }.each do |to, line|
           lesson.reload.unpaid_charge.update!(paid_at: Time.current, paid_to: to)
           assert_equal line, payment
         end
+        assert_equal "Nothing to pay", cost
       end
     end
 
@@ -130,9 +139,11 @@ module Student
         [ lesson, free ].each { Lessons::CancelByStudent.new(sarah, _1, scope: "this_lesson", note: nil, now: Time.current).call }
         CardChargesJob.perform_now
         assert_equal [ "Cancelled", "S$80 charged to your card" ], item(lesson).then { [ _1.state, _1.payment ] }
+        assert_equal "Cancelled, S$80", cost
         assert_nil item(free)
         travel_to t("2026-12-17 11:00")
         assert_equal [ "Cancelled", "Nothing charged" ], item(free).then { [ _1.state, _1.payment ] }
+        assert_equal "Cancelled", cost(free.reload)
       end
     end
 
@@ -157,6 +168,7 @@ module Student
       book
       travel_to t("2026-12-15 11:01")
       assert_nil payment
+      assert_nil cost
       lesson.update!(status: "completed", reserved_credit_minutes: 60)
       assert_equal "1 h of credit used", payment
     end
@@ -166,6 +178,7 @@ module Student
       lesson.update!(status: "completed")
       travel_to t("2026-12-15 11:01")
       assert_equal "Free", payment
+      assert_equal "Free", cost
     end
 
     def make_class

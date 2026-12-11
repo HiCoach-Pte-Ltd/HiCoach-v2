@@ -35,6 +35,36 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_includes body["earnings"].pluck("title"), "Package paid upfront"
   end
 
+  test "a row is dated by its lesson's day, not by a charge that came after midnight" do
+    lesson = lessons(:priya_done)
+    lesson.update_columns(starts_at: t("2026-12-09 22:30"), ends_at: t("2026-12-09 23:30"))
+    earning = CoachEarning.create!(coach_profile: daniel, lesson: lesson, amount_cents: 5_000, source: "lesson_charge",
+                                   earned_at: t("2026-12-10 00:15"))
+    row = wallet_at("2026-12-12 08:45")["earnings"].find { _1["id"] == earning.id }
+    assert_equal [ "2026-12-10T00:15:00+08:00", "2026-12-09" ], row.values_at("earned_at", "dated_on")
+  end
+
+  test "a refund or chargeback for an older lesson is dated the day it happened, as the list is ordered" do
+    lesson = lessons(:priya_done)
+    refund = CoachEarning.create!(coach_profile: daniel, lesson: lesson, amount_cents: -2_000, source: "refund",
+                                  earned_at: t("2026-12-12 08:40"))
+    body = wallet_at("2026-12-12 08:45")
+    row = body["earnings"].find { _1["id"] == refund.id }
+    assert_equal "2026-12-12", row["dated_on"]
+    assert_operator lesson.starts_at.in_time_zone.to_date, :<, Date.new(2026, 12, 12)
+  end
+
+  test "a cancellation charge is dated the day the lesson was called off" do
+    first = wallet_at("2026-12-12 08:45")["earnings"].first
+    assert_equal [ "Cancelled lesson, James Wong", "2026-12-12" ], first.values_at("title", "dated_on")
+  end
+
+  test "package money has no lesson, so its row is dated the day it was earned" do
+    earning = CoachEarning.create!(coach_profile: daniel, amount_cents: 96_500, source: "package_upfront", earned_at: t("2026-12-12 08:40"))
+    row = wallet_at("2026-12-12 08:45")["earnings"].find { _1["id"] == earning.id }
+    assert_equal "2026-12-12", row["dated_on"]
+  end
+
   test "money is pending until 48 hours after its lesson's end, then available" do
     before = wallet_at("2026-12-14 16:59")
     assert_equal [ 139_956, 7612 ], [ before["available_cents"], before["pending_cents"] ]
@@ -83,8 +113,10 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
       assert_equal "nothing_to_withdraw", response.parsed_body.dig("error", "code")
       assert_equal 1, daniel.withdrawals.where(status: "requested").count
 
+      # Home's wallet is what can be withdrawn now, as the Wallet tab (issue #248): nothing, with
+      # James Wong's cancellation still pending.
       get "/api/v1/coach/home", headers: headers
-      assert_equal 7612, response.parsed_body.dig("money", "wallet_cents")
+      assert_equal [ 0, 7612, false ], response.parsed_body["money"].values_at("wallet_cents", "pending_cents", "can_withdraw")
     end
   end
 

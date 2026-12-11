@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../core/auth/session_controller.dart';
 import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
+import '../features/student_side/student_home_screen.dart';
+import '../features/student_side/student_lesson_screen.dart';
+import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/google_password_screen.dart';
@@ -71,6 +74,10 @@ abstract final class Routes {
   static const studentSide = '/my/';
   static const studentHome = '/my/home';
   static const studentLessons = '/my/lessons';
+
+  /// One lesson's page. Open it with `push`, so Back returns to Home or
+  /// Lessons.
+  static String studentLesson(String id) => '/my/lessons/$id';
   static const studentMessages = '/my/messages';
   static const studentAccount = '/my/account';
 
@@ -90,7 +97,7 @@ abstract final class Routes {
   /// "Your profile and settings". Open it with `push` from Home's photo.
   static const settings = '/settings';
 
-  /// Settings' Rates, and the price sheet for one of the coach's sports.
+  /// Settings' Sports and rates, and the price sheet for one of the sports.
   /// Open them with `push`; the price sheet pops with what changed.
   static const settingsRates = '/settings/rates';
 
@@ -347,6 +354,11 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.studentLessons,
         builder: (_, _) => const StudentLessonsScreen(),
+      ),
+      GoRoute(
+        path: '/my/lessons/:id',
+        builder: (_, state) =>
+            StudentLessonScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: Routes.studentMessages,

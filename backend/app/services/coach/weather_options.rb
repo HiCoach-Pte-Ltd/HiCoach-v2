@@ -43,8 +43,8 @@ module Coach
       label = Copy.time(stop[:stopped_at])
       { stopped_at: LessonCard.iso(stop[:stopped_at]), label: label,
         played_minutes: stop[:played_minutes], unplayed_minutes: stop[:unplayed_minutes],
-        button: "Report weather at #{label}",
-        lines: [ credit_line(stop), payment_line, LessonDetailLines::EARNINGS_UNCHANGED ] }
+        button: "Weather stop at #{label}",
+        lines: [ credit_line(stop), payment_line, LessonDetailLines::EARNINGS_UNCHANGED ].map { Copy.sentences(_1) } }
     end
 
     # "30 min played. Marcus gets 30 min of credit to book with you again." A free lesson gives no

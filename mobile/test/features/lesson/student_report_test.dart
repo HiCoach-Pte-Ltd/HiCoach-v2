@@ -347,7 +347,7 @@ void main() {
     await app.pump(t);
     app.container.read(routerProvider).go(Routes.lesson(lessonId));
     await t.pumpAndSettle();
-    expect(find.text('Report weather'), findsOneWidget);
+    expect(find.text('Weather stop'), findsOneWidget);
     expect(section, findsNothing);
   });
 

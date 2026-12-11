@@ -429,6 +429,28 @@ void main() {
     });
   });
 
+  testPhone('a booking for a group class says its size and the prices', (
+    t,
+  ) async {
+    const lines = [
+      'Group class of up to 4 students. Once you accept, James shares its '
+          'link, and whoever opens it can join without asking you.',
+      'Each student pays S\$80 with 1 in the class, S\$60 with 2, S\$50 with 3 '
+          'or S\$55 with 4.',
+      'You earn S\$76.12 with 1 student, and S\$208.08 with 4.',
+    ];
+    final body = example('coach_requests');
+    final asked = (body['requests'] as List).cast<Map>().singleWhere(
+      (r) => r['id'] == james,
+    );
+    asked['class_lines'] = lines;
+    (asked['lesson'] as Map)['money'] = null;
+    await openRequests(t, scheduleApp(requests: body));
+    for (final line in lines) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
+  });
+
   testPhone('a held-time refusal shows the API message, then reloads', (
     t,
   ) async {

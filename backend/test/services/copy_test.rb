@@ -32,6 +32,18 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal [ "Priya", "Chloe" ], [ Copy.first_name("Priya Lim"), Copy.first_name("Chloe") ]
   end
 
+  test "a lesson link's \"New student\" is the student, not someone called New" do
+    assert_equal "the student", Copy.first_name("New student")
+  end
+
+  test "sentences start with a capital, and nothing else changes" do
+    assert_equal "The student isn't charged. Nothing is taken from the card.",
+                 Copy.sentences("the student isn't charged. Nothing is taken from the card.")
+    assert_equal "Lisa is charged S$12.50. The student gets 1 h back.", Copy.sentences("Lisa is charged S$12.50. the student gets 1 h back.")
+    assert_equal "If you call it off, the student isn't charged.", Copy.sentences("If you call it off, the student isn't charged.")
+    assert_nil Copy.sentences(nil)
+  end
+
   test "the calendar line for one lesson" do
     assert_equal "The lesson leaves your Google Calendar and Priya's.", Copy.calendar_line(coach_connected: true, students: [ "Priya" ])
     assert_equal "The lesson leaves your Google Calendar.", Copy.calendar_line(coach_connected: true, students: [])

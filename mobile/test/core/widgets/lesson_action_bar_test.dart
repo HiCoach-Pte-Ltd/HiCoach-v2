@@ -8,7 +8,7 @@ import '../../support/pump.dart';
 const labels = [
   'Reschedule',
   'Message',
-  'Report weather',
+  'Weather stop',
   'Skip a week',
   'Cancel',
 ];
@@ -42,7 +42,7 @@ double top(WidgetTester t, String label) => t.getCenter(find.text(label)).dy;
 void main() {
   testWidgets('five actions on a phone sit three and two', (t) async {
     await pumpBar(t, 327, 5);
-    expect(top(t, 'Reschedule'), top(t, 'Report weather'));
+    expect(top(t, 'Reschedule'), top(t, 'Weather stop'));
     expect(top(t, 'Skip a week'), greaterThan(top(t, 'Reschedule')));
     expect(top(t, 'Skip a week'), top(t, 'Cancel'));
     // The second row keeps the first row's column widths.

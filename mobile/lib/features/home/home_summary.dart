@@ -15,6 +15,8 @@ class HomeSummary {
     required this.nextLesson,
     this.nextClass,
     required this.walletCents,
+    this.pendingCents = 0,
+    this.canWithdraw = false,
     required this.withdrawBy,
     required this.paidOn,
     required this.monthName,
@@ -51,7 +53,14 @@ class HomeSummary {
   /// [nextLesson]; the screen then shows it as what is next.
   final ClassCard? nextClass;
 
+  /// What can be withdrawn now: the Wallet tab's available amount.
   final int walletCents;
+
+  /// Money still in its 48-hour wait, shown beside the wallet.
+  final int pendingCents;
+
+  /// False when there is nothing to withdraw, so Home drops its prompt.
+  final bool canWithdraw;
   final DateTime withdrawBy;
 
   /// The Sunday pay day, as midnight UTC of that date.
@@ -108,6 +117,8 @@ class HomeSummary {
       groupClasses: ClassCard.listFromJson(today, 'group_classes'),
       nextClass: ClassCard.optFromJson(today, 'next_class'),
       walletCents: _cents(money, 'wallet_cents'),
+      pendingCents: _cents(money, 'pending_cents'),
+      canWithdraw: _bool(money, 'can_withdraw'),
       withdrawBy: _instant(money, 'withdraw_by'),
       paidOn: _date(money, 'paid_on'),
       monthName: _string(month, 'name'),

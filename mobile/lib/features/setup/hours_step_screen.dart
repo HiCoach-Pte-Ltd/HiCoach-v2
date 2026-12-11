@@ -91,7 +91,6 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
     final days = _days ?? week?.days;
     final anyHours = days?.any((d) => d.blocks.isNotEmpty) ?? false;
     return SetupStepScaffold(
-      stepNumber: 5,
       title: 'Weekly hours',
       line: week?.line,
       action: week == null || days == null

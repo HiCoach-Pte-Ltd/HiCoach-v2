@@ -58,7 +58,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, %(value="2026-12-25)
     assert_not_includes response.body, %(value="2026-12-12T07:00:00+08:00")
     assert_not_includes response.body, %(value="2027-01-10)
-    assert_includes response.body, "Repeat every week"
+    assert_includes response.body, "<span>Just once</span>"
+    assert_includes response.body, "<span>Every week</span>"
+    assert_not_includes response.body, "How many students?", "Daniel has no rates for classes"
     assert_includes response.body, "Who is it for?"
     assert_includes response.body, %(name="learner_id" value="#{learners(:chloe).id}")
     assert_includes response.body, %(name="learner_id" value="new" > <span>A new child</span>)
@@ -72,6 +74,61 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Your lesson is booked once Daniel accepts."
     assert_not_includes response.body, "Sign in to book"
     assert_not_includes response.body, "Sport</legend>"
+  end
+
+  # Joshua, 8 and 11 Dec 2026: "A student can book a class of 4 and a friend can join it".
+  test "a student books a class of up to 4, and once Daniel accepts a friend joins from its link" do
+    users(:priya).update!(password: "correct-horse")
+    coach.coach_sports.sole.update!(class_rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      [ "How many students?", "Just one student", "A group class of up to 4", "An hour of Tennis: S$80 alone, S$60 each with 2, S$50 each with 3, S$55 each with 4.",
+        "Once Daniel accepts, you get a link to send your friends" ].each { assert_includes response.body, _1 }
+
+      wanted = { times: [ "2026-12-16T07:00:00+08:00" ], learner_id: learners(:chloe).id, class_size: "4", court_booker: "" }
+      post "#{PAGE}/book", params: wanted
+      follow_redirect!
+      assert_includes response.body, "Pick the place for a group class, so your friends know where to go."
+
+      post "#{PAGE}/book", params: wanted.merge(location_name: "Kallang Tennis Centre")
+      lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach", starts_at: t("2026-12-16 07:00"))
+      get "/home/lessons/#{lesson.id}"
+      [ "Tennis group class with Daniel", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
+        "Each student pays S$80 with 1 in the class, S$60 with 2, S$50 with 3 or S$55 with 4." ].each { assert_includes response.body, _1 }
+
+      post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: auth(:daniel)
+      assert_response :ok
+      get "/api/v1/coach/lessons/#{lesson.id}", headers: auth(:daniel)
+      assert_response :not_found
+
+      class_path = "/g/#{lesson.reload.group_class.display_code}"
+      get "/home/lessons/#{lesson.id}"
+      assert_redirected_to class_path
+      follow_redirect!
+      [ "You started this class.", "Invite a friend", "1 of 4 taken", "1 student: S$80 each (S$80 an hour)", "Cancel this class?",
+        "You started it, so it&#39;s cancelled for everyone.", "Keep the class" ].each { assert_includes response.body, _1 }
+
+      reset!
+      post "/auth/password", params: { email: users(:priya).email, password: "correct-horse", return_to: class_path }
+      post "#{class_path}/join", params: { myself: "1" }
+      get class_path
+      assert_includes response.body, "Your place is booked"
+      assert_equal 2, lesson.group_class.joined
+
+      reset!
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: class_path }
+      post "#{class_path}/leave", params: { learner_id: learners(:chloe).id, scope: "this_class" }
+      follow_redirect!
+      assert_includes response.body, "The class on Wed 16 Dec is cancelled for everyone."
+      assert_includes response.body, "This class is cancelled"
+      assert_includes response.body, "You cancelled this class on Sat 12 Dec. Nobody is charged."
+
+      reset!
+      post "/auth/password", params: { email: users(:priya).email, password: "correct-horse", return_to: class_path }
+      get class_path
+      assert_includes response.body, "Chloe, who started the class, cancelled it. You pay nothing."
+    end
   end
 
   test "the coach's own cancellation rule and minimum notice show" do

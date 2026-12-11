@@ -26,6 +26,13 @@ module Cancellations
                      "The lesson leaves your Google Calendar and Priya's." ], outcome_lines(:priya_next_sunday, "coach_other")
     end
 
+    test "a lesson link nobody has claimed names the student, starting the sentence with a capital" do
+      lesson = lessons(:priya_next_sunday)
+      lesson.update_columns(payer_id: nil)
+      lesson.learner.update_columns(name: "New student")
+      assert_equal "The student isn't charged. The S$80 hold on the card is released.", outcome_lines(:priya_next_sunday, "coach_other").first
+    end
+
     test "no calendar line when neither has connected one" do
       CalendarConnection.delete_all
       assert_equal 2, outcome_lines(:priya_next_sunday, "coach_other").size

@@ -32,8 +32,8 @@ class RecurringSeriesTest < ActiveSupport::TestCase
     assert_equal "waiting_for_coach", RecurringSeries.new.status
   end
 
-  test "status is waiting_for_coach, waiting_for_student, active, declined, cancelled or ended" do
-    assert_equal %w[waiting_for_coach waiting_for_student active declined cancelled ended], RecurringSeries::STATUSES
+  test "status is waiting_for_coach, waiting_for_student, active, declined, cancelled, ended or class_made" do
+    assert_equal %w[waiting_for_coach waiting_for_student active declined cancelled ended class_made], RecurringSeries::STATUSES
     RecurringSeries::STATUSES.each { |s| assert build(status: s).valid?, s }
     assert_not build(status: "paused").valid?
   end

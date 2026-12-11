@@ -146,7 +146,7 @@ addresses changed between versions.
 
 1. Answered 9 Dec 2026: reported chats get "Mark as dealt with".
 2. Answered 9 Dec 2026: no set time; a staff sign-in lasts as long as the browser keeps its cookie.
-3. Whether staff may remove themselves. Built: nobody can remove themselves, so the list can't end up
+3. Answered 11 Dec 2026 (yes to the built rule): whether staff may remove themselves. Built: nobody can remove themselves, so the list can't end up
    empty.
 4. Answered 9 Dec 2026: only named people approve and send the Sunday payouts; someone who already
    does names the others on the Staff page; other staff see the page and can hold back or release.

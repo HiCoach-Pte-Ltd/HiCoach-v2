@@ -47,7 +47,7 @@ module Coach
 
     def lessons
       Lesson.where(coach_profile: @coach, status: LESSON_STATUSES).between(range_start, range_end)
-            .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
+            .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests)
             .order(:starts_at, :id)
     end
 

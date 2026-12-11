@@ -23,6 +23,15 @@ module Requests
       assert_equal 2, Coach::Requests.waiting_count(coach)
     end
 
+    test "accepting James Wu makes him one of Daniel's students, from the day he is accepted" do
+      lesson = lessons(:james_wu_request)
+      assert_not CoachStudent.exists?(coach_profile: coach, learner: lesson.learner)
+      accept_booking(lesson)
+      pair = CoachStudent.find_by!(coach_profile: coach, payer: lesson.payer, learner: lesson.learner)
+      assert_equal Date.new(2026, 12, 12), pair.joined_on
+      assert_includes Coach::StudentSearch.new(coach, query: "James", now: now).call[:students].map { _1[:name] }, "James Wu"
+    end
+
     test "James Wu is told the lesson is confirmed" do
       accept_booking(lessons(:james_wu_request))
       assert Notification.exists?(user: users(:james_wu), kind: "booking_accepted", lesson: lessons(:james_wu_request))

@@ -28,6 +28,12 @@ enum StatusChipKind {
   cancelledLate('Cancelled late', Symbols.schedule_rounded),
   completed('Completed', Symbols.done_all_rounded),
 
+  /// Weather stopped play: shown from the stop on, also once the lesson is
+  /// charged and completed, so its history says what happened. Looks like
+  /// Completed, because play is over; the cloud matches the "Weather stop"
+  /// button.
+  stoppedByWeather('Stopped by weather', Symbols.cloud_rounded),
+
   /// Not in the design system yet; looks like Cancelled.
   declined('Declined', Symbols.block_rounded);
 
@@ -47,9 +53,9 @@ enum StatusChipKind {
       case LessonStatus.waitingForStudent:
         return waitingForConfirmation;
       case LessonStatus.confirmed:
-        return confirmed;
+        return lesson.weatherStopped ? stoppedByWeather : confirmed;
       case LessonStatus.completed:
-        return completed;
+        return lesson.weatherStopped ? stoppedByWeather : completed;
       case LessonStatus.cancelled:
         return lesson.lateCancellation ? cancelledLate : cancelled;
       case LessonStatus.declined:
@@ -60,12 +66,15 @@ enum StatusChipKind {
 
 /// A word plus an icon, never colour alone. Wraps rather than cutting its word.
 class HcStatusChip extends StatelessWidget {
-  const HcStatusChip({super.key, required this.kind});
+  const HcStatusChip({super.key, required this.kind, this.label});
 
   factory HcStatusChip.forLesson(LessonCard lesson, {Key? key}) =>
       HcStatusChip(key: key, kind: StatusChipKind.forLesson(lesson));
 
   final StatusChipKind kind;
+
+  /// The student side's own words ("Waiting for Daniel"); null is the kind's.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +113,13 @@ class HcStatusChip extends StatelessWidget {
       StatusChipKind.cancelled ||
       StatusChipKind.cancelledLate ||
       StatusChipKind.declined => (c.paper, c.danger, c.danger, false, c.danger),
-      StatusChipKind.completed => (c.paper2, c.grey, c.line, false, c.grey),
+      StatusChipKind.completed || StatusChipKind.stoppedByWeather => (
+        c.paper2,
+        c.grey,
+        c.line,
+        false,
+        c.grey,
+      ),
     };
     final radius = BorderRadius.circular(HiCoachShape.radiusSm);
 
@@ -122,7 +137,7 @@ class HcStatusChip extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              kind.label,
+              label ?? kind.label,
               style: HiCoachText.caption.copyWith(
                 color: textColor,
                 fontWeight: FontWeight.w600,

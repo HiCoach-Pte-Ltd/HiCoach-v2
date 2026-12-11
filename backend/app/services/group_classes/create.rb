@@ -4,14 +4,10 @@ module GroupClasses
   # (LessonLinks::Check). A one-off class doesn't hold its time: other students can still book it
   # until the first student joins the class.
   #
-  # A weekly class (repeats; spec, "Weekly classes") holds its time every week from now on: its
-  # first 4 weeks are made (ExtendWeekly; the first must be free, a later one that is taken is
-  # skipped), and every request waiting for one of those times is declined and a lesson link there
-  # closes (Requests::DeclineCompeting), as when a lesson is confirmed. When another of the coach's
+  # A weekly class (repeats; spec, "Weekly classes") holds its time every week from now on
+  # (HoldWeeks: the first week must be free, a later one that is taken is skipped). When another of the coach's
   # weekly classes starts later at its time, it ends the week before that class's first one, or on
-  # its own end date if that is sooner (LessonLinks::Check#ends_on). A weekly lesson request still
-  # waiting that has room before this class isn't declined: it stops the week before the class when
-  # the coach accepts it (Series::Clash.stop_for_class).
+  # its own end date if that is sooner (LessonLinks::Check#ends_on).
   class Create
     def initialize(coach_profile, params, now:)
       @coach = coach_profile
@@ -46,18 +42,7 @@ module GroupClasses
                                         start_minute: first.hour * 60 + first.min, duration_minutes: form.duration_minutes,
                                         starts_on: first.to_date, ends_on: ends_on, monthly_price_cents: form.monthly_price_cents,
                                         **shared(form))
-      weeks = ExtendWeekly.new(series, now: @now).call
-      keep = requests_with_room
-      weeks.each { Requests::DeclineCompeting.call(@coach, starts_at: _1.starts_at, ends_at: _1.ends_at, except: keep, now: @now) }
-      weeks.first
-    end
-
-    # The weekly lesson requests waiting for the coach that can run in the weeks before a weekly
-    # class (this one included) and stop there.
-    def requests_with_room
-      Coach::Requests.waiting_series(@coach).includes(:series_periods, :series_weeks).select do |series|
-        Series::Clash.stop_for_class(@coach, Series::Occurrences.new(series), from: @now)&.ends_on
-      end
+      HoldWeeks.call(series, now: @now).first.first
     end
   end
 end

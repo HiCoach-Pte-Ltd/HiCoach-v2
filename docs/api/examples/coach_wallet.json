@@ -31,6 +31,7 @@
       "amount_cents": 7612,
       "title": "Cancelled lesson, James Wong",
       "earned_at": "2026-12-12T08:30:00+08:00",
+      "dated_on": "2026-12-12",
       "available_on": "2026-12-14",
       "waiting_line": null
     },
@@ -39,6 +40,7 @@
       "amount_cents": 7612,
       "title": "Lesson with Alex Tan",
       "earned_at": "2026-12-06T09:00:00+08:00",
+      "dated_on": "2026-12-06",
       "available_on": null,
       "waiting_line": null
     }

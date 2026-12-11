@@ -1,7 +1,11 @@
 <%# Sign in on a student page: Google, Apple, or an existing email and password (spec, "Sign-in"). %>
 <div class="web-sign-in">
   <h2 class="web-subtitle"><%= heading %></h2>
-  <p class="web-hint">New to HiCoach? Continue with Google or Apple to make your account.</p>
+  <%# Names only the buttons this site shows; none while neither id is set (issue #262). %>
+  <% providers = [ ("Google" if google_client_id), ("Apple" if apple_client_id) ].compact %>
+  <% if providers.any? %>
+    <p class="web-hint">New to HiCoach? Continue with <%= providers.join(" or ") %> to make your account.</p>
+  <% end %>
   <p class="web-error" role="alert" id="sign-in-error" <%= "hidden" unless flash[:sign_in_error] %>><%= flash[:sign_in_error] %></p>
 
   <% if google_client_id %>

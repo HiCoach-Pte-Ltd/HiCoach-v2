@@ -42,6 +42,13 @@ module Credits
     "#{owner ? "#{owner} has #{amount} left" : amount}, #{part}expires #{expiry_day(balance.expires_on, now)}"
   end
 
+  # The same in the phone app's fewer words: "3 h of credit until 1 Oct 2027", or "3 h of credit, 1 h until
+  # 1 Oct" when only part of it expires first. sport_name: said when the student has credit in several.
+  def self.short_line(balance, now:, sport_name: nil)
+    part = ", #{Copy.duration(balance.expiring_minutes)}" if balance.expiring_minutes < balance.minutes
+    "#{Copy.duration(balance.minutes)} of #{"#{sport_name.downcase} " if sport_name}credit#{part} until #{expiry_day(balance.expires_on, now)}"
+  end
+
   # "1 Oct", or "8 Dec 2027" in another year than today's.
   def self.expiry_day(date, now)
     date.strftime(date.year == today(now).year ? "%-d %b" : "%-d %b %Y")

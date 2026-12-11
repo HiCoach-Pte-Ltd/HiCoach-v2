@@ -15,6 +15,7 @@
         "private_note_from": null,
         "status": "waiting_for_coach",
         "late_cancellation": false,
+        "weather_stopped": false,
         "rain": null,
         "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
         "credit": null,
@@ -27,6 +28,7 @@
       "change": null,
       "times": null,
       "make_up_line": null,
+      "class_lines": [],
       "also_requested_by": [
         "Priya Lim"
       ]
@@ -46,6 +48,7 @@
         "private_note_from": null,
         "status": "waiting_for_coach",
         "late_cancellation": false,
+        "weather_stopped": false,
         "rain": null,
         "money": null,
         "credit": null,
@@ -64,6 +67,7 @@
       "change": null,
       "times": null,
       "make_up_line": null,
+      "class_lines": [],
       "also_requested_by": []
     },
     {
@@ -81,6 +85,7 @@
         "private_note_from": null,
         "status": "waiting_for_coach",
         "late_cancellation": false,
+        "weather_stopped": false,
         "rain": null,
         "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
         "credit": null,
@@ -93,6 +98,7 @@
       "change": null,
       "times": null,
       "make_up_line": null,
+      "class_lines": [],
       "also_requested_by": [
         "James Wu"
       ]
@@ -112,6 +118,7 @@
         "private_note_from": null,
         "status": "confirmed",
         "late_cancellation": false,
+        "weather_stopped": false,
         "rain": null,
         "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
         "credit": null,
@@ -128,6 +135,7 @@
       "change": null,
       "times": null,
       "make_up_line": null,
+      "class_lines": [],
       "also_requested_by": []
     }
   ],

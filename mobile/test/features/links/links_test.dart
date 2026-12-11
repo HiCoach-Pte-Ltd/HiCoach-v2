@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -294,6 +296,70 @@ void main() {
   });
 
   group('New lesson', () {
+    testPhone("starts at the coach's next free time", (t) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+              ? jsonReply(200, {'starts_at': '2026-12-14T17:00:00+08:00'})
+              : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('Mon 14 Dec'), findsOneWidget);
+      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+      expect(
+        app
+            .requestsTo('GET', '/api/v1/coach/lesson_links/next_free')
+            .single
+            .queryParameters,
+        {'duration_minutes': '60'},
+      );
+      expect(
+        app.requestsTo('GET', checkPath).last.queryParameters['starts_at'],
+        '2026-12-14T17:00:00+08:00',
+      );
+    });
+
+    testPhone('flipping Repeats before the free time comes still moves it', (
+      t,
+    ) async {
+      final app = linksApp(
+        reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+            ? jsonReply(200, {'starts_at': '2026-12-14T17:00:00+08:00'})
+            : null,
+      );
+      await app.pump(t);
+      final gate = Completer<void>();
+      app.adapter.hold = gate.future;
+      app.container.read(routerProvider).push(Routes.lessonLink);
+      // The replies are held, so a spinner keeps the frames going.
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.ensureVisible(find.text('Repeats'));
+      await t.tap(find.text('Repeats'));
+      await t.pump();
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Mon 14 Dec'), findsOneWidget);
+      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+    });
+
+    testPhone('with no free time it starts at 9:00 am tomorrow', (t) async {
+      await open(
+        t,
+        linksApp(
+          reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+              ? jsonReply(200, {'starts_at': null})
+              : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('Sun 13 Dec'), findsOneWidget);
+      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+    });
+
     testPhone('sends the link and opens Share the link', (t) async {
       final sharing = FakeSharing();
       final app = await open(
@@ -781,6 +847,25 @@ void main() {
         'title': 'Serve practice',
       });
       expect(find.text('Serve practice'), findsOneWidget);
+    });
+
+    testPhone('a link for a new student says "the student", not "New"', (
+      t,
+    ) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      (lesson['lesson'] as Map<String, dynamic>)
+        ..['learner_name'] = 'New student'
+        ..['payer_name'] = null;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      await open(t, linksApp(lesson: lesson), Routes.lesson(lessonId));
+      await tapText(t, 'Edit details');
+      expect(find.text('The student'), findsOneWidget);
+      expect(find.text('Note for the student'), findsWidgets);
+      expect(find.text('New'), findsNothing);
+      expect(find.textContaining('for New'), findsNothing);
     });
 
     testPhone('a lesson outside a series skips the scope question', (t) async {

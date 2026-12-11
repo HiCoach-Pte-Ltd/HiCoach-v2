@@ -14,6 +14,8 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
+import '../setup/setup_models.dart';
+import '../setup/sport_changes.dart';
 import 'price_controller.dart';
 import 'price_models.dart';
 
@@ -30,9 +32,11 @@ String classRatesLine(Map<int, int> rates) {
   return '$students, ${low == high ? low : '$low to $high'} each';
 }
 
-/// Settings' Rates: each sport's rate, opening the price sheet to change it,
-/// its usual rates by group class size, and the planned rises, each of which can be called off (spec, "New
-/// prices, Joshua's answers of 8 Dec 2026").
+/// Settings' "Sports and rates" (Joshua, 11 Dec 2026: one page, not two):
+/// each sport the coach teaches with what it costs, in a private lesson and
+/// in a group class, and a way to stop teaching it; then adding another
+/// sport. The planned rises show once there is one, and each can be called
+/// off (spec, "New prices, Joshua's answers of 8 Dec 2026").
 class RatesScreen extends ConsumerStatefulWidget {
   const RatesScreen({super.key});
 
@@ -44,20 +48,46 @@ class _RatesScreenState extends ConsumerState<RatesScreen> {
   /// What the last new rate did, from the API.
   List<String>? _done;
 
-  Future<void> _change(String sportId) async {
-    final lines = await context.push<List<String>>(Routes.priceChange(sportId));
+  /// The sport being removed, or whose removal was refused, and why.
+  String? _stopping;
+  String? _refusal;
+
+  Future<void> _change(CoachSport sport) async {
+    if (sport.hourlyRateCents == null) {
+      await context.push(Routes.fromSettings(Routes.setupRate));
+      return;
+    }
+    final lines = await context.push<List<String>>(
+      Routes.priceChange(sport.id),
+    );
     if (lines != null && mounted) setState(() => _done = lines);
+  }
+
+  Future<void> _stop(CoachSport sport, {required bool only}) async {
+    if (!await confirmStopTeaching(context, sport, only: only) || !mounted) {
+      return;
+    }
+    setState(() {
+      _stopping = sport.id;
+      _refusal = null;
+    });
+    final refusal = await stopTeaching(ref, sport);
+    if (!mounted) return;
+    setState(() {
+      _refusal = refusal;
+      if (refusal == null) _stopping = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final sports = ref.watch(sportsProvider);
     final value = sports.value;
     final done = _done;
+    final removing = _stopping != null && _refusal == null;
     return SettingsPage(
-      title: 'Rates',
-      line: 'What one hour of a private lesson costs.',
+      title: 'Sports and rates',
+      line: 'What you teach, and what an hour of it costs.',
       children: [
         if (done != null) ...[
           _DoneBox(lines: done),
@@ -66,64 +96,108 @@ class _RatesScreenState extends ConsumerState<RatesScreen> {
         if (value == null)
           _LoadingOrRetry(
             error: sports.error,
-            what: 'your rates',
+            what: 'your sports and rates',
             onRetry: () => ref.invalidate(sportsProvider),
           )
-        else if (value.sports.isEmpty)
-          Text(
-            'Add the sport you teach first, then set its rate.',
-            style: HiCoachText.bodyText.copyWith(color: c.ink),
-          )
-        else
-          HcList(
-            children: [
-              for (final s in value.sports)
-                HcListRow(
-                  key: ValueKey('rate-${s.id}'),
-                  icon: Symbols.sell_rounded,
-                  title: s.name,
-                  sub: s.rateLabel ?? 'Rate not set yet',
-                  onTap: s.hourlyRateCents == null
-                      ? () =>
-                            context.push(Routes.fromSettings(Routes.setupRate))
-                      : () => _change(s.id),
-                ),
-            ],
-          ),
-        if (value != null &&
-            value.sports.any((s) => s.hourlyRateCents != null)) ...[
-          const SizedBox(height: HiCoachShape.space24),
-          const HcSectionLabel('Group classes'),
-          const SizedBox(height: HiCoachShape.space4),
-          Text(
-            'What each student pays an hour, by how many are in the class.',
-            style: HiCoachText.label.copyWith(color: c.grey),
-          ),
-          const SizedBox(height: HiCoachShape.space8),
-          HcList(
-            children: [
-              for (final s in value.sports)
-                if (s.hourlyRateCents != null)
-                  HcListRow(
-                    key: ValueKey('class-rates-${s.id}'),
-                    icon: Symbols.groups_rounded,
-                    title: s.name,
-                    sub: classRatesLine(s.classRates),
-                    onTap: () => context.push(Routes.classRates(s.id)),
-                  ),
-            ],
-          ),
+        else ...[
+          for (final s in value.sports) ...[
+            _SportRates(
+              sport: s,
+              refusal: s.id == _stopping ? _refusal : null,
+              onRate: removing ? null : () => _change(s),
+              onStop: removing
+                  ? null
+                  : () => _stop(s, only: value.sports.length == 1),
+            ),
+            const SizedBox(height: HiCoachShape.space24),
+          ],
+          const _PlannedRises(),
+          AddSport(sports: value),
         ],
-        const SizedBox(height: HiCoachShape.space24),
-        const HcSectionLabel('Planned rises'),
-        const SizedBox(height: HiCoachShape.space8),
-        const _PlannedRises(),
       ],
     );
   }
 }
 
-/// The rises students have been told about that haven't started.
+/// One sport: its name with the button that stops teaching it, then a row for
+/// each kind of rate. Group class rates wait for the hourly rate.
+class _SportRates extends StatelessWidget {
+  const _SportRates({
+    required this.sport,
+    required this.refusal,
+    required this.onRate,
+    required this.onStop,
+  });
+
+  final CoachSport sport;
+
+  /// Why the coach can't stop teaching it, from the API.
+  final String? refusal;
+  final VoidCallback? onRate;
+  final VoidCallback? onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final refusal = this.refusal;
+    final opens = ExcludeSemantics(
+      child: Icon(Symbols.chevron_right_rounded, color: c.grey),
+    );
+    return Column(
+      key: ValueKey('sport-${sport.id}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  sport.name,
+                  style: HiCoachText.title2.copyWith(color: c.ink),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Stop teaching ${sport.name}',
+              onPressed: onStop,
+              icon: Icon(Symbols.delete_rounded, color: c.grey),
+            ),
+          ],
+        ),
+        const SizedBox(height: HiCoachShape.space4),
+        HcList(
+          children: [
+            HcListRow(
+              key: ValueKey('rate-${sport.id}'),
+              icon: Symbols.person_rounded,
+              title: 'Private lesson',
+              sub: sport.rateLabel ?? 'Rate not set yet',
+              onTap: onRate,
+              trailing: opens,
+            ),
+            if (sport.hourlyRateCents != null)
+              HcListRow(
+                key: ValueKey('class-rates-${sport.id}'),
+                icon: Symbols.groups_rounded,
+                title: 'Group class',
+                sub: classRatesLine(sport.classRates),
+                onTap: () => context.push(Routes.classRates(sport.id)),
+                trailing: opens,
+              ),
+          ],
+        ),
+        if (refusal != null) ...[
+          const SizedBox(height: HiCoachShape.space8),
+          Text(refusal, style: HiCoachText.label.copyWith(color: c.danger)),
+        ],
+      ],
+    );
+  }
+}
+
+/// The rises students have been told about that haven't started; nothing at
+/// all while there are none.
 class _PlannedRises extends ConsumerWidget {
   const _PlannedRises();
 
@@ -174,22 +248,31 @@ class _PlannedRises extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final state = ref.watch(plannedRisesProvider);
     final rises = state.value;
-    if (rises == null) {
-      return _LoadingOrRetry(
-        error: state.error,
-        what: 'the planned rises',
-        onRetry: () => ref.invalidate(plannedRisesProvider),
-      );
+    if (rises == null ? !state.hasError : rises.isEmpty) {
+      return const SizedBox.shrink();
     }
-    if (rises.isEmpty) {
-      return Text(
-        'No rises planned.',
-        style: HiCoachText.bodyText.copyWith(color: c.grey),
-      );
-    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const HcSectionLabel('Planned rises'),
+        const SizedBox(height: HiCoachShape.space8),
+        if (rises == null)
+          _LoadingOrRetry(
+            error: state.error,
+            what: 'the planned rises',
+            onRetry: () => ref.invalidate(plannedRisesProvider),
+          )
+        else
+          _list(context, ref, rises),
+        const SizedBox(height: HiCoachShape.space24),
+      ],
+    );
+  }
+
+  Widget _list(BuildContext context, WidgetRef ref, List<PlannedRise> rises) {
+    final c = context.colors;
     return HcList(
       children: [
         for (final rise in rises)

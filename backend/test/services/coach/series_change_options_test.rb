@@ -121,7 +121,8 @@ module Coach
       CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2027, 8, 1), ends_on: Date.new(2027, 8, 2), set_at: now)
       create_confirmed(learner: :priya, starts_at: t("2027-03-07 09:00"), ends_at: t("2027-03-07 10:00"))
       assert_equal all_later, picker_queries(scope: "all_later")
-      assert_operator all_later, :<=, 32   # with the group classes that hold a time, and the weekly classes
+      # With the group classes that hold a time, the weekly classes, and whether weather stopped the lesson.
+      assert_operator all_later, :<=, 33
     end
 
     test "another time for a taken week: that day's nearest free times first, all inside its Monday-to-Sunday week" do

@@ -106,7 +106,9 @@ void main() {
       await open(t, app);
       await t.tap(find.text('Add your photo and video'));
       await t.pumpAndSettle();
-      expect(find.text('Step 3 of 6'), findsOneWidget);
+      expect(find.text('Photo and showcase video'), findsOneWidget);
+      // The path's count, as on Home, not a fixed step number.
+      expect(find.text('2 of 6 done'), findsOneWidget);
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text('2 of 6 done'), findsOneWidget);
@@ -117,7 +119,24 @@ void main() {
       await open(t, app);
       await t.tap(find.text('Weekly hours'));
       await t.pumpAndSettle();
-      expect(find.text('Step 5 of 6'), findsOneWidget);
+      expect(find.text('2 of 6 done'), findsOneWidget);
+      expect(find.text('Step 5 of 6'), findsNothing);
+    });
+
+    testPhone('a step shows how many are done, whichever step it is', (
+      t,
+    ) async {
+      // Everything but the photo and video is done: that step is the third,
+      // and its screen says 5 of 6, as Home does.
+      final setup = readExample('coach_setup')! as Map<String, dynamic>
+        ..['done_count'] = 5
+        ..['label'] = '5 of 6 done';
+      final app = setupApp(
+        replies: {('GET', '/api/v1/coach/setup'): (_) => jsonReply(200, setup)},
+      );
+      await open(t, app, Routes.setupPhoto);
+      expect(find.text('5 of 6 done'), findsOneWidget);
+      expect(find.textContaining('Step'), findsNothing);
     });
 
     testPhone('Skip for now goes Home', (t) async {
@@ -298,7 +317,7 @@ void main() {
         },
       );
       await open(t, app, Routes.setupRate);
-      expect(find.text('Step 4 of 6'), findsOneWidget);
+      expect(find.text('2 of 6 done'), findsOneWidget);
       // Tennis has its rate already: shown, not changed here.
       expect(find.text('S\$80 an hour'), findsOneWidget);
       expect(find.text('Pickleball, S\$ an hour'), findsOneWidget);
@@ -370,7 +389,7 @@ void main() {
         },
       );
       await open(t, app, Routes.setupHours);
-      expect(find.text('Step 5 of 6'), findsOneWidget);
+      expect(find.text('2 of 6 done'), findsOneWidget);
       expect(
         find.text(
           'Students book 1-hour lessons inside these times. Tap a day to '
@@ -537,7 +556,7 @@ void main() {
       await t.tap(find.text('Save and continue'));
       await t.pumpAndSettle();
       expect(find.text('test message for invalid_hours'), findsOneWidget);
-      expect(find.text('Step 5 of 6'), findsOneWidget);
+      expect(find.text('2 of 6 done'), findsOneWidget);
     });
   });
 }
