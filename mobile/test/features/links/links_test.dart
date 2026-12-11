@@ -294,6 +294,45 @@ void main() {
   });
 
   group('New lesson', () {
+    testPhone("starts at the coach's next free time", (t) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+              ? jsonReply(200, {'starts_at': '2026-12-14T17:00:00+08:00'})
+              : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('Mon 14 Dec'), findsOneWidget);
+      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+      expect(
+        app
+            .requestsTo('GET', '/api/v1/coach/lesson_links/next_free')
+            .single
+            .queryParameters,
+        {'duration_minutes': '60'},
+      );
+      expect(
+        app.requestsTo('GET', checkPath).last.queryParameters['starts_at'],
+        '2026-12-14T17:00:00+08:00',
+      );
+    });
+
+    testPhone('with no free time it starts at 9:00 am tomorrow', (t) async {
+      await open(
+        t,
+        linksApp(
+          reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+              ? jsonReply(200, {'starts_at': null})
+              : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('Sun 13 Dec'), findsOneWidget);
+      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+    });
+
     testPhone('sends the link and opens Share the link', (t) async {
       final sharing = FakeSharing();
       final app = await open(

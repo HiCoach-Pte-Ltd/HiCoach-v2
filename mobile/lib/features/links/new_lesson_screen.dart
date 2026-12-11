@@ -110,6 +110,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   int _length = 60;
   bool _repeats = false;
 
+  /// The coach has changed the date, time or length, so the next free time
+  /// no longer moves it.
+  bool _timePicked = false;
+
   bool _studentChoosesPlace = false;
 
   /// The picked place the last check was asked about: the price includes
@@ -136,6 +140,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   void initState() {
     super.initState();
     _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
+    _startAtNextFree();
     final chatId = widget.chatId;
     final learnerId = widget.learnerId;
     final payerId = widget.payerId;
@@ -365,7 +370,22 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   }
 
   void _setTime(void Function() change) {
-    setState(change);
+    setState(() {
+      change();
+      _timePicked = true;
+    });
+    _runCheck();
+  }
+
+  /// Moves the time to the coach's next free one (issue #261), unless the
+  /// coach has picked a time first.
+  Future<void> _startAtNextFree() async {
+    final next = await nextFreeTime(ref.read(apiClientProvider), _length);
+    if (next == null || !mounted || _timePicked) return;
+    setState(() {
+      _date = next.$1;
+      _start = next.$2;
+    });
     _runCheck();
   }
 

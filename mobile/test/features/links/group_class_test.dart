@@ -334,6 +334,19 @@ void main() {
       expect(app.requestsTo('GET', '$classesPath/defaults'), hasLength(1));
     });
 
+    testPhone("starts at the coach's next free time", (t) async {
+      await openClassForm(
+        t,
+        classApp(
+          reply: (o) => o.path == '/api/v1/coach/lesson_links/next_free'
+              ? jsonReply(200, {'starts_at': '2026-12-14T17:00:00+08:00'})
+              : null,
+        ),
+      );
+      expect(find.text('Mon 14 Dec'), findsOneWidget);
+      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+    });
+
     testPhone('starts from the last class, makes the class and shares it', (
       t,
     ) async {

@@ -100,6 +100,7 @@ Rails.application.routes.draw do
         resources :package_links, only: %i[create destroy], format: false
         resources :lesson_links, only: :create, format: false do
           get :check, on: :collection
+          get :next_free, on: :collection
         end
         resources :group_classes, only: %i[index create show update], format: false do
           collection do
