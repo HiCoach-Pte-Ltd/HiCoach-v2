@@ -80,7 +80,7 @@ class RainNoticesTest < ActiveSupport::TestCase
                    line: "Before your 9:00 am lesson with Marcus Tan.", lesson_id: lessons(:marcus_today).id, group_class_id: nil },
                  notice.except(:ask))
     assert_equal "Ask Marcus about the court", notice[:ask][:label]
-    assert_empty open("08:14", coach_profiles(:other_coach))
+    assert_empty open("08:14", coach_profiles(:mei))
   end
 
   test "a notice is over once read, once the lesson starts, is moved or is off, and once the rain is over an hour ago" do
