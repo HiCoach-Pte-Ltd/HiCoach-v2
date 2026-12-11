@@ -1085,16 +1085,12 @@ class _Today extends StatelessWidget {
   /// False on day one: with no weekly hours, students can't book yet.
   final bool hoursSet;
 
-  /// "Tomorrow" when [start] is the day after [now] in Singapore, else
-  /// "Sun 13 Dec".
-  String _dayOf(DateTime start) {
-    final day = SgFormat.toSingapore(start);
+  /// Whether [day], from [SgFormat.toSingapore], is the day after [now].
+  bool _isTomorrow(DateTime day) {
     final tomorrow = SgFormat.toSingapore(now).add(const Duration(days: 1));
-    final isTomorrow =
-        day.year == tomorrow.year &&
+    return day.year == tomorrow.year &&
         day.month == tomorrow.month &&
         day.day == tomorrow.day;
-    return isTomorrow ? 'Tomorrow' : SgFormat.day(day);
   }
 
   @override
@@ -1107,9 +1103,15 @@ class _Today extends StatelessWidget {
     final count = lessonsAndClasses(lessons.length, groupClasses.length);
     final later = nextClass?.startsAt ?? nextLesson?.startsAt;
     // A free day shows the next lesson or class under its own day, never
-    // under "Today" (Joshua, 12 Dec 2026): "Tomorrow", else "Sun 13 Dec".
+    // under "Today" (Joshua, 12 Dec 2026): "Tomorrow" with its date in small
+    // type beside it, else the date ("Mon 14 Dec").
     final showsLater = items.isEmpty && later != null;
-    final heading = showsLater ? _dayOf(later) : 'Today';
+    final laterDay = showsLater ? SgFormat.toSingapore(later) : null;
+    final tomorrow = laterDay != null && _isTomorrow(laterDay);
+    final heading = switch (laterDay) {
+      null => 'Today',
+      final day => tomorrow ? 'Tomorrow' : SgFormat.day(day),
+    };
     // A card below shows a forecast or a rain check: its sources are named.
     final showsRain = items.isEmpty
         ? (nextClass != null ? nextClass.rain : nextLesson?.rain) != null
@@ -1123,7 +1125,21 @@ class _Today extends StatelessWidget {
           textBaseline: TextBaseline.alphabetic,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            HcSectionLabel(heading),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                HcSectionLabel(heading),
+                if (tomorrow) ...[
+                  const SizedBox(width: HiCoachShape.space8),
+                  Text(
+                    SgFormat.day(laterDay),
+                    style: HiCoachText.caption.copyWith(color: c.grey),
+                  ),
+                ],
+              ],
+            ),
             if (count != null)
               Text(count, style: HiCoachText.caption.copyWith(color: c.grey)),
           ],
