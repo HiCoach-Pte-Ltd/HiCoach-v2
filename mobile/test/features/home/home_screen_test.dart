@@ -488,6 +488,7 @@ void main() {
   testPhone('no lessons today shows the next lesson under Tomorrow', (t) async {
     await appWith(home({'today.lessons': <Object?>[]})).pump(t);
     expect(find.text('Tomorrow'), findsOneWidget);
+    expect(find.text('Sun 13 Dec'), findsOneWidget); // small, beside it
     expect(find.text('Today'), findsNothing);
     expect(find.textContaining('Free today'), findsNothing);
     expect(find.textContaining('Next lesson'), findsNothing);
@@ -511,7 +512,8 @@ void main() {
         'today.next_lesson.ends_at': '2026-12-14T09:00:00+08:00',
       }),
     ).pump(t);
-    expect(find.text('Mon 14 Dec'), findsOneWidget);
+    expect(find.text('Mon 14 Dec'), findsOneWidget); // only the heading
+    expect(find.text('Tomorrow'), findsNothing);
     expect(find.text('Today'), findsNothing);
     expect(find.byType(HcLessonCard), findsOneWidget);
   });
@@ -893,6 +895,7 @@ void main() {
         }),
       ).pump(t);
       expect(find.text('Tomorrow'), findsOneWidget);
+      expect(find.text('Sun 13 Dec'), findsOneWidget);
       expect(find.text('Today'), findsNothing);
       expect(find.textContaining('Next class'), findsNothing);
       expect(
