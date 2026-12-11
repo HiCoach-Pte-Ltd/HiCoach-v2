@@ -9,11 +9,12 @@ module GroupClasses
   # counts. The coach is only asked when the answer changes what the others pay.
   module LateCancel
     # Whether giving up this place now is charged. A payer who never saved a card joined before
-    # payments were on, and isn't.
+    # payments were on, and isn't. A place from the waiting list can be given up free for an hour,
+    # because its student had no other chance to cancel (free_until, GivePlaces).
     def self.late?(place, now:)
       group_class = place.group_class
       Payments.on? && place.payer.airwallex_customer_id.present? && group_class.to_come?(now) &&
-        now > group_class.cancellation_window_closes_at
+        now > group_class.cancellation_window_closes_at && !(place.free_until && now <= place.free_until)
     end
 
     # What giving up this place now costs, in cents; nil when it is free.

@@ -237,7 +237,9 @@ void main() {
       ..remove('can_cancel')
       ..remove('cancel_choices')
       ..remove('cancel_line')
-      ..remove('cancelled_line');
+      ..remove('cancelled_line')
+      ..remove('waiting_list')
+      ..remove('waiting_line');
     final details = GroupClassDetails.fromJson(old);
     expect(details.canCancel, isFalse);
     expect(details.students, isEmpty);
@@ -839,6 +841,37 @@ void main() {
       expect(sentBody(app, 'POST', path), {'counts': false});
       expect(find.text(chosenLine), findsOneWidget);
       expect(find.text('What do the other 2 students pay?'), findsNothing);
+    });
+
+    testPhone('shows who is on the waiting list, first in line first', (
+      t,
+    ) async {
+      const line =
+          'When a place opens, the first in line gets it, until 2 hours '
+          'before the class.';
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)
+        ..['waiting_list'] = [
+          {
+            'learner_name': 'Nina Park',
+            'learner_age': null,
+            'payer_name': null,
+          },
+          {
+            'learner_name': 'Chloe',
+            'learner_age': '9 this year',
+            'payer_name': 'Lisa Moh',
+          },
+        ]
+        ..['waiting_line'] = line;
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      await t.ensureVisible(find.text(line));
+      await t.pumpAndSettle();
+      expect(find.text('Waiting list'), findsOneWidget);
+      expect(
+        t.getTopLeft(find.text('Nina Park')).dy,
+        lessThan(t.getTopLeft(find.text('Chloe, 9 this year')).dy),
+      );
     });
 
     testPhone('reports the time weather stopped the class', (t) async {

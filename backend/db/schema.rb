@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -451,6 +451,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
     t.string "cancelled_reason"
     t.integer "late_charge_cents"
     t.boolean "still_counts"
+    t.datetime "free_until"
     t.index ["group_class_id", "learner_id"], name: "index_group_class_places_on_group_class_id_and_learner_id", unique: true
     t.index ["group_class_id"], name: "index_group_class_places_on_group_class_id"
     t.index ["learner_id"], name: "index_group_class_places_on_learner_id"
@@ -486,6 +487,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
     t.index ["code"], name: "index_group_class_series_on_code", unique: true
     t.index ["sport_id"], name: "index_group_class_series_on_sport_id"
     t.index ["place_id"], name: "index_group_class_series_on_place_id"
+  end
+
+  create_table "group_class_waits", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "group_class_id"
+    t.uuid "group_class_series_id"
+    t.uuid "learner_id", null: false
+    t.uuid "payer_id", null: false
+    t.string "status", default: "waiting", null: false
+    t.datetime "ended_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["group_class_id", "learner_id"], name: "index_group_class_waits_on_class_and_learner", unique: true, where: "((status)::text = 'waiting'::text)"
+    t.index ["group_class_id"], name: "index_group_class_waits_on_group_class_id"
+    t.index ["group_class_series_id", "learner_id"], name: "index_group_class_waits_on_series_and_learner", unique: true, where: "((status)::text = 'waiting'::text)"
+    t.index ["group_class_series_id"], name: "index_group_class_waits_on_group_class_series_id"
+    t.index ["learner_id"], name: "index_group_class_waits_on_learner_id"
+    t.index ["payer_id"], name: "index_group_class_waits_on_payer_id"
   end
 
   create_table "group_classes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1252,6 +1270,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
   add_foreign_key "group_class_series", "coach_profiles"
   add_foreign_key "group_class_series", "places"
   add_foreign_key "group_class_series", "sports"
+  add_foreign_key "group_class_waits", "group_class_series"
+  add_foreign_key "group_class_waits", "group_classes"
+  add_foreign_key "group_class_waits", "learners"
+  add_foreign_key "group_class_waits", "users", column: "payer_id"
   add_foreign_key "group_classes", "coach_profiles"
   add_foreign_key "group_classes", "group_class_series"
   add_foreign_key "group_classes", "places"

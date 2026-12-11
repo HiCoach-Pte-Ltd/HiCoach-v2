@@ -274,6 +274,8 @@ Rails.application.routes.draw do
     get "g/:code", to: "group_classes#show", as: :group_class_page
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
     post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page
+    post "g/:code/wait", to: "group_classes#wait", as: :wait_for_group_class_page
+    post "g/:code/stop_waiting", to: "group_classes#stop_waiting", as: :stop_waiting_for_group_class_page
     post "auth/password", to: "sessions#create"
     post "auth/google", to: "sessions#google"
     post "auth/apple", to: "sessions#apple"

@@ -30,6 +30,10 @@ development:
     class: ClassPaymentsJob
     queue: default
     schedule: "*/5 * * * *"
+  give_class_places:
+    class: GiveClassPlacesJob
+    queue: default
+    schedule: "8-59/10 * * * *"
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default
@@ -92,6 +96,10 @@ production:
     class: ClassPaymentsJob
     queue: default
     schedule: "*/5 * * * *"
+  give_class_places:
+    class: GiveClassPlacesJob
+    queue: default
+    schedule: "8-59/10 * * * *"
   clear_invited_students:
     class: ClearInvitedStudentsJob
     queue: default

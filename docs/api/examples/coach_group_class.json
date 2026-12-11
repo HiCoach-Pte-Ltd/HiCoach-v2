@@ -32,6 +32,8 @@
     "cancel_line": "Nobody has joined yet, so nobody is told.",
     "cancelled_line": null,
     "late_cancels": [],
+    "waiting_list": [],
+    "waiting_line": null,
     "can_report_weather": false,
     "weather_line": null,
     "calendar_file_url": null,

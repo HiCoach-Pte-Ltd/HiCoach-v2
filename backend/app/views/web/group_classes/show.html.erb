@@ -14,6 +14,9 @@
   <% if flash[:left_notice] %>
     <p class="web-notice" role="status"><%= flash[:left_notice] %> <%= @page.coach_first_name %> has been told.</p>
   <% end %>
+  <% if flash[:wait_notice] %>
+    <p class="web-notice" role="status"><%= flash[:wait_notice] %></p>
+  <% end %>
   <% if flash[:leave_error] %>
     <p class="web-error web-notice-error" role="alert"><%= flash[:leave_error] %></p>
   <% end %>
@@ -21,7 +24,20 @@
     <p class="web-intro"><%= @page.intro %></p>
   <% end %>
 
-  <% [ @page.weather_line, *@page.late_lines ].compact.each do |line| %>
+  <% @page.my_wait_rows.each do |row| %>
+    <div class="web-notice web-wait">
+      <p><%= row.line %></p>
+      <%= form_with url: "/g/#{@group_class.shared_code}/stop_waiting", method: :post do %>
+        <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
+        <button type="submit" class="web-link-button"><%= row.button %></button>
+      <% end %>
+    </div>
+  <% end %>
+  <% @page.other_weeks.each do |line, week_path| %>
+    <p class="web-notice"><%= line %> <a href="<%= week_path %>">See that class</a></p>
+  <% end %>
+
+  <% [ @page.weather_line, *@page.given_lines, *@page.late_lines ].compact.each do |line| %>
     <p class="web-notice"><%= line %></p>
   <% end %>
 
@@ -127,32 +143,7 @@
         <% if flash[:join_error] %>
           <p class="web-error" role="alert"><%= flash[:join_error] %></p>
         <% end %>
-        <p class="web-label">Who is joining?</p>
-        <label class="web-check">
-          <input type="checkbox" name="myself" value="1" <%= "checked" if @page.myself_ticked? %>>
-          <span>Me, <%= current_user.name %></span>
-        </label>
-        <% @page.child_fields.times do |i| %>
-          <label class="web-field">
-            <span class="web-label"><%= i.zero? ? "A child's name" : "Another child's name" %></span>
-            <input type="text" name="child_names[]" maxlength="80" autocomplete="off">
-            <% if i.zero? %>
-              <span class="web-hint">Leave empty unless you are joining for a child. Each child takes one place.</span>
-            <% end %>
-          </label>
-          <label class="web-field">
-            <span class="web-label"><%= i.zero? ? "That child's birth year" : "And their birth year" %></span>
-            <select name="child_birth_years[]">
-              <option value="">Choose a year</option>
-              <% @page.birth_years.each do |year| %>
-                <option value="<%= year %>"><%= year %></option>
-              <% end %>
-            </select>
-            <% if i.zero? %>
-              <span class="web-hint">Needed for a child you haven't added before.</span>
-            <% end %>
-          </label>
-        <% end %>
+        <%= render "who", label: "Who is joining?", myself: @page.myself_ticked? %>
         <% if @page.card && Payments.on? %>
           <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
@@ -164,6 +155,18 @@
       <% end %>
     <% else %>
       <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.path %>
+    <% end %>
+  <% elsif @page.can_wait? %>
+    <% if current_user.nil? %>
+      <%= render "wait_lines" %>
+      <%= render "web/shared/sign_in", heading: "Sign in to join the waiting list", return_to: request.path %>
+    <% elsif state == :full %>
+      <%= render "wait" %>
+    <% else %>
+      <details class="web-more" <%= "open" if flash[:join_error] %>>
+        <summary>Add someone else to the waiting list</summary>
+        <%= render "wait" %>
+      </details>
     <% end %>
   <% end %>
 
@@ -182,6 +185,7 @@
           <% end %>
           <%= form_with url: "/g/#{@group_class.shared_code}/leave", method: :post, class: "web-form" do %>
             <%= hidden_field_tag :learner_id, learner.id, id: nil %>
+            <% if @week %><%= hidden_field_tag :week, params[:week], id: nil %><% end %>
             <% learner.choices.each_with_index do |(scope, label), i| %>
               <button type="submit" name="scope" value="<%= scope %>" class="web-button <%= "web-button-secondary" unless i.zero? %>"><%= label %></button>
             <% end %>

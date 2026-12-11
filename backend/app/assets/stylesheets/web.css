@@ -346,3 +346,9 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-place-option:hover, .web-place-option:focus-visible { background: var(--emerald-50); }
 .web-place-option:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: -2px; }
 .web-place-credit { text-align: right; }
+
+/* A full class's waiting list: where they stand with the way off it, and the form for someone else. */
+.web-wait p { margin: 0; }
+.web-wait .web-link-button { padding-left: 0; }
+.web-more { margin-top: var(--space-5); }
+.web-more summary { cursor: pointer; padding: var(--space-3) 0; font-weight: 600; color: var(--emerald-700); }

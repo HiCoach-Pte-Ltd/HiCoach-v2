@@ -15,6 +15,8 @@ module Family
   def self.lessons(user) = Lesson.where(payer_id: user.id).or(Lesson.where(learner_id: child_ids(user)))
   def self.series(user) = RecurringSeries.where(payer_id: user.id).or(RecurringSeries.where(learner_id: child_ids(user)))
   def self.places(user) = GroupClassPlace.where(payer_id: user.id).or(GroupClassPlace.where(learner_id: child_ids(user)))
+  # Their places in line on waiting lists.
+  def self.waits(user) = GroupClassWait.where(payer_id: user.id).or(GroupClassWait.where(learner_id: child_ids(user)))
   def self.members(user) = GroupClassMember.where(payer_id: user.id).or(GroupClassMember.where(learner_id: child_ids(user)))
 
   # Whether the login may see and change this lesson, weekly lesson or class place.

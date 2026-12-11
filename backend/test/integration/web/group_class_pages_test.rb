@@ -196,7 +196,71 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get small_path
     end
     assert_includes response.body, "This class is full"
-    assert_not_includes response.body, "Sign in to join"
+    assert_not_includes response.body, "Join the class"
+    assert_includes response.body, "Sign in to join the waiting list"
+    assert_includes response.body, "Nobody is on the waiting list yet."
+  end
+
+  test "a full class's waiting list: how it works, joining it, where you stand, and leaving it" do
+    small = make_class(capacity: 2)
+    small_path = "/g/#{small.display_code}"
+    %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(small, users(user), now: now, myself: true).call } }
+    travel_to(now) { GroupClasses::JoinWaitingList.new(small, users(:nina), now: now, myself: true).call }
+
+    travel_to(now + 5.minutes) do
+      post "#{small_path}/wait", params: { myself: "1" }
+      assert_redirected_to small_path
+      assert_equal 1, GroupClassWait.count, "not without signing in"
+
+      sign_in_on_the_page(:lisa)
+      get small_path
+      [ "This class is full", "1 person is on the waiting list.", "How the waiting list works",
+        "If a place opens and you&#39;re next, you&#39;re in the class straight away.", "Join the waiting list" ].each { assert_includes CGI.unescapeHTML(response.body), CGI.unescapeHTML(_1) }
+
+      post "#{small_path}/wait", params: { myself: "1" }
+      follow_redirect!
+      shown = CGI.unescapeHTML(response.body)
+      [ "You're on the waiting list", "1 person is ahead of you.", "Leave the waiting list", "Add someone else to the waiting list" ].each { assert_includes shown, _1 }
+
+      get "/home"
+      assert_includes response.body, "Waiting lists"
+
+      me = Learner.find_by!(user: users(:lisa))
+      post "#{small_path}/stop_waiting", params: { learner_id: Learner.find_by!(user: users(:nina)).id }
+      follow_redirect!
+      assert_includes CGI.unescapeHTML(response.body), "That place in line isn't there any more."
+      post "#{small_path}/stop_waiting", params: { learner_id: me.id }
+      follow_redirect!
+      assert_includes response.body, "The place in line is given up."
+      assert_equal [ users(:nina).id ], GroupClassWait.waiting.pluck(:payer_id)
+    end
+  end
+
+  test "one week's place in a weekly class has its own page, where it can be cancelled" do
+    first = make_class(repeats: true, capacity: 2)
+    series = first.group_class_series
+    weekly_path = "/g/#{series.display_code}"
+    %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(first, users(user), now: now, myself: true).call } }
+    third = series.group_classes.order(:starts_at).third
+    travel_to(now + 5.minutes) do
+      GroupClasses::Leave.new(third, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: Time.current).call
+      sign_in_on_the_page(:lisa)
+      post "#{weekly_path}/wait", params: { myself: "1" }
+      follow_redirect!
+      shown = CGI.unescapeHTML(response.body)
+      [ "You're next in line for a place every week.", "You have a place on Wed 30 Dec." ].each { assert_includes shown, _1 }
+
+      week_path = "#{weekly_path}?week=2026-12-30"
+      get week_path
+      shown = CGI.unescapeHTML(response.body)
+      [ "has a place in Beginners' clinic on Wed 30 Dec, 8:00 am, for that week only.", "Cancel your place on Wed 30 Dec?" ].each { assert_includes shown, _1 }
+      assert_not_includes shown, "The entire series"
+
+      post "#{weekly_path}/leave", params: { learner_id: Learner.find_by!(user: users(:lisa)).id, scope: "this_class", week: "2026-12-30" }
+      assert_equal 1, third.joined
+      get "#{weekly_path}?week=nonsense"
+      assert_response :ok
+    end
   end
 
   test "joining with nobody named is refused, and so is joining once the class has started" do

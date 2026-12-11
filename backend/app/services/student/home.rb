@@ -57,9 +57,21 @@ module Student
       end
     end
 
+    # The waiting lists of full classes they are on, for classes still to come, soonest first.
+    def waiting_lists
+      @waiting_lists ||= begin
+        about = [ :sport, { coach_profile: :user } ]
+        rows = Family.waits(@user).waiting.includes(:learner, group_class: about, group_class_series: about).filter_map do |wait|
+          group_class = wait.group_class || wait.group_class_series.class_to_show(@now)
+          [ group_class.starts_at, wait_item(wait, group_class) ] if group_class&.to_come?(@now)
+        end
+        rows.sort_by(&:first).map(&:last)
+      end
+    end
+
     # Nothing booked, nothing waiting and no coach yet.
     def empty?
-      upcoming.empty? && waiting_for_you.empty? && waiting_for_coach.empty? && skipped_weeks.empty? && coaches.empty?
+      waiting_lists.empty? && upcoming.empty? && waiting_for_you.empty? && waiting_for_coach.empty? && skipped_weeks.empty? && coaches.empty?
     end
 
     private
@@ -84,13 +96,26 @@ module Student
                      .where(group_classes: { status: "open" })
                      .where("group_classes.ends_at > ? AND group_classes.starts_at < ?", @now, horizon)
                      .includes(:learner, group_class: [ :sport, :group_class_series, { coach_profile: :user } ])
+      every_week = Family.members(@user).confirmed.pluck(:group_class_series_id, :learner_id)
       places.map do |place|
         group_class = place.group_class
         title = "#{group_class.shown_title} with #{coach_first_name(group_class.coach_profile)}#{for_line(place.learner)}"
         [ group_class.starts_at,
           Item.new(title: title, when_line: Copy.day_time(group_class.starts_at), detail: group_class.location_name,
-                   path: "/g/#{group_class.shared_code}") ]
+                   path: class_path(group_class, every_week.include?([ group_class.group_class_series_id, place.learner_id ]))) ]
       end
+    end
+
+    # A week of a weekly class someone has without coming every week has a page of its own.
+    def class_path(group_class, every_week)
+      group_class.weekly? && !every_week ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
+    end
+
+    def wait_item(wait, group_class)
+      series = wait.group_class_series
+      Item.new(title: "#{group_class.shown_title} with #{coach_first_name(group_class.coach_profile)}#{for_line(wait.learner)}",
+               when_line: series ? "Every #{series.weekday_name}, #{Copy.time(group_class.starts_at)}" : Copy.day_time(group_class.starts_at),
+               detail: "Full. You get a place when one opens and you're next.", path: "/g/#{group_class.shared_code}")
     end
 
     def lesson_item(lesson, detail:, when_line: Copy.day_time(lesson.starts_at))

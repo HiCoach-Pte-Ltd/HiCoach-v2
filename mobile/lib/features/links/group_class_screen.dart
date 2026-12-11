@@ -337,21 +337,18 @@ class _Body extends StatelessWidget {
             if (details.students.isNotEmpty)
               LinkSection(
                 title: "Who's in it",
+                children: [_StudentList(students: details.students)],
+              ),
+            if (details.waitingList.isNotEmpty)
+              LinkSection(
+                title: 'Waiting list',
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: c.line),
-                      borderRadius: BorderRadius.circular(
-                        HiCoachShape.radiusMd,
-                      ),
+                  _StudentList(students: details.waitingList),
+                  if (details.waitingLine case final line?)
+                    Text(
+                      line,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
-                    child: Column(
-                      children: [
-                        for (final (i, student) in details.students.indexed)
-                          _StudentRow(student: student, first: i == 0),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             LinkSection(
@@ -487,6 +484,27 @@ class _Joined extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Students in a box, one to a row.
+class _StudentList extends StatelessWidget {
+  const _StudentList({required this.students});
+
+  final List<ClassStudent> students;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      border: Border.all(color: context.colors.line),
+      borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+    ),
+    child: Column(
+      children: [
+        for (final (i, student) in students.indexed)
+          _StudentRow(student: student, first: i == 0),
+      ],
+    ),
+  );
 }
 
 /// "Chloe", with "Lisa Moh pays" under it when a parent pays.

@@ -32,7 +32,7 @@
   <% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
 
   <% [ [ "Waiting for you", @home.waiting_for_you ], [ "Waiting for your coach", @home.waiting_for_coach ],
-       [ "Skipped weeks", @home.skipped_weeks ], [ "Coming up", @home.later_lessons ] ].each do |heading, items| %>
+       [ "Waiting lists", @home.waiting_lists ], [ "Skipped weeks", @home.skipped_weeks ], [ "Coming up", @home.later_lessons ] ].each do |heading, items| %>
     <% next if items.empty? %>
     <section class="web-card web-card-list">
       <h2 class="web-subtitle"><%= heading %></h2>

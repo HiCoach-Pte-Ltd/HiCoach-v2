@@ -1,7 +1,8 @@
 module Web
   # A group class's link page, hicoach.app/g/CODE (spec, "Group classes"): the class and its prices,
   # signing in, and joining; afterwards who has a place and a way to cancel it, or why it closed. A
-  # weekly class's link shows its next class to come.
+  # weekly class's link shows its next class to come, or with ?week= another week the student has a
+  # place in. A full class has a waiting list.
   class GroupClassesController < BaseController
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
 
@@ -10,7 +11,7 @@ module Web
 
     # GET /g/:code
     def show
-      @page = GroupClasses::Page.new(@group_class, current_user, now: Time.current)
+      @page = GroupClasses::Page.new(@group_class, current_user, now: Time.current, one_week: @week.present?)
       # A student in the class opening it after it was cancelled is when they saw it (LessonEvent).
       LessonEvent.seen!(@group_class, current_user) if current_user && @group_class.places.exists?(payer: current_user)
     end
@@ -44,14 +45,57 @@ module Web
       redirect_to page_path
     end
 
+    # POST /g/:code/wait {myself, child_names: [], child_birth_years: []}: joins the waiting list. What
+    # is open already is given at once.
+    def wait
+      return redirect_to(page_path) unless current_user
+
+      now = Time.current
+      GroupClasses::JoinWaitingList.new(@group_class, current_user, now: now, myself: params[:myself],
+                                                                    child_names: params[:child_names],
+                                                                    child_birth_years: params[:child_birth_years]).call
+      GroupClasses::GivePlaces.new(@group_class, now: now).call
+      redirect_to page_path
+    rescue Requests::Refused => e
+      flash[:join_error] = e.message
+      redirect_to page_path
+    end
+
+    # POST /g/:code/stop_waiting {learner_id}: leaves the waiting list.
+    def stop_waiting
+      return redirect_to(page_path) unless current_user
+
+      left = CoachLock.with(@group_class.coach_profile) do
+        GroupClasses::WaitingList.waits(@group_class).where(id: Family.waits(current_user).select(:id))
+                                 .where(learner_id: params[:learner_id].to_s).finish!("left", now: Time.current)
+      end
+      if left.positive?
+        flash[:wait_notice] = "The place in line is given up."
+      else
+        flash[:leave_error] = Copy.refusal("class_not_in_line")
+      end
+      redirect_to page_path
+    end
+
     private
 
     def find_class
       series = GroupClassSeries.find_by_code(params[:code]) || GroupClass.find_by_code(params[:code])&.group_class_series
       @group_class = series ? series.class_to_show(Time.current) : GroupClass.find_by_code(params[:code])
-      not_found unless @group_class
+      return not_found unless @group_class
+
+      @week = week_of(series) if series && params[:week].present?
+      @group_class = @week if @week
     end
 
-    def page_path = "/g/#{@group_class.shared_code}"
+    # Another week of the weekly class, when the student has a place in it.
+    def week_of(series)
+      week = series.group_classes.where(status: "open").find_by(starts_at: series.starts_at_on(Date.iso8601(params[:week].to_s)))
+      week if week && week != @group_class && current_user && Family.places(current_user).confirmed.exists?(group_class: week)
+    rescue Date::Error
+      nil
+    end
+
+    def page_path = @week ? GroupClasses::Page.week_path(@week) : "/g/#{@group_class.shared_code}"
   end
 end
