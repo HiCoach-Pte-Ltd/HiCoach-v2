@@ -841,7 +841,9 @@ class _Facts extends StatelessWidget {
 
   /// "James cancelled at 8:30 am today".
   String _cancelledLine(CancellationInfo c) {
-    if (c.noShow) return _sentence("$student reported that you didn't show up");
+    if (c.noShow) {
+      return _sentence("$student reported that you didn't show up");
+    }
     final at = SgFormat.toSingapore(c.cancelledAt);
     final today = SgFormat.toSingapore(now);
     final day = DateTime.utc(at.year, at.month, at.day);
