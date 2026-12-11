@@ -135,5 +135,6 @@
   "no_show_reports": [],
   "lost_holds": [],
   "disagreements": [],
+  "late_class_cancels": [],
   "snoozed_until": null
 }

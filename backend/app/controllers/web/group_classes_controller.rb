@@ -36,6 +36,7 @@ module Web
       return redirect_to(page_path) unless current_user
 
       GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope], now: Time.current).call
+      # What cancelling late costs is on the page itself (Page#late_lines).
       flash[:left_notice] = params[:scope] == "every_week" ? "The entire series is cancelled." : "The place is cancelled."
       redirect_to page_path
     rescue Requests::Refused => e

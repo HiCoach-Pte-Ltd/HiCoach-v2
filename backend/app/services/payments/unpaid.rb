@@ -32,7 +32,7 @@ module Payments
     # has no card left to try.
     def self.record_class(place, payment, now:)
       reason = payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
-      charge = UnpaidCharge.create_with(payer: place.payer, amount_cents: GroupClasses::Price.final_cents(place.group_class), reason: reason)
+      charge = UnpaidCharge.create_with(payer: place.payer, amount_cents: GroupClasses::Price.place_cents(place), reason: reason)
                            .find_or_create_by!(group_class_place: place)
       tell(charge) if charge.previously_new_record?
       charge

@@ -75,8 +75,10 @@ module GroupClasses
     # One of this account's learners in the class, and what cancelling their place asks.
     #   question  "Cancel your place in this class?", or for a weekly class "Do you want to cancel
     #             just this class, or the entire series?"
+    #   cost      "It's less than 24 hours before the class, so you pay S$50 for the place.", or nil
+    #             while cancelling is free
     #   choices   [[scope, button]]: this_class and, for a weekly class, every_week
-    MyLearner = Data.define(:id, :name, :button, :question, :note, :choices)
+    MyLearner = Data.define(:id, :name, :button, :question, :note, :cost, :choices)
 
     # The learners this account can cancel a place for, its own first: empty once the class has
     # started or isn't open.
@@ -84,15 +86,44 @@ module GroupClasses
       return [] unless self.class.open?(@group_class, @now)
 
       learners = (my_places.map(&:learner) + my_members.map(&:learner)).uniq
-      in_class = my_places.map(&:learner_id)
-      learners.map { my_learner(_1, in_this_class: in_class.include?(_1.id)) }
+      learners.map { |learner| my_learner(learner, my_places.find { _1.learner_id == learner.id }) }
     end
 
     # Under the choices in the pop-up.
-    # ponytail: cancelling late is charged as a lesson is once that is built (plan, G9).
-    def leave_line
-      "You aren't charged for cancelling. #{coach_first_name} is told."
+    def leave_line(learner)
+      "#{"You aren't charged for cancelling. " unless learner.cost}#{coach_first_name} is told."
     end
+
+    # Under the prices while the class can be joined or left: until when cancelling is free, or that
+    # it no longer is. Nil while payments are off.
+    def cancel_line
+      return unless Payments.on? && self.class.open?(@group_class, @now)
+      return "You can cancel a week for free until #{window_line} its class. After that you pay for that week's place." if @series
+
+      closes_at = @group_class.cancellation_window_closes_at
+      return "Free to cancel until #{Copy.day_time(closes_at)}. After that you pay for your place." if @now <= closes_at
+
+      "#{LateCancel.why(@group_class)}, so if you join and then cancel, you pay for your place."
+    end
+
+    # What this account pays for places cancelled late: "You cancelled after free cancellation ended,
+    # so you pay S$50 for your place. If someone else takes it, you pay nothing." ("Lisa pays ..."
+    # when the other parent pays.)
+    def late_lines
+      return [] unless @user && @group_class.status == "open"
+
+      late = @group_class.places.late.where(id: Family.places(@user).select(:id)).includes(:learner, :payer, :group_class)
+      late.sort_by { _1.learner.name }.map do |place|
+        own = place.learner.user_id == @user.id
+        pays = place.payer_id == @user.id ? "you pay" : "#{Copy.first_name(place.payer.name)} pays"
+        line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.day(@group_class.starts_at)}" if @series} after free " \
+               "cancellation ended, so #{pays} #{Copy.money(Price.place_cents(place))} for #{own ? 'your' : 'the'} place."
+        @group_class.to_come?(@now) ? "#{line} If someone else takes it, #{pays} nothing." : line
+      end
+    end
+
+    # What weather stopping the class partway means for this account's places, or nil.
+    def weather_line = (WeatherStop.student_line(@group_class, my_places.size) if my_places.any?)
 
     def details? = %i[open joined full].include?(state)
 
@@ -194,14 +225,15 @@ module GroupClasses
 
     private
 
-    def my_learner(learner, in_this_class:)
+    # place: theirs in this class; nil for a member of a weekly class who cancelled this week.
+    def my_learner(learner, place)
       own = learner.user_id == @user.id
       whose = own ? "your" : "#{Copy.first_name(learner.name)}'s"
       day = Copy.day(@group_class.starts_at)
       question, note, choices =
         if @series.nil?
           [ "Cancel #{whose} place in this class?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
-        elsif in_this_class
+        elsif place
           [ "Do you want to cancel just this class, or the entire series?",
             "Just this class is #{day}. The entire series is every #{@series.weekday_name} from then on.",
             [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ]
@@ -209,7 +241,21 @@ module GroupClasses
           [ "Cancel the entire series?", "#{own ? 'You have' : "#{Copy.first_name(learner.name)} has"} already cancelled #{day}.",
             [ [ "every_week", "Yes, cancel the entire series" ] ] ]
         end
-      MyLearner.new(id: learner.id, name: learner.name, button: "Cancel #{whose} place", question: question, note: note, choices: choices)
+      MyLearner.new(id: learner.id, name: learner.name, button: "Cancel #{whose} place", question: question, note: note, cost: cost(place), choices: choices)
+    end
+
+    def cost(place)
+      cents = LateCancel.cost_cents(place, now: @now) if place
+      LateCancel.cost_line(place, cents, @user) if cents
+    end
+
+    # "24 hours before", or "8 pm the night before": when free cancellation ends in a weekly class.
+    def window_line
+      minute = @series.cancellation_night_before_minute
+      return "#{CancellationWindow.clock(minute)} the night before" if minute
+
+      hours = @series.cancellation_window_hours
+      "#{hours} #{'hour'.pluralize(hours)} before"
     end
 
     # For a weekly class: who has cancelled this week's class but keeps the later weeks. "Chloe has
@@ -282,7 +328,7 @@ module GroupClasses
     def my_places
       return [] unless @user
 
-      @my_places ||= @group_class.places.confirmed.where(id: Family.places(@user).select(:id)).includes(:learner)
+      @my_places ||= @group_class.places.confirmed.where(id: Family.places(@user).select(:id)).includes(:learner, :payer)
                                  .sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
     end
 

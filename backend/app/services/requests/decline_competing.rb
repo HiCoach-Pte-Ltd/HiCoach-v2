@@ -14,6 +14,8 @@ module Requests
   # declined only when none of its times can still be picked (Reschedules::Answer.free?); otherwise
   # the time taken shows as "No longer free" and the others stay on offer. A booking offering several
   # times (another time for a skipped week) is treated the same way (AcceptBooking.free?).
+  # A one-off class that everybody has left doesn't hold its time, and whoever left it late pays
+  # nothing once the time is taken (GroupClasses::LateCancel.free).
   # Competing means sharing at least a minute (Overlap). Call it inside CoachLock.with.
   module DeclineCompeting
     # except: the request being accepted (a Lesson, RecurringSeries or RescheduleRequest), or a list
@@ -82,6 +84,7 @@ module Requests
 
     def self.decline(coach_profile, wanted, except, now)
       CoachLock.with(coach_profile) do
+        left_classes(coach_profile, wanted)
         told = bookings(coach_profile, wanted, except, now) +
                series(coach_profile, wanted, except, now) +
                reschedules(coach_profile, wanted, except, now) +
@@ -154,6 +157,14 @@ module Requests
       end
     end
 
+    def self.left_classes(coach_profile, wanted)
+      late = GroupClassPlace.late.includes(:learner, :payer, group_class: { coach_profile: :user })
+      empty = GroupClass.where(coach_profile: coach_profile, status: "open", group_class_series_id: nil)
+                        .where(id: GroupClassPlace.late.select(:group_class_id))
+                        .where.not(id: GroupClassPlace.confirmed.select(:group_class_id))
+      GroupClasses::LateCancel.free(late.where(group_class: wanted.lessons(empty)))
+    end
+
     def self.overlapping(lessons, wanted, except)
       wanted.lessons(lessons.includes(:learner, :payer)).reject { except.include?(_1) }
     end
@@ -169,6 +180,6 @@ module Requests
                     data: { starts_at: starts_at.in_time_zone.iso8601, ends_at: ends_at.in_time_zone.iso8601 })
     end
 
-    private_class_method :decline, :bookings, :series, :reschedules, :lesson_links, :overlapping, :close, :tell
+    private_class_method :decline, :bookings, :series, :reschedules, :lesson_links, :left_classes, :overlapping, :close, :tell
   end
 end

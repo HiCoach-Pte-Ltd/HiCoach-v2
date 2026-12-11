@@ -258,7 +258,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # 19: one more since a booking can offer several times (BookingTime, read once for all).
     # 21 with students' weather reports and no-show reports: one more query each for the whole list.
     # 22 with lost card holds: one more. 23 with students' disagreements: one more.
-    assert_operator count, :<=, 23
+    # 24 with classes cancelled late: one more.
+    assert_operator count, :<=, 24
   end
 
   test "another series request adds no query" do

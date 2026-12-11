@@ -15,11 +15,14 @@
 #   expired    nobody answered in time (data: reason)
 #   taken      another booking took its time (data: reason)
 #   withdrawn  the student took a booking back
-#   joined     a student joined a class (data: learner); left: a student left it
+#   joined     a student joined a class (data: learner); left: a student left it (and
+#              late_charge_cents: what leaving late costs)
+#   counted    the coach chose whether a student who left late still counts (data: learner, counts)
+#   weather    weather stopped a class partway (data: stopped_at, played_minutes)
 #   seen       the first time someone other than the one who cancelled opened the cancelled lesson
 #              or class (user: who)
 class LessonEvent < ApplicationRecord
-  KINDS = %w[made accepted declined back_on moved cancelled expired taken withdrawn joined left seen].freeze
+  KINDS = %w[made accepted declined back_on moved cancelled expired taken withdrawn joined left counted weather seen].freeze
   # The kinds that end a lesson or class, after which "seen" is recorded.
   ENDING_KINDS = %w[declined cancelled expired taken withdrawn].freeze
   # Cancellation reasons that aren't anyone cancelling: the step they make.

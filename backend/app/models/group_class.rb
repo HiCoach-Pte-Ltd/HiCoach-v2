@@ -5,6 +5,9 @@
 # series' link. rates is the coach's hourly rate per student by class size (GroupClasses::Rates),
 # with a rate for every size from min_students to capacity.
 # It keeps the cancellation window the coach had when it was made, as a lesson does.
+# weather_step_minutes is kept the same way: how time played is rounded up when weather stops it.
+# weather_stopped_at, weather_played_minutes: when weather stopped it partway, and the minutes that
+# count as played (GroupClasses::WeatherStop); the students pay for those only.
 # settled_at: when its students were charged, after it ended (GroupClasses::Settle).
 class GroupClass < ApplicationRecord
   include LinkCode
@@ -48,6 +51,7 @@ class GroupClass < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
   validates :cancelled_detail, inclusion: { in: Cancellation::DETAILS }, allow_nil: true
+  validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
   validate :minimum_fits, :ends_after_it_starts
 
   # Its history, for the admin panel (LessonEvent): made, and cancelled.
@@ -57,6 +61,9 @@ class GroupClass < ApplicationRecord
     if saved_change_to_status? && status == "cancelled"
       LessonEvent.record!(self, "cancelled", at: cancelled_at || Time.current, user: (coach_profile.user if cancelled_reason.in?(%w[coach weather holiday])),
                                              data: { reason: cancelled_reason, detail: cancelled_detail }.compact)
+    end
+    if saved_change_to_weather_stopped_at?
+      LessonEvent.record!(self, "weather", user: coach_profile.user, data: { stopped_at: weather_stopped_at, played_minutes: weather_played_minutes })
     end
   end
 
@@ -97,6 +104,9 @@ class GroupClass < ApplicationRecord
 
   # How many students have joined.
   def joined = places.confirmed.count
+
+  # How many set what each student pays: those in it, and those who cancelled late and still count.
+  def counted = places.counted.count
 
   # "2 of 4 joined".
   def joined_line(count = joined) = "#{count} of #{capacity} joined"

@@ -299,7 +299,7 @@ module StudentHolidays
                           .includes(:group_class_series, :places, coach_profile: :user)
                           .select { freed?(_1.starts_at, _1.ends_at) }
                           .map { ClassWeek.new(group_class: _1, member: member_of(_1)) }
-        (given_up + never).sort_by { _1.group_class.starts_at }.each { _1.why = class_why_not(_1.group_class) }
+        (given_up + never).sort_by { _1.group_class.starts_at }.each { _1.why = _1.place&.late? ? "charged" : class_why_not(_1.group_class) }
       end
     end
 

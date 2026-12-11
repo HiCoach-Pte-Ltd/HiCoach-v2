@@ -7,7 +7,7 @@ module Payments
     private
 
     # What an unpaid place owes was settled when the class ended.
-    def amount = @amount ||= @lesson.unpaid_charge&.amount_cents || GroupClasses::Price.final_cents(@lesson.group_class)
+    def amount = @amount ||= @lesson.unpaid_charge&.amount_cents || GroupClasses::Price.place_cents(@lesson)
     def hold_now = ClassHold.new(@lesson, now: @now, amount_cents: amount).call
   end
 end

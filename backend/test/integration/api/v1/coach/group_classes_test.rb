@@ -302,4 +302,66 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "2 students", "3 students" ], response.parsed_body.dig("group_class", "rates").pluck("label")
     assert_equal %w[2 3 5], GroupClass.sole.rates.keys
   end
+
+  # The class, with Marcus, Priya and Sarah in it and paying by card.
+  def class_of_three
+    %i[marcus priya sarah_koh].each { give_card(users(_1)) }
+    create_class(duration_minutes: 60)
+    GroupClass.find(response.parsed_body.dig("group_class", "id")).tap do |group_class|
+      at_sample_time { %i[marcus priya sarah_koh].each { GroupClasses::Join.new(group_class, users(_1), now: Time.current, myself: true).call } }
+    end
+  end
+
+  test "a student who cancelled late waits in the requests, and the answer comes back on the class" do
+    with_payments do
+      group_class = class_of_three
+      travel_to(t("2026-12-16 07:00")) do
+        GroupClasses::Leave.new(group_class, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: Time.current).call
+        get "/api/v1/coach/requests", headers: auth(:daniel)
+        asked = response.parsed_body["late_class_cancels"].sole
+        assert_equal group_class.id, asked.dig("group_class", "id")
+        assert_equal "What do the other 2 students pay?", asked["question"]
+
+        answer = "/api/v1/coach/group_classes/#{group_class.id}/late_cancels/#{asked['id']}"
+        post answer, params: {}, headers: auth(:daniel), as: :json
+        assert_response :bad_request
+        post answer, params: { counts: "maybe" }, headers: auth(:daniel), as: :json
+        assert_response :bad_request
+        post answer, params: { counts: false }, headers: auth(:other_coach), as: :json
+        assert_response :not_found
+        post answer, params: { counts: false }, headers: auth(:daniel), as: :json
+        assert_response :ok
+        assert_equal "Priya cancelled late and pays S$50. You chose that Priya doesn't count towards the class size.",
+                     response.parsed_body.dig("group_class", "late_cancels").sole["line"]
+        post answer, params: { counts: true }, headers: auth(:daniel), as: :json
+        assert_response :conflict
+        assert_equal "not_waiting", error_code
+      end
+    end
+  end
+
+  test "reporting weather: the sheet's times, then the class with what each student pays" do
+    with_payments do
+      group_class = class_of_three
+      group_class.update!(weather_step_minutes: 15)
+      path = "/api/v1/coach/group_classes/#{group_class.id}"
+      at_sample_time { get "#{path}/weather_options", headers: auth(:daniel) }
+      assert_equal "not_reportable", error_code
+
+      travel_to(t("2026-12-16 08:22")) do
+        get "#{path}/weather_options", headers: auth(:other_coach)
+        assert_response :not_found
+        get "#{path}/weather_options", headers: auth(:daniel)
+        assert_response :ok
+        assert_matches_example "coach_group_class_weather_options.json", response.parsed_body
+        stop = response.parsed_body["stop_times"].last
+        post "#{path}/weather_report", params: { stopped_at: "soon" }, headers: auth(:daniel), as: :json
+        assert_equal "invalid_time", error_code
+        post "#{path}/weather_report", params: { stopped_at: stop["stopped_at"] }, headers: auth(:daniel), as: :json
+        assert_response :created
+        assert_equal [ "Weather stopped the class at 8:20 am. 30 min counts as played, so each student pays S$25.", false ],
+                     response.parsed_body["group_class"].values_at("weather_line", "can_report_weather")
+      end
+    end
+  end
 end

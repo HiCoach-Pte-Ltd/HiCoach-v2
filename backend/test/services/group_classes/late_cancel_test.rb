@@ -1,0 +1,279 @@
+require "test_helper"
+
+# Cancelling a place in a class late (spec, "Paying for a class", Joshua, 11 Dec 2026). The class is 1
+# hour on Wed 16 Dec at 8:00 am, for up to 4 and needing 2, at his figures: S$60 each for two, S$50
+# each for three, S$55 each for four. Free cancellation ends on Tue 15 Dec at 8:00 am.
+class GroupClasses::LateCancelTest < ActiveSupport::TestCase
+  def now = t("2026-12-12 08:45")
+  # An hour before the class.
+  def late = t("2026-12-16 07:00")
+  def coach = coach_profiles(:daniel)
+
+  setup do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    coach.update!(cancellation_window_hours: 24, cancellation_night_before_minute: nil)
+    %i[marcus priya sarah_koh lisa].each { give_card(users(_1)) }
+  end
+
+  def make_class(**overrides)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre",
+               capacity: 4, min_students: 2, title: "Beginners' clinic",
+               rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 },
+                        { students: 4, hourly_rate_cents: 5500 } ] }.merge(overrides)
+    travel_to(now) { GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call }
+  end
+
+  def join(group_class, user, at: now, **who)
+    who = { myself: true } if who.empty?
+    travel_to(at) { GroupClasses::Join.new(group_class, users(user), now: at, **who).call }
+  end
+
+  def leave(group_class, user, at:, learner: user)
+    GroupClasses::Leave.new(group_class, users(user), learner_id: learners(learner).id, scope: "this_class", now: at).call
+  end
+
+  def answer(group_class, learner, counts:, at: late)
+    GroupClasses::AnswerLateCancel.new(group_class, place_of(group_class, learner).id, counts: counts, now: at).call
+  end
+
+  def run_job(at) = travel_to(at) { ClassPaymentsJob.perform_now }
+  def place_of(group_class, learner) = group_class.places.find_by!(learner: learners(learner))
+  def asked(group_class, at: late) = GroupClasses::LateCancel.waiting(group_class.reload, now: at)
+  def listed(group_class, at: late) = GroupClasses::Details.call(group_class.reload, now: at)[:late_cancels]
+  def told(user, kind) = Notification.where(user: users(user), kind: kind)
+
+  # What each student was charged, by learner.
+  def charged(group_class)
+    group_class.places.includes(:learner, :card_payments).to_h { |place| [ place.learner.name, place.card_payments.sum { _1.charged_cents.to_i } ] }
+  end
+
+  def refusal
+    yield
+    nil
+  rescue Requests::Refused => e
+    e.code
+  end
+
+  # Marcus, Priya and Sarah have joined; Priya cancels an hour before.
+  def class_priya_left(**overrides)
+    make_class(**overrides).tap do |group_class|
+      %i[marcus priya sarah_koh].each { join(group_class, _1) }
+      leave(group_class, :priya, at: late)
+    end
+  end
+
+  test "with no answer from the coach, Priya counts: all three pay S$50" do
+    with_payments do |fake|
+      group_class = class_priya_left
+      assert_equal 5000, place_of(group_class, :priya).late_charge_cents
+      run_job(late)
+      assert_empty fake.released, "her hold is kept until the class ends"
+
+      run_job(t("2026-12-16 09:00"))
+      assert_equal({ "Marcus Tan" => 5000, "Priya Lim" => 5000, "Sarah Koh" => 5000 }, charged(group_class))
+      assert_equal [ 4720 ] * 3, CoachEarning.where(group_class_place: group_class.places).map(&:amount_cents)
+      assert_equal "Priya cancelled late and pays S$50. You didn't choose before the class started, so Priya still counts towards the class size.",
+                   listed(group_class, at: t("2026-12-16 09:00")).sole[:line]
+    end
+  end
+
+  test "the coach says Priya counts: the same S$50 each" do
+    with_payments do
+      group_class = class_priya_left
+      answer(group_class, :priya, counts: true)
+      run_job(t("2026-12-16 09:00"))
+      assert_equal({ "Marcus Tan" => 5000, "Priya Lim" => 5000, "Sarah Koh" => 5000 }, charged(group_class))
+    end
+  end
+
+  test "the coach says Priya doesn't count: the other two pay S$60, and Priya still pays S$50" do
+    with_payments do
+      group_class = class_priya_left
+      answer(group_class, :priya, counts: false)
+      run_job(t("2026-12-16 09:00"))
+      assert_equal({ "Marcus Tan" => 6000, "Priya Lim" => 5000, "Sarah Koh" => 6000 }, charged(group_class))
+    end
+  end
+
+  test "the coach is asked what the others pay, with each answer's price, once" do
+    with_payments do
+      group_class = class_priya_left
+      asked = travel_to(late) { Coach::Requests.new(coach).call[:late_class_cancels].sole }
+      assert_equal [ "Priya Lim", "Priya cancelled late and pays S$50.", "What do the other 2 students pay?",
+                     "Choose before Wed 16 Dec, 8:00 am. If you don't, Priya still counts. You can't change your answer afterwards." ],
+                   asked.values_at(:learner_name, :line, :question, :answer_by_line)
+      assert_equal [ [ true, "S$50 each, as if Priya came" ], [ false, "S$60 each, the rate for 2" ] ], asked[:choices].map(&:values)
+      assert_equal [ group_class.id, "Beginners' clinic" ], asked[:group_class].values_at(:id, :title)
+      before = travel_to(late) { Coach::Requests.waiting_count(coach) }
+
+      answer(group_class, :priya, counts: false)
+      assert_equal before - 1, travel_to(late) { Coach::Requests.waiting_count(coach) }
+      assert_equal [ "Priya cancelled late and pays S$50. You chose that Priya doesn't count towards the class size.", nil, [] ],
+                   listed(group_class).sole.values_at(:line, :question, :choices)
+      assert_equal "not_waiting", refusal { answer(group_class, :priya, counts: true) }
+      assert_equal false, place_of(group_class, :priya).still_counts
+    end
+  end
+
+  test "once the class starts there is nothing to answer" do
+    with_payments do
+      group_class = class_priya_left
+      start = t("2026-12-16 08:00")
+      assert_equal "not_waiting", refusal { answer(group_class, :priya, counts: false, at: start) }
+      assert_empty travel_to(start) { Coach::Requests.waiting_late_class_cancels(coach) }
+      assert_nil place_of(group_class, :priya).still_counts
+    end
+  end
+
+  test "with two in the class, one who cancels late pays S$60 and nothing is asked: the other pays S$60 either way" do
+    with_payments do
+      group_class = make_class
+      %i[marcus priya].each { join(group_class, _1) }
+      leave(group_class, :priya, at: late)
+      assert_empty asked(group_class)
+      assert_equal "Priya cancelled late and pays S$60.", listed(group_class).sole[:line]
+      run_job(t("2026-12-16 09:00"))
+      assert_equal({ "Marcus Tan" => 6000, "Priya Lim" => 6000 }, charged(group_class))
+    end
+  end
+
+  test "cancelling in time is free: free cancellation ends at 8:00 am the day before" do
+    with_payments do |fake|
+      group_class = make_class
+      %i[marcus priya sarah_koh].each { join(group_class, _1) }
+      leave(group_class, :priya, at: t("2026-12-15 08:00"))
+      leave(group_class, :marcus, at: t("2026-12-15 08:01"))
+      assert_equal [ 6000, nil ], [ place_of(group_class, :marcus).late_charge_cents, place_of(group_class, :priya).late_charge_cents ]
+      run_job(t("2026-12-15 08:05"))
+      assert_equal 1, fake.released.size
+      assert_empty told(:priya, "class_late_charge")
+      assert_equal 6000, told(:marcus, "class_late_charge").sole.data["amount_cents"]
+    end
+  end
+
+  test "the coach is told what a late one pays" do
+    with_payments { class_priya_left }
+    assert_equal [ "Priya Lim", 5000, 2 ],
+                 told(:daniel, "class_left").sole.data.values_at("learner_name", "late_charge_cents", "joined")
+  end
+
+  test "someone else takes the last place: Priya pays nothing and is told, and the coach is asked nothing" do
+    with_payments do
+      group_class = class_priya_left(capacity: 3, rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 } ])
+      assert_equal 1, asked(group_class).size
+      assert_equal :joined, join(group_class, :lisa, at: late + 5.minutes).status
+      assert_nil place_of(group_class, :priya).late_charge_cents
+      assert_equal 1, told(:priya, "class_place_taken").count
+      assert_empty asked(group_class)
+
+      run_job(t("2026-12-16 09:00"))
+      assert_equal [ 0, 5000, 5000, 5000 ], charged(group_class).values.sort
+      assert_equal 0, charged(group_class)["Priya Lim"]
+    end
+  end
+
+  test "with a place to spare, someone joining doesn't take Priya's: four pay the rate for four" do
+    with_payments do
+      group_class = class_priya_left
+      join(group_class, :lisa, at: late + 5.minutes)
+      run_job(t("2026-12-16 09:00"))
+      assert_equal 5000, charged(group_class)["Priya Lim"], "the price when she cancelled"
+      assert_equal [ 5000, 5500, 5500, 5500 ], charged(group_class).values.sort
+    end
+  end
+
+  test "Priya joins again: the charge for cancelling is gone, and she pays as the others do" do
+    with_payments do
+      group_class = class_priya_left
+      answer(group_class, :priya, counts: false)
+      assert_equal :joined, join(group_class, :priya, at: late + 10.minutes).status
+      assert_equal [ "confirmed", nil, nil ], place_of(group_class, :priya).attributes.values_at("status", "late_charge_cents", "still_counts")
+      run_job(t("2026-12-16 09:00"))
+      assert_equal [ 5000 ], charged(group_class).values.uniq
+    end
+  end
+
+  test "the coach cancels the class afterwards: Priya is told with the others, and nobody is charged" do
+    with_payments do |fake|
+      group_class = class_priya_left
+      assert_equal "Its 3 students are told, and nobody is charged.", GroupClasses::Details.call(group_class.reload, now: late)[:cancel_line]
+      GroupClasses::Cancel.new(coach, group_class, scope: "this_class", reason: "other", now: late + 10.minutes).call
+      assert_equal 1, told(:priya, "class_cancelled").count
+      run_job(t("2026-12-16 09:00"))
+      assert_empty fake.captured
+      assert_equal 3, fake.released.size
+      assert_empty listed(group_class)
+    end
+  end
+
+  test "a late cancel doesn't make the class too small, and with everybody gone late they still pay" do
+    with_payments do
+      group_class = make_class
+      %i[marcus priya].each { join(group_class, _1) }
+      %i[marcus priya].each { leave(group_class, _1, at: t("2026-12-15 12:00")) }
+      GroupClasses::MinimumCheck.new(now: t("2026-12-15 20:00")).call
+      assert_equal "open", group_class.reload.status
+      assert_empty asked(group_class, at: t("2026-12-15 20:00")), "there are no others"
+      run_job(t("2026-12-16 09:00"))
+      assert_equal({ "Marcus Tan" => 6000, "Priya Lim" => 6000 }, charged(group_class))
+    end
+  end
+
+  test "another booking takes the time of a class everybody left late: they pay nothing and are told" do
+    with_payments do
+      group_class = make_class(min_students: 1, capacity: 2,
+                               rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ])
+      join(group_class, :marcus)
+      leave(group_class, :marcus, at: late)
+      assert_equal 8000, place_of(group_class, :marcus).late_charge_cents
+      Requests::DeclineCompeting.call(coach, starts_at: group_class.starts_at, ends_at: group_class.ends_at, except: [], now: late)
+      assert_nil place_of(group_class, :marcus).late_charge_cents
+      assert_equal 1, told(:marcus, "class_place_taken").count
+    end
+  end
+
+  test "a declined card is owed for the late place's own price" do
+    with_payments do |fake|
+      group_class = class_priya_left
+      answer(group_class, :priya, counts: false)
+      place = place_of(group_class, :priya)
+      place.card_payments.sole.update!(status: "released")
+      fake.decline_with = "issuer_declined"
+      run_job(t("2026-12-16 09:00"))
+      assert_equal 5000, place.reload.unpaid_charge.amount_cents
+    end
+  end
+
+  test "a student's holiday set late is charged the same way, and its review says so; the coach's holiday for them isn't" do
+    with_payments do
+      group_class = make_class
+      %i[marcus priya sarah_koh].each { join(group_class, _1) }
+      plan = StudentHolidays::Plan.new(users(:priya), learners: [ learners(:priya) ], starts_on: Date.new(2026, 12, 16),
+                                                      ends_on: Date.new(2026, 12, 17), now: late)
+      line = Student::HolidayReview.new(plan, users(:priya), now: late).lines.find { _1.title.start_with?("Beginners' clinic") }
+      assert_equal "Your place is given up. It's less than 24 hours before the class, so you pay S$50 for the place.", line.detail
+      assert line.charged
+
+      StudentHolidays::Set.new(users(:priya), learners: [ learners(:priya) ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17),
+                                              now: late).call
+      assert_equal 5000, place_of(group_class, :priya).late_charge_cents
+    end
+  end
+
+  test "with payments off, or for someone who never saved a card, cancelling late is free" do
+    group_class = make_class
+    join(group_class, :marcus)
+    leave(group_class, :marcus, at: late)
+    assert_nil place_of(group_class, :marcus).late_charge_cents
+  end
+
+  test "Home's more booked counts a late canceller's payment" do
+    with_payments do
+      group_class = class_priya_left
+      expected = -> { Coach::ExpectedEarnings.new(coach, now: late).classes(late..t("2026-12-17 00:00")) }
+      assert_equal [ [ group_class, 4720 * 3 ] ], expected.call
+      answer(group_class, :priya, counts: false)
+      assert_equal [ [ group_class, 4720 + (5684 * 2) ] ], expected.call
+    end
+  end
+end

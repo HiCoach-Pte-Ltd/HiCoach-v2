@@ -138,4 +138,48 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
     assert_not charge.paid?
   end
+
+  test "the page says when cancelling stops being free, and the pop-up and the page say what a late one pays" do
+    give_card(lisa)
+    coach.update!(cancellation_window_hours: 24, cancellation_night_before_minute: nil)
+    @class = make_class("2026-12-16T08:00:00+08:00")
+    with_payments do
+      travel_to(now) do
+        sign_in_lisa
+        get path
+        assert_includes shown, "Free to cancel until Tue 15 Dec, 8:00 am. After that you pay for your place."
+        post "#{path}/join", params: { myself: "1" }
+        get path
+        assert_includes shown, "You aren't charged for cancelling. Daniel is told."
+      end
+      travel_to(t("2026-12-16 07:00")) do
+        sign_in_lisa
+        get path
+        assert_includes shown, "It's less than 24 hours before the class, so you pay S$60 for the place."
+        assert_not_includes shown, "You aren't charged for cancelling."
+        post "#{path}/leave", params: { learner_id: Learner.find_by!(user: lisa).id, scope: "this_class" }
+        follow_redirect!
+        assert_includes shown, "The place is cancelled. Daniel has been told."
+        assert_includes shown, "You cancelled after free cancellation ended, so you pay S$60 for your place. If someone else takes it, you pay nothing."
+        assert_includes shown, "It's less than 24 hours before the class, so if you join and then cancel, you pay for your place."
+      end
+    end
+  end
+
+  test "once weather has stopped the class, the page says what the student pays" do
+    give_card(lisa)
+    @class.update!(weather_step_minutes: 15)
+    with_payments do
+      travel_to(now) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1" }
+      end
+      travel_to(t("2026-12-16 08:25")) do
+        GroupClasses::WeatherStop.new(@class, now: Time.current).report(stopped_at: t("2026-12-16 08:20"))
+        sign_in_lisa
+        get path
+        assert_includes shown, "Weather stopped the class at 8:20 am. 30 min counts as played, so you pay S$30."
+      end
+    end
+  end
 end

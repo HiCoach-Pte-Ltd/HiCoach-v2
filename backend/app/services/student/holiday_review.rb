@@ -93,8 +93,10 @@ module Student
       @plan.places.map do |place|
         group_class = place.group_class
         whose = own?(place.learner) ? "Your" : "#{Copy.first_name(place.learner.name)}'s"
+        cents = GroupClasses::LateCancel.cost_cents(place, now: @now) unless @plan.coach
+        detail = [ "#{whose} place is given up.", (GroupClasses::LateCancel.cost_line(place, cents, @user) if cents) ].compact.join(" ")
         [ group_class.starts_at, Line.new(title: "#{group_class.shown_title}, #{Copy.day_time(group_class.starts_at)}",
-                                          detail: "#{whose} place is given up.", charged: false) ]
+                                          detail: detail, charged: !cents.nil?) ]
       end
     end
   end

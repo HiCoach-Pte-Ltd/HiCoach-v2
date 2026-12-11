@@ -37,7 +37,11 @@ module Admin
       when "withdrawn" then "Student took the request back"
       when "joined" then "#{Learner.find_by(id: data['learner'])&.name || 'A student'} joined"
       when "left"
-        "#{Learner.find_by(id: data['learner'])&.name || 'A student'} left#{' (the payment couldn\'t be held)' if data['reason'] == 'card'}"
+        "#{Learner.find_by(id: data['learner'])&.name || 'A student'} left#{' (the payment couldn\'t be held)' if data['reason'] == 'card'}" \
+          "#{" (late, pays #{Copy.money(data['late_charge_cents'])})" if data['late_charge_cents']}"
+      when "counted"
+        "Coach chose that #{Learner.find_by(id: data['learner'])&.name || 'the student'} #{data['counts'] ? 'still counts' : "doesn't count"}"
+      when "weather" then "Weather stopped it at #{time(data['stopped_at'])}, #{data['played_minutes']} min count as played"
       when "seen" then "Seen"
       end
     end
