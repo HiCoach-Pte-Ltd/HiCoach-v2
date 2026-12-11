@@ -1,0 +1,274 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/pressable.dart';
+import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/tab_bar.dart';
+import 'agenda_card.dart';
+import 'student_models.dart';
+import 'student_page.dart';
+import 'student_providers.dart';
+
+const _listPadding = EdgeInsets.fromLTRB(
+  HiCoachShape.space20,
+  HiCoachShape.space16,
+  HiCoachShape.space20,
+  HiCoachShape.space32,
+);
+
+/// The student's lessons (design/student, Lessons and Lessons-history): what
+/// is coming up, and what has been.
+class StudentLessonsScreen extends StatefulWidget {
+  const StudentLessonsScreen({super.key});
+
+  @override
+  State<StudentLessonsScreen> createState() => _StudentLessonsScreenState();
+}
+
+class _StudentLessonsScreenState extends State<StudentLessonsScreen> {
+  int _shown = 0;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.colors.paper2,
+    body: SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HiCoachShape.space20,
+              HiCoachShape.space20,
+              HiCoachShape.space20,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space12,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Lessons',
+                    style: HiCoachText.title1.copyWith(
+                      color: context.colors.ink,
+                    ),
+                  ),
+                ),
+                HcSegmentedControl(
+                  segments: const [
+                    HcSegment('Coming up'),
+                    HcSegment('History'),
+                  ],
+                  selectedIndex: _shown,
+                  onChanged: (i) => setState(() => _shown = i),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: _shown == 0 ? const _ComingUp() : const _History()),
+        ],
+      ),
+    ),
+    bottomNavigationBar: HcStudentTabBar(
+      currentIndex: 1,
+      onSelected: (i) => context.go(Routes.forStudentTab(i)),
+    ),
+  );
+}
+
+/// What needs an answer first, then everything else by date.
+class _ComingUp extends ConsumerWidget {
+  const _ComingUp();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(comingUpProvider);
+    final cards = state.value;
+    final List<Widget> children;
+    if (cards == null) {
+      children = [
+        StudentNotLoaded(
+          state: state,
+          failed: "Couldn't load your lessons.",
+          onRetry: () => ref.invalidate(comingUpProvider),
+        ),
+      ];
+    } else if (cards.isEmpty) {
+      children = const [
+        HcEmptyStateCard(
+          title: 'Nothing coming up',
+          text: "To book a lesson, open your coach's link.",
+        ),
+      ];
+    } else {
+      bool asks(AgendaCard card) => card.state == CardState.waitingForYou;
+      final first = cards.where(asks).toList();
+      final rest = cards.where((card) => !asks(card)).toList();
+      children = [
+        if (first.isNotEmpty) ...[
+          WaitingForYou(first),
+          const SizedBox(height: HiCoachShape.space24),
+        ],
+        if (rest.isNotEmpty)
+          AgendaSection(
+            first.isEmpty ? null : 'By date',
+            cards: [
+              for (final card in rest)
+                AgendaCardView(
+                  card,
+                  // Only when it is surely the next lesson. One before it that
+                  // somebody asked to move is booked too, and the card doesn't
+                  // say so.
+                  next: card == cards.first && card.state == CardState.booked,
+                ),
+            ],
+          ),
+      ];
+    }
+    return StudentList(
+      onRefresh: () => ref.refresh(comingUpProvider.future),
+      padding: _listPadding,
+      children: children,
+    );
+  }
+}
+
+class _History extends ConsumerWidget {
+  const _History();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(pastLessonsProvider);
+    final past = state.value;
+    return StudentList(
+      onRefresh: () => ref.refresh(pastLessonsProvider.future),
+      padding: _listPadding,
+      children: [
+        if (past == null)
+          StudentNotLoaded(
+            state: state,
+            failed: "Couldn't load your history.",
+            onRetry: () => ref.invalidate(pastLessonsProvider),
+          )
+        else if (past.months.isEmpty)
+          const HcEmptyStateCard(
+            title: 'No past lessons',
+            text: 'A lesson moves here once it is over.',
+          )
+        else
+          for (final month in past.months)
+            Padding(
+              padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
+              child: AgendaSection(
+                month.name,
+                cards: [
+                  HcList(children: [for (final l in month.lessons) _Past(l)]),
+                ],
+              ),
+            ),
+        if (past?.nextPage != null) const _ShowMore(),
+      ],
+    );
+  }
+}
+
+/// A lesson that is over: when, what, whose, and what it cost at the right.
+class _Past extends StatelessWidget {
+  const _Past(this.lesson);
+
+  final PastLesson lesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final id = lesson.id;
+    final label = HiCoachText.label.copyWith(color: c.ink);
+    return HcPressable(
+      onTap: id == null ? null : () => context.push(Routes.studentLesson(id)),
+      builder: (context, pressed) => Semantics(
+        container: true,
+        button: id != null,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
+          ),
+          color: pressed ? c.emerald50 : c.paper,
+          child: Row(
+            spacing: HiCoachShape.space12,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      lesson.when,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                    Text(lesson.title, style: label),
+                    if (lesson.who case final who?)
+                      Text(who, style: label.copyWith(color: c.grey)),
+                  ],
+                ),
+              ),
+              if (lesson.cost case final cost?)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 128),
+                  child: Text(cost, textAlign: TextAlign.end, style: label),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShowMore extends ConsumerStatefulWidget {
+  const _ShowMore();
+
+  @override
+  ConsumerState<_ShowMore> createState() => _ShowMoreState();
+}
+
+class _ShowMoreState extends ConsumerState<_ShowMore> {
+  bool _loading = false;
+
+  Future<void> _more() async {
+    setState(() => _loading = true);
+    try {
+      await ref.read(pastLessonsProvider.notifier).showMore();
+    } on Object catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              e is ApiError ? e.message : "Couldn't load your history.",
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: OutlinedButton(
+      onPressed: _loading ? null : _more,
+      child: const Text('Show more'),
+    ),
+  );
+}

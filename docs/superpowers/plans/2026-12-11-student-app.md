@@ -46,8 +46,12 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
    to press yet except opening the map. Server done 11 Dec 2026: `GET /api/v1/student/home`,
    `lessons`, `lessons/history` and `lessons/:id`, on the same records as the website
    (`Student::Agenda`, `Student::History`, `Student::LessonPage`), with the app's shorter words in
-   `Student::App`. A lesson's page doesn't carry the coach's request, a report or a disagreement
-   yet: A4 and A10 add them with their buttons.
+   `Student::App`. The screens done 11 Dec 2026. A lesson's page doesn't carry the coach's request, a
+   report or a disagreement yet: A4 and A10 add them with their buttons. Until then each place says
+   "on hicoach.app for now" (`student_page.dart`): A4 takes the line off a lesson's page, A5 off a
+   payment, and A4 and A7 off "Waiting for you". Only a lesson's card opens something; A6 opens a
+   weekly request, A7 a lesson link and a class, A9 a skipped week. Book and Message come to the
+   coach's card with A6 and A8.
 4. **A4, changing a lesson.** Cancel with its cost said first, move, answer the coach's request, take
    a request back, and the weekly lesson's choices.
 5. **A5, the card.** First a trial on a real iPhone and a real Android phone with Airwallex's test
@@ -148,3 +152,6 @@ goes back to Joshua, with the website's page as the way out.
   Next: A3, the server first.
 - 11 Dec 2026: A2's screens merged (PR 274). A3 on Joshua's "Yes, start": the server. Next: A3's
   screens.
+- 11 Dec 2026: A3's server merged (PR 276). Its screens on Joshua's "Yes you can build the home and
+  lesson screen". He also asked what happens to a request for a later date: Lessons now has "Waiting
+  for you" at its top, and its drawing was changed to match. Next: A4, changing a lesson.

@@ -9,15 +9,14 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/empty_state_card.dart';
-import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/tab_bar.dart';
 
-// The four screens of a student or parent (docs/requirements.md, "Student
-// screens in the phone app"). Home's and Lessons' content comes with piece A3
-// of the student app plan, Messages with A8 and Account's rows with A9; until
-// then each says where to find it.
+// Messages and Account, the last two tabs of a student or parent
+// (docs/requirements.md, "Student screens in the phone app"). Their content
+// comes with pieces A8 and A9 of the student app plan; until then Messages
+// says where to find it.
 
 /// A student screen with its tab lit.
 class _StudentTab extends StatelessWidget {
@@ -87,46 +86,6 @@ class _NotHereYet extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(HiCoachShape.space20),
     child: HcEmptyStateCard(title: title, text: text),
-  );
-}
-
-class StudentHomeScreen extends ConsumerWidget {
-  const StudentHomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionControllerProvider);
-    return _StudentTab(
-      index: 0,
-      children: [
-        HcInkBand(
-          child: Semantics(
-            header: true,
-            child: Text(
-              session is SignedIn ? 'Hi ${session.user.firstName}' : 'Hi',
-              style: HiCoachText.title1.copyWith(color: context.colors.paper),
-            ),
-          ),
-        ),
-        const _NotHereYet(
-          "Lessons aren't in the app yet",
-          "See yours on hicoach.app. To book one, open your coach's link.",
-        ),
-      ],
-    );
-  }
-}
-
-class StudentLessonsScreen extends StatelessWidget {
-  const StudentLessonsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _StudentTab(
-    index: 1,
-    children: [
-      _Title('Lessons'),
-      _NotHereYet("Lessons aren't in the app yet", 'See yours on hicoach.app.'),
-    ],
   );
 }
 
