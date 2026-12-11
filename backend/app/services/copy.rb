@@ -491,6 +491,13 @@ module Copy
     "Ask #{first_name} about the court"
   end
 
+  # Under "Rain near Farrer Park Tennis Centre in the last hour", on the notice the app shows over any
+  # screen: which lesson or class it is about.
+  def self.rain_notice_line(event)
+    what = event.is_a?(GroupClass) ? "class, #{event.shown_title}" : "lesson with #{event.learner.name}"
+    "Before your #{time(event.starts_at)} #{what}."
+  end
+
   # The message the coach can send; they see it first and can change it.
   def self.rain_ask_message(first_name, place, starts_at)
     "Hi #{first_name}, it has rained near #{place} in the last hour. How does the court look? "       "Is our #{time(starts_at)} lesson still on?"

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
+import '../../features/rain/rain_notice.dart';
 import '../../features/schedule/requests_alarm.dart';
 import '../auth/session_controller.dart';
 import '../layout/wide_layout.dart';
@@ -102,7 +103,10 @@ class _AppFrameState extends ConsumerState<AppFrame>
         wide: false,
         child: RequestsAlarm(
           active: signedIn,
-          child: PhoneFrame(enabled: widget.phoneFrame, child: widget.child),
+          child: PhoneFrame(
+            enabled: widget.phoneFrame,
+            child: RainNoticeFrame(active: signedIn, child: widget.child),
+          ),
         ),
       );
     }
@@ -110,7 +114,10 @@ class _AppFrameState extends ConsumerState<AppFrame>
       wide: true,
       child: RequestsAlarm(
         active: signedIn,
-        child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
+        child: RainNoticeFrame(
+          active: signedIn,
+          child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
+        ),
       ),
     );
   }

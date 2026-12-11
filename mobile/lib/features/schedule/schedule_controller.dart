@@ -9,6 +9,7 @@ import '../lesson/lesson_controller.dart';
 import '../lesson/student_report.dart';
 import '../links/group_class_controller.dart';
 import '../links/late_cancel.dart';
+import '../rain/rain_notice.dart';
 import 'schedule_models.dart';
 
 /// The coach's four weeks (the API's default range). Dropped when the screen
@@ -50,7 +51,11 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     final snoozed = json.containsKey('snoozed_until')
         ? jsonOptInstant(json, 'snoozed_until')
         : null;
-    if (ref.mounted) ref.read(requestsSnoozeProvider.notifier).set(snoozed);
+    final rain = RainNotice.listFromJson(json);
+    if (ref.mounted) {
+      ref.read(requestsSnoozeProvider.notifier).set(snoozed);
+      ref.read(rainNoticesProvider.notifier).set(rain);
+    }
     return requests;
   }
 
