@@ -313,7 +313,7 @@ module Coach
     end
 
     def waived_line(waivable)
-      return unless waivable.waived_minutes
+      return unless waivable.waived_minutes && !@lesson.refunded_by_hicoach?
 
       LessonDetailLines.waived(waivable.waived_at, waivable.waived_minutes, payer: @payment.payer_first_name)
     end

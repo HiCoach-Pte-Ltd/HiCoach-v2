@@ -1,5 +1,6 @@
 # A coach can give credit back on top of what the rules give (a waiver), in 5-minute steps, until
-# 2 weeks after the lesson's end. The total given back for a lesson never passes its length.
+# 2 weeks after the lesson's end, unless HiCoach has decided a disagreement about the lesson for the
+# student (the credit given back before is then taken back). The total given back for a lesson never passes its length.
 # Shared by Cancellation and WeatherReport; the including model has `lesson`, `waived_minutes` and
 # `#rules_credit_back_minutes` (the credit the rules already give back, in minutes).
 module Waivable
@@ -25,7 +26,7 @@ module Waivable
   end
 
   def waivable?(now:)
-    waivable_max_minutes.positive? && now <= lesson.ends_at + WAIVABLE_FOR
+    waivable_max_minutes.positive? && now <= lesson.ends_at + WAIVABLE_FOR && !lesson.refunded_by_hicoach?
   end
 
   def waiver_steps

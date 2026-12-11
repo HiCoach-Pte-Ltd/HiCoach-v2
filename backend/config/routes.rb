@@ -234,7 +234,10 @@ Rails.application.routes.draw do
       resources :disputes, only: :index
       # The dispute log: lessons a student or coach disagrees about.
       resources :disagreements, only: :index do
-        post :decide, on: :member
+        member do
+          post :decide
+          post :refund_again
+        end
         get "files/:file_id", on: :collection, action: :file, as: :file
       end
     end

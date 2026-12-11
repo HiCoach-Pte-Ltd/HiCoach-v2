@@ -5,8 +5,13 @@
 # it. While it is open the coach's pay for the lesson stays pending (Coach::Wallet).
 class Disagreement < ApplicationRecord
   SIDES = %w[student coach].freeze
-  # unchanged: the lesson and its charge stay as they are.
-  OUTCOMES = %w[unchanged].freeze
+  # - unchanged: the lesson and its charge stay as they are.
+  # - refunded: for the student. refunded_minutes of the lesson went back, as refunded_cents to the
+  #   card and refunded_credit_minutes of new credit, or it isn't owed any more. Credit given back for
+  #   it before and not used, credit_taken_back_minutes, is gone (Disagreements::GiveBack).
+  # - charged: for the coach. A lesson cancelled because the coach didn't show up went ahead after
+  #   all, and is charged (Disagreements::ChargeAfterAll).
+  OUTCOMES = %w[unchanged refunded charged].freeze
   MAX_LENGTH = 1000
 
   belongs_to :lesson
@@ -29,6 +34,8 @@ class Disagreement < ApplicationRecord
   scope :for_coach_to_answer, -> { undecided.where(side: "student", replied_at: nil) }
 
   def decided? = decided_at.present?
+  def refunded? = outcome == "refunded"
+  def charged? = outcome == "charged"
 
   # Whether this side ("student" or "coach") can still send theirs.
   def waits_for?(asked) = !decided? && replied_at.nil? && side != asked

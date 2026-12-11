@@ -26,7 +26,7 @@ class DisagreementsTest < ActiveSupport::TestCase
   end
 
   def decide(disagreement, decision: "The chat shows Daniel arrived at 11:05.", by: staff, at: "2026-12-13 10:00")
-    Disagreements::Decide.new(disagreement, decision: decision, by: by, now: t(at)).call
+    Disagreements::Decide.new(disagreement, choice: "unchanged", decision: decision, by: by, now: t(at)).call
   end
 
   test "a lesson that went ahead can be disagreed about from its end for 48 hours, by either side" do

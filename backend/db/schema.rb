@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_060000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_070000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -151,6 +151,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_060000) do
     t.index ["lesson_id"], name: "index_card_payments_on_open_lesson", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'held'::character varying, 'needs_action'::character varying])::text[]))"
     t.index ["payer_id"], name: "index_card_payments_on_payer_id"
     t.index ["payment_card_id"], name: "index_card_payments_on_payment_card_id"
+  end
+
+  create_table "card_refunds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "card_payment_id", null: false
+    t.integer "amount_cents", null: false
+    t.string "status", default: "starting", null: false
+    t.string "request_id", null: false
+    t.string "airwallex_id"
+    t.string "airwallex_status"
+    t.string "failure_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
+    t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
+    t.index ["request_id"], name: "index_card_refunds_on_request_id", unique: true
+    t.index ["status"], name: "index_card_refunds_on_status"
   end
 
   create_table "chat_openings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -394,6 +410,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_060000) do
     t.text "decision"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "refunded_minutes"
+    t.integer "refunded_cents", default: 0, null: false
+    t.integer "refunded_credit_minutes", default: 0, null: false
+    t.integer "credit_taken_back_minutes", default: 0, null: false
     t.index ["decided_at"], name: "index_disagreements_on_decided_at"
     t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
@@ -1163,6 +1183,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_060000) do
   add_foreign_key "card_payments", "lessons"
   add_foreign_key "card_payments", "payment_cards"
   add_foreign_key "card_payments", "users", column: "payer_id"
+  add_foreign_key "card_refunds", "card_payments"
   add_foreign_key "chat_openings", "conversations"
   add_foreign_key "chat_openings", "users", column: "staff_id"
   add_foreign_key "chat_reports", "conversations"

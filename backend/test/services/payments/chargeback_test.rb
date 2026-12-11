@@ -140,7 +140,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       assert_equal [ 139_568, 8000 ], [ asked.amount_cents, asked.reduced_cents ]
       assert_equal 0, available
       shown = wallet
-      assert_equal "To be paid on Sun 13 Dec, less S$80 for a disputed payment", shown[:withdrawals].first[:line]
+      assert_equal "To be paid on Sun 13 Dec, less S$80 for a payment that went back", shown[:withdrawals].first[:line]
       assert_equal 139_568, shown.dig(:on_the_way, :amount_cents)
       assert_nil shown[:owed_line]
     end
@@ -153,7 +153,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       asked.update!(status: "failed")
       dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
       assert_equal [ 139_568, 8000, 0 ], [ asked.reload.amount_cents, asked.reduced_cents, available ]
-      assert_equal "Couldn't be paid: check your bank account, and HiCoach will send it again, less S$80 for a disputed payment",
+      assert_equal "Couldn't be paid: check your bank account, and HiCoach will send it again, less S$80 for a payment that went back",
                    wallet[:withdrawals].first[:line]
     end
   end
@@ -182,7 +182,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       assert_equal(-3000, available)
       shown = wallet
       assert_equal [ -3000, 0 ], [ shown[:available_cents], shown.dig(:withdraw, :amount_cents) ]
-      assert_equal "You owe S$30 for a disputed payment. It comes off your next earnings, and you can withdraw again once it's cleared.",
+      assert_equal "You owe S$30 for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared.",
                    shown[:owed_line]
       assert_nil shown[:on_the_way]
       error = assert_raises(Requests::Refused) { Coach::Withdraw.new(daniel, now: now).call }

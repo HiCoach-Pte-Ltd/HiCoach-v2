@@ -10,6 +10,8 @@ module Coach
   # - A chargeback (spec, "Chargebacks") is an earning below zero that counts at once, and so does
   #   the amount coming back. Available can then be below zero: nothing can be withdrawn, and the
   #   next earnings make it up.
+  # - Money HiCoach gave back to the student after a disagreement is an earning below zero too, and
+  #   counts from the same time as the lesson's own pay.
   #
   # A withdrawal asked for by Saturday 11:59 pm Singapore time is paid that Sunday.
   #
@@ -102,7 +104,9 @@ module Coach
     def pending_lines(pending)
       pending.group_by { available_on(_1) }.sort.map do |date, earnings|
         cents = earnings.sum(&:amount_cents)
-        { amount_cents: cents, available_on: date.iso8601, line: "#{Copy.money(cents)} available from #{Copy.day(date)}" }
+        # Below zero when a lesson's payment went back whole: the coach bears the fee.
+        line = cents.negative? ? "#{Copy.money(-cents)} comes off on #{Copy.day(date)}" : "#{Copy.money(cents)} available from #{Copy.day(date)}"
+        { amount_cents: cents, available_on: date.iso8601, line: line }
       end
     end
 
@@ -125,11 +129,11 @@ module Coach
       { needed: false, line: "Paid to your #{account.line}." }
     end
 
-    # What a chargeback left the coach owing, when the wallet is below zero; else nil.
+    # What a chargeback or a refund left the coach owing, when the wallet is below zero; else nil.
     def owed_line(available)
       return nil unless available.negative?
 
-      "You owe #{Copy.money(-available)} for a disputed payment. It comes off your next earnings, and you can withdraw again once it's cleared."
+      "You owe #{Copy.money(-available)} for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared."
     end
 
     # Withdrawals asked for and not paid yet, as one amount; nil when there are none.
@@ -165,9 +169,9 @@ module Coach
       end
     end
 
-    # ", less S$80 for a disputed payment" for a withdrawal a chargeback was recovered from.
+    # ", less S$80 for a payment that went back" for a withdrawal a chargeback or a refund came off.
     def reduced(withdrawal)
-      ", less #{Copy.money(withdrawal.reduced_cents)} for a disputed payment" if withdrawal.reduced_cents.positive?
+      ", less #{Copy.money(withdrawal.reduced_cents)} for a payment that went back" if withdrawal.reduced_cents.positive?
     end
 
     # The latest earnings, newest first; available_on is set while one is still pending, and
@@ -197,6 +201,7 @@ module Coach
       when "package_credit_used" then name ? "Lesson with #{name}, from a package" : "Lesson from a package"
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
+      when "refund" then name ? "Given back, #{name}" : "Given back"
       when "package_credit_expired" then buyer(earning, "Package credit that expired unused")
       else buyer(earning, "Package paid upfront")
       end
