@@ -9,6 +9,9 @@ import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import 'lesson_support.dart';
 
+/// 9:20 am on Sat 12 Dec: Marcus's 9:00 am lesson is under way.
+final nineTwenty = DateTime.utc(2026, 12, 12, 1, 20);
+
 const marcusId = 'ce730386-0718-54ed-9b83-1bb9c7193159';
 
 /// Marcus Tan's Sat 12 Dec 9:00 am lesson (the weather options example's
@@ -75,6 +78,7 @@ Future<TestApp> openWeatherSheet(
 }) async {
   final app = await pumpLesson(
     t,
+    now: nineTwenty,
     change: marcus,
     weatherOptionsReply: optionsReply,
     weatherReportReply: reportReply ?? reportedReply,
@@ -264,6 +268,7 @@ void main() {
   testPhone('the snackbar names the parent when a parent pays', (t) async {
     final app = await pumpLesson(
       t,
+      now: nineTwenty,
       change: (j) {
         marcus(j);
         (j['lesson'] as Map<String, dynamic>)

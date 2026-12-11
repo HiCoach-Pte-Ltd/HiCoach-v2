@@ -269,7 +269,7 @@ class _Body extends ConsumerWidget {
               !(a == LessonAction.studentHoliday && details.learner == null) &&
               !(a == LessonAction.waive &&
                   (waiver != null || details.refund?.waivedMinutes != null)))
-            _action(context, a, student),
+            _action(context, a, student, started: !card.startsAt.isAfter(now)),
         // Answering the student has its own button, under what they wrote.
         if (details.disagree case final form? when details.disagreement == null)
           HcLessonAction(
@@ -374,11 +374,20 @@ class _Body extends ConsumerWidget {
     );
   }
 
-  HcLessonAction _action(BuildContext context, LessonAction a, String student) {
+  HcLessonAction _action(
+    BuildContext context,
+    LessonAction a,
+    String student, {
+    bool started = true,
+  }) {
     final (icon, label) = switch (a) {
       LessonAction.reschedule => (Symbols.edit_calendar_rounded, 'Reschedule'),
       LessonAction.message => (Symbols.chat_bubble_rounded, 'Message'),
-      LessonAction.reportWeather => (Symbols.cloud_rounded, 'Weather stop'),
+      LessonAction.reportWeather => (
+        Symbols.cloud_rounded,
+        // Decided 12 Dec 2026: before the start nothing has stopped yet.
+        started ? 'Weather stop' : 'Weather cancellation',
+      ),
       LessonAction.cancel => (Symbols.cancel_rounded, 'Cancel'),
       LessonAction.waive => (Symbols.undo_rounded, 'Give credit back'),
       LessonAction.skipWeek => (Symbols.event_busy_rounded, 'Skip a week'),
