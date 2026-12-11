@@ -117,8 +117,7 @@ void main() {
     expect(find.text('Mei Tan'), findsOneWidget);
     for (final row in [
       'Photo and showcase video',
-      'Sports',
-      'Rates',
+      'Sports and rates',
       'Weekly hours',
       'Booking page',
     ]) {

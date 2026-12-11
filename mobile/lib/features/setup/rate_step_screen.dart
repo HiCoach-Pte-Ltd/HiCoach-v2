@@ -147,8 +147,8 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                 ),
                 const SizedBox(height: HiCoachShape.space8),
                 Text(
-                  'To change a rate later, use the price sheet in Settings: '
-                  'it asks whether the new rate reaches your recurring '
+                  'To change a rate later, open Sports and rates in Settings. '
+                  'It asks whether the new rate reaches your recurring '
                   'classes.',
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),

@@ -113,16 +113,8 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       HcListRow(
                         icon: Symbols.sports_tennis_rounded,
-                        title: 'Sports',
-                        sub: 'What you teach',
-                        onTap: () => context.push(
-                          Routes.fromSettings(Routes.setupSport),
-                        ),
-                      ),
-                      HcListRow(
-                        icon: Symbols.sell_rounded,
-                        title: 'Rates',
-                        sub: 'What an hour costs, for each sport',
+                        title: 'Sports and rates',
+                        sub: 'What you teach, and what an hour costs',
                         onTap: () => context.push(Routes.settingsRates),
                       ),
                       HcListRow(
