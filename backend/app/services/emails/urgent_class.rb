@@ -35,10 +35,10 @@ module Emails
 
     def needs_approval
       by = Time.zone.parse(@data.fetch("approve_by"))
-      Urgent::Message.new(subject: "Approve the payment for #{whose} class on #{day}",
-                          lines: [ "Your bank wants to approve the payment for #{whose} place in #{title} on #{day_time}.",
-                                   "Approve it by #{Copy.day_time(by)}, or the place is given up." ],
-                          button: "Approve the payment", url: WebAddress.url("account/pay/class/#{@place.id}"))
+      Message.new(subject: "Approve the payment for #{whose} class on #{day}",
+                  lines: [ "Your bank wants to approve the payment for #{whose} place in #{title} on #{day_time}.",
+                           "Approve it by #{Copy.day_time(by)}, or the place is given up." ],
+                  button: "Approve the payment", url: WebAddress.url("account/pay/class/#{@place.id}"))
     end
 
     def place_lost
@@ -46,15 +46,15 @@ module Emails
                 "Nothing was charged." ]
       lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
       lines << "Check your card, then join again if there is still space."
-      Urgent::Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,
-                          button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
+      Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,
+                  button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
     end
 
     def unpaid
-      Urgent::Message.new(subject: "#{whose.upcase_first} class on #{day} isn't paid for yet",
-                          lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time} isn't paid for yet.",
-                                   "You can't book another lesson or join a class until it's paid." ],
-                          button: "Pay now", url: WebAddress.url("account/card"))
+      Message.new(subject: "#{whose.upcase_first} class on #{day} isn't paid for yet",
+                  lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time} isn't paid for yet.",
+                           "You can't book another lesson or join a class until it's paid." ],
+                  button: "Pay now", url: WebAddress.url("account/card"))
     end
   end
 end

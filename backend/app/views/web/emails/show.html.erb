@@ -3,17 +3,19 @@
 <section class="web-card">
   <% if @user.reminder_emails_stopped_at %>
     <h1 class="web-title">Reminder emails are off</h1>
-    <p class="web-intro" role="status">You won't get reminder emails from HiCoach any more.</p>
-    <p class="web-hint">A lesson can be cancelled if a payment needs you and you don't see it, so check your
-      lessons on HiCoach now and then. We still email you if you change your password.</p>
+    <p class="web-intro" role="status">You won't get reminder emails from HiCoach any more. We still email you if
+      you change your password.</p>
+    <p class="web-error web-notice-error">You may miss important news: a lesson can be cancelled, or your coach's price can go up,
+      without you hearing about it by email. Check your lessons on HiCoach now and then.</p>
     <%= form_with url: "/emails/stop/#{params[:token]}/undo", method: :post, class: "web-form" do %>
       <button type="submit" class="web-button web-button-secondary">Turn reminders back on</button>
     <% end %>
   <% else %>
     <h1 class="web-title">Stop reminder emails?</h1>
-    <p class="web-intro">HiCoach only emails you when a lesson needs you: your bank wants to approve a payment,
-      a payment couldn't be held, or a lesson isn't paid for.</p>
-    <p class="web-hint">If you stop them, a lesson can be cancelled without you hearing about it.</p>
+    <p class="web-intro">HiCoach only emails you when a lesson or class needs you: your bank wants to approve a
+      payment, a payment couldn't be held, or it isn't paid for. It also emails you when your coach's price goes up.</p>
+    <p class="web-error web-notice-error">If you stop these emails, you may miss important news: a lesson can be cancelled, or your
+      coach's price can go up, without you hearing about it by email.</p>
     <%= form_with url: "/emails/stop/#{params[:token]}", method: :post, class: "web-form" do %>
       <button type="submit" class="web-button">I no longer want to receive reminders</button>
     <% end %>
