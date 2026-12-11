@@ -52,9 +52,14 @@ module Coach
     # of the weekly hours, not started, and nothing that takes a slot overlaps it (the same rules as
     # the slots; the lesson being moved takes only its exact current time, as `current`).
     def free?(starts_at, ends_at)
+      nothing_on?(starts_at, ends_at) && fits_in_one_block?(@diary.hours_on(@date), starts_at, ends_at)
+    end
+
+    # The same, inside the weekly hours or not (a custom time, spec, 11 Dec 2026): on this date, not
+    # started, and nothing that takes a slot overlaps it, the travel gap included.
+    def nothing_on?(starts_at, ends_at)
       raise ArgumentError, "#{starts_at} is not on #{@date}" unless starts_at.in_time_zone.to_date == @date
       return false unless starts_at < ends_at && starts_at > @now
-      return false unless fits_in_one_block?(@diary.hours_on(@date), starts_at, ends_at)
 
       state_of(starts_at, ends_at).first == "free"
     end

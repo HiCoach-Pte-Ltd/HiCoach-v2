@@ -75,6 +75,21 @@ void main() {
     expect(alarm, findsOneWidget);
   });
 
+  // Spec, "A custom time, 11 Dec 2026".
+  testPhone('a custom time outside the weekly hours says so in the pop-up', (
+    t,
+  ) async {
+    await alarmApp(
+      requests: () {
+        final body = waiting(1);
+        (body['requests'] as List).first['outside_hours_line'] =
+            'Outside your weekly hours';
+        return body;
+      },
+    ).pump(t);
+    expect(inAlarm(find.text('Outside your weekly hours')), findsOneWidget);
+  });
+
   testPhone('one request reads "1 request is waiting for your answer"', (
     t,
   ) async {

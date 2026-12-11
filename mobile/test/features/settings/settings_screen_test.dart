@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/settings/settings_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show CheckboxListTile, Size, TextField, ValueKey;
+    show CheckboxListTile, Size, SwitchListTile, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -262,6 +262,67 @@ void main() {
     await t.tap(find.text('Done'));
     await t.pumpAndSettle();
     expect(find.text('No limit'), findsOneWidget);
+  });
+
+  // Spec, "A custom time, 11 Dec 2026": the switch starts on.
+  testPhone('custom times are switched off and on, with the line under the '
+      'switch from the answer', (t) async {
+    const offLine = 'Students pick from the times in your weekly hours.';
+    var on = true;
+    final app = settingsApp(
+      replies: {
+        ('PATCH', '/api/v1/coach/settings'): (o) {
+          on = (o.data as Map)['custom_times'] as bool;
+          return jsonReply(
+            200,
+            settingsWith(
+              settings: {'custom_times': on},
+              lines: on ? const {} : const {'custom_times': offLine},
+            ),
+          );
+        },
+      },
+    );
+    await openSettings(t, app);
+    final tile = find.byKey(const ValueKey('rule-custom-times'));
+    await t.scrollUntilVisible(tile, 200);
+    expect(t.widget<SwitchListTile>(tile).value, isTrue);
+    expect(
+      find.text(
+        'Students can ask for a time of their own, even outside your weekly '
+        'hours. You accept or decline it.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel(RegExp('^Custom times')), findsOneWidget);
+
+    await t.tap(tile);
+    await t.pumpAndSettle();
+    expect(patchSent(app), {'custom_times': false});
+    expect(t.widget<SwitchListTile>(tile).value, isFalse);
+    expect(find.text(offLine), findsOneWidget);
+
+    await t.tap(tile);
+    await t.pumpAndSettle();
+    expect(patchSent(app), {'custom_times': true});
+    expect(t.widget<SwitchListTile>(tile).value, isTrue);
+  });
+
+  testPhone('a custom times switch that is refused shows why and stays as it '
+      'was', (t) async {
+    final app = settingsApp(
+      replies: {
+        ('PATCH', '/api/v1/coach/settings'): (_) =>
+            errorReply(422, 'invalid_setting'),
+      },
+    );
+    await openSettings(t, app);
+    final tile = find.byKey(const ValueKey('rule-custom-times'));
+    await t.scrollUntilVisible(tile, 200);
+    await t.tap(tile);
+    await t.pumpAndSettle();
+    expect(find.text('test message for invalid_setting'), findsOneWidget);
+    expect(t.widget<SwitchListTile>(tile).value, isTrue);
   });
 
   testPhone('ticking a tag sends every tag ticked', (t) async {

@@ -310,6 +310,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_110000) do
     t.uuid "trips_start_place_id"
     t.datetime "verified_at"
     t.datetime "requests_snoozed_until"
+    t.boolean "custom_times", default: true, null: false
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["trips_start_place_id"], name: "index_coach_profiles_on_trips_start_place_id"
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true

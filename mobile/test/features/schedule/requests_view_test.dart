@@ -429,6 +429,29 @@ void main() {
     });
   });
 
+  // Spec, "A custom time, 11 Dec 2026".
+  testPhone('a custom time outside the weekly hours says so on its card '
+      'only', (t) async {
+    final body = example('coach_requests');
+    (body['requests'] as List).cast<Map>().singleWhere(
+      (r) => r['id'] == james,
+    )['outside_hours_line'] = 'Outside your weekly hours';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(find.text('Outside your weekly hours'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('James Wu').first,
+          matching: find.byWidgetPredicate(
+            (w) => w is Container && w.decoration is BoxDecoration,
+          ),
+        ),
+        matching: find.text('Outside your weekly hours'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testPhone('a booking for a group class says its size and the prices', (
     t,
   ) async {

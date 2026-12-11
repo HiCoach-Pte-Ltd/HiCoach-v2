@@ -258,6 +258,7 @@ class _Rules extends ConsumerWidget {
                   : s.surchargeTiers.map((t) => t.label).join(', '),
               onTap: () => showSurchargeSheet(context),
             ),
+            _CustomTimes(settings: s),
           ],
         ),
         const SizedBox(height: HiCoachShape.space24),
@@ -282,6 +283,80 @@ class _Rules extends ConsumerWidget {
           style: HiCoachText.label.copyWith(color: c.grey),
         ),
       ],
+    );
+  }
+}
+
+/// Whether students can ask for a custom time on the booking page (spec, "A
+/// custom time, 11 Dec 2026"), saved as soon as it is switched. The line under
+/// it is the API's.
+class _CustomTimes extends ConsumerStatefulWidget {
+  const _CustomTimes({required this.settings});
+
+  final CoachSettings settings;
+
+  @override
+  ConsumerState<_CustomTimes> createState() => _CustomTimesState();
+}
+
+class _CustomTimesState extends ConsumerState<_CustomTimes> {
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _switch(bool on) async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ref.read(settingsProvider.notifier).change({'custom_times': on});
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      if (mounted) setState(() => _error = settingsNotUnderstood);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final line = widget.settings.lines.customTimes;
+    return Material(
+      type: MaterialType.transparency,
+      child: SwitchListTile(
+        key: const ValueKey('rule-custom-times'),
+        value: widget.settings.customTimes,
+        onChanged: _sending ? null : _switch,
+        secondary: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: c.emerald50,
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
+          ),
+          child: ExcludeSemantics(
+            child: Icon(
+              Symbols.edit_calendar_rounded,
+              size: 22,
+              color: c.emerald700,
+            ),
+          ),
+        ),
+        title: Text(
+          'Custom times',
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
+        subtitle: line == null && _error == null
+            ? null
+            : Text(
+                _error ?? line!,
+                style: HiCoachText.label.copyWith(
+                  color: _error == null ? c.grey : c.danger,
+                ),
+              ),
+      ),
     );
   }
 }

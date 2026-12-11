@@ -1737,7 +1737,7 @@ Details (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
 ### The length of a booked lesson, 11 Dec 2026
 
-Joshua asked how a student books 1.5 or 2 hours. Until now 2 hours meant picking two times next to each other, and 1.5 hours couldn't be booked by a student at all, though a coach could make such a lesson and send its link. Built on the server and hicoach.app's booking page 12 Dec 2026 (the phone app's booking screens and the custom time come next, with piece A6 of the student app plan); moving a lesson and another time for a skipped week got half-hour starts the same day, on the website and in the API the app's move screen uses.
+Joshua asked how a student books 1.5 or 2 hours. Until now 2 hours meant picking two times next to each other, and 1.5 hours couldn't be booked by a student at all, though a coach could make such a lesson and send its link. Built on the server and hicoach.app's booking page 12 Dec 2026 (the custom time followed the same day; the phone app's booking screens come next, with piece A6 of the student app plan); moving a lesson and another time for a skipped week got half-hour starts the same day, on the website and in the API the app's move screen uses.
 
 - Length first (Decided, Joshua, 11 Dec 2026): the student picks how long the lesson is, 30 min, 1 h, 1 h 30 min or 2 h, and then a start time. Joshua chose these four the same day, because "sometimes a user might only want to do a 30 min lesson"; the first drawing had 1 h to 3 h. A coach can still make a lesson of up to 3 hours with a lesson link. This replaces "picking two slots next to each other makes one 2-hour lesson".
 - Half-hour starts (Decided, Joshua, 11 Dec 2026, who asked for lessons that start at 10:30): start times are on the hour and the half hour. A start is offered only when the whole lesson fits in the coach's free time. Example: if Daniel is free from 10:30 am to 12:00 pm, a lesson of 1 h 30 min can start at 10:30 am, and one of 2 h can't.
@@ -1768,7 +1768,7 @@ How it was built where the points above are silent (Recommended: Claude's choice
 
 ### A custom time, 11 Dec 2026
 
-Joshua's answer to "what if they want to ask for a custom time?". It replaces "Need a different time? Message Daniel", which was drawn the same day. Not built yet: it is built with booking by length, for hicoach.app and the phone app together.
+Joshua's answer to "what if they want to ask for a custom time?". It replaces "Need a different time? Message Daniel", which was drawn the same day. Built on the server, on hicoach.app's booking page and as the coach app's switch 12 Dec 2026; the phone app's booking screens come with piece A6 of the student app plan.
 
 - Custom time (Decided, Joshua, 11 Dec 2026: "it can be like a custom lesson, where they can select their own timing as long as it doesnt clash with already booked lessons and also as long as it doesnt clash with the coach's schedule in the calendar"): a "Custom time" button under the start times opens a screen with the day, the start and the end. It says at once whether the coach is free, and a time that clashes can't be sent.
 - Outside the coach's weekly hours is allowed (Decided, Joshua, 11 Dec 2026). A coach can turn custom times off with a switch in their settings (Decided, Joshua, 11 Dec 2026).
@@ -1782,6 +1782,18 @@ Details (Recommended: Claude's choices, shown to Joshua; he can change them):
 - The coach's request says "Outside your weekly hours" when it is.
 - The switch starts on. When it is off, the button isn't shown.
 - With no Google Calendar connected, only lessons, classes and holidays in HiCoach can be checked; the coach sees the request and can decline it.
+
+How it was built where the points above are silent (Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
+
+- A custom time is one lesson and never weekly: "How often?" isn't shown with it, and the server refuses one sent as weekly. Weekly times stay with the starts the page offers.
+- "Daniel isn't free 5:45 to 6:45 pm." names the time the student set, as a crossed-out start does. The drawing's example names 6:00 to 7:00 pm for a 5:45 pm start, which would tell the student when something else is on.
+- A time sooner than the notice says "Daniel needs 24 hours' notice. Pick a later time." ("That time has passed. Pick a later one." with no notice); one after the 4 weeks says "Daniel takes bookings up to Sat 9 Jan. Pick an earlier day."
+- The start can be any 15 minutes of the day, and the lesson ends the same day. The end is a list of the end times 30 minutes to 2 hours after the start; a start late in the day keeps the longest end it can have.
+- On hicoach.app the custom time is its own page (hicoach.app/daniel-reyes/custom) with "Back to the times", Day, Starts and Ends as three lists, the answer, the time with its price, and "Next". It opens on the day shown on the booking page and the length picked, at 9:00 am, or the first 15 minutes after the coach's minimum notice. "Next" goes back to the booking page with the time in place of the length and the starts, and "Change the time". Without JavaScript, "Check this time" asks again.
+- "Custom time" shows only to someone signed in who can book now, as the starts can only be picked then.
+- A group class can be asked for at a custom time too, as with any start.
+- The coach's request says "Outside your weekly hours" when the lesson isn't inside one block of the weekly hours as they are now, so a lesson whose hours the coach changed afterwards says it too.
+- The switch is "Custom times" under "Lesson rules" in the coach app's settings, with a line from the server: "Students can ask for a time of their own, even outside your weekly hours. You accept or decline it." (off: "Students pick from the times in your weekly hours."). It is saved with the other lesson rules, as minimum notice and travel time shape bookings too.
 
 ### Simpler booking screens, 11 Dec 2026
 

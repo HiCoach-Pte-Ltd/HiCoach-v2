@@ -6,10 +6,13 @@
     var strip = document.querySelector("[data-book-days]");
     var panels = Array.prototype.slice.call(document.querySelectorAll("[data-book-panel]"));
     var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-day]"));
+    var custom = document.querySelector("[data-book-custom]");
 
     function show(id) {
       panels.forEach(function (panel) { panel.hidden = panel.id !== id; });
       buttons.forEach(function (button) { button.setAttribute("aria-pressed", String(button.getAttribute("data-day") === id)); });
+      // "Custom time" opens on the day shown.
+      if (custom) custom.href = custom.getAttribute("data-book-custom") + "&day=" + id.replace("day-", "");
     }
 
     if (strip && panels.length) {

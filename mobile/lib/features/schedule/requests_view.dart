@@ -274,6 +274,8 @@ class _RequestCard extends StatelessWidget {
                 ),
               if (request.makeUpLine case final line?)
                 _Line(icon: Symbols.event_repeat_rounded, text: line),
+              if (request.outsideHoursLine case final line?)
+                _Line(icon: Symbols.more_time_rounded, text: line),
               for (final (i, line) in request.classLines.indexed)
                 if (i == 0)
                   _Line(icon: Symbols.groups_rounded, text: line)

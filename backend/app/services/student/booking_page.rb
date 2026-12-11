@@ -136,6 +136,13 @@ module Student
 
     def picked_label = "Picked"
 
+    # "Custom time" under the starts (spec, "A custom time, 11 Dec 2026"), for someone who can book
+    # now, while the coach takes custom times. It opens on the day shown and the length picked.
+    def custom_times? = @coach.custom_times && state == :open
+    def custom_label = "Custom time"
+    def custom_base_path = "#{path}/custom?minutes=#{@length}"
+    def custom_path = [ custom_base_path, ("day=#{first_free_day.id.delete_prefix('day-')}" if first_free_day) ].compact.join("&")
+
     # Every day of the next 4 weeks, earliest first, with its starts for the length.
     def days
       @days ||= begin

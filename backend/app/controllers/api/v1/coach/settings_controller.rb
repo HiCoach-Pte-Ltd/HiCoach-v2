@@ -2,7 +2,7 @@ module Api
   module V1
     module Coach
       # The coach's settings: cancellation window, minimum notice, travel time, weather step, reschedule
-      # limit, distance surcharges and tags (Coach::Settings).
+      # limit, distance surcharges, tags and custom times (Coach::Settings).
       class SettingsController < CoachController
         # GET /api/v1/coach/settings
         def show

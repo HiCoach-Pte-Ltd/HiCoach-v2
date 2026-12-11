@@ -160,6 +160,7 @@ class CoachRequest {
     required this.alsoRequestedBy,
     this.times,
     this.makeUpLine,
+    this.outsideHoursLine,
     this.classLines = const [],
     this.report,
     this.disagreement,
@@ -197,6 +198,10 @@ class CoachRequest {
   /// For a booking in place of a skipped week: "Instead of Chloe's Sat 26 Dec
   /// lesson, which was skipped."; null otherwise.
   final String? makeUpLine;
+
+  /// "Outside your weekly hours" for a booking at a custom time outside them
+  /// (spec, "A custom time, 11 Dec 2026"); null otherwise.
+  final String? outsideHoursLine;
 
   /// For a booking or a weekly request that asks for a group class: its size,
   /// what each student pays and what the coach earns; empty otherwise.
@@ -280,6 +285,10 @@ class CoachRequest {
           : LessonSeries.fromJson(series as Map<String, dynamic>),
       alsoRequestedBy: List<String>.from(also),
       makeUpLine: _optString(json, 'make_up_line'),
+      // A backend from before custom times sends none.
+      outsideHoursLine: json.containsKey('outside_hours_line')
+          ? _optString(json, 'outside_hours_line')
+          : null,
       // A backend from before a student could start a class sends none.
       classLines: List<String>.from(
         json['class_lines'] as List? ?? const <String>[],
