@@ -144,7 +144,8 @@ module GroupClasses
         (late ? "It was late, so #{Copy.money(late.late_charge_cents)} is charged for #{name}'s place. Nobody else pays." : "Nobody was charged.")
     end
 
-    # For a class a student started (GroupClasses::FromRequest): who, who books the court, and the distance charge in the prices.
+    # For a class a student started (GroupClasses::FromRequest): who, who books the court, and
+    # the distance charge in the prices.
     def self.started_lines(group_class)
       return [] unless group_class.started_by
 

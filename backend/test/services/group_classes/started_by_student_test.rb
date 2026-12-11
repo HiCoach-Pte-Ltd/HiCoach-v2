@@ -22,10 +22,11 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
   end
 
   def book(size: 4, at: "2026-12-16 07:00", **options)
-    ticket = Places::Ticket.for(Places::Suggestion.new(google_place_id: KALLANG, name: "Kallang Tennis Centre", address: nil))
     with_places do
       with_trips do
+        # The ticket is good for an hour, so it is made at the sample time too.
         travel_to(now) do
+          ticket = Places::Ticket.for(Places::Suggestion.new(google_place_id: KALLANG, name: "Kallang Tennis Centre", address: nil))
           Requests::Book.new(users(:marcus), coach, times: [ t(at) ], now: now, class_size: size.to_s, place_ticket: ticket,
                                                     place_charge_cents: 3000, court_booker: "student", note: "My friends are beginners", **options).call
         end
@@ -65,7 +66,7 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
   test "asking keeps the coach's rates up to the size asked for, and the coach sees what it would be" do
     lesson = book(size: 3).lessons.sole
     assert_equal [ "waiting_for_coach", { "1" => 8000, "2" => 6000, "3" => 5000 }, 8000 ], [ lesson.status, lesson.class_rates, lesson.rate_cents ]
-    entry = Coach::Requests.new(coach, now: now).call[:requests].find { _1[:id] == lesson.id }
+    entry = Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == lesson.id }
     assert_equal [ "Group class of up to 3 students. Once you accept, Marcus shares its link, and whoever opens it can join without asking you.",
                    "Each student pays S$110 with 1 in the class, S$75 with 2 or S$60 with 3. " \
                    "That includes your S$30 distance charge, split among the students.",
@@ -86,7 +87,7 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
     lesson = book(size: "").lessons.sole
     assert_not lesson.for_class?
     assert_equal 11_000, Lessons::Payment.new(lesson, now: now).card_cents
-    assert_empty Coach::Requests.new(coach, now: now).call[:requests].find { _1[:id] == lesson.id }[:class_lines]
+    assert_empty Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == lesson.id }[:class_lines]
   end
 
   test "Daniel accepts: the class is made with Marcus in it, for people with the link only, and a friend joins" do
@@ -184,9 +185,11 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
 
   test "a late Marcus pays his share of the distance when Daniel charges it with no trip" do
     coach.update!(surcharge_when_no_trip: true)
-    made = start_class
-    join(made, :priya)
-    assert_equal 7500, GroupClasses::LateCancel.cost_cents(made.places.find_by!(learner: marcus), now: late)
+    with_payments do
+      made = start_class
+      join(made, :priya)
+      assert_equal 7500, GroupClasses::LateCancel.cost_cents(made.places.find_by!(learner: marcus), now: late)
+    end
   end
 
   test "a friend who cancelled late pays nothing once Marcus cancels the class" do

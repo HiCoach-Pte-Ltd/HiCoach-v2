@@ -78,6 +78,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
   # Joshua, 8 and 11 Dec 2026: "A student can book a class of 4 and a friend can join it".
   test "a student books a class of up to 4, and once Daniel accepts a friend joins from its link" do
+    users(:priya).update!(password: "correct-horse")
     coach.coach_sports.sole.update!(class_rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
     at_sample_time do
       sign_in_as_lisa
