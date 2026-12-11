@@ -19,7 +19,7 @@ void main() {
     expect(chloe.lessonsTaught, 14);
     expect(chloe.earned, r'S$1,120');
     expect(chloe.lastLesson, 'Tue 8 Dec');
-    expect(chloe.nextLesson, isNull);
+    expect(chloe.nextLesson, 'Sat 12 Dec, 11:00 am');
     expect(
       chloe.credit.single.line,
       'Lisa has 3 h of tennis credit left, expires 30 Nov 2027',

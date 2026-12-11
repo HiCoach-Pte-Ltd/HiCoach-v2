@@ -182,7 +182,7 @@ module Coach
     # waiting_line instead while one waits for HiCoach's decision.
     def earnings
       limit = @now - CONTEST_HOURS.hours
-      @coach.coach_earnings.includes(lesson: %i[learner disagreement], package_purchase: :payer,
+      @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation], package_purchase: :payer,
                                      group_class_place: [ :learner, { group_class: :sport } ])
             .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
         waits = disagreed?(earning)
@@ -211,11 +211,21 @@ module Coach
       name ? "#{text}, #{name}" : text
     end
 
+    # Why a cancelled lesson still paid (issue #257): the student cancelled late and was charged, or
+    # weather cancelled it, which is charged and gives the student credit for another lesson.
+    def cancelled(earning)
+      cancellation = earning.lesson&.cancellation
+      if cancellation&.late? then "Late cancellation charge"
+      elsif cancellation&.reason == "weather" then "Weather cancellation"
+      else "Cancelled lesson"
+      end
+    end
+
     def title(earning)
       name = earning.learner&.name
       case earning.source
       when "lesson_charge" then name ? "Lesson with #{name}" : "Lesson"
-      when "cancellation_charge" then name ? "Cancelled lesson, #{name}" : "Cancelled lesson"
+      when "cancellation_charge" then [ cancelled(earning), name ].compact.join(", ")
       when "class_charge", "class_month" then "#{earning.occasion&.shown_title || 'Group class'}#{", #{name}" if name}"
       when "package_credit_used" then name ? "Lesson with #{name}, from a package" : "Lesson from a package"
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"

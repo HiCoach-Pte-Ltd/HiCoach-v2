@@ -127,6 +127,14 @@ void main() {
     expect(find.text('lessons'), findsNWidgets(2));
   });
 
+  // Issue 263: a lesson was booked and the card showed no next lesson.
+  testPhone('a student with lessons taught shows the next lesson too', (
+    t,
+  ) async {
+    await openStudents(t);
+    expect(find.text('Next lesson Sat 12 Dec, 11:00 am'), findsOneWidget);
+  });
+
   testPhone('search keeps the matching students', (t) async {
     await openStudents(t);
     await t.enterText(find.byType(TextField), 'lisa');

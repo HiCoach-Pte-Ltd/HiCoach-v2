@@ -156,6 +156,9 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
 
     final current = page.currentLine;
     final chosen = page.banks.where((b) => b.code == _bank).firstOrNull;
+    final hint = chosen == null
+        ? null
+        : '${chosen.name} account numbers have ${chosen.digitsLine}.';
     return SettingsPage(
       title: 'Bank account',
       line: 'Your withdrawals are paid into it on Sundays.',
@@ -242,12 +245,10 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
             maxLength: 30,
             errorText: _numberError,
           ),
-          if (chosen != null) ...[
+          // Not while the error under the box says the same thing.
+          if (hint != null && hint != _numberError) ...[
             const SizedBox(height: HiCoachShape.space8),
-            Text(
-              '${chosen.name} account numbers have ${chosen.digitsLine}.',
-              style: HiCoachText.caption.copyWith(color: c.grey),
-            ),
+            Text(hint, style: HiCoachText.caption.copyWith(color: c.grey)),
           ],
           const SizedBox(height: HiCoachShape.space16),
           HcTextField(

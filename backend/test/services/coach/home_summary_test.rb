@@ -200,7 +200,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "the coach block names the coach and has the photo" do
-    assert_equal({ first_name: "Daniel", photo_url: "https://hicoach.app/images/coaches/daniel-reyes.jpg" }, summary[:coach])
+    assert_equal({ first_name: "Daniel", photo_url: "https://hicoach.app/assets/img/people/daniel-reyes.webp" }, summary[:coach])
   end
 
   test "a new coach has no money figures" do

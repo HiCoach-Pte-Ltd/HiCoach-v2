@@ -254,6 +254,47 @@ void main() {
     expect(find.text('Your profile and settings'), findsOneWidget);
   });
 
+  // Issue 263: the row kept its first words after an account was saved.
+  testPhone("Settings' row names the bank account once there is one", (
+    t,
+  ) async {
+    final app = bankApp(
+      replies: {
+        ('PUT', _bankAccount): (_) =>
+            jsonReply(200, _page(current: 'OCBC account ending 7890')),
+      },
+    );
+    await _go(t, app, Routes.settings);
+    await t.tap(find.byKey(const ValueKey('settings-bank-account')));
+    await t.pumpAndSettle();
+    await _chooseBank(t, 'OCBC');
+    await t.enterText(_field('bank-account-number'), '1234567890');
+    await t.enterText(_field('bank-account-name'), 'Mei Ling Tan');
+    await _save(t);
+    expect(find.text('Your profile and settings'), findsOneWidget);
+    expect(find.text('OCBC account ending 7890'), findsOneWidget);
+    expect(find.text('Where your withdrawals are paid'), findsNothing);
+  });
+
+  // Issue 263: the API's refusal repeated the line already under the box.
+  testPhone('a number of the wrong length is told once, not twice', (t) async {
+    const line = 'OCBC account numbers have 10 or 12 digits.';
+    final app = bankApp(
+      replies: {
+        ('PUT', _bankAccount): (_) => jsonReply(422, {
+          'error': {'code': 'bank_account_number', 'message': line},
+        }),
+      },
+    );
+    await _go(t, app, Routes.settingsBankAccount);
+    await _chooseBank(t, 'OCBC');
+    expect(find.text(line), findsOneWidget);
+    await t.enterText(_field('bank-account-number'), '12345');
+    await t.enterText(_field('bank-account-name'), 'Mei Ling Tan');
+    await _save(t);
+    expect(find.text(line), findsOneWidget);
+  });
+
   testPhone('a form with something missing says what, and sends nothing', (
     t,
   ) async {

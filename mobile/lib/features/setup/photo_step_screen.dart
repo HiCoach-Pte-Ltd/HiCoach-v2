@@ -37,9 +37,19 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
   double _done = 0;
   String? _error;
 
-  Future<void> _run(Future<void> Function() call, {String? sending}) async {
+  /// Which of the two the progress and [_error] are about ("photo" or
+  /// "video"): they show under that one. Under the video, a photo that failed
+  /// read as nothing having happened (issue 252).
+  String _about = 'photo';
+
+  Future<void> _run(
+    Future<void> Function() call, {
+    required String about,
+    String? sending,
+  }) async {
     setState(() {
       _busy = true;
+      _about = about;
       _sending = sending;
       _done = 0;
       _error = null;
@@ -81,6 +91,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
       () => ref
           .read(mediaProvider.notifier)
           .uploadPhoto(square, onProgress: _progress),
+      about: 'photo',
       sending: 'photo',
     );
   }
@@ -107,13 +118,17 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
       problem = null;
     }
     if (problem != null) {
-      setState(() => _error = problem);
+      setState(() {
+        _error = problem;
+        _about = 'video';
+      });
       return;
     }
     await _run(
       () => ref
           .read(mediaProvider.notifier)
           .uploadVideo(video, onProgress: _progress),
+      about: 'video',
       sending: 'video',
     );
   }
@@ -177,8 +192,10 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                               TextButton(
                                 onPressed: _busy
                                     ? null
-                                    : () =>
-                                          _run(() => notifier.remove('photo')),
+                                    : () => _run(
+                                        () => notifier.remove('photo'),
+                                        about: 'photo',
+                                      ),
                                 child: const Text('Remove photo'),
                               ),
                           ],
@@ -188,6 +205,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                   ),
                 ],
               ),
+              ..._status('photo'),
               const SizedBox(height: HiCoachShape.space24),
               const HcSectionLabel('Showcase video'),
               const SizedBox(height: HiCoachShape.space8),
@@ -233,34 +251,44 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                     TextButton(
                       onPressed: _busy
                           ? null
-                          : () => _run(() => notifier.remove('video')),
+                          : () => _run(
+                              () => notifier.remove('video'),
+                              about: 'video',
+                            ),
                       child: const Text('Remove video'),
                     ),
                   ],
                 ],
               ),
-              if (_sending != null) ...[
-                const SizedBox(height: HiCoachShape.space16),
-                Text(
-                  'Sending your $_sending… ${(_done * 100).round()}%',
-                  style: HiCoachText.label.copyWith(color: c.ink),
-                ),
-                const SizedBox(height: HiCoachShape.space8),
-                LinearProgressIndicator(
-                  value: _done,
-                  color: c.emerald600,
-                  backgroundColor: c.emerald100,
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: HiCoachShape.space12),
-                Text(
-                  _error!,
-                  style: HiCoachText.label.copyWith(color: c.danger),
-                ),
-              ],
+              ..._status('video'),
             ],
     );
+  }
+
+  /// How the upload is going and what went wrong, under the one ([kind]) it
+  /// is about.
+  List<Widget> _status(String kind) {
+    if (_about != kind) return const [];
+    final c = context.colors;
+    return [
+      if (_sending != null) ...[
+        const SizedBox(height: HiCoachShape.space16),
+        Text(
+          'Sending your $_sending… ${(_done * 100).round()}%',
+          style: HiCoachText.label.copyWith(color: c.ink),
+        ),
+        const SizedBox(height: HiCoachShape.space8),
+        LinearProgressIndicator(
+          value: _done,
+          color: c.emerald600,
+          backgroundColor: c.emerald100,
+        ),
+      ],
+      if (_error != null) ...[
+        const SizedBox(height: HiCoachShape.space12),
+        Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+      ],
+    ];
   }
 }
 
@@ -284,11 +312,20 @@ class _PhotoPreview extends StatelessWidget {
         dimension: 96,
         child: url == null
             ? placeholder
-            : Image.network(
-                url!,
-                fit: BoxFit.cover,
-                semanticLabel: 'Your photo',
-                errorBuilder: (_, _, _) => placeholder,
+            // The placeholder stays under the photo: in a browser a plain
+            // picture that fails to load reports nothing and draws nothing.
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  placeholder,
+                  Image.network(
+                    url!,
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Your photo',
+                    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ],
               ),
       ),
     );

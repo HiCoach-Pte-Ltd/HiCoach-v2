@@ -191,7 +191,9 @@ class HcLessonCard extends StatelessWidget {
                               icon: previous
                                   ? Symbols.history_rounded
                                   : Symbols.lock_rounded,
-                              text: previous ? 'Previous: $note' : note,
+                              text: previous
+                                  ? 'Your previous note: $note'
+                                  : note,
                               textColor: c.ink,
                             ),
                           ),

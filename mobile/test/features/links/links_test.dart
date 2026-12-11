@@ -973,6 +973,8 @@ void main() {
       await tapText(t, 'Add student');
       expect(find.text('Type the name and the mobile number.'), findsOneWidget);
       await typeIn(t, 'Name', 'Ann Lee');
+      // Issue 263: the message goes once the coach starts putting it right.
+      expect(find.text('Type the name and the mobile number.'), findsNothing);
       await typeIn(t, 'Mobile', '123');
       await tapText(t, 'Add student');
       expect(find.text('test message for invite_mobile'), findsOneWidget);

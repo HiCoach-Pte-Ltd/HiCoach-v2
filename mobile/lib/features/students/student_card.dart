@@ -140,7 +140,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
                 child: who,
               ),
             const SizedBox(height: HiCoachShape.space12),
-            if (s.lessonsTaught > 0)
+            if (s.lessonsTaught > 0) ...[
               Wrap(
                 spacing: HiCoachShape.space16,
                 runSpacing: HiCoachShape.space4,
@@ -154,8 +154,26 @@ class StudentCardState extends ConsumerState<StudentCard> {
                   if (s.lastLesson case final last?)
                     _Figure(value: last, caption: 'last lesson'),
                 ],
-              )
-            else
+              ),
+              if (s.nextLesson case final next?) ...[
+                const SizedBox(height: HiCoachShape.space8),
+                Text.rich(
+                  TextSpan(
+                    text: 'Next lesson ',
+                    children: [
+                      TextSpan(
+                        text: next,
+                        style: TextStyle(
+                          color: c.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+              ],
+            ] else
               Text.rich(
                 TextSpan(
                   text: 'No lessons yet',

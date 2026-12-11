@@ -46,13 +46,13 @@ Found in testing on 9 and 10 Dec 2026, and still open on GitHub. Issue
 
 | Issue | What is wrong | State on 12 Dec |
 | --- | --- | --- |
-| [#255](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/255) | New message: tapping a search result does nothing | To fix. The cause isn't plain from the code, so try it on the test site first |
-| [#257](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/257) | The wallet says "Cancelled lesson, James Wong" without saying why money was earned | To fix |
-| [#253](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/253) | The sample coach's photo address leads nowhere | To fix in the sample data (`backend/db/seeds/sample_world.rb`) |
-| [#263](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/263) | Eight small things, such as "Done" breaking over two lines on Invite, and Settings not naming the saved bank account | To fix (those two are confirmed in the code; the other six aren't checked again) |
-| [#264](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/264) | A rude "Previous:" note on a lesson card | To check: typed by a tester, or in the sample data |
-| [#260](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/260) | The "New lesson" button covers the end of a list on a phone | To check: the lists already leave room for it |
-| [#252](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/252) | Photo and video uploads fail | Waits for the test site's file storage (see Waiting on Joshua). Then check that a failed photo says so |
+| [#255](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/255) | New message: tapping a search result does nothing | **Not reproduced, 12 Dec.** A found person opened their chat every way it was tried away from the test site: on a computer-size and a phone-size screen, with the screen-reader mode on, with and without a chat already there. A test now covers it. Try it once on the test site; if it still fails there, the cause is in the test site's own data |
+| [#257](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/257) | The wallet says "Cancelled lesson, James Wong" without saying why money was earned | Fixed 12 Dec: "Late cancellation charge, James Wong", or "Weather cancellation, James Wong" |
+| [#253](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/253) | The sample coach's photo address leads nowhere | Fixed 12 Dec: the sample photos are files on hicoach.app, the test site's old addresses are mended at its next deploy, and the app in a browser can show a photo kept on another site |
+| [#263](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/263) | Eight small things | Five fixed 12 Dec: "Done" on Invite stays on one line; a wrong bank account number is told once; Settings names the saved bank account; a student's card shows the next lesson; Invite's error goes when the coach types. One is as Joshua decided on 9 Dec (the crowns go gold, silver, bronze by row even in a tie). One could not be reproduced (New package kept no price when reopened). One is a question for Joshua (below): which menu item is lit while New lesson is open |
+| [#264](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/264) | A rude "Previous:" note on a lesson card | Fixed 12 Dec: the line now reads "Your previous note: …", so it says whose note it is. The rude words were typed on the test site as a coach's private note; they are not in the sample data, and only that coach sees them |
+| [#260](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/260) | The "New lesson" button covers the end of a list on a phone | Checked 12 Dec at 390 wide: Home and Schedule both scroll clear of the button (the room was added on 8 Dec). Nothing to change |
+| [#252](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/252) | Photo and video uploads fail | The uploads wait for the test site's file storage (see Waiting on Joshua). Fixed 12 Dec: a photo that fails says so beside the photo; it was said under the video, where it was missed |
 | [#265](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/265) | The test site was behind, and its links show Google's long address | The test site is up to date. The long address is only the test site's; the real one is to use hicoach.app |
 | [#247](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/247) | A coach could withdraw with no bank account | The server refuses it while payments are on. Try once more on the test site, then close |
 | [#249](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/249) | Home offered "Withdraw" with nothing to withdraw | Fixed in pull request #279. Look once on the test site, then close |
@@ -110,6 +110,9 @@ Smaller, found while building:
 - Should there be a "Student didn't show up" button? Without one, no-shows can't be counted (spec, Coach
   Insights).
 - Which of the student pages' other 17 design findings should be fixed?
+- On a computer, which menu item is lit while New lesson (or Invite) is open? Today it is the tab the coach
+  came from, so Home stays lit when New lesson is opened from Home; a tester read that as a mistake (issue
+  #263). Recommended: light none, since New lesson and Invite belong to no tab.
 - The points still marked Recommended in open decisions 32, 33 and 34 stand until he changes one.
 
 ### Not tried for real yet
