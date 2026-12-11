@@ -152,6 +152,7 @@ module Copy
     "calendar_pick" => "Pick calendars from your list.",
     "card_needed" => "Add a card before you confirm.",
     "book_own_page" => "This is your own booking page. Students book here.",
+    "link_own" => "This is your own lesson link. Send it to your student to confirm.",
     "book_closed" => "This coach isn't taking bookings here yet.",
     "book_sport" => "Pick one of the sports this coach teaches.",
     "book_court" => "Choose who books the court, or leave it for later.",

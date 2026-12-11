@@ -91,6 +91,7 @@ module LessonLinks
 
     def check(lesson)
       refuse("link_closed") unless Page.open?(@link, lesson, @now)
+      refuse("link_own") if @user.id == @coach.user_id
       refuse("link_other_account") unless Page.for_user?(@link, lesson, @user)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)

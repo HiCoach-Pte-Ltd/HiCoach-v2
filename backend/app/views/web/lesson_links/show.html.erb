@@ -18,7 +18,7 @@
     <p class="web-intro"><%= @page.confirmed_line %></p>
   <% end %>
 
-  <% if %i[waiting other_account confirmed].include?(state) %>
+  <% if %i[waiting yours other_account confirmed].include?(state) %>
     <dl class="web-rows">
       <% @page.rows.each do |label, value| %>
         <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
