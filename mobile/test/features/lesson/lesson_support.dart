@@ -26,10 +26,11 @@ TestApp lessonApp(
   ResponseBody Function(RequestOptions)? weatherReportReply,
   ResponseBody Function(RequestOptions)? answerReply,
   ResponseBody Function(RequestOptions)? noShowReply,
+  DateTime? now,
   List<Override> overrides = const [],
 }) => TestApp(
   token: 'tok',
-  now: saturdayMorning,
+  now: now ?? saturdayMorning,
   overrides: overrides,
   reply: (o) {
     if (o.path.endsWith('/reschedule_options') && o.method == 'GET') {
@@ -113,6 +114,7 @@ Future<TestApp> pumpLesson(
   ResponseBody Function(RequestOptions)? weatherOptionsReply,
   ResponseBody Function(RequestOptions)? weatherReportReply,
   ResponseBody Function(RequestOptions)? answerReply,
+  DateTime? now,
   List<Override> overrides = const [],
 }) async {
   final body = _example(example);
@@ -130,6 +132,7 @@ Future<TestApp> pumpLesson(
     weatherOptionsReply: weatherOptionsReply,
     weatherReportReply: weatherReportReply,
     answerReply: answerReply,
+    now: now,
     overrides: overrides,
   );
   await app.pump(t);

@@ -77,7 +77,7 @@ Smaller, found while building:
 | A coach books a lesson as already confirmed, paid with the student's credit | On the same branch | Rules written; not built |
 | Requests for the same time shown as a stack of cards | On the branch `claude/vigilant-feynman-tnohfh`, not in the spec on `main` yet | Built on 11 Dec; no pull request, and it now clashes with `main` |
 | The cancel sheet's weather line says only what reaches the payer | Spec, Cancelling, "The cancel sheet's weather line" | Built 12 Dec |
-| The coach's weather button: "Weather cancellation" or "Weather stop" | Two decisions of 11 Dec clash (see Questions for Joshua) | Waits for Joshua. "Weather stop" is what runs; the other wording is kept on the branch `park/weather-button-wording` |
+| The coach's weather button: "Weather cancellation" or "Weather stop" | Decided by Joshua, 12 Dec | Built 12 Dec: "Weather cancellation" before the lesson starts, "Weather stop" once it is under way |
 
 ### To build: the rest, by slice
 
@@ -106,7 +106,6 @@ Smaller, found while building:
 
 ### Questions for Joshua
 
-- The coach's weather button. On 11 Dec you decided it says "Weather cancellation", before and during a lesson. Later that day a second change, on `main`, made it "Weather stop" (sheet: "Weather stop at 9:20 am"), with the student's button staying "Report weather". Which stands? Recommended: "Weather cancellation" before the lesson starts and "Weather stop" once it is under way, since before the start nothing has stopped yet.
 - Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
   decision 34).
 - Should there be a "Student didn't show up" button? Without one, no-shows can't be counted (spec, Coach
