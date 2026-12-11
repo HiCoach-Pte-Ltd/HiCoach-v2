@@ -16,6 +16,10 @@ module GroupClasses
   #                   the whys the coach can add, each {detail, label}; weather has none. reasons
   #                   is empty when nobody is in the classes: no reason is asked for
   #   cancel_line     under the choices: who is told and that nobody is charged
+  #   late_cancels    each student who cancelled late and pays for their place (LateCancel.about), with
+  #                   the coach's choice about them while there is one
+  #   can_report_weather  whether the coach can say now that weather stopped it (WeatherStop)
+  #   weather_line    what the students pay when weather stopped it partway, else null
   #   cancelled_line  why a cancelled class isn't happening, else null
   #   calendar_file_url  "Add to calendar" (LessonCalendarFile): this one class's calendar file, else null
   module Details
@@ -37,6 +41,7 @@ module GroupClasses
     def self.call(group_class, now: Time.current)
       places = group_class.places.confirmed.includes(:learner, :payer).order(:created_at, :id).to_a
       joined = places.size
+      late = LateCancel.list(group_class, now: now)
       { id: group_class.id, title: group_class.shown_title, sport_name: group_class.sport.name,
         starts_at: group_class.starts_at.in_time_zone.iso8601, ends_at: group_class.ends_at.in_time_zone.iso8601,
         location_name: group_class.location_name, place: Places.shown(group_class), description: group_class.description,
@@ -51,7 +56,9 @@ module GroupClasses
             payer_name: (place.payer.name if place.learner.user_id != place.payer_id) }
         end,
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
-        cancel_line: cancel_line(joined), cancelled_line: cancelled_line(group_class),
+        cancel_line: cancel_line(joined + late.size), cancelled_line: cancelled_line(group_class),
+        late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
+        weather_line: WeatherStop.line(group_class),
         calendar_file_url: (LessonCalendarFile.url(group_class) if LessonCalendarFile.offered?(group_class, now: now)),
         link: Share.call(group_class) }
     end
@@ -76,10 +83,11 @@ module GroupClasses
     end
 
     # "Its 3 students are told, and nobody is charged.", or "Nobody has joined yet, so nobody is told."
-    def self.cancel_line(joined)
-      return "Nobody has joined yet, so nobody is told." if joined.zero?
+    # told: the students in it, and those who cancelled late, who then don't pay either.
+    def self.cancel_line(told)
+      return "Nobody has joined yet, so nobody is told." if told.zero?
 
-      "#{joined == 1 ? 'Its student is' : "Its #{joined} students are"} told, and nobody is charged."
+      "#{told == 1 ? 'Its student is' : "Its #{told} students are"} told, and nobody is charged."
     end
 
     def self.cancelled_line(group_class)

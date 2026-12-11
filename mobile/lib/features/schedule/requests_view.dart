@@ -18,6 +18,7 @@ import '../../core/widgets/status_chip.dart';
 import '../lesson/disagreement.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart';
+import '../links/late_cancel.dart';
 import 'schedule_controller.dart';
 import 'schedule_models.dart';
 
@@ -112,15 +113,25 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
       children: [
         for (var i = 0; i < requests.length; i++) ...[
           if (i > 0) const SizedBox(height: HiCoachShape.space12),
-          _RequestCard(
-            key: ValueKey(requests[i].id),
-            request: requests[i],
-            sending: _sending,
-            opens: widget.openLessons,
-            picked: _picked[requests[i].id],
-            onPick: (t) => setState(() => _picked[requests[i].id] = t),
-            onAnswer: (accept) => _answer(requests[i], accept: accept),
-          ),
+          if (requests[i].classCancel case final gone?)
+            _ClassCancelCard(
+              key: ValueKey(requests[i].id),
+              gone: gone,
+              photoUrl: requests[i].learnerPhotoUrl,
+              sending: _sending,
+              opens: widget.openLessons,
+              onAnswer: (counts) => _answer(requests[i], accept: counts),
+            )
+          else
+            _RequestCard(
+              key: ValueKey(requests[i].id),
+              request: requests[i],
+              sending: _sending,
+              opens: widget.openLessons,
+              picked: _picked[requests[i].id],
+              onPick: (t) => setState(() => _picked[requests[i].id] = t),
+              onAnswer: (accept) => _answer(requests[i], accept: accept),
+            ),
         ],
       ],
     );
@@ -157,6 +168,7 @@ class _RequestCard extends StatelessWidget {
     CoachRequestKind.reschedule => 'Reschedule request',
     CoachRequestKind.report => request.report!.kind.title,
     CoachRequestKind.disagreement => 'Disagreement',
+    CoachRequestKind.lateClassCancel => 'Cancelled late',
   };
 
   /// "Priya Lim also asked for this time. If you accept James, we'll inform
@@ -385,6 +397,108 @@ class _RequestCard extends StatelessWidget {
                     ),
                   ],
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A student who cancelled a group class late: which class, what they pay, and
+/// what the others pay with each answer. A tap opens the class.
+class _ClassCancelCard extends StatelessWidget {
+  const _ClassCancelCard({
+    super.key,
+    required this.gone,
+    required this.photoUrl,
+    required this.sending,
+    required this.opens,
+    required this.onAnswer,
+  });
+
+  final LateClassCancel gone;
+  final String? photoUrl;
+  final bool sending;
+  final bool opens;
+  final ValueChanged<bool> onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final cancel = gone.cancel;
+    final start = SgFormat.toSingapore(gone.startsAt);
+    final length = SgFormat.length(gone.endsAt.difference(gone.startsAt));
+    return HcPressable(
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
+      onTap: opens ? () => context.push(Routes.groupClass(gone.classId)) : null,
+      builder: (context, pressed) => Semantics(
+        container: true,
+        button: opens,
+        label: 'Cancelled late, ${cancel.learnerName}',
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: 14,
+          ),
+          decoration: BoxDecoration(
+            color: pressed ? c.emerald50 : c.paper,
+            border: Border.all(color: pressed ? c.emerald600 : c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space8,
+            children: [
+              Row(
+                children: [
+                  HcAvatar(name: cancel.learnerName, photoUrl: photoUrl),
+                  const SizedBox(width: HiCoachShape.space12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            cancel.learnerName,
+                            style: HiCoachText.bodyStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        const HcStatusChip(kind: StatusChipKind.cancelledLate),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              _Line(icon: Symbols.groups_rounded, text: gone.title),
+              _Line(
+                icon: Symbols.calendar_today_rounded,
+                text:
+                    '${SgFormat.day(start)}, ${SgFormat.time(start)} · '
+                    '$length',
+              ),
+              _Line(icon: Symbols.location_on_rounded, text: gone.locationName),
+              _Line(
+                icon: Symbols.account_balance_wallet_rounded,
+                text: cancel.line,
+              ),
+              // A tap on a button that is off must not reach the card, which
+              // opens the class.
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                excludeFromSemantics: true,
+                child: LateCancelQuestion(
+                  cancel: cancel,
+                  sending: sending,
+                  onAnswer: onAnswer,
+                ),
+              ),
             ],
           ),
         ),

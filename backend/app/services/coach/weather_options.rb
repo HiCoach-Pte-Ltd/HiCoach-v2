@@ -26,18 +26,12 @@ module Coach
     def call
       Weather.check_open!(@lesson, now: @now)
       { lesson: LessonCard.call(@lesson),
-        step_line: step_line,
+        step_line: Weather.step_line(@step, "lesson"),
         before_start: before_start,
         stop_times: Weather.stop_times(@lesson, now: @now, step_minutes: @step).map { stop_time(_1) } }
     end
 
     private
-
-    def step_line
-      return "You count the whole lesson as played when weather stops it." if @step == WeatherReport::WHOLE_LESSON
-
-      "Time played rounds up to the next #{@step} minutes."
-    end
 
     def before_start
       return unless @now < @lesson.starts_at

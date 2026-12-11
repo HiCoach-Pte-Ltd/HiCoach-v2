@@ -171,7 +171,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
                     if (data != null)
                       ..._loaded(context, data, chosen)
                     else if (options.hasError)
-                      _Failed(
+                      WeatherTimesFailed(
                         error: options.error,
                         onRetry: () =>
                             ref.invalidate(weatherOptionsProvider(_id)),
@@ -254,15 +254,20 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
             ),
         ],
       ),
-      if (chosen != null) _WhatHappens(lines: chosen.lines),
+      if (chosen != null) WhatHappens(lines: chosen.lines),
     ];
   }
 }
 
 String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
-class _Failed extends StatelessWidget {
-  const _Failed({required this.error, required this.onRetry});
+/// The times didn't load: why, and "Try again".
+class WeatherTimesFailed extends StatelessWidget {
+  const WeatherTimesFailed({
+    super.key,
+    required this.error,
+    required this.onRetry,
+  });
 
   final Object? error;
   final VoidCallback onRetry;
@@ -286,8 +291,8 @@ class _Failed extends StatelessWidget {
 }
 
 /// The "What happens" box: the API's lines for the time chosen.
-class _WhatHappens extends StatelessWidget {
-  const _WhatHappens({required this.lines});
+class WhatHappens extends StatelessWidget {
+  const WhatHappens({super.key, required this.lines});
 
   final List<String> lines;
 

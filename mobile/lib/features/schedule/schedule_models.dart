@@ -1,6 +1,7 @@
 import '../../core/models/class_card.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
+import '../links/late_cancel.dart';
 import '../lesson/lesson_details.dart'
     show StudentReportInfo, StudentReportKind;
 import '../lesson/reschedule_options.dart' show sgWire;
@@ -96,7 +97,12 @@ enum CoachRequestKind {
 
   /// A student who disagrees about a lesson, waiting for the coach's side. The
   /// API lists these on their own, as `disagreements`.
-  disagreement('disagreement');
+  disagreement('disagreement'),
+
+  /// A student who cancelled a group class late: whether they still count
+  /// towards its size. The API lists these on their own, as
+  /// `late_class_cancels`, and they have a class instead of a lesson.
+  lateClassCancel('late_class_cancel');
 
   const CoachRequestKind(this.wire);
   final String wire;
@@ -109,13 +115,45 @@ enum CoachRequestKind {
   }
 }
 
+/// The class behind a [CoachRequestKind.lateClassCancel] request, and what is
+/// asked.
+class LateClassCancel {
+  const LateClassCancel({
+    required this.classId,
+    required this.title,
+    required this.startsAt,
+    required this.endsAt,
+    required this.locationName,
+    required this.cancel,
+  });
+
+  final String classId;
+  final String title;
+  final DateTime startsAt;
+  final DateTime endsAt;
+  final String locationName;
+  final LateCancel cancel;
+
+  factory LateClassCancel.fromJson(Map<String, dynamic> json) {
+    final group = jsonMap(json, 'group_class');
+    return LateClassCancel(
+      classId: _string(group, 'id'),
+      title: _string(group, 'title'),
+      startsAt: _instant(group, 'starts_at'),
+      endsAt: _instant(group, 'ends_at'),
+      locationName: _string(group, 'location_name'),
+      cancel: LateCancel.fromJson(json),
+    );
+  }
+}
+
 /// One entry of `GET /api/v1/coach/requests`. For a series request [lesson] is
 /// the series' first lesson (its id is the series id).
 class CoachRequest {
   const CoachRequest({
     required this.id,
     required this.kind,
-    required this.lesson,
+    required this._lesson,
     required this.learnerPhotoUrl,
     required this.studentNote,
     required this.series,
@@ -124,14 +162,26 @@ class CoachRequest {
     this.makeUpLine,
     this.report,
     this.disagreement,
+    this.classCancel,
   });
 
   /// What the request is answered by: the lesson id (booking), the series id
   /// (series) or the reschedule request id (reschedule). A student's report's
-  /// own id; its lesson's id answers it.
+  /// own id; its lesson's id answers it. For a class cancelled late, the
+  /// place's id; it answers with the class's id.
   final String id;
   final CoachRequestKind kind;
-  final LessonCard lesson;
+  final LessonCard? _lesson;
+
+  /// Every request but a [classCancel] is about a lesson.
+  LessonCard get lesson => _lesson!;
+
+  /// Set for a [CoachRequestKind.lateClassCancel], and only then.
+  final LateClassCancel? classCancel;
+
+  String get learnerName =>
+      classCancel?.cancel.learnerName ?? lesson.learnerName;
+
   final String? learnerPhotoUrl;
   final String? studentNote;
   final LessonSeries? series;
@@ -171,6 +221,19 @@ class CoachRequest {
           line: _string(json, 'line'),
           text: _string(json, 'text'),
         ),
+      );
+
+  /// One entry of `late_class_cancels`.
+  factory CoachRequest.lateClassCancelFromJson(Map<String, dynamic> json) =>
+      CoachRequest(
+        id: _string(json, 'id'),
+        kind: CoachRequestKind.lateClassCancel,
+        lesson: null,
+        learnerPhotoUrl: _optString(json, 'learner_photo_url'),
+        studentNote: null,
+        series: null,
+        alsoRequestedBy: const [],
+        classCancel: LateClassCancel.fromJson(json),
       );
 
   /// One entry of `weather_reports`, `no_show_reports` or `lost_holds`.
@@ -239,6 +302,12 @@ class CoachRequest {
     ])
       if (json.containsKey(key))
         ..._list(json, key, (j) => CoachRequest.reportFromJson(kind, j)),
+    if (json.containsKey('late_class_cancels'))
+      ..._list(
+        json,
+        'late_class_cancels',
+        CoachRequest.lateClassCancelFromJson,
+      ),
     ..._list(json, 'requests', CoachRequest.fromJson),
     if (json.containsKey('disagreements'))
       ..._list(json, 'disagreements', CoachRequest.disagreementFromJson),

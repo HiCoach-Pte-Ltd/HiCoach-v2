@@ -4,6 +4,8 @@ module Api
       # The coach's group classes (spec, "Group classes", answers of 8 Dec 2026): a class several
       # students join through one link.
       class GroupClassesController < CoachController
+        before_action :find_group_class, except: %i[index defaults check create]
+
         rescue_from ::Requests::Refused do |e|
           render_error e.http_status, e.code, e.message
         end
@@ -35,12 +37,8 @@ module Api
           render json: { group_class: ::GroupClasses::Details.call(group_class) }, status: :created
         end
 
-        # GET /api/v1/coach/group_classes/:id. Another coach's class, or an id that is no class, is
-        # not found.
+        # GET /api/v1/coach/group_classes/:id
         def show
-          group_class = coach_profile.group_classes.find_by(id: params[:id])
-          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless group_class
-
           LessonEvent.seen!(group_class, current_user)
           render json: { group_class: ::GroupClasses::Details.call(group_class) }
         end
@@ -51,14 +49,46 @@ module Api
         # nobody is in), and detail, optional, one of that reason's details. Answers the class as it
         # is now, who was told, and the sentence that says so, with any penalty point.
         def cancel
-          group_class = coach_profile.group_classes.find_by(id: params[:id])
-          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless group_class
-
           result = ::GroupClasses::Cancel.new(coach_profile, group_class, scope: params[:scope], reason: params[:reason],
                                                                            detail: params[:detail], note: params[:note],
                                                                            now: Time.current).call
           render json: { group_class: ::GroupClasses::Details.call(result.group_class), told_names: result.told_names,
                          points: result.points, said: result.said }
+        end
+
+        # POST /api/v1/coach/group_classes/:id/late_cancels/:place_id {counts}: whether a student who
+        # cancelled late still counts towards the class size. counts is true or false. Answers the
+        # class as it is now.
+        def late_cancel
+          counts = params[:counts]
+          raise ActionController::ParameterMissing.new(:counts) unless [ true, false ].include?(counts)
+
+          ::GroupClasses::AnswerLateCancel.new(group_class, params[:place_id], counts: counts, now: Time.current).call
+          render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
+        end
+
+        # GET /api/v1/coach/group_classes/:id/weather_options: the "Report weather" sheet.
+        def weather_options
+          render json: ::GroupClasses::WeatherStop.new(group_class, now: Time.current).options
+        end
+
+        # POST /api/v1/coach/group_classes/:id/weather_report {stopped_at}: weather stopped the class
+        # at one of the times the sheet offers. Answers the class as it is now.
+        def weather_report
+          stopped_at = params.fetch(:stopped_at)
+          stopped_at = (Time.zone.iso8601(stopped_at) rescue nil) if stopped_at.is_a?(String)
+          ::GroupClasses::WeatherStop.new(group_class, now: Time.current).report(stopped_at: stopped_at)
+          render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }, status: :created
+        end
+
+        private
+
+        attr_reader :group_class
+
+        # Another coach's class, or an id that is no class, is not found.
+        def find_group_class
+          @group_class = coach_profile.group_classes.find_by(id: params[:id])
+          render_error(:not_found, "not_found", Copy.refusal("not_found")) unless group_class
         end
       end
     end

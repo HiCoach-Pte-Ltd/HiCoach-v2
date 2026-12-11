@@ -9,7 +9,7 @@
 #   set up to pay by card is left alone: they joined before payments were on.
 # - A student who approved their payment while joining, and left before the page finished, joins now.
 #   One who didn't finish within 15 minutes is let go.
-# - Holds left on places given up, and on classes that aren't happening, are let go.
+# - Holds left on places given up in time, and on classes that aren't happening, are let go.
 #
 # What Airwallex can't be reached for is left for the next run.
 class ClassPaymentsJob < ApplicationJob
@@ -83,7 +83,8 @@ class ClassPaymentsJob < ApplicationJob
 
   def release(now)
     given_up = CardPayment.open.joins(group_class_place: :group_class)
-                          .where("group_class_places.status = 'cancelled' OR group_classes.status <> 'open'")
+                          .where("(group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL) " \
+                                 "OR group_classes.status <> 'open'")
     given_up.find_each do |payment|
       trying("hold #{payment.id} not released") { Payments::ReleaseHold.new(payment, now: now).call }
     end

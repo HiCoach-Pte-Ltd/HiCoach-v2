@@ -45,6 +45,10 @@ module Copy
     "no_show_not_reportable" => "You can report that your coach didn't show up once, from 10 minutes into the lesson until it ends.",
     # not_waiting, for the coach's choice about a lesson whose hold was lost (Payments::AnswerLostHold)
     "lost_hold_answered" => "There's nothing to choose for this lesson any more: you've answered, the payment is held again, or it has started.",
+    # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
+    "late_cancel_answered" => "There's nothing to choose for this student any more: you've chosen, the class has started, or both choices now cost the same.",
+    # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
+    "class_not_reportable" => "Weather can be reported once for a class, while it is on and a student is in it.",
     "no_show_answered" => "That report has already been answered, or it was taken back.",
     # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
     "cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the lesson are over.",

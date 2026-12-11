@@ -1,6 +1,7 @@
 # Weather stopping a lesson (spec, "Weather"): the time played is the minutes from the start to when
 # play stopped, rounded up to the coach's step and never more than the lesson's length; the student
-# gets credit for the rest. A coach can report weather from the start until the lesson's end.
+# gets credit for the rest. A coach can report weather from the start until the lesson's end. The same
+# sums serve a group class (GroupClasses::WeatherStop), which has a start, an end and a length too.
 module Weather
   DEFAULT_STEP_MINUTES = 15
   # The times a coach can pick are every 5 minutes.
@@ -20,6 +21,13 @@ module Weather
 
     elapsed = [ ((stopped_at - lesson.starts_at) / 60.0).ceil, 0 ].max
     [ (elapsed.fdiv(step_minutes).ceil * step_minutes), lesson.duration_minutes ].min
+  end
+
+  # How time played is rounded, for the coach: what is "lesson" or "class".
+  def self.step_line(step_minutes, what)
+    return "You count the whole #{what} as played when weather stops it." if step_minutes == WeatherReport::WHOLE_LESSON
+
+    "Time played rounds up to the next #{step_minutes} minutes."
   end
 
   # Refuses (not_reportable) unless the lesson is confirmed, has not ended and has no report. A

@@ -45,7 +45,8 @@ module GroupClasses
         capacity: @series.capacity, min_students: @series.min_students,
         rates: @series.rates, title: @series.title, description: @series.description, prerequisite: @series.prerequisite,
         cancellation_window_hours: @series.cancellation_window_hours,
-        cancellation_night_before_minute: @series.cancellation_night_before_minute
+        cancellation_night_before_minute: @series.cancellation_night_before_minute,
+        weather_step_minutes: @series.weather_step_minutes
       )
       # A member who is away that day (StudentHolidays) has no place in that week, and keeps the later ones.
       away = StudentHolidays.away_ids(members.map(&:learner_id), @coach, date)

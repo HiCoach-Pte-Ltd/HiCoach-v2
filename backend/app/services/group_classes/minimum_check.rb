@@ -12,9 +12,11 @@ module GroupClasses
   #              8 pm the night before (GroupClass#window_check_at): until then a student can
   #              still leave for free, so the class can fall short after the first check. A class
   #              whose window has closed by 8 pm has the first check only.
-  # After its last check a class runs with whoever is in it. A class made after a check isn't
-  # given that check. A class is given each check once (night_checked_at, window_checked_at), at
-  # the first run after it is due: a run missed at its time is made up, until the class starts.
+  # A student who cancelled late and pays for their place still counts, unless the coach chose
+  # otherwise (LateCancel). After its last check a class runs with whoever is in it. A class made
+  # after a check isn't given that check. A class is given each check once (night_checked_at,
+  # window_checked_at), at the first run after it is due: a run missed at its time is made up,
+  # until the class starts.
   module MinimumCheck
     # Both checks fall less than this long before the class starts: 8 pm the night before a class
     # at 11:59 pm is 27 hours 59 minutes before it.
@@ -47,9 +49,9 @@ module GroupClasses
         next unless group_class.status == "open" && group_class[stamp].nil?
 
         group_class.update!(stamp => now)
-        joined = group_class.joined
-        next unless joined < group_class.min_students
+        next unless group_class.counted < group_class.min_students
 
+        joined = group_class.joined
         Close.call([ group_class ], reason: "too_few", now: now)
         Notify.record(user: coach.user, kind: "class_too_few",
                       data: { group_class_id: group_class.id, title: group_class.shown_title,

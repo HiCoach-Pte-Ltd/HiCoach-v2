@@ -21,6 +21,10 @@
     <p class="web-intro"><%= @page.intro %></p>
   <% end %>
 
+  <% [ @page.weather_line, *@page.late_lines ].compact.each do |line| %>
+    <p class="web-notice"><%= line %></p>
+  <% end %>
+
   <% @page.waiting_for_bank.each do |waiting| %>
     <div class="web-form">
       <p class="web-error" role="alert"><%= waiting.line %></p>
@@ -91,6 +95,9 @@
       <p><%= @page.price_note %></p>
       <% if @page.minimum_line %>
         <p><%= @page.minimum_line %></p>
+      <% end %>
+      <% if @page.cancel_line %>
+        <p><%= @page.cancel_line %></p>
       <% end %>
     </div>
     <% if @page.prerequisite %>
@@ -170,6 +177,9 @@
           <% if learner.note %>
             <p class="web-intro"><%= learner.note %></p>
           <% end %>
+          <% if learner.cost %>
+            <p class="web-error"><%= learner.cost %></p>
+          <% end %>
           <%= form_with url: "/g/#{@group_class.shared_code}/leave", method: :post, class: "web-form" do %>
             <%= hidden_field_tag :learner_id, learner.id, id: nil %>
             <% learner.choices.each_with_index do |(scope, label), i| %>
@@ -177,7 +187,7 @@
             <% end %>
           <% end %>
           <button type="button" class="web-link-button web-popover-close" popovertarget="leave-<%= learner.id %>" popovertargetaction="hide">Keep the place</button>
-          <p class="web-hint web-center"><%= @page.leave_line %></p>
+          <p class="web-hint web-center"><%= @page.leave_line(learner) %></p>
         </div>
       <% end %>
     </div>

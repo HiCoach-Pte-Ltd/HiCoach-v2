@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import '../places/place_models.dart';
+import 'late_cancel.dart';
 import 'link_models.dart';
 
 /// The smallest and largest group class, as the API allows.
@@ -198,6 +199,9 @@ class GroupClassDetails {
     this.cancelLine,
     this.cancelledLine,
     this.calendarFileUrl,
+    this.lateCancels = const [],
+    this.canReportWeather = false,
+    this.weatherLine,
   });
 
   final String id;
@@ -253,6 +257,16 @@ class GroupClassDetails {
   /// classes don't go into Google Calendar by themselves. Null otherwise.
   final String? calendarFileUrl;
 
+  /// The students who cancelled late and pay for their place, with the
+  /// coach's choice about each while there is one.
+  final List<LateCancel> lateCancels;
+
+  /// The class is on, so the coach can say that weather stopped it.
+  final bool canReportWeather;
+
+  /// What the students pay when weather stopped the class partway, or null.
+  final String? weatherLine;
+
   bool get open => status == 'open';
 
   /// The coach can still cancel it: open and not started.
@@ -293,6 +307,16 @@ class GroupClassDetails {
       // Not sent by a server from before classes had a calendar file.
       calendarFileUrl: j.containsKey('calendar_file_url')
           ? _text(j, 'calendar_file_url')
+          : null,
+      // Not sent by a server from before cancelling late was charged.
+      lateCancels: j.containsKey('late_cancels')
+          ? jsonList(j, 'late_cancels', LateCancel.fromJson)
+          : const [],
+      canReportWeather:
+          j.containsKey('can_report_weather') &&
+          jsonBool(j, 'can_report_weather'),
+      weatherLine: j.containsKey('weather_line')
+          ? _text(j, 'weather_line')
           : null,
     );
   }

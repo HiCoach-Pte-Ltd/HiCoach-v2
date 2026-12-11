@@ -6,6 +6,11 @@
 #   because their bank wants to approve it (GroupClasses::Join). It doesn't take up space.
 # - cancelled: given up, or never had; cancelled_reason "card" when it was given up because the
 #   payment couldn't be held (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
+#
+# A place given up after free cancellation ended (late?) is still paid for (GroupClasses::LateCancel):
+# - late_charge_cents: what it costs, for the whole class. nil when it was given up in time.
+# - still_counts: whether the coach chose that the student still counts towards the class size, which
+#   sets what the others pay. nil until the coach chooses; the student counts meanwhile.
 class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
@@ -25,9 +30,16 @@ class GroupClassPlace < ApplicationRecord
 
   scope :confirmed, -> { where(status: "confirmed") }
   scope :paying, -> { where(status: "paying") }
+  scope :late, -> { where(status: "cancelled").where.not(late_charge_cents: nil) }
+  # The places that are paid for, and those that set the class size (GroupClasses::Price).
+  scope :paid_for, -> { confirmed.or(late) }
+  scope :counted, -> { confirmed.or(late.where(still_counts: [ true, nil ])) }
 
   # The money for it is held on the payer's card.
   def held? = card_payments.exists?(status: "held")
+
+  def late? = status == "cancelled" && !late_charge_cents.nil?
+  def counts? = status == "confirmed" || (late? && still_counts != false)
 
   # The class's history (LessonEvent): a student joined, or left.
   after_create { record_step("joined") if status == "confirmed" }
@@ -37,13 +49,17 @@ class GroupClassPlace < ApplicationRecord
     elsif before == "confirmed" then record_step("left")
     end
   end
-  before_save { self.cancelled_reason = nil unless status == "cancelled" }
+  before_save do
+    self.cancelled_reason = nil unless status == "cancelled"
+    # Joined again: what leaving late cost is gone.
+    self.late_charge_cents = self.still_counts = nil if status == "confirmed"
+  end
 
   private
 
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.
   def record_step(kind)
     LessonEvent.record!(group_class, kind, user: (payer unless cancelled_reason == "card"),
-                                           data: { learner: learner_id, reason: cancelled_reason }.compact)
+                                           data: { learner: learner_id, reason: cancelled_reason, late_charge_cents: late_charge_cents }.compact)
   end
 end

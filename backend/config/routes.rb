@@ -95,7 +95,12 @@ Rails.application.routes.draw do
             get :defaults
             get :check
           end
-          post :cancel, on: :member
+          member do
+            post :cancel
+            post "late_cancels/:place_id", action: :late_cancel, as: :late_cancel
+            get :weather_options
+            post :weather_report
+          end
         end
         resource :booking_page, only: %i[show update], format: false
         resources :invited_students, only: %i[index create destroy], format: false do

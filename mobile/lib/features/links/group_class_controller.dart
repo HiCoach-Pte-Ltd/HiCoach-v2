@@ -5,6 +5,7 @@ import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'group_class_models.dart';
+import 'late_cancel.dart';
 
 /// One group class of the coach, as its screen shows it. Dropped when the
 /// screen is left, so every visit starts from the API. Reload with
@@ -40,13 +41,43 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
           '/api/v1/coach/group_classes/$id/cancel',
           body: {'scope': scope, 'reason': ?reason, 'detail': ?detail},
         );
-    final details = GroupClassDetails.fromJson(json);
     final said = jsonString(json, 'said');
-    state = AsyncData(details);
-    // The class leaves Schedule and Home.
+    _show(json);
+    return said;
+  }
+
+  /// Says whether a student who cancelled late still counts towards the class
+  /// size, which sets what the others pay.
+  Future<void> answerLateCancel(String placeId, {required bool counts}) async {
+    final json = await sendLateCancelChoice(
+      ref.read(apiClientProvider),
+      classId: id,
+      placeId: placeId,
+      counts: counts,
+    );
+    _show(json);
+    // It waited in the requests too.
+    ref.invalidate(requestsProvider);
+  }
+
+  /// Weather stopped the class at [stoppedAt], one of the times its sheet
+  /// offers, as the API takes it.
+  Future<void> reportWeather(String stoppedAt) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(
+          '/api/v1/coach/group_classes/$id/weather_report',
+          body: {'stopped_at': stoppedAt},
+        );
+    _show(json);
+  }
+
+  /// Shows the class as the API answered it. Schedule and Home are read
+  /// again: a cancelled class leaves them, and what it earns changes.
+  void _show(Map<String, dynamic> json) {
+    state = AsyncData(GroupClassDetails.fromJson(json));
     ref
       ..invalidate(scheduleProvider)
       ..invalidate(homeControllerProvider);
-    return said;
   }
 }

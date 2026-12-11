@@ -28,17 +28,17 @@ module Coach
 
     # [[group class, cents]] for the classes in the range that would run as they stand: each student in
     # one pays the rate for the number who have joined, so a class counts that many payments, each
-    # after the fee. A class with fewer students than it needs is left out: it is cancelled the night
-    # before unless more join.
+    # after the fee, and one for each student who cancelled late. A class with fewer students than it
+    # needs is left out: it is cancelled the night before unless more join.
     def classes(range)
-      classes = @coach.group_classes.with_students.where(starts_at: range).where("ends_at > ?", @now).to_a
-      joined = GroupClasses::Card.joined_counts(classes)
+      classes = @coach.group_classes.with_students.where(starts_at: range).where("ends_at > ?", @now).includes(:places)
       classes.filter_map do |group_class|
-        students = joined[group_class.id]
-        next if students < group_class.min_students
+        counted = group_class.places.count(&:counts?)
+        next if counted < group_class.min_students
 
-        price = Lesson.price_cents_for(group_class.rate_card.for(students), group_class.duration_minutes)
-        [ group_class, Fees.coach_receives_cents(price) * students ]
+        price = GroupClasses::Price.cents(group_class, counted)
+        paid = group_class.places.filter_map { _1.late? ? _1.late_charge_cents : (price if _1.status == "confirmed") }
+        [ group_class, paid.sum { Fees.coach_receives_cents(GroupClasses::Price.due_cents(group_class, _1)) } ]
       end
     end
   end

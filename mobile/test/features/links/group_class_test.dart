@@ -96,6 +96,27 @@ Map<String, dynamic> cancelledAnswer(String said) {
     ..['said'] = said;
 }
 
+/// A student who cancelled an hour before, with the coach's choice about them.
+const lateCancel = {
+  'id': 'place-1',
+  'learner_name': 'Priya Lim',
+  'line': r'Priya cancelled late and pays S$50.',
+  'question': 'What do the other 2 students pay?',
+  'answer_by_line':
+      "Choose before Wed 16 Dec, 8:00 am. If you don't, Priya still counts. "
+      "You can't change your answer afterwards.",
+  'choices': [
+    {'counts': true, 'label': r'S$50 each, as if Priya came'},
+    {'counts': false, 'label': r'S$60 each, the rate for 2'},
+  ],
+};
+const chosenLine =
+    r"Priya cancelled late and pays S$50. You chose that Priya doesn't count "
+    'towards the class size.';
+const stoppedLine =
+    'Weather stopped the class at 8:20 am. 30 min counts as played, so each '
+    r'student pays S$25.';
+
 /// What the form starts with after the coach's last class: 2 to 4 students.
 const lastClass = {
   'sport_id': 's1',
@@ -782,6 +803,81 @@ void main() {
       fail = false;
       await tapText(t, 'Try again');
       expect(find.text("Beginners' clinic"), findsOneWidget);
+    });
+
+    testPhone('asks what the others pay when a student cancels late', (
+      t,
+    ) async {
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['late_cancels'] = [
+        lateCancel,
+      ];
+      final answered = classExample();
+      (answered['group_class'] as Map<String, dynamic>)['late_cancels'] = [
+        {
+          ...lateCancel,
+          'line': chosenLine,
+          'question': null,
+          'answer_by_line': null,
+          'choices': <Map<String, dynamic>>[],
+        },
+      ];
+      final path = '$classesPath/$classId/late_cancels/place-1';
+      final app = await open(
+        t,
+        classApp(
+          details: details,
+          reply: (o) => o.method == 'POST' ? jsonReply(200, answered) : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      expect(find.text(r'Priya cancelled late and pays S$50.'), findsOneWidget);
+      expect(find.text('What do the other 2 students pay?'), findsOneWidget);
+      expect(find.text(r'S$50 each, as if Priya came'), findsOneWidget);
+
+      await tapText(t, r'S$60 each, the rate for 2');
+      expect(sentBody(app, 'POST', path), {'counts': false});
+      expect(find.text(chosenLine), findsOneWidget);
+      expect(find.text('What do the other 2 students pay?'), findsNothing);
+    });
+
+    testPhone('reports the time weather stopped the class', (t) async {
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['can_report_weather'] =
+          true;
+      final reported = classExample();
+      (reported['group_class'] as Map<String, dynamic>)['weather_line'] =
+          stoppedLine;
+      final app = await open(
+        t,
+        classApp(
+          details: details,
+          reply: (o) => switch (o.path.split('/').last) {
+            'weather_options' => jsonReply(
+              200,
+              readExample('coach_group_class_weather_options')
+                  as Map<String, dynamic>,
+            ),
+            'weather_report' => jsonReply(201, reported),
+            _ => null,
+          },
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Report weather');
+      expect(find.text('When did weather stop play?'), findsOneWidget);
+      expect(
+        find.text('Time played rounds up to the next 15 minutes.'),
+        findsOneWidget,
+      );
+      await tapText(t, '8:20 am');
+      expect(find.text('No credit is given for the rest.'), findsOneWidget);
+      await tapText(t, 'Report weather at 8:20 am');
+      expect(sentBody(app, 'POST', '$classesPath/$classId/weather_report'), {
+        'stopped_at': '2026-12-16T08:20:00+08:00',
+      });
+      expect(find.text(stoppedLine), findsOneWidget);
+      expect(find.text('Report weather'), findsNothing);
     });
   });
 }

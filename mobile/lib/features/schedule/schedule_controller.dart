@@ -7,6 +7,8 @@ import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import '../lesson/lesson_controller.dart';
 import '../lesson/student_report.dart';
+import '../links/group_class_controller.dart';
+import '../links/late_cancel.dart';
 import 'schedule_models.dart';
 
 /// The coach's four weeks (the API's default range). Dropped when the screen
@@ -69,7 +71,11 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       CoachRequestKind.report => null,
       // Answered in words, on its lesson (DisagreementSection).
       CoachRequestKind.disagreement => null,
+      CoachRequestKind.lateClassCancel => null,
     };
+    if (request.classCancel != null) {
+      return _answerLateCancel(request, counts: accept);
+    }
     if (folder == null) return _answerReport(request, agree: accept);
     final verb = accept ? 'accept' : 'decline';
     try {
@@ -140,6 +146,42 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     }
   }
 
+  /// Whether a student who cancelled a class late still counts. The answer is
+  /// the class, not the list, so the request is taken off the list here; the
+  /// list is then read again, because others in the same class may be asked
+  /// about at new prices, or not at all.
+  Future<AnswerResult> _answerLateCancel(
+    CoachRequest request, {
+    required bool counts,
+  }) async {
+    final classId = request.classCancel!.classId;
+    try {
+      await sendLateCancelChoice(
+        ref.read(apiClientProvider),
+        classId: classId,
+        placeId: request.id,
+        counts: counts,
+      );
+      if (ref.mounted) {
+        final left = [
+          for (final r in state.value ?? const <CoachRequest>[])
+            if (r.id != request.id) r,
+        ];
+        state = AsyncData(left);
+        ref.read(requestsWaitingProvider.notifier).set(left.length);
+        ref
+          ..invalidate(scheduleProvider)
+          ..invalidate(homeControllerProvider)
+          ..invalidate(groupClassProvider(classId))
+          ..invalidateSelf();
+      }
+      return const AnswerResult.done('Saved.');
+    } on ApiError catch (e) {
+      if (ref.mounted) ref.invalidateSelf();
+      return AnswerResult.failed(e.message);
+    }
+  }
+
   /// The sentence for the snackbar, put together from the answer's data only.
   String _said(CoachRequest request, bool accept, RequestAnswer a) {
     final series = request.series;
@@ -156,7 +198,9 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       switch (request.kind) {
         CoachRequestKind.booking => 'Lesson confirmed.',
         CoachRequestKind.reschedule => 'Lesson moved.',
-        CoachRequestKind.report || CoachRequestKind.disagreement => 'Answered.',
+        CoachRequestKind.report ||
+        CoachRequestKind.disagreement ||
+        CoachRequestKind.lateClassCancel => 'Answered.',
         CoachRequestKind.series =>
           '${SgFormat.everyWeekday(series?.weekday ?? SgFormat.toSingapore(request.lesson.startsAt).weekday)} confirmed.',
       },

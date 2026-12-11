@@ -6,9 +6,10 @@ module GroupClasses
   #   this_class  that week only: they keep their place in every other week.
   #   every_week  the entire series: their place in every week still to come goes, and they are no
   #               longer a member, so later weeks are made without them.
-  # A one-off class is always this_class. Nothing is charged, however late, until late cancelling is
-  # built (plan, G9); ClassPaymentsJob lets the card's hold go. The coach is told (class_left). A one-off class with nobody left
-  # in it holds no time again. The student can join again while the class is open.
+  # A one-off class is always this_class. Leaving is free until the class's cancellation window closes,
+  # and ClassPaymentsJob then lets the card's hold go; after that the place is still paid for
+  # (LateCancel). The coach is told (class_left, with what a late one pays). A one-off class with
+  # nobody left in it holds no time again. The student can join again while the class is open.
   # Refused: class_started (started, or not open), class_scope, class_no_place.
   class Leave
     SCOPES = %w[this_class every_week].freeze
@@ -36,9 +37,9 @@ module GroupClasses
         end
         refuse("class_no_place") if places.empty? && member.nil?
 
-        places.each { _1.update!(status: "cancelled", cancelled_at: @now) }
+        places.each { LateCancel.give_up(_1, now: @now) }
         member&.update!(status: "cancelled", cancelled_at: @now)
-        tell_coach(places.first || member)
+        tell_coach(places.first || member, places.filter_map(&:late_charge_cents).sum)
         places
       end
     end
@@ -53,11 +54,12 @@ module GroupClasses
     end
 
     # given: the place or the membership given up, which names the learner and who pays.
-    def tell_coach(given)
+    def tell_coach(given, late_cents)
       Notify.record(user: @coach.user, kind: "class_left",
                     data: { group_class_id: @class.id, title: @class.shown_title, starts_at: @class.starts_at.in_time_zone.iso8601,
                             learner_name: given.learner.name, payer_name: given.payer.name, every_week: @scope == "every_week",
-                            joined: @class.joined, capacity: @class.capacity })
+                            joined: @class.joined, capacity: @class.capacity,
+                            late_charge_cents: (late_cents if late_cents.positive?) })
     end
 
     def refuse(code)

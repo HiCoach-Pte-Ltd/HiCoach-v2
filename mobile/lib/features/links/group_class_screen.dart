@@ -13,8 +13,10 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/link_line.dart';
 import '../places/open_in_maps.dart';
 import 'cancel_class_sheet.dart';
+import 'class_weather_sheet.dart';
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
+import 'late_cancel.dart';
 import 'link_form_widgets.dart';
 import 'share_link_sheet.dart';
 
@@ -35,24 +37,50 @@ class GroupClassScreen extends ConsumerStatefulWidget {
 
 class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   bool _shareOpened = false;
-  bool _cancelling = false;
+
+  /// A change is on its way: the buttons are off until it lands.
+  bool _sending = false;
 
   /// Asks which classes (a week of a weekly class has two answers) and why,
   /// cancels them, and says who was told.
   Future<void> _cancel(GroupClassDetails details) async {
     final answer = await showCancelClassSheet(context, details);
     if (answer == null || !mounted) return;
+    await _send(
+      (it) =>
+          it.cancel(answer.scope, reason: answer.reason, detail: answer.detail),
+    );
+  }
+
+  /// Asks when weather stopped the class, and reports it.
+  Future<void> _reportWeather(GroupClassDetails details) async {
+    final stop = await showClassWeatherSheet(context, details);
+    if (stop == null || !mounted) return;
+    await _send((it) async {
+      await it.reportWeather(stop.stoppedAtWire);
+      return 'Weather reported. The students are told.';
+    });
+  }
+
+  /// The choice about a student who cancelled late.
+  Future<void> _answerLateCancel(LateCancel cancel, bool counts) =>
+      _send((it) async {
+        await it.answerLateCancel(cancel.id, counts: counts);
+        return 'Saved.';
+      });
+
+  /// Sends a change and says what came of it.
+  Future<void> _send(
+    Future<String> Function(GroupClassController it) change,
+  ) async {
+    if (_sending) return;
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) => messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
-    setState(() => _cancelling = true);
+    setState(() => _sending = true);
     try {
-      say(
-        await ref
-            .read(groupClassProvider(widget.id).notifier)
-            .cancel(answer.scope, reason: answer.reason, detail: answer.detail),
-      );
+      say(await change(ref.read(groupClassProvider(widget.id).notifier)));
     } on ApiError catch (e) {
       if (e.status == 401) return;
       say(e.message);
@@ -62,7 +90,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
       say('The server sent something the app does not understand.');
       ref.invalidate(groupClassProvider(widget.id));
     } finally {
-      if (mounted) setState(() => _cancelling = false);
+      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -87,9 +115,12 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
               child: details != null
                   ? _Body(
                       details: details,
-                      onCancel: details.canCancel && !_cancelling
+                      sending: _sending,
+                      onCancel: details.canCancel && !_sending
                           ? () => _cancel(details)
                           : null,
+                      onReportWeather: () => _reportWeather(details),
+                      onAnswerLateCancel: _answerLateCancel,
                       onAddToCalendar: switch (details.calendarFileUrl) {
                         final url? =>
                           () => ref.read(sharingProvider).open(Uri.parse(url)),
@@ -190,13 +221,19 @@ String _range(DateTime start, DateTime end) {
 class _Body extends StatelessWidget {
   const _Body({
     required this.details,
+    required this.sending,
     required this.onCancel,
+    required this.onReportWeather,
+    required this.onAnswerLateCancel,
     required this.onAddToCalendar,
   });
 
   final GroupClassDetails details;
+  final bool sending;
+  final VoidCallback onReportWeather;
+  final void Function(LateCancel cancel, bool counts) onAnswerLateCancel;
 
-  /// Null while a cancel is being sent, and for a class that can't be
+  /// Null while a change is being sent, and for a class that can't be
   /// cancelled any more.
   final VoidCallback? onCancel;
 
@@ -271,6 +308,31 @@ class _Body extends StatelessWidget {
                     ? 'A student booked this time before anyone joined, so '
                           'the class link is closed.'
                     : details.cancelledLine ?? 'This class was cancelled.',
+              ),
+            if (details.weatherLine case final line?) LinkNotice(text: line),
+            if (details.canReportWeather)
+              OutlinedButton(
+                onPressed: sending ? null : onReportWeather,
+                child: const Text('Report weather'),
+              ),
+            if (details.lateCancels.isNotEmpty)
+              LinkSection(
+                title: 'Cancelled late',
+                children: [
+                  for (final cancel in details.lateCancels) ...[
+                    Text(
+                      cancel.line,
+                      style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    ),
+                    if (cancel.question != null)
+                      LateCancelQuestion(
+                        cancel: cancel,
+                        sending: sending,
+                        onAnswer: (counts) =>
+                            onAnswerLateCancel(cancel, counts),
+                      ),
+                  ],
+                ],
               ),
             if (details.students.isNotEmpty)
               LinkSection(

@@ -10,6 +10,7 @@ module GroupClasses
   #   is confirmed. If the time has been taken meanwhile (a confirmed lesson, a series' held week, a
   #   holiday or another class), the class closes as taken instead and the coach is told (class_taken).
   # - Each learner joins the coach's students, and the coach is told (class_joined).
+  # - Someone who cancelled late pays nothing once their place is taken (LateCancel.free_taken).
   # - A weekly class (spec, "Weekly classes") is joined as a whole: group_class is its next class to
   #   come, and each learner becomes a member with a place in every week's class made so far and
   #   still to start (ExtendWeekly gives members their places in the weeks made later). Its time is
@@ -150,6 +151,7 @@ module GroupClasses
     # Inside the coach's lock: these learners take their places, beside the ones already in it.
     def join(learners, others)
       learners.each { take_place(_1) }
+      LateCancel.free_taken(@class) if learners.any?
       hold_time if others.zero? && !@series
       tell_coach(learners, others + learners.size) if learners.any?
       Result.new(status: :joined, learners: learners)

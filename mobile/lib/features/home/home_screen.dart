@@ -580,7 +580,7 @@ class _RequestsState extends ConsumerState<_Requests> {
 
   /// "James Wu", "James Wu and Sarah Koh", "James Wu, Sarah Koh and 2 more".
   static String _names(List<CoachRequest> requests) {
-    final names = [for (final r in requests) r.lesson.learnerName];
+    final names = [for (final r in requests) r.learnerName];
     return switch (names.length) {
       1 => names.first,
       2 => '${names[0]} and ${names[1]}',

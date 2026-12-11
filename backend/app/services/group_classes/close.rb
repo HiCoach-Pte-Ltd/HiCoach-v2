@@ -1,7 +1,7 @@
 module GroupClasses
   # Cancels group classes for one reason (GroupClass::CANCEL_REASONS) and tells each payer with a
   # place in them once (class_cancelled), whatever the number of classes or of their children in
-  # them. Nobody is charged (spec, "Group classes", answers of 8 Dec 2026): ClassPaymentsJob lets the
+  # them, and each who cancelled late and now pays nothing. Nobody is charged (spec, "Group classes", answers of 8 Dec 2026): ClassPaymentsJob lets the
   # cards' holds go. A cancelled class holds
   # no time: for a week of a weekly class the time is free that week. The students keep their rows,
   # so a cancelled class still says who was in it. Run it inside the coach's lock.
@@ -14,7 +14,7 @@ module GroupClasses
       classes = classes.select { _1.status == "open" }.sort_by(&:starts_at)
       return [] if classes.empty?
 
-      places = GroupClassPlace.confirmed.where(group_class_id: classes.map(&:id)).includes(:learner, :payer)
+      places = GroupClassPlace.paid_for.where(group_class_id: classes.map(&:id)).includes(:learner, :payer)
                               .order(:created_at, :id).to_a
       classes.each do |group_class|
         group_class.update!(status: "cancelled", cancelled_reason: reason, cancelled_detail: detail, cancelled_note: note, cancelled_at: now)

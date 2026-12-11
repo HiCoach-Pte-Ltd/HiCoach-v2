@@ -31,6 +31,9 @@
     ],
     "cancel_line": "Nobody has joined yet, so nobody is told.",
     "cancelled_line": null,
+    "late_cancels": [],
+    "can_report_weather": false,
+    "weather_line": null,
     "calendar_file_url": null,
     "link": {
       "url": "https://hicoach.app/g/K7QM4-XP2RD",

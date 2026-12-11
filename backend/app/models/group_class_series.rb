@@ -26,6 +26,7 @@ class GroupClassSeries < ApplicationRecord
   validates :capacity, inclusion: { in: GroupClass::CAPACITIES }
   validates :min_students, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validates :status, inclusion: { in: STATUSES }
+  validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
   validate :ends_after_it_starts
 
   def url = WebAddress.url("g/#{display_code}")
