@@ -55,6 +55,9 @@ module Student
 
     def decline_label = "Decline"
 
+    # "Mon 14 Dec, 5:00 pm: No longer free", for a time that can't be picked any more.
+    def gone_line(choice) = "#{choice.label}: #{NO_LONGER_FREE}"
+
     # What the lesson's page says once it is answered.
     def self.accepted_notice(request, lesson)
       coach = Copy.first_name(lesson.coach_profile.user.name)

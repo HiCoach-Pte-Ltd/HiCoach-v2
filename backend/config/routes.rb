@@ -30,6 +30,17 @@ Rails.application.routes.draw do
         resource :home, only: :show, format: false
         resources :lessons, only: %i[index show], format: false do
           get :history, on: :collection
+          # Changing a lesson (Api::V1::Student::LessonChangesController).
+          member do
+            get :cancel, to: "lesson_changes#cancel_sheet"
+            post :cancel, to: "lesson_changes#cancel"
+            get :move, to: "lesson_changes#move_sheet"
+            post :move, to: "lesson_changes#move"
+            post :take_back, to: "lesson_changes#take_back"
+            post "requests/:request_id/accept", to: "lesson_changes#accept"
+            post "requests/:request_id/decline", to: "lesson_changes#decline"
+            post "requests/:request_id/take_back", to: "lesson_changes#take_back_request"
+          end
         end
       end
       namespace :coach do

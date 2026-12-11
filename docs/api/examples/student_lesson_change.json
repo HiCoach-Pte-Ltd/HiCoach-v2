@@ -1,0 +1,68 @@
+{
+  "notice": "Daniel has your request. Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am.",
+  "lesson": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "status": "Booked",
+    "booked": true,
+    "when": "Sat 19 Dec, 11:00 am",
+    "title": "Chloe's backhand with Daniel",
+    "who": "Chloe, 1 h",
+    "coach": {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "slug": "daniel-reyes",
+      "name": "Daniel Reyes",
+      "first_name": "Daniel",
+      "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+    },
+    "alerts": [],
+    "lines": [],
+    "rows": [
+      {
+        "label": "Repeats",
+        "value": "Every Saturday",
+        "maps_url": null
+      },
+      {
+        "label": "Place",
+        "value": "Condo court, East Coast",
+        "maps_url": "https://www.google.com/maps/search/?api=1&query=Condo+court%2C+East+Coast&query_place_id=ChIJcondo01"
+      },
+      {
+        "label": "Court",
+        "value": "You book it",
+        "maps_url": null
+      },
+      {
+        "label": "Price",
+        "value": "1 h of credit",
+        "maps_url": null
+      }
+    ],
+    "notes": [
+      {
+        "label": "From Daniel",
+        "text": "Two-handed backhand today. Bring water."
+      },
+      {
+        "label": "From you",
+        "text": "Chloe has school team trials in January."
+      }
+    ],
+    "buttons": {
+      "move": null,
+      "cancel": "Cancel lesson",
+      "take_back": null,
+      "no_moves_line": null
+    },
+    "coach_request": null,
+    "own_request": {
+      "id": "00000000-0000-4000-8000-000000000030",
+      "title": "You asked to move this lesson",
+      "lines": [
+        "New time: Sun 13 Dec, 9:00 am.",
+        "Daniel hasn't answered yet. Until then the lesson stays at Sat 19 Dec, 11:00 am."
+      ],
+      "take_back_label": "Take back request"
+    }
+  }
+}

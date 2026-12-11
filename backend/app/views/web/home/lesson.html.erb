@@ -77,7 +77,7 @@
             <button type="submit" class="web-button"><%= card.accept_label(choice) %></button>
           <% end %>
         <% else %>
-          <p class="web-request-gone"><%= choice.label %>: <%= Student::RequestCard::NO_LONGER_FREE %></p>
+          <p class="web-request-gone"><%= card.gone_line(choice) %></p>
         <% end %>
       <% end %>
       <%= form_with url: card.decline_path, method: :post, class: "web-form" do %>
@@ -128,16 +128,16 @@
         <a class="web-change-link" href="<%= @page.disagree_path %>"><%= @page.disagreement.open_label %></a>
       <% end %>
       <% if @page.move_path %>
-        <a class="web-change-link" href="<%= @page.move_path %>">Move lesson</a>
+        <a class="web-change-link" href="<%= @page.move_path %>"><%= Student::LessonPage::MOVE_LABEL %></a>
       <% end %>
       <% if @page.cancel_path %>
-        <a class="web-danger-link" href="<%= @page.cancel_path %>">Cancel lesson</a>
+        <a class="web-danger-link" href="<%= @page.cancel_path %>"><%= Student::LessonPage::CANCEL_LABEL %></a>
       <% end %>
     </p>
   <% end %>
   <% if @page.take_back_path %>
     <%= form_with url: @page.take_back_path, method: :post, class: "web-form" do %>
-      <button type="submit" class="web-button web-button-secondary">Take back request</button>
+      <button type="submit" class="web-button web-button-secondary"><%= Student::LessonPage::TAKE_BACK_LABEL %></button>
     <% end %>
   <% end %>
   <% if @page.no_moves_line %>

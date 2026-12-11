@@ -17,7 +17,8 @@ module Student
           alerts: [ @page.approve_line, @page.lost_hold_line, @page.approve_booking_line ].compact,
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
           rows: rows.map { |label, value, maps_url| { label: label, value: value, maps_url: maps_url } },
-          notes: notes }
+          notes: notes, buttons: Changes.buttons(@page), coach_request: Changes.coach_request(@page.request_card),
+          own_request: Changes.own_request(@page.own_request_card) }
       end
 
       private

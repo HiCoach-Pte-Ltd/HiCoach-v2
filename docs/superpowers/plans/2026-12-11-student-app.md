@@ -155,3 +155,6 @@ goes back to Joshua, with the website's page as the way out.
 - 11 Dec 2026: A3's server merged (PR 276). Its screens on Joshua's "Yes you can build the home and
   lesson screen". He also asked what happens to a request for a later date: Lessons now has "Waiting
   for you" at its top, and its drawing was changed to match. Next: A4, changing a lesson.
+- 11 Dec 2026: A4's server: cancelling, moving, answering Daniel's request and taking a request back under
+  `/api/v1/student/lessons/:id`, with the website's services and sentences (`Student::App::Changes`), and
+  the lesson's page says which are open now. Next: A4's screens.
