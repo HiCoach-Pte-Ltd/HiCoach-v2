@@ -29,7 +29,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
 | Slice 5: packages and credits | Mostly built | PayNow; auto-renew (on a branch); buying from the booking page; a coach who leaves |
 | Slice 6: coach set-up | Built | The six coach tags, with slice 11 |
-| Slice 7: student and parent core | Website built; app being built | The student app's pieces A4 to A10, then links that open the app |
+| Slice 7: student and parent core | Website built; app being built | The student app's pieces A5 to A10, then links that open the app |
 | Slice 8: notifications | Part built | Built: the pop-up inside the app, urgent reminders by email, price rises by email. Left: everything that reaches a closed phone |
 | Slice 9: calendars | Google built | Apple Calendar through the phone |
 | Slice 10: chat | Built for coaches and on hicoach.app | The student's chat in the app (A8) |
@@ -89,9 +89,9 @@ Smaller, found while building:
   payment with their bank.
 - **Slice 5:** PayNow at the package checkout; buying a package from the coach's booking page; a coach who
   leaves or is removed, with students' unused credit paid back.
-- **Slice 7, the student app** (`docs/superpowers/plans/2026-12-11-student-app.md`), in order: A4 cancel,
-  move and answer the coach; A5 the card; A6 booking; A7 what the coach sends; A8 messages; A9 Account;
-  A10 when something goes wrong. Then links that open the app, and Android's install referrer.
+- **Slice 7, the student app** (`docs/superpowers/plans/2026-12-11-student-app.md`), in order: A5 the
+  card; A6 booking; A7 what the coach sends; A8 messages; A9 Account; A10 when something goes wrong. Then
+  links that open the app, and Android's install referrer.
 - **Slice 8:** push notifications, the alarm when the app is closed (on silent it shows with no sound), the
   reminder schedule, the coach's daily briefing, the student's lesson reminder, and the settings screen.
 - **Slice 9:** Apple Calendar through the phone.
@@ -109,6 +109,7 @@ Smaller, found while building:
 ### Questions for Joshua
 
 - The move from v1: `docs/migration/v1-findings.md`, section 9, has 20 questions, each with a recommendation. The import is built on the recommendations until he changes one. Piece 1 rests on 9.12, 9.14 and 9.15.
+- The rehearsal copy of v1 on Google Cloud: `docs/migration/rehearsal-copy-plan.md` asks for a yes or no, and who does the AWS steps. Nothing is copied until he answers.
 - v1's security weaknesses (reported privately 12 Dec; details in the private HiCoach-v1 repository, `docs/security-notes.md`): who patches the live app, and when?
 - Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
   decision 34).
@@ -148,7 +149,7 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 ## Next, in order
 
-1. The student app, A4 to A10, one piece at a time, each on Joshua's go-ahead.
+1. The student app, A5 to A10, one piece at a time, each on Joshua's go-ahead.
 2. Before A5 (the card): a Codemagic test build on Joshua's phone, so the card can be tried on a real phone.
 3. The order decided on 7 Dec 2026 for the slices that are left: 8 (notifications), 9 (Apple Calendar), then
    11 (find a coach) and 15 (the move from v1). The fixes and the two group class changes above don't depend

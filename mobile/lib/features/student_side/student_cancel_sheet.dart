@@ -1,0 +1,245 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/widgets/hc_text_field.dart';
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import 'student_models.dart';
+import 'student_page.dart';
+import 'student_providers.dart';
+
+/// Cancelling lesson [id] (spec, "Student side, 8 Dec 2026"): for a weekly
+/// lesson, what to cancel first; then what it costs, said before anything
+/// else, an optional note for the coach, and the API's button. Every word is
+/// the API's. Once cancelled, the lesson's page shows the API's notice.
+Future<void> showStudentCancelSheet(BuildContext context, String id) =>
+    showLessonSheet<void>(context, (_) => _CancelSheet(id: id));
+
+class _CancelSheet extends ConsumerStatefulWidget {
+  const _CancelSheet({required this.id});
+
+  final String id;
+
+  @override
+  ConsumerState<_CancelSheet> createState() => _CancelSheetState();
+}
+
+class _CancelSheetState extends ConsumerState<_CancelSheet> {
+  /// Null until a weekly lesson's scope is picked (or the API says it).
+  String? _scope;
+  final _note = TextEditingController();
+
+  /// The cancel is on its way: every button is off until it lands.
+  bool _sending = false;
+  String? _refusal;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _gone(String message) =>
+      leaveGoneLesson(context, message, fromSheet: true);
+
+  Future<void> _cancel(CancelSheet sheet) async {
+    if (_sending) return;
+    setState(() {
+      _sending = true;
+      _refusal = null;
+    });
+    final note = _note.text.trim();
+    try {
+      await ref
+          .read(studentLessonProvider(widget.id).notifier)
+          .change(
+            'cancel',
+            body: {'scope': ?sheet.scope, if (note.isNotEmpty) 'note': note},
+          );
+      if (mounted) Navigator.of(context).pop();
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 404) return _gone(e.message);
+      setState(() {
+        _sending = false;
+        _refusal = refusalMessage(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final key = (id: widget.id, scope: _scope);
+    ref.listen(cancelSheetProvider(key), (_, next) {
+      if (next.error case ApiError(status: 404, :final message)) {
+        _gone(message);
+      }
+    });
+    final state = ref.watch(cancelSheetProvider(key));
+    final sheet = state.value;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            if (sheet == null || state.isLoading)
+              StudentNotLoaded(
+                state: state,
+                failed: refusalMessage(state.error ?? ''),
+                onRetry: () => ref.invalidate(cancelSheetProvider(key)),
+              )
+            else if (sheet.asksScope)
+              ..._scopeStep(context, sheet)
+            else
+              Flexible(child: _costStep(context, sheet)),
+            if (sheet != null && !state.isLoading)
+              TextButton(
+                onPressed: _sending ? null : () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(foregroundColor: c.ink),
+                child: Text(sheet.keepLabel),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// "Do you want to cancel just this lesson, or this and all future
+  /// lessons?" The first choice is the safer one, so it is the primary.
+  List<Widget> _scopeStep(BuildContext context, CancelSheet sheet) => [
+    if (sheet.scopeQuestion case final question?) _Title(question),
+    for (final (i, choice) in sheet.scopeChoices.indexed)
+      if (i == 0)
+        FilledButton(
+          onPressed: () => setState(() => _scope = choice.scope),
+          child: Text(choice.label),
+        )
+      else
+        OutlinedButton(
+          onPressed: () => setState(() => _scope = choice.scope),
+          child: Text(choice.label),
+        ),
+  ];
+
+  Widget _costStep(BuildContext context, CancelSheet sheet) {
+    final c = context.colors;
+    final ready = !_sending;
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space16,
+        children: [
+          if (sheet.question case final question?) _Title(question),
+          // What it costs comes first, in the API's order.
+          for (final (i, line) in sheet.introLines.indexed)
+            Text(
+              line,
+              style: (i == 0 ? HiCoachText.bodyStrong : HiCoachText.bodyText)
+                  .copyWith(color: c.ink),
+            ),
+          if (sheet.lines.isNotEmpty)
+            Container(
+              decoration: BoxDecoration(
+                color: c.paper2,
+                border: Border.all(color: c.line),
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: HiCoachShape.space16,
+                vertical: HiCoachShape.space12,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: HiCoachShape.space12,
+                children: [
+                  for (final line in sheet.lines)
+                    MergeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            line.when,
+                            style: HiCoachText.labelStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                          // A charge is said in the words; the colour only
+                          // repeats it.
+                          Text(
+                            line.cost,
+                            style: HiCoachText.label.copyWith(
+                              color: line.charged ? c.danger : c.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (sheet.noteLabel case final label?)
+            HcTextField(
+              label: label,
+              controller: _note,
+              enabled: ready,
+              maxLength: sheet.noteMax,
+              maxLines: 4,
+              keyboardType: TextInputType.multiline,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+          if (_refusal case final refusal?) StudentRefusal(refusal),
+          if (sheet.button case final button?)
+            OutlinedButton(
+              onPressed: ready ? () => _cancel(sheet) : null,
+              style:
+                  OutlinedButton.styleFrom(
+                    backgroundColor: c.paper,
+                    foregroundColor: c.danger,
+                    disabledForegroundColor: c.grey,
+                    disabledBackgroundColor: c.paper2,
+                  ).copyWith(
+                    side: WidgetStateProperty.resolveWith(
+                      (states) => states.contains(WidgetState.focused)
+                          ? BorderSide(color: c.emerald700, width: 2)
+                          : BorderSide(
+                              color: ready ? c.danger : c.line,
+                              width: 1.5,
+                            ),
+                    ),
+                  ),
+              child: Text(button),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      style: HiCoachText.title2.copyWith(color: context.colors.ink),
+    ),
+  );
+}

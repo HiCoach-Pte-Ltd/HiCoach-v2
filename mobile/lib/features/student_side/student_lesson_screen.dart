@@ -7,49 +7,187 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
 import '../places/open_in_maps.dart';
+import 'student_cancel_sheet.dart';
 import 'student_models.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
 
+/// Where a refusal is said: beside the buttons that were pressed.
+enum _At { coachRequest, ownRequest, takeBack }
+
 /// One lesson, for whoever pays for it or is a parent of the child it is for
-/// (design/student, Lesson). Its buttons come with piece A4 of the student app
-/// plan.
-class StudentLessonScreen extends ConsumerWidget {
-  const StudentLessonScreen({super.key, required this.id});
+/// (design/student, Lesson and Lesson-request). It offers the changes the API
+/// says are open now, in the API's words: the coach's request to move it,
+/// the family's own request, Move, Cancel and taking a booking back.
+class StudentLessonScreen extends ConsumerStatefulWidget {
+  const StudentLessonScreen({
+    super.key,
+    required this.id,
+    this.fromWaiting = false,
+  });
 
   final String id;
 
+  /// Opened from "Waiting for you". What waits there and isn't the coach's
+  /// request to move it (a disagreement, piece A10) is answered on hicoach.app
+  /// for now.
+  final bool fromWaiting;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StudentLessonScreen> createState() =>
+      _StudentLessonScreenState();
+}
+
+class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
+  /// A change is on its way: every button that writes is off until it lands,
+  /// so a double tap sends once.
+  bool _sending = false;
+
+  /// Something was changed here, so what waited has been answered.
+  bool _changed = false;
+
+  ({String message, _At at})? _refusal;
+
+  AsyncNotifierProvider<StudentLessonController, StudentLesson> get _provider =>
+      studentLessonProvider(widget.id);
+
+  Future<void> _send(String path, _At at, {Map<String, dynamic>? body}) async {
+    if (_sending) return;
+    setState(() {
+      _sending = true;
+      _changed = true;
+      _refusal = null;
+    });
+    try {
+      await ref.read(_provider.notifier).change(path, body: body);
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 404) {
+        leaveGoneLesson(context, e.message);
+        return;
+      }
+      setState(() => _refusal = (message: refusalMessage(e), at: at));
+      // The lesson may have changed meanwhile (answered on another phone).
+      if (e is ApiError && e.status >= 400) ref.invalidate(_provider);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _cancel() async {
+    setState(() => _refusal = null);
+    await showStudentCancelSheet(context, widget.id);
+  }
+
+  void _move() {
+    setState(() => _refusal = null);
+    context.push(Routes.studentMove(widget.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
-    final provider = studentLessonProvider(id);
-    final state = ref.watch(provider);
+    final state = ref.watch(_provider);
     final lesson = state.value;
+    final refusal = _refusal;
+    Widget? refusalAt(_At at) => refusal != null && refusal.at == at
+        ? StudentRefusal(refusal.message)
+        : null;
+    // Said at the top when the buttons it belongs to are gone.
+    final shownAt = {
+      if (lesson?.coachRequest != null) _At.coachRequest,
+      if (lesson?.ownRequest != null) _At.ownRequest,
+      if (lesson?.buttons.takeBack != null) _At.takeBack,
+    };
+    final buttons = lesson?.buttons;
     return StudentBandPage(
-      onRefresh: () => ref.refresh(provider.future),
+      onRefresh: () {
+        setState(() => _refusal = null);
+        return ref.refresh(_provider.future);
+      },
       band: _Band(lesson),
       children: lesson == null
           ? [
               StudentNotLoaded(
                 state: state,
                 failed: "Couldn't load this lesson.",
-                onRetry: () => ref.invalidate(provider),
+                onRetry: () => ref.invalidate(_provider),
               ),
             ]
           : [
+              if (lesson.notice case final notice?) _Notice(notice),
+              if (refusal != null && !shownAt.contains(refusal.at))
+                StudentRefusal(refusal.message),
               for (final alert in lesson.alerts) _Alert(alert),
               for (final line in lesson.lines)
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
-              if (lesson.booked)
+              if (lesson.coachRequest case final request?)
+                _CoachRequestBox(
+                  request,
+                  sending: _sending,
+                  refusal: refusalAt(_At.coachRequest),
+                  onAccept: (startsAt) => _send(
+                    'requests/${request.id}/accept',
+                    _At.coachRequest,
+                    body: {'starts_at': startsAt},
+                  ),
+                  onDecline: () =>
+                      _send('requests/${request.id}/decline', _At.coachRequest),
+                )
+              else if (widget.fromWaiting && !_changed)
                 Text(
-                  changeOnTheWebsite,
+                  answerOnTheWebsite,
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
+              if (lesson.ownRequest case final own?)
+                _OwnRequestBox(
+                  own,
+                  sending: _sending,
+                  refusal: refusalAt(_At.ownRequest),
+                  onTakeBack: () =>
+                      _send('requests/${own.id}/take_back', _At.ownRequest),
+                ),
+              if (buttons != null)
+                HcLessonActionBar(
+                  actions: [
+                    if (buttons.move case final label?)
+                      HcLessonAction(
+                        icon: Symbols.edit_calendar_rounded,
+                        label: label,
+                        onTap: _move,
+                      ),
+                    if (buttons.cancel case final label?)
+                      HcLessonAction(
+                        icon: Symbols.cancel_rounded,
+                        label: label,
+                        danger: true,
+                        onTap: _cancel,
+                      ),
+                  ],
+                ),
+              if (buttons?.takeBack case final label?)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    OutlinedButton(
+                      onPressed: _sending
+                          ? null
+                          : () => _send('take_back', _At.takeBack),
+                      child: Text(label),
+                    ),
+                    ?refusalAt(_At.takeBack),
+                  ],
+                ),
+              if (buttons?.noMovesLine case final line?)
+                Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
               HcList(children: [for (final row in lesson.rows) _Fact(row)]),
               if (lesson.notes.isNotEmpty)
                 HcList(
@@ -59,6 +197,182 @@ class StudentLessonScreen extends ConsumerWidget {
                   ],
                 ),
             ],
+    );
+  }
+}
+
+/// What the API said about the change just made.
+class _Notice extends StatelessWidget {
+  const _Notice(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(HiCoachShape.space16),
+        decoration: BoxDecoration(
+          color: c.emerald50,
+          border: Border.all(color: c.emerald600),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: HiCoachShape.space8,
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                Symbols.check_circle_rounded,
+                size: 20,
+                color: c.emerald800,
+              ),
+            ),
+            Expanded(
+              child: Text(
+                text,
+                style: HiCoachText.label.copyWith(color: c.emerald800),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The coach asks to move the lesson (design/student, Lesson-request): what
+/// is asked, a button for each time still free, the ones gone as words, and
+/// Decline. One time sits beside Decline, as drawn.
+class _CoachRequestBox extends StatelessWidget {
+  const _CoachRequestBox(
+    this.request, {
+    required this.sending,
+    required this.refusal,
+    required this.onAccept,
+    required this.onDecline,
+  });
+
+  final CoachRequest request;
+  final bool sending;
+  final Widget? refusal;
+  final ValueChanged<String> onAccept;
+  final VoidCallback onDecline;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final free = [
+      for (final choice in request.choices)
+        if (choice.free)
+          FilledButton(
+            onPressed: sending ? null : () => onAccept(choice.startsAt),
+            child: Text(choice.label, textAlign: TextAlign.center),
+          ),
+    ];
+    final decline = OutlinedButton(
+      onPressed: sending ? null : onDecline,
+      style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+      child: Text(request.declineLabel, textAlign: TextAlign.center),
+    );
+    final paired = free.length == 1 && request.choices.length == 1;
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(HiCoachShape.space16),
+        decoration: BoxDecoration(
+          color: c.amberSoft,
+          border: Border.all(color: c.amber),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space12,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                request.title,
+                style: HiCoachText.title2.copyWith(color: c.amberDeep),
+              ),
+            ),
+            for (final line in request.lines)
+              Text(line, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+            for (final choice in request.choices)
+              if (!choice.free)
+                Text(
+                  choice.label,
+                  style: HiCoachText.labelStrong.copyWith(color: c.amberDeep),
+                ),
+            if (paired)
+              Row(
+                spacing: HiCoachShape.space8,
+                children: [
+                  Expanded(child: free.single),
+                  Expanded(child: decline),
+                ],
+              )
+            else ...[
+              ...free,
+              decline,
+            ],
+            ?refusal,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The family asked to move the lesson and the coach hasn't answered.
+class _OwnRequestBox extends StatelessWidget {
+  const _OwnRequestBox(
+    this.request, {
+    required this.sending,
+    required this.refusal,
+    required this.onTakeBack,
+  });
+
+  final OwnRequest request;
+  final bool sending;
+  final Widget? refusal;
+  final VoidCallback onTakeBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(HiCoachShape.space16),
+        decoration: BoxDecoration(
+          color: c.paper,
+          border: Border.all(color: c.line),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space12,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                request.title,
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+            ),
+            for (final line in request.lines)
+              Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+            OutlinedButton(
+              onPressed: sending ? null : onTakeBack,
+              child: Text(request.takeBackLabel),
+            ),
+            ?refusal,
+          ],
+        ),
+      ),
     );
   }
 }
