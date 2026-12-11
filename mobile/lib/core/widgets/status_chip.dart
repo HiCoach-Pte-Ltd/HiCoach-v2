@@ -28,6 +28,11 @@ enum StatusChipKind {
   cancelledLate('Cancelled late', Symbols.schedule_rounded),
   completed('Completed', Symbols.done_all_rounded),
 
+  /// Weather stopped play: the lesson is over but is charged only at its end
+  /// time, when it becomes Completed. Looks like Completed, because play is
+  /// over; the cloud matches the "Weather stop" button.
+  stoppedByWeather('Stopped by weather', Symbols.cloud_rounded),
+
   /// Not in the design system yet; looks like Cancelled.
   declined('Declined', Symbols.block_rounded);
 
@@ -47,7 +52,7 @@ enum StatusChipKind {
       case LessonStatus.waitingForStudent:
         return waitingForConfirmation;
       case LessonStatus.confirmed:
-        return confirmed;
+        return lesson.weatherStopped ? stoppedByWeather : confirmed;
       case LessonStatus.completed:
         return completed;
       case LessonStatus.cancelled:
@@ -104,7 +109,13 @@ class HcStatusChip extends StatelessWidget {
       StatusChipKind.cancelled ||
       StatusChipKind.cancelledLate ||
       StatusChipKind.declined => (c.paper, c.danger, c.danger, false, c.danger),
-      StatusChipKind.completed => (c.paper2, c.grey, c.line, false, c.grey),
+      StatusChipKind.completed || StatusChipKind.stoppedByWeather => (
+        c.paper2,
+        c.grey,
+        c.line,
+        false,
+        c.grey,
+      ),
     };
     final radius = BorderRadius.circular(HiCoachShape.radiusSm);
 

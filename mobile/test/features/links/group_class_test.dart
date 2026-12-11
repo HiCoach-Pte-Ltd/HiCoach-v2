@@ -897,7 +897,7 @@ void main() {
         ),
         Routes.groupClass(classId),
       );
-      await tapText(t, 'Report weather');
+      await tapText(t, 'Weather stop');
       expect(find.text('When did weather stop play?'), findsOneWidget);
       expect(
         find.text('Time played rounds up to the next 15 minutes.'),
@@ -905,12 +905,12 @@ void main() {
       );
       await tapText(t, '8:20 am');
       expect(find.text('No credit is given for the rest.'), findsOneWidget);
-      await tapText(t, 'Report weather at 8:20 am');
+      await tapText(t, 'Weather stop at 8:20 am');
       expect(sentBody(app, 'POST', '$classesPath/$classId/weather_report'), {
         'stopped_at': '2026-12-16T08:20:00+08:00',
       });
       expect(find.text(stoppedLine), findsOneWidget);
-      expect(find.text('Report weather'), findsNothing);
+      expect(find.text('Weather stop'), findsNothing);
     });
   });
 }

@@ -249,6 +249,7 @@ class LessonCard {
     this.rain,
     this.money,
     this.credit,
+    this.weatherStopped = false,
   });
 
   final String id;
@@ -268,6 +269,10 @@ class LessonCard {
   final String? privateNoteFrom;
   final LessonStatus status;
   final bool lateCancellation;
+
+  /// Weather stopped play. The lesson stays confirmed until it is charged at
+  /// its end time; the chip says "Stopped by weather" meanwhile.
+  final bool weatherStopped;
   final LessonSeries? series;
   final LessonReschedule? reschedule;
 
@@ -315,6 +320,9 @@ class LessonCard {
           : null,
       status: LessonStatus.fromWire(_string(json, 'status')),
       lateCancellation: _bool(json, 'late_cancellation'),
+      // Read only when sent, so a response from before it existed still loads.
+      weatherStopped:
+          json.containsKey('weather_stopped') && _bool(json, 'weather_stopped'),
       series: series == null ? null : LessonSeries.fromJson(series),
       reschedule: reschedule == null
           ? null

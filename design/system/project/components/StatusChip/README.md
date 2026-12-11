@@ -15,6 +15,7 @@ On lesson cards, lesson details and request lists. One chip per lesson. The word
 | Cancelled | `hc-chip--cancelled` | circle x | Danger border and text |
 | Cancelled late | `hc-chip--cancelled-late` | clock | Danger border and text: the student cancelled inside the coach's cancellation window, so the late-cancellation rules applied |
 | Completed | `hc-chip--completed` | double check | Paper 2 fill, Grey text |
+| Stopped by weather | `hc-chip--completed` | cloud | Paper 2 fill, Grey text, as Completed: play is over. Shown from the weather stop until the lesson's end time, when it is charged and becomes Completed (Joshua, 11 Dec 2026) |
 
 The status comes from the backend; the app shows it and never works it out. When the lesson is waiting on a named person, the screen may say so in words beside the chip ("Waiting for Mrs Lim to confirm").
 

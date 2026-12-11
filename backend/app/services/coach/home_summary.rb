@@ -83,7 +83,7 @@ module Coach
     def todays_lessons
       Lesson.where(coach_profile: @coach, status: TODAY_STATUSES)
             .between(@now.beginning_of_day, @now.beginning_of_day + 1.day)
-            .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
+            .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests)
             .order(:starts_at)
     end
 
@@ -94,7 +94,7 @@ module Coach
 
       @next_lesson = Lesson.where(coach_profile: @coach, status: NEXT_STATUSES)
                            .where(starts_at: (day_start + 1.day)..)
-                           .includes(:learner, :payer, :recurring_series, :cancellation, :reschedule_requests)
+                           .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests)
                            .order(:starts_at).first
     end
 

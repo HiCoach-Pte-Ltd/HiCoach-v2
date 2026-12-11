@@ -31,13 +31,13 @@ module Coach
       card(id: series.id, starts_at: starts_at, ends_at: starts_at + series.duration_minutes.minutes,
            learner: series.learner, payer: series.payer,
            location_name: series.location_name, private_note: nil, status: "waiting_for_coach",
-           late_cancellation: false, series: { weekday: series.weekday, starts_on: starts_at.to_date.iso8601 },
+           late_cancellation: false, weather_stopped: false, series: { weekday: series.weekday, starts_on: starts_at.to_date.iso8601 },
            reschedule: nil, now: now)
     end
 
     # The one place the shape is written down, so a lesson and a series occurrence cannot drift apart.
     def self.card(id:, starts_at:, ends_at:, learner:, payer:, location_name:, private_note:,
-                  status:, late_cancellation:, series:, reschedule:, private_note_from: nil, rain: nil, money: nil,
+                  status:, late_cancellation:, series:, weather_stopped: false, reschedule:, private_note_from: nil, rain: nil, money: nil,
                   credit: nil, now: Time.current)
       {
         id: id,
@@ -55,6 +55,9 @@ module Coach
         private_note_from: private_note_from,
         status: status,
         late_cancellation: late_cancellation,
+        # Weather stopped play (the coach's report, or a student's the coach accepted). The lesson stays
+        # confirmed until it is charged at its end time; the app says "Stopped by weather" meanwhile.
+        weather_stopped: weather_stopped,
         # The chance of rain and the rain check (Rain::Cards), or nil: no picked place, more than 24
         # hours ahead, or nothing known.
         rain: rain,
@@ -88,7 +91,8 @@ module Coach
                       location_name: @lesson.location_name,
                       private_note: @lesson.coach_private_note.presence || @previous_note&.text,
                       private_note_from: @previous_note && Copy.day(@previous_note.from),
-                      status: @lesson.status, late_cancellation: late_cancellation?, series: series,
+                      status: @lesson.status, late_cancellation: late_cancellation?,
+                      weather_stopped: @lesson.weather_report.present?, series: series,
                       reschedule: reschedule, rain: @rain, money: (LessonMoney.for(@lesson) if @money), credit: @credit,
                       now: @now)
     end

@@ -314,6 +314,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
   "private_note_from": null,
   "status": "confirmed",
   "late_cancellation": false,
+  "weather_stopped": false,
   "rain": null,
   "money": null,
   "series": { "weekday": 6 },
