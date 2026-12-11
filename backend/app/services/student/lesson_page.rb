@@ -37,6 +37,13 @@ module Student
       end
     end
 
+    # In the lesson history: it has ended, or was cancelled with a charge.
+    def past?
+      return @past if defined?(@past)
+
+      @past = History.lists?(@lesson, now: @now)
+    end
+
     def booked? = @lesson.status == "confirmed" && @lesson.ends_at > @now
 
     # The sentence under the title, or nil.
@@ -201,7 +208,8 @@ module Student
         ([ "For", @lesson.learner.name ] if @lesson.learner.user_id != @user.id),
         ([ "Paid by", other_payer.name ] if other_payer),
         [ "Price", Copy.money(@lesson.price_cents) ],
-        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?)
+        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?),
+        ([ "Payment", payment_line ] if payment_line)
       ].compact
     end
 
@@ -221,6 +229,9 @@ module Student
     end
 
     private
+
+    # How a past lesson was paid (PaymentLine); nil for one still to come.
+    def payment_line = @payment_line ||= (PaymentLine.new(@lesson, @user).call if past?)
 
     # Who cancelled, and whether it was charged. Other reasons (weather, a holiday, a failed hold) get
     # their own wording with the pieces that build them.

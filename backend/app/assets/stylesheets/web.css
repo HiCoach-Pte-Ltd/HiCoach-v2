@@ -216,6 +216,11 @@ p.web-label { margin: 0; }
 .web-item-when { font-size: 14px; color: var(--grey); }
 .web-item-title { font-weight: 600; }
 .web-item-detail { font-size: 14px; color: var(--grey); }
+.web-item-state { font-size: 14px; font-weight: 600; color: var(--ink); }
+/* Lesson history (web/home/history): a heading for each month, and the links to older and newer. */
+.web-history-month { margin-top: var(--space-5); }
+.web-history-pages { display: flex; justify-content: space-between; gap: var(--space-4); margin: var(--space-4) 0 0; }
+.web-history-older { margin-left: auto; }
 .web-coach-card { margin-top: var(--space-4); }
 .web-coach-card .web-coach { margin-bottom: var(--space-3); }
 .web-coach-actions { display: flex; gap: var(--space-3); }

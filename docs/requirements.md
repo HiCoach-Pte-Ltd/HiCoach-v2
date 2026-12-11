@@ -1572,6 +1572,19 @@ Details of weather reports, no-shows and contests (Recommended: Claude's choices
 - Can't be given back from the page: a payment the student has also disputed with their bank (it is settled on Disputes), and a lesson paid outside the app (staff give that money back themselves, and nothing comes off the wallet).
 - Not covered: if a student gets a refund and their bank then takes the payment back as well, both come off the coach's wallet until HiCoach wins the dispute with the refund as proof. Whether Airwallex keeps its own fee on a payment that is refunded isn't in its public documents, and needs asking.
 
+Lesson history (piece 6e; Joshua's answers of 11 Dec 2026):
+
+- Where (Decided): a page of its own, "Lesson history", at `hicoach.app/home/history`, linked from the student's home.
+- Which lessons (Decided): lessons and group classes that went ahead, and booked ones that were cancelled, marked "Cancelled". Requests that were never booked are left out.
+- Payment (Decided): each one says how it was paid, in the list and on the lesson's own page: "S$80 charged to your card", "1 h of credit used", "Nothing charged", "S$80 charged to your card, S$40 went back". If Tom paid, Lisa sees "S$80 charged to Tom's card".
+
+Details of the lesson history (Recommended: Claude's choices, for Joshua to change):
+
+- It covers what the home covers: everything the login pays for, and every lesson and class of a child it is a parent of. Newest first, under a heading for each month, 20 to a page, with no limit on how far back.
+- A lesson moves there as soon as it ends, so Lisa can open it and press Disagree within the 48 hours. A cancellation that is charged is listed at once, because she can disagree straight away. A free one is listed once the lesson's time has passed, so that ending a weekly lesson doesn't fill the top of the list with weeks to come.
+- The payment line says what really happened, never the price: "Not charged yet" until the charge goes through (normally within 5 minutes of the end, or once the coach has answered a report), "S$80 not paid yet" for an unpaid lesson, and "S$80 paid to Daniel" or "S$80 paid to HiCoach" when staff marked it paid outside the app. Credit given back for the lesson is added ("30 min of credit came back").
+- A lesson opens its own page, which leads back to the history. A group class doesn't open anything: its link is for joining, and a weekly class's link shows the next class.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
