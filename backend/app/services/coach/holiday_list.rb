@@ -8,7 +8,8 @@ module Coach
     end
 
     def call
-      CoachHoliday.where(coach_profile: @coach).where("ends_on >= ?", @today).order(:starts_on).map { entry(_1) }
+      @holidays = CoachHoliday.where(coach_profile: @coach).where("ends_on >= ?", @today).order(:starts_on).to_a
+      @holidays.map { entry(_1) }
     end
 
     private
@@ -19,8 +20,16 @@ module Coach
         dates: HolidayLines.range(holiday.starts_on, holiday.ends_on),
         days: (holiday.ends_on - holiday.starts_on).to_i + 1,
         on_now: on_now, when: on_now ? "On now" : starts_in(holiday.starts_on),
-        back: "You're back #{Copy.day(holiday.ends_on + 1)}.",
+        back: "You're back #{Copy.day(back_on(holiday))}.",
         first_day_stays: holiday.starts_on < @today }
+    end
+
+    # The first day after this holiday that no other holiday of the coach's covers: a holiday that runs
+    # straight into the next one isn't a day back (issue #256).
+    def back_on(holiday)
+      day = holiday.ends_on + 1
+      @holidays.each { day = _1.ends_on + 1 if _1.starts_on <= day && _1.ends_on >= day }
+      day
     end
 
     # "Starts tomorrow", "Starts in 12 days", "Starts in 3 weeks", "Starts in 2 months".
