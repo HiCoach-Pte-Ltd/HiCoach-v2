@@ -129,8 +129,8 @@ goes back to Joshua, with the website's page as the way out.
 
 ## Waiting on Joshua
 
-- Agreeing the drawings (A1).
-- The Codemagic test build and Airwallex's test keys, before A5.
+- The Codemagic test build, before A5. (The drawings are agreed, and Airwallex's test keys are in the test
+  site since 9 Dec 2026.)
 
 ## Progress
 

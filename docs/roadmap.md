@@ -1,6 +1,6 @@
 # HiCoach v2 roadmap
 
-Written 7 Dec 2026, after the plan review (`docs/reviews/2026-12-07-plan-review.md`). It maps every
+Written 7 Dec 2026 and updated 12 Dec 2026, after the plan review (`docs/reviews/2026-12-07-plan-review.md`). It maps every
 feature in `docs/requirements.md` to the piece of work that builds it, and marks what must be ready
 when v2 replaces v1.
 
@@ -15,47 +15,123 @@ and v2 goes out as an update on the same App Store and Google Play listings (spe
 Decided 7 Dec 2026: everything in the spec is built before cutover, except the items under
 "After launch" at the end of this page. Nothing else is deferred.
 
-## Where things stand (7 Dec 2026)
+## Where things stand (12 Dec 2026)
 
-| Piece | State |
-| --- | --- |
-| Slice 1: foundations, sign-in, Home, Schedule | Merged (pull request #28) |
-| Forgotten password | Built on the branch `claude/affectionate-lovelace-kwxnkb`, not merged |
-| Slice 2: coach journeys, backend and app screens (all 22 tasks) | Merged on 7 Dec (pull requests #30 and #29). Nobody has tapped through it on a phone yet |
-| Joshua's 7 Dec answers, built into slice 2 | Merged on 7 Dec (pull request #32; slice 2 handover, section 11). Nobody has tapped through it on a phone yet |
-| Removing or changing a coach holiday | Merged (pull request #36) |
-| Coach app in the browser, with a layout for computers | Merged (pull requests #37 and #39) |
-| Staging and coach.hicoach.app | Written (`.github/workflows/staging.yml`, `docs/deploy/staging.md`); waits for Joshua's one-time setup |
-| Slice 13, admin panel, piece A: staff sign-in, the staff list, the chats (8 Dec, asked by Joshua ahead of the order) | Merged (pull requests #93 and #98). Piece C (coaches, the verified badge, penalty points, sports, reports dealt with) merged too (pull request #111). The Sunday payouts, decided 9 Dec (automatic sending; bank accounts kept with Airwallex only): the coach's bank account on the server (pull request #127) and the Payouts page in the admin panel, which sends the transfers (pull request #129), are merged; only named staff approve payouts (decided 9 Dec, pull request #134); the bank account screen in the coach app is built (its own pull request, 9 Dec). Settling an unpaid lesson from the admin panel (HiCoach pays the coach, or marked paid outside the app; decided 9 Dec) is merged (pull request #160; a fix to its "are you sure" question is pull request #170); the warning when the hold check stops is merged (pull request #163). The Students page (decided 9 Dec: the list, one student's page, last seen) is merged (pull request #174). Its three staff actions: extending a credit's expiry (pull request #175) and changing an upcoming lesson, with a weekly lesson's later weeks and a place picked on the map (#177), are merged; stopping a student booking (#176) is built. None of it has been tried in Airwallex's test environment yet, and real payouts wait for open decision 13. Plan `docs/superpowers/plans/2026-12-08-slice-13-admin-panel.md` |
-| Everything below slice 2 | Not planned |
+This is the one list of what is left. Checked on 12 Dec 2026 against the code on `main`, GitHub's issues
+and the branches not merged yet. Whoever builds, fixes or decides something changes its line here in the
+same pull request. The rules themselves stay in `docs/requirements.md`.
 
-## Next, in order (Decided 7 Dec 2026)
+| Piece | State | What is left |
+| --- | --- | --- |
+| Slice 1: foundations, sign-in, Home, Schedule | Built | Forgotten password (see To build) |
+| Slice 2: coach journeys | Built | One button (see To build) |
+| Slice 3: lesson links and the student's page | Built | Nothing |
+| Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
+| Slice 5: packages and credits | Mostly built | PayNow; auto-renew (on a branch); buying from the booking page; a coach who leaves |
+| Slice 6: coach set-up | Built | The six coach tags, with slice 11 |
+| Slice 7: student and parent core | Website built; app being built | The student app's pieces A4 to A10, then links that open the app |
+| Slice 8: notifications | Part built | Built: the pop-up inside the app, urgent reminders by email, price rises by email. Left: everything that reaches a closed phone |
+| Slice 9: calendars | Google built | Apple Calendar through the phone |
+| Slice 10: chat | Built for coaches and on hicoach.app | The student's chat in the app (A8) |
+| Slice 11: find a coach | Not started | All of it |
+| Slice 12: coach insights | Built | One question for Joshua (student no-shows) |
+| Slice 13: admin panel | Mostly built | Promo codes, banners and settings (with slice 11); removing a coach |
+| Slice 14: group classes | Built | Two changes decided on 11 Dec (see To build) |
+| Slice 15: the move from v1 | Not started | All of it |
 
-1. **Build Joshua's 7 Dec answers into slice 2's code.** Done and merged on 7 Dec (pull request
-   #32; the list is under Slice 2 below; what
-   was built is in the slice 2 handover, section 11). Editing or removing a coach holiday is merged
-   too (pull request #36). Still to build from that day: a reschedule request that offers several
-   times. Slice 2's wording
-   list (slice 2 handover, sections 6.2 and 11.3) waits until Joshua can see the screens on a phone.
-2. **A staging backend on Cloud Run and a Codemagic test build**, so Joshua can use slice 2 on a
-   phone. Decided 7 Dec 2026: the coach app is published at coach.hicoach.app against staging, as a
-   test site until cutover; the workflow is written and waits for the setup in `docs/deploy/staging.md`. It also proves the deploy path, the sign-in settings and the iPhone build. Joshua supplies
-   the items in the slice 1 handover's section 8; the hosting choices are decided (spec, Decisions from the plan review).
-3. **A trial of the whole money loop in Airwallex's test environment**: one lesson link, the student's
-   confirm page, the card check, a hold, a charge, the coach's earning, a payout. It is a trial to
-   find out what Airwallex really does, not the payments slice. Joshua supplies Airwallex test keys
-   (as a secret of the cloud environment, never in the repo or in chat).
-4. **Slice 3 onward.** Joshua asked on 7 Dec 2026 for the whole coach side to be built, in this order
-   (Recommended by Claude, accepted the same day): slices 3, 6, 10, 4, 5, 8, 9, 12, then 14. Each
-   slice's questions are still answered in one sitting before it is built.
+### To fix
+
+Found in testing on 9 and 10 Dec 2026, and still open on GitHub. Issue
+[#266](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/266) is the whole list.
+
+| Issue | What is wrong | State on 12 Dec |
+| --- | --- | --- |
+| [#255](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/255) | New message: tapping a search result does nothing | To fix. The cause isn't plain from the code, so try it on the test site first |
+| [#257](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/257) | The wallet says "Cancelled lesson, James Wong" without saying why money was earned | To fix |
+| [#253](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/253) | The sample coach's photo address leads nowhere | To fix in the sample data (`backend/db/seeds/sample_world.rb`) |
+| [#263](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/263) | Eight small things, such as "Done" breaking over two lines on Invite, and Settings not naming the saved bank account | To fix (those two are confirmed in the code; the other six aren't checked again) |
+| [#264](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/264) | A rude "Previous:" note on a lesson card | To check: typed by a tester, or in the sample data |
+| [#260](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/260) | The "New lesson" button covers the end of a list on a phone | To check: the lists already leave room for it |
+| [#252](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/252) | Photo and video uploads fail | Waits for the test site's file storage (see Waiting on Joshua). Then check that a failed photo says so |
+| [#265](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/265) | The test site was behind, and its links show Google's long address | The test site is up to date. The long address is only the test site's; the real one is to use hicoach.app |
+| [#247](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/247) | A coach could withdraw with no bank account | The server refuses it while payments are on. Try once more on the test site, then close |
+| [#249](https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/issues/249) | Home offered "Withdraw" with nothing to withdraw | Fixed in pull request #279. Look once on the test site, then close |
+
+Smaller, found while building:
+
+- The student pages' design audit (`docs/reviews/2026-12-09-student-pages-design-audit.md`): Joshua picked
+  6 of its 23 findings and they are fixed. The other 17 wait for him to pick; some may have been fixed
+  since by other work.
+- The loading circle on the coach's screens is too pale to see easily (2.12 to 1, where 3 to 1 is the
+  minimum). The student's screens use the darker one.
+
+### To build: changes already decided
+
+| What | Where it is decided | State |
+| --- | --- | --- |
+| Take monthly payments out of group classes: paid per class only | Spec, Group classes, "Paying" | Not started. The code is still there, so a student can still choose it |
+| The group class waiting list offers "Join automatically" or "Tell me when there's a place" | Spec, Group classes, "The waiting list: two choices" | Not started. The single list is what runs |
+| A student books by length (30 min to 2 h), and can ask for a custom time | Spec, "The length of a booked lesson" and "A custom time" | Not started; comes with A6, hicoach.app and the app together |
+| A student declines a lesson the coach sends | Spec, "A lesson the coach sends" | Not started; comes with A7, server and hicoach.app first |
+| Packages that renew by themselves | On the branch `feature/package-auto-renew`, not in the spec on `main` yet | Being built, 12 Dec; no pull request yet |
+| A coach books a lesson as already confirmed, paid with the student's credit | On the same branch | Rules written; not built |
+| Requests for the same time shown as a stack of cards | On the branch `claude/vigilant-feynman-tnohfh`, not in the spec on `main` yet | Built on 11 Dec; no pull request, and it now clashes with `main` |
+| "Weather cancellation" in place of "Report weather" | On the branch `claude/confident-feynman-5j9o89`, not in the spec on `main` yet | Built on 11 Dec; no pull request, and it now clashes with `main` |
+
+### To build: the rest, by slice
+
+- **Slice 1:** forgotten password, for people who sign in with an email address.
+- **Slice 2:** after a coach removes or changes a holiday, a button beside each lesson that stays cancelled,
+  to send that student a lesson link (decided 7 Dec 2026; it waited for lesson links, which are built).
+- **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
+  Apple); a disputed lesson's evidence gathered into one file for staff; a student disputing a package
+  payment with their bank.
+- **Slice 5:** PayNow at the package checkout; buying a package from the coach's booking page; a coach who
+  leaves or is removed, with students' unused credit paid back.
+- **Slice 7, the student app** (`docs/superpowers/plans/2026-12-11-student-app.md`), in order: A4 cancel,
+  move and answer the coach; A5 the card; A6 booking; A7 what the coach sends; A8 messages; A9 Account;
+  A10 when something goes wrong. Then links that open the app, and Android's install referrer.
+- **Slice 8:** push notifications, the alarm when the app is closed (on silent it shows with no sound), the
+  reminder schedule, the coach's daily briefing, the student's lesson reminder, and the settings screen.
+- **Slice 9:** Apple Calendar through the phone.
+- **Slice 11:** hicoach.app/explore and "Find a coach"; reviews and ratings; favourites; coach tags; the
+  verified badge shown to students; coaches at 5 penalty points left out of search; promo codes, HiCoach's
+  and coaches' own; banners.
+- **Slice 15:** the import from v1 and its rehearsals; moving saved cards from Stripe; cards that don't
+  move; closing an account; the clean-up jobs and the 2-year archive in `docs/data-retention.md`; the terms
+  and privacy policy, with the line that HiCoach keeps the interest; the cutover night.
+- **The app itself:** the last loaded Home and Schedule kept for when there is no signal; crash reports
+  (Sentry) and Firebase Analytics; the "Update required" screen.
+
+### Questions for Joshua
+
+- Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
+  decision 34).
+- Should there be a "Student didn't show up" button? Without one, no-shows can't be counted (spec, Coach
+  Insights).
+- Which of the student pages' other 17 design findings should be fixed?
+- The points still marked Recommended in open decisions 32, 33 and 34 stand until he changes one.
+
+### Not tried for real yet
+
+- Anything on a real phone: no try of a Codemagic build of v2 is recorded.
+- In Airwallex's test system, saving a card and holding it for a lesson have worked (pull request #186). Still to
+  try: the charge at a lesson's end, buying a package, a refund and its fee, a payout, and Airwallex's
+  messages to HiCoach.
+
+## Next, in order
+
+1. The student app, A4 to A10, one piece at a time, each on Joshua's go-ahead.
+2. Before A5 (the card): a Codemagic test build on Joshua's phone, so the card can be tried on a real phone.
+3. The order decided on 7 Dec 2026 for the slices that are left: 8 (notifications), 9 (Apple Calendar), then
+   11 (find a coach) and 15 (the move from v1). The fixes and the two group class changes above don't depend
+   on any of these and can be done at any time.
 
 Small things to do along the way:
 
 - A set-up script for cloud sessions (Ruby 3.4.13, Flutter 3.50.1, PostgreSQL), written and tested
   inside a cloud session from the handover's "Workspace setup that worked", so a new session doesn't
   spend about 10 minutes building Ruby. Joshua adds it to the cloud environment's settings once.
-- Move the progress notes and rulings that are still in the slice 2 plan into the slice 2 handover
-  (`docs/handover/2026-12-06-slice-2-handover.md`), which replaces the slice 1 handover.
 
 ## How the work is run (Decided 7 Dec 2026)
 
@@ -85,7 +161,7 @@ Follow-ups that belong with it: the 7 Dec answers, merged on 7 Dec in pull reque
 credit; a clashing series is accepted with its clashing weeks skipped; a lapsed reschedule tells the
 side that asked; withdrawing an unaccepted link; weather for one lesson only, within 2 hours; a typed
 reason for "Other"; one notification for "all later"; the long-holiday warning; overlap with a
-holiday; who a "told" line names; "credits" on the cancel sheet); and, not built yet, editing or
+holiday; who a "told" line names; "credits" on the cancel sheet); and, built since (pull requests #36 and #42), editing or
 removing a coach holiday (decided 7 Dec: removing a future holiday restores its series weeks that are
 more than 24 hours away); a reschedule request that offers several times (decided 7 Dec).
 
@@ -101,7 +177,7 @@ sees, and the Airwallex trial uses it.
 
 Joshua said on 8 Dec 2026 to build it, with HiCoach as the coaches' business tool and payment
 facilitator (spec, "Payments: HiCoach as the coaches' business tool"). The plan is
-`docs/superpowers/plans/2026-12-08-slice-4-payments.md`; the trial of the money loop (step 3 above)
+`docs/superpowers/plans/2026-12-08-slice-4-payments.md`; the trial of the money loop
 happens piece by piece on the test site once the Airwallex test keys are stored.
 
 Saving a card with 3-D Secure; Apple Pay and Google Pay; the zero-amount card check at booking; the
@@ -194,8 +270,8 @@ codes and banners; settings.
 
 A coach creates a class with a capacity, a description and a prerequisite; students join by link or
 find it in the app; classes hidden from particular students; what happens when a class isn't full;
-paying per class or by monthly subscription. Decided 7 Dec 2026: at launch. It needs its own design
-session with Joshua first (open decision 8), and it may fit better earlier in the order once designed.
+paying per class (monthly subscriptions were built, then dropped by Joshua on 11 Dec 2026, and are to be
+taken out). Built 8 to 11 Dec 2026: `docs/superpowers/plans/2026-12-08-group-classes.md`.
 
 ### Slice 15: the move from v1
 
@@ -212,12 +288,13 @@ check (spec, Cutover plan).
 
 | What | Needed for |
 | --- | --- |
+| The test site's file storage: `docs/deploy/staging.md`, step 5, then the GitHub variable `STAGING_MEDIA_BUCKET` | Photos, videos and files on a disagreement on the test site (issue #252) |
+| Airwallex's messages: `docs/deploy/staging.md`, step 9, then `STAGING_AIRWALLEX_WEBHOOK` | Trying refunds, disputes and payouts on the test site |
+| The Google Calendar key: `docs/deploy/staging.md`, step 11, then `STAGING_GOOGLE_CALENDAR` | Connecting a calendar on the test site |
+| The Codemagic settings and Apple Developer changes in the slice 1 handover's section 8, then a test build on his phone | The student app's card (A5), and push notifications (slice 8) |
+| Try one refund in Airwallex's test system, and ask Airwallex whether a refund has a fee | Before launch |
 | Confirm with Airwallex what the card check, a payout and a chargeback cost (open decision 2) | Before launch: HiCoach's fee is fixed, so the prices change what HiCoach keeps, not what is built |
-| Airwallex test keys, stored with the Cloud Shell block in `docs/deploy/staging.md`, step 7 | Trying cards on the test site (slice 4) |
-| Ask Airwallex what it needs from each coach when HiCoach is their payment facilitator (open decision 13) | Slice 4's wallet and payout pieces |
-| The Codemagic settings, Apple Developer changes and backend secrets in the handover's section 8 | Staging and the test build |
-| The one-time setup in `docs/deploy/staging.md` (Cloud Shell script, the coach site in Firebase, the DNS record for coach.hicoach.app, one GitHub variable) | Staging and coach.hicoach.app |
-| Start Google's verification for the Calendar permission | Slice 9, but it takes weeks |
-| Airwallex's written confirmation of the wallet setup, and the lawyer's review (open decision 14) | Before any real payment is taken |
+| Airwallex's written copy of the answer Neil gave by word on 11 Dec 2026 (open decision 13) | Before any real payment is taken |
+| Register hicoach.app with Airwallex and Apple | Apple Pay and Google Pay (slice 4) |
+| Submit HiCoach for Google's approval of the Calendar permission (`docs/deploy/staging.md`, step 11) | Before launch: until then at most 100 Google accounts can connect |
 | Ask Airwallex to turn on a name per payment ("dynamic descriptor") on the live account, or check that the account's registered business name already reads as HiCoach. Without it card statements show the registered name, not the "HICOACH" the backend sends (seen on the sandbox, 9 Dec 2026) | Before any real payment is taken |
-| Confirm the data retention draft with the accountant or lawyer | Slice 15 |

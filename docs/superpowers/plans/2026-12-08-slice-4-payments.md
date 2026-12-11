@@ -21,7 +21,8 @@ the plan review, 7 Dec 2026" (Money).
 - Jobs run on Solid Queue (`config/recurring.yml`): on the test site inside the web server, so only
   while it is awake.
 - Notifications are recorded but not sent (slice 8). The admin panel is slice 13.
-- There are no Airwallex keys anywhere yet, so nothing has been tried against Airwallex.
+- When this was written there were no Airwallex keys. The test keys are in the test site since 9 Dec 2026,
+  and saving and holding a card have been tried (pull request #186).
 
 ## How Airwallex is used
 
@@ -106,8 +107,6 @@ whatever differs.
 
 ## Waiting on Joshua or others
 
-- Airwallex's test keys, stored with the block in `docs/deploy/staging.md`, step 7.
 - Airwallex's message address and its secret, set up with `docs/deploy/staging.md`, step 9.
-- Airwallex: what it needs from each coach, and its written confirmation (open decision 13).
-- The lawyer, before any real payment (open decision 14).
+- Airwallex's written copy of its answer (open decision 13). No lawyer's review is needed (open decision 14).
 - Airwallex's prices (open decision 2).
