@@ -483,35 +483,38 @@ class _RowHead extends StatelessWidget {
             HiCoachShape.space12,
             HiCoachShape.space8,
           ),
-          child: Row(
-            spacing: HiCoachShape.space8,
-            children: [
-              // Large text wraps the name rather than pushing the row off.
-              Flexible(
-                child: Text(
-                  name,
-                  style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  value,
-                  textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: HiCoachText.label.copyWith(
-                    color: set ? c.ink : c.grey,
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              spacing: HiCoachShape.space8,
+              children: [
+                // Large text wraps the name rather than pushing the row off.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                  child: Text(
+                    name,
+                    style: HiCoachText.labelStrong.copyWith(color: c.ink),
                   ),
                 ),
-              ),
-              Icon(
-                open
-                    ? Symbols.expand_less_rounded
-                    : Symbols.chevron_right_rounded,
-                size: 20,
-                color: c.grey,
-              ),
-            ],
+                Expanded(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HiCoachText.label.copyWith(
+                      color: set ? c.ink : c.grey,
+                    ),
+                  ),
+                ),
+                Icon(
+                  open
+                      ? Symbols.expand_less_rounded
+                      : Symbols.chevron_right_rounded,
+                  size: 20,
+                  color: c.grey,
+                ),
+              ],
+            ),
           ),
         ),
       ),

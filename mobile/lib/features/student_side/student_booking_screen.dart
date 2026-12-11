@@ -487,36 +487,18 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       ),
       if (screen.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
-      // Seven days to a row, starting today, as on hicoach.app.
+      // Seven days to a row, starting today, as on hicoach.app. A short last
+      // row keeps the days the width of the others.
       if (days.isNotEmpty)
-        Column(
-          spacing: HiCoachShape.space8,
-          children: [
-            for (var from = 0; from < days.length; from += 7)
-              HcDayStrip(
-                label:
-                    '${days[from].label} to '
-                    '${days[(from + 6).clamp(0, days.length - 1)].label}',
-                days: [
-                  for (final d in days.skip(from).take(7))
-                    HcDayStripDay(
-                      name: d.name,
-                      date: d.number,
-                      label: d.free ? d.label : '${d.label}, no times',
-                      off: !d.free,
-                      offNote: null,
-                    ),
-                ],
-                selectedIndex:
-                    shown != null && shown >= from && shown < from + 7
-                    ? shown - from
-                    : null,
-                onSelected: (i) => setState(() {
-                  _day = from + i;
-                  _said = null;
-                }),
-              ),
-          ],
+        LayoutBuilder(
+          builder: (context, box) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space8,
+            children: [
+              for (var from = 0; from < days.length; from += 7)
+                _week(screen, days, from, shown, box.maxWidth),
+            ],
+          ),
         ),
       if (shown != null) ..._starts(screen, days[shown]),
       if (screen.busyLine case final line? when anyBusy)
@@ -524,6 +506,44 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       if (_refusal case (:final message, at: BookingAt.times))
         StudentRefusal(message),
     ];
+  }
+
+  Widget _week(
+    BookingScreen screen,
+    List<BookingDay> days,
+    int from,
+    int? shown,
+    double width,
+  ) {
+    const gap = HiCoachShape.space4;
+    final count = (days.length - from).clamp(1, 7);
+    final day = (width - gap * 6) / 7;
+    final last = days[from + count - 1];
+    return SizedBox(
+      width: day * count + gap * (count - 1),
+      child: HcDayStrip(
+        label: count == 1
+            ? days[from].label
+            : '${days[from].label} to ${last.label}',
+        days: [
+          for (final d in days.skip(from).take(7))
+            HcDayStripDay(
+              name: d.name,
+              date: d.number,
+              label: d.free ? d.label : '${d.label}, no times',
+              off: !d.free,
+              offNote: null,
+            ),
+        ],
+        selectedIndex: shown != null && shown >= from && shown < from + 7
+            ? shown - from
+            : null,
+        onSelected: (i) => setState(() {
+          _day = from + i;
+          _said = null;
+        }),
+      ),
+    );
   }
 
   List<Widget> _starts(BookingScreen screen, BookingDay day) {

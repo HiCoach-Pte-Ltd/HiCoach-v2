@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/day_strip.dart';
 import 'package:hi_coach/features/student_side/booking_models.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -247,6 +248,8 @@ void main() {
       expect(find.text('Morning'), findsOneWidget);
       expect(find.text('Evening'), findsOneWidget);
       expect(find.text('7:00 am'), findsOneWidget);
+      // Three days keep the width of three of seven, not the whole row.
+      expect(t.getSize(find.byType(HcDayStrip)).width, lessThan(390 / 2));
       expect(find.text('Busy for you'), findsOneWidget);
       // The price of one lesson of the length, before anything is picked.
       expect(find.text('1 h, S\$80'), findsOneWidget);
