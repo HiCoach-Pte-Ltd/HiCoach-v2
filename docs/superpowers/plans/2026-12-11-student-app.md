@@ -41,6 +41,8 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
    as a student or parent). A login with neither is asked once. The four student tabs, the
    changeover in Account and in the coach's settings, and the last side used, kept on the phone.
    `BecomeCoach` runs only when someone picks "I'm a coach" or sets up coaching themselves.
+   Server done 11 Dec 2026: `sides` on every user, and `POST /api/v1/student/profile`. The screens are
+   next; until they are merged the app still makes every new login a coach.
 3. **A3, looking.** Home, the Lessons tab (Coming up and History), and a lesson's page with nothing
    to press yet except opening the map.
 4. **A4, changing a lesson.** Cancel with its cost said first, move, answer the coach's request, take
@@ -54,8 +56,8 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
    week, the place, the price, and the weekly request's page. It comes after the card, because
    booking needs a saved card while payments are on. The server work (`Coach::FreeSlots`,
    `Requests::Book`) and hicoach.app's booking page change together, as a pull request of their own
-   before the app's screens, so both always book the same way. The travel-time question in the spec
-   must be answered first.
+   before the app's screens, so both always book the same way. A lesson keeps the length picked
+   beside another lesson, after the coach's travel time.
 7. **A7, what the coach sends.** Confirming a lesson link, buying a package, and joining or leaving a
    group class.
 8. **A8, messages.** The student's side of the chat, with the coach app's chat screen: the lesson
@@ -132,5 +134,7 @@ goes back to Joshua, with the website's page as the way out.
   icon, and a sixteenth screen that asks about a weekly lesson when "Repeat every week" is off.
 - 11 Dec 2026: the drawings merged (PR 241). Then Joshua asked for fewer words and for a custom time:
   the booking screens redrawn simpler, and two screens added. Then the other 13 screens made
-  simpler the same way. Still open: the travel-time question, and whether hicoach.app's pages get the
+  simpler the same way. Still open: whether hicoach.app's pages get the
   shorter words too.
+- 11 Dec 2026: the simpler drawings merged (PR 244). Joshua answered the travel-time question: a lesson
+  keeps the length the student picked. Next: A2, on Joshua's go-ahead.

@@ -247,7 +247,7 @@ Example with 15 minutes of travel time:
 
 Current app: travel time options are 5, 10, 15, 20, 25 or 30 minutes.
 
-How it works in v2 (built 11 Dec 2026; Joshua approved the shortest time and the pro rata price, the rest is Recommended):
+How it works in v2 (built 11 Dec 2026; Joshua approved the shortest time and the pro rata price, the rest is Recommended). When booking by length is built, shortened times and their lower price go away: a lesson keeps the length the student picked (Decided, Joshua, 11 Dec 2026; see "The length of a booked lesson, 11 Dec 2026"). The gap itself stays.
 
 - The gap is kept both before and after every booked lesson, group class and weekly time, as in the example. A busy time in the coach's Google Calendar has no gap around it.
 - The booking page marks a shortened time with its length ("2:15 pm, 45 min") and says why once: "Times marked in minutes are shorter, because Daniel travels between lessons. You pay only for the minutes."
@@ -1663,8 +1663,8 @@ What each screen does follows "Student side, 8 Dec 2026": the app uses the same 
 
 Details (Recommended: Claude's choices, for Joshua to change):
 
-- A login is a coach when it has a coach profile. It is a student or parent when it has a lesson, a request, a link, a class place, credit, a child or a chat with a coach. Someone who is both and has no last side on this phone starts on the coach side.
-- Someone who picks "I'm a student or parent" and has no coach yet sees Home with "You have no lessons yet. Open the link your coach sent you, or ask them for their HiCoach booking page."
+- A login is a coach when it has a coach profile. It is a student or parent when it has a lesson, a request, a link, a class place, credit, a child or a chat with a coach, or once answered "I'm a student or parent". The server keeps that answer, so a new person isn't asked again on another phone. Someone who is both and has no last side on this phone starts on the coach side.
+- Someone who picks "I'm a student or parent" and has no coach yet sees Home with "No lessons yet. Open your coach's link, or ask for one."
 - A student can become a coach later from Account, with "Start coaching on HiCoach", which opens the set-up path.
 - The drawings (11 Dec 2026, `design/student/`) choose these, until Joshua changes one: the new person's question lists "I'm a student or parent" first, because most people are; skipped weeks are listed under Lessons, in date order with the rest, and not on Home; a booking is two steps, the length and time, and then the details; a lesson that uses credit says so on its page before it happens ("Price: 1 h of credit"), where the website shows only the price until it is over.
 - Asked about a weekly lesson (Decided, Joshua, 11 Dec 2026, as a comment on the drawing): when "Repeat every week" is off, the app asks before the request is sent: "Make this a weekly lesson?" Details (Recommended): it names the day, the times, the price of each lesson and how to cancel; "Repeat every week" sends the weekly request and "Just this lesson" sends the single one; with the switch on it isn't asked; it asks on every booking.
@@ -1687,7 +1687,11 @@ Details (Recommended: Claude's choices, for Joshua to change):
 - One request can still ask for up to 12 lessons.
 - A student who moves a lesson, or picks another time for a skipped week, gets starts on the hour and the half hour too.
 
-Open: how this fits with the coach's travel time. Today a 1-hour time beside a lesson is shortened ("2:15 pm, 45 min") and costs less, down to 30 minutes (see "Smart scheduling with travel time"). Once the student has picked a length, a shorter lesson isn't what they asked for. Recommended: lessons keep the length picked, and the first start after the travel gap is offered as well (2:15 pm after a lesson that ends at 2:00 pm, with 15 minutes of travel), so the coach loses no more than the gap itself. A space of 30 minutes or more can still be booked, as a 30 min lesson.
+Travel time (Decided, Joshua, 11 Dec 2026: "Yes, keep the length"):
+
+- A lesson always keeps the length the student picked. A time beside another lesson is no longer shortened and sold for less, so this replaces "2:15 pm, 45 min" and the pro rata price in "Smart scheduling with travel time".
+- The first start after the travel gap is offered as well as the hours and half hours. Example: Daniel's lesson ends at 2:00 pm and the travel time is 15 minutes. Someone who picks 1 h is offered 2:15 to 3:15 pm, if Daniel is free.
+- A start whose whole lesson, with the travel time after it, doesn't fit before the next lesson can't be picked. If Daniel is free only from 2:15 to 2:45 pm, 1 h can't be booked there, and 30 min can.
 
 ### A custom time, 11 Dec 2026
 
@@ -1854,5 +1858,5 @@ Updated 11 Dec 2026. Each item is Joshua's to decide; the slice that builds it c
 | 30 | Answered 9 Dec 2026: the icon style is Material Symbols Rounded, not Lucide. Joshua compared five styles drawn on the coach Home and lesson screens and picked it: it has all 77 icons the app uses, tennis included, and its names match today's Material icons. The swap is built (9 Dec 2026), with the decorative icons Joshua picked removed and duplicate drawings merged (72 icons now, counting those added since); the line weight 360 stays Recommended until he has looked at the trial build | `docs/brand.md`, "Design rules" and "Shape, spacing, elevation, icons" |
 | 31 | Answered 11 Dec 2026: the fee is 3.6% + S$1 on a payment, and 3.6% + S$0.50 + S$0.50 for each hour on a package, so an hour paid by card leaves HiCoach the same whichever way the student pays. A package's price can't be under its own fee. The fee and what the coach receives show wherever a coach types a price, with a suggested price | Fees and payments |
 | 32 | Student screens in the phone app: the Recommended details (how the app tells a coach from a student, "Start coaching on HiCoach" in Account, Airwallex's own screen for the card number after a trial on real phones, and sending students who sign in at coach.hicoach.app to hicoach.app at cutover) stand until Joshua changes one | Student screens in the phone app, 11 Dec 2026 |
-| 33 | Booking by length: what happens beside a lesson when the coach has travel time. Today the time is shortened and costs less; Recommended: lessons keep the length picked, and the first start after the travel gap is offered as well. The other Recommended details stand until Joshua changes one | The length of a booked lesson, 11 Dec 2026 |
+| 33 | Answered 11 Dec 2026: beside a lesson, when the coach has travel time, a booked lesson keeps the length the student picked, and the first start after the travel gap is offered as well. The other Recommended details of booking by length stand until Joshua changes one | The length of a booked lesson, 11 Dec 2026 |
 | 34 | Custom time and the simpler booking screens: the Recommended details (15-minute steps, what still applies, the switch starting on, what a crossed-out time says, what the three rows open) stand until Joshua changes one. The other student screens are simpler the same way; whether hicoach.app's pages get the shorter words too is for Joshua to answer | A custom time, Simpler booking screens, and Simpler student screens, 11 Dec 2026 |

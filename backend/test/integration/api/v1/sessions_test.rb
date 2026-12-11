@@ -88,7 +88,7 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
   test "me returns the signed-in user" do
     get "/api/v1/me", headers: bearer(sign_in(:daniel))
     assert_response :success
-    assert_equal({ "id" => users(:daniel).id, "name" => "Daniel Reyes", "roles" => [ "coach" ], "whatsapp_number" => "+6591230001" },
+    assert_equal({ "id" => users(:daniel).id, "name" => "Daniel Reyes", "roles" => [ "coach" ], "sides" => [ "coach" ], "whatsapp_number" => "+6591230001" },
                  response.parsed_body["user"])
   end
 
