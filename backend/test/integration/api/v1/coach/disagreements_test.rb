@@ -59,7 +59,9 @@ class CoachDisagreementsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ { "id" => pdf, "label" => "court-booking.pdf" } ], response.parsed_body.dig("disagreement", "messages", 0, "files")
 
     photo = upload(store, "IMG_1.jpg", "image/jpeg")
-    put "#{path}/disagreement/files", params: { file_ids: [ photo ] }, headers: auth(:daniel), as: :json
+    travel_to(t("2026-12-12 18:00")) do
+      put "#{path}/disagreement/files", params: { file_ids: [ photo ] }, headers: auth(:daniel), as: :json
+    end
     assert_response :ok
     assert_equal [ "court-booking.pdf", "Photo 1" ], response.parsed_body.dig("disagreement", "messages", 0, "files").pluck("label")
     assert_equal 3, response.parsed_body.dig("disagreement", "add_files", "left")
