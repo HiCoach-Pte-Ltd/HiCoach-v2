@@ -153,7 +153,9 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - The code is tied to one sign-in by a sealed note that lasts 30 minutes. The other choice: send Google's or Apple's token again with the code.
   - The limits are forgotten password's (5 codes a day for one account, 20 asks and 30 tries an hour from one connection), counted apart from it. The other choice: one shared count.
   - Signing in sends no email by itself; the app or the page asks for the code straight after. The other choice: send the code as part of the sign-in.
-  - The right code sent twice signs in both times. The other choice: refuse the second.
+  - Nobody is signed in without a code that was right in that same request. Once the Google or Apple account is linked, the waiting sign-in has ended: the right code sent a second time is refused, and Google or Apple signs the person in on its own. The other choice (sign in again on the second send) was built first and taken out after review, because a note left behind on another phone or computer then opened the account with any code.
+  - On hicoach.app the waiting sign-in is dropped from the browser when the person goes Back, when another sign-in starts, when it has ended and on any sign-in. The other choice: keep it for its 30 minutes.
+  - Should a kept id ever be wrong, the person new to HiCoach who holds that Google or Apple account is still refused, and is told in words to start with a different Google or Apple account. The other choice: let them make a new account from the code screen, which risks a moved person ending up in a new, empty account.
   - No email tells the person that Google or Apple was linked. The other choice: a second email, like the one after a password change.
   - The kept ids stay on the account after linking. The other choice: clear them.
 - 12 Dec 2026: the app's Google password screen and its new code screen show Sign in when a browser hands them back without the sign-in they were opened for (Forward after Back, a window resize). Before, the Google password screen broke there. The other choice: leave that screen as it was, for its own change.
