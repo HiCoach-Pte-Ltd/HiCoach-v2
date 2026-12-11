@@ -12,6 +12,11 @@ module Web
       @home = ::Student::Home.new(current_user, now: Time.current) if current_user
     end
 
+    # GET /home/history {page}: past lessons and classes.
+    def history
+      @history = ::Student::History.new(current_user, now: Time.current, page: params[:page]) if current_user
+    end
+
     # GET /home/lessons/:id
     def lesson
       return redirect_to("/home") unless current_user
